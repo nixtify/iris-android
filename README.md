@@ -4,7 +4,7 @@
 
 Ziel: eine APK für Pixel 9 mit GrapheneOS und Deutsch als Hauptsprache. Marmalade STT erkennt Sprache, ein lokales austauschbares LLM interpretiert Anfragen, Dicio führt kontrollierte Skills aus, Marmalade TTS spricht das tatsächliche Ergebnis. Modellverwaltung, Einrichtung und Berechtigungen gehören in diese App.
 
-Die bisherigen Quellen, Integrationsänderungen, Buildprotokolle und eine ausführliche Übergabe sind hier gesichert. Die vorhandenen APKs im Prerelease sind ältere, klar bezeichnete Zwischenstände, **keine fertige Zusammenführung aller drei Projekte**.
+Die bisherigen Quellen, Integrationsänderungen, Buildprotokolle und eine ausführliche Übergabe sind hier gesichert. Die vorhandenen APKs unter artifacts/ sind ältere, klar bezeichnete Zwischenstände, **keine fertige Zusammenführung aller drei Projekte**.
 
 - [Übergabe und Architektur](HANDOFF.md)
 - [Aktueller Projektkontext](.ai/CONTEXT.md)

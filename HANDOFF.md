@@ -25,7 +25,7 @@ Die eigentliche Integration liegt in `dicio/`, nicht im ursprünglichen leeren I
 
 ## Tatsächliche Builds und Prüfungen
 
-1. Unverändertes Marmalade STT: ARM64-Fdroid-Debug-APK erfolgreich gebaut. Native Lizenzprüfung bestand (kein espeak/piper im STT-APK). APK als separater Upstream-Zwischenstand im Prerelease.
+1. Unverändertes Marmalade STT: ARM64-Fdroid-Debug-APK erfolgreich gebaut. Native Lizenzprüfung bestand (kein espeak/piper im STT-APK). APK als separater Upstream-Zwischenstand unter artifacts/.
 2. Marmalade-TTS-Unit-Tests: nach vielen Netzwerkfehlern beim Abruf von Robolectric-Testabhängigkeiten abgebrochen. Keine bestandene Suite behaupten.
 3. Dicio plus LocalRouter, noch ohne Marmalade: `:app:assembleDebug` erfolgreich in 7m40s. apksigner-Signaturprüfung und aapt-Metadatenprüfung erfolgreich. APK SHA-256: `95d4a38b76b9a518b6c3571997e3380f06e8fbf1413196398b226bf66c10c1de`. Diese APK ist NICHT der jetzige vollständige Integrationsquellstand.
 4. Gemeinsamer Build: beide Marmalade-Kotlinmodule kompilierten. Erster Manifestfehler durch XML-Namespace-Präfix korrigiert. Nächster Build scheiterte in `:app:hiltJavaCompileDebug`: `androidx.datastore.preferences.core.Preferences` fehlt auf dem Compiler-Klassenpfad der App. Protokoll: `reports/iris-all-build3.log`.
