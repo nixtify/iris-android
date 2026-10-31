@@ -1,14 +1,11 @@
 # Iris-Projektkontext
 
-Maßgebliche Übergabe: ../HANDOFF.md · Status: ../IMPLEMENTATION_STATUS.md · Test: ../TESTANLEITUNG.md · Stand 31.10.2026
-(Branch `claude/iris-llm-first`, noch nicht in `main` gemergt).
+Plan (Quelle der Wahrheit): ../PLAN.md · Stand: ../IMPLEMENTATION_STATUS.md · Übergabe: ../HANDOFF.md · Test: ../TESTANLEITUNG.md · Stand 31.10.2026
+(Branch `claude/iris-llm-first`, nicht in `main` gemergt).
 
-Integrationsbasis: `dicio/` (Dicio + Marmalade STT/TTS als Library-Module). Neuer LLM-first-Agent unter
-`dicio/app/src/main/kotlin/org/stypox/dicio/iris/`. `marmalade-stt/` und `marmalade-tts/` im Root sind die erhaltenen Ausgangsquellen.
+Phase 1 „gute Alexa" ohne KI: Dicio (Befehle) + Marmalade STT + Marmalade TTS in einer APK, Persönlichkeit als importierbares Vorlagen-Format
+(`docs/PERSONALITY_WORKFLOW.md`). KI-Code ausgebaut, erhalten in `dicio/app/src/ai-disabled/`. Nächste große Aufgabe: Pop-up über allen Apps (`docs/POPUP_DESIGN.md`).
 
-Erfolgreich: Gesamtbuild der Debug-APK (257 MB, ARM64), 52 Unit-Tests grün, Modellvergleich auf x86-CPU (Gemma 4 E2B 19/20,
-Qwen2.5-1.5B 16/20 direkt). **Nicht** erfolgt: jeder Test auf einem Gerät (Pixel 9/GrapheneOS), Latenz-/Akkumessung, GPU-Betrieb
-von LiteRT-LM, Assistant-Pop-up. Keine NPU-Nutzung behaupten.
-
-Regeln: Das Modell führt nie selbst aus; alles läuft über `ToolRegistry`. Keine Erfolgsmeldung ohne Tool-`ok`. Cloud nur freiwillig.
-Marmalade-Einrichtung/Oberflächen original erhalten. Keine Workflows/Releases als „fertig" kennzeichnen, solange der Gerätetest fehlt.
+Gebaut und getestet: Gesamtbuild, 35 Unit-Tests. Gerätelauf des Nutzers: Start ok, TTS ok, STT-Einrichtung stürzte ab (inzwischen im Quellcode behoben, nicht bestätigt).
+Nicht gemessen: Antwortzeit auf dem Pixel. Keine NPU-Nutzung. Regeln: ehrlich bleiben (kein erfundener Erfolg), Marmalade-STT/TTS-Oberflächen erhalten, kein
+Hintergrunddienst ohne Zustimmung, keine Zugangsdaten/APKs ins Repo.

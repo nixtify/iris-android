@@ -1,36 +1,30 @@
-# Iris – lokaler, KI-gesteuerter Sprachassistent für Android
+# Iris – Sprachassistent für Android (Dicio + Marmalade STT + Marmalade TTS)
 
-**Testversion, noch nicht auf einem Gerät ausgeführt.** Eine APK, eine Oberfläche, ein Einstellungsbereich:
-Marmalade STT (Spracherkennung, Diktat) → lokales Sprachmodell entscheidet und nutzt Werkzeuge → Marmalade TTS spricht.
-Dicio liefert die Skills (Wetter, Timer, Medien, Taschenlampe, App-Start …) als kontrollierte Werkzeuge. Ziel: Pixel 9 mit
-GrapheneOS, Deutsch, offline zuerst, ohne Google-Dienste.
+**Testversion, Phase 1 („gute Alexa" ohne KI).** Eine APK, eine Oberfläche, ein Einstellungsbereich: Marmalade STT (Spracherkennung, Diktat)
+→ Dicio erledigt Befehle (Wetter, Zeit, Wecker, Timer, Taschenlampe, Medien, App öffnen, Rechner …) → Marmalade TTS spricht, in einer
+**einstellbaren Persönlichkeit**. Sofort, offline (außer Wetter/Suche), kein KI-Modell, kein Hintergrunddienst. Ziel: Pixel 9 mit GrapheneOS,
+Deutsch, ohne Google-Dienste. Später: schwebendes Pop-up und optional eine KI.
 
-- Was geht und was **nicht**: [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md)
+- **Plan, Vision, Regeln für jede weitere KI:** [PLAN.md](PLAN.md)
+- Stand (was geht, was nicht): [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) · Übergabe: [HANDOFF.md](HANDOFF.md)
 - Test auf dem Pixel: [TESTANLEITUNG.md](TESTANLEITUNG.md)
-- Modellwahl mit Messwerten: [docs/LLM_TEST_REPORT.md](docs/LLM_TEST_REPORT.md)
-- Übergabe, Architektur, nächste Schritte: [HANDOFF.md](HANDOFF.md) · Plan: [PLAN.md](PLAN.md)
-- Herkunft/Lizenzen: [UPSTREAMS.md](UPSTREAMS.md) · Build-/Testprotokolle: [reports/](reports/)
-
-## Kern in drei Sätzen
-
-Das Sprachmodell (Standard: Gemma 4 E2B über LiteRT-LM; austauschbar, optional Cloud) bekommt pro Anfrage nur die passenden
-Werkzeuge, schlägt Aufrufe strukturiert vor und kann selbst nichts ausführen. Die App validiert jeden Aufruf, führt ihn aus
-und lässt jeden gesprochenen Satz prüfen (keine behaupteten Aktionen ohne Tool-Bestätigung, keine erfundenen Zahlen). Sätze
-werden schon gesprochen, während das Modell weiterschreibt; Charakter (frech, Coach, Jarvis …) ist in den Einstellungen wählbar.
+- Persönlichkeiten per KI erstellen und importieren: [docs/PERSONALITY_WORKFLOW.md](docs/PERSONALITY_WORKFLOW.md)
+- Pop-up-Entwurf: [docs/POPUP_DESIGN.md](docs/POPUP_DESIGN.md)
+- Ausgebauter KI-Teil und seine Messungen: [dicio/app/src/ai-disabled/README.md](dicio/app/src/ai-disabled/README.md), [docs/LLM_TEST_REPORT.md](docs/LLM_TEST_REPORT.md)
+- Herkunft/Lizenzen: [UPSTREAMS.md](UPSTREAMS.md) · Protokolle: [reports/](reports/)
 
 ## Struktur
 
-`dicio/` – Integrationsbasis (Dicio + Bibliotheksmodule `marmalade-stt`, `marmalade-tts`, `marmalade-ui`, `textproc`);
-neuer Code unter `dicio/app/src/main/kotlin/org/stypox/dicio/iris/`. `marmalade-stt/`, `marmalade-tts/` – gepinnte
-Ausgangsquellen (UI, Native, Tests). `tools/llm-eval/` – Skripte der Modelltests. `tools/dev/` – Build-Hilfen.
+`dicio/` – Integrationsbasis (Dicio + Bibliotheksmodule `marmalade-stt`, `marmalade-tts`, `marmalade-ui`, `textproc`); eigener Code unter
+`dicio/app/src/main/kotlin/org/stypox/dicio/iris/`. `marmalade-stt/`, `marmalade-tts/` – gepinnte Ausgangsquellen (UI, Native, Tests).
+`tools/llm-eval/` – Skripte der Modelltests. `tools/dev/` – Build-Hilfen.
 
 ## Build
 
-JDK 21 **und** 17, Android SDK 36, NDK 26.3.11579264, CMake 3.22.1 (Details in HANDOFF.md).
+JDK 21 **und** 17, Android SDK 36, NDK 26.3.11579264, CMake 3.22.1 (Fallstricke in IMPLEMENTATION_STATUS.md).
 
 ```sh
-cd dicio && ./gradlew :app:assembleDebug --no-daemon && ./gradlew :app:testDebugUnitTest --no-daemon
+cd dicio && ./gradlew :app:testDebugUnitTest :app:assembleDebug --no-daemon
 ```
 
-Das Ergebnis ist eine Debug-signierte Testversion. Die APK (257 MB) liegt wegen der GitHub-Dateigrößengrenze nicht im
-Repository, Prüfsumme in [artifacts/README.md](artifacts/README.md).
+Ergebnis: Debug-signierte APK (258 MB, wegen GitHub-Dateilimit nicht im Repository; Prüfsumme in [artifacts/README.md](artifacts/README.md)).

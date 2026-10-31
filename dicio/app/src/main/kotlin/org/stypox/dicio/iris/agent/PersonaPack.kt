@@ -1,0 +1,147 @@
+package org.stypox.dicio.iris.agent
+
+import org.json.JSONArray
+import org.json.JSONObject
+import kotlin.random.Random
+
+/** A situation Iris can answer, with the values it fills in and which of them every template must keep. */
+enum class Situation(val key: String, val required: Set<String>, val allowed: Set<String>) {
+    WEATHER("weather", setOf("city", "temp"), setOf("city", "temp", "description", "wind")),
+    TIME("time", setOf("time"), setOf("time")),
+    ALARM_SET("alarm_set", setOf("time", "status"), setOf("time", "status")),
+    ALARM_NEXT("alarm_next", setOf("time"), setOf("time", "day")),
+    ALARM_NONE("alarm_none", emptySet(), emptySet()),
+    TIMER_SET("timer_set", setOf("duration"), setOf("duration")),
+    FLASHLIGHT_ON("flashlight_on", emptySet(), emptySet()),
+    FLASHLIGHT_OFF("flashlight_off", emptySet(), emptySet()),
+    MEDIA("media", emptySet(), setOf("action")),
+    APP_OPENED("app_opened", setOf("app"), setOf("app")),
+    APP_NOT_FOUND("app_not_found", setOf("app"), setOf("app")),
+    CALCULATION("calculation", setOf("result"), setOf("result")),
+    UNKNOWN("unknown", emptySet(), emptySet()),
+    ERROR("error", setOf("reason"), setOf("reason"));
+
+    companion object { fun byKey(k: String) = entries.firstOrNull { it.key == k } }
+}
+
+/**
+ * An importable personality: sentence templates per [Situation] plus word blocks ("opener", "closer" ...).
+ * Plain JSON so any chat AI can write one (docs/PERSONALITY_WORKFLOW.md). It contains only TEXT.
+ * Real values enter only through slots filled by the app from real results; templates may not
+ * contain digits and must keep the required slots, so a personality cannot invent or drop facts.
+ */
+data class PersonaPack(
+    val id: String,
+    val name: String,
+    val description: String,
+    val blocks: Map<String, List<String>>,
+    val responses: Map<Situation, List<String>>,
+) {
+    /**
+     * Picks a template for [situation], expands blocks and fills [slots]. Returns null if the pack has no
+     * template or a required value is missing; the caller then speaks Dicio's own text.
+     */
+    fun render(situation: Situation, slots: Map<String, String>, random: Random = Random.Default): String? {
+        val templates = responses[situation]?.takeIf { it.isNotEmpty() } ?: return null
+        if (!slots.keys.containsAll(situation.required)) return null
+        // only templates whose slots are all available
+        val usable = templates.filter { t -> SLOT.findAll(t).all { it.groupValues[1] in slots || it.groupValues[1] in blocks } }
+        if (usable.isEmpty()) return null
+        var out = usable[random.nextInt(usable.size)]
+        out = SLOT.replace(out) { m ->
+            val key = m.groupValues[1]
+            slots[key] ?: blocks[key]?.takeIf { it.isNotEmpty() }?.let { it[random.nextInt(it.size)] } ?: ""
+        }
+        return out.replace(Regex("\\s+"), " ").trim()
+    }
+
+    fun toJson(): JSONObject = JSONObject().put("format", FORMAT).put("name", name).put("description", description)
+        .put("blocks", JSONObject().also { o -> blocks.forEach { (k, v) -> o.put(k, JSONArray(v)) } })
+        .put("responses", JSONObject().also { o -> responses.forEach { (k, v) -> o.put(k.key, JSONArray(v)) } })
+
+    sealed interface Parsed {
+        data class Ok(val pack: PersonaPack) : Parsed
+        data class Invalid(val problems: List<String>) : Parsed
+    }
+
+    companion object {
+        const val FORMAT = "iris-persona-2"
+        const val MAX_TEMPLATES = 40
+        const val MAX_TEMPLATE_LEN = 200
+        const val MAX_BLOCK_ENTRIES = 60
+        const val MAX_BLOCK_LEN = 120
+        private val SLOT = Regex("\\{([a-z_]+)\\}")
+        private val BLOCK_NAME = Regex("[a-z_]+")
+
+        fun parse(raw: String): Parsed {
+            val problems = ArrayList<String>()
+            // chat AIs like to wrap JSON in ``` fences and add a sentence around it
+            val text = raw.trim()
+            val start = text.indexOf('{'); val end = text.lastIndexOf('}')
+            if (start < 0 || end <= start) return Parsed.Invalid(listOf("Kein JSON gefunden. Füge den kompletten Text der KI ein."))
+            val o = try { JSONObject(text.substring(start, end + 1)) } catch (e: Exception) {
+                return Parsed.Invalid(listOf("Das JSON ist fehlerhaft: ${e.message?.take(80)}"))
+            }
+            if (o.optString("format") != FORMAT) problems.add("\"format\" muss \"$FORMAT\" sein.")
+            val name = o.optString("name").trim()
+            if (name.isEmpty() || name.length > 40) problems.add("\"name\" fehlt oder ist länger als 40 Zeichen.")
+            val description = o.optString("description").trim().take(200)
+
+            fun checkText(where: String, t: String, maxLen: Int): Boolean {
+                if (t.length > maxLen) { problems.add("$where ist länger als $maxLen Zeichen."); return false }
+                if (t.any { it.isISOControl() }) { problems.add("$where enthält Steuerzeichen."); return false }
+                // facts only through slots: a typed number could "announce" an invented value
+                if (t.any { it.isDigit() }) { problems.add("$where enthält eine Ziffer. Zahlen kommen nur über Platzhalter."); return false }
+                return true
+            }
+
+            val blocks = LinkedHashMap<String, List<String>>()
+            o.optJSONObject("blocks")?.let { bo ->
+                for (key in bo.keys()) {
+                    if (!BLOCK_NAME.matches(key)) { problems.add("Bausteinname \"$key\" darf nur a-z und _ enthalten."); continue }
+                    val arr = bo.optJSONArray(key) ?: run { problems.add("blocks.$key muss eine Liste sein."); null } ?: continue
+                    if (arr.length() > MAX_BLOCK_ENTRIES) problems.add("blocks.$key hat mehr als $MAX_BLOCK_ENTRIES Einträge.")
+                    val items = ArrayList<String>()
+                    for (i in 0 until minOf(arr.length(), MAX_BLOCK_ENTRIES)) {
+                        val b = arr.optString(i).trim()
+                        if (b.isEmpty()) continue
+                        if (!checkText("blocks.$key[$i]", b, MAX_BLOCK_LEN)) continue
+                        if (b.contains('{') || b.contains('}')) { problems.add("blocks.$key[$i] darf keine Platzhalter oder Bausteine enthalten."); continue }
+                        items.add(b)
+                    }
+                    blocks[key] = items
+                }
+            }
+
+            val responses = LinkedHashMap<Situation, List<String>>()
+            val ro = o.optJSONObject("responses")
+            if (ro == null) problems.add("\"responses\" fehlt.") else {
+                for (key in ro.keys()) {
+                    val sit = Situation.byKey(key)
+                    if (sit == null) { problems.add("Unbekannte Situation \"$key\". Erlaubt: " + Situation.entries.joinToString { it.key }); continue }
+                    val arr = ro.optJSONArray(key) ?: run { problems.add("responses.$key muss eine Liste sein."); null } ?: continue
+                    if (arr.length() > MAX_TEMPLATES) problems.add("responses.$key hat mehr als $MAX_TEMPLATES Vorlagen.")
+                    val items = ArrayList<String>()
+                    for (i in 0 until minOf(arr.length(), MAX_TEMPLATES)) {
+                        val t = arr.optString(i).trim()
+                        if (t.isEmpty()) continue
+                        val where = "responses.$key[$i]"
+                        if (!checkText(where, t, MAX_TEMPLATE_LEN)) continue
+                        val used = SLOT.findAll(t).map { it.groupValues[1] }.toSet()
+                        val unknown = used.filter { it !in sit.allowed && it !in blocks }
+                        if (unknown.isNotEmpty()) { problems.add("$where nutzt unbekannte Platzhalter: ${unknown.joinToString { "{$it}" }}. Erlaubt: ${(sit.allowed + blocks.keys).joinToString { "{$it}" }}"); continue }
+                        val missing = sit.required.filter { it !in used }
+                        if (missing.isNotEmpty()) { problems.add("$where lässt Pflichtwerte weg: ${missing.joinToString { "{$it}" }}"); continue }
+                        if (t.replace(SLOT, "").count { it == '{' || it == '}' } > 0) { problems.add("$where hat unpassende geschweifte Klammern."); continue }
+                        items.add(t)
+                    }
+                    if (items.isNotEmpty()) responses[sit] = items
+                }
+                if (responses.isEmpty() && problems.isEmpty()) problems.add("Keine einzige gültige Vorlage in \"responses\".")
+            }
+            if (problems.isNotEmpty()) return Parsed.Invalid(problems.distinct().take(12))
+            val id = name.lowercase().replace(Regex("[^a-z0-9äöüß]+"), "-").trim('-').ifEmpty { "persona" }
+            return Parsed.Ok(PersonaPack(id, name, description, blocks, responses))
+        }
+    }
+}

@@ -1,5 +1,7 @@
 # LLM-Testbericht: Welches Modell, welcher Prompt?
 
+> **Hinweis 31.10.2026:** Der KI-Teil ist aus der APK ausgebaut (`dicio/app/src/ai-disabled/`), siehe `PLAN.md`. Dieser Bericht bleibt als Entscheidungsgrundlage für Phase 3. Auf dem Pixel 9 lief Gemma 4 E2B auf der GPU, der Kaltstart dauerte rund 40 Sekunden (Log des Nutzers); die Warm-Antwortzeit wurde nicht gemessen.
+
 Alle Zahlen stammen aus tatsächlich ausgeführten Läufen (Rohprotokolle in `reports/llm-*.log`, Skripte in
 `tools/llm-eval/`). **Kein Lauf fand auf dem Pixel 9 statt.** Gemessen wurde auf der x86-CPU der Cloud-Umgebung
 (4 Kerne, ohne GPU). Die Zeiten sind daher nur untereinander vergleichbar, nicht als Pixel-Werte zu lesen.

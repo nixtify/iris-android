@@ -76,8 +76,7 @@ android {
             jvmTarget = JvmTarget.fromTarget(libs.versions.java.get())
             // Just to opt in to future behavior and fix a warning; remove once the future behavior
             // becomes the default behavior. This is about @Annotations on data class fields.
-            // Iris: litertlm-android is built with Kotlin 2.4 metadata, this project uses 2.2.20
-            freeCompilerArgs = listOf("-Xannotation-default-target=param-property", "-Xskip-metadata-version-check")
+            freeCompilerArgs = listOf("-Xannotation-default-target=param-property")
         }
     }
 
@@ -229,21 +228,4 @@ fun gitBranch(): String {
 }
 
 // Local, user-imported MediaPipe-compatible language models.
-// Iris: litertlm-android pulls kotlin-stdlib 2.4.0 transitively; keep the project's Kotlin version
-configurations.configureEach {
-    resolutionStrategy.eachDependency {
-        if (requested.group == "org.jetbrains.kotlin" &&
-            (requested.name.startsWith("kotlin-stdlib") || requested.name == "kotlin-reflect")
-        ) {
-            useVersion(libs.versions.kotlin.get())
-        }
-    }
-}
-
-dependencies {
-    // Qwen/.task models (text tool protocol) and Gemma 4/.litertlm models (native tool calling)
-    implementation("com.google.mediapipe:tasks-genai:0.10.24")
-    implementation("com.google.ai.edge.litertlm:litertlm-android:0.19.0")
-}
-
 dependencies { implementation(project(":marmalade-stt")); implementation(project(":marmalade-tts")) }

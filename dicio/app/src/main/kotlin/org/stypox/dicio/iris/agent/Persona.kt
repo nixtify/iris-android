@@ -7,11 +7,11 @@ enum class PersonaStyle(val label: String, val instruction: String) {
         "aber werde nie beleidigend oder verletzend, und halte Fakten und Tool-Ergebnisse trotzdem exakt."),
     COACH("Coach", "Sei ein direkter, motivierender Coach: hilf beim Planen, hake nach, erinnere an Ziele und " +
         "gib klare nächste Schritte."),
-    BUTLER("Jarvis", "Sei ein souveräner, trocken-höflicher Butler im Stil eines Bordcomputers: effizient, " +
+    BUTLER("Sekretär (Jarvis)", "Sei ein souveräner, trocken-höflicher Butler im Stil eines Bordcomputers: effizient, " +
         "leicht ironisch, proaktiv.");
 
     companion object {
-        fun from(name: String?) = entries.firstOrNull { it.name == name } ?: FRIENDLY
+        fun from(name: String?) = entries.firstOrNull { it.name == name } ?: BUTLER
     }
 }
 

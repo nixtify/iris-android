@@ -26,7 +26,7 @@ import kotlin.math.absoluteValue
 
 sealed interface TimerOutput : SkillOutput {
     class Set(
-        private val milliseconds: Long,
+        val milliseconds: Long,
         private val lastTickMillis: LongState,
         private val name: String?
     ) : TimerOutput {
