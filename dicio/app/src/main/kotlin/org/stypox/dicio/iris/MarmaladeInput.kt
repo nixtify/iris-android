@@ -21,14 +21,23 @@ class MarmaladeInput @Inject constructor(
     @ApplicationContext private val context: Context,
     private val engines: SpeechEngineManager,
     private val installer: ModelInstaller,
+    private val speech: org.stypox.dicio.di.SpeechOutputDeviceWrapper,
 ) : SttInputDeviceWrapper {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val state = MutableStateFlow<SttState?>(SttState.Loaded)
     override val uiState: StateFlow<SttState?> = state
     private var job: Job? = null
+    private fun sttReady() = installer.state(engines.activeEngine.value.id).value == InstallState.Installed
+
+    private fun openSttSetup() {
+        context.startActivity(Intent(context, app.marmalade.stt.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
     override fun tryLoad(thenStartListeningEventListener: ((InputEvent) -> Unit)?): Boolean {
-        if (installer.state(engines.activeEngine.value.id).value != InstallState.Installed) {
-            context.startActivity(Intent(context, app.marmalade.stt.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        if (!sttReady()) {
+            // only interrupt the user with the Marmalade setup when they actually want to speak;
+            // a silent preload at app start must not open another screen
+            if (thenStartListeningEventListener != null) openSttSetup()
             return false
         }
         if (thenStartListeningEventListener != null) onClick(thenStartListeningEventListener)
@@ -36,7 +45,9 @@ class MarmaladeInput @Inject constructor(
     }
     override fun onClick(eventListener: (InputEvent) -> Unit) {
         if (job?.isActive == true) { stopListening(); return }
-        if (!tryLoad(null)) return
+        if (!sttReady()) { openSttSetup(); return }
+        // tapping the microphone interrupts the assistant (and keeps it from hearing itself)
+        speech.stopSpeaking()
         job = scope.launch {
             state.value = SttState.Loading(true)
             try {

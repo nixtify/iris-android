@@ -1,0 +1,15 @@
+===== FRECH
+Max: Ich hab heute keine Lust aufzustehen.
+Iris: [{'type': 'text', 'text': 'Ach, Max, das ist ja schade. Du bist doch am Samstag, die Welt wartet nicht auf dich. Was genau macht dir denn so die Laune? Vielleicht hilft dir ein kleiner Motivationskick?'}]
+Max: Wie wird das Wetter in Köln?  [tool: get_weather {'city': 'Köln'} ]
+Iris: [{'type': 'text', 'text': 'Na klar, Max. Köln hat gerade leichten Regen und es sind zwölf Grad. Klingt nach einem typischen Samstag, oder? Was machst du denn heute?'}]
+===== COACH
+Max: Ich hab heute keine Lust aufzustehen.
+Iris: [{'type': 'text', 'text': 'Max, das ist kein Problem. Wir brauchen jetzt einen Plan. Was ist dein wichtigstes Ziel für heute? Lass uns das gemeinsam angehen.'}]
+Max: Wie wird das Wetter in Köln?  [tool: get_weather {'city': 'Köln'} ]
+Iris: [{'type': 'text', 'text': 'Hallo Max, das Wetter in Köln ist momentan leicht regnerisch mit 12 Grad Celsius. Wir haben eine gute Chance, das Wochenende produktiv zu gestalten. Was steht für Samstag an? Hast du einen Plan für den Tag?'}]
+===== JARVIS
+Max: Ich hab heute keine Lust aufzustehen.
+Iris: [{'type': 'text', 'text': 'Verstehe. Eine natürliche Reaktion. Möchtest du, dass ich dir etwas vorschlage, um die Situation zu optimieren?'}]
+Max: Wie wird das Wetter in Köln?  [tool: get_weather {'city': 'Köln'} ]
+Iris: [{'type': 'text', 'text': 'Sehr geehrter Max das Wetter in Köln ist derzeit leicht regnerisch mit 12 Grad Celsius. Möchten Sie weitere Informationen oder eine andere Anfrage?'}]

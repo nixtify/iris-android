@@ -29,20 +29,25 @@
 
     <!-- allowBackup=false because of a critical nasty bug: https://medium.com/p/924c91bafcac -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <!-- Iris: calendar tools. Both are requested at runtime, only when the user asks for calendar actions. -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
+    <queries>
+        <!-- Iris: Tasks.org is addressed by package name for the add_task tool -->
+        <package android:name="org.tasks" />
+    </queries>
+
     <application
         android:name=".App"
         android:allowBackup="false"
         android:fullBackupContent="@xml/full_backup_content"
         android:icon="@mipmap/ic_launcher"
-        android:label="@string/app_name"
+        android:label="Iris"
         android:supportsRtl="true"
         android:theme="@style/AppTheme"
         tools:ignore="GoogleAppIndexingWarning"
         android:dataExtractionRules="@xml/data_extraction_rules">
-
-        <activity android:name="org.stypox.dicio.iris.ModelSetupActivity" android:exported="true" android:label="Iris KI einrichten">
-            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
-        </activity>
+        <activity android:name="org.stypox.dicio.iris.ui.IrisSettingsActivity" android:exported="false" android:label="Iris" />
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -81,30 +86,8 @@
             android:exported="true"
             android:theme="@style/SttPopupTheme"
             android:windowSoftInputMode="adjustResize">
-
-            <intent-filter>
-                <category android:name="android.intent.category.DEFAULT" />
-                <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
-            </intent-filter>
         </activity>
-
-        <service
-            android:name=".io.input.stt_service.SttService"
-            android:description="@string/stt_service_label"
-            android:directBootAware="true"
-            android:exported="true"
-            android:foregroundServiceType="microphone"
-            android:icon="@mipmap/ic_launcher"
-            android:label="@string/stt_service_label"
-            android:permission="android.permission.RECORD_AUDIO">
-            <intent-filter>
-                <action android:name="android.speech.RecognitionService"/>
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
-            <meta-data
-                android:name="android.speech"
-                android:resource="@xml/stt_service_metadata" />
-        </service>
+        <!-- Iris: Dicio's own RecognitionService removed; Marmalade STT's MarmaladeRecognitionService is the system recognizer -->
 
         <service
             android:name=".skills.notify.NotifyHandler"

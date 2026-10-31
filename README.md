@@ -1,27 +1,36 @@
-# Iris – Android-Assistent, Entwicklungsübergabe
+# Iris – lokaler, KI-gesteuerter Sprachassistent für Android
 
-**Unfertiger Integrationsstand. Keine auf einem Pixel getestete Gesamtversion.**
+**Testversion, noch nicht auf einem Gerät ausgeführt.** Eine APK, eine Oberfläche, ein Einstellungsbereich:
+Marmalade STT (Spracherkennung, Diktat) → lokales Sprachmodell entscheidet und nutzt Werkzeuge → Marmalade TTS spricht.
+Dicio liefert die Skills (Wetter, Timer, Medien, Taschenlampe, App-Start …) als kontrollierte Werkzeuge. Ziel: Pixel 9 mit
+GrapheneOS, Deutsch, offline zuerst, ohne Google-Dienste.
 
-Ziel: eine APK für Pixel 9 mit GrapheneOS und Deutsch als Hauptsprache. Marmalade STT erkennt Sprache, ein lokales austauschbares LLM interpretiert Anfragen, Dicio führt kontrollierte Skills aus, Marmalade TTS spricht das tatsächliche Ergebnis. Modellverwaltung, Einrichtung und Berechtigungen gehören in diese App.
+- Was geht und was **nicht**: [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md)
+- Test auf dem Pixel: [TESTANLEITUNG.md](TESTANLEITUNG.md)
+- Modellwahl mit Messwerten: [docs/LLM_TEST_REPORT.md](docs/LLM_TEST_REPORT.md)
+- Übergabe, Architektur, nächste Schritte: [HANDOFF.md](HANDOFF.md) · Plan: [PLAN.md](PLAN.md)
+- Herkunft/Lizenzen: [UPSTREAMS.md](UPSTREAMS.md) · Build-/Testprotokolle: [reports/](reports/)
 
-Die bisherigen Quellen, Integrationsänderungen, Buildprotokolle und eine ausführliche Übergabe sind hier gesichert. Die vorhandenen APKs unter artifacts/ sind ältere, klar bezeichnete Zwischenstände, **keine fertige Zusammenführung aller drei Projekte**.
+## Kern in drei Sätzen
 
-- [Übergabe und Architektur](HANDOFF.md)
-- [Aktueller Projektkontext](.ai/CONTEXT.md)
-- [Herkunft und Lizenzen](UPSTREAMS.md)
-- [Tatsächliche Buildprotokolle](reports/)
+Das Sprachmodell (Standard: Gemma 4 E2B über LiteRT-LM; austauschbar, optional Cloud) bekommt pro Anfrage nur die passenden
+Werkzeuge, schlägt Aufrufe strukturiert vor und kann selbst nichts ausführen. Die App validiert jeden Aufruf, führt ihn aus
+und lässt jeden gesprochenen Satz prüfen (keine behaupteten Aktionen ohne Tool-Bestätigung, keine erfundenen Zahlen). Sätze
+werden schon gesprochen, während das Modell weiterschreibt; Charakter (frech, Coach, Jarvis …) ist in den Einstellungen wählbar.
 
 ## Struktur
 
-`dicio/` ist die aktuelle Integrationsbasis. Dort liegen die neue KI-Anbindung, Marmalade-Bibliotheksmodule und Dicios gesamte ursprüngliche Skill-/UI-Basis. `marmalade-stt/` und `marmalade-tts/` enthalten die gepinnten Ausgangsquellen einschließlich nativer Komponenten, Tests und Werkzeuge. Die neuen Bibliotheksmodule verwenden teilweise deren Ressourcen und Quellpfade; die Ordnerstruktur deshalb erhalten.
+`dicio/` – Integrationsbasis (Dicio + Bibliotheksmodule `marmalade-stt`, `marmalade-tts`, `marmalade-ui`, `textproc`);
+neuer Code unter `dicio/app/src/main/kotlin/org/stypox/dicio/iris/`. `marmalade-stt/`, `marmalade-tts/` – gepinnte
+Ausgangsquellen (UI, Native, Tests). `tools/llm-eval/` – Skripte der Modelltests. `tools/dev/` – Build-Hilfen.
 
 ## Build
 
-JDK 21 und JDK 17, Android SDK 36, NDK 26.3.11579264, CMake 3.22.1. `ANDROID_HOME` auf das SDK setzen. Gradle muss beide JDKs erkennen; gegebenenfalls in der persönlichen Gradle-Konfiguration `org.gradle.java.installations.paths` setzen. Keine Zugangsdaten oder lokalen SDK-Pfade sind mitgeliefert.
+JDK 21 **und** 17, Android SDK 36, NDK 26.3.11579264, CMake 3.22.1 (Details in HANDOFF.md).
 
 ```sh
-cd dicio
-./gradlew --no-daemon --max-workers=2 :app:assembleDebug
+cd dicio && ./gradlew :app:assembleDebug --no-daemon && ./gradlew :app:testDebugUnitTest --no-daemon
 ```
 
-Der letzte komplette Integrationsbuild ist gescheitert. Details und eine anschließend angewandte, noch nicht getestete Klassenpfadkorrektur stehen in HANDOFF.md. Keine CI wurde eingerichtet oder gestartet. Die Bibliotheksmodule übernehmen für den Prototyp die aus dem erfolgreichen STT-Build erzeugten JNI-Bibliotheken; entsprechender nativer Quellcode liegt bei. Eine saubere Gradle-Verknüpfung zum nativen Source-Build ist noch nötig.
+Das Ergebnis ist eine Debug-signierte Testversion. Die APK (257 MB) liegt wegen der GitHub-Dateigrößengrenze nicht im
+Repository, Prüfsumme in [artifacts/README.md](artifacts/README.md).

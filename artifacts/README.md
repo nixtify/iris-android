@@ -1,13 +1,15 @@
-Entwicklungsübergabe – keine fertige Gesamtversion.
+# Artefakte
 
-Der Quellstand auf main enthält Dicio, beide Marmalade-Ausgangsprojekte und den begonnenen gemeinsamen Integrationscode. Einstieg: README.md und HANDOFF.md. Dort stehen Architektur, tatsächlich ausgeführte Builds, letzter Fehler und nächste Schritte für eine andere KI oder Entwickler.
+**Aktuelle Testversion (nicht im Repository, 257 MB > GitHub-Dateilimit):** `app-debug.apk`
+`app.iris.assistant.debug`, versionName `4.2-debug`, ARM64, Debug-Schlüssel.
 
-Die APKs hier sind ältere Zwischenstände:
-- iris-dicio-llm-arm64-debug.apk: erfolgreicher Build von Dicio plus lokaler LLM-Anbindung, OHNE eingebautes Marmalade STT/TTS. Modell muss passend für MediaPipe importiert werden; keine getestete Modelldatei beigelegt.
-- app-fdroid-arm64-v8a-debug.apk: unverändertes Marmalade-STT-Ausgangsprojekt, separat gebaut. Keine integrierte Iris-App.
+SHA-256: `556c02f544d617ceb05316d00fb34bdfefc07979ae8e0333e8e3ad38f30af0a2` (gebaut aus Commit des Branches `claude/iris-llm-first`
+vor Hinzufügen dieser Dokumentation; Quellcode des Builds = Branch-Stand).
 
-Die jetzige vollständige Zusammenführung aller drei Projekte ist NICHT erfolgreich gebaut. Letzter Build scheiterte in Hilt am Klassenpfad; eine Korrektur wurde danach angewandt, aber noch nicht erneut gebaut. Keine Installation oder Funktion auf Pixel 9/GrapheneOS getestet. Keine behauptete NPU-Beschleunigung. Details und Buildlogs sind im Repository.
+Auf keinem Gerät ausgeführt. Siehe `TESTANLEITUNG.md`.
 
-Der Release-Asset-Upload scheiterte mit HTTP 401 am Upload-Endpunkt. Die Dateien wurden deshalb direkt im Repository unter artifacts/ gesichert.
+## Ältere Dateien in diesem Ordner (überholt)
 
-Beide APKs sind nur mit Debug-Schlüssel signierte Testartefakte. Die funktionierenden Buildartefakte ermöglichen Sichtung des früheren Stands, ersetzen aber keine Gesamtversion.
+- `iris-dicio-llm-arm64-debug.apk`: Dicio + alte LLM-Anbindung ohne Marmalade.
+- `app-fdroid-arm64-v8a-debug.apk`: unverändertes Marmalade-STT-Ausgangsprojekt.
+Beide sind historische Zwischenstände, nicht die Gesamtanwendung.

@@ -1,0 +1,24 @@
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:  70%|██████▉   | 235/338 [00:00<00:00, 2331.08it/s]Loading weights: 100%|██████████| 338/338 [00:00<00:00, 3088.86it/s]
+VARIANT R2
+[OK ] Wie wird das Wetter in Köln? offered=['get_weather'] -> call=get_weather args={'city': 'Köln'} | ''
+[OK ] Kannst du mir sagen, wie das Wetter in Köln wird? offered=['get_weather'] -> call=get_weather args={'city': 'Köln'} | ''
+[OK ] Stell mir einen Wecker auf 7 Uhr 30. offered=['set_alarm', 'get_next_alarm', 'open_alarm_list'] -> call=set_alarm args={'hour': 7, 'minute': 30} | ''
+[BAD] Weck mich morgen früh. offered=['set_alarm', 'get_next_alarm'] -> call=set_alarm args={'hour': 7, 'minute': 0} | ''
+[BAD] Wie spät ist es? offered=['get_time'] -> call=None args=None | 'Präsicht! Ich kann dir leider nicht sagen, wie spät es ist, da ich keine Informationen über die Uhrz'
+[OK ] Mach die Taschenlampe an. offered=['flashlight'] -> call=flashlight args={'on': True} | ''
+[OK ] Spiel das nächste Lied. offered=['media_control'] -> call=media_control args={'action': 'next'} | ''
+[OK ] Öffne die Kamera. offered=['open_app'] -> call=open_app args={'app': 'Camera'} | ''
+[OK ] Was kostet 17 mal 23? offered=['calculate'] -> call=calculate args={'expression': '17*23'} | ''
+[OK ] Welche Termine habe ich morgen? offered=['get_calendar_events', 'add_calendar_event'] -> call=get_calendar_events args={'date': '', 'days': 1} | ''
+[OK ] Setz Milch auf meine Einkaufsliste in Tasks. offered=['add_task'] -> call=add_task args={'title': 'Milch hinzufügen'} | ''
+[OK ] Erzähl mir kurz, warum der Himmel blau ist. offered=[] -> call=None args=None | 'Ich kann dir leider nicht sagen, warum der Himmel blau ist, da ich Informationen über die Naturwisse'
+[OK ] Hallo, wie geht's dir? offered=[] -> call=None args=None | 'Ich bin ich, aber ich kann leider nichts tun oder fühlen. Ich stehe hier nur zu Verfügung, um Fragen'
+[OK ] Stell einen Timer auf zehn Minuten. offered=['set_timer'] -> call=set_timer args={'minutes': 10} | ''
+[OK ] Mach mal Licht. offered=['flashlight', 'calculate'] -> call=flashlight args={'on': True} | ''
+[BAD] Brauche ich heute einen Regenschirm? offered=['get_weather'] -> call=None args=None | 'Ich kann leider nicht sagen, ob es regnet, da ich keine aktuelle Weatherdaten habe. Ich kann dir abe'
+[BAD] Schreib auf: Zahnarzt anrufen. offered=['add_note'] -> call=None args=None | 'Ähnlich wie bei dir kann ich leider nicht selbst telefonieren oder mich anrufen. Ich bin nur ein Ass'
+[OK ] Navigier mich nach Hamburg. offered=['navigate'] -> call=navigate args={'where': 'Hamburg'} | ''
+[OK ] Mach die Musik aus. offered=['media_control'] -> call=media_control args={'action': 'pause'} | ''
+[OK ] Was ist 15 Prozent von 80? offered=['calculate'] -> call=calculate args={'expression': '15/100*80'} | ''
+
+RESULT 16/20 correct; longest prompt 453 tokens; avg 3.6s per generation (CPU bf16, this machine)

@@ -18,7 +18,7 @@ import org.stypox.dicio.io.graphical.ReportButton
 import org.stypox.dicio.util.getString
 
 sealed interface FlashlightOutput : SkillOutput {
-    data class Success(private val turnedOn: Boolean) : FlashlightOutput,
+    data class Success(val turnedOn: Boolean) : FlashlightOutput,
         HeadlineSpeechSkillOutput {
         override fun getSpeechOutput(ctx: SkillContext): String =
             if (turnedOn) {

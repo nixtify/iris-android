@@ -1,56 +1,76 @@
-# Übergabe an die nächste KI / Entwicklung
+# Übergabe (Stand 31.10.2026, Branch `claude/iris-llm-first`)
 
-Stand: 31.10.2026. Dieses Dokument ist maßgeblich; frühere Pläne und Statusnotizen sind historische Zwischenstände.
+Dieses Dokument ersetzt die frühere Übergabe. Lies zuerst `IMPLEMENTATION_STATUS.md` (was geht/fehlt),
+`docs/LLM_TEST_REPORT.md` (Modellwahl mit Messwerten) und `TESTANLEITUNG.md`.
 
-## Nutzerziel
+## Nutzerziel (unverändert)
 
-Eine installierbare APK, keine separaten STT-/TTS-Installationen. Ein grober Chatverlauf mit Mikrofontaste reicht zunächst. Spracheingabe → lokales LLM → Dicio-Skill/Android-Aktion → gesprochene Antwort. Der Nutzer will testen, keine weitere reine Planung. Marmalades vollständige Einrichtung, Einstellungen, Modell- und Stimmenverwaltung erhalten. Offline als Standard, Cloud optional. Pixel 9, GrapheneOS, Deutsch. Alle technisch sinnvollen Dicio-Funktionen erhalten und später fehlende deutsche Skills ergänzen.
+Ein Android-Sprachassistent wie „Jarvis": Sprache → Text (Marmalade STT) → **KI entscheidet** und nutzt Werkzeuge
+(Dicio-Skills, Android-Aktionen) → Antwort gesprochen (Marmalade TTS), responsiv, mit einstellbarer Persönlichkeit
+(nett / frech / Coach …). Offline als Standard, Cloud nur freiwillig. Pixel 9, GrapheneOS, Deutsch. Die gesamte
+Einrichtung und Verwaltung von STT/TTS bleibt die originale Marmalade-Oberfläche. Dicio ist Skill-Referenz, **nicht** der Entscheider.
 
-Testfälle: freie Formulierungen zu Wetter in Köln, Wecker stellen/anzeigen, aktuelle Zeit, App öffnen, Mediensteuerung/Lieder sowie Dicios weitere Funktionen. Wetterwerte ausschließlich aus Dicios Wettertool; keine allgemeine Webrecherche, keine erfundenen Werte. Bei fehlender Uhrzeit nachfragen. Ergebnisse und Fehler wahrheitsgemäß aussprechen.
+## Was sich gegenüber dem Vorgänger-Stand geändert hat
 
-## Gewählte Architektur und implementierter Code
+Der Vorgänger lief als „STT → Dicio-Satzmatcher → nur bei Nichterkennen LLM → LLM-Text zurück in einen Dicio-Satz
+übersetzen". Das war nicht LLM-first und mischte Zuständigkeiten. Jetzt:
 
-Die eigentliche Integration liegt in `dicio/`, nicht im ursprünglichen leeren Iris-Checkout. Dicio bleibt Besitzer von Application, Assistenten-UI, Gesprächsverlauf, SkillEvaluator und Berechtigungsablauf. Die beiden Marmalade-Apps werden als Android-Libraries kompiliert und ihre Activities/Services im selben APK-Manifest zusammengeführt.
+1. **Build funktioniert** (vorher nie): Ursachen waren fehlende espeak-ng-`CMakeLists.txt` (siehe unten), `dicio/` ohne eigenes
+   `.git`, JDK-17-Toolchain, Maven-429, Kotlin-2.4-Metadaten von LiteRT-LM.
+2. **Neuer Agent** in `dicio/app/src/main/kotlin/org/stypox/dicio/iris/`:
+   - `agent/Agent.kt` – Schleife Nutzertext → Modell → validierte Tool-Aufrufe → Ergebnis → Modell; streamt Sätze zur Sprachausgabe.
+   - `agent/Tool.kt` – `Tool`, `ToolRegistry` (Whitelist, Parameter-/Bereichsprüfung, `precheck` gegen den Nutzerwortlaut), `SpokenNumbers`.
+   - `agent/ToolSelector.kt` – bietet pro Anfrage nur passende Tools an (Stichwörter je Tool; Gründe in `docs/LLM_TEST_REPORT.md`).
+   - `agent/ClaimGuard.kt`, `NumberGuard.kt` – keine ungedeckten Erfolgsbehauptungen, keine erfundenen Zahlen (inkl. Zahlwörter).
+   - `agent/PromptBuilder.kt`, `TextProtocolBackend.kt`, `ChatTemplate.kt`, `StreamGate.kt`, `SentenceSplitter.kt`, `ToolCallParser.kt`, `Persona.kt`.
+   - `backend/LiteRtLmBackend.kt` (Gemma 4, natives Tool-Calling), `backend/MediaPipeBackend.kt` (Qwen, Text-Protokoll),
+     `backend/OpenAiCompatBackend.kt` (optionale Cloud).
+   - `tools/SkillTools.kt` (Dicio-Skills als typisierte Tools, rufen `generateOutput(ctx, Sentences.X.Y(...))` direkt), `tools/AndroidTools.kt`.
+   - `core/` – Einstellungen (`IrisPrefs`), Modellkatalog mit SHA-256 (`ModelCatalog`), Download/Import (`ModelManager`).
+   - `ui/IrisSettingsActivity.kt` – Modellverwaltung, Persönlichkeit, Verhalten, Cloud, Modelltest; Einstieg zu den Marmalade-Oberflächen.
+   - `IrisAssistant.kt` – verdrahtet alles (Hilt-Singleton). `MarmaladeInput.kt` – STT-Adapter (Mikrofon-Tippen unterbricht die Sprachausgabe).
+3. **Kleine Eingriffe in Dicio** (alle mit „Iris" kommentiert): `SkillEvaluator.kt` (LLM-Pfad, Barge-in, Schnellbefehle),
+   `SkillHandler.kt` (`skillsById`), `MainSettingsScreen.kt` (Eintrag), `MainActivity.kt` (Erststart-Einrichtung),
+   `OpenOutput.kt`/`FlashlightOutput.kt` (Felder öffentlich), Manifest (Kalenderrechte, `<queries>` für Tasks.org, eigener
+   `RecognitionService` von Dicio entfernt, fester Label „Iris"), `build.gradle.kts`.
+4. Deutsche Dicio-Sätze ergänzt: `sentences/de/{flashlight,notify,joke}.yml`.
+5. Alter `LocalRouter`/`ModelSetupActivity` entfernt.
 
-- `app/.../iris/LocalRouter.kt`: MediaPipe tasks-genai 0.10.24, Modellimport aus app-privatem Speicher, GPU standardmäßig oder explizit CPU. Ein Mutex serialisiert Inferenz. Modellantworten müssen JSON mit erlaubten Aktionsnamen sein; Felder, Zahlenbereiche und erwarteter Dicio-Zielskill werden geprüft. Ein vorheriger Dialogschritt wird als Kontext gehalten. Kein GGUF-Backend, kein nachgewiesener NPU-Pfad, keine automatische Modellauswahl oder getestete Modelldatei.
-- `app/.../iris/ModelSetupActivity.kt`: einfache Modellimport-Oberfläche, GPU-Schalter, Einstieg in beide internen Marmalade-Activities und Dicio. Noch keine durchgehende geführte Einrichtung. Zwei Launcher-Einstiege.
-- `app/.../eval/SkillEvaluator.kt`: direkte Dicio-Befehle zuerst; nur nicht erkannte Eingaben gehen ans LLM. Wetter, Zeit, App-Start und Medien werden auf kanonische deutsche Dicio-Befehle abgebildet. Berechtigungen bleiben bei Dicio. Antworten bestehender Skills werden direkt angezeigt/gesprochen, Wetterwerte nicht vom LLM erzeugt. Das ist noch keine vollständige strukturierte Tool-API für alle Skills.
-- Wecker: explizite AlarmClock-Intents (SET_ALARM / SHOW_ALARMS). Die App meldet die Übergabe an die Uhr-App. Es gibt keinen zuverlässigen Speichernachweis und keine ausgelesene Weckerliste. Nicht „Wecker gestellt“ behaupten, solange die Speicherung nicht bestätigt werden kann.
-- `app/.../iris/MarmaladeInput.kt`: Adapter von SpeechEngineManager/SttEvent auf Dicios SttInputDeviceWrapper/InputEvent. APPS-Surface, Deutsch, kurze Befehle. Bei fehlendem Modell öffnet sich die mitgelieferte Marmalade-STT-Einrichtung.
-- `app/.../di/SttInputDeviceWrapper.kt`: Provider liefert den neuen Marmalade-Adapter.
-- `app/.../io/speech/AndroidTtsSpeechDevice.kt`: Android-TTS wird explizit mit der eigenen Paket-ID initialisiert, damit der im selben APK registrierte Marmalade-TTS-Service verwendet wird. Diese Selbstbindung ist auf Gerät noch ungetestet.
-- `app/.../App.kt`: startet die übernommenen STT- und TTS-Initialisierer. Marmalade Application-Klassen sind im Library-Modul zu injizierbaren ContextWrapper-Initialisierern umgewandelt; nur Dicio besitzt die echte Application.
-- `marmalade-stt/` und `marmalade-tts/` innerhalb von `dicio/`: Bibliotheks-Buildskripte, kopierter Kotlin-Code, angepasste Manifeste ohne zweite Application/Launcher. STT-Preferences sind mit `@Named("iris-stt-settings")` getrennt; TTS nutzt eigene Preferences.
-- Root-Nachbarordner `marmalade-stt/` und `marmalade-tts/`: Ausgangsquellen, Ressourcen, Tests, native Komponenten und Werkzeuge bleiben erhalten. STT textproc und die Marmalade-UI werden als weitere Module eingebunden.
+## Wichtigste Entscheidung: Gemma 4 E2B statt Qwen2.5
 
-## Tatsächliche Builds und Prüfungen
+Gemessen (x86-CPU, 20 Aufgaben): Gemma 4 E2B 19/20 beim ersten Versuch, 1,7 s; Qwen2.5-1.5B 16/20 direkt (20/20 erst mit
+Korrekturversuch), 3,8 s, mit deutschen Fehlbildungen. Details und Einschränkungen: `docs/LLM_TEST_REPORT.md`.
+`.litertlm` läuft über `litertlm-android:0.19.0`; `.task` weiter über MediaPipe `tasks-genai:0.10.24`.
 
-1. Unverändertes Marmalade STT: ARM64-Fdroid-Debug-APK erfolgreich gebaut. Native Lizenzprüfung bestand (kein espeak/piper im STT-APK). APK als separater Upstream-Zwischenstand unter artifacts/.
-2. Marmalade-TTS-Unit-Tests: nach vielen Netzwerkfehlern beim Abruf von Robolectric-Testabhängigkeiten abgebrochen. Keine bestandene Suite behaupten.
-3. Dicio plus LocalRouter, noch ohne Marmalade: `:app:assembleDebug` erfolgreich in 7m40s. apksigner-Signaturprüfung und aapt-Metadatenprüfung erfolgreich. APK SHA-256: `95d4a38b76b9a518b6c3571997e3380f06e8fbf1413196398b226bf66c10c1de`. Diese APK ist NICHT der jetzige vollständige Integrationsquellstand.
-4. Gemeinsamer Build: beide Marmalade-Kotlinmodule kompilierten. Erster Manifestfehler durch XML-Namespace-Präfix korrigiert. Nächster Build scheiterte in `:app:hiltJavaCompileDebug`: `androidx.datastore.preferences.core.Preferences` fehlt auf dem Compiler-Klassenpfad der App. Protokoll: `reports/iris-all-build3.log`.
-5. Danach wurden die `implementation`-Abhängigkeiten beider Marmalade-Librarymodule in `api` geändert, damit Hilt ihre Typen im App-Klassenpfad sieht. Diese Korrektur ist noch NICHT erneut gebaut. Prüfen, ob einzelne gezielte `api`-Abhängigkeiten genügen.
-6. `adb devices` zeigte kein Gerät. Keine Installation, Audio-/Weckerprüfung, Modellinferenz, Benchmark oder GrapheneOS-Abnahme durchgeführt.
+## Build (reproduziert, siehe `reports/iris-build-debug-apk-success.log`)
 
-## Nächste konkrete Arbeiten
+```sh
+export ANDROID_HOME=/opt/android-sdk          # SDK 36, build-tools 36.0.0, NDK 26.3.11579264, CMake 3.22.1
+cp tools/dev/gradle-init-maven-mirror.gradle ~/.gradle/init.d/   # nur nötig bei Maven-429
+# ~/.gradle/gradle.properties: org.gradle.java.installations.paths=<JDK17>,<JDK21>
+cd dicio && ./gradlew :app:assembleDebug --no-daemon     # → app/build/outputs/apk/debug/app-debug.apk (~257 MB)
+./gradlew :app:testDebugUnitTest --no-daemon              # 52 Tests
+```
+Lauf auf 4 Kernen/15 GB: Erstbuild ~8 Minuten, danach ~1 Minute.
 
-1. Integrationsbuild mit genügend Speicher erneut ausführen, Hilt-Graph und alle weiteren Compiler-/Manifest-/JNI-Konflikte lösen. Nicht mit dem älteren Dicio+LLM-APK verwechseln.
-2. Nativen Marmalade-TTS-CMake-Build und Android-16-KB-Seitenausrichtung prüfen. Das neue Library-Skript hat nicht alle nativen Flags des Originals übernommen. STT-JNI liegt für diesen Snapshot aus dem erfolgreichen Originalbuild bei; zum Reproduzieren Original-STT-Build verwenden und nur sherpa-onnx-jni/marmalade-cpu übernehmen. ONNX Runtime wird gemeinsam auf 1.28.0 aufgelöst; TTS war ursprünglich 1.26.0. Beides auf echte Laufzeitverträglichkeit prüfen.
-3. Frischen Installationsstart auf Pixel 9 prüfen: Hilt-Appinitialisierung, TTS-Katalog/Assets/Room-Seeding, STT-Modelldownload und Auswahl, deutscher TTS-Modell-/Stimmendownload. Es ist noch keine deutsche Stimme oder Parakeet-Installation in der Gesamtapp auf Gerät nachgewiesen.
-4. Resource-Namenskollisionen der drei Apps prüfen. Namespaces allein verhindern keine finalen Android-Ressourcenkollisionen. Assets/Privacy-/Lizenzanzeigen und Manifest-Settings-Aliase kontrollieren.
-5. Eine wirklich kompatible MediaPipe-Modelldatei auswählen, Lizenz/Download dokumentieren und testen. Beliebige `.task`-/`.bin`-Dateien sind nicht automatisch kompatibel. Unterscheiden zwischen allgemeiner Konversation, Rückfragen und tatsächlichen Toolresultaten. Verhindern, dass ein freier `reply`-Text Erfolge erfindet. Mehrturn-Kontext/Abbruch/Fehlerbehandlung verbessern; keine neue Modellinferenz während laufender Aktion unkontrolliert starten.
-6. Modellimport/KI-, STT-, TTS-Einrichtung in einen verständlichen Ablauf bringen. Mikrofon, Benachrichtigungen, Medien-Benachrichtigungszugriff und Android-Assist-/IME-/TTS-Rollen nur bei Bedarf erklären und anfordern. Dicio-Inputeinstellungen passen noch nicht vollständig zum nun fest verdrahteten Marmalade-Adapter. TTS-Neuinitialisierung nach Stimmen-/Spracheinstellung prüfen.
-7. Alle Dicio-Skills als kontrollierte strukturierte Tools abdecken; aktuell gibt es nur die oben genannten LLM-Routen. Die ursprüngliche Dicio-Skillbasis liegt vollständig bei, aber nicht jeder Skill besitzt deutsche Satzdefinitionen oder eine KI-Tooldefinition.
-8. End-to-End-Tests und aussagekräftige Validator-/Fehlertests ergänzen. Erst danach einen als Gesamtversion bezeichneten APK-Prerelease liefern.
+## Nächste Schritte (nach Wichtigkeit)
 
-## Bekannte Grenzen / dritte Perspektive
+1. **Pixel-9-Test** nach `TESTANLEITUNG.md`. Zuerst: Modell-Download, „Modell testen" (GPU vs. CPU), TTS-Selbstbindung
+   (`AndroidTtsSpeechDevice` mit eigener Paket-ID), STT-Adapter. Ergebnisse hier eintragen.
+2. Falls Gemma auf der Tensor-G4-GPU nicht läuft/zu langsam ist: CPU-Wert messen; Alternative E4B oder anderes `.litertlm`
+   (z. B. Qwen3) im Katalog; Prefill-Zeit der Systemprompts (~300–550 Tokens) beobachten.
+3. **Assistant-Pop-up** (kompaktes Overlay mit Live-Transkript, wie Marmalades Recognize-Sheet) als eigene Activity auf Basis
+   des `SkillEvaluator.state`-Flows bauen, `ASSIST`-Intent darauf umstellen.
+4. Echtes Dazwischenreden: Mikrofon während der Ausgabe offen lassen erfordert Echo-Unterdrückung (AEC) – eigenes Thema.
+5. Weitere Tools: Telefon (mit Bestätigung), Übersetzung, Kontakte lesen, Medien-Details, Kalender ändern (mit Bestätigung).
+6. Diktat-Textkorrektur per KI (Marmalade-IME → Agent mit Modus „nur korrigieren").
+7. STT-JNI aus dem Quellbaum bauen statt vorkompilierte `.so` zu übernehmen; ONNX-Runtime-Versionen verifizieren.
+8. Release-Signatur, CI, Lizenz-/Notice-Seite in der App, Cloud-Schlüssel im Keystore.
 
-Die Architektur ist ein schnell erstellter Integrationsprototyp, keine nachgewiesene ideale Lösung. Prüfen, ob dedizierte STT-/TTS-Facades statt System-Service-Selbstbindung und vollständigen UI-Modulen robuster sind. Die aktuelle LLM-Anbindung normalisiert Text für Dicios Satzmatcher; langfristig besser direkt typisierte Skills ansprechen. Auch das JSON-Verhalten eines kleinen Modells muss getestet werden; ein Prompt ist keine technische Garantie gegen Halluzinationen. Wecker prüfen/lesen braucht mehr als ACTION_SHOW_ALARMS.
+## Fallstricke, die schon Zeit gekostet haben
 
-Dicios Wettertool ruft OpenWeatherMap current weather auf, nicht eine Vorhersage. Ohne Stadt nutzt der Originalcode IP-Ortung über ipinfo.io. Für den ersten Test reichen aktuelle Werte mit ehrlicher Kennzeichnung. Wetter braucht Netzwerk; Sprache und LLM sollen lokal bleiben.
-
-Pixel 9 hat Tensor G4. Keine NPU-Nutzung ist bewiesen. Marmalades eingecheckte Untersuchungen nennen Einschränkungen der verfügbaren Tensor-SDK-Pfade; Aussagen vor Umsetzung anhand aktueller Herstellerdokumentation prüfen. GPU ist in LocalRouter lediglich angefordert, nicht auf Pixel gemessen. CPU ist bei STT/TTS nicht pauschal ineffizienter: Operatorunterstützung, Latenz, Energie und Temperatur auf dem Gerät vergleichen.
-
-## Umgebung / Reproduktion
-
-Die ursprüngliche Cloud hatte ein 7.9-GB-Laufwerk; es lief voll. Caches, CLDR und erzeugte native STT-/TTS-Zwischendateien wurden ohne Löschung nach `/tmp/iris-build-cache` verschoben und am Ursprungsort verlinkt. `/tmp` ist flüchtig. Diese Pfade sind keine Voraussetzung des hochgeladenen Quellstands. Toolchains und Originaltests wurden erhalten. Buildskripte nutzen SDK/JDK aus der jeweiligen Umgebung; keine API-Schlüssel für optionale Cloud-Anbieter wurden hinzugefügt. Dicios öffentlicher Upstream-Wettercode enthält seine vorhandene API-Konfiguration.
+- Verschachtelte `.gitignore` (`*.txt`) in `marmalade-tts/third_party/espeak-ng` hat beim Hochladen alle `CMakeLists.txt` gelöscht → `git add -f`.
+- Kleine Modelle verweigern Tools oder erfinden Erfolge, sobald viele Tools im Prompt stehen. Nicht alle Tools anbieten.
+- JSON-Zahlen aus nativen Laufzeiten sind `Double` (7.0); der Validator akzeptiert ganzzahlige `Number`.
+- „einen" ist keine Zahl (`SpokenNumbers`): „Stell einen Timer" ohne Dauer muss eine Rückfrage auslösen.
+- Android liefert nach `ACTION_SET_ALARM` keine Bestätigung; `SetAlarmTool` vergleicht `AlarmManager.getNextAlarmClock()` mit der Zielzeit.

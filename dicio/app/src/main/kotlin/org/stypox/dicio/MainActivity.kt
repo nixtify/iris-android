@@ -111,6 +111,12 @@ class MainActivity : BaseActivity() {
         super.onCreate(savedInstanceState)
         isCreated += 1
 
+        // Iris: on the very first start show the Iris setup (model, voices, personality) once
+        val irisPrefs = org.stypox.dicio.iris.core.IrisPrefs(this)
+        if (!irisPrefs.onboardingShown && savedInstanceState == null) {
+            startActivity(Intent(this, org.stypox.dicio.iris.ui.IrisSettingsActivity::class.java))
+        }
+
         handleWakeWordTurnOnScreen(intent)
         if (isAssistIntent(intent)) {
             onAssistIntentReceived()

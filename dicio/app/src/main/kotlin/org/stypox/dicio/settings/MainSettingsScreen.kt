@@ -81,7 +81,21 @@ private fun MainSettingsScreen(
         }
     }
 
+    val context = androidx.compose.ui.platform.LocalContext.current
     LazyColumn(modifier) {
+        /* IRIS: language model, STT/TTS setup, personality */
+        item {
+            SettingsItem(
+                title = stringResource(R.string.iris_settings_title),
+                icon = Icons.Default.Extension,
+                description = stringResource(R.string.iris_settings_summary),
+                modifier = Modifier
+                    .clickable {
+                        context.startActivity(android.content.Intent(context, org.stypox.dicio.iris.ui.IrisSettingsActivity::class.java))
+                    }
+                    .testTag("iris_settings_item")
+            )
+        }
         /* GENERAL SETTINGS */
         item { SettingsCategoryTitle(stringResource(R.string.pref_general), topPadding = 4.dp) }
         item {

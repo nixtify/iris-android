@@ -1,0 +1,9 @@
+turn_on:
+  - schalt<e?> die|das taschenlampe|lampe|licht|blitz an|ein
+  - mach<e?> die|das taschenlampe|lampe|licht|blitz an
+  - taschenlampe|lampe an|ein<schalten?>|anmachen
+
+turn_off:
+  - schalt<e?> die|das taschenlampe|lampe|licht|blitz aus
+  - mach<e?> die|das taschenlampe|lampe|licht|blitz aus
+  - taschenlampe|lampe aus<schalten?>|ausmachen

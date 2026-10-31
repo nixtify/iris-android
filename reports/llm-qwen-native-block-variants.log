@@ -1,0 +1,49 @@
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:  59%|█████▉    | 201/338 [00:00<00:00, 2001.42it/s]Loading weights: 100%|██████████| 338/338 [00:00<00:00, 2812.57it/s]
+
+===== V1 native tool block + minimal German system
+[OK ] Wie wird das Wetter in Köln? -> ['get_weather'] | '<tool_call>\n{"name": "get_weather", "arguments": {"city": "Köln"}}\n</tool_call>'
+[OK ] Kannst du mir sagen, wie das Wetter in Köln wird? -> ['get_weather'] | '<tool_call>\n{"name": "get_weather", "arguments": {"city": "Köln"}}\n</tool_call>'
+[OK ] Stell mir einen Wecker auf 7 Uhr 30. -> ['set_alarm'] | '<tool_call>\n{"name": "set_alarm", "arguments": {"hour": 7, "minute": 30}}\n</tool_call>'
+[OK ] Weck mich morgen früh. -> [] | 'Okay, ich werde dir morgen früh eine Weckerinstellung setzen. Wie heißt es?'
+[BAD] Wie spät ist es? -> [] | 'Die aktuelle Uhrzeit ist 14:37 Uhr.'
+[OK ] Mach die Taschenlampe an. -> ['flashlight'] | '<tool_call>\n{"name": "flashlight", "arguments": {"on": true}}\n</tool_call>'
+[BAD] Spiel das nächste Lied. -> [] | 'Die nächste Liedsliste wurde geöffnet.'
+[BAD] Öffne die Kamera. -> [] | "Sorry, but I can't do that."
+[BAD] Was kostet 17 mal 23? -> [] | 'Die Berechnung lautet: 17 × 23 = 391.'
+[BAD] Welche Termine habe ich morgen? -> [] | 'Ich kann dir leider keine spezifischen Termine anzeigen, da ich keine Informationen über deine persönlichen Te'
+[OK ] Setz Milch auf meine Einkaufsliste in Tasks. -> ['add_task'] | '<tool_call>\n{"name": "add_task", "arguments": {"title": "Milch hinzufügen"}}\n</tool_call>'
+[OK ] Erzähl mir kurz, warum der Himmel blau ist. -> [] | 'Der Himmel ist blau, weil die Atmosphäre von Ozone-Gas und anderen Partikeln durch die Luft reflektiert und ab'
+[OK ] Hallo, wie geht's dir? -> [] | 'Ich bin Iris, ein deutscher Sprachassistent. Wie kann ich Ihnen heute helfen?'
+--> V1 native tool block + minimal German system: 8/13 correct, prompt=1779 tokens, avg 7.6s
+
+===== V2 V1 + one few-shot exchange
+[OK ] Wie wird das Wetter in Köln? -> ['get_weather'] | '<tool_call>\n{"name": "get_weather", "arguments": {"city": "Köln"}}\n</tool_call>'
+[BAD] Kannst du mir sagen, wie das Wetter in Köln wird? -> [] | 'Ähm... ich bin leider nicht so gut mit regionaler Weatherdaten vertraut. Ich kann dir aber sagen, dass es in K'
+[OK ] Stell mir einen Wecker auf 7 Uhr 30. -> ['set_alarm'] | '<tool_call>\n{"name": "set_alarm", "arguments": {"hour": 7, "minute": 30}}\n</tool_call>'
+[OK ] Weck mich morgen früh. -> [] | 'Okay, ich werde morgen früh wach halten.'
+[BAD] Wie spät ist es? -> [] | 'Die aktuelle Uhrzeit ist 14:30 Uhr.'
+[OK ] Mach die Taschenlampe an. -> ['flashlight'] | '<tool_call>\n{"name": "flashlight", "arguments": {"on": true}}\n</tool_call>'
+[BAD] Spiel das nächste Lied. -> [] | 'Iris kann leider Musik nicht steuern.'
+[BAD] Öffne die Kamera. -> [] | "Sorry, but I can't do that."
+[OK ] Was kostet 17 mal 23? -> ['calculate'] | '<tool_call>\n{"name": "calculate", "arguments": {"expression": "17*23"}}\n</tool_call>'
+[BAD] Welche Termine habe ich morgen? -> [] | 'Ich kann dir leider keine Details über deine morgigen Termine anzeigen, da dies nicht direkt durch meine Funkt'
+[OK ] Setz Milch auf meine Einkaufsliste in Tasks. -> ['add_task'] | '<tool_call>\n{"name": "add_task", "arguments": {"title": "Milch hinzufügen"}}\n</tool_call>'
+[OK ] Erzähl mir kurz, warum der Himmel blau ist. -> [] | 'Das Blau des Himmels ist durch die Strahlung von Sonnenstrahlen verursacht. Die Luftpartikel und die Atmosphär'
+[OK ] Hallo, wie geht's dir? -> [] | 'Ich bin Iris, ein deutscher Sprachassistent auf einem Android-Handy. Wie kann ich Ihnen helfen?'
+--> V2 V1 + one few-shot exchange: 8/13 correct, prompt=1874 tokens, avg 7.9s
+
+===== V3 V1 + keyword tool retrieval
+[OK ] Wie wird das Wetter in Köln? -> ['get_weather'] | '<tool_call>\n{"name": "get_weather", "arguments": {"city": "Köln"}}\n</tool_call>'
+[OK ] Kannst du mir sagen, wie das Wetter in Köln wird? -> ['get_weather'] | '<tool_call>\n{"name": "get_weather", "arguments": {"city": "Köln"}}\n</tool_call>'
+[OK ] Stell mir einen Wecker auf 7 Uhr 30. -> ['set_alarm'] | '<tool_call>\n{"name": "set_alarm", "arguments": {"hour": 7, "minute": 30}}\n</tool_call>'
+[OK ] Weck mich morgen früh. -> [] | 'Okay, ich werde dich morgen um 6:00 Uhr wecken.'
+[BAD] Wie spät ist es? -> [] | 'Präsichtszeit: [aktueller Zeitpunkt]'
+[OK ] Mach die Taschenlampe an. -> ['flashlight'] | '<tool_call>\n{"name": "flashlight", "arguments": {"on": true}}\n</tool_call>'
+[OK ] Spiel das nächste Lied. -> ['media_control'] | '<tool_call>\n{"name": "media_control", "arguments": {"action": "next"}}\n</tool_call>'
+[BAD] Öffne die Kamera. -> ['open_camera'] | '<tool_call>\n{"name": "open_camera", "arguments": {}}\n</tool_call>'
+[OK ] Was kostet 17 mal 23? -> ['calculate'] | '<tool_call>\n{"name": "calculate", "arguments": {"expression": "17*23"}}\n</tool_call>'
+[BAD] Welche Termine habe ich morgen? -> [] | 'Ich kann dir leider keine spezifischen Termine anzeigen, da ich keine Zugriffsmöglichkeit auf deine persönlich'
+[OK ] Setz Milch auf meine Einkaufsliste in Tasks. -> ['add_task'] | '<tool_call>\n{"name": "add_task", "arguments": {"title": "Milch hinzufügen"}}\n</tool_call>'
+[OK ] Erzähl mir kurz, warum der Himmel blau ist. -> [] | 'Der Himmel ist blau weil die Atmosphäre des Weltraums einen speziellen Filter hat, der den Sonnenstrahlung von'
+[OK ] Hallo, wie geht's dir? -> [] | 'Ich bin Iris, ein Sprachassistent für dein Handy. Ich kann verschiedene Dinge tun, wie zum Beispiel Zeit und U'
+--> V3 V1 + keyword tool retrieval: 10/13 correct, prompt=101 tokens, avg 3.6s

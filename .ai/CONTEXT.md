@@ -1,9 +1,14 @@
 # Iris-Projektkontext
 
-Maßgebliche Übergabe: ../HANDOFF.md, Einstieg: ../README.md. Stand 31.10.2026.
+Maßgebliche Übergabe: ../HANDOFF.md · Status: ../IMPLEMENTATION_STATUS.md · Test: ../TESTANLEITUNG.md · Stand 31.10.2026
+(Branch `claude/iris-llm-first`, noch nicht in `main` gemergt).
 
-Integrationsbasis: dicio/. Root-Nachbarn marmalade-stt/ und marmalade-tts/ sind die erhaltenen Ausgangsquellen. Ziel: eine APK mit Marmalade STT → lokales LLM → Dicio-Aktionen → Marmalade TTS. Keine weiteren reinen Planungsrunden; implementieren und tatsächlich prüfen.
+Integrationsbasis: `dicio/` (Dicio + Marmalade STT/TTS als Library-Module). Neuer LLM-first-Agent unter
+`dicio/app/src/main/kotlin/org/stypox/dicio/iris/`. `marmalade-stt/` und `marmalade-tts/` im Root sind die erhaltenen Ausgangsquellen.
 
-Erfolgreich gebaut: unverändertes ARM64-Marmalade-STT und ein älterer Dicio+LLM-Zwischenstand ohne Marmalade. Vollständiger Integrationsquellstand ist noch nicht erfolgreich gebaut. Letzter Fehler: Hilt-App-Klassenpfad kennt Preferences aus Marmalade nicht; danach Library-Abhängigkeiten auf api geändert, noch nicht erneut geprüft. Details, Risiken, Source-Provenienz und nächste Schritte in HANDOFF.md.
+Erfolgreich: Gesamtbuild der Debug-APK (257 MB, ARM64), 52 Unit-Tests grün, Modellvergleich auf x86-CPU (Gemma 4 E2B 19/20,
+Qwen2.5-1.5B 16/20 direkt). **Nicht** erfolgt: jeder Test auf einem Gerät (Pixel 9/GrapheneOS), Latenz-/Akkumessung, GPU-Betrieb
+von LiteRT-LM, Assistant-Pop-up. Keine NPU-Nutzung behaupten.
 
-Kein Gerätetest, keine getestete LLM-Datei, keine belegte NPU-/GPU-Laufzeitperformance. Vorhandene APKs sind klar bezeichnete Zwischenstände. Originalwerkzeuge und Tests erhalten, keine Workflows ausführen oder Releases als fertig kennzeichnen, solange Gesamtbuild und Gerätetest fehlen.
+Regeln: Das Modell führt nie selbst aus; alles läuft über `ToolRegistry`. Keine Erfolgsmeldung ohne Tool-`ok`. Cloud nur freiwillig.
+Marmalade-Einrichtung/Oberflächen original erhalten. Keine Workflows/Releases als „fertig" kennzeichnen, solange der Gerätetest fehlt.

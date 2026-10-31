@@ -36,8 +36,9 @@ import org.stypox.dicio.util.getString
 private val TAG = OpenOutput::class.simpleName
 
 class OpenOutput(
-    private val appName: String?,
-    private val packageName: String?,
+    // Iris: made public so the LLM tool can read the real result
+    val appName: String?,
+    val packageName: String?,
 ) : SkillOutput {
     override fun getSpeechOutput(ctx: SkillContext): String = if (appName == null) {
         ctx.getString(R.string.skill_open_could_not_understand)

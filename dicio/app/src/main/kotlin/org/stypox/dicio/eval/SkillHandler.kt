@@ -70,6 +70,10 @@ class SkillHandler @Inject constructor(
     private val _enabledSkillsInfo: MutableStateFlow<List<SkillInfo>?> = MutableStateFlow(null)
     val enabledSkillsInfo: StateFlow<List<SkillInfo>?> = _enabledSkillsInfo
 
+    // Iris: the built skill instances by id, so the LLM tools can call them with typed data
+    private val _skillsById = MutableStateFlow<Map<String, org.dicio.skill.skill.Skill<*>>>(emptyMap())
+    val skillsById: StateFlow<Map<String, org.dicio.skill.skill.Skill<*>>> = _skillsById
+
     private val _skillRanker = MutableStateFlow(
         // an initial dummy value, will be overwritten directly by the launched job
         SkillRanker(listOf(), fallbackSkillInfoList[0].build(skillContext)!!)
@@ -89,6 +93,7 @@ class SkillHandler @Inject constructor(
                         .mapNotNull { info -> info.build(skillContext)?.let { skill -> Pair(info, skill) } }
 
                     _enabledSkillsInfo.value = newEnabledSkillsInfo.map { (info, _skill) -> info }
+                    _skillsById.value = newEnabledSkillsInfo.associate { (info, skill) -> info.id to skill }
                     _skillRanker.value = SkillRanker(
                         newEnabledSkillsInfo.map { (_info, skill) -> skill },
                         fallbackSkillInfoList[0].build(skillContext)!!,

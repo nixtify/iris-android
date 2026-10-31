@@ -46,15 +46,15 @@ android {
 
     buildTypes {
         debug {
-            var normalizedGitBranch = gitBranch().replaceFirst("^[^A-Za-z]+", "").replace(Regex("[^0-9A-Za-z]+"), "")
-            applicationIdSuffix = ".$normalizedGitBranch"
-            versionNameSuffix = "-$normalizedGitBranch"
+            // Iris: stable application id for debug builds (Dicio derived it from the git branch name)
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
 
             val isScreenshotTest = (project.findProperty("android.testInstrumentationRunnerArguments.class") as? String)
                 ?.contains("creenshot") == true
             if (!isScreenshotTest) {
                 // only change the app name if we are not taking screenshots
-                resValue("string", "app_name", "Dicio-${gitBranch()}")
+                resValue("string", "app_name", "Iris")
             }
         }
         release {
@@ -76,7 +76,8 @@ android {
             jvmTarget = JvmTarget.fromTarget(libs.versions.java.get())
             // Just to opt in to future behavior and fix a warning; remove once the future behavior
             // becomes the default behavior. This is about @Annotations on data class fields.
-            freeCompilerArgs = listOf("-Xannotation-default-target=param-property")
+            // Iris: litertlm-android is built with Kotlin 2.4 metadata, this project uses 2.2.20
+            freeCompilerArgs = listOf("-Xannotation-default-target=param-property", "-Xskip-metadata-version-check")
         }
     }
 
@@ -200,6 +201,7 @@ dependencies {
     implementation(libs.exp4j)
 
     // Testing
+    testImplementation("org.json:json:20240303") // JVM unit tests need a real org.json
     testImplementation(libs.kotest.runner.junit5)
     testImplementation(libs.kotest.assertions.core)
     testImplementation(libs.kotest.property)
@@ -227,6 +229,21 @@ fun gitBranch(): String {
 }
 
 // Local, user-imported MediaPipe-compatible language models.
-dependencies { implementation("com.google.mediapipe:tasks-genai:0.10.24") }
+// Iris: litertlm-android pulls kotlin-stdlib 2.4.0 transitively; keep the project's Kotlin version
+configurations.configureEach {
+    resolutionStrategy.eachDependency {
+        if (requested.group == "org.jetbrains.kotlin" &&
+            (requested.name.startsWith("kotlin-stdlib") || requested.name == "kotlin-reflect")
+        ) {
+            useVersion(libs.versions.kotlin.get())
+        }
+    }
+}
+
+dependencies {
+    // Qwen/.task models (text tool protocol) and Gemma 4/.litertlm models (native tool calling)
+    implementation("com.google.mediapipe:tasks-genai:0.10.24")
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.19.0")
+}
 
 dependencies { implementation(project(":marmalade-stt")); implementation(project(":marmalade-tts")) }

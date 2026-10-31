@@ -1,0 +1,8 @@
+Gradle :app:testDebugUnitTest (JUnit5/Kotest), Ergebnis aus app/build/test-results
+org.stypox.dicio.eval.SkillRankerTest: 6 Tests, 0 Fehlschlaege, 0 Fehler
+org.stypox.dicio.iris.agent.AgentTest: 21 Tests, 0 Fehlschlaege, 0 Fehler
+org.stypox.dicio.iris.agent.ParsersTest: 9 Tests, 0 Fehlschlaege, 0 Fehler
+org.stypox.dicio.iris.agent.PromptDumpTest: 1 Tests, 0 Fehlschlaege, 0 Fehler
+org.stypox.dicio.util.LocaleUtilsTest: 4 Tests, 0 Fehlschlaege, 0 Fehler
+org.stypox.dicio.util.StringUtilsTest: 11 Tests, 0 Fehlschlaege, 0 Fehler
+GESAMT: 52 Tests, 0 fehlgeschlagen

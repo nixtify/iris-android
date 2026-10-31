@@ -273,4 +273,7 @@
     <string name="about_privacy_title">Datenschutzregeln</string>
     <string name="about_privacy_description">Dicio verbindet sich nur mit externen Diensten, wenn es für die genutzte Funktion nötig ist oder um Ki-Modelle während der ersten Einrichtung herunterzuladen. Sämtlich Sprachverarbeitung geschieht lokal auf dem Gerät und die meisten Funktionen können offline genutzt werden.</string>
     <string name="pref_stt_silence_duration_title">Absolute Stille vor dem Sprechbeginn</string>
+    <string name="iris_permission_generic">Vom Assistenten angefragte Berechtigung</string>
+    <string name="iris_settings_title">Iris KI, Stimme und Persönlichkeit</string>
+    <string name="iris_settings_summary">Sprachmodell, Spracherkennung, Stimmen, Charakter</string>
 </resources>

@@ -38,6 +38,7 @@ class SkillEvaluatorImpl(
     private val skillContext: SkillContextInternal,
     private val skillHandler: SkillHandler,
     private val sttInputDevice: SttInputDeviceWrapper,
+    private val iris: org.stypox.dicio.iris.IrisAssistant, // Filen-style marker: Iris fork
 ) : SkillEvaluator {
 
     private val scope = CoroutineScope(Dispatchers.Default)
@@ -56,7 +57,23 @@ class SkillEvaluatorImpl(
     // must be kept up to date even when the activity is recreated, for this reason it is `var`
     override var permissionRequester: suspend (List<Permission>) -> Boolean = { false }
 
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    // the running LLM turn; kept apart from the short-lived jobs that handle single input events
+    private var agentJob: kotlinx.coroutines.Job? = null
+
+    init {
+        iris.permissionAsker = org.stypox.dicio.iris.tools.PermissionAsker { id ->
+            permissionRequester(listOf(Permission.NormalPermission(org.stypox.dicio.R.string.iris_permission_generic, id)))
+        }
+    }
+
     override fun processInputEvent(event: InputEvent) {
+        if (event is InputEvent.Final || event is InputEvent.Partial) {
+            // barge-in: as soon as the user speaks again, stop generating and stop talking
+            agentJob?.cancel()
+            skillContext.speechOutputDevice.stopSpeaking()
+        }
         scope.launch {
             suspendProcessInputEvent(event)
         }
@@ -75,7 +92,12 @@ class SkillEvaluatorImpl(
                         skillBeingEvaluated = null,
                     )
                 )
-                evaluateMatchingSkill(event.utterances.map { it.first })
+                val utterances = event.utterances.map { it.first }
+                if (iris.hasBackend() && !isFastCommand(utterances)) {
+                    agentJob = scope.launch { irisTurn(utterances[0]) }
+                } else {
+                    evaluateMatchingSkill(utterances)
+                }
             }
             InputEvent.None -> {
                 _state.value = _state.value.copy(pendingQuestion = null)
@@ -99,31 +121,106 @@ class SkillEvaluatorImpl(
         val output = object : org.stypox.dicio.io.graphical.HeadlineSpeechSkillOutput {
             override fun getSpeechOutput(ctx: org.dicio.skill.context.SkillContext) = text
         }
-        addInteractionFromPending(output)
+        appendOutput(output)
         withContext(Dispatchers.Main) { skillContext.speechOutputDevice.speak(text) }
     }
 
-    private suspend fun irisAlarm(hour: Int?, minute: Int?) {
-        val response = withContext(Dispatchers.Main) {
-            val intent = android.content.Intent(if (hour == null) android.provider.AlarmClock.ACTION_SHOW_ALARMS else android.provider.AlarmClock.ACTION_SET_ALARM)
-                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-            if (hour != null && minute != null) {
-                intent.putExtra(android.provider.AlarmClock.EXTRA_HOUR, hour)
-                intent.putExtra(android.provider.AlarmClock.EXTRA_MINUTES, minute)
-                intent.putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, true)
-                intent.putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, "Iris")
+    /** Optional shortcut: only unambiguous device commands skip the language model. */
+    private fun isFastCommand(utterances: List<String>): Boolean {
+        if (!iris.prefs.fastCommands) return false
+        return try {
+            val best = utterances.firstNotNullOfOrNull { input ->
+                skillContext.standardMatchHelper = MatchHelper(skillContext.parserFormatter, input)
+                skillRanker.getBest(skillContext, input)
             }
-            try {
-                skillContext.android.startActivity(intent)
-                if (hour == null) "Ich öffne deine Wecker." else
-                    "Wecker für %02d:%02d an die Uhr-App übergeben. Bitte dort prüfen.".format(hour, minute)
-            } catch (_: android.content.ActivityNotFoundException) {
-                "Keine Uhr-App gefunden. Es wurde kein Wecker gestellt."
-            } catch (_: SecurityException) {
-                "Android hat den Zugriff auf die Uhr-App abgelehnt."
+            best != null && best.skill.correspondingSkillInfo.id in FAST_SKILL_IDS
+        } catch (_: Throwable) {
+            false
+        } finally {
+            skillContext.standardMatchHelper = null
+        }
+    }
+
+    /**
+     * The classic Dicio matcher is only a hint for which tool to OFFER the model (a second opinion
+     * to the keyword selection); it never executes anything on this path.
+     */
+    private fun classicHint(text: String): Set<String> = try {
+        skillContext.standardMatchHelper = MatchHelper(skillContext.parserFormatter, text)
+        val id = skillRanker.getBest(skillContext, text)?.skill?.correspondingSkillInfo?.id
+        setOfNotNull(id?.let { HINT_TOOLS[it] })
+    } catch (_: Throwable) {
+        emptySet()
+    } finally {
+        skillContext.standardMatchHelper = null
+    }
+
+    /** One LLM-first turn: the model decides, tools act, sentences are spoken while generated. */
+    private suspend fun irisTurn(userText: String) {
+        var bubble: org.stypox.dicio.iris.ui.StreamingTextOutput? = null
+        val backend = iris.currentBackend()
+        val footer = if (backend?.isCloud == true) "Cloud-Antwort: ${backend.label}" else null
+        iris.outputSink = org.stypox.dicio.iris.tools.OutputSink { out -> appendOutput(out) }
+        val listener = object : org.stypox.dicio.iris.agent.AgentListener {
+            override fun onSpeakable(sentence: String) {
+                val b = bubble ?: org.stypox.dicio.iris.ui.StreamingTextOutput(footer).also {
+                    bubble = it
+                    appendOutput(it)
+                }
+                b.append(sentence)
+                // sentences are spoken in order while the model keeps generating; the speech
+                // device is not thread safe, so hand over to the main thread (FIFO)
+                mainHandler.post { skillContext.speechOutputDevice.speak(sentence) }
+            }
+            override fun onToolStart(call: org.stypox.dicio.iris.agent.ToolCall, tool: org.stypox.dicio.iris.agent.Tool?) {
+                bubble = null // text after the tool result goes below the tool's card
+            }
+            override fun onToolResult(call: org.stypox.dicio.iris.agent.ToolCall, result: org.stypox.dicio.iris.agent.ToolResult) {
+                appendOutput(org.stypox.dicio.iris.ui.NoteOutput(
+                    (if (result.ok) "✓ " else "✗ ") + call.name + "(" + call.arguments.keys().asSequence()
+                        .joinToString(", ") { k -> "$k=${call.arguments.opt(k)}" } + ")"
+                ))
             }
         }
-        irisReply(response)
+        try {
+            val reply = iris.agent.respond(userText, listener, classicHint(userText))
+            if (reply.text.isBlank()) irisReply("Dazu ist mir nichts eingefallen.")
+            if (iris.prefs.keepListening && reply.text.trimEnd().endsWith("?")) {
+                skillContext.speechOutputDevice.runWhenFinishedSpeaking {
+                    sttInputDevice.tryLoad(this::processInputEvent)
+                }
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            Log.e(TAG, "Iris turn failed", e)
+            appendOutput(ErrorSkillOutput(e, true))
+            withContext(Dispatchers.Main) {
+                skillContext.speechOutputDevice.speak("Die KI konnte nicht antworten.")
+            }
+        } finally {
+            iris.outputSink = null
+            if (_state.value.pendingQuestion != null) {
+                _state.value = _state.value.copy(pendingQuestion = null)
+            }
+        }
+    }
+
+    /** Adds an output to the current exchange: first one answers the pending question, later ones append. */
+    private fun appendOutput(output: SkillOutput) {
+        if (_state.value.pendingQuestion != null) {
+            addInteractionFromPending(output)
+        } else {
+            val log = _state.value
+            val list = log.interactions.toMutableList()
+            if (list.isEmpty()) {
+                list.add(Interaction(skill = null, questionsAnswers = listOf(QuestionAnswer(null, output))))
+            } else {
+                val last = list.last()
+                list[list.size - 1] = last.copy(questionsAnswers = last.questionsAnswers + QuestionAnswer(null, output))
+            }
+            _state.value = log.copy(interactions = list)
+        }
     }
 
     private suspend fun evaluateMatchingSkill(utterances: List<String>) {
@@ -133,38 +230,7 @@ class SkillEvaluatorImpl(
                 skillRanker.getBest(skillContext, input)?.let { skillWithResult ->
                     Pair(input, skillWithResult)
                 }
-            } ?: run {
-                val decision = try {
-                    org.stypox.dicio.iris.LocalRouter.route(skillContext.android, utterances[0])
-                } catch (e: Exception) {
-                    irisReply("Die lokale KI konnte nicht antworten. Bitte Modell und GPU-Einstellung in Iris KI einrichten prüfen.")
-                    return
-                }
-                when (decision) {
-                    is org.stypox.dicio.iris.LocalRouter.Decision.Command -> {
-                        skillContext.standardMatchHelper = MatchHelper(skillContext.parserFormatter, decision.text)
-                        val result = skillRanker.getBest(skillContext, decision.text)
-                        if (result == null || result.skill.correspondingSkillInfo.id != decision.skillId) {
-                            irisReply("Dicio konnte diesen Befehl noch nicht zuordnen. Bitte formuliere ihn genauer.")
-                            return
-                        }
-                        Pair(utterances[0], result)
-                    }
-                    is org.stypox.dicio.iris.LocalRouter.Decision.Reply -> {
-                        irisReply(decision.text)
-                        return
-                    }
-                    is org.stypox.dicio.iris.LocalRouter.Decision.Alarm -> {
-                        irisAlarm(decision.hour, decision.minute)
-                        return
-                    }
-                    org.stypox.dicio.iris.LocalRouter.Decision.ShowAlarms -> {
-                        irisAlarm(null, null)
-                        return
-                    }
-                    null -> Pair(utterances[0], skillRanker.getFallbackSkill(skillContext, utterances[0]))
-                }
-            }
+            } ?: Pair(utterances[0], skillRanker.getFallbackSkill(skillContext, utterances[0]))
         } catch (throwable: Throwable) {
             addErrorInteractionFromPending(throwable)
             return
@@ -276,6 +342,12 @@ class SkillEvaluatorImpl(
 
     companion object {
         val TAG = SkillEvaluator::class.simpleName
+        private val FAST_SKILL_IDS = setOf("flashlight", "media", "current_time")
+        private val HINT_TOOLS = mapOf(
+            "weather" to "get_weather", "open" to "open_app", "media" to "media_control", "flashlight" to "flashlight",
+            "timer" to "set_timer", "search" to "web_search", "navigation" to "navigate", "lyrics" to "song_lyrics",
+            "notify" to "read_notifications", "current_time" to "get_time", "calculator" to "calculate",
+        )
     }
 }
 
@@ -288,7 +360,8 @@ class SkillEvaluatorModule {
         skillContext: SkillContextInternal,
         skillHandler: SkillHandler,
         sttInputDevice: SttInputDeviceWrapper,
+        iris: org.stypox.dicio.iris.IrisAssistant,
     ): SkillEvaluator {
-        return SkillEvaluatorImpl(skillContext, skillHandler, sttInputDevice)
+        return SkillEvaluatorImpl(skillContext, skillHandler, sttInputDevice, iris)
     }
 }
