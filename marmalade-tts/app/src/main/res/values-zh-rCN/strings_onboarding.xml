@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <string name="onboarding_welcome_title">欢迎使用 Marmalade TTS</string>
+    <string name="onboarding_welcome_body">Marmalade 用你选择的语音离线朗读文本。先选择一个引擎开始吧。</string>
+    <string name="onboarding_get_started">开始使用</string>
+
+    <string name="onboarding_engines_title">选择引擎</string>
+    <string name="onboarding_engines_body">引擎在本机运行。之后你可以随时在“引擎”标签页安装更多。</string>
+    <string name="onboarding_back">返回</string>
+    <string name="onboarding_skip">跳过</string>
+    <string name="onboarding_install_selected">安装所选</string>
+    <string name="onboarding_recommended">推荐</string>
+    <string name="onboarding_may_be_slow">在此设备上可能较慢</string>
+    <string name="onboarding_checking_device">正在检测你的手机…</string>
+    <string name="onboarding_built_in_ready">已内置 — 可直接使用</string>
+    <string name="onboarding_download_size">下载大小：%1$s</string>
+
+    <string name="onboarding_setup_complete">设置完成</string>
+    <string name="onboarding_installing_engines">正在安装引擎</string>
+    <string name="onboarding_no_engines_selected">未选择任何引擎 — 你可以随时在“引擎”标签页安装。</string>
+    <string name="onboarding_continue">继续</string>
+    <string name="onboarding_retry">重试</string>
+
+    <string name="onboarding_status_pending">等待中</string>
+    <string name="onboarding_status_downloading">正在下载</string>
+    <string name="onboarding_status_finishing_up">即将完成</string>
+    <string name="onboarding_status_installed">已安装</string>
+    <string name="onboarding_status_failed">失败</string>
+    <string name="onboarding_status_corrupt">已损坏</string>
+    <string name="onboarding_status_outdated">有可用更新</string>
+
+    <string name="onboarding_download_detail">%1$s / %2$s</string>
+    <string name="onboarding_download_detail_file">%1$s / %2$s — %3$s</string>
+    <string name="onboarding_download_size_unknown">?</string>
+
+    <!-- The voice step (#87) -->
+    <string name="onboarding_voice_title">选择一个语音</string>
+    <string name="onboarding_voice_body">未指定语音的应用将使用这个语音朗读。你可以随时更改。</string>
+    <string name="onboarding_voice_use">使用 %1$s</string>
+    <plurals name="onboarding_voice_show_more">
+        <item quantity="other">再显示 %1$d 个</item>
+    </plurals>
+
+    <string name="onboarding_alias_finish_setup">完成设置</string>
+
+    <string name="onboarding_alias_no_voices">没有可用语音 — 请先安装引擎。</string>
+
+    <string name="onboarding_background_title_allowed">已允许后台运行</string>
+    <string name="onboarding_background_title">息屏后继续朗读</string>
+    <string name="onboarding_background_body_allowed">Marmalade 已不受 Android 的电池限制。息屏时合成不会被暂停。</string>
+    <string name="onboarding_background_body">当屏幕熄灭或电量偏低时，Android 会暂停后台应用 — 朗读长段落时可能被中途打断。允许 Marmalade 不受限制地运行，息屏后也能继续朗读。</string>
+    <string name="onboarding_background_allow">允许后台活动</string>
+    <string name="onboarding_skip_for_now">跳过 — 稍后再设置</string>
+    <string name="onboarding_background_footnote">你可以随时在“Android 设置 → 应用 → Marmalade TTS → 电池”中更改。</string>
+
+    <string name="onboarding_notifications_title_granted">通知已开启</string>
+    <string name="onboarding_notifications_title">让你了解 Marmalade 的状态</string>
+    <string name="onboarding_notifications_body_granted">Marmalade 可以显示“正在朗读”和“保持热状态”的通知。</string>
+    <string name="onboarding_notifications_body">Marmalade 在朗读时会显示一条小通知，在保持引擎热状态以便即时响应时（默认行为）也会显示一条。请允许通知，让两者都能出现。</string>
+    <string name="onboarding_notifications_allow">允许通知</string>
+    <string name="onboarding_notifications_footnote">仅用于朗读通知和保持热状态通知。可随时在“Android 设置 → 应用 → Marmalade TTS → 通知”中更改。</string>
+
+    <string name="onboarding_system_title_done">全部完成！</string>
+    <string name="onboarding_system_title">还差一步</string>
+    <string name="onboarding_system_body_done">Marmalade 已成为你的系统文字转语音引擎。其他应用的朗读现在都会使用你的语音。</string>
+    <string name="onboarding_system_body">要让其他应用通过 Marmalade 朗读，你需要把它选为系统文字转语音引擎。在此之前，Android 不会把朗读请求交给我们。</string>
+    <string name="onboarding_system_hint">点按下方按钮 — 多数手机会直接跳转到对应页面。如果你的手机没有，请在“系统 → 语言”、“无障碍 → 音频”或“语言和输入法”中查找“文字转语音”。</string>
+    <string name="onboarding_system_open_settings">打开系统语音设置</string>
+    <string name="onboarding_system_finish_later">完成 — 稍后再设置</string>
+    <string name="onboarding_system_footnote">你可以从“设置 → 设为系统语音引擎”重新打开此页。</string>
+    <string name="onboarding_finish">完成</string>
+    <string name="onboarding_install_failed">安装失败</string>
+</resources>

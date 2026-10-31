@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- रीडर स्क्रीन (साझा किया गया लिंक → लेख दृश्य) -->
+    <string name="reader_title">रीडर</string>
+    <string name="reader_back">वापस</string>
+    <string name="reader_loading">लेख लाया जा रहा है…</string>
+
+    <!-- विफलता की स्थितियाँ -->
+    <string name="reader_failed_title">यह पेज पढ़ा नहीं जा सकता</string>
+    <string name="reader_failed_network">Marmalade साइट तक नहीं पहुँच सका। अपना कनेक्शन जाँचें और फिर कोशिश करें।</string>
+    <string name="reader_failed_http">साइट ने अनुरोध अस्वीकार कर दिया। कुछ प्रकाशक ब्राउज़र के अलावा अन्य ऐप्स को रोक देते हैं।</string>
+    <string name="reader_failed_too_large">यह पेज पढ़ने के लिए बहुत बड़ा है।</string>
+    <string name="reader_failed_not_html">यह लिंक कोई वेब पेज नहीं है।</string>
+    <string name="reader_failed_extraction">इस पेज पर लेख का कोई टेक्स्ट नहीं मिला।</string>
+    <string name="reader_open_in_browser">ब्राउज़र में खोलें</string>
+    <string name="reader_read_as_is">टेक्स्ट जैसा है वैसा पढ़ें</string>
+
+    <!-- प्लेबैक नियंत्रण -->
+    <string name="reader_play">चलाएँ</string>
+    <string name="reader_pause">रोकें</string>
+    <string name="reader_previous_block">पिछला अनुच्छेद</string>
+    <string name="reader_next_block">अगला अनुच्छेद</string>
+    <string name="reader_progress">%2$d में से %1$d</string>
+    <string name="reader_read_from_here">यहाँ से पढ़ें</string>
+    <string name="reader_error_background_start">बैकग्राउंड में पढ़ना शुरू नहीं हो सका। चलाएँ पर टैप करें।</string>
+
+    <!-- प्रदर्शन सेटिंग्स: पृष्ठभूमि, फ़ॉन्ट, टेक्स्ट का आकार -->
+    <string name="reader_display_sample">Aa</string>
+    <string name="reader_display_open">प्रदर्शन विकल्प</string>
+    <string name="reader_display_title">प्रदर्शन</string>
+    <string name="reader_display_background">पृष्ठभूमि</string>
+    <string name="reader_display_background_white">सफ़ेद</string>
+    <string name="reader_display_background_black">काला</string>
+    <string name="reader_display_background_paper">काग़ज़</string>
+    <string name="reader_display_font">फ़ॉन्ट</string>
+    <string name="reader_display_font_sans">सैंस</string>
+    <string name="reader_display_font_serif">सेरिफ़</string>
+    <string name="reader_display_font_mono">मोनो</string>
+    <string name="reader_display_text_size">टेक्स्ट का आकार</string>
+    <string name="reader_display_text_size_value">%1$d</string>
+    <string name="reader_display_text_smaller">छोटा टेक्स्ट</string>
+    <string name="reader_display_text_larger">बड़ा टेक्स्ट</string>
+
+    <!-- पढ़ने की स्पीड: सिर्फ़ इसी सत्र के लिए, आवाज़ की अपनी स्पीड पर एक गुणक -->
+    <string name="reader_speed_open">पढ़ने की स्पीड</string>
+    <string name="reader_speed_title">पढ़ने की स्पीड</string>
+    <string name="reader_speed_value">%1$s×</string>
+    <string name="reader_speed_hint">यह सिर्फ़ इसी लेख पर लागू होता है।</string>
+
+    <!-- विषय-सूची: लेख के अपने शीर्षक -->
+    <string name="reader_toc_open">विषय-सूची</string>
+    <string name="reader_toc_title">विषय-सूची</string>
+
+    <!-- अधूरी निकासी की सूचना: केवल सलाह, लेख फिर भी दिखता है -->
+    <string name="reader_short_extraction">हो सकता है यह पेज पूरी तरह न निकाला गया हो।</string>
+    <string name="reader_short_extraction_dismiss">खारिज करें</string>
+</resources>

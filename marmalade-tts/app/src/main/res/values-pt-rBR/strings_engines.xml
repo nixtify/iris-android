@@ -1,0 +1,212 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- EnginesScreen -->
+    <string name="engines_title">Motores</string>
+    <string name="engines_back">Voltar</string>
+    <string name="engines_show_more">Mostrar mais</string>
+    <string name="engines_developer_badge">Desenvolvedor</string>
+    <string name="engines_size_summary">%1$s de download · %2$s instalado</string>
+    <string name="engines_downloading_progress">Baixando · %1$s / %2$s</string>
+    <string name="engines_installing_progress">Instalando · %1$s / %2$s</string>
+
+    <!-- Engines tab: on-device / cloud source switch -->
+    <string name="engines_tab_local">No dispositivo</string>
+    <string name="engines_tab_cloud">Nuvem</string>
+
+    <string name="engines_install">Instalar</string>
+    <string name="engines_uninstall">Desinstalar</string>
+    <string name="engines_retry">Tentar novamente</string>
+    <string name="engines_remove_download">Remover download</string>
+    <string name="engines_reinstall">Reinstalar</string>
+    <string name="engines_update">Atualizar</string>
+    <string name="engines_cancel">Cancelar</string>
+
+    <string name="engines_install_confirm_title">Instalar o %1$s?</string>
+    <string name="engines_install_download_size">Download: %1$s</string>
+    <string name="engines_uninstall_confirm_title">Desinstalar o %1$s?</string>
+    <string name="engines_uninstall_confirm_body">Isso vai apagar os arquivos do motor do seu dispositivo. Você pode reinstalar quando quiser.</string>
+
+    <string name="engines_install_failed">Falha na instalação</string>
+    <string name="install_error_not_available">Este download ainda não está disponível. Tente novamente mais tarde.</string>
+    <string name="install_error_no_space">Não há espaço livre suficiente para este download. Libere espaço e tente novamente.</string>
+    <string name="engines_uninstall_failed">Falha na desinstalação</string>
+
+    <!-- Cartão do motor de API na nuvem (EnginesScreen) -->
+    <string name="engines_configure">Configurar</string>
+    <string name="engines_voices">Vozes</string>
+
+    <!-- EngineDetailScreen -->
+    <string name="engines_browse_voices">Explorar vozes</string>
+    <string name="engines_browse_voices_enabled">Ouça prévias das vozes deste motor.</string>
+    <string name="engines_browse_voices_disabled">Instale o motor para explorar as vozes dele.</string>
+    <string name="engines_preprocessing">Pré-processamento de texto</string>
+    <string name="engines_preprocessing_pending">Preferências salvas; passarão a valer assim que você instalar este motor.</string>
+    <string name="engines_reset_defaults">Restaurar padrões</string>
+    <string name="engines_about">Sobre este motor</string>
+    <string name="engines_unknown_title">O motor \"%1$s\" não está no catálogo.</string>
+    <string name="engines_unknown_body">Ele pode ter sido removido em uma versão mais recente do app.</string>
+
+
+    <!-- CloudApiScreen -->
+    <string name="engines_cloud_intro">Vozes sintetizadas nos servidores de um provedor — o seu texto é enviado pela rede a cada requisição. Adicione a chave de qualquer provedor para usar as vozes dele; cada provedor cobra pela sua própria conta.</string>
+    <string name="engines_cloud_disclaimer_title">Antes de usar vozes na nuvem</string>
+    <string name="engines_cloud_disclaimer_leaves_title">Seu texto sai deste dispositivo</string>
+    <string name="engines_cloud_disclaimer_leaves_body">As vozes integradas do Marmalade rodam inteiramente no seu celular e não enviam nada para lugar nenhum. As vozes na nuvem são a exceção: o texto que você manda ler em voz alta é transmitido por completo ao provedor que você escolher, junto com a voz, o modelo e a velocidade solicitados e a sua chave de API.</string>
+    <string name="engines_cloud_disclaimer_rules_title">Valem as regras deles, não as nossas</string>
+    <string name="engines_cloud_disclaimer_rules_body">O que esse provedor registra, por quanto tempo guarda o seu texto e se o usa para treinamento são questões regidas pela política de privacidade e pelos termos dele — que você aceita diretamente com o provedor ao criar uma conta.</string>
+    <string name="engines_cloud_disclaimer_affiliation_title">Não temos vínculo com eles</string>
+    <string name="engines_cloud_disclaimer_affiliation_body">O Marmalade é independente. Não somos endossados, patrocinados nem parceiros de nenhum provedor, não recebemos nada deles e não conseguimos ver nem intervir no seu uso — inclusive em pedidos de exclusão, que precisam ser feitos diretamente ao provedor.</string>
+    <string name="engines_cloud_disclaimer_other_apps_title">Outros apps também são afetados</string>
+    <string name="engines_cloud_disclaimer_other_apps_body">O Marmalade pode ser a voz de todo o sistema. Se você definir uma voz na nuvem como principal, ou direcionar um app para ela, o texto desses apps — e-books, mensagens, qualquer coisa lida em voz alta para você — também é enviado a esse provedor. As vozes no dispositivo não são afetadas.</string>
+    <string name="engines_cloud_disclaimer_billing_title">Você paga a eles, não a nós</string>
+    <string name="engines_cloud_disclaimer_billing_body">Cada provedor cobra da sua própria conta pelo que você usar. O Marmalade em si é gratuito e não fica com nenhuma parte.</string>
+    <string name="engines_cloud_disclaimer_footer">Isso também consta na política de privacidade, com link em Configurações → Sobre, onde você pode reler quando quiser.</string>
+    <string name="engines_cloud_disclaimer_agree">Entendi e concordo</string>
+    <string name="engines_cloud_disclaimer_decline">Agora não</string>
+
+    <string name="engines_cloud_voice_summary">%1$d vozes · %2$s</string>
+    <string name="engines_cloud_syncing">Chave configurada — sincronizando vozes…</string>
+    <string name="engines_cloud_key_hint">Chave de API: %1$s</string>
+    <string name="engines_cloud_provider_moved">A API do %1$s foi atualizada. Atualize o app para continuar usando.</string>
+    <string name="engines_cloud_refresh_voices">Atualizar vozes</string>
+    <string name="engines_cloud_change_key">Trocar chave</string>
+    <string name="engines_cloud_set_key">Definir chave</string>
+    <string name="engines_cloud_key_dialog_title">Chave de API do %1$s</string>
+    <string name="engines_cloud_key_dialog_body">Obtenha uma chave em %1$s. Ela é armazenada apenas neste dispositivo e enviada apenas para %2$s.</string>
+    <string name="engines_cloud_key_label_replace">Nova chave (substitui a atual)</string>
+    <string name="engines_cloud_key_label">Chave de API</string>
+    <string name="engines_cloud_save">Salvar</string>
+    <string name="engines_cloud_remove_key">Remover chave</string>
+    <string name="engines_cloud_discovery_failed">Falha ao descobrir as vozes</string>
+
+    <!-- BenchmarkScreen (somente em debug) -->
+    <string name="bench_title">Benchmark</string>
+    <string name="bench_running">Executando %1$s</string>
+    <string name="bench_run">Executar benchmark</string>
+    <string name="bench_input">Entrada</string>
+    <string name="bench_input_placeholder">Texto a sintetizar</string>
+    <string name="bench_preset_short">Curto</string>
+    <string name="bench_preset_medium">Médio</string>
+    <string name="bench_preset_long">Longo</string>
+    <string name="bench_engines">Motores</string>
+    <string name="bench_engines_hint">Motores não instalados são ignorados automaticamente.</string>
+    <string name="bench_engine_not_installed">%1$s (não instalado)</string>
+    <string name="bench_results">Resultados</string>
+    <string name="bench_failed">FALHOU: %1$s</string>
+    <string name="bench_first_audio">Primeiro áudio: %1$d ms</string>
+    <plurals name="bench_chunk_count">
+        <item quantity="one">(%1$d bloco)</item>
+        <item quantity="other">(%1$d blocos)</item>
+    </plurals>
+    <string name="bench_realtime_ratio">%1$.2fx do tempo real</string>
+    <string name="bench_model_load">carregamento do modelo</string>
+    <string name="bench_total">total</string>
+    <string name="bench_ms">%1$d ms</string>
+    <string name="bench_audio_duration">→ %1$.2f s de áudio</string>
+
+    <string name="bench_device_load">Carga do dispositivo (ao vivo)</string>
+    <string name="bench_sampling">amostrando…</string>
+    <string name="bench_ram">RAM livre %1$d / %2$d MB   ·   zram %3$d / %4$d MB em uso</string>
+    <string name="bench_cpu_busy">CPU %1$d%% ocupada</string>
+    <string name="bench_thermal">térmico %1$s%2$s%3$s</string>
+    <string name="bench_thermal_headroom">" (folga %1$s)"</string>
+    <string name="bench_thermal_temps">"  ·  %1$s"</string>
+
+    <string name="bench_quant_title">Benchmark de quantização do Kokoro</string>
+    <string name="bench_quant_desc">Mede a linha de base fp32 e quaisquer variantes carregadas manualmente em files/kokoro-quant/. Arquivos ausentes são ignorados. Detalhes completos no logcat sob a tag KokoroQuantBench.</string>
+    <string name="bench_quant_run">Executar benchmark de quantização</string>
+    <string name="bench_quant_running">Executando…</string>
+    <string name="bench_quant_starting">iniciando…</string>
+    <string name="bench_quant_mean_rtf">RTF médio %1$.3f</string>
+    <string name="bench_quant_file_size">%1$s  ·  %2$.1f MB</string>
+    <string name="bench_quant_timing_label">%1$s (%2$d tok)</string>
+    <string name="bench_quant_timing_detail">%1$.2f s de áudio  ·  RTF %2$.3f</string>
+    <string name="bench_quant_already_running">já há um benchmark de quantização em andamento (de uma visita anterior à tela) — espere ele terminar</string>
+    <string name="bench_quant_not_installed">Kokoro Direct não está instalado (%1$s ausente)</string>
+
+    <string name="pocket_bench_title">Bancada de quantização Pocket</string>
+    <string name="pocket_bench_desc">Mede os passos AR do flow_lm_main com as variantes de precisão carregadas em files/pocket-quant/. Arquivos ausentes são ignorados. Detalhes completos no logcat, tag PocketQuantBench.</string>
+    <string name="pocket_bench_run">Executar bancada Pocket</string>
+    <string name="pocket_bench_ar_ms">Passo AR %1$.1f ms</string>
+    <string name="pocket_bench_detail">p90 %1$.1f ms  ·  %2$d passos  ·  cond %3$d ms</string>
+    <string name="pocket_bench_no_bundle">bundle.json não encontrado — instale o motor Pocket ou copie-o para files/pocket-quant/</string>
+
+    <!-- Colunas de especificações do seletor de motores (A3) -->
+    <string name="engine_spec_speed">Velocidade</string>
+    <string name="engine_spec_quality">Qualidade</string>
+    <string name="engine_spec_languages">Idiomas</string>
+    <string name="engine_speed_fastest">Ultrarrápido</string>
+    <string name="engine_speed_fast">Rápido</string>
+    <string name="engine_speed_moderate">Moderado</string>
+    <string name="engine_speed_heavy">Pesado</string>
+    <string name="engine_speed_cd">Velocidade: %1$s</string>
+    <string name="engine_languages_see_all">Ver os %1$d</string>
+    <string name="engine_languages_info_cd">Mostrar idiomas compatíveis</string>
+    <string name="engine_languages_dialog_title">Idiomas compatíveis</string>
+    <string name="engine_languages_dialog_close">Fechar</string>
+    <string name="language_english">Inglês</string>
+    <string name="language_en_us">Inglês (EUA)</string>
+    <string name="language_en_gb">Inglês (Reino Unido)</string>
+    <string name="language_es">Espanhol</string>
+    <string name="language_fr">Francês</string>
+    <string name="language_it">Italiano</string>
+    <string name="language_hi">Híndi</string>
+    <string name="language_pt_br">Português (Brasil)</string>
+    <string name="language_ja">Japonês</string>
+    <string name="language_zh">Chinês mandarim</string>
+    <string name="language_de">Alemão</string>
+    <string name="language_bg">Búlgaro</string>
+    <string name="language_partial_suffix">%1$s (com sotaque)</string>
+    <string name="language_uk">Ucraniano</string>
+    <string name="language_is">Islandês</string>
+    <string name="language_sv">Sueco</string>
+    <string name="language_kk">Cazaque</string>
+    <string name="language_nb">Norueguês (bokmål)</string>
+
+    <!-- Qualidade de áudio dos pacotes de vozes (QualityGrade) -->
+    <string name="pack_quality_excellent">Excelente</string>
+    <string name="pack_quality_good">Boa</string>
+    <string name="pack_quality_basic">Básica</string>
+    <string name="pack_quality_rough">Gravação de baixa qualidade</string>
+    <string name="pack_quality_cd">Qualidade de áudio: %1$s</string>
+
+    <string name="engine_packs">Pacotes de vozes</string>
+    <plurals name="engine_packs_language_count">
+        <item quantity="one">%1$d idioma</item>
+        <item quantity="many">%1$d de idiomas</item>
+        <item quantity="other">%1$d idiomas</item>
+    </plurals>
+    <plurals name="engine_packs_count">
+        <item quantity="one">%1$d pacote de vozes</item>
+        <item quantity="many">%1$d de pacotes de vozes</item>
+        <item quantity="other">%1$d pacotes de vozes</item>
+    </plurals>
+    <string name="engine_packs_installed_of">%1$d de %2$d instalados</string>
+    <string name="engine_packs_none_installed">nenhum instalado ainda</string>
+    <string name="engine_packs_intro">Cada pacote traz as vozes de um idioma e é baixado separadamente. Instale só os idiomas que você fala.</string>
+    <plurals name="engine_pack_voice_count">
+        <item quantity="one">%1$d voz</item>
+        <item quantity="many">%1$d de vozes</item>
+        <item quantity="other">%1$d vozes</item>
+    </plurals>
+    <string name="engine_pack_row_summary">%1$s · %2$s de download</string>
+    <string name="engine_pack_uninstall_confirm_body">As vozes deste pacote param de funcionar até você baixá-lo de novo. Seus outros pacotes não são afetados.</string>
+
+
+    <!-- Textos do catálogo de motores (EngineCatalog) -->
+    <string name="engine_kitten_tagline">O motor mais rápido e responsivo, e roda em qualquer aparelho.</string>
+    <string name="engine_kitten_desc">Pequeno e rápido — o download mais leve e o que começa a falar mais depressa. Só em inglês, 8 vozes. Boa escolha quando você prefere velocidade e pouco espaço à maior cobertura de idiomas. Roda inteiramente no seu dispositivo, com um fonemizador espeak-ng incluído.</string>
+    <string name="engine_kitten_license">Modelo Apache-2.0; a fonemização fica a cargo do espeak-ng integrado ao app (GPL-3.0-or-later).</string>
+
+    <string name="engine_kokoro_tagline">A maior cobertura de idiomas e as melhores vozes no geral.</string>
+    <string name="engine_kokoro_desc">A melhor qualidade geral com o maior suporte a idiomas — 52 vozes em 9 idiomas, incluindo inglês, espanhol, francês, italiano, híndi, português, japonês e mandarim. Roda inteiramente no seu dispositivo; japonês e mandarim usam dados de pronúncia incluídos e os demais idiomas usam espeak-ng, tudo carregado em tempo de execução.</string>
+    <string name="engine_kokoro_license">Modelo Apache-2.0 + dicionário Open JTalk BSD-3 (japonês) + léxico de mandarim CC-BY-SA-4.0 (derivado em parte do CC-CEDICT); os idiomas europeus são fonemizados pelo espeak-ng integrado ao app (GPL-3.0-or-later).</string>
+
+    <string name="engine_kokoro_de_tagline">Uma voz alemã nativa, ajustada a partir do Kokoro.</string>
+    <string name="engine_kokoro_de_desc">Uma voz alemã nativa — Thorsten, do projeto aberto Thorsten-Voice — ajustada a partir do Kokoro com as próprias gravações que ele compartilhou livremente. Só alemão, uma voz. Escolha quando quiser um alemão que soe alemão em vez de sotaque. Roda inteiramente no seu dispositivo, fonemizada pelo espeak-ng integrado ao app.</string>
+    <string name="engine_kokoro_de_license">Modelo Apache-2.0 (ajuste em alemão do Kokoro-82M); fonemizado pelo espeak-ng integrado ao app (GPL-3.0-or-later).</string>
+
+    <string name="engine_pocket_tagline">As vozes em inglês mais expressivas e cheias de personalidade.</string>
+    <string name="engine_pocket_desc">As vozes em inglês mais expressivas — 10 vozes integradas. Reproduz sem falhas na maioria dos celulares intermediários; pode engasgar em aparelhos mais antigos e de entrada. Só em inglês. O modelo da Kyutai Labs em uma build de precisão mista, para um som limpo.</string>
+    <string name="engine_pocket_license">Pesos do modelo CC-BY-4.0, código do modelo MIT + runtime MIT (onnxruntime-android); vozes CC0 / CC-BY-4.0 / Jenny (Dioco). Sem componentes GPL.</string>
+</resources>

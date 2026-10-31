@@ -1,0 +1,7 @@
+Marmalade TTS 1.1.0.
+- Reader mode: share a web page and it's read aloud paragraph by paragraph, fully on-device.
+- German: a native voice (Thorsten/Kokoro), plus accented German and Bulgarian on Kokoro voices.
+- New VITS engine with the English voice Jenny (Dioco).
+- Speed is a true time-stretch; 2.0x really is twice as fast.
+- Kokoro starts sooner, and text is read in a voice that speaks its language.
+- Fixes: offline crashes, swallowed word endings, number reading.

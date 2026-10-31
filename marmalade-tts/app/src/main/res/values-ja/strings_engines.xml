@@ -1,0 +1,205 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- EnginesScreen -->
+    <string name="engines_title">エンジン</string>
+    <string name="engines_back">戻る</string>
+    <string name="engines_show_more">もっと見る</string>
+    <string name="engines_developer_badge">開発者向け</string>
+    <string name="engines_size_summary">ダウンロード %1$s · インストール後 %2$s</string>
+    <string name="engines_downloading_progress">ダウンロード中 · %1$s / %2$s</string>
+    <string name="engines_installing_progress">インストール中 · %1$s / %2$s</string>
+
+    <!-- Engines tab: on-device / cloud source switch -->
+    <string name="engines_tab_local">デバイス内</string>
+    <string name="engines_tab_cloud">クラウド</string>
+
+    <string name="engines_install">インストール</string>
+    <string name="engines_uninstall">アンインストール</string>
+    <string name="engines_retry">再試行</string>
+    <string name="engines_remove_download">ダウンロードを削除</string>
+    <string name="engines_reinstall">再インストール</string>
+    <string name="engines_update">更新</string>
+    <string name="engines_cancel">キャンセル</string>
+
+    <string name="engines_install_confirm_title">%1$s をインストールしますか？</string>
+    <string name="engines_install_download_size">ダウンロード: %1$s</string>
+    <string name="engines_uninstall_confirm_title">%1$s をアンインストールしますか？</string>
+    <string name="engines_uninstall_confirm_body">エンジンのファイルを端末から削除します。いつでも再インストールできます。</string>
+
+    <string name="engines_install_failed">インストールに失敗しました</string>
+    <string name="install_error_not_available">このダウンロードはまだ利用できません。しばらくしてからもう一度お試しください。</string>
+    <string name="install_error_no_space">このダウンロードに必要な空き容量がありません。空き容量を増やしてから、もう一度お試しください。</string>
+    <string name="engines_uninstall_failed">アンインストールに失敗しました</string>
+
+    <!-- Cloud API engine card (EnginesScreen) -->
+    <string name="engines_configure">設定</string>
+    <string name="engines_voices">ボイス</string>
+
+    <!-- EngineDetailScreen -->
+    <string name="engines_browse_voices">ボイスを見る</string>
+    <string name="engines_browse_voices_enabled">このエンジンのボイスを試聴できます。</string>
+    <string name="engines_browse_voices_disabled">ボイスを見るには、エンジンをインストールしてください。</string>
+    <string name="engines_preprocessing">テキストの前処理</string>
+    <string name="engines_preprocessing_pending">設定を保存しました。このエンジンをインストールすると有効になります。</string>
+    <string name="engines_reset_defaults">初期値に戻す</string>
+    <string name="engines_about">このエンジンについて</string>
+    <string name="engines_unknown_title">エンジン「%1$s」はカタログにありません。</string>
+    <string name="engines_unknown_body">新しいバージョンのアプリで削除された可能性があります。</string>
+
+
+    <!-- CloudApiScreen -->
+    <string name="engines_cloud_intro">プロバイダのサーバー上で合成されるボイスです。リクエストのたびに、テキストがネットワーク経由で送信されます。プロバイダのキーを追加すると、そのボイスを使えます。料金は各プロバイダのアカウントに請求されます。</string>
+    <string name="engines_cloud_disclaimer_title">クラウドボイスを使う前に</string>
+    <string name="engines_cloud_disclaimer_leaves_title">テキストがこの端末の外に出ます</string>
+    <string name="engines_cloud_disclaimer_leaves_body">Marmalade の組み込みボイスは完全に端末内で動作し、どこにも情報を送信しません。クラウドボイスだけは例外です。読み上げるテキストは、選択したプロバイダにそのまま送信されます。あわせて、指定したボイス・モデル・速度と、API キーも送信されます。</string>
+    <string name="engines_cloud_disclaimer_rules_title">適用されるのは当方ではなく、各社の規約です</string>
+    <string name="engines_cloud_disclaimer_rules_body">そのプロバイダが何を記録するのか、テキストをどれだけの期間保持するのか、学習に利用するのかは、各社のプライバシーポリシーと利用規約によって定められます。これらはアカウント作成時に、お客様が各社と直接同意するものです。</string>
+    <string name="engines_cloud_disclaimer_affiliation_title">当方は各社と提携していません</string>
+    <string name="engines_cloud_disclaimer_affiliation_body">Marmalade は独立したアプリです。いずれのプロバイダからも推奨・出資・提携を受けておらず、対価も一切受け取っていません。また、お客様の利用状況を確認したり操作したりすることもできません。削除の依頼などは、プロバイダに直接お問い合わせください。</string>
+    <string name="engines_cloud_disclaimer_other_apps_title">他のアプリにも影響します</string>
+    <string name="engines_cloud_disclaimer_other_apps_body">Marmalade は端末全体の読み上げエンジンとして使えます。クラウドボイスをメインに設定したり、アプリを割り当てたりすると、それらのアプリのテキスト（電子書籍、メッセージなど読み上げる内容すべて）もプロバイダに送信されます。端末内で動くボイスは影響を受けません。</string>
+    <string name="engines_cloud_disclaimer_billing_title">支払先は当方ではなく各プロバイダです</string>
+    <string name="engines_cloud_disclaimer_billing_body">利用分は各プロバイダがお客様のアカウントに請求します。Marmalade 自体は無料で、手数料も受け取りません。</string>
+    <string name="engines_cloud_disclaimer_footer">この内容はプライバシーポリシーにも記載されています。設定 →「このアプリについて」からいつでも読み返せます。</string>
+    <string name="engines_cloud_disclaimer_agree">理解して同意する</string>
+    <string name="engines_cloud_disclaimer_decline">今はしない</string>
+
+    <string name="engines_cloud_voice_summary">%1$d ボイス · %2$s</string>
+    <string name="engines_cloud_syncing">キーを設定しました — ボイスを同期中…</string>
+    <string name="engines_cloud_key_hint">API キー: %1$s</string>
+    <string name="engines_cloud_provider_moved">%1$s API が更新されました。引き続き使うにはアプリをアップデートしてください。</string>
+    <string name="engines_cloud_refresh_voices">ボイスを更新</string>
+    <string name="engines_cloud_change_key">キーを変更</string>
+    <string name="engines_cloud_set_key">キーを設定</string>
+    <string name="engines_cloud_key_dialog_title">%1$s の API キー</string>
+    <string name="engines_cloud_key_dialog_body">キーは %1$s で取得できます。この端末にのみ保存され、%2$s にのみ送信されます。</string>
+    <string name="engines_cloud_key_label_replace">新しいキー（現在のキーを置き換えます）</string>
+    <string name="engines_cloud_key_label">API キー</string>
+    <string name="engines_cloud_save">保存</string>
+    <string name="engines_cloud_remove_key">キーを削除</string>
+    <string name="engines_cloud_discovery_failed">ボイスの取得に失敗しました</string>
+
+    <!-- BenchmarkScreen (debug-only) -->
+    <string name="bench_title">ベンチマーク</string>
+    <string name="bench_running">%1$s を実行中</string>
+    <string name="bench_run">ベンチマークを実行</string>
+    <string name="bench_input">入力</string>
+    <string name="bench_input_placeholder">合成するテキスト</string>
+    <string name="bench_preset_short">短</string>
+    <string name="bench_preset_medium">中</string>
+    <string name="bench_preset_long">長</string>
+    <string name="bench_engines">エンジン</string>
+    <string name="bench_engines_hint">未インストールのエンジンは自動的にスキップされます。</string>
+    <string name="bench_engine_not_installed">%1$s（未インストール）</string>
+    <string name="bench_results">結果</string>
+    <string name="bench_failed">失敗: %1$s</string>
+    <string name="bench_first_audio">最初の音声まで: %1$d ms</string>
+    <plurals name="bench_chunk_count">
+        <item quantity="other">（%1$d チャンク）</item>
+    </plurals>
+    <string name="bench_realtime_ratio">実時間比 %1$.2f 倍</string>
+    <string name="bench_model_load">モデル読み込み</string>
+    <string name="bench_total">合計</string>
+    <string name="bench_ms">%1$d ms</string>
+    <string name="bench_audio_duration">→ 音声 %1$.2f 秒</string>
+
+    <string name="bench_device_load">端末の負荷（リアルタイム）</string>
+    <string name="bench_sampling">サンプリング中…</string>
+    <string name="bench_ram">RAM 空き %1$d / %2$d MB   ·   zram 使用 %3$d / %4$d MB</string>
+    <string name="bench_cpu_busy">CPU 使用率 %1$d%%</string>
+    <string name="bench_thermal">温度 %1$s%2$s%3$s</string>
+    <string name="bench_thermal_headroom">"（余裕 %1$s）"</string>
+    <string name="bench_thermal_temps">"  ·  %1$s"</string>
+
+    <string name="bench_quant_title">Kokoro 量子化ベンチ</string>
+    <string name="bench_quant_desc">fp32 の基準に加え、files/kokoro-quant/ にサイドロードした派生モデルを計測します。存在しないファイルはスキップされます。詳細は logcat の KokoroQuantBench タグに出力されます。</string>
+    <string name="bench_quant_run">量子化ベンチを実行</string>
+    <string name="bench_quant_running">実行中…</string>
+    <string name="bench_quant_starting">開始中…</string>
+    <string name="bench_quant_mean_rtf">平均 RTF %1$.3f</string>
+    <string name="bench_quant_file_size">%1$s  ·  %2$.1f MB</string>
+    <string name="bench_quant_timing_label">%1$s（%2$d トークン）</string>
+    <string name="bench_quant_timing_detail">音声 %1$.2f 秒  ·  RTF %2$.3f</string>
+    <string name="bench_quant_already_running">量子化ベンチはすでに実行中です（前回この画面を開いたときの処理）。終了までお待ちください</string>
+    <string name="bench_quant_not_installed">Kokoro Direct がインストールされていません（%1$s が見つかりません）</string>
+
+    <string name="pocket_bench_title">Pocket 量子化ベンチ</string>
+    <string name="pocket_bench_desc">files/pocket-quant/ にサイドロードした精度別モデルで flow_lm_main の AR ステップを計測します。存在しないファイルはスキップされます。詳細は logcat の PocketQuantBench タグに出力されます。</string>
+    <string name="pocket_bench_run">Pocket 量子化ベンチを実行</string>
+    <string name="pocket_bench_ar_ms">AR ステップ %1$.1f ms</string>
+    <string name="pocket_bench_detail">p90 %1$.1f ms  ·  %2$d ステップ  ·  条件付け %3$d ms</string>
+    <string name="pocket_bench_no_bundle">bundle.json が見つかりません — Pocket エンジンをインストールするか files/pocket-quant/ に配置してください</string>
+
+    <!-- エンジン選択のスペック列 (A3) -->
+    <string name="engine_spec_speed">速度</string>
+    <string name="engine_spec_quality">品質</string>
+    <string name="engine_spec_languages">言語</string>
+    <string name="engine_speed_fastest">最速</string>
+    <string name="engine_speed_fast">高速</string>
+    <string name="engine_speed_moderate">中速</string>
+    <string name="engine_speed_heavy">重い</string>
+    <string name="engine_speed_cd">速度: %1$s</string>
+    <string name="engine_languages_see_all">%1$d言語をすべて表示</string>
+    <string name="engine_languages_info_cd">対応言語を表示</string>
+    <string name="engine_languages_dialog_title">対応言語</string>
+    <string name="engine_languages_dialog_close">閉じる</string>
+    <string name="language_english">英語</string>
+    <string name="language_en_us">英語（米国）</string>
+    <string name="language_en_gb">英語（英国）</string>
+    <string name="language_es">スペイン語</string>
+    <string name="language_fr">フランス語</string>
+    <string name="language_it">イタリア語</string>
+    <string name="language_hi">ヒンディー語</string>
+    <string name="language_pt_br">ポルトガル語（ブラジル）</string>
+    <string name="language_ja">日本語</string>
+    <string name="language_zh">中国語（標準語）</string>
+    <string name="language_de">ドイツ語</string>
+    <string name="language_bg">ブルガリア語</string>
+    <string name="language_partial_suffix">%1$s（訛りあり）</string>
+    <string name="language_uk">ウクライナ語</string>
+    <string name="language_is">アイスランド語</string>
+    <string name="language_sv">スウェーデン語</string>
+    <string name="language_kk">カザフ語</string>
+    <string name="language_nb">ノルウェー語（ブークモール）</string>
+
+    <!-- 音声パックの音質 (QualityGrade) -->
+    <string name="pack_quality_excellent">非常に良い</string>
+    <string name="pack_quality_good">良い</string>
+    <string name="pack_quality_basic">標準</string>
+    <string name="pack_quality_rough">録音品質が粗い</string>
+    <string name="pack_quality_cd">音質: %1$s</string>
+
+    <string name="engine_packs">音声パック</string>
+    <plurals name="engine_packs_language_count">
+        <item quantity="other">%1$d 言語</item>
+    </plurals>
+    <plurals name="engine_packs_count">
+        <item quantity="other">音声パック %1$d 個</item>
+    </plurals>
+    <string name="engine_packs_installed_of">%2$d 個中 %1$d 個インストール済み</string>
+    <string name="engine_packs_none_installed">まだインストールされていません</string>
+    <string name="engine_packs_intro">各パックは 1 つの言語の音声で、個別にダウンロードします。話す言語だけをインストールしてください。</string>
+    <plurals name="engine_pack_voice_count">
+        <item quantity="other">音声 %1$d 個</item>
+    </plurals>
+    <string name="engine_pack_row_summary">%1$s · ダウンロード %2$s</string>
+    <string name="engine_pack_uninstall_confirm_body">このパックの音声は、もう一度ダウンロードするまで使えなくなります。他のパックはそのままです。</string>
+
+
+    <!-- エンジンカタログの説明文（EngineCatalog） -->
+    <string name="engine_kitten_tagline">最も高速で反応が速いエンジン。どの端末でも動作します。</string>
+    <string name="engine_kitten_desc">小さくて高速 — ダウンロードが最も軽く、いちばん早く話し始めます。英語のみ、8 ボイス。対応言語の多さより、速さと容量の小ささを重視するときに向いています。espeak-ng フォネマイザーを同梱し、すべて端末内で動作します。</string>
+    <string name="engine_kitten_license">Apache-2.0 のモデル。音素変換にはアプリ内蔵の espeak-ng（GPL-3.0-or-later）を使用します。</string>
+
+    <string name="engine_kokoro_tagline">対応言語がいちばん広く、総合的に最も優れたボイス。</string>
+    <string name="engine_kokoro_desc">総合的な品質が最も高く、対応言語もいちばん広いエンジンです。英語、スペイン語、フランス語、イタリア語、ヒンディー語、ポルトガル語、日本語、中国語（標準語）を含む 9 言語で 52 ボイス。すべて端末内で動作し、日本語と中国語は同梱の発音データを、その他の言語は espeak-ng を実行時に読み込んで使います。</string>
+    <string name="engine_kokoro_license">Apache-2.0 のモデル + BSD-3 の Open JTalk 辞書（日本語）+ CC-BY-SA-4.0 の中国語（普通話）発音辞書（一部 CC-CEDICT 由来）。ヨーロッパの言語の音素変換にはアプリ内蔵の espeak-ng（GPL-3.0-or-later）を使用します。</string>
+
+    <string name="engine_kokoro_de_tagline">Kokoro をファインチューニングした、ネイティブなドイツ語ボイス。</string>
+    <string name="engine_kokoro_de_desc">ネイティブなドイツ語ボイスです。オープンな Thorsten-Voice プロジェクトの Thorsten 本人が自由に公開した録音を使い、Kokoro をファインチューニングしました。ドイツ語のみ、ボイスは 1 つ。訛りのある発音ではなく、ドイツ語らしいドイツ語がほしいときにどうぞ。すべて端末内で動作し、アプリ内蔵の espeak-ng で音素変換します。</string>
+    <string name="engine_kokoro_de_license">Apache-2.0 のモデル（Kokoro-82M のドイツ語ファインチューニング）。音素変換にはアプリ内蔵の espeak-ng（GPL-3.0-or-later）を使用します。</string>
+
+    <string name="engine_pocket_tagline">最も表現力があり、個性的な英語ボイス。</string>
+    <string name="engine_pocket_desc">英語のボイスは最も表現力があります。内蔵ボイスは 10 種類。ほとんどのミドルレンジ端末でなめらかに再生されますが、古い端末や低価格の端末では途切れることがあります。英語のみ。Kyutai Labs のモデルを、クリアな音質のために混合精度でビルドしたものです。</string>
+    <string name="engine_pocket_license">モデルの重みは CC-BY-4.0、モデルのコードは MIT、ランタイム（onnxruntime-android）も MIT。ボイスは CC0 / CC-BY-4.0 / Jenny (Dioco)。GPL コンポーネントはありません。</string>
+</resources>

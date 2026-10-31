@@ -1,0 +1,61 @@
+# Android / Gradle
+*.apk
+*.aab
+*.ap_
+
+# Baked-engine seed assets are Apache-only (kitten.onnx + voices). The
+# espeak-ng-data is GPL-3.0-or-later and MUST NOT be committed — it's generated
+# at build time into build/generated/ (see tools/espeak-hostgen + the
+# generateEspeakData task). Guard against a manual "drop a full downloaded
+# bundle here + git add -A" mistake that would inject GPL into the MIT repo.
+app/src/main/assets/engines-seed/**/phonemizer/
+app/src/main/assets/engines-seed/**/espeak-ng-data/
+app/src/main/assets/espeak/
+*.dex
+.gradle/
+local.properties
+build/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# IntelliJ / Android Studio
+*.iml
+.idea/
+out/
+
+# Kotlin
+.kotlin/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Secrets
+*.keystore
+*.jks
+keystore.properties
+
+# Build scratch — downloaded engine bundles + extracted dirs (multi-GB, not source)
+build-scratch/
+
+# Python tooling (ExecuTorch export) — venv + caches, not source
+.venv/
+__pycache__/
+*.pyc
+
+# Internal planning / handoff docs — local + Forgejo only, never GitHub
+# (removed from the tip 2026-08-22; full history scrub queued for after the
+# F-Droid MR !44636 merge, since it re-hashes the pinned v1.0.0 commit).
+HANDOFF.md
+docs/HANDOFF-*.md
+docs/release/*-GAMEPLAN.md
+docs/release/*-PLAN.md
+docs/release/PLAY-CONSOLE-RESPONSES.md
+docs/release/*-lab.html
+docs/design/*-lab.html
+docs/design/labs.json
+docs/design/pocket-voices/

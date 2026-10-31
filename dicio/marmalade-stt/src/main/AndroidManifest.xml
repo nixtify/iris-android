@@ -1,0 +1,97 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+
+    
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+
+    
+    <queries>
+        <intent>
+            <action android:name="android.view.InputMethod" />
+        </intent>
+        <package android:name="org.futo.inputmethod.latin" />
+        <package android:name="org.futo.inputmethod.latin.unstable" />
+        <package android:name="org.futo.inputmethod.latin.playstore" />
+        
+        <package android:name="com.android.settings" />
+        <intent>
+            <action android:name="android.settings.SETTINGS" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.VOICE_INPUT_SETTINGS" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.INPUT_METHOD_SETTINGS" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.APPLICATION_DETAILS_SETTINGS" />
+            <data android:scheme="package" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.MANAGE_APPLICATIONS_SETTINGS" />
+        </intent>
+        
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.accessibilityservice.AccessibilityService" />
+        </intent>
+    </queries>
+
+    
+    <application>
+
+        
+        <service android:name="app.marmalade.stt.install.ModelDownloadService" android:exported="false" android:foregroundServiceType="dataSync" />
+
+        <activity android:name="app.marmalade.stt.MainActivity" android:exported="true" android:theme="@style/Theme.MarmaladeStt">
+            </activity>
+
+        
+        <activity-alias android:name="app.marmalade.stt.SettingsActivity" android:exported="true" android:targetActivity="app.marmalade.stt.MainActivity" />
+
+        
+        <service android:name="app.marmalade.stt.ime.VoiceInputService" android:exported="true" android:label="@string/ime_name" android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data android:name="android.view.im" android:resource="@xml/voice_input_method" />
+        </service>
+
+        
+        <activity android:name="app.marmalade.stt.ime.MicPermissionActivity" android:excludeFromRecents="true" android:exported="false" android:noHistory="true" android:taskAffinity="" android:theme="@style/Theme.MarmaladeStt.Translucent" />
+
+        
+        <activity android:name="app.marmalade.stt.recognizer.RecognizeSpeechActivity" android:configChanges="density|fontScale|keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode" android:excludeFromRecents="true" android:exported="true" android:label="@string/recognizer_label" android:theme="@style/Theme.MarmaladeStt.Translucent">
+            <intent-filter>
+                <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        
+        <service android:name="app.marmalade.stt.recognizer.MarmaladeRecognitionService" android:exported="true" tools:ignore="ExportedService" android:label="@string/recognizer_label">
+            <intent-filter>
+                <action android:name="android.speech.RecognitionService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <meta-data android:name="android.speech" android:resource="@xml/recognition_service" />
+        </service>
+
+        
+        <receiver android:name="app.marmalade.stt.recognizer.LanguageDetailsReceiver" android:exported="true" tools:ignore="ExportedReceiver">
+            <intent-filter>
+                <action android:name="android.speech.action.GET_LANGUAGE_DETAILS" />
+            </intent-filter>
+        </receiver>
+    </application>
+
+</manifest>

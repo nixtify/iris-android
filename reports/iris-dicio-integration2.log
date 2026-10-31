@@ -1,0 +1,162 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.1.0/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+Warning: can't read local.properties: java.io.FileNotFoundException: /workspace/scratch/dicio/local.properties (No such file or directory)
+> Task :sentences-compiler-plugin:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :sentences-compiler-plugin:pluginDescriptors UP-TO-DATE
+> Task :dicio-sentences-compiler:sentences_compiler:compileJava UP-TO-DATE
+> Task :sentences-compiler-plugin:processResources UP-TO-DATE
+> Task :dicio-sentences-compiler:sentences_compiler:processResources NO-SOURCE
+> Task :unicode-cldr-plugin:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :dicio-sentences-compiler:sentences_compiler:classes UP-TO-DATE
+> Task :unicode-cldr-plugin:pluginDescriptors UP-TO-DATE
+> Task :unicode-cldr-plugin:processResources UP-TO-DATE
+> Task :dicio-sentences-compiler:sentences_compiler:jar UP-TO-DATE
+> Task :sentences-compiler-plugin:compileKotlin UP-TO-DATE
+> Task :sentences-compiler-plugin:compileJava NO-SOURCE
+> Task :unicode-cldr-plugin:compileKotlin UP-TO-DATE
+> Task :sentences-compiler-plugin:classes UP-TO-DATE
+> Task :sentences-compiler-plugin:jar UP-TO-DATE
+> Task :unicode-cldr-plugin:compileJava NO-SOURCE
+> Task :unicode-cldr-plugin:classes UP-TO-DATE
+> Task :unicode-cldr-plugin:jar UP-TO-DATE
+Warning: SDK processing. This version only understands SDK XML versions up to 3 but an SDK XML file of version 4 was encountered. This can happen if you use versions of Android Studio and the command-line tools that were released at different times.
+Warning: SDK processing. This version only understands SDK XML versions up to 3 but an SDK XML file of version 4 was encountered. This can happen if you use versions of Android Studio and the command-line tools that were released at different times.
+
+The Kotlin Gradle plugin was loaded multiple times in different subprojects, which is not supported and may break the build. 
+This might happen in subprojects that apply the Kotlin plugins with the Gradle 'plugins { ... }' DSL if they specify explicit versions, even if the versions are equal.
+Please add the Kotlin plugin to the common parent project or the root project, then remove the versions in the subprojects.
+If the parent project does not need the plugin, add 'apply false' to the plugin line.
+See: https://docs.gradle.org/current/userguide/plugins.html#sec:subprojects_plugins_dsl
+The Kotlin plugin was loaded in the following projects: ':app', ':skill'
+> Task :dicio-numbers:numbers:checkKotlinGradlePluginConfigurationErrors
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :app:sentencesCompiler
+
+> Task :app:unicodeCldrLanguages
+Cannot open folder /workspace/scratch/dicio/checkouts/cldr, deleting and recloning...
+
+> Task :dicio-numbers:numbers:compileKotlin
+w: file:///workspace/scratch/dicio/checkouts/dicio-numbers/numbers/src/main/java/org/dicio/numbers/lang/en/EnglishNumberExtractor.kt:280:21 Name shadowed: originalPosition
+
+> Task :dicio-numbers:numbers:compileJava NO-SOURCE
+> Task :dicio-numbers:numbers:processResources
+> Task :dicio-numbers:numbers:classes
+> Task :dicio-numbers:numbers:jar
+
+> Task :app:unicodeCldrLanguages
+Languages supported by Dicio: [cs, de, el, en, en_in, es, fr, it, nl, pl, ru, sl, sv, tr, uk]
+Languages for which there is an English translation: 661
+Size of language translations matrix: 9570 bytes
+
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:dataBindingMergeDependencyArtifactsDebug
+> Task :app:generateDebugResValues
+> Task :app:generateDebugResources
+> Task :skill:preBuild UP-TO-DATE
+> Task :skill:preDebugBuild UP-TO-DATE
+> Task :skill:generateDebugResValues
+> Task :skill:generateDebugResources
+> Task :skill:packageDebugResources
+> Task :app:packageDebugResources
+> Task :skill:processDebugNavigationResources
+> Task :app:processDebugNavigationResources
+> Task :app:mergeDebugResources
+> Task :skill:parseDebugLocalResources
+> Task :app:parseDebugLocalResources
+> Task :app:generateDebugBuildConfig
+> Task :app:protobufDummy UP-TO-DATE
+> Task :app:extractDebugProto
+> Task :skill:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :skill:generateDebugRFile
+> Task :skill:javaPreCompileDebug
+> Task :app:dataBindingGenBaseClassesDebug
+> Task :app:extractProto
+> Task :skill:writeDebugAarMetadata
+> Task :app:checkDebugAarMetadata
+> Task :app:compileDebugNavigationResources
+> Task :app:mapDebugSourceSetPaths
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug
+> Task :skill:extractDeepLinksDebug
+> Task :skill:processDebugManifest
+> Task :app:processDebugMainManifest
+> Task :app:processDebugManifest
+> Task :app:processDebugManifestForPackage
+> Task :skill:compileDebugLibraryResources
+> Task :app:processDebugResources
+> Task :app:javaPreCompileDebug
+> Task :app:mergeDebugShaders
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :skill:mergeDebugShaders
+> Task :skill:compileDebugShaders NO-SOURCE
+> Task :skill:generateDebugAssets UP-TO-DATE
+> Task :skill:mergeDebugAssets
+> Task :app:mergeDebugAssets
+> Task :app:compressDebugAssets
+> Task :app:l8DexDesugarLibDebug
+> Task :app:desugarDebugFileDependencies
+
+> Task :skill:compileDebugKotlin
+w: file:///workspace/scratch/dicio/skill/src/main/java/org/dicio/skill/skill/Permission.kt:16:9 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///workspace/scratch/dicio/skill/src/main/java/org/dicio/skill/skill/Permission.kt:29:9 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+
+> Task :skill:compileDebugJavaWithJavac NO-SOURCE
+> Task :app:checkDebugDuplicateClasses
+> Task :skill:processDebugJavaRes
+> Task :skill:bundleLibRuntimeToJarDebug
+> Task :skill:bundleLibCompileToJarDebug
+> Task :skill:createFullJarDebug
+> Task :app:extractIncludeDebugProto
+> Task :app:generateDebugProto
+> Task :app:kspDebugKotlin
+> Task :app:mergeExtDexDebug
+> Task :skill:bundleLibRuntimeToDirDebug
+> Task :app:mergeLibDexDebug
+> Task :app:mergeDebugJniLibFolders
+> Task :skill:mergeDebugJniLibFolders
+> Task :skill:mergeDebugNativeLibs NO-SOURCE
+> Task :skill:copyDebugJniLibsProjectOnly
+> Task :app:mergeDebugNativeLibs
+
+> Task :app:stripDebugDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libdatastore_shared_counter.so, libjnidispatch.so, libllm_inference_engine_jni.so, libtensorflowlite_jni.so, libvosk.so. Run with --info option to learn more.
+
+> Task :app:validateSigningDebug
+> Task :app:writeDebugAppMetadata
+> Task :app:writeDebugSigningConfigVersions
+> Task :app:compileDebugKotlin
+> Task :app:compileDebugJavaWithJavac
+> Task :app:hiltAggregateDepsDebug
+> Task :app:hiltJavaCompileDebug
+> Task :app:processDebugJavaRes
+> Task :app:transformDebugClassesWithAsm
+> Task :app:mergeDebugJavaResource
+> Task :app:dexBuilderDebug
+> Task :app:mergeDebugGlobalSynthetics
+> Task :app:mergeProjectDexDebug
+> Task :app:packageDebug
+> Task :app:createDebugApkListingFileRedirect
+> Task :app:assembleDebug
+w: Detected multiple Kotlin daemon sessions at 
+
+[Incubating] Problems report is available at: file:///workspace/scratch/dicio/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.1.0/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 7m 40s
+87 actionable tasks: 77 executed, 10 up-to-date

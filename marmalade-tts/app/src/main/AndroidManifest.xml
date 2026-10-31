@@ -1,0 +1,247 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Foreground service (synthesis playback) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+
+    <!--
+      Partial wake lock, held by MarmaladeSynthService only while a request
+      is playing or waiting to and playback isn't paused. A foreground
+      service doesn't keep the CPU awake: with the screen off the device
+      could suspend mid-read and freeze on-device inference.
+    -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <!-- Notifications (Android 13+) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!--
+      P-J — required to launch the in-app "Allow background activity"
+      prompt during onboarding (ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).
+      Without the exemption Android may pause our foreground synth service
+      mid-utterance when the device screen sleeps or the battery dips low.
+      Google Play allows this for TTS engines that need uninterrupted
+      foreground-service audio playback during screen off — the canonical
+      qualifying use case for ACCEPTABLE_USE of this permission.
+    -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <!--
+      P-K — keepalive foreground-service permission. The service holds
+      the application process resident so the Hilt-singleton TTS engines
+      stay loaded between synth requests. `specialUse` is the foreground
+      service type Android 14+ requires for FGS that doesn't fit any of
+      the standard buckets (media playback, location, …). We declare the
+      qualifying-use justification in `propertyValues` below.
+    -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+
+    <!--
+      INTERNET is used for: (1) engine model downloads via EngineInstaller
+      (hosts enumerated in EngineCatalog — the GitHub Releases of
+      github.com/maxwhipw/marmalade-tts-android-engines), (2) the opt-in
+      cloud engines (CloudApiEngine POSTs synthesis requests directly to
+      the provider baseUrl the user configured, HTTPS-enforced) and their
+      provider-list refresh (cloud-providers.json from this repo's GitHub
+      raw URL), and (3) reader mode (ArticleFetcher GETs the article URL
+      the user shared — that host and its redirects only, no hardcoded
+      third-party endpoint of any kind, and never without a user share).
+      No telemetry, no analytics, no backend of our own.
+      See PRIVACY.md / SECURITY.md for details.
+    -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!--
+      Per-app voice routing (Settings → "Per-app voices") enumerates the
+      device's launchable apps so the user can pick one. Android 11+
+      requires explicit visibility declarations to see other packages;
+      we limit ourselves to apps that have a LAUNCHER category (UI apps
+      the user could conceivably invoke TTS from), which is the minimal
+      query Google Play's "permission for less" review considers
+      acceptable. We do NOT request QUERY_ALL_PACKAGES — that would
+      flag the listing for additional review and we don't need it.
+    -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <!--
+          Settings screens SystemSettings checks before opening them (#53).
+          Settings itself runs as the system user and is always visible; the
+          actions also cover handlers some phone makers put in other apps.
+          Visibility only, no permission.
+        -->
+        <intent>
+            <action android:name="com.android.settings.TTS_SETTINGS" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+            <data android:scheme="package" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.APPLICATION_DETAILS_SETTINGS" />
+            <data android:scheme="package" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.SETTINGS" />
+        </intent>
+    </queries>
+
+    <!--
+      usesCleartextTraffic="false" is already the platform default at
+      targetSdk >= 28, so this is stated rather than changed. Two reasons
+      to state it: it is the manifest-level half of the "encrypted in
+      transit" answer on Play's Data safety form (the other half is the
+      https check in CloudProviders.parseDocument), and being explicit
+      means a dependency that merges in usesCleartextTraffic="true" fails
+      the manifest merge instead of silently winning.
+    -->
+    <application
+        android:name="app.marmalade.tts.MarmaladeTtsApplication"
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:localeConfig="@xml/locales_config"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:usesCleartextTraffic="false"
+        android:theme="@style/Theme.MarmaladeTts">
+
+        <!--
+          Main Activity. Doubles as the engine's CONFIGURE_ENGINE target so
+          the cog next to "Marmalade TTS" in Android's TTS picker opens our
+          settings UI. The DEFAULT category is required for the implicit
+          intent the framework dispatches.
+        -->
+        <activity
+            android:name="app.marmalade.tts.MainActivity"
+            android:exported="true"
+            android:theme="@style/Theme.MarmaladeTts">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.speech.tts.engine.CONFIGURE_ENGINE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!--
+          System TTS engine — registered so Android Settings can select it.
+          The DEFAULT category on TTS_SERVICE is required: Android enumerates
+          engines via an implicit intent and won't see a service that lacks
+          DEFAULT. (We learned this the hard way — see v0.1.15 release notes.)
+
+          No android:permission here, deliberately. The framework defines no
+          bind permission for TTS engines (android.permission.BIND_TEXT_SERVICE
+          is the spell-checker one). Naming an undefined permission, as the
+          Maise-derived scaffold did, breaks Android 11 and earlier: there the
+          client app binds the engine itself, the permission check denies it,
+          and TextToSpeech() throws SecurityException "Not allowed to bind to
+          service" (GitHub issue #5). Android 12+ binds engines from
+          system_server, which skips the check, which is why it never showed
+          on our own devices. AOSP's CTS stub engines, eSpeak-ng and
+          sherpa-onnx all ship without a permission. Lint's ExportedService
+          warning is expected and correct here: a TTS engine is public API.
+        -->
+        <service
+            android:name="app.marmalade.tts.service.MarmaladeTtsService"
+            android:exported="true"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.TTS_SERVICE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <meta-data
+                android:name="android.speech.tts"
+                android:resource="@xml/tts_engine" />
+        </service>
+
+        <!--
+          CHECK_TTS_DATA — Android invokes this activity to confirm voice
+          data is present before listing the engine in the picker. We
+          report installed voices by querying VoiceMetaDao; if none are
+          installed we still return RESULT_OK but with an empty available
+          list, which is sufficient for the engine to be listed (the user
+          can then install voices via Marmalade's own UI).
+        -->
+        <activity
+            android:name="app.marmalade.tts.service.CheckVoiceDataActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.speech.tts.engine.CHECK_TTS_DATA" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!--
+          GET_SAMPLE_TEXT — returns the string the Settings picker reads
+          aloud when the user taps "Play". No UI; finishes itself.
+        -->
+        <activity
+            android:name="app.marmalade.tts.service.GetSampleTextActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.speech.tts.engine.GET_SAMPLE_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- Foreground synthesis service (long-form playback) -->
+        <service
+            android:name="app.marmalade.tts.service.MarmaladeSynthService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
+        <!--
+          P-K — keepalive foreground service. Holds the application
+          process alive so the Hilt-singleton TTS engines stay loaded.
+          `specialUse` is the canonical FGS type for "we're holding
+          long-lived resources to make the next user action fast" —
+          Android 14+ requires the property below to justify the type
+          in store review.
+        -->
+        <service
+            android:name="app.marmalade.tts.service.MarmaladeKeepaliveService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps the offline TTS model loaded so the next speak request is instant. The user has opted in via Settings → Performance → Keep loaded." />
+        </service>
+
+        <!--
+          Share-sheet target + system text-selection "Process text" action.
+          Themed translucent so the trampoline activity never paints UI;
+          it just dispatches to MarmaladeSynthService and finishes.
+        -->
+        <activity
+            android:name="app.marmalade.tts.ui.intent.ShareIntentActivity"
+            android:exported="true"
+            android:label="@string/share_to_marmalade_tts"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true"
+            android:noHistory="true">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+    </application>
+
+</manifest>

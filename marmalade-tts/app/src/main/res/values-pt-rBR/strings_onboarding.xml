@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <string name="onboarding_welcome_title">Boas-vindas ao Marmalade TTS</string>
+    <string name="onboarding_welcome_body">O Marmalade lê textos em voz alta, offline, com as vozes que você escolher. Escolha um motor para começar.</string>
+    <string name="onboarding_get_started">Começar</string>
+
+    <string name="onboarding_engines_title">Escolha os motores</string>
+    <string name="onboarding_engines_body">Os motores rodam no dispositivo. Você pode instalar outros depois na aba Motores.</string>
+    <string name="onboarding_back">Voltar</string>
+    <string name="onboarding_skip">Pular</string>
+    <string name="onboarding_install_selected">Instalar selecionados</string>
+    <string name="onboarding_recommended">RECOMENDADO</string>
+    <string name="onboarding_may_be_slow">Pode ficar lento neste aparelho</string>
+    <string name="onboarding_checking_device">Verificando seu celular…</string>
+    <string name="onboarding_built_in_ready">Já incluído — pronto para usar</string>
+    <string name="onboarding_download_size">Download: %1$s</string>
+
+    <string name="onboarding_setup_complete">Configuração concluída</string>
+    <string name="onboarding_installing_engines">Instalando motores</string>
+    <string name="onboarding_no_engines_selected">Nenhum motor selecionado — você pode instalar um quando quiser na aba Motores.</string>
+    <string name="onboarding_continue">Continuar</string>
+    <string name="onboarding_retry">Tentar novamente</string>
+
+    <string name="onboarding_status_pending">Pendente</string>
+    <string name="onboarding_status_downloading">Baixando</string>
+    <string name="onboarding_status_finishing_up">Finalizando</string>
+    <string name="onboarding_status_installed">Instalado</string>
+    <string name="onboarding_status_failed">Falhou</string>
+    <string name="onboarding_status_corrupt">Corrompido</string>
+    <string name="onboarding_status_outdated">Atualização disponível</string>
+
+    <string name="onboarding_download_detail">%1$s / %2$s</string>
+    <string name="onboarding_download_detail_file">%1$s / %2$s — %3$s</string>
+    <string name="onboarding_download_size_unknown">?</string>
+
+    <!-- The voice step (#87) -->
+    <string name="onboarding_voice_title">Escolha uma voz</string>
+    <string name="onboarding_voice_body">Os apps que não escolherem uma voz vão falar com esta. Você pode trocá-la quando quiser.</string>
+    <string name="onboarding_voice_use">Usar %1$s</string>
+    <plurals name="onboarding_voice_show_more">
+        <item quantity="one">Mostrar mais %1$d</item>
+        <item quantity="many">Mostrar mais %1$d</item>
+        <item quantity="other">Mostrar mais %1$d</item>
+    </plurals>
+
+    <string name="onboarding_alias_finish_setup">Concluir configuração</string>
+
+    <string name="onboarding_alias_no_voices">Nenhuma voz disponível — instale um motor primeiro.</string>
+
+    <string name="onboarding_background_title_allowed">Execução em segundo plano liberada</string>
+    <string name="onboarding_background_title">Continue ouvindo com a tela desligada</string>
+    <string name="onboarding_background_body_allowed">O Marmalade está isento das restrições de bateria do Android. A síntese não será pausada quando a tela apagar.</string>
+    <string name="onboarding_background_body">O Android pausa apps em segundo plano quando a tela apaga ou a bateria fica baixa — isso pode cortar a fala no meio de uma frase em textos longos. Permitir que o Marmalade rode sem restrições mantém a fala tocando com a tela desligada.</string>
+    <string name="onboarding_background_allow">Permitir atividade em segundo plano</string>
+    <string name="onboarding_skip_for_now">Pular — faço isso depois</string>
+    <string name="onboarding_background_footnote">Você pode mudar isso quando quiser em Configurações do Android → Apps → Marmalade TTS → Bateria.</string>
+
+    <string name="onboarding_notifications_title_granted">Notificações ativadas</string>
+    <string name="onboarding_notifications_title">Mostre o que o Marmalade está fazendo</string>
+    <string name="onboarding_notifications_body_granted">O Marmalade pode exibir as notificações de fala e de “manter aquecido”.</string>
+    <string name="onboarding_notifications_body">O Marmalade exibe uma pequena notificação enquanto fala e outra enquanto mantém um motor aquecido para respostas instantâneas (o padrão). Permita as notificações para que ambas possam aparecer.</string>
+    <string name="onboarding_notifications_allow">Permitir notificações</string>
+    <string name="onboarding_notifications_footnote">Usadas apenas para as notificações de fala e de manter aquecido. Mude quando quiser em Configurações do Android → Apps → Marmalade TTS → Notificações.</string>
+
+    <string name="onboarding_system_title_done">Tudo pronto!</string>
+    <string name="onboarding_system_title">Falta um passo</string>
+    <string name="onboarding_system_body_done">O Marmalade é o seu motor de conversão de texto em fala do sistema. O TTS dos outros apps agora passa pelas suas vozes.</string>
+    <string name="onboarding_system_body">Para que outros apps falem pelo Marmalade, você precisa escolhê-lo como motor de conversão de texto em fala do sistema. O Android não vai encaminhar o TTS para nós até que você faça isso.</string>
+    <string name="onboarding_system_hint">Toque no botão abaixo — na maioria dos celulares ele leva direto à página certa. Se não levar no seu, procure por \"Conversão de texto em voz\" em Sistema → Idiomas, Acessibilidade → Áudio ou Idiomas e entrada.</string>
+    <string name="onboarding_system_open_settings">Abrir configurações de TTS do sistema</string>
+    <string name="onboarding_system_finish_later">Concluir — faço isso depois</string>
+    <string name="onboarding_system_footnote">Você pode abrir isso de novo em Configurações → Definir como motor de TTS do sistema.</string>
+    <string name="onboarding_finish">Concluir</string>
+    <string name="onboarding_install_failed">Falha na instalação</string>
+</resources>
