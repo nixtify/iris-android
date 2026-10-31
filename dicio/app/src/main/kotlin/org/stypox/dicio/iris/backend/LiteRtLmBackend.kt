@@ -50,6 +50,8 @@ class LiteRtLmBackend(
     override val label get() = "lokal: $modelName (${engineBackendName ?: if (preferGpu) "GPU" else "CPU"})"
     override val isCloud = false
 
+    override suspend fun warmUp() { mutex.withLock { withContext(Dispatchers.Default) { engineFor(this@LiteRtLmBackend) } } }
+
     override suspend fun generate(request: LlmRequest, onText: (String) -> Unit): LlmResponse =
         mutex.withLock { withContext(Dispatchers.Default) { run(request, onText) } }
 

@@ -21,6 +21,7 @@ import org.stypox.dicio.iris.core.ModelCatalog
 import org.stypox.dicio.iris.core.ModelManager
 import org.stypox.dicio.iris.tools.*
 import java.io.File
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -62,7 +63,7 @@ class IrisAssistant @Inject constructor(
     }
 
     val agent: Agent by lazy {
-        Agent(backend = { currentBackend() ?: error("Kein KI-Modell eingerichtet") }, registry = registry, persona = { prefs.persona() })
+        Agent(backend = { scheduleRelease(); currentBackend() ?: error("Kein KI-Modell eingerichtet") }, registry = registry, persona = { prefs.persona() })
     }
 
     /** The backend that would answer right now, or null if none is set up. Cloud only if opted in. */
@@ -90,6 +91,32 @@ class IrisAssistant @Inject constructor(
         }
     }
 
+    private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
+    private var idleJob: kotlinx.coroutines.Job? = null
+    private var warming = false
+
+    /**
+     * Loads the selected local model when the user starts to speak (cold start is ~40 s on the first
+     * run), and frees it again after [IDLE_MS] without use. Nothing runs or stays in memory otherwise:
+     * no service, no background work.
+     */
+    fun warmUp() {
+        if (warming) { scheduleRelease(); return }
+        warming = true
+        scope.launch { try { runCatching { currentBackend()?.takeIf { !it.isCloud }?.warmUp() } } finally { warming = false } }
+        scheduleRelease()
+    }
+
+    /** Call after every model use so the idle timer restarts. */
+    fun scheduleRelease() {
+        idleJob?.cancel()
+        idleJob = scope.launch {
+            kotlinx.coroutines.delay(IDLE_MS)
+            LiteRtLmBackend.release()
+            org.stypox.dicio.iris.backend.MediaPipeBackend.release()
+        }
+    }
+
     fun hasBackend() = currentBackend() != null
 
     /** Loads the model and measures a short answer; the message is shown to the user verbatim. */
@@ -109,4 +136,6 @@ class IrisAssistant @Inject constructor(
             "Fehler beim Modelltest (${backend.label}): ${e.message ?: e::class.java.simpleName}"
         }
     }
+
+    private companion object { const val IDLE_MS = 3 * 60_000L }
 }

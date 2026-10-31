@@ -25,7 +25,7 @@ android {
 
 dependencies {
     // The versions marmalade-tts-android 1.3.0 ships with.
-    implementation(platform("androidx.compose:compose-bom:2024.12.01"))
+    implementation(platform(libs.compose.bom))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.material3:material3")

@@ -29,5 +29,8 @@ interface LlmBackend {
      * Generates the next assistant message. [onText] receives speakable text incrementally (never
      * tool-call markup). Must stop on coroutine cancellation.
      */
+    /** Loads the model into memory ahead of the first request (cold start of a 2.6 GB model takes ~40 s on the Pixel 9). */
+    suspend fun warmUp() {}
+
     suspend fun generate(request: LlmRequest, onText: (String) -> Unit): LlmResponse
 }

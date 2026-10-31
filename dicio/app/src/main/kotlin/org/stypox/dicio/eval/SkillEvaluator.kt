@@ -69,6 +69,8 @@ class SkillEvaluatorImpl(
     }
 
     override fun processInputEvent(event: InputEvent) {
+        // the user started talking: load the model now, so it is ready when the sentence ends
+        if (event is InputEvent.Partial) iris.warmUp()
         if (event is InputEvent.Final || event is InputEvent.Partial) {
             // barge-in: as soon as the user speaks again, stop generating and stop talking
             agentJob?.cancel()
