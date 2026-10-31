@@ -217,7 +217,13 @@ configurations.configureEach {
 }
 
 fun gitBranch(): String {
-    return Git.open(rootDir).use { it.repository.branch }
+    // Iris: dicio/ is a subfolder of the Iris repository, so search upwards for the .git directory.
+    return try {
+        org.eclipse.jgit.storage.file.FileRepositoryBuilder().findGitDir(rootDir).build()
+            .use { it.branch ?: "iris" }
+    } catch (_: Exception) {
+        "iris"
+    }
 }
 
 // Local, user-imported MediaPipe-compatible language models.
