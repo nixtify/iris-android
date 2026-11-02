@@ -1,0 +1,83 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.1.0/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+Warning: can't read local.properties: java.io.FileNotFoundException: /tmp/iris-current/dicio/local.properties (No such file or directory)
+> Task :sentences-compiler-plugin:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :sentences-compiler-plugin:pluginDescriptors
+> Task :sentences-compiler-plugin:processResources
+> Task :unicode-cldr-plugin:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :unicode-cldr-plugin:pluginDescriptors
+> Task :unicode-cldr-plugin:processResources
+> Task :dicio-sentences-compiler:sentences_compiler:compileJava
+> Task :dicio-sentences-compiler:sentences_compiler:processResources NO-SOURCE
+> Task :dicio-sentences-compiler:sentences_compiler:classes
+> Task :dicio-sentences-compiler:sentences_compiler:jar
+
+> Task :sentences-compiler-plugin:compileKotlin
+w: file:///tmp/iris-current/dicio/sentences-compiler-plugin/src/main/kotlin/org/stypox/dicio/sentencesCompilerPlugin/SentencesCompilerPlugin.kt:9:49 'fun <T : Task> create(name: String, type: Class<T>): T' is deprecated. Deprecated in Java.
+
+> Task :sentences-compiler-plugin:compileJava NO-SOURCE
+> Task :sentences-compiler-plugin:classes
+> Task :sentences-compiler-plugin:jar
+
+> Task :unicode-cldr-plugin:compileKotlin
+w: file:///tmp/iris-current/dicio/unicode-cldr-plugin/src/main/kotlin/org/stypox/dicio/unicodeCldrPlugin/UnicodeCldrPlugin.kt:9:42 'fun <T : Task> create(name: String, type: Class<T>): T' is deprecated. Deprecated in Java.
+
+> Task :unicode-cldr-plugin:compileJava NO-SOURCE
+> Task :unicode-cldr-plugin:classes
+> Task :unicode-cldr-plugin:jar
+Warning: SDK processing. This version only understands SDK XML versions up to 3 but an SDK XML file of version 4 was encountered. This can happen if you use versions of Android Studio and the command-line tools that were released at different times.
+Warning: SDK processing. This version only understands SDK XML versions up to 3 but an SDK XML file of version 4 was encountered. This can happen if you use versions of Android Studio and the command-line tools that were released at different times.
+Warning: SDK processing. This version only understands SDK XML versions up to 3 but an SDK XML file of version 4 was encountered. This can happen if you use versions of Android Studio and the command-line tools that were released at different times.
+
+The Kotlin Gradle plugin was loaded multiple times in different subprojects, which is not supported and may break the build. 
+This might happen in subprojects that apply the Kotlin plugins with the Gradle 'plugins { ... }' DSL if they specify explicit versions, even if the versions are equal.
+Please add the Kotlin plugin to the common parent project or the root project, then remove the versions in the subprojects.
+If the parent project does not need the plugin, add 'apply false' to the plugin line.
+See: https://docs.gradle.org/current/userguide/plugins.html#sec:subprojects_plugins_dsl
+The Kotlin plugin was loaded in the following projects: ':app', ':marmalade-stt', ':marmalade-ui', ':textproc'
+> Task :dicio-numbers:numbers:checkKotlinGradlePluginConfigurationErrors
+> Task :textproc:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :textproc:processResources NO-SOURCE
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+The message received from the daemon indicates that the daemon has disappeared.
+Build request sent: Build{id=077c5028-5832-4bff-886d-a9a60c6bfe48, currentDir=/tmp/iris-current/dicio}
+Attempting to read last messages from the daemon log...
+Daemon pid: 775
+  log file: /workspace/toolchains/gradle-home/daemon/9.1.0/daemon-775.out.log
+----- Last 20 lines from daemon log file - daemon-775.out.log -----
+2026-11-02T12:35:00.175+0000 [INFO] [org.gradle.launcher.daemon.server.exec.LogToClient] The client will now receive all logging from the daemon (pid: 775). The daemon log file: /workspace/toolchains/gradle-home/daemon/9.1.0/daemon-775.out.log
+2026-11-02T12:35:00.177+0000 [DEBUG] [org.gradle.launcher.daemon.server.exec.RequestStopIfSingleUsedDaemon] Requesting daemon stop after processing Build{id=077c5028-5832-4bff-886d-a9a60c6bfe48, currentDir=/tmp/iris-current/dicio}
+2026-11-02T12:35:00.178+0000 [LIFECYCLE] [org.gradle.launcher.daemon.server.DaemonStateCoordinator] Daemon will be stopped at the end of the build 
+2026-11-02T12:35:00.178+0000 [DEBUG] [org.gradle.launcher.daemon.server.DaemonStateCoordinator] Stop as soon as idle requested. The daemon is busy
+2026-11-02T12:35:00.178+0000 [DEBUG] [org.gradle.launcher.daemon.server.DaemonStateCoordinator] daemon stop has been requested. Sleeping until state changes.
+2026-11-02T12:35:00.182+0000 [DEBUG] [org.gradle.launcher.daemon.server.exec.ExecuteBuild] The daemon has started executing the build.
+2026-11-02T12:35:00.182+0000 [DEBUG] [org.gradle.launcher.daemon.server.exec.ExecuteBuild] Executing build with daemon context: DefaultDaemonContext[uid=5bd18580-c002-4f96-878f-be0af36d50c0,javaHome=/workspace/toolchains/jdk-21.0.8+9,javaVersion=21,javaVendor=Eclipse Adoptium,daemonRegistryDir=/workspace/toolchains/gradle-home/daemon,pid=775,idleTimeout=120000,priority=NORMAL,applyInstrumentationAgent=true,nativeServicesMode=ENABLED,daemonOpts=-Xmx6g,-Dfile.encoding=UTF-8,-Duser.country,-Duser.language=en,-Duser.variant]
+Warning: can't read local.properties: java.io.FileNotFoundException: /tmp/iris-current/dicio/local.properties (No such file or directory)
+w: file:///tmp/iris-current/dicio/sentences-compiler-plugin/src/main/kotlin/org/stypox/dicio/sentencesCompilerPlugin/SentencesCompilerPlugin.kt:9:49 'fun <T : Task> create(name: String, type: Class<T>): T' is deprecated. Deprecated in Java.
+w: file:///tmp/iris-current/dicio/unicode-cldr-plugin/src/main/kotlin/org/stypox/dicio/unicodeCldrPlugin/UnicodeCldrPlugin.kt:9:42 'fun <T : Task> create(name: String, type: Class<T>): T' is deprecated. Deprecated in Java.
+Warning: SDK processing. This version only understands SDK XML versions up to 3 but an SDK XML file of version 4 was encountered. This can happen if you use versions of Android Studio and the command-line tools that were released at different times.
+Warning: SDK processing. This version only understands SDK XML versions up to 3 but an SDK XML file of version 4 was encountered. This can happen if you use versions of Android Studio and the command-line tools that were released at different times.
+Warning: SDK processing. This version only understands SDK XML versions up to 3 but an SDK XML file of version 4 was encountered. This can happen if you use versions of Android Studio and the command-line tools that were released at different times.
+
+The Kotlin Gradle plugin was loaded multiple times in different subprojects, which is not supported and may break the build. 
+This might happen in subprojects that apply the Kotlin plugins with the Gradle 'plugins { ... }' DSL if they specify explicit versions, even if the versions are equal.
+Please add the Kotlin plugin to the common parent project or the root project, then remove the versions in the subprojects.
+If the parent project does not need the plugin, add 'apply false' to the plugin line.
+See: https://docs.gradle.org/current/userguide/plugins.html#sec:subprojects_plugins_dsl
+The Kotlin plugin was loaded in the following projects: ':app', ':marmalade-stt', ':marmalade-ui', ':textproc'----- End of the daemon log -----
+
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Gradle build daemon disappeared unexpectedly (it may have been killed or may have crashed)
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to generate a Build Scan (Powered by Develocity).
+> Get more help at https://help.gradle.org.
+> Task :dicio-numbers:numbers:compileKotlin
+> Task :textproc:compileKotlin
+> Task :app:sentencesCompiler

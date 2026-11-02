@@ -1,0 +1,266 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.1.0/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+Warning: can't read local.properties: java.io.FileNotFoundException: /tmp/iris-current/dicio/local.properties (No such file or directory)
+> Task :dicio-sentences-compiler:sentences_compiler:compileJava UP-TO-DATE
+> Task :dicio-sentences-compiler:sentences_compiler:processResources NO-SOURCE
+> Task :dicio-sentences-compiler:sentences_compiler:classes UP-TO-DATE
+> Task :dicio-sentences-compiler:sentences_compiler:jar UP-TO-DATE
+> Task :sentences-compiler-plugin:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :unicode-cldr-plugin:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :unicode-cldr-plugin:compileKotlin UP-TO-DATE
+> Task :unicode-cldr-plugin:compileJava NO-SOURCE
+> Task :unicode-cldr-plugin:pluginDescriptors UP-TO-DATE
+> Task :unicode-cldr-plugin:processResources UP-TO-DATE
+> Task :unicode-cldr-plugin:classes UP-TO-DATE
+> Task :unicode-cldr-plugin:jar UP-TO-DATE
+> Task :sentences-compiler-plugin:compileKotlin UP-TO-DATE
+> Task :sentences-compiler-plugin:compileJava NO-SOURCE
+> Task :sentences-compiler-plugin:pluginDescriptors UP-TO-DATE
+> Task :sentences-compiler-plugin:processResources UP-TO-DATE
+> Task :sentences-compiler-plugin:classes UP-TO-DATE
+> Task :sentences-compiler-plugin:jar UP-TO-DATE
+Warning: SDK processing. This version only understands SDK XML versions up to 3 but an SDK XML file of version 4 was encountered. This can happen if you use versions of Android Studio and the command-line tools that were released at different times.
+Warning: SDK processing. This version only understands SDK XML versions up to 3 but an SDK XML file of version 4 was encountered. This can happen if you use versions of Android Studio and the command-line tools that were released at different times.
+Warning: SDK processing. This version only understands SDK XML versions up to 3 but an SDK XML file of version 4 was encountered. This can happen if you use versions of Android Studio and the command-line tools that were released at different times.
+
+The Kotlin Gradle plugin was loaded multiple times in different subprojects, which is not supported and may break the build. 
+This might happen in subprojects that apply the Kotlin plugins with the Gradle 'plugins { ... }' DSL if they specify explicit versions, even if the versions are equal.
+Please add the Kotlin plugin to the common parent project or the root project, then remove the versions in the subprojects.
+If the parent project does not need the plugin, add 'apply false' to the plugin line.
+See: https://docs.gradle.org/current/userguide/plugins.html#sec:subprojects_plugins_dsl
+The Kotlin plugin was loaded in the following projects: ':app', ':marmalade-stt', ':marmalade-ui', ':textproc'
+> Task :dicio-numbers:numbers:checkKotlinGradlePluginConfigurationErrors
+> Task :dicio-numbers:numbers:compileKotlin UP-TO-DATE
+> Task :dicio-numbers:numbers:compileJava NO-SOURCE
+> Task :dicio-numbers:numbers:processResources UP-TO-DATE
+> Task :dicio-numbers:numbers:classes UP-TO-DATE
+> Task :dicio-numbers:numbers:jar UP-TO-DATE
+> Task :textproc:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :textproc:compileKotlin UP-TO-DATE
+> Task :textproc:compileJava NO-SOURCE
+> Task :textproc:processResources NO-SOURCE
+> Task :textproc:classes UP-TO-DATE
+> Task :textproc:jar UP-TO-DATE
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:sentencesCompiler UP-TO-DATE
+> Task :app:unicodeCldrLanguages UP-TO-DATE
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:dataBindingMergeDependencyArtifactsDebug UP-TO-DATE
+> Task :app:generateDebugResValues UP-TO-DATE
+> Task :app:generateDebugResources UP-TO-DATE
+> Task :marmalade-stt:preBuild UP-TO-DATE
+> Task :marmalade-stt:preDebugBuild UP-TO-DATE
+> Task :marmalade-stt:generateDebugResValues UP-TO-DATE
+> Task :marmalade-stt:generateDebugResources UP-TO-DATE
+> Task :marmalade-stt:packageDebugResources UP-TO-DATE
+> Task :marmalade-tts:preBuild UP-TO-DATE
+> Task :marmalade-tts:preDebugBuild UP-TO-DATE
+> Task :marmalade-tts:generateDebugResValues UP-TO-DATE
+> Task :marmalade-tts:generateDebugResources UP-TO-DATE
+> Task :marmalade-tts:packageDebugResources UP-TO-DATE
+> Task :marmalade-ui:preBuild UP-TO-DATE
+> Task :marmalade-ui:preDebugBuild UP-TO-DATE
+> Task :marmalade-ui:generateDebugResValues UP-TO-DATE
+> Task :marmalade-ui:generateDebugResources UP-TO-DATE
+> Task :marmalade-ui:packageDebugResources UP-TO-DATE
+> Task :skill:preBuild UP-TO-DATE
+> Task :skill:preDebugBuild UP-TO-DATE
+> Task :skill:generateDebugResValues UP-TO-DATE
+> Task :skill:generateDebugResources UP-TO-DATE
+> Task :skill:packageDebugResources UP-TO-DATE
+> Task :app:mergeDebugResources UP-TO-DATE
+> Task :app:packageDebugResources UP-TO-DATE
+> Task :marmalade-stt:processDebugNavigationResources UP-TO-DATE
+> Task :marmalade-tts:processDebugNavigationResources UP-TO-DATE
+> Task :marmalade-ui:processDebugNavigationResources UP-TO-DATE
+> Task :skill:processDebugNavigationResources UP-TO-DATE
+> Task :app:processDebugNavigationResources UP-TO-DATE
+> Task :app:parseDebugLocalResources UP-TO-DATE
+> Task :marmalade-stt:parseDebugLocalResources UP-TO-DATE
+> Task :marmalade-stt:generateDebugRFile UP-TO-DATE
+> Task :marmalade-tts:parseDebugLocalResources UP-TO-DATE
+> Task :marmalade-tts:generateDebugRFile UP-TO-DATE
+> Task :marmalade-ui:parseDebugLocalResources UP-TO-DATE
+> Task :marmalade-ui:generateDebugRFile UP-TO-DATE
+> Task :skill:parseDebugLocalResources UP-TO-DATE
+> Task :skill:generateDebugRFile UP-TO-DATE
+> Task :app:dataBindingGenBaseClassesDebug UP-TO-DATE
+> Task :app:generateDebugBuildConfig UP-TO-DATE
+> Task :app:protobufDummy UP-TO-DATE
+> Task :app:extractDebugProto UP-TO-DATE
+> Task :marmalade-stt:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :marmalade-stt:generateDebugBuildConfig UP-TO-DATE
+> Task :marmalade-ui:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :marmalade-ui:compileDebugKotlin UP-TO-DATE
+> Task :marmalade-ui:javaPreCompileDebug UP-TO-DATE
+> Task :marmalade-ui:compileDebugJavaWithJavac NO-SOURCE
+> Task :marmalade-ui:bundleLibCompileToJarDebug UP-TO-DATE
+> Task :marmalade-stt:kspDebugKotlin UP-TO-DATE
+> Task :marmalade-stt:compileDebugKotlin UP-TO-DATE
+> Task :marmalade-stt:javaPreCompileDebug UP-TO-DATE
+> Task :marmalade-stt:compileDebugJavaWithJavac UP-TO-DATE
+> Task :marmalade-ui:bundleLibRuntimeToJarDebug UP-TO-DATE
+> Task :marmalade-stt:transformDebugClassesWithAsm UP-TO-DATE
+> Task :marmalade-stt:bundleLibRuntimeToJarDebug UP-TO-DATE
+> Task :marmalade-stt:processDebugJavaRes UP-TO-DATE
+> Task :marmalade-stt:createFullJarDebug UP-TO-DATE
+> Task :marmalade-tts:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :marmalade-tts:generateDebugBuildConfig UP-TO-DATE
+> Task :marmalade-tts:kspDebugKotlin UP-TO-DATE
+> Task :marmalade-tts:compileDebugKotlin UP-TO-DATE
+> Task :marmalade-tts:javaPreCompileDebug UP-TO-DATE
+> Task :marmalade-tts:compileDebugJavaWithJavac UP-TO-DATE
+> Task :marmalade-tts:transformDebugClassesWithAsm UP-TO-DATE
+> Task :marmalade-tts:bundleLibRuntimeToJarDebug UP-TO-DATE
+> Task :marmalade-tts:processDebugJavaRes UP-TO-DATE
+> Task :marmalade-tts:createFullJarDebug UP-TO-DATE
+> Task :marmalade-ui:processDebugJavaRes UP-TO-DATE
+> Task :marmalade-ui:createFullJarDebug UP-TO-DATE
+> Task :skill:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :skill:compileDebugKotlin UP-TO-DATE
+> Task :skill:javaPreCompileDebug UP-TO-DATE
+> Task :skill:compileDebugJavaWithJavac NO-SOURCE
+> Task :skill:bundleLibRuntimeToJarDebug UP-TO-DATE
+> Task :skill:processDebugJavaRes UP-TO-DATE
+> Task :skill:createFullJarDebug UP-TO-DATE
+> Task :app:extractIncludeDebugProto UP-TO-DATE
+> Task :app:extractProto UP-TO-DATE
+> Task :app:generateDebugProto UP-TO-DATE
+> Task :marmalade-stt:writeDebugAarMetadata UP-TO-DATE
+> Task :marmalade-tts:writeDebugAarMetadata UP-TO-DATE
+> Task :marmalade-ui:writeDebugAarMetadata UP-TO-DATE
+> Task :skill:writeDebugAarMetadata UP-TO-DATE
+> Task :app:checkDebugAarMetadata UP-TO-DATE
+> Task :app:compileDebugNavigationResources UP-TO-DATE
+> Task :app:mapDebugSourceSetPaths UP-TO-DATE
+> Task :app:createDebugCompatibleScreenManifests UP-TO-DATE
+> Task :app:extractDeepLinksDebug UP-TO-DATE
+> Task :marmalade-stt:extractDeepLinksDebug UP-TO-DATE
+> Task :marmalade-stt:processDebugManifest UP-TO-DATE
+> Task :marmalade-tts:extractDeepLinksDebug UP-TO-DATE
+> Task :marmalade-tts:processDebugManifest UP-TO-DATE
+> Task :marmalade-ui:extractDeepLinksDebug UP-TO-DATE
+> Task :marmalade-ui:processDebugManifest UP-TO-DATE
+> Task :skill:extractDeepLinksDebug UP-TO-DATE
+> Task :skill:processDebugManifest UP-TO-DATE
+> Task :app:processDebugMainManifest UP-TO-DATE
+> Task :app:processDebugManifest UP-TO-DATE
+> Task :app:processDebugManifestForPackage UP-TO-DATE
+> Task :marmalade-stt:compileDebugLibraryResources UP-TO-DATE
+> Task :marmalade-tts:compileDebugLibraryResources UP-TO-DATE
+> Task :marmalade-ui:compileDebugLibraryResources UP-TO-DATE
+> Task :skill:compileDebugLibraryResources UP-TO-DATE
+> Task :app:processDebugResources UP-TO-DATE
+> Task :marmalade-stt:bundleLibCompileToJarDebug UP-TO-DATE
+> Task :marmalade-tts:bundleLibCompileToJarDebug UP-TO-DATE
+> Task :skill:bundleLibCompileToJarDebug UP-TO-DATE
+> Task :app:kspDebugKotlin UP-TO-DATE
+> Task :app:compileDebugKotlin UP-TO-DATE
+> Task :app:javaPreCompileDebug UP-TO-DATE
+> Task :app:compileDebugJavaWithJavac UP-TO-DATE
+> Task :app:hiltAggregateDepsDebug UP-TO-DATE
+> Task :app:hiltJavaCompileDebug UP-TO-DATE
+> Task :app:transformDebugClassesWithAsm UP-TO-DATE
+> Task :app:bundleDebugClassesToRuntimeJar UP-TO-DATE
+> Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:processDebugJavaRes UP-TO-DATE
+> Task :app:bundleDebugClassesToCompileJar UP-TO-DATE
+> Task :app:extractIncludeDebugUnitTestProto UP-TO-DATE
+> Task :app:extractTestDebugProto UP-TO-DATE
+> Task :app:extractTestProto UP-TO-DATE
+> Task :app:generateDebugUnitTestProto NO-SOURCE
+> Task :app:kspDebugUnitTestKotlin UP-TO-DATE
+> Task :app:compileDebugUnitTestKotlin UP-TO-DATE
+> Task :app:javaPreCompileDebugUnitTest UP-TO-DATE
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:hiltAggregateDepsDebugUnitTest UP-TO-DATE
+> Task :app:hiltJavaCompileDebugUnitTest NO-SOURCE
+> Task :app:processDebugUnitTestJavaRes UP-TO-DATE
+> Task :app:transformDebugUnitTestClassesWithAsm UP-TO-DATE
+> Task :app:testDebugUnitTest UP-TO-DATE
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :app:mergeDebugShaders UP-TO-DATE
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :marmalade-stt:mergeDebugShaders UP-TO-DATE
+> Task :marmalade-stt:compileDebugShaders NO-SOURCE
+> Task :marmalade-stt:generateDebugAssets UP-TO-DATE
+> Task :marmalade-stt:mergeDebugAssets UP-TO-DATE
+> Task :marmalade-tts:mergeDebugShaders UP-TO-DATE
+> Task :marmalade-tts:compileDebugShaders NO-SOURCE
+> Task :marmalade-tts:generateDebugAssets UP-TO-DATE
+> Task :marmalade-tts:mergeDebugAssets UP-TO-DATE
+> Task :marmalade-ui:mergeDebugShaders UP-TO-DATE
+> Task :marmalade-ui:compileDebugShaders NO-SOURCE
+> Task :marmalade-ui:generateDebugAssets UP-TO-DATE
+> Task :marmalade-ui:mergeDebugAssets UP-TO-DATE
+> Task :skill:mergeDebugShaders UP-TO-DATE
+> Task :skill:compileDebugShaders NO-SOURCE
+> Task :skill:generateDebugAssets UP-TO-DATE
+> Task :skill:mergeDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets UP-TO-DATE
+> Task :app:compressDebugAssets UP-TO-DATE
+> Task :app:l8DexDesugarLibDebug UP-TO-DATE
+> Task :app:desugarDebugFileDependencies UP-TO-DATE
+> Task :app:dexBuilderDebug UP-TO-DATE
+> Task :app:mergeDebugGlobalSynthetics UP-TO-DATE
+> Task :app:mergeDebugJavaResource UP-TO-DATE
+> Task :app:checkDebugDuplicateClasses UP-TO-DATE
+> Task :app:mergeExtDexDebug
+> Task :marmalade-stt:bundleLibRuntimeToDirDebug
+> Task :marmalade-tts:bundleLibRuntimeToDirDebug
+> Task :skill:bundleLibRuntimeToDirDebug
+> Task :marmalade-ui:bundleLibRuntimeToDirDebug
+> Task :app:mergeLibDexDebug
+> Task :app:mergeProjectDexDebug
+> Task :app:mergeDebugJniLibFolders
+> Task :marmalade-stt:mergeDebugJniLibFolders
+> Task :marmalade-stt:mergeDebugNativeLibs
+> Task :marmalade-stt:copyDebugJniLibsProjectOnly
+> Task :marmalade-tts:configureCMakeDebug[arm64-v8a]
+
+> Task :marmalade-tts:buildCMakeDebug[arm64-v8a]
+C/C++: ninja: Entering directory `/tmp/iris-current/dicio/marmalade-tts/.cxx/Debug/2n462u4x/arm64-v8a'
+C/C++: /tmp/iris-current/marmalade-tts/app/src/main/cpp/openjtalk/mecab/src/writer.cpp:253:61: warning: adding 'const char' to a string does not append to the string [-Wstring-plus-int]
+C/C++:             const std::string error = "unknown meta char: " + *p;
+C/C++:                                       ~~~~~~~~~~~~~~~~~~~~~~^~~~
+C/C++: /tmp/iris-current/marmalade-tts/app/src/main/cpp/openjtalk/mecab/src/writer.cpp:253:61: note: use array indexing to silence this warning
+C/C++:             const std::string error = "unknown meta char: " + *p;
+C/C++:                                                             ^
+C/C++:                                       &                     [   ]
+C/C++: 1 warning generated.
+
+> Task :marmalade-tts:mergeDebugJniLibFolders
+> Task :marmalade-tts:mergeDebugNativeLibs
+> Task :marmalade-tts:copyDebugJniLibsProjectOnly
+> Task :marmalade-ui:mergeDebugJniLibFolders
+> Task :marmalade-ui:mergeDebugNativeLibs NO-SOURCE
+> Task :marmalade-ui:copyDebugJniLibsProjectOnly
+> Task :skill:mergeDebugJniLibFolders
+> Task :skill:mergeDebugNativeLibs NO-SOURCE
+> Task :skill:copyDebugJniLibsProjectOnly
+> Task :app:mergeDebugNativeLibs
+
+> Task :app:stripDebugDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libdatastore_shared_counter.so, libespeak-jni.so, libespeak-ng.so, libjnidispatch.so, libmarmalade-cpu.so, libonnxruntime.so, libonnxruntime4j_jni.so, libopenjtalk-jni.so, libsherpa-onnx-jni.so, libtensorflowlite_jni.so, libvosk.so. Run with --info option to learn more.
+
+> Task :app:validateSigningDebug
+> Task :app:writeDebugAppMetadata
+> Task :app:writeDebugSigningConfigVersions
+> Task :app:packageDebug
+> Task :app:createDebugApkListingFileRedirect
+> Task :app:assembleDebug
+w: Detected multiple Kotlin daemon sessions at kotlin/sessions
+w: Detected multiple Kotlin daemon sessions at 
+
+[Incubating] Problems report is available at: file:///tmp/iris-current/dicio/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.1.0/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 1m 46s
+176 actionable tasks: 28 executed, 148 up-to-date

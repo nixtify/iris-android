@@ -37,3 +37,7 @@ Siehe `PLAN.md`: (1) Gerätetest und Fehlerbehebung, (2) Pop-up über allen Apps
 
 Der Vorgänger-Stand baute nie. Diese Sitzung: Build repariert (espeak-ng-Dateien, JDK 17, Maven-429, Compose-BOM), eine vollständige KI-Schicht gebaut und gemessen
 (`docs/LLM_TEST_REPORT.md`), auf dem Pixel gestartet (Log des Nutzers), dann auf Wunsch die KI ausgebaut und die Persönlichkeit als importierbares Vorlagen-Format gebaut.
+
+## Update 02.11.2026: M0
+
+Automatischer Ausgangsstand bestätigt: Build erfolgreich, 35 Tests / 0 Fehler. Details und Umgebungsparameter: `reports/M0_BASELINE.md`. Sprachmatrix durch `tools/dev/generate-language-matrix.py` erzeugt und mit `--check` geprüft. M0 bleibt hinsichtlich der STT-Einrichtung auf dem Pixel offen; keine Geräteprüfung in dieser Sitzung. M1 wird unabhängig davon entwickelt.

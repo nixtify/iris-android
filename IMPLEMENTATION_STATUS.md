@@ -59,3 +59,7 @@ Mikrofon → Marmalade STT ─Final─▶ SkillEvaluator
 - Dicio braucht JDK 17 und 21 (`org.gradle.java.installations.paths`).
 - `marmalade-tts/third_party/espeak-ng`: verschachtelte `.gitignore` (`*.txt`) hatte alle `CMakeLists.txt` entfernt → `git add -f`.
 - Marmalade-Module müssen mit derselben Compose-BOM kompiliert werden wie die App (`platform(libs.compose.bom)`), sonst `NoSuchMethodError` zur Laufzeit.
+
+## Update 02.11.2026: M0
+
+Automatischer Ausgangsstand bestätigt: Build erfolgreich, 35 Tests / 0 Fehler. Details und Umgebungsparameter: `reports/M0_BASELINE.md`. Sprachmatrix durch `tools/dev/generate-language-matrix.py` erzeugt und mit `--check` geprüft. M0 bleibt hinsichtlich der STT-Einrichtung auf dem Pixel offen; keine Geräteprüfung in dieser Sitzung. M1 wird unabhängig davon entwickelt.

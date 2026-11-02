@@ -9,3 +9,5 @@ Phase 1 „gute Alexa" ohne KI: Dicio (Befehle) + Marmalade STT + Marmalade TTS 
 Gebaut und getestet: Gesamtbuild, 35 Unit-Tests. Gerätelauf des Nutzers: Start ok, TTS ok, STT-Einrichtung stürzte ab (inzwischen im Quellcode behoben, nicht bestätigt).
 Nicht gemessen: Antwortzeit auf dem Pixel. Keine NPU-Nutzung. Regeln: ehrlich bleiben (kein erfundener Erfolg), Marmalade-STT/TTS-Oberflächen erhalten, kein
 Hintergrunddienst ohne Zustimmung, keine Zugangsdaten/APKs ins Repo.
+
+Aktive Arbeit: Branch `codex/alexa2-m0-m1` von `claude/iris-llm-first` (Basis 082ea8ac). M0 automatisiert bestätigt (35 Tests, Build grün), Pixel-/STT-Abnahme bleibt offen. Siehe reports/M0_BASELINE.md. Sprachmatrix erzeugt. Keine neuen APKs im Repository.
