@@ -14,6 +14,10 @@ weather (Pflicht {city} und {temp}; erlaubt {description}, {wind}), time (Pflich
 alarm_next (Pflicht {time}; erlaubt {day}), alarm_none, timer_set (Pflicht {duration}), flashlight_on, flashlight_off,
 media (erlaubt {action}), app_opened (Pflicht {app}), app_not_found (Pflicht {app}), calculation (Pflicht {result}),
 unknown, error (Pflicht {reason}).
+Optionale aktuelle Situationen: weather_imported (Pflicht {city}, {period}, {temperature}; erlaubt {condition}, {advice}),
+weather_connection, weather_city_missing (Pflicht {city}), weather_period_missing (Pflicht {city}, {period}),
+weather_stale (Pflicht {city}), alarm_dated_set (Pflicht {date}, {time}, {status}).
+{temperature} enthält bereits Einheiten. {status} unverändert wiedergeben: übergeben ist keine Bestätigung.
 
 Regeln: Keine Ziffern schreiben; Zahlen kommen nur über die Platzhalter. Eine Vorlage hat höchstens 200 Zeichen.
 blocks sind Listen kurzer Wortbausteine (höchstens 120 Zeichen), die du in Vorlagen als {opener}, {closer} usw. einsetzt

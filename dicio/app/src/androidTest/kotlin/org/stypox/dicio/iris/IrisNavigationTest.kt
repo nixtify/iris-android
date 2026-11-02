@@ -1,0 +1,44 @@
+package org.stypox.dicio.iris
+
+import android.content.Intent
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.Rule
+import org.junit.Before
+import dagger.hilt.android.testing.HiltAndroidRule
+import dagger.hilt.android.testing.HiltAndroidTest
+
+/** Device-only smoke test; uses text mode so no model download or microphone permission is needed. */
+@HiltAndroidTest
+class IrisNavigationTest {
+    @get:Rule val hiltRule = HiltAndroidRule(this)
+    @Before fun inject() { hiltRule.inject() }
+    @Test
+    fun originalSpeechSettingsReturnToTheSharedMenu() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val device = UiDevice.getInstance(instrumentation)
+        val launch = requireNotNull(context.packageManager.getLaunchIntentForPackage(context.packageName))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            .putExtra("iris.route", "home")
+        context.startActivity(launch)
+        val settings = By.text(java.util.regex.Pattern.compile("Einstellungen|Settings"))
+        assertTrue("Home settings tab", device.wait(Until.hasObject(settings), 15_000))
+        device.findObject(settings).click()
+        val menu = By.text(java.util.regex.Pattern.compile("8 Bereiche.*|8 sections.*"))
+        assertTrue("Shared menu", device.wait(Until.hasObject(menu), 5_000))
+        for (title in listOf("Spracherkennung|Speech recognition", "Stimme und Sprachausgabe|Voice and speech output")) {
+            device.findObject(By.text(java.util.regex.Pattern.compile(title))).click()
+            val back = By.desc("Zurück / Back")
+            assertTrue("Embedded original settings has host back navigation", device.wait(Until.hasObject(back), 5_000))
+            assertEquals(context.packageName, device.currentPackageName)
+            device.findObject(back).click()
+            assertTrue("Returns to shared menu", device.wait(Until.hasObject(menu), 5_000))
+        }
+    }
+}

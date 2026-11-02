@@ -1,3 +1,49 @@
+## Aktuelle APK: gemeinsame Einrichtung und Sprachchat
+
+Die aktuelle APK ersetzt die alte Dicio-Startseite. Kein Gerät ist in der Build-Umgebung angeschlossen;
+alle Schritte unten sind noch durchzuführen. Modell-Downloads benötigen einmalig Netzwerk. Für lokale
+Sprachbefehle sind danach keine Google-Dienste erforderlich. Paket: `app.iris.assistant.debug` (ARM64).
+APK-Prüfsumme steht in `artifacts/README.md`; ältere eingecheckte APKs sind nicht diese Version.
+
+1. Aktuelle APK installieren/aktualisieren. Bei Signaturkonflikt alte Test-App deinstallieren
+   (lokale Daten/Modelle vorher sichern). Start zeigt **einen** Einrichtungsablauf mit Seitenzahl und Restseiten.
+2. **STT:** ursprüngliche Marmalade-Schritte durchlaufen. Mikrofon erlauben, gewünschtes Modell installieren
+   (z. B. Parakeet Ultra). Diktat-Tastatur/System-Spracherkennung nur bei Bedarf aktivieren.
+3. **TTS:** anschließend die originalen Stimm-/Modellschritte durchführen, verfügbare deutsche Stimme wählen
+   und Ton prüfen. Die ursprünglichen Funktionen bleiben über gemeinsame Einstellungen erreichbar.
+4. **Wecker:** alle angezeigten Freigaben erteilen: genaue Alarme (ab Android 12), Benachrichtigungen,
+   Vollbildalarme (ab Android 14). Die Seite zeigt tatsächliche Freigaben und direkte Systemlinks.
+   Alarmlautstärke/DND in Android prüfen. Überspringen erlaubt; dann muss Iris einen Wecker klar ablehnen.
+5. **Wetter:** Breezy Weather separat installieren (auf ausdrücklichen Wunsch externer Datenlieferant),
+   Paris speichern. In Iris Wetterempfang einschalten; dann in Breezy die Gadgetbridge-Weitergabe an
+   Iris aktivieren und Wetter aktualisieren. Iris muss unter empfangenen Orten Paris zeigen.
+   Zeitzone `Europe/Paris` speichern. Keine Standort- oder Netzwerkfreigabe für den Empfang nötig.
+6. **Abschluss:** Stimme anhören, Einrichtung speichern. Nur möglich, wenn STT installiert und TTS eingerichtet.
+   Alternativ ist vom Anfang an ein Texttest möglich, ohne Spracheinrichtung vorzutäuschen.
+7. **Home:** Mikrofon unten tippen, sprechen, zum Beenden erneut tippen. Live-Text und Du/Iris-Verlauf prüfen:
+   - „Wie viel Uhr ist es?“ → echte aktuelle Uhrzeit als Text und Ton.
+   - „Stelle einen Wecker für morgen um 13 Uhr.“ → Datum und Status nennen; in Einstellungen → Wecker
+     nachsehen. „Bestätigt“ darf nur erscheinen, wenn Android diesen Wecker als nächsten meldet.
+   - „Wie wird das Wetter morgen in Paris?“ → Paris, morgen und übermittelte Min/Max-Werte;
+     mit Breezy vergleichen. Ohne passenden Datensatz klare Fehlermeldung, keine geratenen Werte.
+   - „Wetter morgen.“ bei mehreren Orten ohne Standardort → Rückfrage, dann „Paris“; morgen erhalten.
+   - „Timer für zehn Minuten“, Mediensteuerung, Rechner, App öffnen, Taschenlampe testen.
+     Für besondere Dicio-Skills die jeweils angezeigte Freigabe öffnen (z. B. Benachrichtigungszugriff).
+8. **Klingeltest vor echter Nutzung:** Wecker eine Minute voraus setzen, Telefon sperren. Ton,
+   Vollbild/Notification, Stopp, Löschen und nach einem Neustart mit Entsperren testen. Bei entzogenem
+   Recht darf kein neuer Alarm als erfolgreich gemeldet werden. Zuverlässigkeit noch nicht bestätigt.
+9. **Navigation:** STT-/TTS-Einstellungen, Modelle, Stimmen, Effekte, Wörterbuch, Snippets, Reader,
+   Datenschutz/Lizenzen/Benchmarks öffnen; Zurück führt in dieselbe App. Theme ändern und beide
+   Bereiche vergleichen; Einrichtung erneut öffnen. Bei Bildschirmdrehung Fortschritt kontrollieren.
+10. **Leerlauf:** Home verlassen, prüfen: kein Mikrofonindikator, kein Wakeword-/Keepalive-Dienst.
+    Explizite Downloads, Diktat in anderen Apps und gesetzte Alarme sind getrennte Nutzeraktionen.
+    Akku-/RAM-/Antwortzeitmessung auf dem Pixel steht aus.
+
+Erwartete Grenzen: keine freien KI-Gespräche; Kalender/Notizen/Tasks.org noch nicht aktiv. Wetter nur
+für in Breezy gespeicherte, übermittelte Orte, aktuelle/frische Daten und Tagesvorhersagen mit datierbarem
+Sonnenaufgang. Kein stündlicher Forecast. Orte außerhalb derselben Zeitzone benötigen eine passende
+Zeitzoneneinstellung. Bei Fehlern bitte Satz, App-Sprache, Schritte und `adb logcat` ohne private Inhalte sichern.
+
 # Testanleitung – Pixel 9 mit GrapheneOS (Phase 1, ohne KI)
 
 Stand 31.10.2026. Bitte jeden Punkt mit ✓ / ✗ und dem beobachteten Verhalten zurückmelden (bei ✗ am besten mit dem Logcat, wie bisher).
@@ -56,3 +102,19 @@ Flugmodus + Wetter → ehrliche Fehlermeldung. Berechtigung verweigern → keine
 8. Eine neue klare Frage während einer Rückfrage ersetzt den offenen Dialog („Wetter morgen“ → „Wie spät ist es?“). Unverständliches bekommt Beispielsätze.
 
 Keine Neuinstallation/Deinstallation pauschal nötig. Beim Wechsel von Signaturen Installation nicht erzwingen; im Zweifel Fehlermeldung melden. Keine dieser Geräteprüfungen wurde hier ausgeführt.
+
+### Automatischer Navigationstest am angeschlossenen Gerät
+
+Mit USB-Debugging und autorisiertem `adb devices`:
+
+```sh
+cd dicio
+./gradlew :app:connectedDebugAndroidTest \
+  -Pandroid.testInstrumentationRunnerArguments.class=org.stypox.dicio.iris.IrisNavigationTest
+```
+
+Prüft Home → gemeinsames Menü → Original-STT/TTS-Einstellungen → Zurück, ohne Mikrofon oder
+Modellinstallation. Hier nur zum Kompilieren vorgesehen; noch nicht ausgeführt.
+Die alten Dicio-Screenshot-Werkzeuge bleiben im Quellbaum, sind für die ersetzte Drawer/Home-Oberfläche
+mit `@Ignore` markiert. Ihre Bildaussagen sind kein Test der neuen Oberfläche; nicht als bestanden zählen.
+Statische APK-Prüfung: `tools/dev/verify-test-apk.sh <apk>` bei gesetztem `ANDROID_SDK_ROOT` (Build Tools 36).

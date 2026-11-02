@@ -10,7 +10,7 @@ import org.dicio.skill.context.SpeechOutputDevice
 import org.stypox.dicio.R
 import java.util.Locale
 
-class AndroidTtsSpeechDevice(private var context: Context, locale: Locale) : SpeechOutputDevice {
+class AndroidTtsSpeechDevice(private var context: Context, locale: Locale, preferredVoiceId: String? = null) : SpeechOutputDevice {
     private var textToSpeech: TextToSpeech? = null
     private var initializedCorrectly = false
     private val runnablesWhenFinished: MutableList<Runnable> = ArrayList()
@@ -22,6 +22,10 @@ class AndroidTtsSpeechDevice(private var context: Context, locale: Locale) : Spe
                 textToSpeech?.run {
                     val errorCode = setLanguage(locale)
                     if (errorCode >= 0) { // errors are -1 or -2
+                        // Iris: use the voice selected in Marmalade when it supports the app language.
+                        // An English-only preference must not override a German language request.
+                        voices?.firstOrNull { it.name == preferredVoiceId && it.locale.language == locale.language }
+                            ?.let { setVoice(it) }
                         initializedCorrectly = true
                         setOnUtteranceProgressListener(object :
                             UtteranceProgressListener() {
@@ -66,6 +70,8 @@ class AndroidTtsSpeechDevice(private var context: Context, locale: Locale) : Spe
     }
 
     override fun stopSpeaking() {
+        // Iris: cancelling speech must also cancel automatic microphone reopening.
+        runnablesWhenFinished.clear()
         textToSpeech?.stop()
     }
 

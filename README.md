@@ -1,3 +1,23 @@
+## Aktuelle Testfassung: gemeinsame Sprachoberfläche (02.11.2026)
+
+Branch `codex/unified-voice-ui`, aufbauend auf `codex/alexa2-m0-m1` / `claude/iris-llm-first`.
+**Kein LLM:** Marmalade STT → IntentRouter/Dicio-Skills → Marmalade TTS.
+Die sichtbare Dicio-Startseite/Drawer sind durch einen Marmalade-Sprachchat ersetzt: Du/Iris-Verlauf,
+Live-Transkript, Texteingabe und Mikrofon unten. Ein Hauptfenster, ein NavHost, ein gemeinsames Theme.
+
+Ein gemeinsames Menü enthält die Dicio-Sprache/Skills, die originalen Marmalade-STT-/TTS-Unterseiten,
+Persönlichkeit, Weckerfreigaben und Wetterverbindung. Die Original-Einrichtungen bleiben als Schritte
+im selben Ablauf eingebettet; der Kopf zeigt Seite/Gesamtzahl und verbleibende Seiten.
+
+Wetter kommt **ausschließlich über Breezy Weathers Gadgetbridge-Weitergabe**. Iris kontaktiert keinen
+Wetterdienst. Für „Wie wird das Wetter morgen in Paris?“ Paris in Breezy speichern, Iris als Empfänger
+aktivieren und die Wetterdaten aktualisieren. Einrichtung, Grenzen und Geräteschritte:
+[TESTANLEITUNG.md](TESTANLEITUNG.md), [Breezy-Protokoll](docs/BREEZY_WEATHER.md).
+Datierte Wecker nutzen Android AlarmManager, ohne dauerhaften Dienst; Freigaben unter Einstellungen → Wecker.
+
+Der folgende ältere Projekttext und ältere Berichte dokumentieren Vorgängerstände.
+Maßgeblich für diese Fassung: [HANDOFF.md](HANDOFF.md) und [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
+
 # Iris – Sprachassistent für Android (Dicio + Marmalade STT + Marmalade TTS)
 
 **Testversion, Phase 1 („gute Alexa" ohne KI).** Eine APK, eine Oberfläche, ein Einstellungsbereich: Marmalade STT (Spracherkennung, Diktat)

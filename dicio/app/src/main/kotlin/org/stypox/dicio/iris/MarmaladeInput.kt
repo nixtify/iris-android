@@ -21,6 +21,7 @@ class MarmaladeInput @Inject constructor(
     @ApplicationContext private val context: Context,
     private val engines: SpeechEngineManager,
     private val installer: ModelInstaller,
+    private val localeManager: org.stypox.dicio.di.LocaleManager,
     private val speech: org.stypox.dicio.di.SpeechOutputDeviceWrapper,
 ) : SttInputDeviceWrapper {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -30,7 +31,7 @@ class MarmaladeInput @Inject constructor(
     private fun sttReady() = installer.state(engines.activeEngine.value.id).value == InstallState.Installed
 
     private fun openSttSetup() {
-        context.startActivity(Intent(context, app.marmalade.stt.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        context.startActivity(Intent(context, org.stypox.dicio.MainActivity::class.java).putExtra("iris.route", "stt/onboarding").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     override fun tryLoad(thenStartListeningEventListener: ((InputEvent) -> Unit)?): Boolean {
@@ -51,7 +52,7 @@ class MarmaladeInput @Inject constructor(
         job = scope.launch {
             state.value = SttState.Loading(true)
             try {
-                engines.listen(ListenSurface.APPS, language = "de", shortCommand = true).collect { event ->
+                engines.listen(ListenSurface.APPS, language = localeManager.locale.value.language, shortCommand = true).collect { event ->
                     when (event) {
                         SttEvent.Listening -> state.value = SttState.Listening
                         is SttEvent.Partial -> eventListener(InputEvent.Partial(event.text))
@@ -70,5 +71,5 @@ class MarmaladeInput @Inject constructor(
         }
     }
     override fun stopListening() { engines.stop() }
-    override fun reinitializeToReleaseResources() { engines.stop() }
+    override fun reinitializeToReleaseResources() { engines.stop(); engines.releaseModel() }
 }

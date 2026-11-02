@@ -126,3 +126,24 @@ Zusätzliche optionale Situationen im bestehenden Format (alte Pakete bleiben g�
 | `date` | `{date}` | tatsächliches Datum |
 
 Die DE-/EN-Standardantworten stehen zentral in `PersonaDefaults` in `PersonaPack.kt`, werden mit demselben Parser geprüft und können von importierten Paketen überschrieben werden. Der IntentRouter liefert nur typisierte Intents/Slots. Unbekannte Eingaben gehen weiter an Dicio; der letzte Fallback bietet konkrete Beispielsätze.
+
+## Zusammengeführte Sprachoberfläche / Breezy / datierte Wecker
+
+Aktueller Importpfad: **Einstellungen → Persönlichkeit**. Das Format bleibt `iris-persona-2`;
+vorhandene Pakete bleiben gültig. Neue optionale Situationen:
+
+| Situation | Pflicht-Platzhalter | Weitere erlaubte | Bedeutung |
+|---|---|---|---|
+| `weather_imported` | `{city}`, `{period}`, `{temperature}` | `{advice}`, `{condition}` | reale Breezy-Werte mit Einheiten |
+| `weather_connection` | – | – | Empfang/Einrichtung fehlt |
+| `weather_city_missing` | `{city}` | – | Ort nicht eindeutig im Snapshot |
+| `weather_period_missing` | `{city}`, `{period}` | – | Tag/Stundenwerte fehlen |
+| `weather_stale` | `{city}` | – | Daten zu alt / unplausibel zukünftig |
+| `alarm_dated_set` | `{date}`, `{time}`, `{status}` | – | datierter Alarm an Android übergeben |
+
+`temperature` enthält bereits die Einheit und ggf. Min/Max: keine zusätzlichen „Grad“ in die Vorlage
+schreiben. `status` ist nur dann bestätigt, wenn `AlarmManager.getNextAlarmClock()` den Zeitpunkt meldet;
+andernfalls ausdrücklich übergeben/unbestätigt. Keine Vorlage darf daraus eine garantierte Bestätigung
+machen. Chat und Sprachausgabe zeigen denselben gerenderten Text. Neue Situationen werden durch den
+zentralen Parser und DE/EN-Standardpakettests geprüft. Die alte Wettervorlage `weather` bleibt für die
+Kompatibilität importierter Pakete erhalten; aktuelle Breezy-Antworten verwenden `weather_imported`.

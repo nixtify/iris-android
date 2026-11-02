@@ -49,23 +49,8 @@ class KeepaliveCoordinator @Inject constructor(
      * service start is fire-and-forget on a coroutine.
      */
     fun onSynthCompleted() {
-        scope.launch {
-            try {
-                val mode = settings.keepaliveMode.first()
-                MarmaladeKeepaliveService.refresh(context, mode)
-                // Persistent is the only mode that warms EVERY installed
-                // engine: the user has explicitly asked for zero cold starts
-                // and accepted the RAM cost. Under Smart/Off residency owns
-                // what stays loaded (selected engine + recently used), so a
-                // warm-all here would just re-load exactly what the last
-                // sweep evicted.
-                if (mode == KeepaliveMode.Persistent) {
-                    engineWarmup.warmInstalledAsync()
-                }
-            } catch (t: Throwable) {
-                Log.w(TAG, "onSynthCompleted refresh failed: ${t.message}")
-            }
-        }
+        // Iris: preserve the entry point for synth callers, but never start a persistent engine service.
+        context.stopService(android.content.Intent(context, MarmaladeKeepaliveService::class.java))
     }
 
     /**

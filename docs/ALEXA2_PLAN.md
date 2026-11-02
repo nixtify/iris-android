@@ -1,3 +1,10 @@
+> **Verbindlicher Nutzer-Nachtrag 02.11.2026:** Die gemeinsame Oberfläche/Einrichtung und Basisbefehle
+> haben jetzt Vorrang vor der alten Reihenfolge M0–M7. **Kein LLM. Wetter nur über Breezy Weathers
+> Gadgetbridge-Weitergabe**, kein eigener Wetterdienst oder Geocoder. Die folgende ursprüngliche
+> Open-Meteo/OWM-Planung ist dadurch überholt. Siehe `docs/BREEZY_WEATHER.md`, `PLAN.md` (oberster
+> Abschnitt), `reports/UNIFIED_UI_VERIFICATION.md`. Stündliche Wetterdaten, Kalender und Geräteabnahmen
+> bleiben offen; nicht alle Meilensteine als abgeschlossen melden. Aktiver Branch `codex/unified-voice-ui`.
+
 # Iris „Alexa 2.0" – Plan (Stand 02.11.2026)
 
 Dieser Plan beschreibt das **aktuelle Ziel** des Nutzers. Er ersetzt in `PLAN.md` die Phase 1. Die KI (Sprachmodell) ist ausdrücklich **nicht** Teil davon.

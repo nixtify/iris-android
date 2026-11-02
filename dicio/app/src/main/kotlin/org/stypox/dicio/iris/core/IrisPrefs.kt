@@ -21,4 +21,11 @@ class IrisPrefs(context: Context) {
     var onboardingShown: Boolean
         get() = p.getBoolean("onboarding", false)
         set(v) = p.edit().putBoolean("onboarding", v).apply()
+
+    var unifiedSetupDone: Boolean
+        get() = p.getBoolean("unified-setup-done", false)
+        set(value) { p.edit().putBoolean("unified-setup-done", value).apply() }
+    var setupStage: Int
+        get() = p.getInt("setup-stage", 0).coerceIn(0, 5)
+        set(value) { p.edit().putInt("setup-stage", value.coerceIn(0, 5)).apply() }
 }

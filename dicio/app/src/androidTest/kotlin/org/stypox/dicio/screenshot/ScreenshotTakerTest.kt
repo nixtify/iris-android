@@ -75,6 +75,8 @@ import javax.inject.Singleton
     WakeDeviceWrapperModule::class,
     SkillEvaluatorModule::class,
 )
+// Iris: retain upstream screenshot tooling; its drawer/home assertions target the retired Dicio shell.
+@org.junit.Ignore("Legacy Dicio UI snapshots. Iris navigation smoke test is org.stypox.dicio.iris.IrisNavigationTest.")
 @HiltAndroidTest
 class ScreenshotTakerTest {
     @Module
@@ -289,7 +291,8 @@ class ScreenshotTakerTest {
                     question = "call michael",
                     answer = ConfirmCallOutput(
                         "Michael Smith",
-                        "0123 456789"
+                        "0123 456789",
+                        checkNotNull(Sentences.UtilYesNo["en"]) // Iris: match current confirmation API.
                     )
                 ),
                 QuestionAnswer(

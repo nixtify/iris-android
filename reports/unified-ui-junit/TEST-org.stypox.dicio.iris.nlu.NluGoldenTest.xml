@@ -1,0 +1,379 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.stypox.dicio.iris.nlu.NluGoldenTest" tests="373" skipped="0" failures="0" errors="0" timestamp="2026-11-02T14:33:25.934Z" hostname="50117f79157b" time="1.502">
+  <properties/>
+  <testcase name="de corpus has at least 150 distinct utterances" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 1: Wetter heute in Köln?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.028"/>
+  <testcase name="de golden 2: Wetter heute in Hamburg?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.003"/>
+  <testcase name="de golden 3: Wetter heute in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 4: Wetter heute in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.003"/>
+  <testcase name="de golden 5: Wetter heute in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 6: Wetter morgen in Köln?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.003"/>
+  <testcase name="de golden 7: Wetter morgen in Hamburg?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 8: Wetter morgen in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 9: Wetter morgen in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 10: Wetter morgen in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 11: Wetter übermorgen in Köln?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.003"/>
+  <testcase name="de golden 12: Wetter übermorgen in Hamburg?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 13: Wetter übermorgen in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 14: Wetter übermorgen in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.003"/>
+  <testcase name="de golden 15: Wetter übermorgen in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 16: Wetter am Freitag in Köln?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.003"/>
+  <testcase name="de golden 17: Wetter am Freitag in Hamburg?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.003"/>
+  <testcase name="de golden 18: Wetter am Freitag in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 19: Wetter am Freitag in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 20: Wetter am Freitag in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.003"/>
+  <testcase name="de golden 21: Wetter heute Abend in Köln?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.038"/>
+  <testcase name="de golden 22: Wetter heute Abend in Hamburg?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 23: Wetter heute Abend in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 24: Wetter heute Abend in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 25: Wetter heute Abend in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.003"/>
+  <testcase name="de golden 26: Wie wird das Wetter heute in Köln?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.004"/>
+  <testcase name="de golden 27: Wie wird das Wetter heute in Hamburg?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 28: Wie wird das Wetter heute in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.006"/>
+  <testcase name="de golden 29: Wie wird das Wetter heute in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.003"/>
+  <testcase name="de golden 30: Wie wird das Wetter heute in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.003"/>
+  <testcase name="de golden 31: Wie wird das Wetter morgen in Köln?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.005"/>
+  <testcase name="de golden 32: Wie wird das Wetter morgen in Hamburg?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.004"/>
+  <testcase name="de golden 33: Wie wird das Wetter morgen in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 34: Wie wird das Wetter morgen in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.009"/>
+  <testcase name="de golden 35: Wie wird das Wetter morgen in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.003"/>
+  <testcase name="de golden 36: Wie wird das Wetter übermorgen in Köln?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 37: Wie wird das Wetter übermorgen in Hamburg?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 38: Wie wird das Wetter übermorgen in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 39: Wie wird das Wetter übermorgen in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 40: Wie wird das Wetter übermorgen in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.004"/>
+  <testcase name="de golden 41: Wie wird das Wetter am Freitag in Köln?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.003"/>
+  <testcase name="de golden 42: Wie wird das Wetter am Freitag in Hamburg?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.003"/>
+  <testcase name="de golden 43: Wie wird das Wetter am Freitag in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.003"/>
+  <testcase name="de golden 44: Wie wird das Wetter am Freitag in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.038"/>
+  <testcase name="de golden 45: Wie wird das Wetter am Freitag in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 46: Wie wird das Wetter heute Abend in Köln?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 47: Wie wird das Wetter heute Abend in Hamburg?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.003"/>
+  <testcase name="de golden 48: Wie wird das Wetter heute Abend in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 49: Wie wird das Wetter heute Abend in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 50: Wie wird das Wetter heute Abend in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 51: Sag mir das Wetter heute in Köln?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.005"/>
+  <testcase name="de golden 52: Sag mir das Wetter heute in Hamburg?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.003"/>
+  <testcase name="de golden 53: Sag mir das Wetter heute in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.003"/>
+  <testcase name="de golden 54: Sag mir das Wetter heute in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 55: Sag mir das Wetter heute in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.004"/>
+  <testcase name="de golden 56: Sag mir das Wetter morgen in Köln?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 57: Sag mir das Wetter morgen in Hamburg?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.007"/>
+  <testcase name="de golden 58: Sag mir das Wetter morgen in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 59: Sag mir das Wetter morgen in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 60: Sag mir das Wetter morgen in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.003"/>
+  <testcase name="de golden 61: Sag mir das Wetter übermorgen in Köln?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 62: Sag mir das Wetter übermorgen in Hamburg?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 63: Sag mir das Wetter übermorgen in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.004"/>
+  <testcase name="de golden 64: Sag mir das Wetter übermorgen in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.003"/>
+  <testcase name="de golden 65: Sag mir das Wetter übermorgen in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 66: Sag mir das Wetter am Freitag in Köln?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.003"/>
+  <testcase name="de golden 67: Sag mir das Wetter am Freitag in Hamburg?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.003"/>
+  <testcase name="de golden 68: Sag mir das Wetter am Freitag in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 69: Sag mir das Wetter am Freitag in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 70: Sag mir das Wetter am Freitag in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 71: Sag mir das Wetter heute Abend in Köln?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 72: Sag mir das Wetter heute Abend in Hamburg?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.004"/>
+  <testcase name="de golden 73: Sag mir das Wetter heute Abend in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.037"/>
+  <testcase name="de golden 74: Sag mir das Wetter heute Abend in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 75: Sag mir das Wetter heute Abend in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 76: Kannst du mir das Wetter sagen heute in Köln?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 77: Kannst du mir das Wetter sagen heute in Hamburg?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 78: Kannst du mir das Wetter sagen heute in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 79: Kannst du mir das Wetter sagen heute in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 80: Kannst du mir das Wetter sagen heute in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 81: Kannst du mir das Wetter sagen morgen in Köln?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 82: Kannst du mir das Wetter sagen morgen in Hamburg?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 83: Kannst du mir das Wetter sagen morgen in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 84: Kannst du mir das Wetter sagen morgen in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.006"/>
+  <testcase name="de golden 85: Kannst du mir das Wetter sagen morgen in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.003"/>
+  <testcase name="de golden 86: Kannst du mir das Wetter sagen übermorgen in Köln?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 87: Kannst du mir das Wetter sagen übermorgen in Hamburg?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 88: Kannst du mir das Wetter sagen übermorgen in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 89: Kannst du mir das Wetter sagen übermorgen in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.004"/>
+  <testcase name="de golden 90: Kannst du mir das Wetter sagen übermorgen in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.035"/>
+  <testcase name="de golden 91: Kannst du mir das Wetter sagen am Freitag in Köln?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 92: Kannst du mir das Wetter sagen am Freitag in Hamburg?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 93: Kannst du mir das Wetter sagen am Freitag in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.009"/>
+  <testcase name="de golden 94: Kannst du mir das Wetter sagen am Freitag in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 95: Kannst du mir das Wetter sagen am Freitag in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.003"/>
+  <testcase name="de golden 96: Kannst du mir das Wetter sagen heute Abend in Köln?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 97: Kannst du mir das Wetter sagen heute Abend in Hamburg?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.004"/>
+  <testcase name="de golden 98: Kannst du mir das Wetter sagen heute Abend in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 99: Kannst du mir das Wetter sagen heute Abend in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.003"/>
+  <testcase name="de golden 100: Kannst du mir das Wetter sagen heute Abend in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.003"/>
+  <testcase name="de golden 101: Was sagt das Wetter heute in Köln?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 102: Was sagt das Wetter heute in Hamburg?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 103: Was sagt das Wetter heute in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 104: Was sagt das Wetter heute in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 105: Was sagt das Wetter heute in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 106: Was sagt das Wetter morgen in Köln?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.029"/>
+  <testcase name="de golden 107: Was sagt das Wetter morgen in Hamburg?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 108: Was sagt das Wetter morgen in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 109: Was sagt das Wetter morgen in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.003"/>
+  <testcase name="de golden 110: Was sagt das Wetter morgen in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 111: Was sagt das Wetter übermorgen in Köln?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 112: Was sagt das Wetter übermorgen in Hamburg?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 113: Was sagt das Wetter übermorgen in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 114: Was sagt das Wetter übermorgen in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 115: Was sagt das Wetter übermorgen in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 116: Was sagt das Wetter am Freitag in Köln?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 117: Was sagt das Wetter am Freitag in Hamburg?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 118: Was sagt das Wetter am Freitag in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 119: Was sagt das Wetter am Freitag in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 120: Was sagt das Wetter am Freitag in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 121: Was sagt das Wetter heute Abend in Köln?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.005"/>
+  <testcase name="de golden 122: Was sagt das Wetter heute Abend in Hamburg?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.003"/>
+  <testcase name="de golden 123: Was sagt das Wetter heute Abend in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 124: Was sagt das Wetter heute Abend in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 125: Was sagt das Wetter heute Abend in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 126: Bitte das Wetter heute in Köln?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 127: Bitte das Wetter heute in Hamburg?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.005"/>
+  <testcase name="de golden 128: Bitte das Wetter heute in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.004"/>
+  <testcase name="de golden 129: Bitte das Wetter heute in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.034"/>
+  <testcase name="de golden 130: Bitte das Wetter heute in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 131: Bitte das Wetter morgen in Köln?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 132: Bitte das Wetter morgen in Hamburg?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 133: Bitte das Wetter morgen in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 134: Bitte das Wetter morgen in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 135: Bitte das Wetter morgen in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 136: Bitte das Wetter übermorgen in Köln?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 137: Bitte das Wetter übermorgen in Hamburg?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 138: Bitte das Wetter übermorgen in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 139: Bitte das Wetter übermorgen in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 140: Bitte das Wetter übermorgen in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 141: Bitte das Wetter am Freitag in Köln?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 142: Bitte das Wetter am Freitag in Hamburg?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 143: Bitte das Wetter am Freitag in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 144: Bitte das Wetter am Freitag in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 145: Bitte das Wetter am Freitag in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 146: Bitte das Wetter heute Abend in Köln?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 147: Bitte das Wetter heute Abend in Hamburg?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 148: Bitte das Wetter heute Abend in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 149: Bitte das Wetter heute Abend in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 150: Bitte das Wetter heute Abend in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 151: Was sagt das Wetter heute?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 152: Wetter morgen in Köln" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 153: Wie wird das Wetter morgen in Hamburg?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 154: Wetter Berlin" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 155: Brauche ich eine Jacke, soll es in den nächsten Stunden regnen?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 156: Habe ich morgen Zeit?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 157: Wann muss ich morgen aufstehen?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 158: Stell einen Wecker auf halb sieben" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.005"/>
+  <testcase name="de golden 159: Timer für zehn Minuten" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 160: Wecker für morgen um sieben" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 161: Wecker morgen früh" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 162: Stell einen Wecker auf 25:90" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 163: Stoppe den Timer" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 164: Wie lange läuft der Timer noch" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 165: Wie viel Uhr ist es?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 166: Welcher Tag ist heute?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 167: Timer für zwei Minuten" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 168: Timer für fünf Minuten" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 169: Timer für zwanzig Minuten" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 170: Timer für einundzwanzig Minuten" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 171: Wecker auf 6:45" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 172: Wecker auf 7:45" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 173: Wecker auf 8:45" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 174: Wecker auf 9:45" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.005"/>
+  <testcase name="de golden 175: Öffne die Wetter App" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 176: Spiele das nächste Lied" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="de golden 177: Hallo" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="de golden 178: Suche Wetter Köln" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en corpus has at least 150 distinct utterances" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 1: Weather today in London?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.003"/>
+  <testcase name="en golden 2: Weather today in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 3: Weather today in San Francisco?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 4: Weather today in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 5: Weather today in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 6: Weather tomorrow in London?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 7: Weather tomorrow in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="en golden 8: Weather tomorrow in San Francisco?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 9: Weather tomorrow in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 10: Weather tomorrow in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 11: Weather day after tomorrow in London?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 12: Weather day after tomorrow in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 13: Weather day after tomorrow in San Francisco?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 14: Weather day after tomorrow in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 15: Weather day after tomorrow in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 16: Weather on Friday in London?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="en golden 17: Weather on Friday in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 18: Weather on Friday in San Francisco?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 19: Weather on Friday in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="en golden 20: Weather on Friday in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 21: Weather tonight in London?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="en golden 22: Weather tonight in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 23: Weather tonight in San Francisco?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 24: Weather tonight in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 25: Weather tonight in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 26: What is the weather today in London?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="en golden 27: What is the weather today in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 28: What is the weather today in San Francisco?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 29: What is the weather today in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 30: What is the weather today in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 31: What is the weather tomorrow in London?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="en golden 32: What is the weather tomorrow in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 33: What is the weather tomorrow in San Francisco?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="en golden 34: What is the weather tomorrow in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 35: What is the weather tomorrow in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 36: What is the weather day after tomorrow in London?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 37: What is the weather day after tomorrow in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 38: What is the weather day after tomorrow in San Francisco?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 39: What is the weather day after tomorrow in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 40: What is the weather day after tomorrow in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="en golden 41: What is the weather on Friday in London?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="en golden 42: What is the weather on Friday in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="en golden 43: What is the weather on Friday in San Francisco?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.004"/>
+  <testcase name="en golden 44: What is the weather on Friday in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.003"/>
+  <testcase name="en golden 45: What is the weather on Friday in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="en golden 46: What is the weather tonight in London?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 47: What is the weather tonight in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.038"/>
+  <testcase name="en golden 48: What is the weather tonight in San Francisco?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="en golden 49: What is the weather tonight in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="en golden 50: What is the weather tonight in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 51: Tell me the weather today in London?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 52: Tell me the weather today in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 53: Tell me the weather today in San Francisco?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 54: Tell me the weather today in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="en golden 55: Tell me the weather today in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="en golden 56: Tell me the weather tomorrow in London?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 57: Tell me the weather tomorrow in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 58: Tell me the weather tomorrow in San Francisco?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 59: Tell me the weather tomorrow in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.0"/>
+  <testcase name="en golden 60: Tell me the weather tomorrow in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.0"/>
+  <testcase name="en golden 61: Tell me the weather day after tomorrow in London?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 62: Tell me the weather day after tomorrow in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 63: Tell me the weather day after tomorrow in San Francisco?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 64: Tell me the weather day after tomorrow in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 65: Tell me the weather day after tomorrow in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 66: Tell me the weather on Friday in London?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 67: Tell me the weather on Friday in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 68: Tell me the weather on Friday in San Francisco?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 69: Tell me the weather on Friday in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 70: Tell me the weather on Friday in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.0"/>
+  <testcase name="en golden 71: Tell me the weather tonight in London?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.0"/>
+  <testcase name="en golden 72: Tell me the weather tonight in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 73: Tell me the weather tonight in San Francisco?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 74: Tell me the weather tonight in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 75: Tell me the weather tonight in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 76: Can you tell me the weather today in London?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 77: Can you tell me the weather today in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.0"/>
+  <testcase name="en golden 78: Can you tell me the weather today in San Francisco?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.0"/>
+  <testcase name="en golden 79: Can you tell me the weather today in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.0"/>
+  <testcase name="en golden 80: Can you tell me the weather today in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 81: Can you tell me the weather tomorrow in London?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 82: Can you tell me the weather tomorrow in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 83: Can you tell me the weather tomorrow in San Francisco?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 84: Can you tell me the weather tomorrow in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.003"/>
+  <testcase name="en golden 85: Can you tell me the weather tomorrow in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.0"/>
+  <testcase name="en golden 86: Can you tell me the weather day after tomorrow in London?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.0"/>
+  <testcase name="en golden 87: Can you tell me the weather day after tomorrow in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.0"/>
+  <testcase name="en golden 88: Can you tell me the weather day after tomorrow in San Francisco?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.0"/>
+  <testcase name="en golden 89: Can you tell me the weather day after tomorrow in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.0"/>
+  <testcase name="en golden 90: Can you tell me the weather day after tomorrow in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.0"/>
+  <testcase name="en golden 91: Can you tell me the weather on Friday in London?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.0"/>
+  <testcase name="en golden 92: Can you tell me the weather on Friday in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 93: Can you tell me the weather on Friday in San Francisco?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 94: Can you tell me the weather on Friday in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 95: Can you tell me the weather on Friday in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.0"/>
+  <testcase name="en golden 96: Can you tell me the weather tonight in London?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 97: Can you tell me the weather tonight in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 98: Can you tell me the weather tonight in San Francisco?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.0"/>
+  <testcase name="en golden 99: Can you tell me the weather tonight in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 100: Can you tell me the weather tonight in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 101: Please check the weather today in London?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 102: Please check the weather today in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 103: Please check the weather today in San Francisco?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 104: Please check the weather today in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 105: Please check the weather today in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 106: Please check the weather tomorrow in London?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.0"/>
+  <testcase name="en golden 107: Please check the weather tomorrow in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 108: Please check the weather tomorrow in San Francisco?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.0"/>
+  <testcase name="en golden 109: Please check the weather tomorrow in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 110: Please check the weather tomorrow in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 111: Please check the weather day after tomorrow in London?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 112: Please check the weather day after tomorrow in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 113: Please check the weather day after tomorrow in San Francisco?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 114: Please check the weather day after tomorrow in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 115: Please check the weather day after tomorrow in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 116: Please check the weather on Friday in London?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 117: Please check the weather on Friday in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 118: Please check the weather on Friday in San Francisco?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.0"/>
+  <testcase name="en golden 119: Please check the weather on Friday in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.0"/>
+  <testcase name="en golden 120: Please check the weather on Friday in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.0"/>
+  <testcase name="en golden 121: Please check the weather tonight in London?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 122: Please check the weather tonight in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 123: Please check the weather tonight in San Francisco?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 124: Please check the weather tonight in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 125: Please check the weather tonight in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 126: What will the weather be today in London?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.0"/>
+  <testcase name="en golden 127: What will the weather be today in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.0"/>
+  <testcase name="en golden 128: What will the weather be today in San Francisco?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.0"/>
+  <testcase name="en golden 129: What will the weather be today in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 130: What will the weather be today in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 131: What will the weather be tomorrow in London?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 132: What will the weather be tomorrow in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 133: What will the weather be tomorrow in San Francisco?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.0"/>
+  <testcase name="en golden 134: What will the weather be tomorrow in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.0"/>
+  <testcase name="en golden 135: What will the weather be tomorrow in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.0"/>
+  <testcase name="en golden 136: What will the weather be day after tomorrow in London?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 137: What will the weather be day after tomorrow in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 138: What will the weather be day after tomorrow in San Francisco?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 139: What will the weather be day after tomorrow in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.0"/>
+  <testcase name="en golden 140: What will the weather be day after tomorrow in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 141: What will the weather be on Friday in London?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 142: What will the weather be on Friday in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 143: What will the weather be on Friday in San Francisco?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 144: What will the weather be on Friday in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 145: What will the weather be on Friday in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 146: What will the weather be tonight in London?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 147: What will the weather be tonight in New York?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 148: What will the weather be tonight in San Francisco?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 149: What will the weather be tonight in Frankfurt am Main?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 150: What will the weather be tonight in Den Haag?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 151: What is the weather today?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.0"/>
+  <testcase name="en golden 152: Weather tomorrow in London" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 153: Will it rain in the next hours" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.0"/>
+  <testcase name="en golden 154: Do I need an umbrella?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 155: Do I have anything tomorrow?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 156: When do I have to get up tomorrow?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.0"/>
+  <testcase name="en golden 157: Set an alarm for half past seven" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 158: Set a timer for ten minutes" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 159: Set an alarm tomorrow at seven am" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.0"/>
+  <testcase name="en golden 160: Wake me tomorrow morning" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.0"/>
+  <testcase name="en golden 161: Set an alarm at 25:90" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.0"/>
+  <testcase name="en golden 162: Cancel the timer" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 163: How long is the timer remaining" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 164: What time is it?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.0"/>
+  <testcase name="en golden 165: What's the date today?" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.0"/>
+  <testcase name="en golden 166: Set a timer for two minutes" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 167: Set a timer for five minutes" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 168: Set a timer for twenty minutes" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.004"/>
+  <testcase name="en golden 169: Set a timer for twenty one minutes" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 170: Set an alarm at 6:45" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 171: Set an alarm at 7:45" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 172: Set an alarm at 8:45" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.0"/>
+  <testcase name="en golden 173: Set an alarm at 9:45" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 174: Open the weather app" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="en golden 175: Play the next song" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="en golden 176: Hello" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.0"/>
+  <testcase name="en golden 177: Search weather London" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.033"/>
+  <testcase name="unsupported languages retain Dicio fallback" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="weather advice is structured and preserves both requests" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="clock times do not lose minutes to an earlier bare-hour match" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.0"/>
+  <testcase name="invalid hours and minutes cannot become an executable alarm" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.005"/>
+  <testcase name="weekday resolution uses the injected reference date" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="number words remain inside city names" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="compound durations sum units" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="a new explicit command interrupts a place clarification" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="clarifications accept cities times and durations without another command word" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="oversized date values are clarified instead of overflowing or silently clamping" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.0"/>
+  <testcase name="zero and oversized next-hour windows cannot produce an executable request" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="a later valid date cannot erase an invalid time window" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="explicit weather hours survive slot extraction and cannot fall through to current weather" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="an invalid requested weather hour is clarified" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <testcase name="a weather place follow-up preserves tomorrow and both advice flags" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.002"/>
+  <testcase name="the requested dated alarm stays tomorrow at thirteen in both languages" classname="org.stypox.dicio.iris.nlu.NluGoldenTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

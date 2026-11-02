@@ -58,7 +58,7 @@ class SkillHandler @Inject constructor(
         TranslationInfo,
         NotifyInfo,
         FlashlightInfo,
-    )
+    ).filter { it.id != "listening" } // Iris: wake-word/background listening is outside the foreground-only assistant.
 
     private val fallbackSkillInfoList = listOf(
         TextFallbackInfo,

@@ -193,9 +193,12 @@ private const val MIC_PERK_MS = 4_000L
 fun OnboardingScreen(
     onFinished: () -> Unit,
     onClose: (() -> Unit)?,
+    embedded: Boolean = false,
+    onProgress: (Int, Int) -> Unit = { _, _ -> },
     viewModel: OnboardingViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(state.index, state.steps.size) { onProgress(state.index + 1, state.steps.size) }
     val ready by viewModel.ready.collectAsStateWithLifecycle()
     if (!ready) {
         // A few milliseconds while the saved step is read: the background
@@ -268,7 +271,7 @@ fun OnboardingScreen(
         // Nested-Scaffold inset handoff — see DetailTopBar.
         contentWindowInsets = WindowInsets(0),
         topBar = {
-            CenterAlignedTopAppBar(
+            if (!embedded) CenterAlignedTopAppBar(
                 // One line: the bar is a fixed 64 dp, so a wrapped title is
                 // clipped. At large font sizes the centred title ("Step …")
                 // gets little room beside Close, so it moves out of the bar,

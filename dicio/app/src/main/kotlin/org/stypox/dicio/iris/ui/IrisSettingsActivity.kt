@@ -45,20 +45,18 @@ import org.stypox.dicio.ui.theme.AppTheme
 import javax.inject.Inject
 
 /** Iris settings: links to the original Marmalade STT/TTS setup, and personalities (built-in styles + imported files). */
-@AndroidEntryPoint
-class IrisSettingsActivity : ComponentActivity() {
-    @Inject lateinit var iris: IrisAssistant
-
+// Iris: old settings deep links now enter the common host rather than a second screen shell.
+class IrisSettingsActivity : android.app.Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        iris.prefs.onboardingShown = true
-        setContent { AppTheme { Screen(iris, onBack = { finish() }, open = { startActivity(Intent(this, it)) }) } }
+        startActivity(Intent(this, org.stypox.dicio.MainActivity::class.java).putExtra("iris.route", "settings"))
+        finish()
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun Screen(iris: IrisAssistant, onBack: () -> Unit, open: (Class<*>) -> Unit) {
+fun IrisPersonalityScreen(iris: IrisAssistant, onBack: () -> Unit, open: (Class<*>) -> Unit, showSpeechLinks: Boolean = true) {
     val prefs = iris.prefs
     val context = LocalContext.current
     var style by remember { mutableStateOf(prefs.style) }
@@ -87,6 +85,7 @@ private fun Screen(iris: IrisAssistant, onBack: () -> Unit, open: (Class<*>) -> 
 
     Scaffold(topBar = { TopAppBar(title = { Text("Iris – Sprache und Persönlichkeit") }, navigationIcon = { OutlinedButton(onClick = onBack) { Text("Zurück") } }) }) { pad ->
         LazyColumn(Modifier.padding(pad).padding(horizontal = 16.dp).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (showSpeechLinks) {
             item { Text("Sprache und Stimme", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 12.dp)) }
             item {
                 Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -94,6 +93,7 @@ private fun Screen(iris: IrisAssistant, onBack: () -> Unit, open: (Class<*>) -> 
                     Button(onClick = { open(app.marmalade.stt.MainActivity::class.java) }, Modifier.fillMaxWidth()) { Text("Spracherkennung (Marmalade STT)") }
                     Button(onClick = { open(app.marmalade.tts.MainActivity::class.java) }, Modifier.fillMaxWidth()) { Text("Sprachausgabe (Marmalade TTS)") }
                 } }
+            }
             }
             item { Text("Persönlichkeit", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 12.dp)) }
             item {
@@ -132,7 +132,7 @@ private fun Screen(iris: IrisAssistant, onBack: () -> Unit, open: (Class<*>) -> 
                     if (message.isNotEmpty()) Text(message, style = MaterialTheme.typography.bodyMedium)
                 } }
             }
-            item { Text("Iris arbeitet ohne KI-Modell: Befehle laufen sofort über Dicio. Das Wetter ist immer der aktuelle Zustand, keine Vorhersage. Wecker werden an die Uhr-App übergeben; Iris sagt ehrlich, ob Android den Wecker bestätigt hat.", style = MaterialTheme.typography.bodySmall) }
+            item { Text("Iris arbeitet ohne KI-Modell: Befehle laufen sofort über Dicio. Wetterdaten kommen aus der eingerichteten Breezy-Weather-Verbindung. Wecker werden an die Uhr-App übergeben; Iris sagt ehrlich, ob Android den Wecker bestätigt hat.", style = MaterialTheme.typography.bodySmall) }
         }
     }
 }

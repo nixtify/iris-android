@@ -400,10 +400,7 @@ class MarmaladeTtsService : TextToSpeechService() {
         }
         serviceScope.launch {
             try {
-                if (settings.keepaliveMode.first() == KeepaliveMode.Persistent) {
-                    engineWarmup.warmInstalledAsync()
-                    return@launch
-                }
+                // Iris: old persistent-mode preferences must never warm every engine.
                 val routedVoiceId = router.resolveAlias(callerPackage = null)?.voiceId
                     ?: settings.defaultVoiceId.first()
                 engineHandleFor(engineNameFor(routedVoiceId)).ensureModelLoaded()

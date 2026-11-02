@@ -1,195 +1,66 @@
 package org.stypox.dicio
 
-import android.Manifest
 import android.content.Intent
-import android.content.Intent.ACTION_ASSIST
-import android.content.Intent.ACTION_VOICE_COMMAND
-import android.os.Build
 import android.os.Bundle
-import android.util.Log
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.ui.Modifier
+import androidx.activity.compose.setContent
 import androidx.lifecycle.lifecycleScope
-import dagger.hilt.android.AndroidEntryPoint
-import dev.shreyaspatil.permissionFlow.PermissionFlow
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import org.stypox.dicio.di.SttInputDeviceWrapper
-import org.stypox.dicio.di.WakeDeviceWrapper
-import org.stypox.dicio.eval.SkillEvaluator
-import org.stypox.dicio.io.wake.WakeService
-import org.stypox.dicio.io.wake.WakeState.Loaded
-import org.stypox.dicio.io.wake.WakeState.Loading
-import org.stypox.dicio.io.wake.WakeState.NotLoaded
-import org.stypox.dicio.ui.home.wakeWordPermissions
-import org.stypox.dicio.ui.nav.Navigation
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.*
+import app.marmalade.stt.data.AppearanceSettings
+import app.marmalade.stt.ui.theme.Appearance
+import app.marmalade.stt.ui.theme.MarmaladeSttTheme
+import dagger.hilt.android.AndroidEntryPoint
 import org.stypox.dicio.util.BaseActivity
-import java.time.Instant
+import org.stypox.dicio.iris.IrisAssistant
+import org.stypox.dicio.iris.ui.IrisRoot
 import javax.inject.Inject
 
+/** Iris: one visible Activity/theme/navigation; Dicio supplies only backend skills. */
 @AndroidEntryPoint
 class MainActivity : BaseActivity() {
-
-    @Inject
-    lateinit var skillEvaluator: SkillEvaluator
-    @Inject
-    lateinit var sttInputDevice: SttInputDeviceWrapper
-    @Inject
-    lateinit var wakeDevice: WakeDeviceWrapper
-
-    private var sttPermissionJob: Job? = null
-    private var wakeServiceJob: Job? = null
-
-    private var nextAssistAllowed = Instant.MIN
-
-    /**
-     * Automatically loads the LLM and the STT when the [ACTION_ASSIST] intent is received. Applies
-     * a backoff of [INTENT_BACKOFF_MILLIS], since during testing Android would send the assist
-     * intent to the app twice in a row.
-     */
-    private fun onAssistIntentReceived() {
-        val now = Instant.now()
-        if (nextAssistAllowed < now) {
-            nextAssistAllowed = now.plusMillis(INTENT_BACKOFF_MILLIS)
-            Log.d(TAG, "Received assist intent")
-            sttInputDevice.tryLoad(skillEvaluator::processInputEvent)
-        } else {
-            Log.w(TAG, "Ignoring duplicate assist intent")
-        }
-    }
-
-    private fun handleWakeWordTurnOnScreen(intent: Intent?) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1 &&
-            intent?.action == ACTION_WAKE_WORD
-        ) {
-            // Dicio was started anew based on a wake word,
-            // turn on the screen to let the user see what is happening
-            setShowWhenLocked(true)
-            setTurnScreenOn(true)
-        }
-
-        // the wake word triggered notification is not needed anymore
-        WakeService.cancelTriggeredNotification(this)
-    }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-
-        handleWakeWordTurnOnScreen(intent)
-        if (isAssistIntent(intent)) {
-            onAssistIntentReceived()
-        }
-    }
-
-    override fun onStart() {
-        isInForeground += 1
-        super.onStart()
-    }
-
-    override fun onStop() {
-        super.onStop()
-        isInForeground -= 1
-
-        // once the activity is swiped away from the lock screen (or put in the background in any
-        // other way), we don't want to show it on the lock screen anymore
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-            setShowWhenLocked(false)
-            setTurnScreenOn(false)
-        }
-    }
-
+    @Inject lateinit var iris: IrisAssistant
+    @Inject lateinit var appearanceSettings: AppearanceSettings
+    @Inject lateinit var stt: org.stypox.dicio.di.SttInputDeviceWrapper
+    @Inject lateinit var speech: org.stypox.dicio.di.SpeechOutputDeviceWrapper
+    private var incoming by mutableStateOf<Intent?>(null)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        isCreated += 1
-
-        // Iris: on the very first start show the Iris setup (model, voices, personality) once
-        val irisPrefs = org.stypox.dicio.iris.core.IrisPrefs(this)
-        if (!irisPrefs.onboardingShown && savedInstanceState == null) {
-            startActivity(Intent(this, org.stypox.dicio.iris.ui.IrisSettingsActivity::class.java))
+        isCreated++
+        // Iris: migrate obsolete backend selectors to the explicit unified voice path.
+        lifecycleScope.launch {
+            dataStore.updateData { old -> old.toBuilder()
+                .setSpeechOutputDevice(org.stypox.dicio.settings.datastore.SpeechOutputDevice.SPEECH_OUTPUT_DEVICE_ANDROID_TTS)
+                .setWakeDevice(org.stypox.dicio.settings.datastore.WakeDevice.WAKE_DEVICE_NOTHING)
+                .build() }
         }
-
-        handleWakeWordTurnOnScreen(intent)
-        if (isAssistIntent(intent)) {
-            onAssistIntentReceived()
-        } else if (intent.action != ACTION_WAKE_WORD) {
-            // load the input device, without starting to listen
-            sttInputDevice.tryLoad(null)
-        }
-
-        WakeService.start(this)
-        wakeServiceJob?.cancel()
-        wakeServiceJob = lifecycleScope.launch {
-            wakeDevice.state
-                .map { it == NotLoaded || it == Loading || it == Loaded }
-                .combine(
-                    PermissionFlow.getInstance().getMultiplePermissionState(*wakeWordPermissions)
-                ) { wakeState, permGranted ->
-                    wakeState && permGranted.allGranted
-                }
-                // avoid restarting the service if the state changes but the resulting value
-                // in the flow remains true (which happens when the user stops the WakeService from
-                // the notification, which releases resources and makes the WakeDevice go from
-                // Loaded to NotLoaded)
-                .distinctUntilChanged()
-                .filter { it }
-                .collect { WakeService.start(this@MainActivity) }
-        }
-
-        sttPermissionJob?.cancel()
-        sttPermissionJob = lifecycleScope.launch {
-            // if the STT failed to load because of the missing permission, this will try again
-            PermissionFlow.getInstance().getPermissionState(Manifest.permission.RECORD_AUDIO)
-                .drop(1)
-                .filter { it.isGranted }
-                .collect { sttInputDevice.tryLoad(null) }
-        }
-
-        composeSetContent {
-            Surface(
-                modifier = Modifier.fillMaxSize(),
-                color = MaterialTheme.colorScheme.background
-            ) {
-                Box(
-                    modifier = Modifier.safeDrawingPadding()
-                ) {
-                    Navigation()
+        incoming = if (savedInstanceState == null) intent else null
+        updateAlarmWindow(intent)
+        setContent {
+            val appearance by appearanceSettings.appearance.collectAsState(initial = Appearance())
+            MarmaladeSttTheme(darkTheme = appearance.mode.isDark(isSystemInDarkTheme()), themePreset = appearance.preset) {
+                androidx.compose.runtime.CompositionLocalProvider(app.marmalade.tts.ui.theme.LocalWordmarkColor provides androidx.compose.material3.MaterialTheme.colorScheme.primary) {
+                    IrisRoot(iris, incoming, onConsumed = { incoming = null })
                 }
             }
         }
     }
-
-    override fun onDestroy() {
-        // the wake word service remains active in the background,
-        // so we need to release resources that it does not need manually
-        sttInputDevice.reinitializeToReleaseResources()
-        isCreated -= 1
-        super.onDestroy()
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); updateAlarmWindow(intent); incoming = intent }
+    private fun updateAlarmWindow(intent: Intent?) {
+        val ringing = org.stypox.dicio.iris.alarm.DatedAlarms.fired(this, intent?.getIntExtra("iris.alarm.id", -1) ?: -1)
+        setShowWhenLocked(ringing); setTurnScreenOn(ringing)
     }
-
+    override fun onStart() { super.onStart(); isInForeground++; speech.onForeground() }
+    override fun onStop() {
+        stt.reinitializeToReleaseResources()
+        speech.onBackground()
+        isInForeground--
+        super.onStop()
+    }
+    override fun onDestroy() { isCreated--; super.onDestroy() }
     companion object {
-        private const val INTENT_BACKOFF_MILLIS = 100L
-        private val TAG = MainActivity::class.simpleName
         const val ACTION_WAKE_WORD = "org.stypox.dicio.MainActivity.ACTION_WAKE_WORD"
-
-        var isInForeground: Int = 0
-            private set
-        var isCreated: Int = 0
-            private set
-
-        private fun isAssistIntent(intent: Intent?): Boolean {
-            return when (intent?.action) {
-                ACTION_ASSIST, ACTION_VOICE_COMMAND -> true
-                else -> false
-            }
-        }
+        var isCreated = 0; private set
+        var isInForeground = 0; private set
     }
 }

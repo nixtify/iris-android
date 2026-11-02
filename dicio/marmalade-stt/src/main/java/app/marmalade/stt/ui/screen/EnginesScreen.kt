@@ -97,6 +97,7 @@ import app.marmalade.ui.theme.MarmaladeMotion
  */
 @Composable
 fun EnginesScreen(
+    onBack: (() -> Unit)? = null, // Iris: host navigation; standalone defaults unchanged.
     onOpenLicense: (licenseKey: String) -> Unit,
     viewModel: EnginesViewModel = hiltViewModel(),
 ) {
@@ -155,6 +156,7 @@ fun EnginesScreen(
         contentWindowInsets = WindowInsets(0),
         topBar = {
             CenterAlignedTopAppBar(
+                navigationIcon = { app.marmalade.stt.ui.IrisBackButton(onBack) },
                 title = { TopBarTitle(stringResource(R.string.engines_title)) },
                 windowInsets = WindowInsets(0),
             )

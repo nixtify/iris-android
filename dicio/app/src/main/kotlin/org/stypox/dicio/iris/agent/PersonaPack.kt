@@ -6,6 +6,12 @@ import kotlin.random.Random
 
 /** A situation Iris can answer, with the values it fills in and which of them every template must keep. */
 enum class Situation(val key: String, val required: Set<String>, val allowed: Set<String>) {
+    WEATHER_IMPORTED("weather_imported", setOf("city", "period", "temperature"), setOf("city", "period", "temperature", "advice", "condition")),
+    WEATHER_CONNECTION("weather_connection", emptySet(), emptySet()),
+    WEATHER_CITY_MISSING("weather_city_missing", setOf("city"), setOf("city")),
+    WEATHER_PERIOD_MISSING("weather_period_missing", setOf("city", "period"), setOf("city", "period")),
+    WEATHER_STALE("weather_stale", setOf("city"), setOf("city")),
+    ALARM_DATED_SET("alarm_dated_set", setOf("date", "time", "status"), setOf("date", "time", "status")),
     WEATHER("weather", setOf("city", "temp"), setOf("city", "temp", "description", "wind")),
     TIME("time", setOf("time"), setOf("time")),
     ALARM_SET("alarm_set", setOf("time", "status"), setOf("time", "status")),
@@ -160,6 +166,12 @@ object PersonaDefaults {
     fun pack(language: String): PersonaPack {
         val en = language == "en"
         return PersonaPack("builtin-$language", "Iris", "", emptyMap(), mapOf(
+            Situation.WEATHER_IMPORTED to listOf(if (en) "For {city}, {period}: {temperature}. {condition} {advice}" else "Für {city}, {period}: {temperature}. {condition} {advice}"),
+            Situation.WEATHER_CONNECTION to listOf(if (en) "No weather data received. Set up the Breezy Weather connection in Settings → Weather." else "Es liegen keine Wetterdaten vor. Bitte in Einstellungen → Wetter die Breezy-Weather-Verbindung einrichten."),
+            Situation.WEATHER_CITY_MISSING to listOf(if (en) "No data for {city} was shared. Add that place in Breezy Weather and refresh it." else "Für {city} wurden keine Daten geteilt. Bitte den Ort in Breezy Weather hinzufügen und aktualisieren."),
+            Situation.WEATHER_PERIOD_MISSING to listOf(if (en) "The received data has no usable forecast for {city}, {period}. Please check Breezy Weather and its timezone setting." else "Die empfangenen Daten enthalten keine nutzbare Vorhersage für {city}, {period}. Bitte Breezy Weather und die eingestellte Zeitzone prüfen."),
+            Situation.WEATHER_STALE to listOf(if (en) "The weather data for {city} is out of date. Please refresh Breezy Weather." else "Die Wetterdaten für {city} sind veraltet. Bitte Breezy Weather aktualisieren."),
+            Situation.ALARM_DATED_SET to listOf(if (en) "Alarm for {date} at {time}: {status}." else "Wecker für {date} um {time} Uhr: {status}."),
             Situation.FORECAST_UNAVAILABLE to listOf(if (en) "A forecast for {city}, {period}, is not available in this test version yet." else "Für {city}, {period}, ist in dieser Testversion noch keine Vorhersage verfügbar."),
             Situation.ASK_PLACE to listOf(if (en) "For which city?" else "Für welche Stadt?"),
             Situation.ASK_TIME to listOf(if (en) "At what time?" else "Zu welcher Uhrzeit?"),

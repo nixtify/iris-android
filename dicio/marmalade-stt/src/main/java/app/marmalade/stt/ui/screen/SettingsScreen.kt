@@ -116,6 +116,7 @@ import java.util.Locale
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
+    onBack: (() -> Unit)? = null, // Iris: host navigation; standalone defaults unchanged.
     onNavigateToAbout: () -> Unit,
     onNavigateToDictionary: () -> Unit,
     onNavigateToSnippets: () -> Unit,
@@ -151,6 +152,7 @@ fun SettingsScreen(
         contentWindowInsets = WindowInsets(0),
         topBar = {
             CenterAlignedTopAppBar(
+                navigationIcon = { app.marmalade.stt.ui.IrisBackButton(onBack) },
                 title = { TopBarTitle(stringResource(R.string.settings_title)) },
                 windowInsets = WindowInsets(0),
             )

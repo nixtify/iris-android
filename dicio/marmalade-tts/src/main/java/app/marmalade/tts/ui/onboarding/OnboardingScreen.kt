@@ -143,9 +143,11 @@ import app.marmalade.tts.ui.theme.riseIn
 @Composable
 fun OnboardingScreen(
     onComplete: () -> Unit,
+    onProgress: (Int, Int) -> Unit = { _, _ -> },
     viewModel: OnboardingViewModel = viewModel(),
 ) {
     val step by viewModel.step.collectAsStateWithLifecycle()
+    LaunchedEffect(step) { onProgress(step.ordinal + 1, OnboardingStep.entries.size) }
     val engines by viewModel.engines.collectAsStateWithLifecycle()
     val selected by viewModel.selectedEngineIds.collectAsStateWithLifecycle()
     val installStates by viewModel.installStates.collectAsStateWithLifecycle()
@@ -159,7 +161,7 @@ fun OnboardingScreen(
     // Each step arrives with the lab's rise (8 dp up and a fade) while the
     // last one fades out (#83). Each content is keyed by its own step.
     val stepEnter = riseIn()
-    Scaffold { padding ->
+    Scaffold(contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0)) { padding ->
         AnimatedContent(
             targetState = step,
             transitionSpec = { (stepEnter togetherWith MarmaladeMotion.fadeExit).using(null) },

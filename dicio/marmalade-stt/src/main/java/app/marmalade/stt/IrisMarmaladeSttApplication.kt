@@ -41,7 +41,7 @@ class MarmaladeSttApplication @Inject constructor(@ApplicationContext context: C
     fun initialize() {
 
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        scope.launch { speechEngines.warmUp() }
+        // Iris: no model preload from Application; load only for an explicit visible session.
         scope.launch {
             try {
                 cleanUpRemovedEngines(installer, speechSettings, speedCalibrator)

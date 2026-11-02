@@ -107,36 +107,36 @@ import app.marmalade.ui.theme.softShadow
 
 /** Route identifiers for the top-level nav graph. */
 object Routes {
-    const val Dictate = "dictate"
-    const val Engines = "engines"
-    const val Settings = "settings"
+    const val Dictate = "stt/dictate"
+    const val Engines = "stt/engines"
+    const val Settings = "stt/settings"
 
     /**
      * The setup guide. The start destination on first launch, and reachable
      * from Settings afterwards. Full screen: no bottom bar.
      */
-    const val Onboarding = "onboarding"
+    const val Onboarding = "stt/onboarding"
 
     /** Settings → About. Leaf detail screen; the bottom nav bar is hidden. */
-    const val About = "about"
+    const val About = "stt/about"
 
     /** About → Open-source licenses. Detail screen. */
-    const val Licenses = "licenses"
+    const val Licenses = "stt/licenses"
 
     /** About → Privacy policy. Detail screen. */
-    const val Privacy = "privacy"
+    const val Privacy = "stt/privacy"
 
     /** Settings → Text cleanup → Replacement dictionary. Detail screen. */
-    const val CleanupDictionary = "cleanup_dictionary"
+    const val CleanupDictionary = "stt/cleanup_dictionary"
 
     /** Settings → Text cleanup → Snippets. Detail screen. */
-    const val CleanupSnippets = "cleanup_snippets"
+    const val CleanupSnippets = "stt/cleanup_snippets"
 
     /** Settings → Developer → A/B benchmark (only while developer engines are on). Detail screen. */
-    const val Benchmark = "benchmark"
+    const val Benchmark = "stt/benchmark"
 
     /** Full license text for one component. Use [licenseText] to build the route. */
-    const val LicenseText = "license_text"
+    const val LicenseText = "stt/license_text"
 
     /** Build the license-text route for a component [key]. */
     fun licenseText(key: String): String = "$LicenseText/${Uri.encode(key)}"

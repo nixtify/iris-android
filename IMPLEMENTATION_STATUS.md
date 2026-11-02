@@ -1,3 +1,25 @@
+## Aktueller Stand: gemeinsame UI / Breezy / datierte Wecker (02.11.2026)
+
+Der folgende Altbestand beschreibt frühere Builds. Für `codex/unified-voice-ui` gilt:
+
+| Bereich | Implementiert | Tatsächlich am Gerät geprüft |
+|---|---|---|
+| Sprachchat Home (Du/Iris, Live-Text, Mikrofon/Text) | ja, ein NavHost/Marmalade-Theme | nein |
+| Gemeinsames Menü inkl. Dicio-Skill-Einstellungen | ja; originale Marmalade-Ziele eingebettet | nein |
+| STT/TTS-Einrichtung mit Gesamt-/Restseiten | ja; tatsächliche Originalschritte | nein |
+| Marmalade-Modelle, Stimmen, Effekte, Reader, Diktat, Benchmarks | originale Seiten erhalten | nein |
+| Zeit / deterministischer DE/EN-Router | ja, Dicio-Fallback erhalten | nein |
+| Wecker morgen um 13 Uhr | AlarmManager + explizite Freigaben + ehrlicher Bestätigungsstatus | nein; gesperrt/Neustart/Ton offen |
+| Wetter morgen in Paris | Breezy-Import, sofern Paris/Tag im frischen Snapshot vorhanden | nein; echte Breezy-Weitergabe offen |
+| Wetterdienst/Geokodierung in Iris | bewusst keiner; Nutzerwunsch Breezy | entfällt |
+| Wetter nach Stunde, nächste Stunden | noch nicht angebunden, meldet fehlenden Zeitraum | nein |
+| Kalender/Notizen/Tasks.org | noch nicht aktiv | nein |
+| LLM | aus aktiven Source-Sets entfernt; Altcode `ai-disabled` | kein LLM in dieser Pipeline |
+| Dauerlauschen / TTS-Keepalive | deaktiviert, aus sichtbaren Einstellungen entfernt | Leerlaufverbrauch nicht gemessen |
+
+Genaue automatische Ergebnisse: `reports/UNIFIED_UI_VERIFICATION.md`. Ältere Aussagen wie „null
+Speicherverbrauch“, „läuft sofort“ oder Gerätemessungen früherer APKs sind **keine Messung dieser Fassung**.
+
 # Tatsächlicher Stand (31.10.2026, Phase 1: „gute Alexa" ohne KI)
 
 Legende: ✅ gebaut **und** automatisch getestet · 🔨 gebaut, nicht getestet · ⏳ teilweise · ❌ fehlt
@@ -73,3 +95,5 @@ Geprüft: 402 Unit-Tests / 0 Fehler, Build erfolgreich (2m27s), darunter 178 deu
 Für die Weiterarbeit: `IntentRouter` → `IntentBridge` → vorhandener SkillEvaluator-Ergebnispfad. Der frühere classicIntent-Aufruf ist aus dem aktiven Pfad entfernt; ClassicIntents bleibt als historische, getestete Vorlage erhalten. Neue Antwortsituationen stehen zentral in PersonaPack/PersonaDefaults und im Persönlichkeits-Workflow.
 
 Letzter geprüfter M1-Stand: **407 Unit-Tests / 0 Fehler**, APK-Build erfolgreich in 2m04s. Zusätzlich abgesichert: übergroße/ungültige Zeiträume und explizite Wetter-Uhrzeiten. Aktuelle JUnit-Berichte/Prüfsumme in reports/M1_VERIFICATION.md. M0-Pixel-Abnahme und M2-Wetterdienstwahl weiterhin offen.
+
+Aktuelle automatische Prüfung: **437 Tests / 0 Fehler**, APK-Build grün, AndroidTest-Kotlin kompiliert; Signatur und 16-KB-ZIP-Ausrichtung erfolgreich. Kein Gerät angeschlossen. APK-SHA-256 `45a76286eefbf999ec5dd4f8d2ac8b7371296cf563f8fbcfceff741ffead4ef2`.

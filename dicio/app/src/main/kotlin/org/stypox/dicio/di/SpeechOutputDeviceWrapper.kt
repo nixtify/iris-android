@@ -29,6 +29,7 @@ class SpeechOutputDeviceWrapper @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val dataStore: DataStore<UserSettings>,
     private val localeManager: LocaleManager,
+    private val ttsSettings: app.marmalade.tts.data.SettingsRepository, // Iris: same selected voice as embedded settings.
     // this is always instantiated, but will do nothing if
     // it is not the speech device chosen by the user
     private val snackbarSpeechDevice: SnackbarSpeechDevice,
@@ -37,6 +38,21 @@ class SpeechOutputDeviceWrapper @Inject constructor(
     // instantiate SpeechOutputDevices on the main thread
     private val scope = CoroutineScope(Dispatchers.Main)
     private var wrappedSpeechDevice: SpeechOutputDevice = NothingSpeechDevice()
+    // Iris: do not keep a bound TTS engine after the visible assistant leaves the foreground.
+    private var foreground = false
+    private var selection: Triple<org.stypox.dicio.settings.datastore.SpeechOutputDevice, java.util.Locale, String>? = null
+    fun onForeground() { foreground = true; selection?.let { replaceDevice(it.first, it.second, it.third) } }
+    fun onBackground() { foreground = false; wrappedSpeechDevice.stopSpeaking(); wrappedSpeechDevice.cleanup(); wrappedSpeechDevice = NothingSpeechDevice() }
+    private fun replaceDevice(setting: org.stypox.dicio.settings.datastore.SpeechOutputDevice, locale: java.util.Locale, voiceId: String) {
+        val previous = wrappedSpeechDevice
+        wrappedSpeechDevice = when (setting) {
+            UNRECOGNIZED, SPEECH_OUTPUT_DEVICE_UNSET, SPEECH_OUTPUT_DEVICE_ANDROID_TTS -> AndroidTtsSpeechDevice(context, locale, voiceId)
+            SPEECH_OUTPUT_DEVICE_NOTHING -> NothingSpeechDevice()
+            SPEECH_OUTPUT_DEVICE_TOAST -> ToastSpeechDevice(context)
+            SPEECH_OUTPUT_DEVICE_SNACKBAR -> snackbarSpeechDevice
+        }
+        previous.cleanup()
+    }
 
     init {
         scope.launch {
@@ -44,22 +60,11 @@ class SpeechOutputDeviceWrapper @Inject constructor(
                 .combine(localeManager.locale) { userSettings, locale ->
                     Pair(userSettings.speechOutputDevice, locale)
                 }
+                .combine(ttsSettings.defaultVoiceId) { selected, voice -> Triple(selected.first, selected.second, voice) }
                 .distinctUntilChanged()
-                .collect { (setting, locale) ->
-                    // TODO avoid using locale here, but delegate listening to locale changes to
-                    //  AndroidTtsSpeechDevice, or in alternative make it so that
-                    //  SttInputDeviceWrapper works the same way
-                    val prevDevice = wrappedSpeechDevice
-                    wrappedSpeechDevice = when (setting) {
-                        null,
-                        UNRECOGNIZED,
-                        SPEECH_OUTPUT_DEVICE_UNSET,
-                        SPEECH_OUTPUT_DEVICE_ANDROID_TTS -> AndroidTtsSpeechDevice(context, locale)
-                        SPEECH_OUTPUT_DEVICE_NOTHING -> NothingSpeechDevice()
-                        SPEECH_OUTPUT_DEVICE_TOAST -> ToastSpeechDevice(context)
-                        SPEECH_OUTPUT_DEVICE_SNACKBAR -> snackbarSpeechDevice
-                    }
-                    prevDevice.cleanup()
+                .collect { (setting, locale, voice) ->
+                    selection = Triple(setting, locale, voice)
+                    if (foreground) replaceDevice(setting, locale, voice)
                 }
         }
     }
@@ -77,7 +82,7 @@ class SpeechOutputDeviceWrapper @Inject constructor(
         get() = wrappedSpeechDevice.isSpeaking
 
     override fun runWhenFinishedSpeaking(runnable: Runnable) {
-        wrappedSpeechDevice.runWhenFinishedSpeaking(runnable)
+        if (foreground) wrappedSpeechDevice.runWhenFinishedSpeaking(runnable)
     }
 
     override fun cleanup() {

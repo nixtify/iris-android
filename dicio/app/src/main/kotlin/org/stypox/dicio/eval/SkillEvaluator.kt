@@ -214,10 +214,16 @@ class SkillEvaluatorImpl(
 
             skillContext.previousOutput =
                 _state.value.interactions.lastOrNull()?.questionsAnswers?.lastOrNull()?.answer
+            skillContext.previousOutput = (skillContext.previousOutput as? org.stypox.dicio.iris.ui.SpokenOutput)?.original ?: skillContext.previousOutput
             val output = chosenSkill.generateOutput(skillContext)
+            // Iris: a cached-weather place question must retain its date/advice for the next answer.
+            if (output is org.stypox.dicio.iris.weather.WeatherAnswer &&
+                output.situation == org.stypox.dicio.iris.agent.Situation.ASK_PLACE) {
+                pendingNlu = request?.copy(clarification = org.stypox.dicio.iris.nlu.Clarification.PLACE)
+            }
 
             val interactionPlan = output.getInteractionPlan(skillContext)
-            addInteractionFromPending(output)
+            var recorded = false
             output.getSpeechOutput(skillContext).let { default ->
                 if (default.isNotBlank()) {
                     // Iris: an imported personality phrases the REAL result (values come from the skill output);
@@ -227,14 +233,18 @@ class SkillEvaluatorImpl(
                     val speech = styled ?: run {
                         val failed = mapped?.situation == org.stypox.dicio.iris.agent.Situation.ERROR ||
                             output.javaClass.simpleName.let { n -> n.contains("Fail") || n.contains("Error") || n.contains("MissingPermission") }
-                        if (skillInfo.id in PHRASE_SKILLS && !failed) org.stypox.dicio.iris.classic.PersonaPhrases.done(iris.prefs.style) + " " + default else default
+                        if (skillInfo.id in PHRASE_SKILLS && !failed && output !is org.stypox.dicio.iris.weather.WeatherAnswer) org.stypox.dicio.iris.classic.PersonaPhrases.done(iris.prefs.style) + " " + default else default
                     }
+                    // Iris: chat and voice use the identical rendered response.
+                    addInteractionFromPending(org.stypox.dicio.iris.ui.SpokenOutput(output, speech))
+                    recorded = true
                     withContext (Dispatchers.Main) {
                         skillContext.speechOutputDevice.speak(speech)
                     }
                 }
             }
 
+            if (!recorded) addInteractionFromPending(output)
             when (interactionPlan) {
                 InteractionPlan.FinishInteraction -> {
                     // current conversation has ended, reset to the default batch of skills

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.stypox.dicio.iris.alarm.AlarmPlanTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-11-02T14:33:25.727Z" hostname="50117f79157b" time="0.036">
+  <properties/>
+  <testcase name="tomorrow at thirteen is not silently set for today before thirteen" classname="org.stypox.dicio.iris.alarm.AlarmPlanTest" time="0.022"/>
+  <testcase name="today at thirteen remains today when it is future" classname="org.stypox.dicio.iris.alarm.AlarmPlanTest" time="0.002"/>
+  <testcase name="past dates cannot roll forward to another day" classname="org.stypox.dicio.iris.alarm.AlarmPlanTest" time="0.002"/>
+  <testcase name="nonexistent spring clock hour is refused" classname="org.stypox.dicio.iris.alarm.AlarmPlanTest" time="0.001"/>
+  <testcase name="ambiguous autumn clock hour is refused rather than choosing an offset" classname="org.stypox.dicio.iris.alarm.AlarmPlanTest" time="0.002"/>
+  <testcase name="midnight uses the explicitly requested calendar date" classname="org.stypox.dicio.iris.alarm.AlarmPlanTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

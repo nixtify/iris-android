@@ -1,3 +1,32 @@
+## Aktuelle Übergabe: `codex/unified-voice-ui` (02.11.2026)
+
+Dieser Abschnitt ersetzt widersprechende ältere Angaben weiter unten. Ausgangsbasis: `codex/alexa2-m0-m1`
+(d693d98d), davor `claude/iris-llm-first`. Der neueste Nutzerauftrag priorisiert die gemeinsame UI und
+Breezy Weather; kein LLM und keine neue Wetterdienst-Integration.
+
+- `MainActivity`: einziges sichtbares Hauptfenster, Marmalade-Theme. Alte STT/TTS-/Iris-Settings-Activities
+  sind nur Weiterleitungsadapter für bestehende Android-Einstiege; IME/Sprachsheet/Reader-Dienste bleiben.
+- `iris/ui/IrisRoot.kt`: gemeinsamer NavHost, Home-Sprachchat, Einstellungen, zusammenhängender
+  STT→TTS→Wecker→Wetter→Test-Ablauf. `SetupProgress` zählt die tatsächlichen Originalschritte.
+- Je `marmalade-{stt,tts}/…/ui/IrisDestinations.kt`: sämtliche Original-Compose-Ziele ohne deren separate
+  AppRoots. Routen `stt/…`, `tts/…`; Originalquellen im Repo bleiben erhalten.
+- `iris/weather/`: begrenzter Gadgetbridge-JSON/Gzip-Parser, freiwillig aktivierter Broadcast-Empfang,
+  lokale Ablage und situationsbasierte Antworten. Kein HTTP, keine Standortabfrage. Siehe `docs/BREEZY_WEATHER.md`.
+- `iris/alarm/`: einmalige datierte Alarme über `setAlarmClock`, Aufwecken per Notification/Full-Screen-
+  Intent und Klingelseite derselben MainActivity. DST-Lücken/Mehrdeutigkeiten werden abgelehnt.
+  Kein Alarm-Dauerdienst. Neustartwiederherstellung nach Entsperren; unbedingt Gerätetest nach Anleitung.
+- `SpokenOutput`: Chat zeigt exakt die gesprochene Persönlichkeitsantwort; grafische Dicio-Skill-Ausgaben
+  bleiben darunter bedienbar, Backend-Konversationen erhalten das originale Ergebnisobjekt.
+- Erscheinungsbild: STT und TTS lesen dieselben Appearance-Schlüssel im TTS-Preferences-Store.
+  Frühere getrennte STT-Farbwahl wird nicht migriert; der bestehende TTS-Wert ist maßgeblich.
+- Dicio-WakeService/Boot-Autostart und TTS-Keepalive sind deaktiviert; keine STT-Vorladung beim Appstart.
+  Mikrofonressourcen und eigener TTS-Client werden beim Verlassen des Hauptfensters freigegeben.
+  Externe explizite TTS-/Diktat-Sitzungen behalten ihre Originallebensdauer.
+
+Prüfergebnisse, APK-Prüfsumme und offene Punkte: `reports/UNIFIED_UI_VERIFICATION.md`.
+Nicht als vollständigen Abschluss M0–M7 ausgeben. Kalender/Notizen/Tasks.org, stündliches Wetter,
+Pop-up über allen Apps, Instrumentierung und Pixel-Latenz bleiben Folgearbeit.
+
 # Übergabe (Stand 31.10.2026, Branch `claude/iris-llm-first`)
 
 > **Nächste Arbeit: `docs/ALEXA2_PLAN.md` (Meilensteine M0–M7). Prompt für eine umsetzende KI: `docs/IMPLEMENTATION_PROMPT.md`.**
@@ -53,3 +82,5 @@ Für die Weiterarbeit: `IntentRouter` → `IntentBridge` → vorhandener SkillEv
 M2-Vorprüfung: `docs/WEATHER_SERVICE_REVIEW.md` fasst die am 02.11.2026 gelesenen Open-Meteo-Bedingungen zusammen. Die Wetterdienstentscheidung ist beim Nutzer angefragt. Noch kein neuer Netzaufruf und kein neuer Wetterdienst eingebaut.
 
 Letzter geprüfter M1-Stand: **407 Unit-Tests / 0 Fehler**, APK-Build erfolgreich in 2m04s. Zusätzlich abgesichert: übergroße/ungültige Zeiträume und explizite Wetter-Uhrzeiten. Aktuelle JUnit-Berichte/Prüfsumme in reports/M1_VERIFICATION.md. M0-Pixel-Abnahme und M2-Wetterdienstwahl weiterhin offen.
+
+Aktuelle automatische Prüfung: **437 Tests / 0 Fehler**, APK-Build grün, AndroidTest-Kotlin kompiliert; Signatur und 16-KB-ZIP-Ausrichtung erfolgreich. Kein Gerät angeschlossen. APK-SHA-256 `45a76286eefbf999ec5dd4f8d2ac8b7371296cf563f8fbcfceff741ffead4ef2`.

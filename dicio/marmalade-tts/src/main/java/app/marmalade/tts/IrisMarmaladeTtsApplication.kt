@@ -150,7 +150,7 @@ class MarmaladeTtsApplication @Inject constructor(@ApplicationContext context: C
         // service), the FGS start is refused and logged inside refresh();
         // the engine warm-up still proceeds, which is the part that kills
         // first-utterance latency. No-op when keepalive is Off.
-        applicationScope.launch { keepalive.get().applyCurrentMode() }
+        // Iris: no automatic persistent-service restart from Application.
         // Seed the baked default engine (Kitten) from the APK assets on first
         // run so a fresh install can speak immediately and offline — no
         // download. Gated on a one-time flag, NOT on "is Kitten missing": a

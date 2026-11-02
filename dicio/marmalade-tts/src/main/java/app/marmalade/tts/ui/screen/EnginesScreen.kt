@@ -107,6 +107,7 @@ import app.marmalade.tts.ui.onboarding.formatBytes
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EnginesScreen(
+    onBack: (() -> Unit)? = null, // Iris: host navigation; standalone defaults unchanged.
     onEngineSettings: (EngineDescriptor) -> Unit,
     viewModel: EnginesViewModel = hiltViewModel(),
 ) {
@@ -138,6 +139,7 @@ fun EnginesScreen(
         contentWindowInsets = WindowInsets(0),
         topBar = {
             CenterAlignedTopAppBar(
+                navigationIcon = { app.marmalade.tts.ui.IrisBackButton(onBack) },
                 // Top-level tab — no back arrow; the bottom bar is the way out.
                 title = { Text(stringResource(R.string.engines_title)) },
                 windowInsets = WindowInsets(0),

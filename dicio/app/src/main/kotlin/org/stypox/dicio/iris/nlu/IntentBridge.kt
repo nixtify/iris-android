@@ -23,7 +23,7 @@ class IntentBridge(private val ctx: SkillContextInternal, private val skills: Sk
     suspend fun prepare(request: RoutedIntent): Outcome {
         val en = ctx.locale.language == "en"
         when (request.clarification) {
-            Clarification.PLACE -> return Outcome.Message(Situation.ASK_PLACE)
+            Clarification.PLACE -> if (request.kind != IntentKind.WEATHER) return Outcome.Message(Situation.ASK_PLACE)
             Clarification.TIME -> return Outcome.Message(Situation.ASK_TIME)
             Clarification.INVALID_DATE -> return Outcome.Message(Situation.INVALID_DATE)
             Clarification.INVALID_TIME -> return Outcome.Message(Situation.INVALID_TIME)
@@ -39,18 +39,13 @@ class IntentBridge(private val ctx: SkillContextInternal, private val skills: Sk
         val enabled = skills.skillsById.value
         return when (request.kind) {
             IntentKind.WEATHER -> {
-                // M1 safety: never answer a forecast request with current conditions. M2 replaces this guard.
-                if (request.date?.period != Period.NOW || request.advice.isNotEmpty()) {
-                    val today = LocalDate.now()
-                    val period = when (request.date?.date) {
-                        today -> if (en) "today" else "heute"
-                        today.plusDays(1) -> if (en) "tomorrow" else "morgen"
-                        else -> request.date?.date?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(ctx.locale)).orEmpty()
-                    }
-                    return Outcome.Message(Situation.FORECAST_UNAVAILABLE, mapOf("city" to request.place.orEmpty(), "period" to period))
-                }
                 val skill = enabled["weather"] as? WeatherSkill ?: return unavailable()
-                Outcome.Skill(SkillWithResult(skill, AlwaysBestScore, Sentences.Weather.Current(request.place)))
+                // Typed Iris output adapter retains Dicio permission and conversation handling.
+                val routed = object : org.dicio.skill.skill.Skill<RoutedIntent>(skill.correspondingSkillInfo, org.dicio.skill.skill.Specificity.HIGH) {
+                    override fun score(ctx: org.dicio.skill.context.SkillContext, input: String) = org.dicio.skill.skill.AlwaysBestScore to request
+                    override suspend fun generateOutput(ctx: org.dicio.skill.context.SkillContext, inputData: RoutedIntent) = org.stypox.dicio.iris.weather.WeatherAnswer.generate(ctx, inputData)
+                }
+                Outcome.Skill(SkillWithResult(routed, AlwaysBestScore, request))
             }
             IntentKind.TIME -> {
                 val skill = enabled["current_time"] as? CurrentTimeSkill ?: return unavailable()
@@ -68,8 +63,12 @@ class IntentBridge(private val ctx: SkillContextInternal, private val skills: Sk
             }
             IntentKind.ALARM_SET -> {
                 // AlarmClock has no portable one-shot date receipt. Do not silently set the wrong day.
-                if (request.date != null) return unavailable()
                 val t = request.time ?: return Outcome.Message(Situation.ASK_TIME)
+                if (request.date != null) {
+                    val dated = org.stypox.dicio.iris.alarm.DatedAlarms.set(ctx.android, request.date.date, t, ctx.locale)
+                    return if (dated.ok) Outcome.Message(Situation.ALARM_DATED_SET, mapOf("date" to request.date.date.toString(), "time" to dated.time.orEmpty(), "status" to dated.status.orEmpty()), dated.text)
+                    else Outcome.Message(Situation.ERROR, mapOf("reason" to dated.text), dated.text)
+                }
                 val result = iris.alarms.set(t.hour, t.minute)
                 if (result.ok) Outcome.Message(Situation.ALARM_SET, mapOf("time" to result.time.orEmpty(), "status" to result.status.orEmpty()), result.text)
                 else Outcome.Message(Situation.ERROR, mapOf("reason" to result.text), result.text)

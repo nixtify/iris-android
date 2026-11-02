@@ -73,4 +73,24 @@ class NluGoldenTest : StringSpec({
     "an invalid requested weather hour is clarified" {
         IntentRouter.route("weather in London at 25:90", "en")!!.clarification shouldBe Clarification.INVALID_TIME
     }
+    "a weather place follow-up preserves tomorrow and both advice flags" {
+        val today = LocalDate.of(2026,11,2)
+        val previous = IntentRouter.route("Brauche ich morgen eine Jacke oder einen Schirm", "de", today)!!
+        val result = IntentRouter.followUp(previous, "Paris", "de", today)!!
+        result.place shouldBe "Paris"
+        result.date shouldBe previous.date
+        result.advice shouldBe setOf(WeatherAdvice.JACKET, WeatherAdvice.UMBRELLA)
+        result.clarification shouldBe null
+    }
+    "the requested dated alarm stays tomorrow at thirteen in both languages" {
+        val today = LocalDate.of(2026,11,2)
+        for ((lang, text) in listOf("de" to "Stelle einen Wecker für morgen um 13 Uhr", "en" to "Set an alarm for tomorrow at 1 pm")) {
+            val result = IntentRouter.route(text,lang,today)!!
+            result.kind shouldBe IntentKind.ALARM_SET
+            result.date!!.date shouldBe today.plusDays(1)
+            result.time.toString() shouldBe "13:00"
+            result.clarification shouldBe null
+        }
+    }
+
 })

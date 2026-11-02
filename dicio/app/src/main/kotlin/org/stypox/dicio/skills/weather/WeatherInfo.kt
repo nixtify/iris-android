@@ -69,7 +69,7 @@ object WeatherInfo : SkillInfo("weather") {
         Column {
             StringSetting(
                 title = stringResource(R.string.pref_weather_default_city),
-                descriptionWhenEmpty = stringResource(R.string.pref_weather_default_city_using_ip_info),
+                descriptionWhenEmpty = if (LocalContext.current.resources.configuration.locales[0].language == "en") "Ask for a place; no IP lookup" else "Nach Ort fragen; keine IP-Ortung",
             ).Render(
                 value = data.defaultCity,
                 onValueChange = { defaultCity ->

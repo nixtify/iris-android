@@ -30,6 +30,8 @@
     <!-- allowBackup=false because of a critical nasty bug: https://medium.com/p/924c91bafcac -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
 
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <queries><package android:name="org.breezyweather" /></queries>
     <application
         android:name=".App"
         android:allowBackup="false"
@@ -93,23 +95,15 @@
             </intent-filter>
         </service>
 
-        <receiver
-            android:name=".io.wake.BootBroadcastReceiver"
-            android:exported="true">
-            <intent-filter>
-                <category android:name="android.intent.category.DEFAULT"/>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.QUICKBOOT_POWERON"/>
-                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
-            </intent-filter>
+        <service android:name="app.marmalade.tts.service.MarmaladeKeepaliveService" android:enabled="false" />
+        <!-- Iris: no wake-word startup service. Scheduled alarms use brief system receivers only. -->
+        <receiver android:name=".iris.alarm.AlarmReceiver" android:exported="false" />
+        <receiver android:name=".iris.alarm.AlarmRestoreReceiver" android:exported="false">
+            <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter>
+        </receiver>
+        <receiver android:name=".iris.weather.BreezyReceiver" android:exported="true" android:enabled="false" android:label="Iris">
+            <intent-filter><action android:name="nodomain.freeyourgadget.gadgetbridge.ACTION_GENERIC_WEATHER" /></intent-filter>
         </receiver>
 
-        <service
-            android:name=".io.wake.WakeService"
-            android:enabled="true"
-            android:exported="false"
-            android:foregroundServiceType="microphone"
-            android:icon="@mipmap/ic_launcher"
-            android:label="@string/wake_service_label" />
     </application>
 </manifest>

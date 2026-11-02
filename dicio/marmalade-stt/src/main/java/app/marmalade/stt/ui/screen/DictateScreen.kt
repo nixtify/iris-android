@@ -163,6 +163,7 @@ private val TRANSCRIPT_MIN_HEIGHT = 96.dp
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DictateScreen(
+    onBack: (() -> Unit)? = null, // Iris: host navigation; standalone defaults unchanged.
     onOpenEngines: () -> Unit,
     viewModel: DictateViewModel = hiltViewModel(),
 ) {
@@ -232,6 +233,7 @@ fun DictateScreen(
         contentWindowInsets = WindowInsets(0),
         topBar = {
             CenterAlignedTopAppBar(
+                navigationIcon = { app.marmalade.stt.ui.IrisBackButton(onBack) },
                 // Brand wordmark per marmalade-design: always lowercase,
                 // Momo Trust Display 600, orange in light / cream in dark
                 // (LocalWordmarkColor carries the mode-aware swap).

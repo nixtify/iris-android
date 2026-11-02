@@ -1,0 +1,12 @@
+{
+  "unitTests": {
+    "tests": 437,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "deviceTestsRun": false,
+  "androidTestKotlinCompiled": true,
+  "apkBytes": 219224154,
+  "apkSha256": "45a76286eefbf999ec5dd4f8d2ac8b7371296cf563f8fbcfceff741ffead4ef2"
+}

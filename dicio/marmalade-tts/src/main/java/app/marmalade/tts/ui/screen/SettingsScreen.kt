@@ -117,12 +117,14 @@ import app.marmalade.tts.ui.whatsnew.WhatsNewDialog
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
+    onBack: (() -> Unit)? = null, // Iris: host navigation; standalone defaults unchanged.
     /** Nav callback for Settings → About → Open-source licenses. */
     onNavigateToLicenses: () -> Unit,
     /** Nav callback for Settings → About → Privacy policy. */
     onNavigateToPrivacy: () -> Unit,
     /** Nav callback for the Advanced leaf screen (threads, developer, benchmark). */
     onNavigateToAdvanced: () -> Unit,
+    allowKeepalive: Boolean = true,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val themePreset by viewModel.themePreset.collectAsStateWithLifecycle()
@@ -140,6 +142,7 @@ fun SettingsScreen(
             // under the bar, and no other screen does that — Settings was the
             // only one whose title background changed colour as you scrolled.
             CenterAlignedTopAppBar(
+                navigationIcon = { app.marmalade.tts.ui.IrisBackButton(onBack) },
                 title = { Text(stringResource(R.string.settings_title)) },
                 windowInsets = WindowInsets(0),
             )
@@ -167,10 +170,10 @@ fun SettingsScreen(
 
             HorizontalDivider(color = line)
 
-            KeepaliveSection(
+            if (allowKeepalive) KeepaliveSection(
                 current = keepaliveMode,
                 onSelect = viewModel::setKeepaliveMode,
-            )
+            ) else Text("Iris: Kein dauerhaftes Warmhalten im Hintergrund. / No persistent background keepalive.", modifier = Modifier.padding(16.dp))
 
             HorizontalDivider(color = line)
 

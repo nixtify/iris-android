@@ -114,7 +114,7 @@ import app.marmalade.tts.ui.whatsnew.WhatsNewDialog
 
 /** Route identifiers for the top-level nav graph. */
 object Routes {
-    const val Speak = "speak"
+    const val Speak = "tts/speak"
 
     /**
      * Voice picker — a detail route since v0.3.0-alpha.12 (it used to be a
@@ -122,22 +122,22 @@ object Routes {
      * from a specific engine via [voicesFor], which scopes the picker to
      * that engine's voices with an optional query arg.
      */
-    const val Voices = "voices"
+    const val Voices = "tts/voices"
 
     /** Build the voices route scoped to one engine's voices. */
     fun voicesFor(engineName: String): String = "$Voices?engine=${Uri.encode(engineName)}"
 
-    const val Engines = "engines"
+    const val Engines = "tts/engines"
 
-    const val Settings = "settings"
+    const val Settings = "tts/settings"
 
     /**
      * Advanced settings (ONNX threads, developer engines, benchmark) —
      * a leaf detail screen off Settings. Nav bar hidden while open.
      */
-    const val AdvancedSettings = "advanced_settings"
-    const val Aliases = "aliases"
-    const val Effects = "effects"
+    const val AdvancedSettings = "tts/advanced_settings"
+    const val Aliases = "tts/aliases"
+    const val Effects = "tts/effects"
 
     /**
      * Full-screen effect editor (E-F). Reached from the Effects tab's FAB
@@ -147,7 +147,7 @@ object Routes {
      * can't carry cleanly — see [effectEditorEdit] / [effectEditorDuplicate].
      * Leaf detail screen; the bottom nav bar hides while it's open.
      */
-    const val EffectEditor = "effect_editor"
+    const val EffectEditor = "tts/effect_editor"
 
     /** Blank-create route. */
     fun effectEditorCreate(): String = EffectEditor
@@ -161,7 +161,7 @@ object Routes {
         "$EffectEditor?dupeId=${Uri.encode(id)}"
 
     /** Detail screen for one engine. Use [engineDetail] to build the concrete route. */
-    const val EngineDetail = "engine"
+    const val EngineDetail = "tts/engine"
 
     /** Build the navigation route for [name]'s per-engine detail screen. */
     fun engineDetail(name: String): String = "$EngineDetail/$name"
@@ -170,16 +170,16 @@ object Routes {
      * Open-source licenses — reached from Settings → About → "Open-source
      * licenses". Leaf detail screen; the bottom nav bar is hidden while open.
      */
-    const val Licenses = "licenses"
+    const val Licenses = "tts/licenses"
 
     /**
      * In-app privacy policy — reached from Settings → About → "Privacy
      * policy". Leaf detail screen; the bottom nav bar is hidden while open.
      */
-    const val Privacy = "privacy"
+    const val Privacy = "tts/privacy"
 
     /** Full license text for one component. Use [licenseText] to build the route. */
-    const val LicenseText = "license_text"
+    const val LicenseText = "tts/license_text"
 
     /** Build the license-text route for a component [key]. */
     fun licenseText(key: String): String = "$LicenseText/${Uri.encode(key)}"
@@ -194,7 +194,7 @@ object Routes {
      * path segment can't carry cleanly, and the shared text is free prose. Use
      * [reader] to build the concrete route.
      */
-    const val Reader = "reader"
+    const val Reader = "tts/reader"
 
     /**
      * The reader's route template, as declared in the nav graph. Also the
@@ -218,7 +218,7 @@ object Routes {
      * `BuildConfig.DEBUG` builds; the composable + route still exist in
      * release builds (dead code, ~5 KB) but no surface routes to it.
      */
-    const val Benchmark = "benchmark"
+    const val Benchmark = "tts/benchmark"
 }
 
 /** Tabs that show in the bottom NavigationBar. Order = display order. */

@@ -1,3 +1,29 @@
+## Verbindliche Aktualisierung vom 02.11.2026: gemeinsame Oberfläche
+
+Der jüngste Nutzerauftrag priorisiert die UI-/Einrichtungsintegration und die Basisbefehle vor der
+übrigen M0–M7-Reihenfolge. Kein LLM. M2 verwendet auf ausdrücklichen Wunsch **Breezy Weather über
+das Gadgetbridge-Broadcast-Format** statt Open-Meteo/OWM, eigener Geokodierung oder eigenem Wetterabruf.
+Die frühere offene Dienstfrage ist damit erledigt. `docs/WEATHER_SERVICE_REVIEW.md` ist historische Recherche.
+
+1. Sichtbare Dicio-Oberfläche ersetzen; Dicio-Evaluator, Berechtigungen und Skill-Ausgaben erhalten.
+2. Originale Marmalade-Seiten in einen gemeinsamen NavHost einbetten, Routen kollisionsfrei machen,
+   Einstellungen zentral verlinken und ein gemeinsames Erscheinungsbild verwenden.
+3. STT- und TTS-Originaleinrichtung hintereinander mit echten Seitenzahlen anzeigen; Wecker-/Wetterfreigaben
+   und abschließenden Sprachtest ergänzen. Alle ursprünglichen Installations-/Diktat-/Stimmenwerkzeuge erhalten.
+4. Zeit lokal; datierte einmalige Wecker über AlarmManager mit expliziten Freigaben und ehrlichem Status;
+   Wetter aus lokalem Breezy-Snapshot mit Ort/Tag, Einheiten und verifizierten Zeitstempeln.
+5. JVM-Tests + APK bauen, tatsächlich ausgeführte Prüfungen dokumentieren, eigene Branch pushen.
+   Gerätetest bleibt offen, solange kein Pixel angeschlossen ist. Keine APKs oder Schlüssel committen.
+
+Begründete Ausnahmen zur alten UI: Dicios Vosk-/Wakeword-/Ausgabeauswahl und eigenes Theme werden
+ersetzt durch die aktive Marmalade-Pipeline und das gemeinsame Theme. Dauerlauschen und Marmalade-TTS-
+Keepalive sind deaktiviert, da ein dauerhaft laufender Dienst dem Auftrag widerspricht. Die zugehörigen
+Upstream-Quellen bleiben erhalten. Modelle, Stimmen, Effekte, Reader, Wörterbuch, Snippets, Benchmarks,
+Tastatur und System-Spracherkennung bleiben verfügbar. Andere Apps können Iris weiterhin als TTS/STT nutzen.
+
+Nicht als vollständig abgenommen melden: M0-Geräteabnahme, M2 nächste Stunden/Geokodierung (bewusst
+kein eigener Dienst), M3 Kalender, M4 Notizen/Tasks.org, M5 UI-Gerätetests und M7 Performance auf dem Pixel.
+
 # Plan und Ziel (Stand 02.11.2026) – Quelle der Wahrheit für jede weitere KI/Entwicklung
 
 > **Aktuelles Ziel (02.11.2026): Alexa 2.0 ohne KI.** Detaillierter Plan mit Architektur, Meilensteinen M0–M7 und Abnahmekriterien: **[docs/ALEXA2_PLAN.md](docs/ALEXA2_PLAN.md)**.

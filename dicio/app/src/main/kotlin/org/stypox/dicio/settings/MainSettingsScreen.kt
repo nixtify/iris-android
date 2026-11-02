@@ -69,10 +69,11 @@ fun MainSettingsScreen(
 }
 
 @Composable
-private fun MainSettingsScreen(
+fun MainSettingsScreen(
     navigateToSkillSettings: () -> Unit,
     viewModel: MainSettingsViewModel,
     modifier: Modifier = Modifier,
+    embedded: Boolean = false,
 ) {
     val settings by viewModel.settingsState.collectAsState()
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
@@ -83,6 +84,7 @@ private fun MainSettingsScreen(
 
     val context = androidx.compose.ui.platform.LocalContext.current
     LazyColumn(modifier) {
+        if (!embedded) {
         /* IRIS: language model, STT/TTS setup, personality */
         item {
             SettingsItem(
@@ -96,6 +98,7 @@ private fun MainSettingsScreen(
                     .testTag("iris_settings_item")
             )
         }
+        }
         /* GENERAL SETTINGS */
         item { SettingsCategoryTitle(stringResource(R.string.pref_general), topPadding = 4.dp) }
         item {
@@ -107,6 +110,7 @@ private fun MainSettingsScreen(
                 viewModel::setLanguage,
             )
         }
+        if (!embedded) {
         item {
             themeSetting().Render(
                 when (val theme = settings.theme) {
@@ -124,6 +128,7 @@ private fun MainSettingsScreen(
                 )
             }
         }
+        }
         item {
             SettingsItem(
                 title = stringResource(R.string.pref_skills_title),
@@ -135,6 +140,7 @@ private fun MainSettingsScreen(
             )
         }
 
+        if (!embedded) {
         /* INPUT AND OUTPUT METHODS */
         item { SettingsCategoryTitle(stringResource(R.string.pref_io)) }
         item {
@@ -192,6 +198,8 @@ private fun MainSettingsScreen(
                 viewModel::setSpeechOutputDevice,
             )
         }
+        }
+        if (!embedded) {
         item {
             sttPlaySound().Render(
                 when (val sttPlaySound = settings.sttPlaySound) {
@@ -202,6 +210,8 @@ private fun MainSettingsScreen(
                 viewModel::setSttPlaySound
             )
         }
+        }
+        if (!embedded) {
         item {
             sttSilenceDuration().Render(
                 SttInputDevice.getSttSilenceDurationOrDefault(settings),
@@ -213,6 +223,7 @@ private fun MainSettingsScreen(
                 settings.autoFinishSttPopup,
                 viewModel::setAutoFinishSttPopup
             )
+        }
         }
 
         item {

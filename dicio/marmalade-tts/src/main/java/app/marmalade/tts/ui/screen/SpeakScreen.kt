@@ -146,6 +146,7 @@ import app.marmalade.tts.ui.theme.softShadow
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SpeakScreen(
+    onBack: (() -> Unit)? = null, // Iris: host navigation; standalone defaults unchanged.
     onNavigateToVoices: () -> Unit,
     onNavigateToEngines: () -> Unit,
     onNavigateToAliases: () -> Unit,
@@ -180,6 +181,7 @@ fun SpeakScreen(
         contentWindowInsets = WindowInsets(0),
         topBar = {
             CenterAlignedTopAppBar(
+                navigationIcon = { app.marmalade.tts.ui.IrisBackButton(onBack) },
                 // Brand wordmark per marmalade-design-scheme-v0: always
                 // lowercase, Momo Trust Display 600 (synthesised: see
                 // Wordmark), orange in light / cream in dark

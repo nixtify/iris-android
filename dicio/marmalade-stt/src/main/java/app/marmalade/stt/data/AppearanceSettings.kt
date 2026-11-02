@@ -24,7 +24,7 @@ import kotlinx.coroutines.flow.map
  */
 @Singleton
 class AppearanceSettings @Inject constructor(
-    @param:javax.inject.Named("iris-stt-settings") private val dataStore: DataStore<Preferences>,
+    private val dataStore: DataStore<Preferences>,
 ) {
     /**
      * The stored appearance; Marmalade following the system's dark theme
@@ -73,7 +73,7 @@ class AppearanceSettings @Inject constructor(
     }
 
     suspend fun setMode(mode: ThemeMode) {
-        dataStore.edit { it[MODE] = mode.name }
+        dataStore.edit { it[MODE] = mode.name.lowercase(java.util.Locale.ROOT) }
     }
 
     private companion object {

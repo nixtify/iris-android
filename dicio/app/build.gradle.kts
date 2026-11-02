@@ -227,5 +227,5 @@ fun gitBranch(): String {
     }
 }
 
-// Local, user-imported MediaPipe-compatible language models.
+// Iris: embedded speech libraries; no language-model runtime in the active app.
 dependencies { implementation(project(":marmalade-stt")); implementation(project(":marmalade-tts")) }
