@@ -1,3 +1,15 @@
+# Aktueller öffentlicher GitHub-Download
+
+[**Iris-Test-APK herunterladen**](https://github.com/madebycli/Iris/releases/download/iris-test-1-fc888ac7/iris-test-arm64.apk) · [Release öffnen](https://github.com/madebycli/Iris/releases/tag/iris-test-1-fc888ac7)
+
+GitHub-Neubau desselben App-Codes: **528 Unit-Tests grün**, APK-Build/Signatur/ZIP-Ausrichtung geprüft.
+Datei `iris-test-arm64.apk`, 216664651 Bytes, ARM64, minSdk28, Paket `app.iris.assistant.debug`.
+SHA-256: `8ef50f621a48a7bca3691c0428bbb6c40f468a7970c642717cb521107953033d`. Öffentlichen Download vollständig gelesen und Hash/Byteanzahl verifiziert.
+Keine Pixel-Gerätetests. CI-Debugsignatur; abweichende ältere Signatur kann nach Datensicherung eine
+Neuinstallation erfordern. [Download/Installation](../docs/GITHUB_DOWNLOAD.md).
+
+APK/Schlüssel nicht im Git-Commit. Folgende Abschnitte sind ältere lokale Builds mit anderen Signaturen/Hashes.
+
 # Aktuell: Stundenwetter und Sprach-/UI-Politur (02.11.2026)
 
 `iris-weather-polish-debug.apk` · 216664651 Bytes · ARM64 · minSdk28 / targetSdk36.

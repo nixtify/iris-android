@@ -51,7 +51,7 @@ jobs:
           mkdir -p dist
           cp dicio/app/build/outputs/apk/debug/app-debug.apk dist/iris-test-arm64.apk
           tools/dev/verify-test-apk.sh dist/iris-test-arm64.apk | tee dist/APK_VERIFICATION.txt
-          sha256sum dist/iris-test-arm64.apk > dist/SHA256SUMS
+          (cd dist && sha256sum iris-test-arm64.apk > SHA256SUMS)
           python3 - <<'PY'
           from pathlib import Path
           import xml.etree.ElementTree as E

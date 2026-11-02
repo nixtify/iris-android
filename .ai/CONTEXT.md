@@ -1,6 +1,8 @@
 # Iris-Projektkontext (02.11.2026)
 
-Aktiv: `codex/unified-voice-ui`, ursprünglich von `claude/iris-llm-first` über `codex/alexa2-m0-m1`.
+Aktiv für Veröffentlichung: `codex/apk-release-workflow`, App-Code unverändert gegenüber
+`codex/unified-voice-ui` (079a686b), ursprünglich `claude/iris-llm-first`. Appentwicklung dort weiterführen;
+Release-Workflow und Download-Doku sind auf dem separaten Veröffentlichungsbranch.
 Nicht auf main arbeiten. Quelle der Wahrheit: `PLAN.md`, Detailplan `docs/ALEXA2_PLAN.md`.
 Neuester Auftrag: im Plan weiterarbeiten und polieren. M2-Zeiträume plus Sprach-/UI-Politur umgesetzt;
 **nächster Funktionsschritt M3 Kalender**. Kein vollständiger Abschluss M0–M7.
@@ -37,3 +39,9 @@ Weiter: `HANDOFF.md` (Code/Build), `IMPLEMENTATION_STATUS.md`, `TESTANLEITUNG.md
 M3 Kalender muss Leserechte, echte Daten, beschreibbare Kalender und **explizite Terminbestätigung vor
 Provider-Schreibzugriff** erhalten. Vorlagen nur bei Bedarf aus `ai-disabled/.../tools/AndroidTools.kt` lesen.
 Release/R8, French, Notizen/Tasks.org, Pop-up und allgemeines Fuzzy Matching bleiben Folgearbeit.
+
+Öffentlicher GitHub-Download jetzt erfolgreich: https://github.com/madebycli/Iris/releases/download/iris-test-1-fc888ac7/iris-test-arm64.apk
+Release https://github.com/madebycli/Iris/releases/tag/iris-test-1-fc888ac7; CI528 Tests/0 Fehler, öffentlicher Download und SHA vollständig verifiziert.
+SHA `8ef50f621a48a7bca3691c0428bbb6c40f468a7970c642717cb521107953033d`, CI-Debugsignatur. Details docs/GITHUB_DOWNLOAD.md und reports/GITHUB_APK_DELIVERY.md.
+GitHub-Push auf codex/apk-release-workflow publiziert Tests; Doku-Commits [skip ci] vermeiden Neubauten.
+Kein Merge nach main, keine privaten Schlüssel im Repo, keine Pixel-Gerätetests.

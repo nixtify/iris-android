@@ -1,0 +1,32 @@
+{
+  "run": {
+    "url": "https://github.com/madebycli/Iris/actions/runs/41506293892",
+    "source": "fc888ac723b54edfbe58fb4eef1885d3f685f8a0",
+    "status": "completed",
+    "conclusion": "success"
+  },
+  "release": "https://github.com/madebycli/Iris/releases/tag/iris-test-1-fc888ac7",
+  "assets": {
+    "APK_VERIFICATION.txt": {
+      "bytes": 774,
+      "sha256": "2794ef3e41ef959571104a1be0f04d06f5dddab96d5a1fac9d1b9cd24d8c2125",
+      "downloadVerified": true
+    },
+    "iris-test-arm64.apk": {
+      "bytes": 216664651,
+      "sha256": "8ef50f621a48a7bca3691c0428bbb6c40f468a7970c642717cb521107953033d",
+      "downloadVerified": true
+    },
+    "SHA256SUMS": {
+      "bytes": 91,
+      "sha256": "8273b9ed612b826a0852806ee744e3bf480d2fa7235d3af1062bec42c9c7101a",
+      "downloadVerified": true
+    },
+    "TEST_RESULTS.txt": {
+      "bytes": 73,
+      "sha256": "2a18f6854800bd08e20def8e9de88e8beae41529a55852c5f585ee3b54a74456",
+      "downloadVerified": true
+    }
+  },
+  "deviceTestsRun": false
+}

@@ -71,6 +71,9 @@ Parallel bleibt die notwendige Pixel-Abnahme offen: STT/TTS-Erststart, Wiederauf
 Breezy Paris/Köln-Stundenwerte und Alarm bei Sperre/Neustart. Kein voller M0–M7-Abschluss, keine
 Pixel-Latenz-/Akkuwerte. Pop-up, Release/R8 und breiter Fuzzy-/Grammatik-Ausbau bleiben Folgearbeit.
 
-Direkte Release-Asset-Uploads scheiterten in dieser Umgebung mit HTTP401 am uploads.github.com-
-Endpunkt; keine leere Release publiziert. Quellcode/Prüfberichte liegen im Draft-PR #2. Keine APKs
-oder Signierschlüssel committen und kein automatischer Merge nach main.
+Direkte Release-Asset-Uploads aus der Arbeitsumgebung scheitern mit HTTP401. **Gelöst über GitHub Actions:**
+Workflow auf eigenem `codex/apk-release-workflow`, Build/528 Tests/Signatur erfolgreich; installierbare
+APK öffentlich unter https://github.com/madebycli/Iris/releases/download/iris-test-1-fc888ac7/iris-test-arm64.apk.
+Details `docs/GITHUB_DOWNLOAD.md`, `reports/GITHUB_APK_DELIVERY.md`, Draft-PR #3. CI-Debugsignatur
+kann von lokalen Builds abweichen; spätere dauerhafte Signaturverwaltung bleibt offen. App-Code bleibt
+079a686b / PR #2. Kein Merge nach main, keine APKs oder Signierschlüssel committen.

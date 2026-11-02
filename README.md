@@ -4,6 +4,8 @@ Eine integrierte Android-Test-App aus **Dicio**, **Marmalade STT** und **Marmala
 für Pixel 9 / GrapheneOS ohne verpflichtende Google-Dienste. **Kein LLM:** Sprache wird über
 DE-/EN-Regeln und Dicio-Skills verarbeitet; Persönlichkeiten sind importierbare Antwortvorlagen.
 
+[**Test-APK über GitHub herunterladen**](https://github.com/madebycli/Iris/releases/download/iris-test-1-fc888ac7/iris-test-arm64.apk) · [Release](https://github.com/madebycli/Iris/releases/tag/iris-test-1-fc888ac7)
+
 ## Aktuelle Testfassung (02.11.2026)
 
 - Ein Marmalade-Hauptfenster mit Sprachchat, Verlauf, Live-Transkript, Texteingabe und Mikrofon.
