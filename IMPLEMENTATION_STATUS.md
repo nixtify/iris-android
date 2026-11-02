@@ -11,7 +11,9 @@ Aktiver Branch `codex/iris-essential-setup`, nicht main. Bericht:
   Tastatur oder Akku-Ausnahmen; Wecker/Breezy bei Bedarf.
 - Acht relevante Settings-Bereiche plus Debug-Testwerkzeuge. Originalquellen/Lizenzen unverändert
   erhalten; IME/externer STT-Dienst/Keepalive deaktiviert, interne TTS-Bindung erhalten.
-- GitHub-APK-Gesamtbuild/Download für diesen Stand folgt über den Veröffentlichungsworkflow.
+- GitHub-APK-Gesamtbuild/Signatur/16-KB-ZIP-Ausrichtung erfolgreich; öffentliche Assets vollständig
+  gelesen und SHA verifiziert. [Neue Test-APK](https://github.com/madebycli/Iris/releases/download/iris-test-2-a6a6a866/iris-test-arm64.apk) · [Release](https://github.com/madebycli/Iris/releases/tag/iris-test-2-a6a6a866).
+- APK-SHA `24750e48f0cd3618288ca7a0d88f0bf2765953a4f070e989d3896eea481dfac8`; CI-Debugsignatur, keine Pixel-Gerätetests.
 
 Der folgende Stand dokumentiert den Vorgänger; der frühere erfolgreiche JVM-Lauf deckte den
 nun gemeldeten Android-ICU-Absturz nicht ab. Alle weiterhin offenen Geräte-/Funktionsgrenzen bleiben.

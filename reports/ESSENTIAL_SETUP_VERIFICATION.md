@@ -43,7 +43,40 @@ Die Originaldatei wurde nur diagnostisch gelesen und nicht eingecheckt. Keine Ku
 - Sprachmatrix `--check`, Workflow-YAML/integriertes Python und `git diff --check` erfolgreich.
 - Zusammengeführtes Manifest geprüft: VoiceInputService=false, MarmaladeRecognitionService=false,
   MarmaladeKeepaliveService=false, interne MarmaladeTtsService=true.
-- APK-Gesamtbuild/Signaturprüfung und Veröffentlichung werden im GitHub-Workflow durchgeführt;
-  Download/Prüfsumme werden nach erfolgreicher Veröffentlichung ergänzt.
+- GitHub-Gesamtbuild einschließlich `:app:assembleDebug` und AndroidTest-Kotlin erfolgreich:
+  https://github.com/madebycli/Iris/actions/runs/41515212852 (Quell-Commit a6a6a866).
+- CI: 531 Tests / 0 Fehler / 0 übersprungen, native Host-ICU-Prüfung bestanden.
+- ARM64-APK v2-signiert, minSdk28 / targetSdk36 und 16-KB-ZIP-Ausrichtung geprüft.
+- Öffentliche Release-Assets vollständig heruntergeladen (APK nur gestreamt), Byteanzahl und
+  SHA-256 gegen GitHub-Digest und SHA256SUMS verifiziert. APK 216762955 Bytes.
+- Release: https://github.com/madebycli/Iris/releases/tag/iris-test-2-a6a6a866
+- APK: https://github.com/madebycli/Iris/releases/download/iris-test-2-a6a6a866/iris-test-arm64.apk
+- SHA-256: `24750e48f0cd3618288ca7a0d88f0bf2765953a4f070e989d3896eea481dfac8`.
+- CI-Debugsignatur: eine abweichende bisherige Signatur verhindert ein direktes Update;
+  bei Neuinstallation werden App-Daten gelöscht. Kein dauerhaft verwalteter Signierschlüssel
+  verfügbar, keine Schlüssel/APKs im Git. Reproduzierbare Quellen/Prüfskripte im PR #4.
 Kein Android-/Pixel-Gerät angeschlossen (`adb devices`: leer). Mikrofon, echte Audioausgabe,
 Breezy-Roundtrip und Weckerauslösung dieser Fassung noch nicht auf einem Gerät bestätigt.
+
+## Öffentliche Prüf-Assets
+
+```text
+tests: 531, failures: 0, errors: 0, skipped: 0
+No device tests were run.
+ICU_74: 38 actual patterns compiled, 5 Unicode cases passed; negative control rejected. No device test.
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): false
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+package: name='app.iris.assistant.debug' versionCode='19' versionName='4.2-debug' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+sdkVersion:'28'
+targetSdkVersion:'36'
+native-code: 'arm64-v8a'
+bytes=216762955
+sha256=24750e48f0cd3618288ca7a0d88f0bf2765953a4f070e989d3896eea481dfac8
+Static checks passed; device runtime, STT/TTS and alarm delivery not verified here.
+```

@@ -4,14 +4,15 @@ Eine integrierte Android-Test-App aus **Dicio**, **Marmalade STT** und **Marmala
 für Pixel 9 / GrapheneOS ohne verpflichtende Google-Dienste. **Kein LLM:** Sprache wird über
 DE-/EN-Regeln und Dicio-Skills verarbeitet; Persönlichkeiten sind importierbare Antwortvorlagen.
 
-[**Test-APK über GitHub herunterladen**](https://github.com/madebycli/Iris/releases/download/iris-test-1-fc888ac7/iris-test-arm64.apk) · [Release](https://github.com/madebycli/Iris/releases/tag/iris-test-1-fc888ac7)
+[**Test-APK über GitHub herunterladen**](https://github.com/madebycli/Iris/releases/download/iris-test-2-a6a6a866/iris-test-arm64.apk) · [Release](https://github.com/madebycli/Iris/releases/tag/iris-test-2-a6a6a866)
 
 ## Aktuelle Testfassung (02.11.2026)
 
 - Ein Marmalade-Hauptfenster mit Sprachchat, Verlauf, Live-Transkript, Texteingabe und Mikrofon.
-- Gemeinsame Einstellungen und Original-STT-/TTS-Werkzeuge: Modelle, Stimmen, Effekte, Diktat,
-  Wörterbuch, Snippets, Reader, Benchmarks, Datenschutz und Lizenzen.
-- Zusammenhängende, fortsetzbare Einrichtung mit tatsächlicher Gesamt-/Restseitenzahl.
+- Acht Iris-Einstellungsbereiche: Sprache/Design, STT, TTS, Skills/Rechte, Persönlichkeit, Wecker,
+  Breezy und Über/Lizenzen. Modell-/Stimmenverwaltung wiederverwendet; Debug-Testwerkzeuge separat.
+- Kurze, fortsetzbare Einrichtung mit maximal sieben Seiten und Gesamt-/Restzähler: Mikrofon,
+  STT-Modell, TTS-Modell/Download, Stimme und Sprachtest. Keine Tastatur-/Systemrollen-Einrichtung.
 - Uhrzeit, Timer, datierte Wecker und bestehende Dicio-Skills. Weckerfreigaben werden geführt;
   „bestätigt“ nur, wenn Android den Wecker als nächsten meldet.
 - Wetter ausschließlich aus **Breezy Weathers Gadgetbridge-Weitergabe**: aktuelle/Tageswerte,
@@ -22,7 +23,8 @@ DE-/EN-Regeln und Dicio-Skills verarbeitet; Persönlichkeiten sind importierbare
 - Frühe Antworten warten auf TTS-Bereitschaft; Aufnahme-/Ausgabe-Stopp und Verlassen verwerfen
   veraltete Antworten/Callbacks. Keine automatische Wakeword-/Keepalive-Dauerfunktion.
 
-**528 Unit-Tests grün**, APK gebaut, AndroidTest-Kotlin kompiliert, Signatur/16-KB-ZIP-Ausrichtung geprüft.
+**531 Unit-Tests grün**, APK gebaut, AndroidTest-Kotlin kompiliert, Signatur/16-KB-ZIP-Ausrichtung geprüft.
+Hilt-/Android-ICU-Absturzursachen korrigiert; Host-ICU prüft 38 reale Muster und fünf Unicode-Fälle.
 **Keine Gerätetests dieser Fassung**, keine gemessene Pixel-Latenz oder Akku-/RAM-Werte.
 Aktuelle APK und Prüfsumme: [artifacts/README.md](artifacts/README.md).
 

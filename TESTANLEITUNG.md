@@ -28,14 +28,14 @@ APK-Prüfsumme steht in `artifacts/README.md`; ältere eingecheckte APKs sind ni
 
 1. Aktuelle APK installieren/aktualisieren. Bei Signaturkonflikt alte Test-App deinstallieren
    (lokale Daten/Modelle vorher sichern). Start zeigt **einen** Einrichtungsablauf mit Seitenzahl und Restseiten.
-2. **STT:** ursprüngliche Marmalade-Schritte durchlaufen. Mikrofon erlauben, gewünschtes Modell installieren
-   (z. B. Parakeet Ultra). Diktat-Tastatur/System-Spracherkennung nur bei Bedarf aktivieren.
+2. **STT:** Mikrofon erlauben, gewünschtes Modell installieren (z. B. Parakeet Ultra).
+   Keine Tastatur oder System-Spracherkennung einrichten; diese Komponenten sind deaktiviert.
 3. **TTS:** anschließend die originalen Stimm-/Modellschritte durchführen, verfügbare deutsche Stimme wählen
-   und Ton prüfen. Die ursprünglichen Funktionen bleiben über gemeinsame Einstellungen erreichbar.
-4. **Wecker:** alle angezeigten Freigaben erteilen: genaue Alarme (ab Android 12), Benachrichtigungen,
+   und Ton prüfen. Modelle, Stimmen und Laufzeit sind über die Iris-Einstellungen erreichbar.
+4. **Wecker bei Bedarf unter Einstellungen → Wecker:** angezeigte Freigaben erteilen: genaue Alarme (ab Android 12), Benachrichtigungen,
    Vollbildalarme (ab Android 14). Die Seite zeigt tatsächliche Freigaben und direkte Systemlinks.
-   Alarmlautstärke/DND in Android prüfen. Überspringen erlaubt; dann muss Iris einen Wecker klar ablehnen.
-5. **Wetter:** Breezy Weather separat installieren (auf ausdrücklichen Wunsch externer Datenlieferant),
+   Alarmlautstärke/DND in Android prüfen. Ohne erforderliche Freigabe muss Iris einen Wecker klar ablehnen.
+5. **Wetter bei Bedarf unter Einstellungen → Wetter:** Breezy Weather separat installieren (auf ausdrücklichen Wunsch externer Datenlieferant),
    Paris speichern. In Iris Wetterempfang einschalten; dann in Breezy die Gadgetbridge-Weitergabe an
    Iris aktivieren und Wetter aktualisieren. Iris muss unter empfangenen Orten Paris zeigen.
    Zeitzone `Europe/Paris` speichern. Keine Standort- oder Netzwerkfreigabe für den Empfang nötig.
@@ -53,76 +53,17 @@ APK-Prüfsumme steht in `artifacts/README.md`; ältere eingecheckte APKs sind ni
 8. **Klingeltest vor echter Nutzung:** Wecker eine Minute voraus setzen, Telefon sperren. Ton,
    Vollbild/Notification, Stopp, Löschen und nach einem Neustart mit Entsperren testen. Bei entzogenem
    Recht darf kein neuer Alarm als erfolgreich gemeldet werden. Zuverlässigkeit noch nicht bestätigt.
-9. **Navigation:** STT-/TTS-Einstellungen, Modelle, Stimmen, Effekte, Wörterbuch, Snippets, Reader,
-   Datenschutz/Lizenzen/Benchmarks öffnen; Zurück führt in dieselbe App. Theme ändern und beide
+9. **Navigation:** die acht Iris-Bereiche, STT-/TTS-Modelle, Stimmen, Laufzeit, Lizenzen und
+   separate Debug-Testwerkzeuge öffnen; Zurück führt in dieselbe App. Theme ändern und beide
    Bereiche vergleichen; Einrichtung erneut öffnen. Bei Bildschirmdrehung Fortschritt kontrollieren.
 10. **Leerlauf:** Home verlassen, prüfen: kein Mikrofonindikator, kein Wakeword-/Keepalive-Dienst.
-    Explizite Downloads, Diktat in anderen Apps und gesetzte Alarme sind getrennte Nutzeraktionen.
+    Explizite Downloads und gesetzte Alarme sind getrennte Nutzeraktionen.
     Akku-/RAM-/Antwortzeitmessung auf dem Pixel steht aus.
 
 Erwartete Grenzen: keine freien KI-Gespräche; Kalender/Notizen/Tasks.org noch nicht aktiv. Wetter nur
 für in Breezy gespeicherte, übermittelte Orte, aktuelle/frische Daten und Tagesvorhersagen mit datierbarem
-Sonnenaufgang. Kein stündlicher Forecast. Orte außerhalb derselben Zeitzone benötigen eine passende
+Sonnenaufgang. Stundenprognosen nur bei vollständig übertragenen Stundenwerten. Orte außerhalb derselben Zeitzone benötigen eine passende
 Zeitzoneneinstellung. Bei Fehlern bitte Satz, App-Sprache, Schritte und `adb logcat` ohne private Inhalte sichern.
-
-# Testanleitung – Pixel 9 mit GrapheneOS (Phase 1, ohne KI)
-
-Stand 31.10.2026. Bitte jeden Punkt mit ✓ / ✗ und dem beobachteten Verhalten zurückmelden (bei ✗ am besten mit dem Logcat, wie bisher).
-APK: `app-debug.apk`, Paket `app.iris.assistant.debug`, SHA-256 in `artifacts/README.md`. Kommt die Datei als `….apk.zip` an, `.zip` entfernen.
-Wichtig: **Bitte erst deinstallieren** (alte Version mit Absturz), dann installieren.
-
-## 1. Spracherkennung (Marmalade STT)
-
-Beim ersten Start öffnet sich „Iris – Sprache und Persönlichkeit". „Spracherkennung (Marmalade STT)" öffnen → Modell wählen und laden (z. B. Parakeet),
-Mikrofon erlauben. ✓/✗ **Kein Absturz mehr in der Modellauswahl** (das war der Fehler im letzten Log).
-
-## 2. Sprachausgabe (Marmalade TTS)
-
-„Sprachausgabe (Marmalade TTS)" → deutsche Stimme (bei dir „Thomas" bzw. die geladene) wählen, Testsatz abspielen. ✓/✗
-
-## 3. Befehle (Mikrofon-Taste im Hauptbildschirm)
-
-| Sage | Erwartet |
-|---|---|
-| „Wie spät ist es?" | Uhrzeit, sofort |
-| „Wie wird das Wetter in Köln?" | Wetterkarte (aktuell, keine Vorhersage), braucht Internet |
-| „Stell mir einen Wecker auf 17 Uhr." / „Timer für 17 Uhr" | Uhr-App stellt den Wecker. Iris sagt „bestätigt" nur, wenn Android den nächsten Wecker so meldet, sonst „an die Uhr-App übergeben" |
-| „Wann klingelt mein nächster Wecker?" | nennt den nächsten Wecker |
-| „Stell einen Timer auf zehn Minuten." | Timer läuft |
-| „Mach die Taschenlampe an / aus." | Lampe schaltet |
-| „Spiel das nächste Lied." / „Pause" | Medientaste (Player muss laufen) |
-| „Öffne die Kamera." | App startet; unbekannte App → ehrliche Absage |
-| „Was ist siebzehn mal dreiundzwanzig?" | Ergebnis |
-| „Lies meine Benachrichtigungen vor." | braucht Benachrichtigungszugriff |
-
-Zu melden: **Wie viele Sekunden** vom Ende deines Satzes bis zur gesprochenen Antwort (grob gestoppt), und ob das Mikrofon-Tippen die Ausgabe sofort stoppt.
-
-## 4. Persönlichkeit
-
-Einstellungen → Iris. Standard: **Sekretär (Jarvis)** („Sehr wohl.", „Verstanden."). Stile durchprobieren (z. B. Frech: „Ja, wie du willst, Chef.").
-**Import:** „Vorlage für die KI kopieren" → in Lumo/ChatGPT/… einfügen, Persönlichkeit hinten beschreiben → Antwort in Iris einfügen → „Prüfen und importieren".
-✓/✗ Import klappt; bei Fehlern: genaue Meldung von Iris notieren. Danach Befehle aus Punkt 3 erneut: Antworten klingen im neuen Stil, **Werte bleiben korrekt**.
-
-## 5. Diktat in anderen Apps (optional)
-
-Einstellungen → System → Tastatur → Bildschirmtastatur: „Marmalade voice typing" aktivieren und wählen. ✓/✗ (KI-Textkorrektur gibt es nicht.)
-
-## 6. Fehlerfälle
-
-Flugmodus + Wetter → ehrliche Fehlermeldung. Berechtigung verweigern → keine Erfolgsmeldung. Unverständlicher Satz → „nicht verstanden" statt Fantasieantwort.
-
-## M0/M1 – zusätzliche Abnahme (02.11.2026)
-
-1. **M0 offen:** STT-Einrichtung und Modellauswahl öffnen. Stürzt sie weiterhin ab? Ohne echten Gerätetest wird der Punkt nicht als bestanden markiert.
-2. „Wetter morgen in Köln“ und „Wie wird das Wetter morgen in Hamburg?“: M1 nennt Ort und morgen, meldet aber noch fehlende Vorhersage (M2). Es darf keine Stadt namens „morgen in Köln“ angefragt und kein aktueller Wert als Prognose gesprochen werden.
-3. „Wetter Berlin“: aktueller Dicio-Wetterabruf für Berlin. „Was sagt das Wetter heute?“ ohne Ort: Rückfrage nach Stadt; danach „Köln“ sagen. Noch kein automatischer Standardort im neuen Router.
-4. „Stell einen Wecker auf halb sieben“: Zielzeit 06:30 an Uhr-App; „bestätigt“ nur nach dem vorhandenen Android-Nachweis. „Wecker morgen früh“: Rückfrage nach Uhrzeit; datierte Ausführung bleibt M3.
-5. „Timer für zehn Minuten“, Rückfrage „Timer“ → „zehn Minuten“, Timer abfragen/stoppen. Dicios bestehende Timer-Bestätigungen bleiben bestehen.
-6. App-Sprache Englisch wählen: „Weather tomorrow in London“, „set an alarm for 6:30“, „set a timer for ten minutes“. **Noch offen bis M6:** STT-/TTS-Sprache folgt noch nicht durchgängig der App-Sprache; englische Befehle nötigenfalls tippen.
-7. „Habe ich morgen Zeit?“/„When do I have to get up tomorrow?“ werden als Kalender-/datierte Weckerfrage erkannt, aber nur im bereits nachweisbaren Umfang beantwortet; keine Termine oder Wecker erfinden.
-8. Eine neue klare Frage während einer Rückfrage ersetzt den offenen Dialog („Wetter morgen“ → „Wie spät ist es?“). Unverständliches bekommt Beispielsätze.
-
-Keine Neuinstallation/Deinstallation pauschal nötig. Beim Wechsel von Signaturen Installation nicht erzwingen; im Zweifel Fehlermeldung melden. Keine dieser Geräteprüfungen wurde hier ausgeführt.
 
 ### Automatischer Navigationstest am angeschlossenen Gerät
 
@@ -131,11 +72,12 @@ Mit USB-Debugging und autorisiertem `adb devices`:
 ```sh
 cd dicio
 ./gradlew :app:connectedDebugAndroidTest \
-  -Pandroid.testInstrumentationRunnerArguments.class=org.stypox.dicio.iris.IrisNavigationTest
+  -Pandroid.testInstrumentationRunnerArguments.class=org.stypox.dicio.iris.IrisNavigationTest,org.stypox.dicio.iris.AndroidNluCompatibilityTest
 ```
 
-Prüft Home → gemeinsames Menü → Original-STT/TTS-Einstellungen → Zurück, ohne Mikrofon oder
-Modellinstallation. Hier nur zum Kompilieren vorgesehen; noch nicht ausgeführt.
+Prüft Home → gemeinsames Menü → Iris-STT/TTS-Einstellungen → Zurück und Öffnen der TTS-Einrichtung, ohne Mikrofon oder
+Modellinstallation sowie 400 DE/EN-Golden-Sätze mit der echten Android-Regex-Engine.
+Hier kompiliert, noch nicht auf einem Gerät ausgeführt.
 Die alten Dicio-Screenshot-Werkzeuge bleiben im Quellbaum, sind für die ersetzte Drawer/Home-Oberfläche
 mit `@Ignore` markiert. Ihre Bildaussagen sind kein Test der neuen Oberfläche; nicht als bestanden zählen.
 Statische APK-Prüfung: `tools/dev/verify-test-apk.sh <apk>` bei gesetztem `ANDROID_SDK_ROOT` (Build Tools 36).
@@ -189,3 +131,5 @@ Politur prüfen:
 UIAutomator-Smoke-Test (oben genannter Klassenfilter) enthält nun Navigation/Zurück und Beispielentwurf.
 Er ist in dieser Fassung kompiliert, **nicht auf einem Gerät ausgeführt**. Audiogeräte-/Breezy-Roundtrip,
 Alarmton bei Sperre/Neustart sowie Latenz-/Akku-Messung bleiben offen.
+
+Frühere Testanleitungen sind [historisch archiviert](docs/history/TESTANLEITUNG_PHASE1_2026-10-31.md) und gelten nicht für diese APK.

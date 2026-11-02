@@ -1,3 +1,10 @@
+## Aktuelle GitHub-Testfassung
+
+Commit `a6a6a866`, [PR #4](https://github.com/madebycli/Iris/pull/4), [Release](https://github.com/madebycli/Iris/releases/tag/iris-test-2-a6a6a866).
+531 JVM-Tests grün; AndroidTest-Kotlin kompiliert, Host-ICU/ARM64-APK/Signatur/ZIP-Ausrichtung geprüft.
+Öffentliche APK vollständig gelesen, SHA `24750e48f0cd3618288ca7a0d88f0bf2765953a4f070e989d3896eea481dfac8`. Keine Pixel-Gerätetests.
+[Prüfbericht](reports/ESSENTIAL_SETUP_VERIFICATION.md), [Installation](docs/GITHUB_DOWNLOAD.md).
+
 # Übergabe (02.11.2026)
 
 Aktiv: `codex/iris-essential-setup`, ursprünglich `claude/iris-llm-first`, nicht main. Lies zuerst
