@@ -7,7 +7,7 @@ command -v rustup >/dev/null
 rustup toolchain install 1.95.0 --profile minimal
 rustup target add aarch64-linux-android --toolchain 1.95.0
 cd "$iris_root/third_party/audile-songrecfp"
-cargo +1.95.0 test --locked
+cargo +1.95.0 test --locked -- --nocapture
 CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$iris_ndk/aarch64-linux-android28-clang" \
  RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384" \
  cargo +1.95.0 build --release --locked --target aarch64-linux-android

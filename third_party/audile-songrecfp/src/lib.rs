@@ -76,6 +76,7 @@ mod tests {
         }).collect();
         let a = SignatureGenerator::make_signature_from_buffer(&samples).encode_to_uri().unwrap();
         let b = SignatureGenerator::make_signature_from_buffer(&samples).encode_to_uri().unwrap();
+        println!("IRIS_SYNTHETIC_SIGNATURE={}", a);
         assert_eq!(a,b);
         assert!(a.starts_with("data:audio/vnd.shazam.sig;base64,"));
         assert!(a.len() > 100);
