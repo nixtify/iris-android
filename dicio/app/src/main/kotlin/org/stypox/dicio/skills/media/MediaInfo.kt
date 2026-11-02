@@ -22,6 +22,9 @@ object MediaInfo : SkillInfo("media") {
     override fun icon() =
         rememberVectorPainter(Icons.AutoMirrored.Filled.QueueMusic)
 
+    // Iris: use actual active MediaSessions through the explicitly granted shared notification listener.
+    override val neededPermissions = listOf(org.stypox.dicio.util.PERMISSION_NOTIFICATION_LISTENER)
+
     override fun build(ctx: SkillContext): Skill<*>? {
         val data = Sentences.Media[ctx.sentencesLanguage] ?: return null
         return MediaSkill(MediaInfo, data)

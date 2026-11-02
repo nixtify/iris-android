@@ -22,18 +22,11 @@ class ContactChooserName internal constructor(
         ctx: SkillContext,
         input: String
     ): Pair<Score, Pair<String, String>?> {
-        val trimmedInput = input.trim { it <= ' ' }
-
-        val bestContact = contacts
-            .map { nameNumberPair ->
-                Pair(
-                    nameNumberPair,
-                    StringUtils.contactStringDistance(trimmedInput, nameNumberPair.first)
-                )
-            }
-            .filter { pair -> pair.second < -7 }
-            .minByOrNull { a -> a.second }
-            ?.first
+        // Iris: a tied name/number needs an explicit numbered selection.
+        val ranked = contacts.mapNotNull { c -> org.stypox.dicio.iris.dialogue.ContactRanking.score(c.first, input)?.let { c to it } }
+            .sortedBy { it.second }
+        val best = ranked.firstOrNull()
+        val bestContact = best?.takeIf { ranked.count { c -> c.second == it.second } == 1 }?.first
 
         return Pair(
             if (bestContact == null) AlwaysWorstScore else AlwaysBestScore,

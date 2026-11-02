@@ -36,40 +36,35 @@ private fun resumeVersion(): Int {
 }
 @Composable
 fun AlarmSettings(onNext: (() -> Unit)? = null) {
-    val context = LocalContext.current; val tick = resumeVersion()
-    var refresh by remember { mutableIntStateOf(0) }
-    val ready = remember(tick, refresh) { DatedAlarms.ready(context) }
-    val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { refresh++ }
-    val am = context.getSystemService(AlarmManager::class.java)
-    val nm = context.getSystemService(NotificationManager::class.java)
-    val exactAllowed = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
-    val notificationsAllowed = NotificationManagerCompat.from(context).areNotificationsEnabled()
-    val fullScreenAllowed = Build.VERSION.SDK_INT < 34 || nm.canUseFullScreenIntent()
-    val locale = context.resources.configuration.locales[0]
-    val dateFormat = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(locale)
-    LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Text(label("Einmalige, datierte Wecker laufen über Android. Kein dauerhafter Dienst. Für einen hörbaren Alarm bei gesperrtem Gerät sind diese Freigaben erforderlich.", "One-shot dated alarms use Android. No persistent service. These permissions are required for an audible alarm while locked.")) }
-        item { Text(if (ready) label("Die erforderlichen Freigaben sind erteilt", "Required permissions granted") else label("Für datierte Wecker fehlen noch Freigaben", "Dated alarms still need permissions"), style = MaterialTheme.typography.titleMedium) }
-        listOf(Triple("Genaue Alarme", "Exact alarms", exactAllowed), Triple("Benachrichtigungen", "Notifications", notificationsAllowed), Triple("Vollbildalarme", "Full-screen alarms", fullScreenAllowed)).forEach { (de, en, granted) -> item {
-            ListItem(headlineContent = { Text(label(de,en)) }, supportingContent = { Text(if (granted) label("Erlaubt", "Allowed") else label("Noch nicht erlaubt", "Not yet allowed")) })
-        } }
-        if (Build.VERSION.SDK_INT >= 31 && !exactAllowed) item { Button(onClick = { context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}"))) }) { Text(label("Genaue Alarme erlauben", "Allow exact alarms")) } }
-        if (!notificationsAllowed) item { Button(onClick = {
-            if (Build.VERSION.SDK_INT >= 33) permissions.launch(Manifest.permission.POST_NOTIFICATIONS)
-            else context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
-        }) { Text(label("Benachrichtigungen erlauben", "Allow notifications")) } }
-        if (Build.VERSION.SDK_INT >= 34 && !fullScreenAllowed) item { Button(onClick = { context.startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${context.packageName}"))) }) { Text(label("Vollbildalarme erlauben", "Allow full-screen alarms")) } }
-        item { OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }) { Text(label("Benachrichtigungseinstellungen öffnen", "Open notification settings")) } }
-        DatedAlarms.scheduled(context).entries.sortedBy { it.value }.forEach { (id, time) -> item {
-            Row(Modifier.fillMaxWidth()) {
-                Text(Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()).format(dateFormat), Modifier.weight(1f))
-                TextButton(onClick = { DatedAlarms.dismiss(context, id); refresh++ }) { Text(label("Löschen", "Delete")) }
-            }
-        } }
-        item { Text(label("Zum Testen: Stelle einen Wecker eine Minute in der Zukunft und sperre das Telefon. Tonlautstärke und Nicht-stören-Regeln hängen von Android ab. Geräteprüfung steht noch aus.", "Test with an alarm one minute ahead and lock the phone. Volume and Do Not Disturb are controlled by Android. Device verification is pending.")) }
-        if (onNext != null) item { Button(onClick = onNext) { Text(label("Weiter (optional)", "Continue (optional)")) } }
+    val context=LocalContext.current;val tick=resumeVersion()
+    var refresh by remember { mutableIntStateOf(0) };var status by remember { mutableStateOf("") }
+    val clockPackage=org.stypox.dicio.iris.classic.AlarmActions.GOOGLE_CLOCK
+    val installed=remember(tick) { runCatching { context.packageManager.getPackageInfo(clockPackage,0) }.isSuccess }
+    val legacy=remember(tick,refresh) { DatedAlarms.scheduled(context) }
+    val fmt=DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM,FormatStyle.SHORT).withLocale(context.resources.configuration.locales[0])
+    LazyColumn(contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        item { Text(label("Weckeranbieter: Google Uhr", "Alarm provider: Google Clock"),style=MaterialTheme.typography.titleMedium) }
+        item { Text(if(installed) label("Google Uhr ist installiert.","Google Clock is installed.") else label("Bitte Google Uhr installieren. Iris verwendet für neue Wecker keinen stillen internen Ersatz.","Please install Google Clock. Iris does not silently substitute internal alarms.")) }
+        item { Text(label("Android kann die nächste Uhrzeit übergeben und den nächsten Systemwecker melden. Alle gespeicherten Wecker siehst du in Google Uhr. Einmalige Datumsangaben außerhalb der nächsten Vorkommnis sind über diese Schnittstelle nicht möglich.","Android can pass the next occurrence of a time and report the next system alarm. All stored alarms are shown in Google Clock. Arbitrary one-shot dates cannot be represented through this interface.")) }
+        item { Button(onClick={
+            try { context.startActivity(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).setPackage(clockPackage).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            catch(_:android.content.ActivityNotFoundException) { status=if(context.resources.configuration.locales[0].language=="en") "Google Clock is unavailable." else "Google Uhr ist nicht verfügbar." }
+            catch(_:SecurityException) { status=if(context.resources.configuration.locales[0].language=="en") "Android refused the request." else "Android hat die Übergabe verweigert." }
+        }) { Text(label("Google-Uhr-Wecker öffnen","Open Google Clock alarms")) } }
+        if(status.isNotBlank()) item { Text(status,color=MaterialTheme.colorScheme.error) }
+        item { Text(label("Alarmton, Schlummern und Weckerbenachrichtigungen richtest du in Google Uhr ein. Iris benötigt dafür keine eigene Vollbildalarm-Freigabe.","Configure alarm sound, snooze and alarm notifications in Google Clock. Iris does not need its own full-screen alarm permission for this.")) }
+        if(legacy.isNotEmpty()) {
+            item { Text(label("Bestehende Iris-Wecker aus der vorherigen Testfassung", "Existing Iris alarms from the previous test build"),style=MaterialTheme.typography.titleMedium) }
+            item { Text(label("Diese bleiben erhalten. Neue Sprachbefehle werden an Google Uhr übergeben; alte Iris-Wecker bei Bedarf hier entfernen.","These are preserved. New voice requests go to Google Clock; remove legacy Iris alarms here if needed.")) }
+            legacy.entries.sortedBy { it.value }.forEach { (id,time) -> item { Row(Modifier.fillMaxWidth()) {
+                Text(Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()).format(fmt),Modifier.weight(1f))
+                TextButton(onClick={DatedAlarms.dismiss(context,id);refresh++}) { Text(label("Löschen","Delete")) }
+            } } }
+        }
+        if(onNext!=null)item { Button(onClick=onNext) { Text(label("Weiter","Continue")) } }
     }
 }
+
 @Composable
 fun WeatherSettings(onNext: (() -> Unit)? = null) {
     val context = LocalContext.current; val tick = resumeVersion()

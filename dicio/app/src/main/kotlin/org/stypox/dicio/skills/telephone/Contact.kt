@@ -57,14 +57,16 @@ class Contact(val name: String, val distance: Int, private val id: String) {
                     val name = contactCursor.getString(contactNameColumnIndex)
                     val id = contactCursor.getString(contactIdColumnIndex)
                     if (name != null) {
-                        val distance = StringUtils.contactStringDistance(name, userContactName)
-                        if (distance < 0) {
+                        // Iris: whole-name/token ranking avoids unrelated substring contacts.
+                        val rank = org.stypox.dicio.iris.dialogue.ContactRanking.score(name, userContactName)
+                        val distance = rank ?: Int.MAX_VALUE
+                        if (rank != null) {
                             contacts.add(Contact(name, distance, id))
                         }
                     }
                 }
             }
-            contacts.sortWith { c1, c2 -> c1.distance.compareTo(c2.distance) }
+            contacts.sortWith(compareBy<Contact> { it.distance }.thenBy { it.name.lowercase(java.util.Locale.ROOT) })
             return contacts
         }
     }

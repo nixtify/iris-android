@@ -22,7 +22,10 @@ class SearchSkill(
 ) : StandardRecognizerSkill<Search>(correspondingSkillInfo, data, specificity) {
     override suspend fun generateOutput(ctx: SkillContext, inputData: Search): SkillOutput {
         val query = when (inputData) { is Search.Query -> inputData.what }
-        return searchOnDuckDuckGo(ctx, query, askAgainIfNoResult)
+        // Iris: selected browser provider; handover is explicitly distinguished from retrieved results.
+        if (query.isNullOrBlank()) return SearchOutput.NoSearchTerm
+        return org.stypox.dicio.iris.actions.ExtraActions.execute(ctx,
+            org.stypox.dicio.iris.actions.ExtraCommand(org.stypox.dicio.iris.actions.ExtraKind.SEARCH,query))
     }
 }
 

@@ -65,16 +65,18 @@ jobs:
           for p in Path('dicio/app/build/test-results/testDebugUnitTest').glob('TEST-*.xml'):
               root=E.parse(p).getroot()
               for key in totals: totals[key]+=int(root.get(key,0))
-          assert totals['tests'] >= 528 and totals['failures']==0 and totals['errors']==0, totals
+          assert totals['tests'] >= 627 and totals['failures']==0 and totals['errors']==0, totals
           summary=', '.join(f'{k}: {v}' for k,v in totals.items())
           Path('dist/TEST_RESULTS.txt').write_text(summary+'\nNo device tests were run.\n')
           Path('dist/RELEASE_NOTES.md').write_text(
               'Installierbare ARM64-Testfassung für Pixel 9 / GrapheneOS, minSdk28. '
-              'Dicio + Marmalade STT/TTS, kein LLM; kurze Iris-Einrichtung (7 Seiten), bereinigte Settings, Sprachchat und Breezy-Stundenwetter.\n\n'
+              'Dicio + Marmalade STT/TTS, kein LLM; Dialogfolgen, Y-A/Yeah, Rechner, Suchanbieter, Medien, Kalender mit Bestätigung und Google-Clock-Übergabe.\n\n'
               'Direkter Download: **iris-test-arm64.apk** unten bei Assets. STT-Modell und Stimme anschließend '
               'in der App einrichten, ohne Tastatur oder System-Sprachdienst; Weckerfreigaben werden dort geführt. Wetterorte in Breezy speichern/aktualisieren '
-              'und Gadgetbridge-Weitergabe an Iris aktivieren.\n\n'
-              'Korrekturen: Hilt-ViewModel beim TTS-Setup und Android-kompatible Unicode-Regeln. '
+              'und Gadgetbridge-Weitergabe an Iris aktivieren. Neue Wecker gehen an die installierte Google-Uhr-App; beliebige einmalige Daten und vollständige Fremd-Weckerlisten sind durch Android begrenzt.\n\n'
+              'Großer Ausbauplan: docs/roadmap/IRIS_EXPANSION.md. Bereits implementierte Befehle: docs/CAPABILITIES.md. '
+              'Tasks.org, Usage/Kiyori/Untis, WhatsApp-Antworten und langlebige Timer bleiben Folgearbeit. Musikerkennung ist auf Nutzerwunsch nur geplant.\n\n'
+              'Neu: Kontaktwahl und Fehlversuche behalten Kontext, sprechbare Grad-Einheiten und benannte Timer. '
               'Automatisch: '+summary+'. Native Host-ICU-Prüfung und APK-Signatur/ZIP-Ausrichtung geprüft. **Keine Pixel-Gerätetests.** '
               'Audio, Breezy-Roundtrip und Wecker bei Sperre/Neustart vor echter Nutzung testen.\n\n'
               'CI-Debugsignatur: Falls Android wegen einer abweichenden Signatur kein Update erlaubt, '

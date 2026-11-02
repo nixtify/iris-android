@@ -42,7 +42,12 @@ class SkillEvaluatorImpl(
 ) : SkillEvaluator {
 
     // Iris: rule routing precedes Dicio; keep at most one explicit clarification.
-    private var pendingNlu: org.stypox.dicio.iris.nlu.RoutedIntent? = null
+    private val pendingMemory = org.stypox.dicio.iris.dialogue.DialogMemory<org.stypox.dicio.iris.nlu.RoutedIntent>()
+    private var pendingNlu: org.stypox.dicio.iris.nlu.RoutedIntent?
+        get() = pendingMemory.current()
+        set(value) { if (value == null) pendingMemory.clear() else pendingMemory.remember(value) }
+    private val legacyMemory = org.stypox.dicio.iris.dialogue.DialogMemory<Boolean>()
+    private var legacyQuestion: SkillOutput? = null
     private val intentBridge = org.stypox.dicio.iris.nlu.IntentBridge(skillContext, skillHandler, iris)
     private val scope = CoroutineScope(Dispatchers.Default)
 
@@ -158,13 +163,23 @@ class SkillEvaluatorImpl(
     private suspend fun evaluateMatchingSkill(utterances: List<String>) {
         // Iris: typed invocation without normalizing back into a Dicio sentence.
         val language = skillContext.locale.language
+        fun phrase(situation: org.stypox.dicio.iris.agent.Situation) = iris.activePack()?.render(situation, emptyMap())
+            ?: org.stypox.dicio.iris.agent.PersonaDefaults.pack(language).render(situation, emptyMap())!!
+        if (skillRanker.hasAnyBatches() && legacyMemory.current() == null) { skillRanker.removeAllBatches(); legacyQuestion = null }
+        val awaiting = pendingNlu
+        if (org.stypox.dicio.iris.dialogue.DialogReply.cancel(utterances[0]) && (awaiting != null || skillRanker.hasAnyBatches())) {
+            pendingNlu = null; legacyMemory.clear(); legacyQuestion = null; skillRanker.removeAllBatches()
+            irisReply(phrase(org.stypox.dicio.iris.agent.Situation.DIALOG_CANCELLED)); return
+        }
+        val extra = org.stypox.dicio.iris.actions.ExtraCommandParser.parse(utterances[0], language)
         val request = org.stypox.dicio.iris.nlu.IntentRouter.route(utterances[0], language)
             ?: pendingNlu?.let { org.stypox.dicio.iris.nlu.IntentRouter.followUp(it, utterances[0], language) }
         pendingNlu = null
-        val routed = try { request?.let { intentBridge.prepare(it) } } catch (e: Exception) {
+        val routed = try { request?.let { intentBridge.prepare(it, utterances[0]) } ?: extra?.let { org.stypox.dicio.iris.actions.ExtraActions.prepare(it, skillHandler) } } catch (e: Exception) {
             addErrorInteractionFromPending(e)
             return
         }
+        if (request != null || extra != null) { skillRanker.removeAllBatches(); legacyMemory.clear(); legacyQuestion = null }
         if (routed is org.stypox.dicio.iris.nlu.IntentBridge.Outcome.Message) {
             pendingNlu = request?.takeIf { it.clarification != null }
             val spoken = iris.activePack()?.render(routed.situation, routed.slots)
@@ -192,6 +207,17 @@ class SkillEvaluatorImpl(
             skillContext.standardMatchHelper = null
         }
         val skillInfo = chosenSkill.skill.correspondingSkillInfo
+        // Iris: a failed reply does not consume the pending slot/candidate list or the previous output.
+        if (skillInfo.id == "text" && (awaiting != null || skillRanker.hasAnyBatches())) {
+            pendingNlu = awaiting
+            val situation = when (awaiting?.clarification) {
+                org.stypox.dicio.iris.nlu.Clarification.PLACE, org.stypox.dicio.iris.nlu.Clarification.PLACE_UNCLEAR -> org.stypox.dicio.iris.agent.Situation.ASK_PLACE
+                org.stypox.dicio.iris.nlu.Clarification.TIME, org.stypox.dicio.iris.nlu.Clarification.INVALID_TIME -> org.stypox.dicio.iris.agent.Situation.ASK_TIME
+                org.stypox.dicio.iris.nlu.Clarification.DURATION -> org.stypox.dicio.iris.agent.Situation.ASK_DURATION
+                else -> org.stypox.dicio.iris.agent.Situation.DIALOG_RETRY
+            }
+            irisReply(if (awaiting == null) legacyQuestion?.getSpeechOutput(skillContext)?.takeIf { it.isNotBlank() } ?: phrase(situation) else phrase(situation)); return
+        }
 
         _state.value = _state.value.copy(
             pendingQuestion = PendingQuestion(
@@ -233,7 +259,7 @@ class SkillEvaluatorImpl(
                     val speech = styled ?: run {
                         val failed = mapped?.situation == org.stypox.dicio.iris.agent.Situation.ERROR ||
                             output.javaClass.simpleName.let { n -> n.contains("Fail") || n.contains("Error") || n.contains("MissingPermission") }
-                        if (skillInfo.id in PHRASE_SKILLS && !failed && output !is org.stypox.dicio.iris.weather.WeatherAnswer) org.stypox.dicio.iris.classic.PersonaPhrases.done(iris.prefs.style) + " " + default else default
+                        if (language == "de" && skillInfo.id in PHRASE_SKILLS && !failed && output !is org.stypox.dicio.iris.weather.WeatherAnswer && output !is org.stypox.dicio.iris.actions.StructuredOutput) org.stypox.dicio.iris.classic.PersonaPhrases.done(iris.prefs.style) + " " + default else default
                     }
                     // Iris: chat and voice use the identical rendered response.
                     addInteractionFromPending(org.stypox.dicio.iris.ui.SpokenOutput(output, speech))
@@ -265,6 +291,9 @@ class SkillEvaluatorImpl(
                 }
             }
 
+            // Iris: expire lazily; no polling or background timeout job.
+            if (skillRanker.hasAnyBatches()) { legacyMemory.remember(true); legacyQuestion = output }
+            else { legacyMemory.clear(); legacyQuestion = null }
             if (interactionPlan.reopenMicrophone) {
                 skillContext.speechOutputDevice.runWhenFinishedSpeaking {
                     sttInputDevice.tryLoad(this::processInputEvent)

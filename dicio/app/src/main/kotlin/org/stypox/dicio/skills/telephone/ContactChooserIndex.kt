@@ -20,11 +20,10 @@ class ContactChooserIndex internal constructor(
         ctx: SkillContext,
         input: String
     ): Pair<Score, Int> {
-        val index = ctx.parserFormatter!!
-            .extractNumber(input)
-            .preferOrdinal(true)
-            .integerOnly(true)
-            .parseFirstIfInteger() ?: 0
+        // Iris: context-local ordinals; reject multi-choice/ambiguous replies instead of taking their first number.
+        val index = if (ctx.locale.language in setOf("de", "en")) {
+            org.stypox.dicio.iris.dialogue.DialogReply.ordinal(input)?.toLong() ?: 0
+        } else ctx.parserFormatter?.extractNumber(input)?.preferOrdinal(true)?.integerOnly(true)?.parseFirstIfInteger() ?: 0
         return Pair(
             if (index <= 0 || index > contacts.size) AlwaysWorstScore else AlwaysBestScore,
             index.toInt()

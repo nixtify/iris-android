@@ -15,6 +15,11 @@ abstract class RecognizeYesNoSkill(
         ctx: SkillContext,
         input: String
     ): Pair<Score, Boolean> {
+        // Iris: only explicit whole-answer confirmations; preserve original recognizer for other languages.
+        if (ctx.locale.language in setOf("de", "en")) {
+            val answer = org.stypox.dicio.iris.dialogue.DialogReply.confirmation(input)
+            return (if (answer == null) org.dicio.skill.skill.AlwaysWorstScore else org.dicio.skill.skill.AlwaysBestScore) to (answer == true)
+        }
         return data.score(ctx, input).let { (score, standardResult) ->
             Pair(score, standardResult is UtilYesNo.Yes)
         }

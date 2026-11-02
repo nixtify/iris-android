@@ -22,6 +22,9 @@ object SearchInfo : SkillInfo("search") {
     override fun icon() =
         rememberVectorPainter(Icons.Default.Search)
 
+    // Iris: a relevant provider setting inside the existing skill settings.
+    override val renderSettings: (@Composable () -> Unit) = { org.stypox.dicio.iris.ui.IrisSearchSettings() }
+
     override fun build(ctx: SkillContext): Skill<*>? {
         val data = Sentences.Search[ctx.sentencesLanguage] ?: return null
         return SearchSkill(SearchInfo, data)

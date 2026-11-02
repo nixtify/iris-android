@@ -1,3 +1,16 @@
+# Aktuell: Dialoge, Alltagsadapter und Kalender (02.11.2026)
+
+Branch `codex/iris-dialogue-expansion`. [Prüfbericht](reports/DIALOGUE_EXPANSION_VERIFICATION.md),
+[Ausbauplan](docs/roadmap/IRIS_EXPANSION.md), [reale Befehle/Status](docs/CAPABILITIES.md).
+**627 JVM-Tests grün**, AndroidTest-Kotlin kompiliert, Host-ICU39 Muster/5 Fälle grün.
+Neue Funktionen sind implementiert/automatisch geprüft, **nicht auf einem Pixel abgenommen**.
+APK-Gesamtbuild und GitHub-Veröffentlichung folgen. Neue Wecker jetzt ausdrücklich Google Clock;
+API kann nur nächste Vorkommnis/Wecker, keine beliebigen einmaligen Daten oder komplette Fremdliste.
+Kalenderzugriff mit Auswahl/Entwurf/Bestätigung/Provider-Rücklesen; keine Aussage garantierter Freizeit.
+Tasks.org, Usage/Kiyori/Untis, WhatsApp-RemoteInput, langlebige Timer und generische Fuzzy-Dialoge
+bleiben offen. Musikerkennung auf ausdrückliche Entscheidung nur geplant; kein Audile-Code eingebettet.
+AI Usage/Kiyori nicht verändert. Nachfolgend historische Stände, kein Prüfbeleg der jetzigen Gerätefunktionen.
+
 # Aktuell: Iris-Kurzeinrichtung und Android-Absturzregression
 
 Aktiver Branch `codex/iris-essential-setup`, nicht main. Bericht:

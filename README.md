@@ -1,3 +1,11 @@
+## Neuer Ausbau im Entwicklungsbranch
+
+[Großer Ausbauplan](docs/roadmap/IRIS_EXPANSION.md) · [Cheat Sheet mit tatsächlichem Status](docs/CAPABILITIES.md).
+Dialogkorrekturen für Y-A/Yeah, Kontaktwahl mit Folgefragen, sprechbare Einheiten, Rechner/Suchanbieter,
+Medien/Akku, Kalender mit Bestätigung und Google-Clock-Übergabe. Aktuelle Prüfung unter
+[IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md). Der bisherige Download unten ist noch der Vorgänger,
+bis der neue GitHub-Build veröffentlicht und geprüft ist. Musikerkennung bleibt ausdrücklich nur geplant.
+
 # Iris – Sprachassistent für Android
 
 Eine integrierte Android-Test-App aus **Dicio**, **Marmalade STT** und **Marmalade TTS**, entwickelt

@@ -250,9 +250,7 @@ private fun VoiceChat(vm: IrisViewModel) {
             if (rows.isEmpty()) item {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(label("Womit kann ich helfen?", "How can I help?"), style = MaterialTheme.typography.headlineSmall)
-                    Text(label("Sprich eine Frage oder wähle einen Beispielsatz zum Bearbeiten.", "Speak a question or choose an example to edit."))
-                    for (example in listOf(label("Wie viel Uhr ist es?", "What time is it?"), label("Wie wird das Wetter morgen in Paris?", "What will the weather be like tomorrow in Paris?"), label("Timer für zehn Minuten", "Set a timer for ten minutes")))
-                        OutlinedButton(onClick = { text = example }) { Text(example) }
+                    Text(label("Tippe auf das Mikrofon oder schreibe eine Nachricht.", "Tap the microphone or write a message."))
                 }
             }
             itemsIndexed(rows) { _, row ->

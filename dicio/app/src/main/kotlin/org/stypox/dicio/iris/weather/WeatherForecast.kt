@@ -49,10 +49,15 @@ object WeatherForecast {
             }
             if (!allowed) return missing()
         }
-        fun format(k: Double): String = when (scale) {
-            TemperatureScale.CELSIUS -> "${(k-273.15).roundToInt()} °C"
-            TemperatureScale.FAHRENHEIT -> "${((k-273.15)*1.8+32).roundToInt()} °F"
-            TemperatureScale.KELVIN -> "${k.roundToInt()} K"
+        fun value(k: Double): Int = when (scale) {
+            TemperatureScale.CELSIUS -> (k-273.15).roundToInt()
+            TemperatureScale.FAHRENHEIT -> ((k-273.15)*1.8+32).roundToInt()
+            TemperatureScale.KELVIN -> k.roundToInt()
+        }
+        val unit = when (scale) {
+            TemperatureScale.CELSIUS -> if (en) "degrees Celsius" else "Grad Celsius"
+            TemperatureScale.FAHRENHEIT -> if (en) "degrees Fahrenheit" else "Grad Fahrenheit"
+            TemperatureScale.KELVIN -> "Kelvin"
         }
         fun summary(min: Double,max: Double,codes: List<Int?>,rain: List<Int?>,hourly: Boolean): ForecastReply {
             if (!min.isFinite() || !max.isFinite() || min > max) return missing()
@@ -75,7 +80,7 @@ object WeatherForecast {
             }.joinToString(" ")
             return ForecastReply(Situation.WEATHER_IMPORTED,mapOf(
                 "city" to place.name,"period" to label,
-                "temperature" to if (min == max) format(min) else "${format(min)} – ${format(max)}",
+                "temperature" to if (value(min) == value(max)) "${value(min)} $unit" else "${value(min)} ${if (en) "to" else "bis"} ${value(max)} $unit",
                 "condition" to codes.map { BreezyData.condition(it,en) }.distinct().joinToString(" "),"advice" to advice))
         }
         if (period == Period.NOW && request.time == null && request.advice.isEmpty()) {

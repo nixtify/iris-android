@@ -1,0 +1,4 @@
+<resources>
+    <string name="iris_calendar_read">Kalender lesen</string>
+    <string name="iris_calendar_write">Bestätigten Termin speichern</string>
+</resources>

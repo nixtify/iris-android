@@ -22,6 +22,8 @@ class ConfirmCallOutput(
     private val number: String,
     private val yesNoData: StandardRecognizerData<Sentences.UtilYesNo>,
 ) : SkillOutput {
+    // Iris: one confirmation cannot dial twice if duplicate final events race.
+    private val decisionTaken = java.util.concurrent.atomic.AtomicBoolean(false)
     override fun getSpeechOutput(ctx: SkillContext): String =
         ctx.getString(R.string.skill_telephone_confirm_call, name)
 
@@ -31,6 +33,7 @@ class ConfirmCallOutput(
                 ctx: SkillContext,
                 inputData: Boolean
             ): SkillOutput {
+                if (!decisionTaken.compareAndSet(false,true)) return ConfirmedCallOutput(null)
                 return if (inputData) {
                     TelephoneSkill.call(ctx.android, number)
                     ConfirmedCallOutput(number)

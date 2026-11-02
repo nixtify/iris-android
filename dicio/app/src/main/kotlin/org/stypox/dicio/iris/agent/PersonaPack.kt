@@ -16,6 +16,8 @@ enum class Situation(val key: String, val required: Set<String>, val allowed: Se
     TIME("time", setOf("time"), setOf("time")),
     ALARM_SET("alarm_set", setOf("time", "status"), setOf("time", "status")),
     ALARM_NEXT("alarm_next", setOf("time"), setOf("time", "day")),
+    ALARM_LIST_LIMIT("alarm_list_limit", emptySet(), emptySet()),
+    ALARM_DATE_UNKNOWN("alarm_date_unknown", setOf("date"), setOf("date")),
     ALARM_NONE("alarm_none", emptySet(), emptySet()),
     TIMER_SET("timer_set", setOf("duration"), setOf("duration")),
     FLASHLIGHT_ON("flashlight_on", emptySet(), emptySet()),
@@ -32,6 +34,19 @@ enum class Situation(val key: String, val required: Set<String>, val allowed: Se
     INVALID_TIME("invalid_time", emptySet(), emptySet()),
     CAPABILITY_UNAVAILABLE("capability_unavailable", setOf("action"), setOf("action")),
     DATE("date", setOf("date"), setOf("date")),
+    CALENDAR_AGENDA("calendar_agenda", setOf("date", "events"), setOf("date", "events")),
+    CALENDAR_ASK_DATE("calendar_ask_date", emptySet(), emptySet()),
+    CALENDAR_ASK_TITLE("calendar_ask_title", emptySet(), emptySet()),
+    CALENDAR_CHOOSE("calendar_choose", setOf("choices"), setOf("choices")),
+    CALENDAR_CONFIRM("calendar_confirm", setOf("title", "date", "time", "end", "calendar"), setOf("title", "date", "time", "end", "calendar")),
+    CALENDAR_CREATED("calendar_created", setOf("title", "date", "time", "calendar"), setOf("title", "date", "time", "calendar")),
+    CALENDAR_UNCONFIRMED("calendar_unconfirmed", setOf("title"), setOf("title")),
+    ACTION_SENT("action_sent", setOf("action"), setOf("action")),
+    BATTERY_STATUS("battery_status", setOf("level"), setOf("level", "state")),
+    MEDIA_STATUS("media_status", setOf("details"), setOf("details")),
+    CONTACT_CHOICES("contact_choices", setOf("choices"), setOf("choices")),
+    DIALOG_RETRY("dialog_retry", emptySet(), emptySet()),
+    DIALOG_CANCELLED("dialog_cancelled", emptySet(), emptySet()),
     UNKNOWN("unknown", emptySet(), emptySet()),
     ERROR("error", setOf("reason"), setOf("reason"));
 
@@ -180,7 +195,26 @@ object PersonaDefaults {
             Situation.INVALID_TIME to listOf(if (en) "That time is invalid. Please give an hour and minute." else "Diese Uhrzeit ist ungültig. Bitte nenne Stunde und Minute."),
             Situation.CAPABILITY_UNAVAILABLE to listOf(if (en) "The requested function is not available in this test version: {action}." else "Diese Funktion ist in der Testversion noch nicht verfügbar: {action}."),
             Situation.DATE to listOf(if (en) "Today is {date}." else "Heute ist {date}."),
-            Situation.UNKNOWN to listOf(if (en) "I did not understand. Try weather in London, the current time, or a timer for ten minutes." else "Das habe ich nicht verstanden. Versuche Wetter in Köln, die Uhrzeit oder einen Timer für zehn Minuten.")
+            Situation.ALARM_NEXT to listOf(if(en) "Android reports the next system alarm for {day} at {time}." else "Android meldet den nächsten Systemwecker für {day} um {time} Uhr."),
+            Situation.ALARM_NONE to listOf(if(en) "Android reports no next system alarm." else "Android meldet keinen nächsten Systemwecker."),
+            Situation.ALARM_LIST_LIMIT to listOf(if(en) "I requested the alarm list in Google Clock. Android only exposes the next system alarm to Iris." else "Die Weckerliste wurde in Google Uhr angefordert. Android gibt Iris nur den nächsten Systemwecker frei."),
+            Situation.ALARM_DATE_UNKNOWN to listOf(if(en) "Android does not expose all alarms for {date}. Please check Google Clock; the next system alarm does not establish that day's schedule." else "Alle Wecker für {date} kann ich über Android nicht auslesen. Bitte prüfe Google Uhr; der nächste Systemwecker belegt nicht den ganzen Tag."),
+            Situation.CALENDAR_AGENDA to listOf(if(en) "Calendar for {date}: {events}" else "Kalender für {date}: {events}"),
+            Situation.CALENDAR_ASK_DATE to listOf(if(en) "On which date?" else "An welchem Tag?"),
+            Situation.CALENDAR_ASK_TITLE to listOf(if(en) "What should the appointment be called?" else "Wie soll der Termin heißen?"),
+            Situation.CALENDAR_CHOOSE to listOf(if(en) "Which calendar? {choices}. Say its number." else "In welchen Kalender? {choices}. Nenne die Nummer."),
+            Situation.CALENDAR_CONFIRM to listOf(if(en) "Save {title} on {date} at {time}, until {end}, in {calendar}?" else "Soll ich {title} am {date} um {time} Uhr bis {end} in {calendar} speichern?"),
+            Situation.CALENDAR_CREATED to listOf(if(en) "Saved {title} in {calendar}, on {date} at {time}." else "{title} ist in {calendar} gespeichert, am {date} um {time} Uhr."),
+            Situation.CALENDAR_UNCONFIRMED to listOf(if(en) "I could not verify whether {title} was saved. Please check the calendar before trying again." else "Ob {title} gespeichert wurde, konnte ich nicht bestätigen. Bitte prüfe den Kalender vor einem neuen Versuch."),
+            Situation.ACTION_SENT to listOf(if (en) "Request sent: {action}." else "Anfrage übergeben: {action}."),
+            Situation.BATTERY_STATUS to listOf(if (en) "Your battery is at {level} percent. {state}" else "Dein Akku hat {level} Prozent. {state}"),
+            Situation.MEDIA_STATUS to listOf("{details}"),
+            Situation.CALCULATION to if(en) listOf("The result is {result}.", "That gives {result}.") else listOf("Das ergibt {result}.", "Das Ergebnis ist {result}."),
+            Situation.CONTACT_CHOICES to listOf(if (en) "Which entry should I use? {choices}. Say its number or name." else "Welchen Eintrag soll ich nehmen? {choices}. Nenne die Nummer oder den Namen."),
+            Situation.DIALOG_RETRY to listOf(if (en) "Your selection is still open. Which entry do you mean?" else "Deine Auswahl ist noch offen. Welchen Eintrag meinst du?"),
+            Situation.DIALOG_CANCELLED to listOf(if (en) "Cancelled." else "Abgebrochen."),
+            Situation.UNKNOWN to if (en) listOf("What would you like me to do?", "Which action do you mean?", "What should I do with that?")
+                else listOf("Was möchtest du machen?", "Welche Aktion meinst du?", "Was soll ich damit machen?")
         ))
     }
 }

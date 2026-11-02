@@ -1,3 +1,37 @@
+## Neue Erweiterung gezielt testen
+
+Keine dieser Geräteprüfungen wurde in der Build-Umgebung ausgeführt.
+
+1. Home: keine Beispielknöpfe. Beliebige unklare Frage soll keinen Wetter-/Timer-Beispielblock sprechen.
+2. Kontakte: „Ruf Anna an“ mit mehreren Treffern → unklare Antwort → „den ersten“. Dieselben Nummern
+   müssen in Sprache/Chat gelten. Bei der Anrufbestätigung zuerst „nein“ testen; kein Anruf. Danach
+   neu beginnen und „Y-A“/„Yeah“ bewusst bestätigen. Reale Anrufe nur an einen geeigneten Testkontakt.
+   „Ja, aber nicht anrufen“ darf niemals wählen. Nach „abbrechen“ darf ein neues Ja nichts auslösen.
+3. Rechner: „Berechne zwei plus drei mal vier“, „Wurzel aus neun“, „20 Prozent von 80“, „2,5 plus 1,5“.
+   Geteilt durch null/unbekannte Operatoren müssen fehlschlagen. Wetter: „Grad Celsius“ hörbar prüfen.
+4. Suche: Einstellungen → Fähigkeiten → Suche → Anbieter wählen. „Suche mit Brave nach Kotlin“,
+   „Suche nach Pixel 9 mit Startpage“, „Öffne example.org“. Nur Browserübergabe, keine erfundenen Treffer.
+5. Musik-App vorher spielen lassen; in Iris Benachrichtigungszugriff für Medien freigeben. „Pause“,
+   „weiter“, „nächstes Lied“, „welches Lied läuft?“. Ohne Session klare Grenze. „Spiele Musik“ ist
+   Android-Übergabe, keine garantierte Wiedergabe. „Wie viel Akku habe ich?“ mit Android vergleichen.
+6. Kalender: Leserecht erst bei Anfrage, echte sichtbare Kalender/Termine. „Habe ich morgen Termine?“.
+   Dann „Erstelle Donnerstag 18:30 für 90 Minuten einen Termin namens Training“. Kalender wählen,
+   Entwurf kontrollieren, **erst Nein testen** und im Kalender prüfen, dass nichts angelegt wurde.
+   Neu anlegen, Ja/Yeah bestätigen und tatsächlichen Termin inklusive Start/Ende/Kalender prüfen.
+   Fehlende Angaben, verweigerte Rechte, mehrere Kalender, Rückfrage/Rotation testen. Bei unbestätigtem
+   Speichern vor erneutem Versuch im Kalender prüfen, um Doppeltermine zu vermeiden.
+7. Google Clock muss installiert sein. Wecker eine Minute voraus bewusst zum Test anlegen; nächsten
+   Systemwecker/Herkunft vergleichen, sperren, Ton/Snooze/Notification prüfen. „Welche Wecker laufen?“
+   öffnet die Liste. „Morgen um 13“ ist nur übergebbar, wenn das die nächste tatsächliche 13-Uhr-
+   Vorkommnis ist; sonst klare Grenze, kein stiller Wochenwecker. Alte Iris-Wecker ggf. separat löschen.
+8. „Timer für zehn Minuten namens Nudeln“, „welche Timer laufen?“, „stoppe Timer namens Nudeln“.
+   Bestehende Timer bleiben prozessgebunden; Prozessende/Neustart ist **noch keine unterstützte Zusage**.
+9. WhatsApp-Benachrichtigungen filtern, Gruppen nicht doppelt lesen. Keine Antwortfunktion behaupten.
+   Musikerkennung/Tasks/AI Usage/Kiyori/Untis sind noch keine fertigen Datenintegrationen.
+
+Die folgenden älteren Abschnitte gelten nur insoweit, wie sie den neuen Google-Clock-Anbieter und
+Status nicht widersprechen. Details und aktuelles Cheat Sheet: `docs/CAPABILITIES.md`.
+
 ## Neue Kurz-Einrichtung / Absturzregression
 
 1. APK aus dem neuesten GitHub-Testrelease installieren. Falls Android eine andere Signatur meldet:

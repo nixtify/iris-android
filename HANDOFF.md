@@ -1,3 +1,22 @@
+## Aktueller Ausbau: codex/iris-dialogue-expansion
+
+627 Unit-Tests grün, AndroidTest-Kotlin kompiliert, Host-ICU39 Muster/5 Fälle. Kein Pixel angeschlossen.
+`docs/roadmap/IRIS_EXPANSION.md` ist der neue große Plan; `docs/CAPABILITIES.md` trennt heutige
+Befehle von Zielen. `reports/DIALOGUE_EXPANSION_VERIFICATION.md` enthält reale Prüfungen/Grenzen.
+
+Neue Code-Einstiege:
+- `iris/dialogue/`: kontextlokale Ja-/Nein-/Ordinalantworten, konservative Kontaktrangfolge, lazy TTL.
+- `SkillEvaluator`: offene Rückfrage bei Fehler behalten, Abbruch/Topicwechsel; Originalfrage wiederholen.
+- `iris/actions/`: Extras-Parser, Suchpresets/Browser, begrenzter Rechner, Akku, echte MediaSessions,
+  StructuredOutput für Situation + Fakten. Neue Datenmodule enthalten keinen LLM-Pfad.
+- `iris/calendar/`: Entwurf/Provider/Kalenderwahl/Bestätigung. READ vor Abfrage, WRITE erst nach
+  Zustimmung; einmalige Schreibentscheidung und Rücklesen. Provider-/Audio-/Geräteprüfung offen.
+- `iris/alarm/ClockPlan`, `classic/AlarmActions`: neue Alarme an Google Clock. Nicht darstellbare
+  einmalige Daten ausdrücklich ablehnen; Listen nur in Google Clock. Alte native Alarme nicht löschen.
+- `IntentRouter` gibt benannte Timer weiter; der alte Dicio-Timer ist weiterhin prozessgebunden.
+- Audile/Tasks/Usage/Kiyori/Untis-Verträge im Plan; fremde Repositories nicht ändern. Musikerkennung
+  ausdrücklich nur planen. Weiter: echte Pixel-Abnahme und danach persistente Timer/Tasks.org.
+
 ## Aktuelle GitHub-Testfassung
 
 Commit `a6a6a866`, [PR #4](https://github.com/madebycli/Iris/pull/4), [Release](https://github.com/madebycli/Iris/releases/tag/iris-test-2-a6a6a866).

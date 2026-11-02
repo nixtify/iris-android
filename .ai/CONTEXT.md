@@ -1,3 +1,25 @@
+# Aktueller Ausbau: codex/iris-dialogue-expansion (02.11.2026)
+
+Von codex/iris-essential-setup, nicht main. Neuer großer Plan: docs/roadmap/IRIS_EXPANSION.md;
+aktuelle Befehle/Status: docs/CAPABILITIES.md. Nutzer will kein Laufzeit-LLM, sondern Daten-/Regel-/
+Dialogausbau, Ja/Yeah/Y-A, Auswahl „den ersten“, mehr echte Fähigkeiten und sprechbare Antworten.
+**Musikerkennung/Audile jetzt ausdrücklich nur planen**, keinen Code einbetten, keine App öffnen/Audio
+senden. Audile hat im geprüften Stand keinen exportierten Erkennungsdienst/Rückgabevertrag.
+**AI Usage und Kiyori nur lesen, dort keinerlei Code verändern.** Fremde Tokens/private Dateien nicht lesen.
+
+Implementiert: iris/dialogue (kontextgebundene Antworten, konservative Namen, lazy5min), Extras mit
+Rechner/Suchpresets/Web/MediaSessions/Musiksuch-Intent/Akku/Notif-Filter, Kalenderprovider mit Auswahl/
+Entwurf/Bestätigung/READ-dann-WRITE/Rücklesen, Google Clock als Weckerziel. Alte native Alarme nur
+weiter erhalten/löschbar. Android kann keine vollständige Google-Liste oder beliebige einmalige Daten
+übergeben: niemals weekly als Ersatz setzen oder nur Übergaben als bestätigt bezeichnen.
+Bisherige Timer bleiben prozessgebunden; Namen/Listenfragen verbessert, Persistenz offen.
+
+627 JVM-Tests grün, AndroidTest-Kotlin erfolgreich (Abschlusslauf 2m03s). Host-ICU76:39 Muster/5 Fälle.
+Kein Gerät, keine Pixel-/Provider-Schreib-/Audio-/Anruf-/Medien-/Breezy-Abnahme. Neue APK über
+Workflow-Branch bauen, öffentliche Assets/Hash prüfen. Bericht reports/DIALOGUE_EXPANSION_VERIFICATION.md.
+Tasks.org API v0 gefunden, noch nicht eingebaut; Usage/Kiyori/Untis/RemoteInput/persistenteTimer/
+generischesFuzzy/Extensions Folgearbeit. Nachfolgend Kontext des Vorgängers, soweit nicht überholt.
+
 # Iris-Projektkontext (02.11.2026)
 
 Aktiv `codex/iris-essential-setup`, von `codex/apk-release-workflow`; ursprünglich

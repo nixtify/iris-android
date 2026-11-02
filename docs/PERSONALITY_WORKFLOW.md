@@ -125,7 +125,7 @@ Zusätzliche optionale Situationen im bestehenden Format (alte Pakete bleiben g�
 | `capability_unavailable` | `{action}` | erkannte Funktion noch nicht verfügbar oder deaktiviert |
 | `date` | `{date}` | tatsächliches Datum |
 
-Die DE-/EN-Standardantworten stehen zentral in `PersonaDefaults` in `PersonaPack.kt`, werden mit demselben Parser geprüft und können von importierten Paketen überschrieben werden. Der IntentRouter liefert nur typisierte Intents/Slots. Unbekannte Eingaben gehen weiter an Dicio; der letzte Fallback bietet konkrete Beispielsätze.
+Die DE-/EN-Standardantworten stehen zentral in `PersonaDefaults` in `PersonaPack.kt`, werden mit demselben Parser geprüft und können von importierten Paketen überschrieben werden. Der IntentRouter liefert nur typisierte Intents/Slots. Unbekannte Eingaben gehen weiter an Dicio; der letzte Fallback fragt kurz nach der gewünschten Aktion, ohne Wetter-/Timer-Beispielblock.
 
 ## Zusammengeführte Sprachoberfläche / Breezy / datierte Wecker
 
@@ -160,3 +160,35 @@ der IntentRouter formuliert keine freie Antwort.
 Die Ausgabe wartet beim Kaltstart auf die Engine. „Iris spricht“ wird erst vom echten TTS-Startcallback
 ausgelöst; davor heißt es „Sprachausgabe wird vorbereitet“. Stop/Verlassen verwirft alte IDs/Callbacks.
 Das belegt keine hörbare Wiedergabe auf dem Pixel; die Geräteabnahme bleibt erforderlich.
+
+## Dialog- und Fähigkeitsausbau
+
+Neue optionale Situationen (Format unverändert, alte Pakete bleiben importierbar):
+
+| Situation | Pflichtwerte | Weitere Werte |
+|---|---|---|
+| `contact_choices` | `{choices}` | – |
+| `dialog_retry`, `dialog_cancelled` | – | – |
+| `action_sent` | `{action}` | – |
+| `battery_status` | `{level}` | `{state}` |
+| `media_status` | `{details}` | – |
+| `calendar_agenda` | `{date}`, `{events}` | – |
+| `calendar_ask_date`, `calendar_ask_title` | – | – |
+| `calendar_choose` | `{choices}` | – |
+| `calendar_confirm` | `{title}`, `{date}`, `{time}`, `{end}`, `{calendar}` | – |
+| `calendar_created` | `{title}`, `{date}`, `{time}`, `{calendar}` | – |
+| `calendar_unconfirmed` | `{title}` | – |
+| `alarm_list_limit` | – | – |
+| `alarm_date_unknown` | `{date}` | – |
+
+`action_sent` ist ausschließlich eine Übergabe, keine bestätigte Wiedergabe, kein erkannter Song und
+keine gelesene Suchergebnisliste. `calendar_created` erst nach bestätigtem Entwurf, Schreibrecht,
+Insert und Rücklesen. `calendar_unconfirmed` darf nicht als „nicht gespeichert“ umformuliert werden:
+Ein zweiter Versuch kann sonst einen Doppeltermin anlegen. Kalenderlisten sind keine Zusicherung freier Zeit.
+`choices` stammen aus genau derselben nummerierten Liste wie die auswählbaren Kontakte/Kalender.
+`temperature` enthält jetzt ausgeschriebene Einheiten; keine Symbol-/Grad-Ergänzung in Vorlagen nötig.
+
+Hundert Varianten sind ein Ausbauziel, keine automatische Erkennungsverbesserung. Sprachkorpus,
+Slots/Dialogzustände und Antwortbausteine werden getrennt versioniert. Ein externes/locales LLM darf
+später Vorlagen vorab erzeugen; Iris benötigt dafür kein Laufzeitmodell. Keine Fakten oder Aktionen
+in Vorlagen erfinden. Details: `roadmap/IRIS_EXPANSION.md`.

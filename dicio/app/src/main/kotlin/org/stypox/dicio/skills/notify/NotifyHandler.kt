@@ -27,7 +27,8 @@ open class NotifyHandler: NotificationListenerService() {
             if (title.isNullOrBlank() && message.isNullOrBlank()) {
                 return@mapNotNull null // skip empty notifications (like from android_system)
             }
-            Log.e(TAG, notification.notification.extras.toString())
+            // Iris: never log notification content, and omit group summaries to avoid duplicate messages.
+            if (notification.notification.flags and android.app.Notification.FLAG_GROUP_SUMMARY != 0) return@mapNotNull null
 
             val appName = try {
                 val appInfo = packageManager.getApplicationInfo(notification.packageName, 0)

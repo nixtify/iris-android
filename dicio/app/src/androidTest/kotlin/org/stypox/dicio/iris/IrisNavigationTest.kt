@@ -58,17 +58,14 @@ class IrisNavigationTest {
     }
 
     @Test
-    fun anExampleFillsTheDraftWithoutExecutingATimer() {
+    fun homeHasNoExamplePrompts() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val device = UiDevice.getInstance(instrumentation)
         context.startActivity(requireNotNull(context.packageManager.getLaunchIntentForPackage(context.packageName))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK).putExtra("iris.route", "home"))
-        val example = By.text(java.util.regex.Pattern.compile("Timer für zehn Minuten|Set a timer for ten minutes"))
-        assertTrue("Home examples",device.wait(Until.hasObject(example),15_000))
-        val title = device.findObject(example).text
-        device.findObject(example).click()
-        assertEquals(title,device.findObject(By.clazz("android.widget.EditText")).text)
-        assertFalse("Example selection must not execute an action",device.hasObject(By.text(java.util.regex.Pattern.compile("Du|You"))))
+        assertTrue("Clean Home", device.wait(Until.hasObject(By.text(java.util.regex.Pattern.compile("Tippe auf das Mikrofon.*|Tap the microphone.*"))),15_000))
+        assertFalse(device.hasObject(By.text(java.util.regex.Pattern.compile("Timer für zehn Minuten|Set a timer for ten minutes"))))
+        assertEquals("",device.findObject(By.clazz("android.widget.EditText")).text.orEmpty())
     }
 }

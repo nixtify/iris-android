@@ -1,3 +1,12 @@
+## Neuer Ausbauauftrag: Dialoge und Fähigkeiten (02.11.2026)
+
+Aktueller Detailplan: [IRIS_EXPANSION.md](docs/roadmap/IRIS_EXPANSION.md). Priorität: Ja/Yeah/Y-A,
+Kontakt-/Slot-Folgefragen und klare Antworten; anschließend Alltagsadapter, Kalender und Uhr.
+Kein Laufzeit-LLM. Google Clock ist der gewünschte Weckeranbieter; öffentliche Android-API-Grenzen
+nicht durch falsche Erfolgsbehauptungen umgehen. Musikerkennung öffnet zunächst eine installierte App.
+AI Usage und Kiyori nur lesend untersuchen, dort keinen Code ändern. Fremde Kontingente/Schuldaten
+nur über tatsächlich freigegebene Quellen; keine leeren/fingierten Integrationen.
+
 ## Aktueller Nutzer-Nachtrag: Iris-Einrichtung (02.11.2026)
 
 Der Nutzer möchte ausschließlich für Iris relevante Einstellungen und eine kurze Einrichtung.

@@ -41,7 +41,7 @@ object OutputMapper {
             }))
         } ?: Mapped(Situation.ERROR, mapOf("reason" to "Es läuft kein Medienplayer."))
         is TimerOutput.Set -> Mapped(Situation.TIMER_SET, mapOf("duration" to durationText(output.milliseconds)))
-        is CalculatorOutput -> Mapped(Situation.CALCULATION, mapOf("result" to output.spokenResult))
+        is CalculatorOutput -> output.spokenResult.takeIf { it.isNotBlank() }?.let { Mapped(Situation.CALCULATION, mapOf("result" to it)) }
         else -> null
     }
 

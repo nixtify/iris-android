@@ -37,7 +37,7 @@ class WeatherForecastTest : StringSpec({
     "tomorrow at seventeen selects exactly that real timestamp" {
         val r=reply(place(listOf(hour(TOMORROW,17,279.0,71),hour(TOMORROW,18,295.0))),request(Period.DAY,time=LocalTime.of(17,0)))
         r.situation shouldBe Situation.WEATHER_IMPORTED
-        r.slots.getValue("temperature") shouldBe "6 °C"
+        r.slots.getValue("temperature") shouldBe "6 Grad Celsius"
         r.slots.getValue("period") shouldContain "morgen"
         r.slots.getValue("period") shouldContain "17:00"
         r.slots.getValue("advice") shouldContain "71"
@@ -50,7 +50,7 @@ class WeatherForecastTest : StringSpec({
             val hours=(0..23).map { hour(TOMORROW,it,if (it in start..start+5) 279.0+it-start else 310.0) }
             val r=reply(place(hours),request(period))
             r.situation shouldBe Situation.WEATHER_IMPORTED
-            r.slots.getValue("temperature") shouldBe "6 °C – 11 °C"
+            r.slots.getValue("temperature") shouldBe "6 bis 11 Grad Celsius"
             r.slots.getValue("period") shouldContain "${start.toString().padStart(2,'0')}:00"
         }
     }
@@ -66,7 +66,7 @@ class WeatherForecastTest : StringSpec({
         val hours=(12..18).map { hour(CLOCK.toLocalDate(),it,273.15+it.toDouble(),it*4) }.reversed()
         val r=reply(place(hours),request(Period.NEXT_HOURS,CLOCK.toLocalDate(),3))
         r.situation shouldBe Situation.WEATHER_IMPORTED
-        r.slots.getValue("temperature") shouldBe "14 °C – 16 °C"
+        r.slots.getValue("temperature") shouldBe "14 bis 16 Grad Celsius"
         r.slots.getValue("period") shouldContain "14:00"
         r.slots.getValue("period") shouldContain "16:00"
         r.slots.getValue("advice") shouldContain "64"
@@ -113,8 +113,8 @@ class WeatherForecastTest : StringSpec({
     "configured temperature scales apply to hourly readings too" {
         val p=place(listOf(hour(TOMORROW,17,273.15)))
         val q=request(Period.DAY,time=LocalTime.of(17,0))
-        reply(p,q,scale=TemperatureScale.FAHRENHEIT).slots.getValue("temperature") shouldBe "32 °F"
-        reply(p,q,scale=TemperatureScale.KELVIN).slots.getValue("temperature") shouldBe "273 K"
+        reply(p,q,scale=TemperatureScale.FAHRENHEIT).slots.getValue("temperature") shouldBe "32 Grad Fahrenheit"
+        reply(p,q,scale=TemperatureScale.KELVIN).slots.getValue("temperature") shouldBe "273 Kelvin"
     }
     "a stale snapshot refuses even a valid-looking future hourly point" {
         reply(place(listOf(hour(TOMORROW,17))).copy(timestamp=CLOCK.minusHours(7).toEpochSecond()),request(Period.DAY,time=LocalTime.of(17,0))).situation shouldBe Situation.WEATHER_STALE
@@ -139,14 +139,14 @@ class WeatherForecastTest : StringSpec({
     "current temperature remains usable without hourly rain data" {
         val r=reply(place(emptyList()),request(Period.NOW,CLOCK.toLocalDate()))
         r.situation shouldBe Situation.WEATHER_IMPORTED
-        r.slots.getValue("temperature") shouldBe "14 °C"
+        r.slots.getValue("temperature") shouldBe "14 Grad Celsius"
         r.slots.getValue("advice") shouldBe ""
     }
     "daily min and max still come from the real date-bearing daily row" {
         val day=BreezyDay(TOMORROW.atTime(7,0).atZone(ZONE).toEpochSecond(),279.0,290.0,500,70)
         val r=reply(place(emptyList()).copy(days=listOf(day)),request(Period.DAY))
         r.situation shouldBe Situation.WEATHER_IMPORTED
-        r.slots.getValue("temperature") shouldBe "6 °C – 17 °C"
+        r.slots.getValue("temperature") shouldBe "6 bis 17 Grad Celsius"
     }
     "cross-midnight next-hour answers name both dates" {
         val now=CLOCK.withHour(22)

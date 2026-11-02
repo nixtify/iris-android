@@ -20,7 +20,7 @@ class IntentBridge(private val ctx: SkillContextInternal, private val skills: Sk
         data class Message(val situation: Situation, val slots: Map<String, String> = emptyMap(), val fallback: String? = null) : Outcome
         data class Skill(val invocation: SkillWithResult<*>) : Outcome
     }
-    suspend fun prepare(request: RoutedIntent): Outcome {
+    suspend fun prepare(request: RoutedIntent, originalText: String = ""): Outcome {
         val en = ctx.locale.language == "en"
         when (request.clarification) {
             Clarification.PLACE_UNCLEAR -> return Outcome.Message(Situation.ASK_PLACE)
@@ -34,7 +34,7 @@ class IntentBridge(private val ctx: SkillContextInternal, private val skills: Sk
         fun unavailable(): Outcome = Outcome.Message(Situation.CAPABILITY_UNAVAILABLE, mapOf("action" to when (request.kind) {
             IntentKind.WEATHER -> (if (en) "forecast" else "Vorhersage") + " / ${request.place.orEmpty()} / ${request.date?.date}"
             IntentKind.CALENDAR_QUERY, IntentKind.CALENDAR_CREATE -> if (en) "calendar" else "Kalender"
-            IntentKind.ALARM_SET, IntentKind.ALARM_NEXT -> (if (en) "alarms for" else "Wecker für") + " ${request.date?.date}"
+            IntentKind.ALARM_SET, IntentKind.ALARM_NEXT, IntentKind.ALARM_LIST -> (if (en) "alarms for" else "Wecker für") + " ${request.date?.date}"
             else -> request.kind.name.lowercase(ctx.locale)
         }))
         val enabled = skills.skillsById.value
@@ -56,31 +56,34 @@ class IntentBridge(private val ctx: SkillContextInternal, private val skills: Sk
             IntentKind.TIMER_SET, IntentKind.TIMER_QUERY, IntentKind.TIMER_CANCEL -> {
                 val skill = enabled["timer"] as? TimerSkill ?: return unavailable()
                 val data: Sentences.Timer = when (request.kind) {
-                    IntentKind.TIMER_SET -> Sentences.Timer.Set(request.duration?.let { org.dicio.numbers.unit.Duration(it) }, null)
-                    IntentKind.TIMER_QUERY -> Sentences.Timer.Query(null)
-                    else -> Sentences.Timer.Cancel(null)
+                    IntentKind.TIMER_SET -> Sentences.Timer.Set(request.duration?.let { org.dicio.numbers.unit.Duration(it) }, request.timerName)
+                    IntentKind.TIMER_QUERY -> Sentences.Timer.Query(request.timerName)
+                    else -> Sentences.Timer.Cancel(request.timerName)
                 }
                 Outcome.Skill(SkillWithResult(skill, AlwaysBestScore, data))
             }
             IntentKind.ALARM_SET -> {
                 // AlarmClock has no portable one-shot date receipt. Do not silently set the wrong day.
                 val t = request.time ?: return Outcome.Message(Situation.ASK_TIME)
-                if (request.date != null) {
-                    val dated = org.stypox.dicio.iris.alarm.DatedAlarms.set(ctx.android, request.date.date, t, ctx.locale)
-                    return if (dated.ok) Outcome.Message(Situation.ALARM_DATED_SET, mapOf("date" to request.date.date.toString(), "time" to dated.time.orEmpty(), "status" to dated.status.orEmpty()), dated.text)
-                    else Outcome.Message(Situation.ERROR, mapOf("reason" to dated.text), dated.text)
-                }
-                val result = iris.alarms.set(t.hour, t.minute)
-                if (result.ok) Outcome.Message(Situation.ALARM_SET, mapOf("time" to result.time.orEmpty(), "status" to result.status.orEmpty()), result.text)
+                val result = iris.alarms.set(t.hour,t.minute,request.date?.date,ctx.locale)
+                if (result.ok) Outcome.Message(if(request.date==null)Situation.ALARM_SET else Situation.ALARM_DATED_SET,
+                    mapOf("time" to result.time.orEmpty(), "status" to result.status.orEmpty()) + (request.date?.let { mapOf("date" to it.date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(ctx.locale))) } ?: emptyMap()),result.text)
                 else Outcome.Message(Situation.ERROR, mapOf("reason" to result.text), result.text)
+            }
+            IntentKind.ALARM_LIST -> {
+                val result=iris.alarms.showAll(ctx.locale)
+                if(result.ok) Outcome.Message(Situation.ALARM_LIST_LIMIT) else Outcome.Message(Situation.ERROR,mapOf("reason" to result.text))
             }
             IntentKind.ALARM_NEXT -> {
                 val next = iris.alarms.nextAlarm()
-                if (request.date != null && next?.toLocalDate() != request.date.date) return unavailable()
+                if (request.date != null && next?.toLocalDate() != request.date.date) return Outcome.Message(Situation.ALARM_DATE_UNKNOWN,mapOf("date" to request.date.date.toString()))
                 if (next == null) Outcome.Message(Situation.ALARM_NONE, fallback = if (en) "Android reports no next alarm." else "Android meldet keinen nächsten Wecker.")
                 else Outcome.Message(Situation.ALARM_NEXT, mapOf("time" to next.format(DateTimeFormatter.ofPattern("HH:mm")), "day" to next.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(ctx.locale))), iris.alarms.describeNext().text)
             }
-            IntentKind.CALENDAR_QUERY, IntentKind.CALENDAR_CREATE -> unavailable()
+            IntentKind.CALENDAR_QUERY, IntentKind.CALENDAR_CREATE -> {
+                val skill=enabled["calendar"] as? org.stypox.dicio.iris.calendar.CalendarSkill ?: return unavailable()
+                Outcome.Skill(SkillWithResult(skill,AlwaysBestScore,org.stypox.dicio.iris.calendar.CalendarInput(request,originalText)))
+            }
         }
     }
 }

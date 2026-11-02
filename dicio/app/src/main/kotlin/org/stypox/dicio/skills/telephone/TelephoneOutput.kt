@@ -23,39 +23,24 @@ class TelephoneOutput(
     private val contacts: List<Pair<String, List<String>>>,
     private val yesNoData: StandardRecognizerData<Sentences.UtilYesNo>,
 ) : SkillOutput {
-    override fun getSpeechOutput(ctx: SkillContext): String = if (contacts.isEmpty()) {
-        ctx.getString(R.string.skill_telephone_unknown_contact)
-    } else {
-        ctx.getString(R.string.skill_telephone_found_contacts, contacts.size)
+    // Iris: one numbered list for voice, UI and selection, including multiple numbers per name.
+    private val choices = contacts.flatMap { c -> c.second.map { c.first to it } }.distinct().take(10)
+    override fun getSpeechOutput(ctx: SkillContext): String {
+        if (choices.isEmpty()) return ctx.getString(R.string.skill_telephone_unknown_contact)
+        val en = ctx.locale.language == "en"
+        val list = choices.mapIndexed { i, c ->
+            val suffix = if (choices.count { it.first == c.first } > 1)
+                (if (en) ", ending " else ", Endziffern ") + c.second.filter { it.isDigit() }.takeLast(4).toCharArray().joinToString(" ") else ""
+            "${i+1}: ${c.first}$suffix"
+        }.joinToString(". ")
+        return org.stypox.dicio.iris.agent.PersonaDefaults.pack(ctx.locale.language)
+            .render(org.stypox.dicio.iris.agent.Situation.CONTACT_CHOICES, mapOf("choices" to list))!!
     }
 
     override fun getInteractionPlan(ctx: SkillContext): InteractionPlan {
-        val nextSkills = mutableListOf<Skill<*>>(
-            ContactChooserName(
-                // when saying the name, there is no way to distinguish between
-                // different numbers, so just use the first one
-                contacts.map { Pair(it.first, it.second[0]) },
-                yesNoData,
-            )
-        )
-
-        if (ctx.parserFormatter != null) {
-            nextSkills.add(
-                ContactChooserIndex(
-                    contacts.flatMap { contact ->
-                        contact.second.map { number ->
-                            Pair(contact.first, number)
-                        }
-                    },
-                    yesNoData,
-                )
-            )
-        }
-
-        return InteractionPlan.StartSubInteraction(
-            reopenMicrophone = true,
-            nextSkills = nextSkills,
-        )
+        if (choices.isEmpty()) return InteractionPlan.FinishInteraction
+        return InteractionPlan.StartSubInteraction(reopenMicrophone = true, nextSkills = listOf(
+            ContactChooserName(choices, yesNoData), ContactChooserIndex(choices, yesNoData)))
     }
 
     @Composable
@@ -64,17 +49,17 @@ class TelephoneOutput(
             Headline(text = getSpeechOutput(ctx))
         } else {
             Column {
-                for (i in contacts.indices) {
+                for (i in choices.indices) {
                     if (i != 0) {
                         Spacer(modifier = Modifier.height(8.dp))
                     }
 
                     Text(
-                        text = contacts[i].first,
+                        text = "${i+1}. ${choices[i].first}",
                         style = MaterialTheme.typography.titleMedium,
                     )
 
-                    for (number in contacts[i].second) {
+                    for (number in listOf(choices[i].second)) {
                         Text(
                             text = number,
                             style = MaterialTheme.typography.bodyMedium,

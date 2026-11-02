@@ -1,0 +1,4 @@
+<resources>
+    <string name="iris_calendar_read">Read calendar</string>
+    <string name="iris_calendar_write">Save a confirmed calendar event</string>
+</resources>
