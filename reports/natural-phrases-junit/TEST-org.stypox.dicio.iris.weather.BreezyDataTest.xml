@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.stypox.dicio.iris.weather.BreezyDataTest" tests="16" skipped="0" failures="0" errors="0" timestamp="2026-11-02T15:01:47.049Z" hostname="50117f79157b" time="0.167">
+  <properties/>
+  <testcase name="WeatherGz can contain several configured places" classname="org.stypox.dicio.iris.weather.BreezyDataTest" time="0.006"/>
+  <testcase name="legacy WeatherJson contains a single place" classname="org.stypox.dicio.iris.weather.BreezyDataTest" time="0.001"/>
+  <testcase name="temperature values remain Kelvin until explicitly converted" classname="org.stypox.dicio.iris.weather.BreezyDataTest" time="0.001"/>
+  <testcase name="Celsius values in a Kelvin field are rejected rather than silently reinterpreted" classname="org.stypox.dicio.iris.weather.BreezyDataTest" time="0.0"/>
+  <testcase name="missing location or timestamp is not usable weather" classname="org.stypox.dicio.iris.weather.BreezyDataTest" time="0.0"/>
+  <testcase name="tomorrow is selected by actual day timestamp rather than forecast index" classname="org.stypox.dicio.iris.weather.BreezyDataTest" time="0.002"/>
+  <testcase name="today and tomorrow never exchange values" classname="org.stypox.dicio.iris.weather.BreezyDataTest" time="0.001"/>
+  <testcase name="a forecast row without a date-bearing timestamp is never assumed to be tomorrow" classname="org.stypox.dicio.iris.weather.BreezyDataTest" time="0.001"/>
+  <testcase name="unknown dates have no invented forecast" classname="org.stypox.dicio.iris.weather.BreezyDataTest" time="0.0"/>
+  <testcase name="stale and future-dated snapshots cannot be presented as fresh" classname="org.stypox.dicio.iris.weather.BreezyDataTest" time="0.001"/>
+  <testcase name="only exact or unambiguous qualified cities match" classname="org.stypox.dicio.iris.weather.BreezyDataTest" time="0.001"/>
+  <testcase name="an ambiguous city does not silently pick the first country" classname="org.stypox.dicio.iris.weather.BreezyDataTest" time="0.036"/>
+  <testcase name="out-of-range rain probabilities are missing data, not zero rain" classname="org.stypox.dicio.iris.weather.BreezyDataTest" time="0.0"/>
+  <testcase name="compressed bombs are bounded before JSON parsing" classname="org.stypox.dicio.iris.weather.BreezyDataTest" time="0.108"/>
+  <testcase name="malformed weather cannot become a successful snapshot" classname="org.stypox.dicio.iris.weather.BreezyDataTest" time="0.0"/>
+  <testcase name="unknown condition code does not claim clear skies" classname="org.stypox.dicio.iris.weather.BreezyDataTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

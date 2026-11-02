@@ -1,3 +1,15 @@
+# Aktuell: natürliche Wetterformulierungen (02.11.2026)
+
+`iris-natural-phrases-debug.apk` · 216582731 Bytes · ARM64 · minSdk28 / targetSdk36.
+Lokal: `/workspace/iris-natural-phrases-debug.apk`, ohne APK-/Schlüssel-Commit.
+SHA-256: `a18ab342abb3f9ff83ae8cebc1b4cb92ddba05e80806401d4983243e13bde552`.
+Paket/Version weiterhin `app.iris.assistant.debug`, `4.2-debug` / Code19; Debug-Signatur v2 geprüft.
+479 Unit-Tests grün, APK-Build erfolgreich; Signatur und 16-KB-ZIP-Ausrichtung geprüft. Keine Gerätetests.
+Ergänzt die vorherige gemeinsame Oberfläche um Satzteil-/Ortsbezüge und Rückfragen bei Uhrzeitalternativen.
+Beispiel: „Ich bin gerade in Köln kannst du mir sagen wie das Wetter morgen hier wird“.
+Kein allgemeiner Fuzzy-Matcher. Siehe `reports/NATURAL_PHRASES_VERIFICATION.md`.
+Vorherige lokal bereitgestellte APK bleibt unverändert; folgende Abschnitte sind ältere Stände.
+
 # Aktuelle Test-APK: gemeinsame Sprachoberfläche (02.11.2026)
 
 `iris-unified-voice-ui-debug.apk` · 219,224,154 Bytes · ARM64 · minSdk 28 / targetSdk 36.

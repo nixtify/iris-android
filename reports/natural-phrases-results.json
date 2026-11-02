@@ -1,0 +1,15 @@
+{
+  "unitTests": {
+    "tests": 479,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "goldenCorpus": {
+    "de": 196,
+    "en": 192
+  },
+  "deviceTestsRun": false,
+  "apkBytes": 216582731,
+  "apkSha256": "a18ab342abb3f9ff83ae8cebc1b4cb92ddba05e80806401d4983243e13bde552"
+}

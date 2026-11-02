@@ -178,3 +178,23 @@ Wecker auf 9:45	ALARM_SET	-	-	-	09:45	-	-
 Spiele das nächste Lied	UNKNOWN	-	-	-	-	-	-
 Hallo	UNKNOWN	-	-	-	-	-	-
 Suche Wetter Köln	UNKNOWN	-	-	-	-	-	-
+
+# Natural clause order and explicit here/there references (2026-11-02)
+Ich bin gerade in Köln kannst du mir sagen wie das Wetter morgen hier wird	WEATHER	Köln	2026-11-03	DAY	-	-	-
+Ich bin gerade in Köln, kannst du mir sagen, wie das Wetter morgen hier wird?	WEATHER	Köln	2026-11-03	DAY	-	-	-
+In Köln bin ich gerade. Wie wird hier morgen das Wetter?	WEATHER	Köln	2026-11-03	DAY	-	-	-
+Kannst du mir sagen wie morgen in Köln das Wetter wird	WEATHER	Köln	2026-11-03	DAY	-	-	-
+In Köln wie wird das Wetter morgen	WEATHER	Köln	2026-11-03	DAY	-	-	-
+Wie wird es morgen in Köln mit dem Wetter	WEATHER	Köln	2026-11-03	DAY	-	-	-
+Kannst du für mich sagen wie das Wetter morgen in Köln wird	WEATHER	Köln	2026-11-03	DAY	-	-	-
+Ich bin in Frankfurt am Main wie wird das Wetter morgen hier	WEATHER	Frankfurt am Main	2026-11-03	DAY	-	-	-
+Ich bin gerade in Köln wie wird das Wetter morgen in Paris	WEATHER	Paris	2026-11-03	DAY	-	-	-
+Wie wird das Wetter morgen hier	WEATHER	-	2026-11-03	DAY	-	-	PLACE_UNCLEAR
+Wie wird das Wetter morgen dort	WEATHER	-	2026-11-03	DAY	-	-	PLACE_UNCLEAR
+Wie wird das Wetter morgen in Köln und in Paris	WEATHER	-	2026-11-03	DAY	-	-	PLACE_UNCLEAR
+Morgen um dreizehn Uhr hätte ich gerne einen Wecker	ALARM_SET	-	2026-11-03	DAY	13:00	-	-
+Auf halb sieben morgen einen Wecker stellen	ALARM_SET	-	2026-11-03	DAY	06:30	-	-
+Stell den Wecker auf 13 Uhr bitte für morgen	ALARM_SET	-	2026-11-03	DAY	13:00	-	-
+Wecker morgen um sieben oder siebzehn	ALARM_SET	-	2026-11-03	DAY	-	-	TIME
+Wecker morgen um 7:00 oder 17:00	ALARM_SET	-	2026-11-03	DAY	-	-	TIME
+Wecker um siebn	ALARM_SET	-	-	-	-	-	TIME

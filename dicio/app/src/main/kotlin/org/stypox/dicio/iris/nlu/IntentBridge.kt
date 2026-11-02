@@ -23,6 +23,7 @@ class IntentBridge(private val ctx: SkillContextInternal, private val skills: Sk
     suspend fun prepare(request: RoutedIntent): Outcome {
         val en = ctx.locale.language == "en"
         when (request.clarification) {
+            Clarification.PLACE_UNCLEAR -> return Outcome.Message(Situation.ASK_PLACE)
             Clarification.PLACE -> if (request.kind != IntentKind.WEATHER) return Outcome.Message(Situation.ASK_PLACE)
             Clarification.TIME -> return Outcome.Message(Situation.ASK_TIME)
             Clarification.INVALID_DATE -> return Outcome.Message(Situation.INVALID_DATE)

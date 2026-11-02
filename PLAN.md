@@ -125,3 +125,11 @@ Neue Werkzeuge als deterministische Befehle ergänzen: Satzmuster in `dicio/app/
 5. Persönlichkeiten enthalten nur Text und dürfen keine Fakten erfinden oder weglassen (Platzhalter-Regeln werden beim Import geprüft).
 6. Keine Zugangsdaten/Schlüssel committen. APKs gehören nicht ins Repo (> 100 MB), Prüfsumme in `artifacts/README.md`.
 7. Build-Anleitung und Fallstricke: `HANDOFF.md`. Nach jeder Änderung `./gradlew :app:testDebugUnitTest :app:assembleDebug`.
+
+## Natürliche Formulierungen / Fuzzy-Ausbau
+
+Nutzer-Nachtrag: Wörter/Satzteile frei umstellen und explizite Ortsbezüge erkennen („Ich bin gerade
+in Köln … Wetter morgen hier“). In der ersten Erweiterung stehen Satzteilgrenzen, Referenzauflösung
+im selben Satz und gezielte Rückfragen vor unscharfer Aktionsauswahl. Bekannte Zeitgrammatiken bleiben
+maßgeblich; widersprüchliche Uhrzeiten werden nicht geraten. Späterer Fuzzy-/Kontext-Ausbau und Grenzen
+in `docs/NLU_EVOLUTION.md`; neue Golden-Beispiele dokumentieren die tatsächlich unterstützten Varianten.

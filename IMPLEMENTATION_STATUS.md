@@ -1,3 +1,11 @@
+## Neueste Parser-Erweiterung: natürliche Satzteile (02.11.2026)
+
+**479 JVM-Tests / 0 Fehler**, APK-Build erfolgreich (1m56s); neue APK-Signatur/ZIP-Ausrichtung geprüft.
+DE196/EN192 Golden-Zeilen plus 9 Kompositionstests. Keine Gerätetests dieser Fassung.
+Explizite Ortsbezüge im selben Satz, variable Wetter-Satzreihenfolgen, Rückfragen bei widersprüchlichen
+Orten/Uhrzeiten implementiert. Allgemeiner Fuzzy-Matcher und mehrturniger Standortkontext noch offen.
+Aktuelle APK: `artifacts/README.md`; Details `reports/NATURAL_PHRASES_VERIFICATION.md`.
+
 ## Aktueller Stand: gemeinsame UI / Breezy / datierte Wecker (02.11.2026)
 
 Der folgende Altbestand beschreibt frühere Builds. Für `codex/unified-voice-ui` gilt:

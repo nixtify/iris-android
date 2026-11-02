@@ -86,3 +86,15 @@ Letzter geprüfter M1-Stand: **407 Unit-Tests / 0 Fehler**, APK-Build erfolgreic
 Aktuelle automatische Prüfung: **437 Tests / 0 Fehler**, APK-Build grün, AndroidTest-Kotlin kompiliert; Signatur und 16-KB-ZIP-Ausrichtung erfolgreich. Kein Gerät angeschlossen. APK-SHA-256 `45a76286eefbf999ec5dd4f8d2ac8b7371296cf563f8fbcfceff741ffead4ef2`.
 
 Bereitstellung: https://github.com/madebycli/Iris/pull/2. Release-Asset-Upload scheitert mit HTTP401 am uploads.github.com-Endpunkt; leere Draft-Release entfernt. APK lokal `/workspace/iris-unified-voice-ui-debug.apk`. Kein APK im Commit.
+
+## Natürliche Formulierungen / Ortsreferenzen
+
+Erweiterung auf `codex/unified-voice-ui`: `PlaceExtractor.resolve` liefert Ort plus explizite
+Rückfragepflicht. Satzteilgrenzen trennen Ortsname vom folgenden Fragesatz; expliziter Wetterort
+übersteuert „Ich bin in …“. `Clarification.PLACE_UNCLEAR` wird in IntentBridge **vor** dem
+Wetteradapter als Ortsrückfrage behandelt, damit ein Standardort keine unaufgelöste „hier“-Referenz
+verdeckt. Follow-up erhält Datum/Advice. Kein global gemerkter Aufenthaltsort.
+`TimeExtractor` fragt bei unterschiedlichen Zeitkandidaten/Alternativen zurück; Zahlwort-Tippfehler
+werden nicht fuzzy auf ausführbare Uhrzeiten abgebildet. Golden-Korpus DE196/EN192 plus
+`NluCompositionTest`; Prüfergebnisse in `reports/NATURAL_PHRASES_VERIFICATION.md`.
+Spätere Fuzzy-/Grammatik-/Kontextarbeit in `docs/NLU_EVOLUTION.md`.

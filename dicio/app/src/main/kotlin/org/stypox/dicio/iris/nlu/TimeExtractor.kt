@@ -2,9 +2,31 @@ package org.stypox.dicio.iris.nlu
 
 import java.time.LocalTime
 
-data class TimeExtraction(val time: LocalTime?, val rest: String, val invalid: Boolean = false)
+data class TimeExtraction(val time: LocalTime?, val rest: String, val invalid: Boolean = false, val ambiguous: Boolean = false)
 object TimeExtractor {
     fun extract(text: String): TimeExtraction {
+        val first = extractSingle(text)
+        if (first.time == null) return first
+        var rest = first.rest
+        var count = 0
+        while (true) {
+            val next = extractSingle(rest)
+            if (next.invalid) return TimeExtraction(null, text, invalid = true)
+            if (next.time == null) break
+            if (next.time != first.time || ++count >= 16) return TimeExtraction(null, text, ambiguous = true)
+            rest = next.rest
+        }
+        // Also inspect every bare "or seventeen" alternative, including after repeated equal times.
+        for (marker in Regex("(?U)\\b(?:oder|or)\\s+").findAll(first.rest)) {
+            val alternative = extractSingle("um " + first.rest.substring(marker.range.last + 1))
+            if (alternative.invalid) return TimeExtraction(null, text, invalid = true)
+            if (alternative.time != null && alternative.time != first.time)
+                return TimeExtraction(null, text, ambiguous = true)
+        }
+        return first
+    }
+
+    private fun extractSingle(text: String): TimeExtraction {
         fun result(match: MatchResult, hour: Int, minute: Int): TimeExtraction =
             if (hour in 0..23 && minute in 0..59) TimeExtraction(LocalTime.of(hour, minute), text.replaceRange(match.range, " "))
             else TimeExtraction(null, text, true)

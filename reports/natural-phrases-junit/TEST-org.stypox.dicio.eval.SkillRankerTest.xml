@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.stypox.dicio.eval.SkillRankerTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-11-02T15:01:45.130Z" hostname="50117f79157b" time="0.098">
+  <properties/>
+  <testcase name="all skills from a specificity level are evaluated even after a perfect score is found" classname="org.stypox.dicio.eval.SkillRankerTest" time="0.04"/>
+  <testcase name="evaluated, independent of the order they are passed to getRanker()" classname="org.stypox.dicio.eval.SkillRankerTest" time="0.005"/>
+  <testcase name="in a fixed specificity category, the best-score skill is chosen" classname="org.stypox.dicio.eval.SkillRankerTest" time="0.044"/>
+  <testcase name="higher specificity are not chosen" classname="org.stypox.dicio.eval.SkillRankerTest" time="0.002"/>
+  <testcase name="getBest should return null if there is no match even with the fallback" classname="org.stypox.dicio.eval.SkillRankerTest" time="0.001"/>
+  <testcase name="getFallbackSkill should return the fallback skill" classname="org.stypox.dicio.eval.SkillRankerTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

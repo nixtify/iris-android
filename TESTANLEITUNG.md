@@ -118,3 +118,21 @@ Modellinstallation. Hier nur zum Kompilieren vorgesehen; noch nicht ausgeführt.
 Die alten Dicio-Screenshot-Werkzeuge bleiben im Quellbaum, sind für die ersetzte Drawer/Home-Oberfläche
 mit `@Ignore` markiert. Ihre Bildaussagen sind kein Test der neuen Oberfläche; nicht als bestanden zählen.
 Statische APK-Prüfung: `tools/dev/verify-test-apk.sh <apk>` bei gesetztem `ANDROID_SDK_ROOT` (Build Tools 36).
+
+### Natürliche Satzreihenfolge (neue Parser-Erweiterung)
+
+Köln und Paris zuvor in Breezy speichern/aktualisieren, Iris-Weitergabe aktivieren. Auf Home per Text
+und anschließend per Mikrofon testen (gesprochene Erkennung am Live-Transkript kontrollieren):
+
+- „Ich bin gerade in Köln kannst du mir sagen wie das Wetter morgen hier wird“ → Köln / morgen.
+- „In Köln bin ich gerade. Wie wird hier morgen das Wetter?“ → ebenfalls Köln / morgen.
+- „Ich bin in Köln wie wird das Wetter morgen in Paris“ → ausdrücklich Paris / morgen.
+- „Wie wird das Wetter morgen hier?“ ohne Ort im selben Satz → Ortsrückfrage; „Köln“ antworten.
+  Ein früherer Satz mit Köln gilt noch nicht als gespeicherter Aufenthaltsort.
+- „Wetter morgen in Köln und in Paris“ → Ortsrückfrage, kein zufällig ausgewählter Standardort.
+- „Morgen um dreizehn Uhr hätte ich gerne einen Wecker“ → Datum morgen / 13:00, reale Freigaben nötig.
+- „Wecker morgen um sieben oder siebzehn“ → Rückfrage ohne neu angelegten Wecker; dann „siebzehn Uhr“.
+- „Wecker morgen um sieben oder sieben oder siebzehn“ → ebenfalls Rückfrage.
+
+Nicht als freies Sprachverständnis interpretieren: Fuzzy-Erkennung von Zahlwortfehlern, regionale
+Uhrzeiten und langfristiger Dialog-/Standortkontext sind noch nicht allgemein umgesetzt.

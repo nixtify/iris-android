@@ -177,3 +177,20 @@ Open the weather app	UNKNOWN	-	-	-	-	-	-
 Play the next song	UNKNOWN	-	-	-	-	-	-
 Hello	UNKNOWN	-	-	-	-	-	-
 Search weather London	UNKNOWN	-	-	-	-	-	-
+
+# Natural clause order and explicit here/there references (2026-11-02)
+I'm currently in Cologne can you tell me what the weather will be like here tomorrow	WEATHER	Cologne	2026-11-03	DAY	-	-	-
+I am in New York, could you tell me what the weather will be like here tomorrow?	WEATHER	New York	2026-11-03	DAY	-	-	-
+In London I am staying. What will the weather be like here tomorrow?	WEATHER	London	2026-11-03	DAY	-	-	-
+Can you tell me what tomorrow's weather in London will be like	WEATHER	London	2026-11-03	DAY	-	-	-
+In London what will the weather be like tomorrow	WEATHER	London	2026-11-03	DAY	-	-	-
+Can you tell me what the weather in London will be like tomorrow	WEATHER	London	2026-11-03	DAY	-	-	-
+Can you tell me for me what the weather in London will be like tomorrow	WEATHER	London	2026-11-03	DAY	-	-	-
+I'm currently in London what will the weather be like tomorrow in Paris	WEATHER	Paris	2026-11-03	DAY	-	-	-
+What will the weather be like here tomorrow	WEATHER	-	2026-11-03	DAY	-	-	PLACE_UNCLEAR
+What will the weather be like there tomorrow	WEATHER	-	2026-11-03	DAY	-	-	PLACE_UNCLEAR
+What will the weather be like tomorrow in London and in Paris	WEATHER	-	2026-11-03	DAY	-	-	PLACE_UNCLEAR
+Tomorrow at 1 pm I'd like an alarm	ALARM_SET	-	2026-11-03	DAY	13:00	-	-
+An alarm tomorrow at half past six please	ALARM_SET	-	2026-11-03	DAY	06:30	-	-
+Set an alarm tomorrow at seven or seventeen	ALARM_SET	-	2026-11-03	DAY	-	-	TIME
+An alarm tomorrow at 7:00 or 17:00	ALARM_SET	-	2026-11-03	DAY	-	-	TIME

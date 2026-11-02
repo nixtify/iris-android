@@ -16,4 +16,11 @@ Keine Geräteprüfung in dieser Umgebung (`adb devices` leer). M0-STT-Abnahme, A
 Breezy-Roundtrip, UI-Navigation und Leerlauf/Latenz auf Pixel weiterhin offen. Nicht M0–M7 als fertig melden.
 Hand-off: `HANDOFF.md`, `IMPLEMENTATION_STATUS.md`, `TESTANLEITUNG.md`; jüngste Aktualisierungen stehen oben.
 
-Aktuelle automatische Prüfung: **437 Tests / 0 Fehler**, APK-Build grün, AndroidTest-Kotlin kompiliert; Signatur und 16-KB-ZIP-Ausrichtung erfolgreich. Kein Gerät angeschlossen. APK-SHA-256 `45a76286eefbf999ec5dd4f8d2ac8b7371296cf563f8fbcfceff741ffead4ef2`.
+Aktuelle automatische Prüfung: **479 Tests / 0 Fehler**, APK-Build grün, Signatur und 16-KB-ZIP-Ausrichtung erfolgreich. Keine Gerätetests. APK `/workspace/iris-natural-phrases-debug.apk`, SHA-256 `a18ab342abb3f9ff83ae8cebc1b4cb92ddba05e80806401d4983243e13bde552`. Siehe reports/NATURAL_PHRASES_VERIFICATION.md.
+
+Nutzer-Nachtrag: natürliche Wortreihenfolge / später Fuzzy Matching. Beispiel „Ich bin gerade in Köln
+kannst du mir sagen wie das Wetter morgen hier wird“. Erweiterung in PlaceExtractor/IntentRouter:
+Satzteilgrenzen, inner-satzlicher Ortsbezug, expliziter Anfrageort vor Hintergrundort; unaufgelöste
+Referenzen/mehrere Orte fragen zurück statt Standardort zu verwenden. TimeExtractor erkennt verschiedene
+Uhrzeitalternativen als Rückfrage. Noch kein allgemeiner Fuzzy-Matcher oder mehrturniger Standort-Kontext.
+Ausbaurichtung und Grenzen: docs/NLU_EVOLUTION.md. Neue Prüfung: reports/NATURAL_PHRASES_VERIFICATION.md.

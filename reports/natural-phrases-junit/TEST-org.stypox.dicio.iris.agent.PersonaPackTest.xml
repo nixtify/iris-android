@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.stypox.dicio.iris.agent.PersonaPackTest" tests="12" skipped="0" failures="0" errors="0" timestamp="2026-11-02T15:01:45.271Z" hostname="50117f79157b" time="0.145">
+  <properties/>
+  <testcase name="valid pack renders real values into templates and blocks" classname="org.stypox.dicio.iris.agent.PersonaPackTest" time="0.059"/>
+  <testcase name="chat AI wrapping with fences and text is tolerated" classname="org.stypox.dicio.iris.agent.PersonaPackTest" time="0.003"/>
+  <testcase name="missing required slot values give no sentence, so Dicio's own text is spoken" classname="org.stypox.dicio.iris.agent.PersonaPackTest" time="0.002"/>
+  <testcase name="templates may not contain digits" classname="org.stypox.dicio.iris.agent.PersonaPackTest" time="0.002"/>
+  <testcase name="templates must keep the required values" classname="org.stypox.dicio.iris.agent.PersonaPackTest" time="0.002"/>
+  <testcase name="unknown slots, blocks and situations are rejected with a helpful message" classname="org.stypox.dicio.iris.agent.PersonaPackTest" time="0.013"/>
+  <testcase name="wrong format, broken json and oversize are rejected" classname="org.stypox.dicio.iris.agent.PersonaPackTest" time="0.003"/>
+  <testcase name="blocks cannot hide placeholders or digits" classname="org.stypox.dicio.iris.agent.PersonaPackTest" time="0.002"/>
+  <testcase name="round trip through json keeps the pack" classname="org.stypox.dicio.iris.agent.PersonaPackTest" time="0.004"/>
+  <testcase name="routing default packs validate in both languages and preserve forecast slots" classname="org.stypox.dicio.iris.agent.PersonaPackTest" time="0.038"/>
+  <testcase name="imported weather and dated alarms cannot omit real place period date or confirmation" classname="org.stypox.dicio.iris.agent.PersonaPackTest" time="0.003"/>
+  <testcase name="a custom imported forecast template must retain its period" classname="org.stypox.dicio.iris.agent.PersonaPackTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

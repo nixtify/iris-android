@@ -1,3 +1,8 @@
+Aktuelle Parser-Erweiterung: „Ich bin gerade in Köln … wie das Wetter morgen hier wird“ und
+weitere DE/EN-Satzreihenfolgen. Ortsbezug gilt innerhalb desselben Satzes; unbekanntes „hier“ und
+widersprüchliche Uhrzeiten führen zu Rückfragen. Fuzzy-Ausbaurichtung: [docs/NLU_EVOLUTION.md](docs/NLU_EVOLUTION.md).
+Prüfungen dieser Erweiterung: [reports/NATURAL_PHRASES_VERIFICATION.md](reports/NATURAL_PHRASES_VERIFICATION.md).
+
 ## Aktuelle Testfassung: gemeinsame Sprachoberfläche (02.11.2026)
 
 Branch `codex/unified-voice-ui`, aufbauend auf `codex/alexa2-m0-m1` / `claude/iris-llm-first`.
