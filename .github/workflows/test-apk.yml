@@ -36,6 +36,9 @@ jobs:
           set -o pipefail
           "$iris_sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;26.3.11579264" "cmake;3.22.1"
           printf 'sdk.dir=%s\n' "$ANDROID_HOME" > dicio/local.properties
+      - name: Build GPL music fingerprint core
+        shell: bash
+        run: tools/dev/build-music-fingerprint.sh
       - name: Run unit tests and assemble APK
         working-directory: dicio
         shell: bash

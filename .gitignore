@@ -8,3 +8,7 @@
 *.keystore
 *.apk
 *.aab
+
+# Iris: generated from tracked GPL music-fingerprint sources
+third_party/audile-songrecfp/target/
+dicio/app/src/main/jniLibs/arm64-v8a/libsongrecfp.so

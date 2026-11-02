@@ -58,6 +58,7 @@ class SkillHandler @Inject constructor(
         TranslationInfo,
         NotifyInfo,
         FlashlightInfo,
+        org.stypox.dicio.iris.music.MusicInfo, // Iris: optional on-demand online music recognition.
         org.stypox.dicio.iris.calendar.CalendarInfo, // Iris: confirmed calendar provider operations.
         org.stypox.dicio.iris.actions.DeviceInfo, // Iris: device facts without a system service.
     ).filter { it.id != "listening" } // Iris: wake-word/background listening is outside the foreground-only assistant.

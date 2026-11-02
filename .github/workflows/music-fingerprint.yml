@@ -1,0 +1,46 @@
+name: Verify GPL music fingerprint core
+on:
+  push:
+    branches: [codex/iris-shortcuts-music]
+    paths:
+      - third_party/audile-songrecfp/**
+      - tools/dev/build-music-fingerprint.sh
+      - .github/workflows/music-fingerprint.yml
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Install NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +o pipefail
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
+          set -o pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;26.3.11579264"
+      - name: Build and test
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! tools/dev/build-music-fingerprint.sh > native-music.log 2>&1; then
+            python3 - <<'PY'
+          from pathlib import Path
+          text=Path('native-music.log').read_text()[-12000:]
+          print('::error title=Fingerprint build failed::'+text.replace('%','%25').replace('\r','%0D').replace('\n','%0A'))
+          PY
+            exit 1
+          fi
+          cat native-music.log
+      - name: Keep core and report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: music-fingerprint-native
+          path: |
+            native-music.log
+            dicio/app/src/main/jniLibs/arm64-v8a/libsongrecfp.so
+          retention-days: 7

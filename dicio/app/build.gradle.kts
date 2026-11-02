@@ -232,3 +232,15 @@ fun gitBranch(): String {
 
 // Iris: embedded speech libraries; no language-model runtime in the active app.
 dependencies { implementation(project(":marmalade-stt")); implementation(project(":marmalade-tts")) }
+
+// Iris: never publish a music-capable APK missing its source-built native core.
+val verifyMusicFingerprintLibrary by tasks.registering {
+    doLast {
+        check(file("src/main/jniLibs/arm64-v8a/libsongrecfp.so").isFile) {
+            "Build the GPL fingerprint library first: tools/dev/build-music-fingerprint.sh"
+        }
+    }
+}
+tasks.matching { it.name == "mergeDebugNativeLibs" || it.name == "mergeReleaseNativeLibs" }.configureEach {
+    dependsOn(verifyMusicFingerprintLibrary)
+}

@@ -219,12 +219,15 @@ private fun VoiceChat(vm: IrisViewModel) {
     val log by vm.evaluator.state.collectAsStateWithLifecycle()
     val mic by vm.input.uiState.collectAsStateWithLifecycle()
     val speech by vm.speech.phase.collectAsStateWithLifecycle()
+    val music by org.stypox.dicio.iris.music.MusicRecognition.phase.collectAsStateWithLifecycle()
     val rows = log.interactions.flatMap { it.questionsAnswers }
     val scroll = rememberLazyListState()
     var text by rememberSaveable { mutableStateOf("") }
     var permissionMessage by remember { mutableStateOf("") }
     val denied = label("Mikrofonzugriff fehlt. Du kannst weiter tippen.", "Microphone access is missing. You can keep typing.")
-    val activeMic = mic == SttState.Listening || mic is SttState.Loading
+    val transcribing = mic == SttState.Listening || mic is SttState.Loading
+    val musicActive = music != org.stypox.dicio.iris.music.MusicPhase.IDLE
+    val activeMic = transcribing || musicActive
     val evaluating = log.pendingQuestion != null && !activeMic
     val microphone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) { permissionMessage = ""; vm.input.onClick(vm.evaluator::processInputEvent) } else permissionMessage = denied
@@ -259,10 +262,10 @@ private fun VoiceChat(vm: IrisViewModel) {
                     val spoken = row.answer.getSpeechOutput(vm.context)
                     if (spoken.isNotBlank()) ChatBubble("Iris", spoken, false)
                     val original = (row.answer as? SpokenOutput)?.original ?: row.answer
-                    if (original !is org.stypox.dicio.io.graphical.HeadlineSpeechSkillOutput) Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) { original.GraphicalOutput(vm.context) } }
+                    if (original is org.stypox.dicio.iris.music.MusicResultOutput || original !is org.stypox.dicio.io.graphical.HeadlineSpeechSkillOutput) Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) { original.GraphicalOutput(vm.context) } }
                 }
             }
-            log.pendingQuestion?.let { pending -> item { ChatBubble(if (activeMic) label("Du · live", "You · live") else label("Du", "You"), pending.userInput, true) } }
+            log.pendingQuestion?.let { pending -> item { ChatBubble(if (transcribing) label("Du · live", "You · live") else label("Du", "You"), pending.userInput, true) } }
         }
         if (permissionMessage.isNotBlank()) Text(permissionMessage, Modifier.padding(12.dp), color = MaterialTheme.colorScheme.error)
         Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -272,7 +275,8 @@ private fun VoiceChat(vm: IrisViewModel) {
         Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 FilledIconButton(onClick = {
-                    if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) { permissionMessage = ""; vm.input.onClick(vm.evaluator::processInputEvent) }
+                    if (musicActive) org.stypox.dicio.iris.music.MusicRecognition.cancel()
+                    else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) { permissionMessage = ""; vm.input.onClick(vm.evaluator::processInputEvent) }
                     else microphone.launch(Manifest.permission.RECORD_AUDIO)
                 }, modifier = Modifier.size(72.dp)) { Icon(if (activeMic) Icons.Default.Stop else Icons.Default.Mic, if (activeMic) label("Aufnahme beenden", "Stop recording") else label("Mikrofon starten", "Start microphone"), Modifier.size(32.dp)) }
                 if (speech != org.stypox.dicio.iris.speech.SpeechPhase.IDLE) TextButton(onClick = { vm.speech.stopSpeaking() }) { Text(label("Antwort stoppen", "Stop reply")) }
@@ -280,6 +284,9 @@ private fun VoiceChat(vm: IrisViewModel) {
             Text(when {
                 mic == SttState.Listening -> label("Hört zu · erneut tippen zum Beenden", "Listening · tap again to stop")
                 mic is SttState.Loading -> label("Spracherkennung wird vorbereitet", "Preparing speech recognition")
+                music == org.stypox.dicio.iris.music.MusicPhase.RECORDING -> label("Hört Musik · tippen zum Abbrechen", "Listening to music · tap to cancel")
+                music == org.stypox.dicio.iris.music.MusicPhase.FINGERPRINT -> label("Berechnet den Musik-Fingerabdruck", "Computing music fingerprint")
+                music == org.stypox.dicio.iris.music.MusicPhase.NETWORK -> label("Fragt Shazam", "Requesting Shazam")
                 evaluating -> label("Anfrage wird verarbeitet", "Processing request")
                 speech == org.stypox.dicio.iris.speech.SpeechPhase.SPEAKING -> label("Iris spricht", "Iris is speaking")
                 speech == org.stypox.dicio.iris.speech.SpeechPhase.PREPARING -> label("Sprachausgabe wird vorbereitet", "Preparing speech output")

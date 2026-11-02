@@ -1,4 +1,5 @@
 <resources>
     <string name="iris_calendar_read">Read calendar</string>
     <string name="iris_calendar_write">Save a confirmed calendar event</string>
+    <string name="iris_music_microphone">Microphone for music recognition</string>
 </resources>

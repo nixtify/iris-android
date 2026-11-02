@@ -1,3 +1,13 @@
+# Neuer Nachtrag: codex/iris-shortcuts-music
+
+Vom geprüften App-Commit 74cfd813 (627 Tests). Nutzer setzt Ausbau fort: mehr Paraphrasen/ASR-
+Fehlerregeln, eigene App-/Shortcut-Aktionen, Systemeinstellungen, Shazam-Erkennung und native
+Ergebniskarte mit Cover/Musikdienst-Links. Damit ist die vorherige Zurückstellung der Musikerkennung
+überholt. Vor nötiger Audile-Einbettung wurde bereits informiert; neuer Auftrag fordert Shazam.
+Weiterhin kein Laufzeit-LLM, keine Änderungen an AI Usage/Kiyori, keine vorgetäuschten Systemtoggles
+oder generellen Sprachverständniszusagen. Aktuelle APK627 wird gerade per GitHub gebaut; neue
+Änderungen separat auf diesem Branch prüfen. Alte Informationen unten sind bei Widerspruch überholt.
+
 # Aktueller Ausbau: codex/iris-dialogue-expansion (02.11.2026)
 
 Von codex/iris-essential-setup, nicht main. Neuer großer Plan: docs/roadmap/IRIS_EXPANSION.md;

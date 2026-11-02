@@ -10,6 +10,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.dicio.skill.skill.InteractionPlan
 import org.dicio.skill.skill.Permission
@@ -50,6 +52,7 @@ class SkillEvaluatorImpl(
     private var legacyQuestion: SkillOutput? = null
     private val intentBridge = org.stypox.dicio.iris.nlu.IntentBridge(skillContext, skillHandler, iris)
     private val scope = CoroutineScope(Dispatchers.Default)
+    private val inputMutex = Mutex() // Iris: prevent a late read-only result from stealing a newer turn.
 
     private val skillRanker: SkillRanker
         get() = skillHandler.skillRanker.value
@@ -69,9 +72,10 @@ class SkillEvaluatorImpl(
         // barge-in: as soon as the user speaks again, stop talking
         if (event is InputEvent.Final || event is InputEvent.Partial) {
             skillContext.speechOutputDevice.stopSpeaking()
+            org.stypox.dicio.iris.music.MusicRecognition.cancel()
         }
         scope.launch {
-            suspendProcessInputEvent(event)
+            inputMutex.withLock { suspendProcessInputEvent(event) }
         }
     }
 
@@ -241,6 +245,7 @@ class SkillEvaluatorImpl(
             skillContext.previousOutput =
                 _state.value.interactions.lastOrNull()?.questionsAnswers?.lastOrNull()?.answer
             skillContext.previousOutput = (skillContext.previousOutput as? org.stypox.dicio.iris.ui.SpokenOutput)?.original ?: skillContext.previousOutput
+            if (skillInfo.id == "music-recognition") withContext(Dispatchers.Main) { sttInputDevice.stopListening() }
             val output = chosenSkill.generateOutput(skillContext)
             // Iris: a cached-weather place question must retain its date/advice for the next answer.
             if (output is org.stypox.dicio.iris.weather.WeatherAnswer &&
