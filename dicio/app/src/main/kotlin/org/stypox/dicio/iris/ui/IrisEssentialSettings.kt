@@ -1,0 +1,57 @@
+package org.stypox.dicio.iris.ui
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.marmalade.stt.ui.screen.SettingsViewModel
+
+/** Only settings used by Iris; upstream standalone screens remain available in source. */
+@Composable
+fun IrisAppearanceSettings(vm: SettingsViewModel = hiltViewModel()) {
+    val appearance by vm.appearance.collectAsStateWithLifecycle()
+    appearance?.let { app.marmalade.stt.ui.screen.AppearanceSection(it, vm::setThemeMode, vm::setThemePreset) }
+}
+
+@Composable
+fun IrisRecognitionSettings(onModels: () -> Unit, vm: SettingsViewModel = hiltViewModel()) {
+    val prefs by vm.speech.collectAsStateWithLifecycle()
+    val failed by vm.saveFailed.collectAsStateWithLifecycle()
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(label("Spracherkennung", "Speech recognition"), style = MaterialTheme.typography.headlineSmall)
+        Text(label("Die Erkennung folgt der Iris-Sprache. Das Modell muss diese Sprache unterstützen.", "Recognition follows the Iris language. Choose a model supporting that language."))
+        OutlinedButton(onClick = onModels) { Text(label("Modelle auswählen und verwalten", "Choose and manage models")) }
+        prefs?.let { p -> app.marmalade.stt.ui.screen.EndOfSpeechSection(
+            assistantOnly = true, prefs = p, onKeyboardEndChange = vm::setKeyboardEnd,
+            onAppsEndChange = vm::setAppsEnd, onMinSilenceChange = vm::setMinSilenceSeconds,
+            onPatienceChange = vm::setPatience, onEndWordsChange = vm::setEndWords) }
+        if (failed) Text(label("Einstellung konnte nicht gespeichert werden.", "Could not save setting."), color = MaterialTheme.colorScheme.error)
+    }
+}
+
+@Composable
+fun IrisOutputSettings(onVoices: () -> Unit, onModels: () -> Unit, onPerformance: () -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(label("Stimme und Sprachausgabe", "Voice and speech output"), style = MaterialTheme.typography.headlineSmall)
+        Text(label("Iris verwendet die ausgewählte lokale Stimme. Eine Änderung der Android-Standardstimme ist nicht erforderlich.", "Iris uses the selected local voice. Changing Android's default voice is unnecessary."))
+        OutlinedButton(onClick = onVoices) { Text(label("Stimme auswählen und anhören", "Choose and preview voice")) }
+        OutlinedButton(onClick = onModels) { Text(label("TTS-Modelle und Aussprache", "TTS models and pronunciation")) }
+        OutlinedButton(onClick = onPerformance) { Text(label("Leistung und Laufzeit", "Performance and runtime")) }
+    }
+}
+
+@Composable
+fun IrisInfoSettings(onSttLicenses: () -> Unit, onTtsLicenses: () -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text("Iris", style = MaterialTheme.typography.headlineSmall)
+        Text(label("Lokaler Sprachassistent mit Dicio, Marmalade STT und Marmalade TTS. Kein Sprachmodell. Wetterdaten werden nur aus deiner Breezy-Verbindung gelesen.", "Local assistant using Dicio, Marmalade STT and Marmalade TTS. No language model. Weather comes only from your Breezy connection."))
+        Text("GPL-3.0 · https://github.com/madebycli/Iris")
+        OutlinedButton(onClick = onSttLicenses) { Text(label("Dicio / STT: Lizenzen", "Dicio / STT: licenses")) }
+        OutlinedButton(onClick = onTtsLicenses) { Text(label("TTS: Lizenzen", "TTS: licenses")) }
+    }
+}

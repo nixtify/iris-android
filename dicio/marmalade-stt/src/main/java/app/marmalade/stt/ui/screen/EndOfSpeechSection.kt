@@ -61,6 +61,7 @@ import kotlin.math.roundToInt
 
 @Composable
 fun EndOfSpeechSection(
+    assistantOnly: Boolean = false, // Iris has no keyboard surface.
     prefs: SpeechPrefs,
     onKeyboardEndChange: (EndOfDictation) -> Unit,
     onAppsEndChange: (EndOfDictation) -> Unit,
@@ -69,20 +70,20 @@ fun EndOfSpeechSection(
     onEndWordsChange: (String) -> Unit,
 ) {
     SectionHeader(stringResource(R.string.settings_end))
-    EndChoiceRow(
+    if (!assistantOnly) EndChoiceRow(
         label = stringResource(R.string.settings_end_keyboard),
         choices = SpeechPrefs.KEYBOARD_ENDS,
         selected = prefs.keyboardEnd,
         onSelect = onKeyboardEndChange,
     )
     EndChoiceRow(
-        label = stringResource(R.string.settings_end_apps),
+        label = if (assistantOnly) "Iris" else stringResource(R.string.settings_end_apps),
         choices = SpeechPrefs.APPS_ENDS,
         selected = prefs.endFor(ListenSurface.APPS),
         onSelect = onAppsEndChange,
     )
     // Until a choice is stored, short commands from other apps get Auto-stop (#120, SpeechPrefs.endFor).
-    if (!prefs.appsEndChosen) {
+    if (!assistantOnly && !prefs.appsEndChosen) {
         Text(
             text = stringResource(R.string.settings_end_apps_commands),
             style = MaterialTheme.typography.bodyMedium,
@@ -91,9 +92,9 @@ fun EndOfSpeechSection(
         )
     }
     PauseSlider(prefs.minSilenceSeconds, onMinSilenceChange)
-    if (prefs.usesSmartTurn) PatienceRow(prefs.patience, onPatienceChange)
-    if (prefs.usesEndWord) EndWordsField(prefs.endWords, onEndWordsChange)
-    Text(
+    if (if (assistantOnly) prefs.endFor(ListenSurface.APPS) == EndOfDictation.SMART_TURN else prefs.usesSmartTurn) PatienceRow(prefs.patience, onPatienceChange)
+    if (if (assistantOnly) prefs.endFor(ListenSurface.APPS) == EndOfDictation.END_WORD else prefs.usesEndWord) EndWordsField(prefs.endWords, onEndWordsChange)
+    if (!assistantOnly) Text(
         text = stringResource(R.string.settings_end_lock_hint),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,

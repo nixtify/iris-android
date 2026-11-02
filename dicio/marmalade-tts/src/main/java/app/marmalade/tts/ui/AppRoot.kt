@@ -319,7 +319,7 @@ data class ReaderRequest(val url: String, val sharedText: String) {
  */
 @Composable
 fun AppRoot(
-    viewModel: AppRootViewModel = viewModel(),
+    viewModel: AppRootViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
     readerRequest: ReaderRequest? = null,
     onReaderRequestConsumed: () -> Unit = {},
 ) {

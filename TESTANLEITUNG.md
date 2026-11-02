@@ -1,3 +1,24 @@
+## Neue Kurz-Einrichtung / Absturzregression
+
+1. APK aus dem neuesten GitHub-Testrelease installieren. Falls Android eine andere Signatur meldet:
+   vor einer Neuinstallation Daten/Modelle sichern; Deinstallation löscht die App-Daten.
+2. Einrichtung öffnen: Mikrofon erlauben, STT-Modell auswählen/herunterladen. „Weiter zur Stimme"
+   darf erst bei einem installierten aktiven Modell freigeschaltet sein. Keine Tastatur, kein
+   System-STT und kein Android-Standard-TTS einrichten müssen.
+3. TTS-Modell installieren, Stimme wählen/anhören, weiter zum Sprachtest. Prüfen: **kein Absturz beim
+   Wechsel STT → TTS**; maximal sieben Seiten mit stimmigem Gesamt-/Restzähler. Abbrechen, Zurück,
+   Rotation, Prozessneustart und verweigertes Mikrofon testen; vorhandene Modelle müssen erhalten bleiben.
+4. Im Home zuerst tippen, dann sprechen: „Wie viel Uhr ist es?“, „Stelle einen Wecker für morgen um
+   13 Uhr“, „Wie wird das Wetter morgen in Paris?“. Kein Regex-Absturz. Wetter braucht echte Breezy-
+   Daten; Weckerfreigaben erst bei Bedarf unter Wecker, Bestätigung nur nach System-Rückmeldung.
+5. Einstellungen: nur acht Iris-Bereiche plus Einrichtung/Testwerkzeuge. STT: Modelle/Aufnahmeende;
+   TTS: Stimme/Modelle/Laufzeit. Keine Tastatur-/Reader-/Systemdienst-Anweisungen im normalen Menü.
+   Sprache/Design an einer Stelle ändern; Mikrofon und Sprachausgabe danach erneut testen.
+
+Die neuen Android-Korpus-/TTS-Navigationstests sind vorbereitet und müssen auf einem Gerät mit
+`cd dicio && ./gradlew :app:connectedDebugAndroidTest` ausgeführt werden. Ohne angeschlossenes
+Gerät werden sie hier lediglich kompiliert. Host-ICU-Prüfung ist kein Pixel-Gerätetest.
+
 ## Aktuelle APK: gemeinsame Einrichtung und Sprachchat
 
 Die aktuelle APK ersetzt die alte Dicio-Startseite. Kein Gerät ist in der Build-Umgebung angeschlossen;

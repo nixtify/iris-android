@@ -82,6 +82,7 @@ fun NavGraphBuilder.irisTtsDestinations(
     navController: NavHostController,
     onSetupFinished: () -> Unit,
     onProgress: (Int, Int) -> Unit,
+    settingsContent: @Composable () -> Unit,
 ) {
             composable(Routes.Speak) {
                 SpeakScreen(onBack = { navController.popBackStack() },
@@ -115,12 +116,7 @@ fun NavGraphBuilder.irisTtsDestinations(
                 )
             }
             composable(Routes.Settings) {
-                SettingsScreen(onBack = { navController.popBackStack() },
-                    allowKeepalive = false,
-                    onNavigateToLicenses = { navController.navigate(Routes.Licenses) },
-                    onNavigateToPrivacy = { navController.navigate(Routes.Privacy) },
-                    onNavigateToAdvanced = { navController.navigate(Routes.AdvancedSettings) },
-                )
+                settingsContent()
             }
             composable(Routes.AdvancedSettings) {
                 AdvancedSettingsScreen(
@@ -207,7 +203,7 @@ fun NavGraphBuilder.irisTtsDestinations(
                 )
             }
             composable("tts/setup") {
-                OnboardingScreen(onComplete = onSetupFinished, onProgress = onProgress)
+                OnboardingScreen(assistantOnly = true, onClose = { navController.popBackStack() }, onComplete = onSetupFinished, onProgress = onProgress)
             }
 
 }

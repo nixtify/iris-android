@@ -367,3 +367,16 @@ private fun ortTuningLabel(tuning: OrtTuning): String {
     }.joinToString(stringResource(R.string.list_separator))
     return if (tuning == OrtTuning.DEFAULT) stringResource(R.string.settings_developer_ort_tuning_default, parts) else parts
 }
+
+/** Iris: retain runtime tuning and benchmarks separately from everyday settings. */
+@Composable
+fun IrisSttDeveloperSettings(onOpenBenchmark: () -> Unit, vm: SettingsViewModel = hiltViewModel()) {
+    val prefs by vm.speech.collectAsStateWithLifecycle()
+    val measuring by vm.measuring.collectAsStateWithLifecycle()
+    val message by vm.speedMessage.collectAsStateWithLifecycle()
+    message?.let { androidx.compose.material3.Text(it.resolve(), Modifier.padding(16.dp)) }
+    prefs?.let { p -> DeveloperSection(
+        prefs = p, onDeveloperEnginesChange = vm::setDeveloperEngines, onOrtTuningChange = vm::setOrtTuning,
+        speedSummary = phoneSpeedSummary(measuring, p.deviceSpeedFactor), measuring = measuring,
+        onRemeasureSpeed = vm::remeasureSpeed, onOpenBenchmark = onOpenBenchmark) }
+}

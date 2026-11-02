@@ -15,11 +15,11 @@ object DateExtractor {
         fun remove(regex: Regex, create: (MatchResult) -> DateSlot?) {
             regex.find(rest)?.let { match -> slot = create(match); invalid = invalid || slot == null; rest = rest.replaceRange(match.range, " ") }
         }
-        remove(Regex("(?U)\\b(?:in den nächsten|nächsten|nächste|in the next|over the next|next)\\s+(?:(\\d+)\\s+)?(?:stunden|hours)\\b")) { if (it.groupValues[1].isEmpty()) DateSlot(today, Period.NEXT_HOURS, 6)
+        remove(nluRegex("\\b(?:in den nächsten|nächsten|nächste|in the next|over the next|next)\\s+(?:(\\d+)\\s+)?(?:stunden|hours)\\b")) { if (it.groupValues[1].isEmpty()) DateSlot(today, Period.NEXT_HOURS, 6)
             else it.groupValues[1].toIntOrNull()?.takeIf { value -> value in 1..168 }?.let { hours -> DateSlot(today, Period.NEXT_HOURS, hours) } }
-        if (slot == null) remove(Regex("(?U)\\b(?:in)\\s+(\\d+)\\s+(?:tagen?|days?)\\b")) { it.groupValues[1].toLongOrNull()?.takeIf { value -> value in 0..36500 }?.let { days -> DateSlot(today.plusDays(days)) } }
-        if (slot == null) remove(Regex("(?U)\\b(?:nächste woche|next week)\\b")) { DateSlot(today.with(TemporalAdjusters.next(DayOfWeek.MONDAY)), Period.WEEK) }
-        if (slot == null) remove(Regex("(?U)\\b(?:übermorgen|day after tomorrow|tomorrow|morgen|today|heute|tonight|jetzt|now)\\b")) {
+        if (slot == null) remove(nluRegex("\\b(?:in)\\s+(\\d+)\\s+(?:tagen?|days?)\\b")) { it.groupValues[1].toLongOrNull()?.takeIf { value -> value in 0..36500 }?.let { days -> DateSlot(today.plusDays(days)) } }
+        if (slot == null) remove(nluRegex("\\b(?:nächste woche|next week)\\b")) { DateSlot(today.with(TemporalAdjusters.next(DayOfWeek.MONDAY)), Period.WEEK) }
+        if (slot == null) remove(nluRegex("\\b(?:übermorgen|day after tomorrow|tomorrow|morgen|today|heute|tonight|jetzt|now)\\b")) {
             when (it.value) {
                 "übermorgen", "day after tomorrow" -> DateSlot(today.plusDays(2))
                 "morgen", "tomorrow" -> DateSlot(today.plusDays(1))
@@ -28,15 +28,15 @@ object DateExtractor {
                 else -> DateSlot(today)
             }
         }
-        if (slot == null) remove(Regex("(?U)\\b(?:(?:am|on|next|nächsten) )?(" + days.keys.joinToString("|") + ")\\b")) {
+        if (slot == null) remove(nluRegex("\\b(?:(?:am|on|next|nächsten) )?(" + days.keys.joinToString("|") + ")\\b")) {
             val day = DayOfWeek.of(days.getValue(it.groupValues[1]))
             DateSlot(today.with(if (it.value.startsWith("next ") || it.value.startsWith("nächsten ")) TemporalAdjusters.next(day) else TemporalAdjusters.nextOrSame(day)))
         }
-        val part = Regex("(?U)\\b(?:this )?(?:früh|morgens|vormittag|vormittags|morning|nachmittag|nachmittags|afternoon|abend|abends|evening)\\b").find(rest)
+        val part = nluRegex("\\b(?:this )?(?:früh|morgens|vormittag|vormittags|morning|nachmittag|nachmittags|afternoon|abend|abends|evening)\\b").find(rest)
         if (part != null) {
             val period = when { part.value.contains("früh") || part.value.contains("morg") || part.value.contains("morning") || part.value.contains("vormittag") -> Period.MORNING; part.value.contains("nachm") || part.value.contains("afternoon") -> Period.AFTERNOON; else -> Period.EVENING }
             slot = (slot ?: DateSlot(today)).copy(period = period); rest = rest.replaceRange(part.range, " ")
         }
-        return DateExtraction(slot, rest.replace(Regex("(?U)\\s+"), " ").trim(), invalid)
+        return DateExtraction(slot, rest.replace(nluRegex("\\s+"), " ").trim(), invalid)
     }
 }

@@ -139,17 +139,42 @@ import app.marmalade.tts.ui.theme.riseIn
  * to true and the supplied [onComplete] callback navigates the host out
  * of the wizard.
  */
+val IrisTtsSetupSteps = listOf(OnboardingStep.EnginePick, OnboardingStep.Installing, OnboardingStep.ChooseVoice)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OnboardingScreen(
+    assistantOnly: Boolean = false,
+    onClose: (() -> Unit)? = null,
     onComplete: () -> Unit,
     onProgress: (Int, Int) -> Unit = { _, _ -> },
-    viewModel: OnboardingViewModel = viewModel(),
+    viewModel: OnboardingViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
 ) {
     val step by viewModel.step.collectAsStateWithLifecycle()
-    // Iris: toolbar/system Back follows the same original step transition as the inline Back button.
-    androidx.activity.compose.BackHandler(enabled = step != OnboardingStep.Welcome) { viewModel.back() }
-    LaunchedEffect(step) { onProgress(step.ordinal + 1, OnboardingStep.entries.size) }
+    // Iris: reuse model/download/voice pages without system roles or background exemptions.
+    val aliasCreated by viewModel.aliasCreated.collectAsStateWithLifecycle()
+    var finishing by remember { mutableStateOf(false) }
+    var saveError by remember { mutableStateOf(false) }
+    fun back() { if (assistantOnly && step == OnboardingStep.EnginePick) onClose?.invoke() else viewModel.back() }
+    androidx.activity.compose.BackHandler(enabled = step != OnboardingStep.Welcome) { back() }
+    LaunchedEffect(step, aliasCreated) {
+        if (assistantOnly && step == OnboardingStep.Welcome) viewModel.next()
+        else if (assistantOnly && step !in IrisTtsSetupSteps && aliasCreated && !finishing) {
+            finishing = true
+            try { if (viewModel.finishAssistant()) onComplete() else finishing = false }
+            catch (e: java.io.IOException) { saveError = true; finishing = false }
+        }
+        if (!assistantOnly) onProgress(step.ordinal + 1, OnboardingStep.entries.size)
+        else if (step in IrisTtsSetupSteps) onProgress(IrisTtsSetupSteps.indexOf(step) + 1, IrisTtsSetupSteps.size)
+    }
+    if (assistantOnly && step !in IrisTtsSetupSteps) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            if (saveError) androidx.compose.material3.TextButton(onClick = { viewModel.back(); saveError = false }) {
+                Text(if (LocalContext.current.resources.configuration.locales[0].language == "en") "Could not save. Back to voice selection" else "Speichern fehlgeschlagen. Zurück zur Stimme")
+            } else androidx.compose.material3.CircularProgressIndicator()
+        }
+        return
+    }
     val engines by viewModel.engines.collectAsStateWithLifecycle()
     val selected by viewModel.selectedEngineIds.collectAsStateWithLifecycle()
     val installStates by viewModel.installStates.collectAsStateWithLifecycle()
@@ -186,7 +211,7 @@ fun OnboardingScreen(
                         selectedIds = selected,
                         onToggle = viewModel::toggle,
                         onInstall = viewModel::installSelected,
-                        onBack = viewModel::back,
+                        onBack = ::back,
                         onSkip = {
                             // Installs nothing (the selection set pre-selects the
                             // recommended engines, so installSelected() here would
@@ -219,9 +244,9 @@ fun OnboardingScreen(
                         onPick = viewModel::pickVoice,
                         onTogglePreview = viewModel::togglePreview,
                         onStopPreview = viewModel::stopPreview,
-                        onUse = viewModel::useVoice,
+                        onUse = { viewModel.useVoice(assistantOnly) },
                         onFinish = { viewModel.skipVoiceStep() },
-                        onBack = viewModel::back,
+                        onBack = ::back,
                     )
                     OnboardingStep.BackgroundUnrestricted -> BackgroundUnrestrictedStep(
                         padding = padding,

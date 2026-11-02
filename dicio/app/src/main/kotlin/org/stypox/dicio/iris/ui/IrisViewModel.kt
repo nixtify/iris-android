@@ -22,6 +22,7 @@ class IrisViewModel @Inject constructor(
     val engines: SpeechEngineManager,
     val installer: ModelInstaller,
     val tts: SettingsRepository,
+    val sttSetup: app.marmalade.stt.data.OnboardingSettings,
 ) : ViewModel() {
     val ttsReady = tts.onboarded.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 }

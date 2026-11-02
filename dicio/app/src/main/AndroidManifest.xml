@@ -82,7 +82,9 @@
             android:theme="@style/SttPopupTheme"
             android:windowSoftInputMode="adjustResize">
         </activity>
-        <!-- Iris: Dicio's own RecognitionService removed; Marmalade STT's MarmaladeRecognitionService is the system recognizer -->
+        <!-- Iris: internal STT only; do not offer keyboard or external recognition-service roles. -->
+        <service android:name="app.marmalade.stt.ime.VoiceInputService" android:enabled="false" />
+        <service android:name="app.marmalade.stt.recognizer.MarmaladeRecognitionService" android:enabled="false" />
 
         <service
             android:name=".skills.notify.NotifyHandler"

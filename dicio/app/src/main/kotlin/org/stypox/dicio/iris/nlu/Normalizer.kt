@@ -18,10 +18,10 @@ object Normalizer {
         }
         put("ein", 1); put("eine", 1); put("einen", 1); put("einer", 1)
     }
-    private val numberPattern = Regex("(?U)(?<![\\p{L}\\d])(?:" + numbers.keys.sortedByDescending { it.length }.joinToString("|") { Regex.escape(it) } + ")(?![\\p{L}\\d])")
+    private val numberPattern = nluRegex("(?<![\\p{L}\\d])(?:" + numbers.keys.sortedByDescending { it.length }.joinToString("|") { Regex.escape(it) } + ")(?![\\p{L}\\d])")
     fun normalize(input: String): String {
         val text = UnicodeNormalizer.normalize(input.take(4000), UnicodeNormalizer.Form.NFC).lowercase(Locale.ROOT)
-            .replace('’', '\'').replace('-', ' ').replace(Regex("(?U)[^\\p{L}\\p{N}:' .]"), " ").replace(Regex("(?U)\\s+"), " ").trim()
-        return numberPattern.replace(text) { numbers.getValue(it.value).toString() }.replace(Regex("(?U)[.?!]+$"), "").trim()
+            .replace('’', '\'').replace('-', ' ').replace(nluRegex("[^\\p{L}\\p{N}:' .]"), " ").replace(nluRegex("\\s+"), " ").trim()
+        return numberPattern.replace(text) { numbers.getValue(it.value).toString() }.replace(nluRegex("[.?!]+$"), "").trim()
     }
 }

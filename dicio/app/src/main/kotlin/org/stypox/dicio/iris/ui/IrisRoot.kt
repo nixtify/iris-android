@@ -34,7 +34,6 @@ import app.marmalade.stt.ui.irisSttDestinations
 import app.marmalade.tts.ui.irisTtsDestinations
 import app.marmalade.stt.ui.Routes as SttRoutes
 import app.marmalade.tts.ui.Routes as TtsRoutes
-import app.marmalade.stt.ui.onboarding.OnboardingState
 import app.marmalade.stt.install.InstallState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -49,7 +48,7 @@ import org.stypox.dicio.util.getNonGrantedSecurePermissions
 @Composable
 internal fun label(de: String, en: String): String = if (LocalContext.current.resources.configuration.locales[0].language == "en") en else de
 
-private val SetupRoutes = listOf("setup", SttRoutes.Onboarding, "tts/setup", "alarms", "weather", "setup/review")
+private val SetupRoutes = listOf("setup", "iris/stt-setup", "tts/setup", "setup/review")
 
 /** One host graph, one bottom bar, original settings pages embedded as destinations. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -61,17 +60,17 @@ fun IrisRoot(iris: IrisAssistant, incoming: Intent?, onConsumed: () -> Unit, vm:
     var wizard by rememberSaveable { mutableStateOf(!iris.prefs.unifiedSetupDone) }
     val context = LocalContext.current
     val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-    val sttTotal = remember { OnboardingState.stepsFor(context.packageManager.hasSystemFeature("android.software.voice_recognizers")).size }
+    val sttTotal = 2
     var localStt by rememberSaveable { mutableIntStateOf(1) }
     var localTts by rememberSaveable { mutableIntStateOf(1) }
     var actualSttTotal by rememberSaveable { mutableIntStateOf(sttTotal) }
-    var actualTtsTotal by rememberSaveable { mutableIntStateOf(app.marmalade.tts.ui.onboarding.OnboardingStep.entries.size) }
+    var actualTtsTotal by rememberSaveable { mutableIntStateOf(app.marmalade.tts.ui.onboarding.IrisTtsSetupSteps.size) }
     val progress = SetupProgress(actualSttTotal, actualTtsTotal)
     val stage = SetupRoutes.indexOf(route).coerceAtLeast(0)
     val setupVisible = wizard && route in SetupRoutes
     val page = progress.position(stage, if (stage == 1) localStt else if (stage == 2) localTts else 1)
     val rootPage = route == "home" || route == "settings"
-    val sharedToolbar = rootPage || setupVisible || route in listOf("assistant", "skills", "alarms", "weather", "setup/review", "setup", SttRoutes.Onboarding, "tts/setup")
+    val sharedToolbar = rootPage || setupVisible || route in listOf("assistant", "skills", "alarms", "weather", "setup/review", "setup", "iris/stt-setup", "tts/setup", "iris/stt-settings", "iris/tts-settings", "about", "test-tools", SttRoutes.Settings, TtsRoutes.Settings)
     fun gotoStage(index: Int) { iris.prefs.setupStage = index; nav.navigate(SetupRoutes[index]) { launchSingleTop = true } }
     fun openRoot(destination: String) {
         wizard = false
@@ -86,8 +85,13 @@ fun IrisRoot(iris: IrisAssistant, incoming: Intent?, onConsumed: () -> Unit, vm:
         val reader = app.marmalade.tts.ui.ReaderRequest.of(
             intent.getStringExtra(app.marmalade.tts.MainActivity.EXTRA_READER_URL),
             intent.getStringExtra(app.marmalade.tts.MainActivity.EXTRA_READER_SHARED_TEXT))
-        val requested = intent.getStringExtra("iris.route")
-        val allowed = app.marmalade.stt.ui.IrisSttPages + app.marmalade.tts.ui.IrisTtsPages + listOf("home", "settings", "setup", "weather", "alarms")
+        val requested = when (val incomingRoute = intent.getStringExtra("iris.route")) {
+            SttRoutes.Onboarding -> "iris/stt-setup"
+            SttRoutes.Settings -> "iris/stt-settings"
+            TtsRoutes.Settings -> "iris/tts-settings"
+            else -> incomingRoute
+        }
+        val allowed = app.marmalade.stt.ui.IrisSttPages + app.marmalade.tts.ui.IrisTtsPages + listOf("home", "settings", "setup", "weather", "alarms", "iris/stt-setup", "iris/stt-settings", "iris/tts-settings")
         val ringingId = intent.getIntExtra("iris.alarm.id", -1)
         if (org.stypox.dicio.iris.alarm.DatedAlarms.fired(context, ringingId)) nav.navigate("alarm/ringing/$ringingId") { launchSingleTop = true }
         else if (reader != null) nav.navigate(TtsRoutes.reader(reader.url, reader.sharedText))
@@ -105,9 +109,13 @@ fun IrisRoot(iris: IrisAssistant, incoming: Intent?, onConsumed: () -> Unit, vm:
                     "skills" -> label("Fähigkeiten", "Capabilities")
                     "alarms" -> label("Wecker", "Alarms")
                     "weather" -> label("Wetterverbindung", "Weather connection")
-                    SttRoutes.Onboarding -> label("Spracherkennung einrichten", "Set up speech recognition")
+                    "iris/stt-setup" -> label("Spracherkennung einrichten", "Set up speech recognition")
                     "tts/setup" -> label("Stimme einrichten", "Set up a voice")
-                    else -> label("Assistent", "Assistant")
+                    "iris/stt-settings" -> label("Spracherkennung", "Speech recognition")
+                    "iris/tts-settings" -> label("Stimme und Sprachausgabe", "Voice and speech output")
+                    "about" -> label("Über Iris", "About Iris")
+                    "test-tools" -> label("Testwerkzeuge", "Test tools")
+                    else -> label("Sprache und Design", "Language and appearance")
                 }) }, navigationIcon = { if (!rootPage && nav.previousBackStackEntry != null) IconButton(onClick = { backDispatcher?.onBackPressed() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, label("Zurück", "Back")) } })
                 if (setupVisible) {
                     LinearProgressIndicator(progress = { page.toFloat() / progress.total }, modifier = Modifier.fillMaxWidth())
@@ -129,15 +137,27 @@ fun IrisRoot(iris: IrisAssistant, incoming: Intent?, onConsumed: () -> Unit, vm:
             }
             composable("home") { VoiceChat(vm) }
             composable("settings") {
-                val count = app.marmalade.stt.ui.IrisSttPages.size + app.marmalade.tts.ui.IrisTtsPages.size + 6
-                SettingsMenu(count, onOpen = { nav.navigate(it) }, onSetup = { wizard = true; if (iris.prefs.unifiedSetupDone) iris.prefs.setupStage = 0; nav.navigate("setup") { launchSingleTop = true } })
+                SettingsMenu( onOpen = { nav.navigate(it) }, onSetup = { wizard = true; if (iris.prefs.unifiedSetupDone) iris.prefs.setupStage = 0; nav.navigate("setup") { launchSingleTop = true } })
             }
-            composable("assistant") { org.stypox.dicio.settings.MainSettingsScreen(navigateToSkillSettings = { nav.navigate("skills") }, viewModel = hiltViewModel(), embedded = true) }
+            composable("assistant") { org.stypox.dicio.settings.MainSettingsScreen(navigateToSkillSettings = { nav.navigate("skills") }, viewModel = hiltViewModel(), embedded = true, appearanceContent = { IrisAppearanceSettings() }) }
+            composable("iris/stt-setup") { IrisSttSetup(vm,
+                onFinished = { if (wizard) gotoStage(2) else nav.popBackStack() },
+                onProgress = { index, total -> localStt = index; actualSttTotal = total },
+                onOpenLicense = { nav.navigate(SttRoutes.licenseText(it)) }) }
+            composable("iris/stt-settings") { IrisRecognitionSettings(onModels = { nav.navigate(SttRoutes.Engines) }) }
+            composable("iris/tts-settings") { IrisOutputSettings(
+                onVoices = { nav.navigate(TtsRoutes.Voices) }, onModels = { nav.navigate(TtsRoutes.Engines) },
+                onPerformance = { nav.navigate(TtsRoutes.AdvancedSettings) }) }
+            composable("about") { IrisInfoSettings(onSttLicenses = { nav.navigate(SttRoutes.Licenses) }, onTtsLicenses = { nav.navigate(TtsRoutes.Licenses) }) }
+            composable("test-tools") { Column(Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                app.marmalade.stt.ui.screen.IrisSttDeveloperSettings(onOpenBenchmark = { nav.navigate(SttRoutes.Benchmark) })
+                TextButton(onClick = { nav.navigate(TtsRoutes.Benchmark) }) { Text(label("TTS-Benchmark", "TTS benchmark")) }
+            } }
             composable("skills") { org.stypox.dicio.settings.SkillSettingsScreen(viewModel = hiltViewModel()) }
             composable("personality") { IrisPersonalityScreen(iris, { nav.popBackStack() }, {}, showSpeechLinks = false) }
             composable("setup") { SetupWelcome(resumable = iris.prefs.setupStage > 0, onContinue = { wizard = true; gotoStage(iris.prefs.setupStage.coerceAtLeast(1)) }, onTextOnly = { openRoot("home") }) }
-            composable("alarms") { AlarmSettings(onNext = if (wizard) ({ gotoStage(4) }) else null) }
-            composable("weather") { WeatherSettings(onNext = if (wizard) ({ gotoStage(5) }) else null) }
+            composable("alarms") { AlarmSettings() }
+            composable("weather") { WeatherSettings() }
             composable("setup/review") {
                 val active by vm.engines.activeEngine.collectAsStateWithLifecycle()
                 val modelState by remember(active.id) { vm.installer.state(active.id) }.collectAsStateWithLifecycle()
@@ -156,8 +176,11 @@ fun IrisRoot(iris: IrisAssistant, incoming: Intent?, onConsumed: () -> Unit, vm:
                     item { Text(label("Berechtigungen für Wecker und Wetter sind optional. Fehlende Freigaben oder Daten werden bei der jeweiligen Frage gemeldet.", "Alarm and weather permissions are optional. Missing permissions or data are reported when needed.")) }
                 }
             }
-            irisSttDestinations(nav, onSetupFinished = { if (wizard) gotoStage(2) else nav.popBackStack() }, onProgress = { index, total -> localStt = index; actualSttTotal = total })
-            irisTtsDestinations(nav, onSetupFinished = { if (wizard) gotoStage(3) else nav.popBackStack() }, onProgress = { index, total -> localTts = index; actualTtsTotal = total })
+            irisSttDestinations(nav, onOpenSetup = { nav.navigate("iris/stt-setup") { launchSingleTop = true } },
+                settingsContent = { IrisRecognitionSettings(onModels = { nav.navigate(SttRoutes.Engines) }) })
+            irisTtsDestinations(nav, onSetupFinished = { if (wizard) gotoStage(3) else nav.popBackStack() }, onProgress = { index, total -> localTts = index; actualTtsTotal = total },
+                settingsContent = { IrisOutputSettings(onVoices = { nav.navigate(TtsRoutes.Voices) },
+                    onModels = { nav.navigate(TtsRoutes.Engines) }, onPerformance = { nav.navigate(TtsRoutes.AdvancedSettings) }) })
         }
     }
 }
@@ -166,32 +189,27 @@ fun IrisRoot(iris: IrisAssistant, incoming: Intent?, onConsumed: () -> Unit, vm:
 private fun SetupWelcome(resumable: Boolean, onContinue: () -> Unit, onTextOnly: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(label("Deine Stimme. Deine Daten.", "Your voice. Your data."), style = MaterialTheme.typography.headlineMedium)
-        Text(label("Ein Ablauf: Mikrofon und Sprachmodell für STT, Stimme für TTS, optionale Weckerfreigaben, Breezy-Weather-Verbindung und ein Testsatz. Kein LLM und kein dauerhaft lauschender Dienst.", "One flow: microphone and STT model, TTS voice, optional alarm permissions, Breezy Weather connection and a speech test. No LLM or always-listening service."))
+        Text(label("Ein Ablauf: Mikrofon und Sprachmodell für STT, Stimme für TTS und ein Testsatz. Wecker und Wetter kannst du später nach Bedarf freigeben. Kein LLM und kein dauerhaft lauschender Dienst.", "One flow: microphone and STT model, TTS voice and a speech test. Set up alarms and weather later when needed. No LLM or always-listening service."))
         Button(onClick = onContinue, modifier = Modifier.fillMaxWidth()) { Text(if (resumable) label("Einrichtung fortsetzen", "Continue setup") else label("Einrichten", "Set up")) }
         TextButton(onClick = onTextOnly) { Text(label("Zunächst mit Text testen", "Try text first")) }
     }
 }
 
 @Composable
-private fun SettingsMenu(pageCount: Int, onOpen: (String) -> Unit, onSetup: () -> Unit) {
+private fun SettingsMenu(onOpen: (String) -> Unit, onSetup: () -> Unit) {
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { Text(label("8 Bereiche · $pageCount Seiten und Unterseiten", "8 sections · $pageCount pages and subpages"), style = MaterialTheme.typography.labelLarge) }
+        item { Text(label("8 Bereiche · Iris-Einstellungen", "8 sections · Iris settings"), style = MaterialTheme.typography.labelLarge) }
         val groups = listOf(
-            Triple("assistant", "Sprache und Assistent", "Language and assistant"),
-            Triple(SttRoutes.Settings, "Spracherkennung", "Speech recognition"),
-            Triple(TtsRoutes.Settings, "Stimme und Sprachausgabe", "Voice and speech output"),
+            Triple("assistant", "Sprache und Design", "Language and appearance"),
+            Triple("iris/stt-settings", "Spracherkennung", "Speech recognition"),
+            Triple("iris/tts-settings", "Stimme und Sprachausgabe", "Voice and speech output"),
             Triple("skills", "Fähigkeiten und Berechtigungen", "Capabilities and permissions"),
             Triple("personality", "Persönlichkeit", "Personality"),
-            Triple("alarms", "Wecker", "Alarms"), Triple("weather", "Wetter über Breezy Weather", "Weather via Breezy Weather"))
+            Triple("alarms", "Wecker", "Alarms"), Triple("weather", "Wetter über Breezy Weather", "Weather via Breezy Weather"),
+            Triple("about", "Über Iris und Lizenzen", "About Iris and licenses"))
         itemsIndexed(groups) { _, (route, de, en) -> OutlinedCard(onClick = { onOpen(route) }, modifier = Modifier.fillMaxWidth()) { Text(label(de, en), Modifier.padding(18.dp)) } }
-        item { OutlinedCard(onClick = onSetup, modifier = Modifier.fillMaxWidth()) { Text(label("Einrichtung erneut öffnen", "Reopen setup"), Modifier.padding(18.dp)) } }
-        item { Text(label("Weitere Originalseiten bleiben eingebettet:", "Original pages remain embedded:"), style = MaterialTheme.typography.titleSmall) }
-        val extras = listOf(
-            Triple(SttRoutes.Engines,"STT · Modelle","STT · Models"), Triple(SttRoutes.Dictate,"Diktat","Dictation"),
-            Triple(TtsRoutes.Engines,"TTS · Modelle","TTS · Models"), Triple(TtsRoutes.Voices,"Stimmen","Voices"),
-            Triple(TtsRoutes.Aliases,"Stimmprofile","Voice profiles"), Triple(TtsRoutes.Effects,"Effekte","Effects"),
-            Triple(TtsRoutes.Speak,"Text vorlesen","Read text aloud"), Triple(SttRoutes.About,"Über / Datenschutz / Lizenzen","About / Privacy / Licenses"))
-        itemsIndexed(extras) { _, (route,de,en) -> TextButton(onClick = { onOpen(route) }) { Text(label(de,en)) } }
+        item { TextButton(onClick = onSetup) { Text(label("Einrichtung erneut öffnen", "Reopen setup")) } }
+        if (org.stypox.dicio.BuildConfig.DEBUG) item { TextButton(onClick = { onOpen("test-tools") }) { Text(label("Testwerkzeuge", "Test tools")) } }
     }
 }
 

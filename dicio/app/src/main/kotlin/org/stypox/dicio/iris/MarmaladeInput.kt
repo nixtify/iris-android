@@ -31,7 +31,7 @@ class MarmaladeInput @Inject constructor(
     private fun sttReady() = installer.state(engines.activeEngine.value.id).value == InstallState.Installed
 
     private fun openSttSetup() {
-        context.startActivity(Intent(context, org.stypox.dicio.MainActivity::class.java).putExtra("iris.route", "stt/onboarding").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        context.startActivity(Intent(context, org.stypox.dicio.MainActivity::class.java).putExtra("iris.route", "iris/stt-setup").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     override fun tryLoad(thenStartListeningEventListener: ((InputEvent) -> Unit)?): Boolean {

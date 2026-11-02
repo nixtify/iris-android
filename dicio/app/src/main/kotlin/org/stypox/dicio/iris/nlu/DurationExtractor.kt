@@ -3,7 +3,7 @@ package org.stypox.dicio.iris.nlu
 import java.time.Duration
 
 object DurationExtractor {
-    private val pattern = Regex("(?U)\\b(\\d{1,4})\\s*(stunden?|hours?|minuten?|minutes?|sekunden?|seconds?)\\b")
+    private val pattern = nluRegex("\\b(\\d{1,4})\\s*(stunden?|hours?|minuten?|minutes?|sekunden?|seconds?)\\b")
     fun extract(text: String): Duration? {
         val matches = pattern.findAll(text).toList()
         if (matches.isEmpty()) return null

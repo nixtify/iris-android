@@ -63,8 +63,8 @@ import androidx.navigation.NavGraphBuilder
 val IrisSttPages: List<String> = listOf(Routes.Dictate,Routes.Engines,Routes.Settings,Routes.Onboarding,Routes.CleanupDictionary,Routes.CleanupSnippets,Routes.Benchmark,Routes.About,Routes.Licenses,Routes.Privacy,Routes.LicenseText)
 fun NavGraphBuilder.irisSttDestinations(
     navController: NavHostController,
-    onSetupFinished: () -> Unit,
-    onProgress: (Int, Int) -> Unit,
+    onOpenSetup: () -> Unit,
+    settingsContent: @Composable () -> Unit,
 ) {
             composable(Routes.Dictate) {
                 DictateScreen(onBack = { navController.popBackStack() },onOpenEngines = { navController.navigate(Routes.Engines) { launchSingleTop = true } })
@@ -73,23 +73,11 @@ fun NavGraphBuilder.irisSttDestinations(
                 EnginesScreen(onBack = { navController.popBackStack() },onOpenLicense = { key -> navController.navigate(Routes.licenseText(key)) })
             }
             composable(Routes.Settings) {
-                SettingsScreen(onBack = { navController.popBackStack() },
-                    onNavigateToAbout = { navController.navigate(Routes.About) },
-                    onNavigateToDictionary = { navController.navigate(Routes.CleanupDictionary) },
-                    onNavigateToSnippets = { navController.navigate(Routes.CleanupSnippets) },
-                    // Single top: a double tap would stack two guides (#74 review).
-                    onOpenSetup = { navController.navigate(Routes.Onboarding) { launchSingleTop = true } },
-                    onOpenBenchmark = { navController.navigate(Routes.Benchmark) },
-                )
+                settingsContent()
             }
             composable(Routes.Onboarding) {
-                // Something below it (Settings) → a close button; first launch → none.
-                val canClose = navController.previousBackStackEntry != null
-                OnboardingScreen(
-                    onFinished = { onSetupFinished() },
-                    embedded = true, onProgress = onProgress,
-                    onClose = if (canClose) ({ navController.popBackStack() }) else null,
-                )
+                // Iris: old links enter the short assistant setup, never keyboard/system-role setup.
+                LaunchedEffect(Unit) { navController.popBackStack(); onOpenSetup() }
             }
             composable(Routes.CleanupDictionary) {
                 DictionaryScreen(onBack = { navController.popBackStack() })

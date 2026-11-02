@@ -6,14 +6,14 @@ data class PlaceExtraction(val place: String?, val needsClarification: Boolean =
 
 /** Extract a place slot from clauses, not the entire tail after the first preposition. */
 object PlaceExtractor {
-    private val introduced = Regex("(?U)\\b(?:in|für|fuer|for)\\s+")
-    private val bare = Regex("(?U)^(?:wetter|weather)\\s+")
-    private val reference = Regex("(?U)\\b(?:hier|dort|da|here|there)\\b")
-    private val clauseBoundary = Regex("(?U)\\b(?:kannst du|könntest du|können sie|can you|could you|would you|" +
+    private val introduced = nluRegex("\\b(?:in|für|fuer|for)\\s+")
+    private val bare = nluRegex("^(?:wetter|weather)\\s+")
+    private val reference = nluRegex("\\b(?:hier|dort|da|here|there)\\b")
+    private val clauseBoundary = nluRegex("\\b(?:kannst du|könntest du|können sie|can you|could you|would you|" +
         "wie|was|what|how|das wetter|the weather|wetter|weather|wird|werden|ist|is|will|regnet|regnen|rain|raining|" +
         "bin ich|ich bin|i am|i'm|bitte|please|und|and|aber|but|mit dem|with the|" +
         "sag|sagen|erzähl|tell|danke|thanks|here|there|hier|dort)\\b")
-    private val currentLocation = Regex("(?U)(?:\\bich bin(?: gerade| jetzt| aktuell| zurzeit| momentan)?|" +
+    private val currentLocation = nluRegex("(?:\\bich bin(?: gerade| jetzt| aktuell| zurzeit| momentan)?|" +
         "\\bich befinde mich(?: gerade| jetzt| aktuell)?|\\bi(?: am|'m)(?: currently| now| staying)?)\\s*$")
     private val notPlaces = setOf("in", "für", "fuer", "for", "mich", "dich", "uns", "mir", "me", "us", "you", "hier", "dort", "here", "there")
     private val lowerWords = setOf("am", "an", "der", "de", "upon", "im", "in", "la", "le", "of")
@@ -22,7 +22,7 @@ object PlaceExtractor {
     fun extract(withoutDateAndTime: String): String? = resolve(withoutDateAndTime).place
 
     fun resolve(withoutDateAndTime: String): PlaceExtraction {
-        val t = withoutDateAndTime.replace(Regex("(?U)\\s+"), " ").trim()
+        val t = withoutDateAndTime.replace(nluRegex("\\s+"), " ").trim()
         val named = mutableListOf<String>()
         val contextual = mutableListOf<String>()
         var invalid = false
@@ -55,12 +55,12 @@ object PlaceExtractor {
     private fun city(tail: String): String? {
         val end = clauseBoundary.find(tail)?.range?.first ?: tail.length
         val city = tail.substring(0, end).trim(' ', '.', '?', '!')
-            .replace(Regex("(?U)\\s+(?:um|at|on|am)$"), "").trim()
+            .replace(nluRegex("\\s+(?:um|at|on|am)$"), "").trim()
         if (city.isEmpty() || city.length > 100 || city.any { it.isDigit() }) return null
         val words = city.split(' ')
         if (words.size > 8 || words.first() in notPlaces || city == "da" ||
-            Regex("(?U)\\b(?:heute|morgen|today|tomorrow|hours|stunden|es|the|like)\\b").containsMatchIn(city) ||
-            Regex("(?U)\\b(?:oder|or)\\s+\\p{L}").containsMatchIn(city)) return null
+            nluRegex("\\b(?:heute|morgen|today|tomorrow|hours|stunden|es|the|like)\\b").containsMatchIn(city) ||
+            nluRegex("\\b(?:oder|or)\\s+\\p{L}").containsMatchIn(city)) return null
         return words.mapIndexed { i, word -> if (i > 0 && word in lowerWords) word else word.replaceFirstChar { it.titlecase(Locale.ROOT) } }.joinToString(" ")
     }
 }

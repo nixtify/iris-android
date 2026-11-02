@@ -646,7 +646,7 @@ class OnboardingViewModel @Inject constructor(
      * gets the (skippable) battery ask, because long reads with the screen
      * off are what it protects. The notification ask follows it, as before.
      */
-    fun useVoice() {
+    fun useVoice(forAssistant: Boolean = false) {
         val voice = selectedVoice.value ?: return
         if (savingVoice) return
         savingVoice = true
@@ -670,6 +670,8 @@ class OnboardingViewModel @Inject constructor(
                     ),
                 )
                 settings.setPrimaryAliasId(aliasId)
+                // Iris uses the selected voice directly through its internal TTS binding.
+                if (forAssistant) settings.setDefaultVoiceId(voice.id)
                 _step.value = OnboardingStep.BackgroundUnrestricted
             } finally {
                 savingVoice = false
@@ -733,6 +735,16 @@ class OnboardingViewModel @Inject constructor(
      * @return true if onboarded was flipped, false if blocked by the
      *   "must create at least one alias" gate.
      */
+    /** Iris: persist before the host removes this navigation entry and cancels its scope. */
+    suspend fun finishAssistant(): Boolean {
+        if (!aliasCreated.value) return false
+        if (settings.primaryAliasId.first() == null) {
+            aliasDao.getAll().first().firstOrNull()?.let { settings.setPrimaryAliasId(it.id) }
+        }
+        settings.setOnboarded(true)
+        return true
+    }
+
     fun finish(): Boolean {
         if (!aliasCreated.value) return false
         viewModelScope.launch {

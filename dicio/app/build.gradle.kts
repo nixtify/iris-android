@@ -80,6 +80,8 @@ android {
         }
     }
 
+    sourceSets.getByName("androidTest").assets.srcDir("src/test/resources") // Iris: replay golden corpus on Android ICU.
+
     buildFeatures {
         viewBinding = true
         buildConfig = true
@@ -89,6 +91,7 @@ android {
 
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
+    systemProperty("iris.regex.report", layout.buildDirectory.file("reports/android-regex/compatibility.json").get().asFile.absolutePath)
 }
 
 protobuf {

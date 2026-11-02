@@ -74,6 +74,7 @@ fun MainSettingsScreen(
     viewModel: MainSettingsViewModel,
     modifier: Modifier = Modifier,
     embedded: Boolean = false,
+    appearanceContent: @Composable () -> Unit = {}, // Iris: one shared appearance store.
 ) {
     val settings by viewModel.settingsState.collectAsState()
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
@@ -110,6 +111,7 @@ fun MainSettingsScreen(
                 viewModel::setLanguage,
             )
         }
+        if (embedded) item { appearanceContent() }
         if (!embedded) {
         item {
             themeSetting().Render(
@@ -129,7 +131,7 @@ fun MainSettingsScreen(
             }
         }
         }
-        item {
+        if (!embedded) item {
             SettingsItem(
                 title = stringResource(R.string.pref_skills_title),
                 icon = Icons.Default.Extension,

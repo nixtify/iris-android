@@ -1,3 +1,21 @@
+# Aktuell: Iris-Kurzeinrichtung und Android-Absturzregression
+
+Aktiver Branch `codex/iris-essential-setup`, nicht main. Bericht:
+[ESSENTIAL_SETUP_VERIFICATION.md](reports/ESSENTIAL_SETUP_VERIFICATION.md).
+
+- **531 JVM-Tests, 0 Fehler/übersprungen**. AndroidTest-Kotlin kompiliert; kein Gerät angeschlossen.
+- Host-ICU76 prüft 38 reale NLU-Muster + fünf Unicode-Fälle und die negative Kontrolle.
+- STT→TTS-ViewModel-Erzeugung auf Hilt korrigiert; Java-only Regex-Flag durch Android-kompatible
+  Unicode-Grenzen ersetzt. Das behebt die beiden Ursachen im eingesandten Log; Pixel-Nachtest offen.
+- Maximal sieben Setup-Seiten; nur Mikrofon/Modell/Download/Stimme/Sprachtest. Keine Systemrollen,
+  Tastatur oder Akku-Ausnahmen; Wecker/Breezy bei Bedarf.
+- Acht relevante Settings-Bereiche plus Debug-Testwerkzeuge. Originalquellen/Lizenzen unverändert
+  erhalten; IME/externer STT-Dienst/Keepalive deaktiviert, interne TTS-Bindung erhalten.
+- GitHub-APK-Gesamtbuild/Download für diesen Stand folgt über den Veröffentlichungsworkflow.
+
+Der folgende Stand dokumentiert den Vorgänger; der frühere erfolgreiche JVM-Lauf deckte den
+nun gemeldeten Android-ICU-Absturz nicht ab. Alle weiterhin offenen Geräte-/Funktionsgrenzen bleiben.
+
 # Tatsächlicher Stand (02.11.2026)
 
 Aktiver Branch `codex/unified-voice-ui`, ursprünglich von `claude/iris-llm-first`; kein Merge nach main.

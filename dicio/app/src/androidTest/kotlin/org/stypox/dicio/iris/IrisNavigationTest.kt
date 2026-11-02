@@ -20,7 +20,7 @@ class IrisNavigationTest {
     @get:Rule val hiltRule = HiltAndroidRule(this)
     @Before fun inject() { hiltRule.inject() }
     @Test
-    fun originalSpeechSettingsReturnToTheSharedMenu() {
+    fun essentialSpeechSettingsReturnToTheSharedMenu() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val device = UiDevice.getInstance(instrumentation)
@@ -35,15 +35,28 @@ class IrisNavigationTest {
         assertTrue("Shared menu", device.wait(Until.hasObject(menu), 5_000))
         for (title in listOf("Spracherkennung|Speech recognition", "Stimme und Sprachausgabe|Voice and speech output")) {
             device.findObject(By.text(java.util.regex.Pattern.compile(title))).click()
-            val back = By.desc("Zurück / Back")
-            assertTrue("Embedded original settings has host back navigation", device.wait(Until.hasObject(back), 5_000))
+            val back = By.desc(java.util.regex.Pattern.compile("Zurück|Back"))
+            assertTrue("Iris settings has host back navigation", device.wait(Until.hasObject(back), 5_000))
             assertEquals(context.packageName, device.currentPackageName)
+            assertFalse("No system-engine setup", device.hasObject(By.text(java.util.regex.Pattern.compile(".*[Ss]ystem.*[Ee]ngine.*"))))
             device.findObject(back).click()
             assertTrue("Returns to shared menu", device.wait(Until.hasObject(menu), 5_000))
         }
         device.pressBack()
         assertTrue("Settings Back returns to Home", device.wait(Until.hasObject(By.text(java.util.regex.Pattern.compile("Womit kann ich helfen\\?|How can I help\\?"))), 5_000))
     }
+    @Test
+    fun ttsSetupOpensInjectedViewModelWithoutSystemRolePrompts() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val device = UiDevice.getInstance(instrumentation)
+        context.startActivity(requireNotNull(context.packageManager.getLaunchIntentForPackage(context.packageName))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK).putExtra("iris.route", "tts/setup"))
+        val title = context.getString(app.marmalade.tts.R.string.onboarding_engines_title)
+        assertTrue("TTS model picker replaces system-role setup", device.wait(Until.hasObject(By.text(title)), 15_000))
+        assertEquals(context.packageName, device.currentPackageName)
+    }
+
     @Test
     fun anExampleFillsTheDraftWithoutExecutingATimer() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()

@@ -18,7 +18,7 @@ object IntentRouter {
         return when (previous.clarification) {
             Clarification.PLACE, Clarification.PLACE_UNCLEAR -> PlaceExtractor.extract("wetter in $t")?.let { previous.copy(place = it, clarification = null) }
             Clarification.TIME, Clarification.INVALID_TIME -> {
-                val time = TimeExtractor.extract(if (t.matches(Regex("\\d{1,2}"))) "um $t" else t)
+                val time = TimeExtractor.extract(if (t.matches(nluRegex("\\d{1,2}"))) "um $t" else t)
                 if (time.time != null && !time.invalid && !time.ambiguous) previous.copy(time = time.time, clarification = null) else null
             }
             Clarification.DURATION -> DurationExtractor.extract(t)?.let { previous.copy(duration = it, clarification = null) }
@@ -29,11 +29,11 @@ object IntentRouter {
     fun route(input: String, language: String, today: LocalDate = LocalDate.now()): RoutedIntent? {
         if (language !in setOf("de", "en")) return null
         val t = Normalizer.normalize(input)
-        if (Regex("(?U)^(?:öffne|starte|open|launch|suche|search)\\b").containsMatchIn(t)) return null
+        if (nluRegex("^(?:öffne|starte|open|launch|suche|search)\\b").containsMatchIn(t)) return null
         val date = DateExtractor.extract(t, today)
         val time = TimeExtractor.extract(date.rest)
         val duration = DurationExtractor.extract(date.rest)
-        fun has(pattern: String) = Regex(pattern).containsMatchIn(t)
+        fun has(pattern: String) = nluRegex(pattern).containsMatchIn(t)
         if (has("\\b(wetter|weather|regnet|regnen|rain|raining|schirm|umbrella|jacke|jacket)\\b")) {
             val location = PlaceExtractor.resolve(time.rest)
             val place = location.place

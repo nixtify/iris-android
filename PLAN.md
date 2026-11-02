@@ -1,3 +1,15 @@
+## Aktueller Nutzer-Nachtrag: Iris-Einrichtung (02.11.2026)
+
+Der Nutzer möchte ausschließlich für Iris relevante Einstellungen und eine kurze Einrichtung.
+Das ersetzt ältere Vorgaben zur Anzeige sämtlicher Marmalade-Seiten: Quellen, Lizenzen und
+Testwerkzeuge bleiben erhalten, Tastatur und externer STT-Dienst sind im Iris-Manifest deaktiviert.
+Die normale Oberfläche zeigt weder Reader/Diktat noch Systemrollen-/Akku-Ausnahme-Dialoge.
+Einrichtung: Start → Mikrofon → originales STT-Modellmanagement → TTS-Modellwahl → Download →
+Stimme → Sprachtest (maximal sieben Seiten mit Gesamt-/Restzähler). Wecker/Breezy bei Bedarf.
+Einstellungen: Sprache/Design, STT-Modelle/Aufnahmeende, TTS-Stimme/Modelle/Laufzeit, Skills/Rechte,
+Persönlichkeit, Wecker, Breezy, Über/Lizenzen. Testwerkzeuge separat in Debug; keine leeren AI-Menüs.
+Originalmodell-Downloads und Stimmenvorschau werden wiederverwendet. Keine Google-Dienste nötig.
+
 # Iris: verbindlicher Entwicklungsplan (02.11.2026)
 
 Ziel: eine integrierte, datenschutzfreundliche Android-Test-App für Pixel 9 / GrapheneOS:

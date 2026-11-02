@@ -97,6 +97,7 @@ import app.marmalade.ui.theme.MarmaladeMotion
  */
 @Composable
 fun EnginesScreen(
+    embedded: Boolean = false, // Iris: share the setup toolbar.
     onBack: (() -> Unit)? = null, // Iris: host navigation; standalone defaults unchanged.
     onOpenLicense: (licenseKey: String) -> Unit,
     viewModel: EnginesViewModel = hiltViewModel(),
@@ -155,7 +156,7 @@ fun EnginesScreen(
         // Nested-Scaffold inset handoff — see DetailTopBar.
         contentWindowInsets = WindowInsets(0),
         topBar = {
-            CenterAlignedTopAppBar(
+            if (!embedded) CenterAlignedTopAppBar(
                 navigationIcon = { app.marmalade.stt.ui.IrisBackButton(onBack) },
                 title = { TopBarTitle(stringResource(R.string.engines_title)) },
                 windowInsets = WindowInsets(0),

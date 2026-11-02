@@ -1,16 +1,30 @@
 # Übergabe (02.11.2026)
 
-Aktiv: `codex/unified-voice-ui`, ursprünglich `claude/iris-llm-first`, nicht main. Lies zuerst
+Aktiv: `codex/iris-essential-setup`, ursprünglich `claude/iris-llm-first`, nicht main. Lies zuerst
 `.ai/CONTEXT.md`, `PLAN.md`, `docs/ALEXA2_PLAN.md`; aktuellen Prüfbericht und `IMPLEMENTATION_STATUS.md` beachten.
 Kein LLM; Wetter nur aus Breezy/Gadgetbridge. Quellen, Testwerkzeuge und Lizenzen erhalten.
+
+## Einrichtung/Absturzkorrektur
+
+- `iris/ui/IrisSttSetup.kt`: nur Mikrofon + originales Modellmanagement; Weiter erst bei tatsächlich
+  installiertem aktivem Modell; keine Tastatur-/System-STT-Rollen.
+- `IrisEssentialSettings.kt`: Iris-spezifische Auswahl vorhandener Einstellungsbausteine. Gemeinsames
+  Design bleibt im STT-Appearance-Store; Dicio-Sprache und Skills bleiben Backend-Einstellungen.
+- `tts/ui/onboarding/OnboardingScreen`: Hilt-ViewModel aus NavBackStackEntry; `assistantOnly` zeigt
+  ausschließlich EnginePick/Installing/ChooseVoice. Stimme/defaultVoiceId und Abschluss vor Verlassen
+  speichern; keine Batterie-/Benachrichtigungs-/Standardengine-Abfragen.
+- `iris/nlu/NluRegex.kt`: Android ICU unterstützt Java-Flag `(?U)` nicht. Explizite Unicode-Grenzen
+  statt JVM-Flag, begrenzter Cache. Golden-Tests exportieren echte Muster; `tools/dev/check-android-regex.py`
+  prüft sie mit nativem Host-ICU (kein Gerätetest). Android-Korpus-/Navigationsregression ergänzt.
+- Kundendatei nur diagnostisch gelesen, nicht eingecheckt. Bereinigte Stackursachen im neuen Bericht.
 
 ## Aktuelle Code-Einstiege
 
 - `MainActivity`: einziges sichtbares Hauptfenster/Marmalade-Theme. STT-/TTS-/Iris-Settings-Activities
-  sind Kompatibilitätsweiterleitungen; Original-IME/Sprachsheet/Reader-Einstiege bleiben.
+  sind Kompatibilitätsweiterleitungen; IME und externer STT-Dienst sind im App-Manifest deaktiviert; interne TTS-Bindung bleibt.
 - `iris/ui/IrisRoot.kt`: gemeinsamer NavHost, Home/Settings, echte Aufnahme-/TTS-Zustände, Beispiele
   als Entwürfe, Einrichtung mit Wiederaufnahme der gespeicherten Phase. `SetupProgress` zählt die
-  tatsächlichen 6/7 STT- und 7 TTS-Schritte plus vier gemeinsame Seiten (17/18).
+  zwei Iris-STT- und drei TTS-Schritte plus Start/Sprachtest (7).
 - Je `marmalade-{stt,tts}/…/ui/IrisDestinations.kt`: Originalseiten im gemeinsamen Graph, Routen
   `stt/…`, `tts/…`. Top-Level-Originalseiten haben nun Zurück. STT-/TTS-Schritte nutzen ihre ursprüngliche
   Back-Logik auch über den gemeinsamen Toolbar-/System-Back.

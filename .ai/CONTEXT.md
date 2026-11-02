@@ -1,3 +1,14 @@
+# Aktueller Auftrag: Kurz-Einrichtung und Absturzkorrektur
+
+Aktiv `codex/iris-essential-setup` (von `codex/apk-release-workflow`, nicht main).
+Neueste Nutzerpräferenz: nur Iris-relevante Settings; Mikrofon/Modell/Stimme, keine Tastatur- oder
+System-STT/TTS-Einrichtung. Früherer Erhalt sämtlicher sichtbarer Originalseiten ist überholt,
+Quellen/Lizenzen/Testwerkzeuge bleiben. Aktuelle Code-Einstiege in HANDOFF.md, Prüfstatus im neuen
+Bericht `reports/ESSENTIAL_SETUP_VERIFICATION.md` und IMPLEMENTATION_STATUS.md.
+531 JVM-Tests grün, AndroidTest-Kotlin kompiliert, Host-ICU76:38 Muster/5 Matchfälle grün.
+Hilt-VM + Android-ICU-Absturz aus Kundenlog korrigiert; Pixel-Nachtest offen, keine Gerätetests.
+Kein LLM; Breezy-only unverändert.
+
 # Iris-Projektkontext (02.11.2026)
 
 Aktiv für Veröffentlichung: `codex/apk-release-workflow`, App-Code unverändert gegenüber
