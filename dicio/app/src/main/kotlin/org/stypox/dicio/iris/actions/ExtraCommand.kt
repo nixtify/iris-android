@@ -12,8 +12,12 @@ object ExtraCommandParser {
         val media = mapOf("pause" to "pause", "pausiere" to "pause", "musik pausieren" to "pause", "pausiere die musik" to "pause", "pause music" to "pause", "stop music" to "pause",
             "weiter" to "play", "musik fortsetzen" to "play", "resume music" to "play", "continue music" to "play",
             "nächstes lied" to "next", "nächster titel" to "next", "spiele das nächste lied" to "next", "skip" to "next", "next song" to "next", "play the next song" to "next",
-            "voriges lied" to "previous", "vorheriges lied" to "previous", "previous song" to "previous", "what is playing" to "query", "welches lied läuft" to "query", "was läuft gerade" to "query")
+            "voriges lied" to "previous", "vorheriges lied" to "previous", "previous song" to "previous", "spiel weiter" to "play", "spiele weiter" to "play", "mach die musik aus" to "pause", "halte die musik an" to "pause", "stoppe die wiedergabe" to "pause", "setze die wiedergabe fort" to "play", "resume playback" to "play", "stop playback" to "pause", "what is playing" to "query", "welches lied läuft" to "query", "was läuft gerade" to "query")
         media[t]?.let { return ExtraCommand(ExtraKind.MEDIA,it) }
+        val query=org.stypox.dicio.iris.nlu.nluRegex("^(?:wie heißt|wie heisst|welches|welcher|welchen|was|what|which|who)\\b").containsMatchIn(t)
+        val track=org.stypox.dicio.iris.nlu.nluRegex("\\b(?:lied|song|titel|track|musik|music)\\b").containsMatchIn(t)
+        val playback=org.stypox.dicio.iris.nlu.nluRegex("\\b(?:aktuell|aktuelle|aktuellen|gerade|läuft|laufende|laufenden|spielt|gespielt|höre|playing|currently|listening)\\b").containsMatchIn(t)
+        if(query && track && playback)return ExtraCommand(ExtraKind.MEDIA,"query")
         Regex("^(?:(?:spiele?|play) )?(?:(?:das|den|die|the) )?(nächste[rns]?|vorherige[rns]?|vorige[rns]?|next|previous|last) (?:lied|titel|song|track)$").matchEntire(t)?.let { m ->
             val next=m.groupValues[1].startsWith("nächste") || m.groupValues[1]=="next"
             return ExtraCommand(ExtraKind.MEDIA,if(next)"next" else "previous")

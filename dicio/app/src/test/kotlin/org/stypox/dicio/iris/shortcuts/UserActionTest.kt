@@ -9,6 +9,7 @@ class UserActionTest : StringSpec({
     "exact and polite custom phrases work without inventing a new action" {
         UserActionMatcher.match("Ich möchte meine Mangas weiterlesen",listOf(action))!!.action shouldBe action
         UserActionMatcher.match("Führe Aktion Manga weiterlesen aus",listOf(action))!!.approximate shouldBe false
+        UserActionMatcher.match("Führe die Aktion Manga weiterlesen aus",listOf(action))!!.approximate shouldBe false
     }
     "a minor phrase typo is marked approximate and tied actions are rejected" {
         UserActionMatcher.match("Manga weiterlseen",listOf(action))!!.approximate shouldBe true

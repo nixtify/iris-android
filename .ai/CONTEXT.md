@@ -1,8 +1,8 @@
 # Aktuell: Sprachvarianten, Musik und eigene Aktionen (02.11.2026)
 
 Branch `codex/iris-shortcuts-music`, von `codex/iris-dialogue-expansion`; main unverändert.
-**659 JVM-Tests, 0 Fehler/übersprungen**, AndroidTest-Kotlin kompiliert (2m17s). Host-ICU76 prüft
-65 tatsächliche Muster/5 Unicode-Fälle einschließlich negativer Kontrolle. Keine Pixel-Gerätetests.
+**678 JVM-Tests, 0 Fehler/übersprungen**, AndroidTest-Kotlin kompiliert (2m13s). Host-ICU76 prüft
+78 tatsächliche Muster/5 Unicode-Fälle einschließlich negativer Kontrolle. Keine Pixel-Gerätetests.
 GPL-Fingerprint: separater GitHub-Lauf41546800365 erfolgreich, 1 deterministischer Rust-Hosttest
 und ARM64/API28-Kompilierung. Neuer APK-Gesamtbuild/Signatur/Veröffentlichung noch ausstehend.
 

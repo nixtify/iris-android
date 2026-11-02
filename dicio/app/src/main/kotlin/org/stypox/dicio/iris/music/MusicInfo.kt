@@ -1,5 +1,7 @@
 package org.stypox.dicio.iris.music
 
+import org.stypox.dicio.iris.nlu.nluRegex as musicRegex
+
 import android.Manifest
 import android.content.Context
 import androidx.compose.material.icons.Icons
@@ -29,7 +31,16 @@ object MusicInfo : SkillInfo("music-recognition") {
 object MusicCommands {
     fun matches(text: String,language: String): Boolean {
         if(language !in setOf("de","en"))return false
-        return DialogReply.normalize(text) in setOf("erkenne musik","erkenne das lied","erkenne den song","welches lied ist das","was ist das für ein lied","was ist das für ein song","shazam","starte musikerkennung","identify music","identify this song","what song is this","recognize this song","recognise this song")
+        val t=DialogReply.normalize(text)
+        if (t.length>300) return false
+        if (t in setOf("erkenne musik","erkenne das lied","erkenne den song","welches lied ist das","was ist das für ein lied","was ist das für ein song","shazam","starte musikerkennung","identify music","identify this song","what song is this","recognize this song","recognise this song")) return true
+        if (musicRegex("^(?:starte|start|benutze|use) shazam$").matches(t)) return true
+        val subject=musicRegex("\\b(?:lied|song|musik|stück|stueck|track|music|tune)\\b").containsMatchIn(t)
+        if (!subject) return false
+        if (musicRegex("\\b(?:aktuell|aktuelle|aktuellen|gerade|currently|playing)\\b").containsMatchIn(t)) return false
+        return musicRegex("^(?:erkenne|erkenn|identifiziere|recognize|recognise|identify|find out|finde heraus|rausfinden|herausfinden)\\b").containsMatchIn(t) ||
+            musicRegex("^(?:wie heißt|wie heisst|was ist|welches lied|welcher song|what song|what is|what s)\\b").containsMatchIn(t) &&
+            musicRegex("\\b(?:das|dieses|dieser|hier|this|that)\\b").containsMatchIn(t)
     }
 }
 class MusicSkill : Skill<Boolean>(MusicInfo,Specificity.HIGH) {

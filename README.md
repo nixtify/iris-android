@@ -34,7 +34,7 @@ DE-/EN-Regeln und Dicio-Skills verarbeitet; Persönlichkeiten sind importierbare
 - Frühe Antworten warten auf TTS-Bereitschaft; Aufnahme-/Ausgabe-Stopp und Verlassen verwerfen
   veraltete Antworten/Callbacks. Keine automatische Wakeword-/Keepalive-Dauerfunktion.
 
-**659 Unit-Tests grün**, AndroidTest-Kotlin kompiliert. Host-ICU prüft 65 reale Muster und fünf Unicode-Fälle.
+**678 Unit-Tests grün**, AndroidTest-Kotlin kompiliert. Host-ICU prüft 78 reale Muster und fünf Unicode-Fälle.
 GPL-Rust-Fingerprintkern für ARM64 gebaut und 1 Hosttest bestanden; neuer Gesamt-APK-Build ausstehend.
 **Keine Gerätetests dieser Fassung**, keine gemessene Pixel-Latenz oder Akku-/RAM-Werte.
 Aktuelle APK und Prüfsumme: [artifacts/README.md](artifacts/README.md).

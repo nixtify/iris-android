@@ -6,7 +6,7 @@ import org.stypox.dicio.iris.nlu.*
 import org.stypox.dicio.iris.actions.*
 
 class LanguageEnvelopeTest : StringSpec({
-    listOf("Kannst du mir bitte sagen, Wetter morgen in Köln?","Ich möchte gerne Wetter morgen in Köln.","Hallo Iris, könntest du mir bitte Wetter morgen in Köln sagen?").take(2).forEach { s ->
+    listOf("Kannst du mir bitte sagen, Wetter morgen in Köln?","Ich möchte gerne Wetter morgen in Köln.","Hallo Iris, könntest du mir bitte Wetter morgen in Köln sagen?").forEach { s ->
         "polite German weather frame $s" { IntentRouter.route(CommandParaphrases.prepare(s),"de")!!.place shouldBe "Köln" }
     }
     mapOf("Kannst du mir bitte Spotify öffnen?" to "öffne Spotify","Could you please open Spotify?" to "open Spotify","Hallo Iris, bitte suche nach Rust." to "suche nach Rust").forEach { (a,b) ->
