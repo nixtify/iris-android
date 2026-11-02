@@ -1,10 +1,13 @@
-## Neuer Ausbau im Entwicklungsbranch
+## Neuer Ausbau
 
-[Großer Ausbauplan](docs/roadmap/IRIS_EXPANSION.md) · [Cheat Sheet mit tatsächlichem Status](docs/CAPABILITIES.md).
-Dialogkorrekturen für Y-A/Yeah, Kontaktwahl mit Folgefragen, sprechbare Einheiten, Rechner/Suchanbieter,
-Medien/Akku, Kalender mit Bestätigung und Google-Clock-Übergabe. Aktuelle Prüfung unter
-[IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md). Der bisherige Download unten ist noch der Vorgänger,
-bis der neue GitHub-Build veröffentlicht und geprüft ist. Musikerkennung bleibt ausdrücklich nur geplant.
+[Großer Plan](docs/roadmap/IRIS_EXPANSION.md) · [Befehle mit tatsächlichem Status](docs/CAPABILITIES.md).
+DE/EN-Sprachhülle/Tippfehler, kontextgebundene Y-A/Yeah/Kontaktwahl, Rechner/Suchanbieter, Medien/Akku,
+Kalender mit Bestätigung, Google Clock; jetzt eigene App-/Web-/Shortcut-Sprachaktionen und Android-
+Panels. Optionale Shazam-kompatible Musikerkennung im Chat mit Cover/Suchlinks, kein Activity-Wechsel
+zur Erkennungs-App. Nur Fingerprint/Metadaten nach Zustimmung, kein Roh-Audio-Upload. Vertrag:
+[Musikerkennung](docs/MUSIC_RECOGNITION.md). Kein allgemeines Verstehen beliebiger Sätze versprechen.
+
+Der unten stehende Download627 ist bereits veröffentlicht/geprüft; neuer Gesamt-APK-Build folgt.
 
 # Iris – Sprachassistent für Android
 
@@ -12,16 +15,16 @@ Eine integrierte Android-Test-App aus **Dicio**, **Marmalade STT** und **Marmala
 für Pixel 9 / GrapheneOS ohne verpflichtende Google-Dienste. **Kein LLM:** Sprache wird über
 DE-/EN-Regeln und Dicio-Skills verarbeitet; Persönlichkeiten sind importierbare Antwortvorlagen.
 
-[**Test-APK über GitHub herunterladen**](https://github.com/madebycli/Iris/releases/download/iris-test-2-a6a6a866/iris-test-arm64.apk) · [Release](https://github.com/madebycli/Iris/releases/tag/iris-test-2-a6a6a866)
+[**Test-APK über GitHub herunterladen**](https://github.com/madebycli/Iris/releases/download/iris-test-3-74cfd813/iris-test-arm64.apk) · [Release](https://github.com/madebycli/Iris/releases/tag/iris-test-3-74cfd813)
 
 ## Aktuelle Testfassung (02.11.2026)
 
 - Ein Marmalade-Hauptfenster mit Sprachchat, Verlauf, Live-Transkript, Texteingabe und Mikrofon.
-- Acht Iris-Einstellungsbereiche: Sprache/Design, STT, TTS, Skills/Rechte, Persönlichkeit, Wecker,
-  Breezy und Über/Lizenzen. Modell-/Stimmenverwaltung wiederverwendet; Debug-Testwerkzeuge separat.
+- Neun Iris-Einstellungsbereiche: Sprache/Design, STT, TTS, Skills/Rechte, Persönlichkeit, Wecker,
+  Breezy, eigene Aktionen und Über/Lizenzen. Modell-/Stimmenverwaltung wiederverwendet; Debug-Testwerkzeuge separat.
 - Kurze, fortsetzbare Einrichtung mit maximal sieben Seiten und Gesamt-/Restzähler: Mikrofon,
   STT-Modell, TTS-Modell/Download, Stimme und Sprachtest. Keine Tastatur-/Systemrollen-Einrichtung.
-- Uhrzeit, Timer, datierte Wecker und bestehende Dicio-Skills. Weckerfreigaben werden geführt;
+- Uhrzeit, Timer und bestehende Dicio-Skills; neue Wecker über Google Clock mit Android-Datumsgrenzen. Weckerfreigaben werden geführt;
   „bestätigt“ nur, wenn Android den Wecker als nächsten meldet.
 - Wetter ausschließlich aus **Breezy Weathers Gadgetbridge-Weitergabe**: aktuelle/Tageswerte,
   Stunden, Vormittag/Nachmittag/Abend und nächste Stunden, soweit vollständig übertragen.
@@ -31,8 +34,8 @@ DE-/EN-Regeln und Dicio-Skills verarbeitet; Persönlichkeiten sind importierbare
 - Frühe Antworten warten auf TTS-Bereitschaft; Aufnahme-/Ausgabe-Stopp und Verlassen verwerfen
   veraltete Antworten/Callbacks. Keine automatische Wakeword-/Keepalive-Dauerfunktion.
 
-**531 Unit-Tests grün**, APK gebaut, AndroidTest-Kotlin kompiliert, Signatur/16-KB-ZIP-Ausrichtung geprüft.
-Hilt-/Android-ICU-Absturzursachen korrigiert; Host-ICU prüft 38 reale Muster und fünf Unicode-Fälle.
+**659 Unit-Tests grün**, AndroidTest-Kotlin kompiliert. Host-ICU prüft 65 reale Muster und fünf Unicode-Fälle.
+GPL-Rust-Fingerprintkern für ARM64 gebaut und 1 Hosttest bestanden; neuer Gesamt-APK-Build ausstehend.
 **Keine Gerätetests dieser Fassung**, keine gemessene Pixel-Latenz oder Akku-/RAM-Werte.
 Aktuelle APK und Prüfsumme: [artifacts/README.md](artifacts/README.md).
 
@@ -50,6 +53,7 @@ Aktuelle APK und Prüfsumme: [artifacts/README.md](artifacts/README.md).
 JDK21 plus JDK17-Toolchain, SDK36, NDK26.3.11579264, CMake3.22.1:
 
 ```sh
+tools/dev/build-music-fingerprint.sh # Rust1.95.0 + Android-NDK, siehe docs/MUSIC_RECOGNITION.md
 cd dicio
 ./gradlew :app:testDebugUnitTest :app:assembleDebug --no-daemon
 ```

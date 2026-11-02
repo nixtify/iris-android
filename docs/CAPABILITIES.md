@@ -1,6 +1,6 @@
 # Iris: Fähigkeiten und Sprachbeispiele
 
-Stand 02.11.2026, Branch `codex/iris-dialogue-expansion`. **Implementiert** bedeutet Code und
+Stand 02.11.2026, Branch `codex/iris-shortcuts-music`. **Implementiert** bedeutet Code und
 Automatikprüfungen vorhanden; die tatsächliche Pixel-/Provider-/Audioabnahme bleibt offen.
 Der große Zielkatalog mit künftigen Varianten steht in [IRIS_EXPANSION.md](roadmap/IRIS_EXPANSION.md).
 
@@ -28,6 +28,26 @@ Der große Zielkatalog mit künftigen Varianten steht in [IRIS_EXPANSION.md](roa
 | Timer benennen | Timer für zehn Minuten namens Nudeln; welche Timer laufen? Stoppe Timer namens Nudeln | Timer for ten minutes named Pasta; which timers are running? | Bestehender Dicio-Timer, Name wird durch den Router weitergegeben. **Noch prozessgebunden**, keine Zuverlässigkeitszusage nach Prozessende/Neustart |
 | Wetter vorlesen | Wie wird das Wetter morgen in Paris? | What will the weather be tomorrow in Paris? | Weiterhin reale Breezy-Daten. Temperaturen jetzt „vier bis zehn Grad Celsius“ statt Symbolkette |
 
+## Neu: Sprachhülle, Musik und eigene Aktionen
+
+| Bereich | Beispiele | Tatsächliches Verhalten |
+|---|---|---|
+| Freundliche Formulierungen | Hallo Iris, kannst du bitte Spotify öffnen?; Could you please open Spotify? | Höflichkeits-/Fragehülle entfernen, dann denselben Skill auswerten. Nutzdaten und Anzeige bleiben erhalten |
+| Begrenzte ASR-Korrektur | Wettr morgen in Köln; Weckre morgen um 13 Uhr; Kalender / calender | Nur eindeutige kleine Wortfehler im geschlossenen Befehlsvokabular, keine allgemeine Bedeutungsrekonstruktion. Namen, Suchtexte, Titel und Ortsdaten bleiben geschützt |
+| Verneinte Aktionen | Rufe Anna nicht an; Do not call Anna | Keine positive Aktion aus der verneinten Bitte machen; kein unscharfes Ja/Nein-Raten |
+| Musik erkennen | Welches Lied ist das?; Was ist das für ein Song?; Erkenne Musik; What song is this? | Sichtbare 8-Sekunden-Aufnahme, Fingerabdruck lokal, optional Shazam-kompatibler Online-Abgleich erst nach Zustimmung. Abbruch/Verlassen beendet die Sitzung |
+| Ergebnis im Chat | Titel, Interpret, Cover, Musik-App-Knöpfe | Nur echte Anbieterdaten. YouTube Music/Spotify/YouTube/Deezer/Amazon Music/Apple Music als **Suchlinks**. Installierte Logos, sonst neutraler Platzhalter. Keine erfundene Wiedergabebestätigung |
+| Eigene Sprachaktionen | Manga weiterlesen; Meine Mangas weiterlesen; Führe die Aktion Manga weiterlesen aus | Unter Einstellungen → Eigene Aktionen selbst auf App, Webseite oder öffentlichen App-Kurzbefehl abbilden. Tippfehler-Treffer verlangen immer Bestätigung; exakte Treffer nach eigener Einstellung |
+| Android-Schalter | Schalte WLAN aus; mobile Daten aus; Flugmodus an; open Bluetooth settings | Öffnet passendes Android-Panel. **Iris selbst darf diese geschützten Schalter nicht setzen.** Kein Root/Shizuku/Accessibility-Missbrauch |
+| Echte Systemzustände | Ist WLAN an?; Ist Flugmodus an?; Is battery saver on? | Tatsächlichen OS-Zustand lesen, wenn die API ihn freigibt |
+
+ComiQ-/Manga-„Weiterlesen“ wird nicht erfunden: Es funktioniert als selbst eingerichtete Aktion,
+wenn die betreffende App einen öffentlichen statischen Kurzbefehl, alten CREATE_SHORTCUT-Ersteller
+oder veröffentlichten Deep Link anbietet. Private/dynamische Launcher-Shortcuts brauchen oft die
+Standard-Launcher-Rolle; Iris fordert diese Rolle nicht. Keine fremden privaten Datenbanken lesen.
+Mehrstufige Automationen, Download von ausführbaren Erweiterungen und allgemeines Verstehen beliebiger
+Sätze sind keine fertigen Funktionen. Technischer Vertrag: [MUSIC_RECOGNITION.md](MUSIC_RECOGNITION.md).
+
 ## Bestehende Dicio-Funktionen
 
 App öffnen, Taschenlampe an/aus, Uhrzeit, Timerabfrage/-abbruch, Navigation, Liedtexte,
@@ -36,8 +56,9 @@ Skill gelten weiter. „Eingebaut“ bedeutet keine vollständige Geräteabnahme
 
 ## Noch nicht als fertige Funktion enthalten
 
-- Musikerkennung bleibt auf ausdrückliche Entscheidung **nur geplant**. Kein Audile-Code eingebettet,
-  keine Erkennungs-App geöffnet, kein Erkennungsaudio versendet. Aktueller Audile-Dienst ist nicht exportiert.
+- Erfolgreiche Musikerkennung auf dem Pixel ist noch nicht abgenommen. Der neue Nutzerauftrag hat die
+  vorherige Zurückstellung aufgehoben; der GPL-Fingerprint-Kern ist jetzt eingebettet. Kein Audile-Fork
+  oder Wechsel zu einer separaten Erkennungs-App. Netzwerk-/Gerätefehler werden ehrlich angezeigt.
 - Tasks.org-Datenadapter. Konkreter neuer Upstream-Vertrag gefunden: `content://org.tasks.api/v0/tasks`,
   eigene READ_TASKS/WRITE_TASKS-Rechte. Installierte Version, Datumssemantik, Listen und Bestätigungs-
   Abläufe müssen vor einer Implementierungsfreigabe als fertig getestet werden.

@@ -31,7 +31,7 @@ class IrisNavigationTest {
         val settings = By.text(java.util.regex.Pattern.compile("Einstellungen|Settings"))
         assertTrue("Home settings tab", device.wait(Until.hasObject(settings), 15_000))
         device.findObject(settings).click()
-        val menu = By.text(java.util.regex.Pattern.compile("8 Bereiche.*|8 sections.*"))
+        val menu = By.text(java.util.regex.Pattern.compile("[0-9]+ Bereiche.*|[0-9]+ sections.*"))
         assertTrue("Shared menu", device.wait(Until.hasObject(menu), 5_000))
         for (title in listOf("Spracherkennung|Speech recognition", "Stimme und Sprachausgabe|Voice and speech output")) {
             device.findObject(By.text(java.util.regex.Pattern.compile(title))).click()

@@ -192,3 +192,13 @@ Hundert Varianten sind ein Ausbauziel, keine automatische Erkennungsverbesserung
 Slots/Dialogzustände und Antwortbausteine werden getrennt versioniert. Ein externes/locales LLM darf
 später Vorlagen vorab erzeugen; Iris benötigt dafür kein Laufzeitmodell. Keine Fakten oder Aktionen
 in Vorlagen erfinden. Details: `roadmap/IRIS_EXPANSION.md`.
+
+## Neue Situationen: Musikerkennung, Einstellungen und eigene Aktionen
+
+`music_consent` (keine Slots): nur optionale Fingerprint-Übertragung nach Ja. `music_found`:
+`{title}`, `{artist}`, `{source}` aus echter Anbieterantwort; `music_no_match` ohne Slots; `music_failed`:
+`{reason}`. `system_panel`: `{setting}` bezeichnet lediglich die geöffnete Android-Einstellung,
+niemals einen bestätigten Schaltzustand. `system_state`: `{setting}`, `{state}` sind echte API-Werte.
+`user_action_confirm`: `{action}`; `user_action_missing` ohne Slots. Ausführung bestätigt höchstens
+die Übergabe (`action_sent`), keine App-interne Remoteaktion. Vorlagen bleiben höchstens 200 Zeichen;
+Schreibvarianten/unscharfes Ja gehören nicht in Persönlichkeitsdateien, sondern in geprüfte Parser.

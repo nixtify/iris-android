@@ -41,7 +41,8 @@ object CommandCorrections {
             if(token in setOf("in","für","for") && !payloadVerb) { inPlace=true;continue }
             if(token in setOf("morgen","heute","tomorrow","today","wie","what","kannst","can"))inPlace=false
             if(w.range.first>=protectedFrom || w.range.first>=titleMarker || inPlace || token.length<4 || token in vocabulary)continue
-            val candidates=folded.filter { (_,target) -> distanceAtMostOne(fold(token),target) }.keys
+            val tokenFolded=fold(token)
+            val candidates=folded.filter { (_,target) -> distanceAtMostOne(tokenFolded,target) }.keys
             if(candidates.size==1)replacements.add(w.range to candidates.single())
         }
         var out=cleaned

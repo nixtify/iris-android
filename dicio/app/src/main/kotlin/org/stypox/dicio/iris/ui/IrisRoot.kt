@@ -70,7 +70,7 @@ fun IrisRoot(iris: IrisAssistant, incoming: Intent?, onConsumed: () -> Unit, vm:
     val setupVisible = wizard && route in SetupRoutes
     val page = progress.position(stage, if (stage == 1) localStt else if (stage == 2) localTts else 1)
     val rootPage = route == "home" || route == "settings"
-    val sharedToolbar = rootPage || setupVisible || route in listOf("assistant", "skills", "alarms", "weather", "setup/review", "setup", "iris/stt-setup", "tts/setup", "iris/stt-settings", "iris/tts-settings", "about", "test-tools", SttRoutes.Settings, TtsRoutes.Settings)
+    val sharedToolbar = rootPage || setupVisible || route in listOf("assistant", "skills", "alarms", "weather", "setup/review", "setup", "iris/stt-setup", "tts/setup", "iris/stt-settings", "iris/tts-settings", "about", "test-tools", "custom-actions", SttRoutes.Settings, TtsRoutes.Settings)
     fun gotoStage(index: Int) { iris.prefs.setupStage = index; nav.navigate(SetupRoutes[index]) { launchSingleTop = true } }
     fun openRoot(destination: String) {
         wizard = false
@@ -114,6 +114,7 @@ fun IrisRoot(iris: IrisAssistant, incoming: Intent?, onConsumed: () -> Unit, vm:
                     "iris/stt-settings" -> label("Spracherkennung", "Speech recognition")
                     "iris/tts-settings" -> label("Stimme und Sprachausgabe", "Voice and speech output")
                     "about" -> label("Über Iris", "About Iris")
+                    "custom-actions" -> label("Eigene Aktionen", "My actions")
                     "test-tools" -> label("Testwerkzeuge", "Test tools")
                     else -> label("Sprache und Design", "Language and appearance")
                 }) }, navigationIcon = { if (!rootPage && nav.previousBackStackEntry != null) IconButton(onClick = { backDispatcher?.onBackPressed() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, label("Zurück", "Back")) } })
@@ -149,6 +150,7 @@ fun IrisRoot(iris: IrisAssistant, incoming: Intent?, onConsumed: () -> Unit, vm:
                 onVoices = { nav.navigate(TtsRoutes.Voices) }, onModels = { nav.navigate(TtsRoutes.Engines) },
                 onPerformance = { nav.navigate(TtsRoutes.AdvancedSettings) }) }
             composable("about") { IrisInfoSettings(onSttLicenses = { nav.navigate(SttRoutes.Licenses) }, onTtsLicenses = { nav.navigate(TtsRoutes.Licenses) }) }
+            composable("custom-actions") { IrisUserActions() }
             composable("test-tools") { Column(Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState())) {
                 app.marmalade.stt.ui.screen.IrisSttDeveloperSettings(onOpenBenchmark = { nav.navigate(SttRoutes.Benchmark) })
                 TextButton(onClick = { nav.navigate(TtsRoutes.Benchmark) }) { Text(label("TTS-Benchmark", "TTS benchmark")) }
@@ -198,13 +200,14 @@ private fun SetupWelcome(resumable: Boolean, onContinue: () -> Unit, onTextOnly:
 @Composable
 private fun SettingsMenu(onOpen: (String) -> Unit, onSetup: () -> Unit) {
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { Text(label("8 Bereiche · Iris-Einstellungen", "8 sections · Iris settings"), style = MaterialTheme.typography.labelLarge) }
+        item { Text(label("9 Bereiche · Iris-Einstellungen", "9 sections · Iris settings"), style = MaterialTheme.typography.labelLarge) }
         val groups = listOf(
             Triple("assistant", "Sprache und Design", "Language and appearance"),
             Triple("iris/stt-settings", "Spracherkennung", "Speech recognition"),
             Triple("iris/tts-settings", "Stimme und Sprachausgabe", "Voice and speech output"),
             Triple("skills", "Fähigkeiten und Berechtigungen", "Capabilities and permissions"),
             Triple("personality", "Persönlichkeit", "Personality"),
+            Triple("custom-actions", "Eigene Aktionen", "My actions"),
             Triple("alarms", "Wecker", "Alarms"), Triple("weather", "Wetter über Breezy Weather", "Weather via Breezy Weather"),
             Triple("about", "Über Iris und Lizenzen", "About Iris and licenses"))
         itemsIndexed(groups) { _, (route, de, en) -> OutlinedCard(onClick = { onOpen(route) }, modifier = Modifier.fillMaxWidth()) { Text(label(de, en), Modifier.padding(18.dp)) } }

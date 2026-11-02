@@ -11,3 +11,12 @@ Die Ordner enthalten vendorte Quellsnapshots; dies sind keine auf GitHub separat
 Dicio ist GPL-3.0-lizenziert. Marmalade-Quellcode ist MIT; die TTS-APK wird durch eingebautes espeak-ng als GPL-3.0-or-later-Gesamtwerk vertrieben. Das kombinierte Werk muss entsprechend GPL-konform bereitgestellt werden. Modell-/Stimmenlizenzen sind separat zu beachten. MediaPipe/ONNX/native Abhängigkeiten besitzen weitere eigene Lizenzen. Siehe die LICENSE/NOTICE/NOTICE.md/LICENSES-Dateien der Quellbäume. Dies ersetzt keine vollständige abschließende Lizenzprüfung.
 
 Die STT-Submodule wurden vor dem Snapshot auf ihre gepinnten Versionen ausgecheckt; die Quellen sind als Dateien enthalten. Die folgende Datei dokumentiert ihre tatsächlich verwendeten Commits: SUBMODULE_COMMITS.txt.
+
+## Audile / SongRec fingerprint core
+
+Only `third_party/audile-songrecfp` is reused from AudileTeam/Audile
+ad381a1217c1fbd0af11645f92954cf114b1b3ae (GPL-3.0-or-later). It derives from SongRec
+5afbf7361fcd72a3edaaeed24dc0ea150fd79385. Source, license, Cargo.lock and Iris patch note
+are retained. Source-built arm64 library; no separate app/boot service or proprietary
+Shazam SDK is bundled. License is also shipped as an offline app asset.
+See `docs/MUSIC_RECOGNITION.md` for third-party service conditions and data flow.

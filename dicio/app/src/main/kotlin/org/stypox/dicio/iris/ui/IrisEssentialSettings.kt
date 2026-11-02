@@ -47,11 +47,21 @@ fun IrisOutputSettings(onVoices: () -> Unit, onModels: () -> Unit, onPerformance
 
 @Composable
 fun IrisInfoSettings(onSttLicenses: () -> Unit, onTtsLicenses: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var showMusicLicense by remember { mutableStateOf(false) }
+    if (showMusicLicense) {
+        val license = remember { context.assets.open("iris_licenses/audile-songrecfp.txt").bufferedReader().use { it.readText() } }
+        AlertDialog(onDismissRequest = { showMusicLicense = false },
+            title = { Text("Audile / SongRec · GPL-3.0+") },
+            text = { androidx.compose.foundation.text.selection.SelectionContainer { Text(license, Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) } },
+            confirmButton = { TextButton(onClick = { showMusicLicense = false }) { Text(label("Schließen", "Close")) } })
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Iris", style = MaterialTheme.typography.headlineSmall)
         Text(label("Lokaler Sprachassistent mit Dicio, Marmalade STT und Marmalade TTS. Kein Sprachmodell. Wetterdaten werden nur aus deiner Breezy-Verbindung gelesen.", "Local assistant using Dicio, Marmalade STT and Marmalade TTS. No language model. Weather comes only from your Breezy connection."))
         Text("GPL-3.0 · https://github.com/madebycli/Iris")
         OutlinedButton(onClick = onSttLicenses) { Text(label("Dicio / STT: Lizenzen", "Dicio / STT: licenses")) }
         OutlinedButton(onClick = onTtsLicenses) { Text(label("TTS: Lizenzen", "TTS: licenses")) }
+        OutlinedButton(onClick = { showMusicLicense = true }) { Text(label("Musikerkennung: Quellnachweis und Lizenz", "Music recognition: source and license")) }
     }
 }

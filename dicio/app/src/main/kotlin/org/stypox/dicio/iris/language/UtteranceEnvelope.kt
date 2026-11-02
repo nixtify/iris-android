@@ -1,5 +1,7 @@
 package org.stypox.dicio.iris.language
 
+import org.stypox.dicio.iris.nlu.nluRegex as commandRegex
+
 import java.text.Normalizer
 import java.util.Locale
 
@@ -15,11 +17,12 @@ object UtteranceEnvelope {
             "(?:i\\s+would\\s+like\\s+to|i\\s+want\\s+to|i'd\\s+like\\s+to)\\s+",
             "(?:bitte|please)\\s+")
         repeat(4) {
-            for(p in prefixes)t=t.replaceFirst(Regex("(?i)^$p"),"").trim()
+            for(p in prefixes)t=t.replaceFirst(commandRegex("(?i)^$p"),"").trim()
         }
-        t=t.replaceFirst(Regex("(?i)[, ]+(?:bitte|please)$"),"").trim()
-        t=t.replaceFirst(Regex("(?i)^hab\\s+ich\\b"),"habe ich")
-        Regex("(?i)^(?:dass\\s+du\\s+)?(.+?)\\s+(?:öffnest|oeffnest|öffnen|oeffnen|startest|starten|aufmachst)$").matchEntire(t)?.let { return "öffne ${it.groupValues[1]}" }
+        t=t.replaceFirst(commandRegex("(?i)[, ]+(?:bitte|please)$"),"").trim()
+        t=t.replaceFirst(commandRegex("(?i)^hab\\s+ich\\b"),"habe ich")
+        if (commandRegex("(?i)^(?:führe(?: die)? aktion|run action|starte aktion)\\b").containsMatchIn(t)) return t
+        commandRegex("(?i)^(?:dass\\s+du\\s+)?(.+?)\\s+(?:öffnest|oeffnest|öffnen|oeffnen|startest|starten|aufmachst)$").matchEntire(t)?.let { return "öffne ${it.groupValues[1]}" }
         return t
     }
 }

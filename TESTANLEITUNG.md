@@ -1,3 +1,31 @@
+## Neue Sprachaktionen und Musikerkennung testen
+
+**Kein Gerätetest wurde hier ausgeführt.** Erst Text, dann dieselben Sätze per Mikrofon testen:
+
+1. „Hallo Iris, kannst du bitte Spotify öffnen?“, „Wettr morgen in Köln“, „Weckre morgen um 13 Uhr“.
+   STT-Transkript kontrollieren. Wetter bleibt Breezy; falsche Namen/Orte dürfen nicht geraten werden.
+2. Einstellungen → Eigene Aktionen: Name „Manga weiterlesen“, Varianten je Zeile „Manga weiterlesen“ /
+   „meine Mangas weiterlesen“, installierte Lese-App wählen. Erst mit Bestätigung testen: „Nein“ führt
+   nichts aus, „Yeah“ öffnet das Ziel. Ein kleiner Variantenfehler muss unabhängig vom Schalter nachfragen.
+   Gleiche Variante für zwei Aktionen darf nicht gespeichert werden. Speichern selbst startet nichts.
+3. Öffentliche Kurzbefehle anzeigen oder „In der App erstellen“. Nur tatsächlich angebotene Aktionen
+   auswählen. Kein „Weiterlesen“ versprechen, wenn die Lese-App dafür keine Schnittstelle bietet.
+4. „Schalte WLAN aus“, „Schalte mobile Daten aus“, „Flugmodus an“: Android-Einstellungen erscheinen,
+   Iris behauptet keinen Schalt-Erfolg. „Ist WLAN an?“ mit dem echten Android-Schalter vergleichen.
+   „Öffne WiFi Analyzer“ soll weiterhin die App suchen, kein zufälliges WLAN-Panel.
+5. „Welches Lied ist das?“: Erst Online-Hinweis ablehnen, kein Abgleich. Dann neu starten/zustimmen,
+   Mikrofon erlauben. Sichtbare 8-Sekunden-Aufnahme → Fingerabdruck → Anbieterantwort. Erfolg nur bei
+   realem Titel/Interpret, gegebenenfalls echtem Cover. Ohne Treffer/Netz klare Meldung, keine Erfindung.
+6. Musik-Ergebnis: „Suche in YouTube Music“ / Spotify etc. Ein Suchlink darf keine Wiedergabe als
+   bestätigt ausgeben. Installierte App-Logos prüfen, ohne App muss neutraler Platzhalter erscheinen.
+7. Während Aufnahme/Netzphase Home verlassen, Mikrofonknopf drücken oder neuen Text senden: Aufnahme
+   und Request abbrechen, keine nachträgliche alte Antwort und kein Mikrofon im Hintergrund.
+8. Einstellungen → Fähigkeiten → Musik erkennen: Online-Freigabe widerrufen. Nächster Versuch fragt
+   wieder. Über Iris → Musikerkennung-Lizenz muss GPL/Quellnachweis ohne Netz öffnen.
+
+Keine NPU-Nutzung oder zuverlässige Erkennung vor echtem Pixel-Test behaupten. Datenfluss und
+inoffizieller Dienstvertrag: `docs/MUSIC_RECOGNITION.md`. Neun Hauptbereiche; keine neue Setupseite.
+
 ## Neue Erweiterung gezielt testen
 
 Keine dieser Geräteprüfungen wurde in der Build-Umgebung ausgeführt.
@@ -27,7 +55,7 @@ Keine dieser Geräteprüfungen wurde in der Build-Umgebung ausgeführt.
 8. „Timer für zehn Minuten namens Nudeln“, „welche Timer laufen?“, „stoppe Timer namens Nudeln“.
    Bestehende Timer bleiben prozessgebunden; Prozessende/Neustart ist **noch keine unterstützte Zusage**.
 9. WhatsApp-Benachrichtigungen filtern, Gruppen nicht doppelt lesen. Keine Antwortfunktion behaupten.
-   Musikerkennung/Tasks/AI Usage/Kiyori/Untis sind noch keine fertigen Datenintegrationen.
+   Tasks/AI Usage/Kiyori/Untis sind noch keine fertigen Datenintegrationen. Die neue Musikerkennung folgt unten.
 
 Die folgenden älteren Abschnitte gelten nur insoweit, wie sie den neuen Google-Clock-Anbieter und
 Status nicht widersprechen. Details und aktuelles Cheat Sheet: `docs/CAPABILITIES.md`.
@@ -45,7 +73,7 @@ Status nicht widersprechen. Details und aktuelles Cheat Sheet: `docs/CAPABILITIE
 4. Im Home zuerst tippen, dann sprechen: „Wie viel Uhr ist es?“, „Stelle einen Wecker für morgen um
    13 Uhr“, „Wie wird das Wetter morgen in Paris?“. Kein Regex-Absturz. Wetter braucht echte Breezy-
    Daten; Weckerfreigaben erst bei Bedarf unter Wecker, Bestätigung nur nach System-Rückmeldung.
-5. Einstellungen: nur acht Iris-Bereiche plus Einrichtung/Testwerkzeuge. STT: Modelle/Aufnahmeende;
+5. Einstellungen: nur neun Iris-Bereiche plus Einrichtung/Testwerkzeuge. STT: Modelle/Aufnahmeende;
    TTS: Stimme/Modelle/Laufzeit. Keine Tastatur-/Reader-/Systemdienst-Anweisungen im normalen Menü.
    Sprache/Design an einer Stelle ändern; Mikrofon und Sprachausgabe danach erneut testen.
 
@@ -87,7 +115,7 @@ APK-Prüfsumme steht in `artifacts/README.md`; ältere eingecheckte APKs sind ni
 8. **Klingeltest vor echter Nutzung:** Wecker eine Minute voraus setzen, Telefon sperren. Ton,
    Vollbild/Notification, Stopp, Löschen und nach einem Neustart mit Entsperren testen. Bei entzogenem
    Recht darf kein neuer Alarm als erfolgreich gemeldet werden. Zuverlässigkeit noch nicht bestätigt.
-9. **Navigation:** die acht Iris-Bereiche, STT-/TTS-Modelle, Stimmen, Laufzeit, Lizenzen und
+9. **Navigation:** die neun Iris-Bereiche, STT-/TTS-Modelle, Stimmen, Laufzeit, Lizenzen und
    separate Debug-Testwerkzeuge öffnen; Zurück führt in dieselbe App. Theme ändern und beide
    Bereiche vergleichen; Einrichtung erneut öffnen. Bei Bildschirmdrehung Fortschritt kontrollieren.
 10. **Leerlauf:** Home verlassen, prüfen: kein Mikrofonindikator, kein Wakeword-/Keepalive-Dienst.
@@ -149,7 +177,7 @@ Temperatur-Stundenwerte, Wetterzeitzone `Europe/Paris`/`Europe/Berlin`. Dann Tex
 
 Politur prüfen:
 
-1. Im leeren Home einen Beispielsatz antippen: landet nur im Entwurf, führt noch keine Aktion aus.
+1. Im leeren Home: keine Beispielwerbung; eigene Texteingabe startet erst nach Senden eine Aktion.
 2. Text sofort nach Appstart senden: erste Antwort soll nach TTS-Bereitschaft gesprochen werden.
    „Vorbereitung“ von tatsächlichem „Iris spricht“ unterscheiden. Bei fehlendem Modell Fehler prüfen.
 3. Während Vorbereitung/Wiedergabe Antwort stoppen oder Home verlassen; später darf keine alte

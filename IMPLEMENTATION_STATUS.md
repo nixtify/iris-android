@@ -1,3 +1,26 @@
+# Aktuell: Sprachvarianten, Musik und eigene Aktionen (02.11.2026)
+
+Branch `codex/iris-shortcuts-music`, von `codex/iris-dialogue-expansion`; main unverändert.
+**659 JVM-Tests, 0 Fehler/übersprungen**, AndroidTest-Kotlin kompiliert (2m17s). Host-ICU76 prüft
+65 tatsächliche Muster/5 Unicode-Fälle einschließlich negativer Kontrolle. Keine Pixel-Gerätetests.
+GPL-Fingerprint: separater GitHub-Lauf41546800365 erfolgreich, 1 deterministischer Rust-Hosttest
+und ARM64/API28-Kompilierung. Neuer APK-Gesamtbuild/Signatur/Veröffentlichung noch ausstehend.
+
+Neu: freundliche DE/EN-Sprachhülle und konservative Tippfehlerregeln vor den vorhandenen Skills;
+Titel/Namen/Suchtexte schützen, verneinte Aktionen nicht ausführen. Eigene Datenaktionen für Apps,
+Webseiten, öffentliche statische/CREATE_SHORTCUT-Verknüpfungen mit Varianten/Bestätigung und Logos.
+Neun Settings-Bereiche, keine zusätzliche Setupseite. Android-Einstellungspanels und echte freigegebene
+Systemzustände; keine privilegierten Toggles oder Standard-Launcher-Rolle.
+
+Neuer Nutzerauftrag hebt „Musikerkennung nur planen“ auf: GPL-Audile/SongRec-Kern eingebettet;
+8 Sekunden sichtbare Aufnahme, nur Fingerprint/Metadaten an optionalen Shazam-kompatiblen Dienst
+nach Zustimmung. Cover/Trackdaten echt, Musik-App-Knöpfe als Suche bezeichnet. Kein Hintergrunddienst,
+Abbruch beim Verlassen. Kein erfolgreicher Live-Song-/Audio-/Gerätetest behauptet.
+Vertrag: `docs/MUSIC_RECOGNITION.md`; Fähigkeiten/Plan: `docs/CAPABILITIES.md`,
+`docs/roadmap/IRIS_EXPANSION.md`. Tasks.org/Notizen/persistenteTimer/RemoteInput und private Usage/
+Kiyori/Untis-Verträge bleiben offen, fremde Repositories unverändert. Nachfolgende ältere Stände
+sind historisch und ersetzen diese Angaben nicht.
+
 # Aktuell: Dialoge, Alltagsadapter und Kalender (02.11.2026)
 
 Branch `codex/iris-dialogue-expansion`. [Prüfbericht](reports/DIALOGUE_EXPANSION_VERIFICATION.md),

@@ -1,3 +1,47 @@
+# Aktuell: Sprachvarianten, Musik und eigene Aktionen (02.11.2026)
+
+Branch `codex/iris-shortcuts-music`, von `codex/iris-dialogue-expansion`; main unverändert.
+**659 JVM-Tests, 0 Fehler/übersprungen**, AndroidTest-Kotlin kompiliert (2m17s). Host-ICU76 prüft
+65 tatsächliche Muster/5 Unicode-Fälle einschließlich negativer Kontrolle. Keine Pixel-Gerätetests.
+GPL-Fingerprint: separater GitHub-Lauf41546800365 erfolgreich, 1 deterministischer Rust-Hosttest
+und ARM64/API28-Kompilierung. Neuer APK-Gesamtbuild/Signatur/Veröffentlichung noch ausstehend.
+
+Neu: freundliche DE/EN-Sprachhülle und konservative Tippfehlerregeln vor den vorhandenen Skills;
+Titel/Namen/Suchtexte schützen, verneinte Aktionen nicht ausführen. Eigene Datenaktionen für Apps,
+Webseiten, öffentliche statische/CREATE_SHORTCUT-Verknüpfungen mit Varianten/Bestätigung und Logos.
+Neun Settings-Bereiche, keine zusätzliche Setupseite. Android-Einstellungspanels und echte freigegebene
+Systemzustände; keine privilegierten Toggles oder Standard-Launcher-Rolle.
+
+Neuer Nutzerauftrag hebt „Musikerkennung nur planen“ auf: GPL-Audile/SongRec-Kern eingebettet;
+8 Sekunden sichtbare Aufnahme, nur Fingerprint/Metadaten an optionalen Shazam-kompatiblen Dienst
+nach Zustimmung. Cover/Trackdaten echt, Musik-App-Knöpfe als Suche bezeichnet. Kein Hintergrunddienst,
+Abbruch beim Verlassen. Kein erfolgreicher Live-Song-/Audio-/Gerätetest behauptet.
+Vertrag: `docs/MUSIC_RECOGNITION.md`; Fähigkeiten/Plan: `docs/CAPABILITIES.md`,
+`docs/roadmap/IRIS_EXPANSION.md`. Tasks.org/Notizen/persistenteTimer/RemoteInput und private Usage/
+Kiyori/Untis-Verträge bleiben offen, fremde Repositories unverändert. Nachfolgende ältere Stände
+sind historisch und ersetzen diese Angaben nicht.
+
+## Neue Code-Einstiege und Build
+
+- `iris/language/`: Envelope/CommandCorrections/Paraphrases vor NLU und altem SkillRanker.
+  Unicode-Grenzen über `nluRegex`, keine Java-only-Flags. Keine unscharfe Bestätigung.
+- `iris/shortcuts/`: private Datenkonfiguration, eindeutige Varianten, immer bestätigen bei Tippfehler,
+  öffentliche Metadaten/Intent-Sanitizer, keine ausführbaren Extensions. `ui/IrisUserActions.kt` Editor.
+- `iris/device/`: Systemsprache und Panels, echte WiFi/Airplane/BatterySaver-Zustände.
+- `iris/music/`: AudioRecord in sichtbarer Einmalsitzung, JNI/HTTP, strukturierte Trackkarte. Lifecycle
+  in MainActivity; Eingaben im Evaluator serialisiert, neue Eingabe bricht Musik ab.
+- `third_party/audile-songrecfp/`: unveränderliche Herkunft, GPL-Lizenz, JNI-Namensänderung/Hosttest.
+  Rust1.95.0: **erst `tools/dev/build-music-fingerprint.sh`**, dann Gradle wie unten. Ohne gebaute
+  `libsongrecfp.so` schlägt APK-Mergen absichtlich fehl. Unit-/Kotlin-Tests gehen ohne Rustbibliothek.
+- `.github/workflows/test-apk.yml`: baut Rust + App, prüft native Lizenz im APK, veröffentlicht
+  APK/Prüfberichte als Release-Assets auf Push nach `codex/apk-release-workflow`.
+
+Vorherige 627er-Auslieferung ist tatsächlich verfügbar:
+https://github.com/madebycli/Iris/releases/tag/iris-test-3-74cfd813
+SHA `7328acd364a60d05375452c6f53efae81c0d0dadcf509cfd964a8752095e1282` (216911423 Bytes).
+CI41540342450 erfolgreich, öffentliche Assets gelesen/geprüft. Dies ist noch **ohne** die neuen
+Musik-/Shortcut-Funktionen. Aktueller Download wird nach dem nächsten Gesamtlauf aktualisiert.
+
 ## Aktueller Ausbau: codex/iris-dialogue-expansion
 
 627 Unit-Tests grün, AndroidTest-Kotlin kompiliert, Host-ICU39 Muster/5 Fälle. Kein Pixel angeschlossen.

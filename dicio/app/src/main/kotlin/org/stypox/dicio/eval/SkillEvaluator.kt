@@ -167,6 +167,7 @@ class SkillEvaluatorImpl(
     private suspend fun evaluateMatchingSkill(utterances: List<String>) {
         // Iris: typed invocation without normalizing back into a Dicio sentence.
         val language = skillContext.locale.language
+        val prepared = org.stypox.dicio.iris.language.CommandParaphrases.prepare(utterances[0])
         fun phrase(situation: org.stypox.dicio.iris.agent.Situation) = iris.activePack()?.render(situation, emptyMap())
             ?: org.stypox.dicio.iris.agent.PersonaDefaults.pack(language).render(situation, emptyMap())!!
         if (skillRanker.hasAnyBatches() && legacyMemory.current() == null) { skillRanker.removeAllBatches(); legacyQuestion = null }
@@ -175,15 +176,41 @@ class SkillEvaluatorImpl(
             pendingNlu = null; legacyMemory.clear(); legacyQuestion = null; skillRanker.removeAllBatches()
             irisReply(phrase(org.stypox.dicio.iris.agent.Situation.DIALOG_CANCELLED)); return
         }
-        val extra = org.stypox.dicio.iris.actions.ExtraCommandParser.parse(utterances[0], language)
-        val request = org.stypox.dicio.iris.nlu.IntentRouter.route(utterances[0], language)
-            ?: pendingNlu?.let { org.stypox.dicio.iris.nlu.IntentRouter.followUp(it, utterances[0], language) }
+        if (org.stypox.dicio.iris.language.CommandParaphrases.isNegatedAction(prepared)) {
+            pendingNlu=null;legacyMemory.clear();legacyQuestion=null;skillRanker.removeAllBatches()
+            irisReply(phrase(org.stypox.dicio.iris.agent.Situation.DIALOG_CANCELLED));return
+        }
+        val system = org.stypox.dicio.iris.device.SystemCommands.parse(prepared,language)
+        val music = org.stypox.dicio.iris.music.MusicCommands.matches(prepared,language)
+        val explicitAction = Regex("(?i)^(?:führe(?: die)? aktion|run action|starte aktion)\\b").containsMatchIn(prepared)
+        val special: org.stypox.dicio.iris.nlu.IntentBridge.Outcome? = when {
+            explicitAction -> {
+                val skill=skillHandler.skillsById.value["user-actions"] as? org.stypox.dicio.iris.shortcuts.UserActionSkill
+                val match=org.stypox.dicio.iris.shortcuts.UserActionMatcher.match(prepared,org.stypox.dicio.iris.shortcuts.UserActionStore.all(skillContext.android))
+                if(skill!=null && match!=null) org.stypox.dicio.iris.nlu.IntentBridge.Outcome.Skill(SkillWithResult(skill,org.dicio.skill.skill.AlwaysBestScore,match))
+                else org.stypox.dicio.iris.nlu.IntentBridge.Outcome.Message(org.stypox.dicio.iris.agent.Situation.USER_ACTION_MISSING)
+            }
+            system!=null -> {
+                val skill=skillHandler.skillsById.value["system-panels"] as? org.stypox.dicio.iris.device.SystemSkill
+                if(skill!=null)org.stypox.dicio.iris.nlu.IntentBridge.Outcome.Skill(SkillWithResult(skill,org.dicio.skill.skill.AlwaysBestScore,system))
+                else org.stypox.dicio.iris.nlu.IntentBridge.Outcome.Message(org.stypox.dicio.iris.agent.Situation.CAPABILITY_UNAVAILABLE,mapOf("action" to "Android settings"))
+            }
+            music -> {
+                val skill=skillHandler.skillsById.value["music-recognition"] as? org.stypox.dicio.iris.music.MusicSkill
+                if(skill!=null)org.stypox.dicio.iris.nlu.IntentBridge.Outcome.Skill(SkillWithResult(skill,org.dicio.skill.skill.AlwaysBestScore,true))
+                else org.stypox.dicio.iris.nlu.IntentBridge.Outcome.Message(org.stypox.dicio.iris.agent.Situation.CAPABILITY_UNAVAILABLE,mapOf("action" to "Shazam"))
+            }
+            else -> null
+        }
+        val extra = if(special==null)org.stypox.dicio.iris.actions.ExtraCommandParser.parse(prepared, language) else null
+        val request = if(special!=null)null else org.stypox.dicio.iris.nlu.IntentRouter.route(prepared, language)
+            ?: pendingNlu?.let { org.stypox.dicio.iris.nlu.IntentRouter.followUp(it, prepared, language) }
         pendingNlu = null
-        val routed = try { request?.let { intentBridge.prepare(it, utterances[0]) } ?: extra?.let { org.stypox.dicio.iris.actions.ExtraActions.prepare(it, skillHandler) } } catch (e: Exception) {
+        val routed = try { special ?: request?.let { intentBridge.prepare(it, prepared) } ?: extra?.let { org.stypox.dicio.iris.actions.ExtraActions.prepare(it, skillHandler) } } catch (e: Exception) {
             addErrorInteractionFromPending(e)
             return
         }
-        if (request != null || extra != null) { skillRanker.removeAllBatches(); legacyMemory.clear(); legacyQuestion = null }
+        if (request != null || extra != null || special != null) { skillRanker.removeAllBatches(); legacyMemory.clear(); legacyQuestion = null }
         if (routed is org.stypox.dicio.iris.nlu.IntentBridge.Outcome.Message) {
             pendingNlu = request?.takeIf { it.clarification != null }
             val spoken = iris.activePack()?.render(routed.situation, routed.slots)
@@ -195,7 +222,7 @@ class SkillEvaluatorImpl(
         }
         val typed = (routed as? org.stypox.dicio.iris.nlu.IntentBridge.Outcome.Skill)?.invocation
         val (chosenInput, chosenSkill) = try {
-            typed?.let { Pair(utterances[0], it) } ?: utterances.firstNotNullOfOrNull { input: String ->
+            typed?.let { Pair(utterances[0], it) } ?: (listOf(prepared) + utterances).distinct().firstNotNullOfOrNull { input: String ->
                 skillContext.standardMatchHelper = MatchHelper(skillContext.parserFormatter, input)
                 skillRanker.getBest(skillContext, input)?.let { skillWithResult ->
                     Pair(input, skillWithResult)
@@ -225,7 +252,7 @@ class SkillEvaluatorImpl(
 
         _state.value = _state.value.copy(
             pendingQuestion = PendingQuestion(
-                userInput = chosenInput,
+                userInput = utterances[0], // Iris: preserve original transcript while matching corrected command text.
                 // the skill ranker would have discarded all batches, if the chosen skill was not
                 // the continuation of the last interaction (since continuing an
                 // interaction/conversation is done through the stack of batches)

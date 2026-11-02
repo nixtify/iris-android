@@ -1,3 +1,31 @@
+# Fortschreibung: Sprachhülle, Musik und eigene Aktionen
+
+Der nachfolgende historische Plan wurde durch den jüngsten Nutzerauftrag erweitert. Die frühere
+Entscheidung „Musikerkennung nur planen“ ist **aufgehoben**: Iris enthält jetzt Audile/SongRecs
+GPL-Fingerprint-Kern und einen optionalen Shazam-kompatiblen Abgleich, keine zweite App-UI.
+Siehe [Musikvertrag](../MUSIC_RECOGNITION.md) und [reale Fähigkeiten](../CAPABILITIES.md).
+Eigene Datenaktionen für Apps/Web/öffentliche Kurzbefehle und Android-Einstellungspanels sind
+implementiert. Apps wie ComiQ werden nicht ohne dokumentierten Vertrag als integriert bezeichnet.
+
+Nächste Stufen: Tasks.org-Provider mit echten Rechten und Versionsprüfung; persistente Timer mit
+AlarmManager/Neustartmodell; lokale Notizablage; angekündigte RemoteInput-Antworten nur an reale
+Notification-Aktionen mit Entwurf/Bestätigung. Usage/Kiyori/Untis benötigen veröffentlichte Daten-
+verträge; deren Repositories bleiben unangetastet. Anschließend Sprachpaket-Registry mit messbaren
+Korpusständen je Capability und manuell geprüften Datenupdates, keine heruntergeladenen Programme.
+
+## Zusätzliche Ideen, noch nicht implementiert
+
+- „Zurück zu meinem Buch/Manga“ als eigene Datenaktion mit mehreren eigenen Sprachvarianten.
+- Mehrere Medienplayer aktiv: bewusste Playerwahl statt zufälliger Session, Podcasts/Seek/Lautstärke.
+- Kalender ändern/löschen mit Vorher/Nachher-Entwurf, Serien-/Zeitzonenregeln und Rücklesen.
+- Einheiten/Währungen mit klarer Offline-/Kursdatenquelle, Akku-Ladezielhinweise nur ohne Dauerpolling.
+- Aufgabenlisten/Einkaufsliste/Notizen aus echten Providern mit kontrolliertem Schreibvertrag.
+- Barrierefreiheit, große Schrift, Hardware-Mikrofontaste; Latenz-/RAM-/Akku-Messung am Pixel.
+- Mehrstufige Automationen nur aus expliziten, berechtigungsgeprüften Handlertypen. Systemtoggling
+  bleibt durch Android eingeschränkt; Einstellungen öffnen ist kein bestätigter Zustandswechsel.
+
+---
+
 > Neueste Entscheidung zur Musikerkennung: **nur planen**, keine Implementierung/Einbettung.
 > Audile `RecognitionControlService` ist nicht exportiert; geprüfte Deep Links öffnen Activities und
 > liefern keine öffentliche Erkennungsantwort an Iris. Für Inline-Erkennung wäre ein eigenes Modul

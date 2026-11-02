@@ -58,6 +58,8 @@ class SkillHandler @Inject constructor(
         TranslationInfo,
         NotifyInfo,
         FlashlightInfo,
+        org.stypox.dicio.iris.shortcuts.UserActionInfo, // Iris: local data-defined actions.
+        org.stypox.dicio.iris.device.SystemInfo, // Iris: truthful Android setting panels/states.
         org.stypox.dicio.iris.music.MusicInfo, // Iris: optional on-demand online music recognition.
         org.stypox.dicio.iris.calendar.CalendarInfo, // Iris: confirmed calendar provider operations.
         org.stypox.dicio.iris.actions.DeviceInfo, // Iris: device facts without a system service.

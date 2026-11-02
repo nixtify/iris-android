@@ -38,7 +38,10 @@ jobs:
           printf 'sdk.dir=%s\n' "$ANDROID_HOME" > dicio/local.properties
       - name: Build GPL music fingerprint core
         shell: bash
-        run: tools/dev/build-music-fingerprint.sh
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          tools/dev/build-music-fingerprint.sh 2>&1 | tee dist/MUSIC_NATIVE_TESTS.txt
       - name: Run unit tests and assemble APK
         working-directory: dicio
         shell: bash
@@ -68,7 +71,7 @@ jobs:
           for p in Path('dicio/app/build/test-results/testDebugUnitTest').glob('TEST-*.xml'):
               root=E.parse(p).getroot()
               for key in totals: totals[key]+=int(root.get(key,0))
-          assert totals['tests'] >= 627 and totals['failures']==0 and totals['errors']==0, totals
+          assert totals['tests'] >= 659 and totals['failures']==0 and totals['errors']==0, totals
           summary=', '.join(f'{k}: {v}' for k,v in totals.items())
           Path('dist/TEST_RESULTS.txt').write_text(summary+'\nNo device tests were run.\n')
           Path('dist/RELEASE_NOTES.md').write_text(
@@ -78,7 +81,8 @@ jobs:
               'in der App einrichten, ohne Tastatur oder System-Sprachdienst; Weckerfreigaben werden dort geführt. Wetterorte in Breezy speichern/aktualisieren '
               'und Gadgetbridge-Weitergabe an Iris aktivieren. Neue Wecker gehen an die installierte Google-Uhr-App; beliebige einmalige Daten und vollständige Fremd-Weckerlisten sind durch Android begrenzt.\n\n'
               'Großer Ausbauplan: docs/roadmap/IRIS_EXPANSION.md. Bereits implementierte Befehle: docs/CAPABILITIES.md. '
-              'Tasks.org, Usage/Kiyori/Untis, WhatsApp-Antworten und langlebige Timer bleiben Folgearbeit. Musikerkennung ist auf Nutzerwunsch nur geplant.\n\n'
+              'Neu: Shazam-kompatible Musikerkennung im sichtbaren Chat, echtes Cover und Suchlinks zu Musik-Apps; optionaler externer Fingerprint-Abgleich erst nach Zustimmung. Kein Roh-Audio-Upload. Eigene Sprachaktionen für Apps, Webseiten und öffentliche App-Shortcuts, konservative Tippfehlerkorrekturen und Android-Einstellungspanels. '
+              'Tasks.org, Usage/Kiyori/Untis, WhatsApp-Antworten und langlebige Timer bleiben Folgearbeit. Keine allgemeine Sprachverständnisgarantie.\n\n'
               'Neu: Kontaktwahl und Fehlversuche behalten Kontext, sprechbare Grad-Einheiten und benannte Timer. '
               'Automatisch: '+summary+'. Native Host-ICU-Prüfung und APK-Signatur/ZIP-Ausrichtung geprüft. **Keine Pixel-Gerätetests.** '
               'Audio, Breezy-Roundtrip und Wecker bei Sperre/Neustart vor echter Nutzung testen.\n\n'
@@ -110,4 +114,4 @@ jobs:
           gh release create "$iris_release_tag" --repo "$IRIS_REPOSITORY" --target "$IRIS_COMMIT" \
             --prerelease --title "Iris installierbare Test-APK ${IRIS_COMMIT:0:8}" \
             --notes-file dist/RELEASE_NOTES.md dist/iris-test-arm64.apk dist/SHA256SUMS \
-            dist/TEST_RESULTS.txt dist/APK_VERIFICATION.txt dist/ICU_VERIFICATION.txt
+            dist/TEST_RESULTS.txt dist/APK_VERIFICATION.txt dist/ICU_VERIFICATION.txt dist/MUSIC_NATIVE_TESTS.txt
