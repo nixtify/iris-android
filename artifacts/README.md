@@ -1,3 +1,15 @@
+# Aktuell: Stundenwetter und Sprach-/UI-Politur (02.11.2026)
+
+`iris-weather-polish-debug.apk` · 216664651 Bytes · ARM64 · minSdk28 / targetSdk36.
+Lokal: `/workspace/iris-weather-polish-debug.apk`.
+SHA-256: `e45c09959d463fda080a5bd3f942ee22c87d967ba409113fa5298f86c9246956`.
+Paket `app.iris.assistant.debug`, `4.2-debug` / Code19, Debug-Signatur v2.
+528 Unit-Tests bestanden, APK-Build und AndroidTest-Kotlin erfolgreich, Signatur und 16-KB-ZIP-Ausrichtung geprüft.
+**Keine Gerätetests.** Details: `reports/WEATHER_POLISH_VERIFICATION.md`, Anleitung `TESTANLEITUNG.md`.
+APK/Schlüssel nicht neu eingecheckt. Vorherige bereitgestellte APKs bleiben unverändert.
+Direkte GitHub-Release-Uploads waren in dieser Umgebung mit HTTP401 blockiert; Code/Prüfberichte
+werden im bestehenden Draft-PR #2 aktualisiert. Folgende Abschnitte beschreiben ältere Fassungen.
+
 # Aktuell: natürliche Wetterformulierungen (02.11.2026)
 
 `iris-natural-phrases-debug.apk` · 216582731 Bytes · ARM64 · minSdk28 / targetSdk36.

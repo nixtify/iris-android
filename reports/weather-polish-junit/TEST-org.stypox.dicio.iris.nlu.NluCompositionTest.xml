@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.stypox.dicio.iris.nlu.NluCompositionTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-11-02T16:50:11.707Z" hostname="50117f79157b" time="0.06">
+  <properties/>
+  <testcase name="place extraction preserves compound names while ending at the next clause" classname="org.stypox.dicio.iris.nlu.NluCompositionTest" time="0.024"/>
+  <testcase name="unresolved references never reuse an earlier request's city implicitly" classname="org.stypox.dicio.iris.nlu.NluCompositionTest" time="0.008"/>
+  <testcase name="an unresolved here question can be answered with a city and keeps tomorrow" classname="org.stypox.dicio.iris.nlu.NluCompositionTest" time="0.004"/>
+  <testcase name="conflicting bare locations cannot fall back to a default location" classname="org.stypox.dicio.iris.nlu.NluCompositionTest" time="0.002"/>
+  <testcase name="time alternatives ask and the reply keeps the requested date" classname="org.stypox.dicio.iris.nlu.NluCompositionTest" time="0.004"/>
+  <testcase name="explicit duplicate clock times are not different alternatives" classname="org.stypox.dicio.iris.nlu.NluCompositionTest" time="0.001"/>
+  <testcase name="an invalid alternative does not make the first clock time executable" classname="org.stypox.dicio.iris.nlu.NluCompositionTest" time="0.002"/>
+  <testcase name="unknown number spellings do not become a guessed executable clock time" classname="org.stypox.dicio.iris.nlu.NluCompositionTest" time="0.003"/>
+  <testcase name="a repeated first clock value cannot hide a third different alternative" classname="org.stypox.dicio.iris.nlu.NluCompositionTest" time="0.004"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

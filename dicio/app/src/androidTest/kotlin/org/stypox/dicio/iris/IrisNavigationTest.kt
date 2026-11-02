@@ -7,6 +7,7 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.junit.Rule
 import org.junit.Before
@@ -40,5 +41,21 @@ class IrisNavigationTest {
             device.findObject(back).click()
             assertTrue("Returns to shared menu", device.wait(Until.hasObject(menu), 5_000))
         }
+        device.pressBack()
+        assertTrue("Settings Back returns to Home", device.wait(Until.hasObject(By.text(java.util.regex.Pattern.compile("Womit kann ich helfen\\?|How can I help\\?"))), 5_000))
+    }
+    @Test
+    fun anExampleFillsTheDraftWithoutExecutingATimer() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val device = UiDevice.getInstance(instrumentation)
+        context.startActivity(requireNotNull(context.packageManager.getLaunchIntentForPackage(context.packageName))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK).putExtra("iris.route", "home"))
+        val example = By.text(java.util.regex.Pattern.compile("Timer für zehn Minuten|Set a timer for ten minutes"))
+        assertTrue("Home examples",device.wait(Until.hasObject(example),15_000))
+        val title = device.findObject(example).text
+        device.findObject(example).click()
+        assertEquals(title,device.findObject(By.clazz("android.widget.EditText")).text)
+        assertFalse("Example selection must not execute an action",device.hasObject(By.text(java.util.regex.Pattern.compile("Du|You"))))
     }
 }

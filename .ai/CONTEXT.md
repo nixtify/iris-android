@@ -1,26 +1,39 @@
-# Aktueller Projektkontext (02.11.2026)
+# Iris-Projektkontext (02.11.2026)
 
-Aktiver Branch: `codex/unified-voice-ui`, Basis `codex/alexa2-m0-m1` (d693d98d), ursprünglich
-`claude/iris-llm-first`. Nicht auf main arbeiten. Neuester Nutzerauftrag: sichtbare Dicio-UI ersetzen,
-alle aktiven Einstellungen/Original-Marmalade-Seiten in einer Navigation, zusammenhängendes Onboarding
-mit Seiten-/Restzahl, Home-Sprachchat, Zeit/datierter Wecker/Wetter morgen Paris. **Kein LLM.**
+Aktiv: `codex/unified-voice-ui`, ursprünglich von `claude/iris-llm-first` über `codex/alexa2-m0-m1`.
+Nicht auf main arbeiten. Quelle der Wahrheit: `PLAN.md`, Detailplan `docs/ALEXA2_PLAN.md`.
+Neuester Auftrag: im Plan weiterarbeiten und polieren. M2-Zeiträume plus Sprach-/UI-Politur umgesetzt;
+**nächster Funktionsschritt M3 Kalender**. Kein vollständiger Abschluss M0–M7.
 
-Wetterdienstwahl ist entschieden: **Breezy Weather per Gadgetbridge-Broadcast**, kein eigener Wetterdienst,
-kein Open-Meteo/OWM-Fallback, keine stille Geokodierung. `docs/BREEZY_WEATHER.md` ist der Vertrag.
-MainActivity → IrisRoot; neuer Code `iris/ui`, `iris/weather`, `iris/alarm`; Dicio bleibt Backend.
-Marmalade-Modell-/Stimmen-/Diktat-/Reader-/Benchmark-Seiten bleiben eingebettet. Wakeword/Keepalive
-wegen Leerlaufregel deaktiviert, originale Upstream-Quellen erhalten. Keine APKs/Schlüssel committen.
+**Kein LLM.** Marmalade STT → Iris-Regeln/Dicio-Skills → Marmalade TTS. Ein sichtbarer MainActivity-
+Host/NavHost/Theme; Original-STT/TTS-Seiten im gemeinsamen Menü. Dicio liefert Backend-Skills/Karten.
+Wakeword-/Keepalive-Dauerfunktion deaktiviert, keine STT-Application-Vorladung. Original-Diktat,
+Reader, Modelle/Stimmen/Effekte/Benchmarks und Testwerkzeuge erhalten. Keine APKs/Schlüssel committen.
 
-Automatischer letzter M1-Stand: 407 Tests/0 Fehler. Neue Ergebnisse: `reports/UNIFIED_UI_VERIFICATION.md`.
-Keine Geräteprüfung in dieser Umgebung (`adb devices` leer). M0-STT-Abnahme, Alarmton bei Sperre/Neustart,
-Breezy-Roundtrip, UI-Navigation und Leerlauf/Latenz auf Pixel weiterhin offen. Nicht M0–M7 als fertig melden.
-Hand-off: `HANDOFF.md`, `IMPLEMENTATION_STATUS.md`, `TESTANLEITUNG.md`; jüngste Aktualisierungen stehen oben.
+**Wetter ausschließlich Breezy/Gadgetbridge**, kein eigener Dienst/Geocoder/Netzwerkfallback.
+`iris/weather/BreezyData`: reale Tages-/Stundenfelder, Kelvin/Unix-Sekunden, bounded Payload.
+`WeatherForecast`: pure, uhr-injizierte Auswahl für jetzt/Tag/Stunde/Tageszeit/nächste Stunden,
+keine Interpolation/Tag-als-Stunde; Lücken, Duplikate, ungültige/mehrdeutige Zeitstempel und
+widersprüchliche Slots werden gemeldet. Maximaler Stunden-Regenwert, keine Gesamtwahrscheinlichkeit.
+Global konfigurierte Wetterzeitzone bleibt eine Grenze. Vertrag: `docs/BREEZY_WEATHER.md`.
 
-Aktuelle automatische Prüfung: **479 Tests / 0 Fehler**, APK-Build grün, Signatur und 16-KB-ZIP-Ausrichtung erfolgreich. Keine Gerätetests. APK `/workspace/iris-natural-phrases-debug.apk`, SHA-256 `a18ab342abb3f9ff83ae8cebc1b4cb92ddba05e80806401d4983243e13bde552`. Siehe reports/NATURAL_PHRASES_VERIFICATION.md.
+`iris/speech/SpeechSession`: bounded Cold-Queue, echte Start-/Endereignisse, alte Callbacks nach Stop/Close
+entwertet. Android-TTS-Adapter marshalt Thread-Aufrufe nach Main. `SpeechOutputDeviceWrapper.phase`
+versorgt Home ohne Polling. Vorbereiten ist nicht gleich Sprechen; Pixel-Audio weiterhin ungeprüft.
+`IrisRoot`: Beispiele nur Entwürfe, klare Statuswerte, konsistente Root-/Schrittnavigation, gespeicherte
+Setup-Phase fortsetzen. Cache-/Freigabenseiten klarer. Keine neuen Berechtigungen.
 
-Nutzer-Nachtrag: natürliche Wortreihenfolge / später Fuzzy Matching. Beispiel „Ich bin gerade in Köln
-kannst du mir sagen wie das Wetter morgen hier wird“. Erweiterung in PlaceExtractor/IntentRouter:
-Satzteilgrenzen, inner-satzlicher Ortsbezug, expliziter Anfrageort vor Hintergrundort; unaufgelöste
-Referenzen/mehrere Orte fragen zurück statt Standardort zu verwenden. TimeExtractor erkennt verschiedene
-Uhrzeitalternativen als Rückfrage. Noch kein allgemeiner Fuzzy-Matcher oder mehrturniger Standort-Kontext.
-Ausbaurichtung und Grenzen: docs/NLU_EVOLUTION.md. Neue Prüfung: reports/NATURAL_PHRASES_VERIFICATION.md.
+Verstehen: DE/EN-Slots vor Dicio-Fallback, Satzteilgrenzen und Ortsbezug innerhalb desselben Satzes.
+`PLACE_UNCLEAR` fragt vor Standardort-Fallback; Uhrzeitalternativen werden geklärt. Kein allgemeiner
+Fuzzy-Matcher oder mehrturniger Standort-Kontext. Ausbau: `docs/NLU_EVOLUTION.md`.
+
+Automatisch: **528 Unit-Tests / 0 Fehler**, Golden DE202/EN198; Gesamtbuild + AndroidTest-Kotlin grün,
+APK-Signatur v2 und 16-KB-ZIP-Ausrichtung geprüft. Kein Gerät angeschlossen; keine STT/TTS-, Breezy-,
+Wecker-, UI- oder Pixel-Latenz-/Akku-Messung. Bericht `reports/WEATHER_POLISH_VERIFICATION.md`.
+APK `/workspace/iris-weather-polish-debug.apk`, SHA-256
+`e45c09959d463fda080a5bd3f942ee22c87d967ba409113fa5298f86c9246956`.
+
+Weiter: `HANDOFF.md` (Code/Build), `IMPLEMENTATION_STATUS.md`, `TESTANLEITUNG.md`.
+M3 Kalender muss Leserechte, echte Daten, beschreibbare Kalender und **explizite Terminbestätigung vor
+Provider-Schreibzugriff** erhalten. Vorlagen nur bei Bedarf aus `ai-disabled/.../tools/AndroidTools.kt` lesen.
+Release/R8, French, Notizen/Tasks.org, Pop-up und allgemeines Fuzzy Matching bleiben Folgearbeit.

@@ -136,3 +136,35 @@ und anschließend per Mikrofon testen (gesprochene Erkennung am Live-Transkript 
 
 Nicht als freies Sprachverständnis interpretieren: Fuzzy-Erkennung von Zahlwortfehlern, regionale
 Uhrzeiten und langfristiger Dialog-/Standortkontext sind noch nicht allgemein umgesetzt.
+
+### Wetter-Zeiträume und Politur (aktuelle Fassung)
+
+Breezy Paris/Köln aktualisieren und in Iris prüfen: richtiger Ort, wirklicher Datenstand,
+Temperatur-Stundenwerte, Wetterzeitzone `Europe/Paris`/`Europe/Berlin`. Dann Text und Sprache vergleichen:
+
+- „Wie wird das Wetter morgen Vormittag in Köln?“ / Nachmittag / Abend.
+- „Wetter morgen in Paris um 17 Uhr“: genau den Stundenwert in Breezy vergleichen.
+- „Regnet es in den nächsten drei Stunden in Köln?“: Antwort nennt den echten Stundenbereich.
+  Der gemeldete Maximalwert ist eine stündliche Wahrscheinlichkeit, keine Gesamtwahrscheinlichkeit.
+- Fehlender Zeitraum oder Datenlücke: klare Meldung, keine Tageswerte als Stundenersatz.
+- Zeitzone auf eine gültige andere Zone ändern und anschließend zurückstellen; Vorhersage-Zuordnung prüfen.
+- Cache löschen: Liste wird leer; erneut in Breezy aktualisieren: Daten werden wieder übernommen.
+
+Politur prüfen:
+
+1. Im leeren Home einen Beispielsatz antippen: landet nur im Entwurf, führt noch keine Aktion aus.
+2. Text sofort nach Appstart senden: erste Antwort soll nach TTS-Bereitschaft gesprochen werden.
+   „Vorbereitung“ von tatsächlichem „Iris spricht“ unterscheiden. Bei fehlendem Modell Fehler prüfen.
+3. Während Vorbereitung/Wiedergabe Antwort stoppen oder Home verlassen; später darf keine alte
+   Antwort oder automatische Mikrofon-Wiederöffnung nachkommen.
+4. Aufnahme starten/beenden: Icon und Live-Text müssen den tatsächlichen Zustand widerspiegeln.
+5. Einrichtung unterbrechen, App neu öffnen und „Einrichtung fortsetzen“ wählen; Restseitenzahl und
+   ursprüngliche STT-/TTS-Schritte prüfen. Toolbar- und System-Zurück sollen dieselben Schritte nutzen.
+6. Home/Einstellungen wiederholt wechseln; Zurück aus Einstellungen führt zu Home, kein Tab-Stapel.
+7. Android-Schriftgröße stark erhöhen und Tastatur öffnen: Abschluss-/Home-Bedienelemente erreichbar?
+8. Weckerfreigaben einzeln entziehen/erteilen: verständliche Statuswerte und Systemlinks prüfen.
+   Bei dauerhaft verweigerter Benachrichtigungsfreigabe auch den neuen Einstellungen-Link verwenden.
+
+UIAutomator-Smoke-Test (oben genannter Klassenfilter) enthält nun Navigation/Zurück und Beispielentwurf.
+Er ist in dieser Fassung kompiliert, **nicht auf einem Gerät ausgeführt**. Audiogeräte-/Breezy-Roundtrip,
+Alarmton bei Sperre/Neustart sowie Latenz-/Akku-Messung bleiben offen.

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.stypox.dicio.util.LocaleUtilsTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-11-02T16:50:13.625Z" hostname="50117f79157b" time="0.006">
+  <properties/>
+  <testcase name="locale" classname="org.stypox.dicio.util.LocaleUtilsTest" time="0.002"/>
+  <testcase name="locale with different lower/upper case" classname="org.stypox.dicio.util.LocaleUtilsTest" time="0.0"/>
+  <testcase name="locale with underscores" classname="org.stypox.dicio.util.LocaleUtilsTest" time="0.0"/>
+  <testcase name="locale should not be found" classname="org.stypox.dicio.util.LocaleUtilsTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

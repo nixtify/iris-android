@@ -2,7 +2,7 @@
 > haben jetzt Vorrang vor der alten Reihenfolge M0–M7. **Kein LLM. Wetter nur über Breezy Weathers
 > Gadgetbridge-Weitergabe**, kein eigener Wetterdienst oder Geocoder. Die folgende ursprüngliche
 > Open-Meteo/OWM-Planung ist dadurch überholt. Siehe `docs/BREEZY_WEATHER.md`, `PLAN.md` (oberster
-> Abschnitt), `reports/UNIFIED_UI_VERIFICATION.md`. Stündliche Wetterdaten, Kalender und Geräteabnahmen
+> Abschnitt), `reports/UNIFIED_UI_VERIFICATION.md`. Stunden-/Tageszeitdaten sind inzwischen implementiert und JVM-geprüft; Kalender und Geräteabnahmen
 > bleiben offen; nicht alle Meilensteine als abgeschlossen melden. Aktiver Branch `codex/unified-voice-ui`.
 
 # Iris „Alexa 2.0" – Plan (Stand 02.11.2026)
@@ -61,7 +61,7 @@ Ziel: deterministisch, schnell (< 50 ms), testbar, mehrsprachig.
 - **Slot-Extraktoren** (rein Kotlin, je Sprache, mit Tests): `Date` (heute, morgen, übermorgen, Wochentage, „am Samstag", „in drei Tagen", „heute Abend", „nächste Woche" / today, tomorrow, weekdays, "in three days", "tonight", "next week"),
   `Time` („17 Uhr", „halb acht", „viertel nach drei", „in zehn Minuten" / "5 pm", "half past seven", "in ten minutes"), `Place` („in Köln", „für Hamburg", „in New York", Städte mit Leerzeichen und Artikeln), `Duration`, `Name` (Timer-Name), `Query` (Suche).
   Der Ort wird **erst nach Entfernen von Datums-/Zeitwörtern** bestimmt – das behebt „morgen in Köln".
-- **Ortsauflösung:** Geokodierung (Open-Meteo Geocoding oder OWM) mit Sprachparameter, Mehrdeutigkeiten melden („Meinst du Köln in Deutschland?" nur wenn nötig), Standard-Ort aus Einstellungen oder Gerätestandort (optional, Berechtigung nur auf Wunsch). **Kein stilles IP-Ortungs-Fallback**, wenn der Nutzer einen Ort genannt hat.
+- **Ortsauflösung (aktualisiert):** Abgleich gegen tatsächlich empfangene Breezy-Orte. Standardort oder eindeutiger gespeicherter Ort, sonst Rückfrage; unaufgelöstes „hier“ verwendet keinen Standardort. Kein eigener Geocoder, kein GPS-/IP-Fallback. Ortsaliase bleiben ein Ausbaupunkt.
 - **Dicio als Fallback:** Alles, was die Iris-Regeln nicht treffen, geht an Dicios `SkillRanker` (bestehende Skills bleiben nutzbar). Bei Unklarheit: kurze Rückfrage („Für welche Stadt?") statt Fehlermeldung.
 - **Tonfall/Persönlichkeit** bleibt Sache der Vorlagen (`PersonaPack`); der Router liefert **Situation + echte Werte**, nie Fließtext.
 - **Golden-Tests:** Korpus-Dateien `dicio/app/src/test/resources/nlu/de.tsv` und `en.tsv` (Äußerung → Intent + Slots), mindestens 150 Zeilen je Sprache, darunter alle Beispiele des Nutzers. Neue Regel = neue Zeilen. STT-typische Fehler (fehlende Satzzeichen, „wie wird das wetter morgen in köln") mit aufnehmen.
@@ -70,9 +70,9 @@ Ziel: deterministisch, schnell (< 50 ms), testbar, mehrsprachig.
 
 | Funktion | Beispiele (DE / EN) | Umsetzung |
 |---|---|---|
-| **Wetter** | „Was sagt das Wetter heute?", „Wetter morgen in Köln", „Wie wird das Wetter am Samstag in Berlin?", „Regnet es in den nächsten Stunden?", „Brauche ich einen Schirm/eine Jacke?" / "weather tomorrow in London", "will it rain this afternoon", "do I need an umbrella" | Forecast-Dienst mit Zeitraum (jetzt, heute, morgen, Wochentag, nächste Stunden). **Open-Meteo** (kein Schlüssel; Nutzungsbedingungen **vorher prüfen**) oder OpenWeatherMap-Forecast. „Jacke/Schirm" als **feste Regel** aus den Daten (Regenwahrscheinlichkeit, Temperatur), nicht per KI. Antwort nennt Ort **und** Zeitraum. Einheiten aus Einstellungen. |
+| **Wetter** | „Was sagt das Wetter heute?", „Wetter morgen in Köln", „Wie wird das Wetter am Samstag in Berlin?", „Regnet es in den nächsten Stunden?", „Brauche ich einen Schirm/eine Jacke?" / "weather tomorrow in London", "will it rain this afternoon", "do I need an umbrella" | Forecast-Dienst mit Zeitraum (jetzt, heute, morgen, Wochentag, nächste Stunden). **Breezy Weather** liefert Tages- und Stundenwerte über seine Gadgetbridge-Weitergabe; Iris ruft keinen eigenen Wetterdienst ab. „Jacke/Schirm" als **feste Regel** aus den Daten (Regenwahrscheinlichkeit, Temperatur), nicht per KI. Antwort nennt Ort **und** Zeitraum. Einheiten aus Einstellungen. |
 | **Uhrzeit/Datum** | „Wie spät ist es?", „Welcher Tag ist heute?" / "what time is it", "what's the date" | Dicio `current_time` + Datum, lokalisiert. |
-| **Wecker** | „Stell einen Wecker auf halb sieben", „Wecker für morgen um sieben", „Wann klingelt mein Wecker?", „Wann muss ich morgen aufstehen?" / "set an alarm for 6:30", "when is my next alarm", "when do I have to get up tomorrow" | `AlarmClock`-Intents + `getNextAlarmClock()`; Bestätigung nur, wenn Android sie liefert (ehrlich). Löschen über `ACTION_DISMISS_ALARM` nur wo möglich, sonst Uhr-App öffnen. „Morgen früh" ohne Uhrzeit → Rückfrage. |
+| **Wecker** | „Stell einen Wecker auf halb sieben", „Wecker für morgen um sieben", „Wann klingelt mein Wecker?", „Wann muss ich morgen aufstehen?" / "set an alarm for 6:30", "when is my next alarm", "when do I have to get up tomorrow" | Datierte einmalige Alarme über `AlarmManager.setAlarmClock`, datumslose Wecker über Uhr-App-Intent; `getNextAlarmClock()`; Bestätigung nur, wenn Android sie liefert (ehrlich). Löschen über `ACTION_DISMISS_ALARM` nur wo möglich, sonst Uhr-App öffnen. „Morgen früh" ohne Uhrzeit → Rückfrage. |
 | **Timer** | „Timer für zehn Minuten", „Stoppe den Timer", „Wie lange läuft der Timer noch?" / "set a timer for ten minutes" | Dicio `timer`; Dauer-Parser mit Zahlwörtern; „Timer für 17 Uhr" = Wecker (schon umgesetzt). |
 | **Kalender** | „Habe ich morgen Zeit?", „Was steht heute an?", „Trag Zahnarzt morgen um 15 Uhr ein" / "do I have anything tomorrow", "add dentist tomorrow at 3 pm" | `CalendarContract` lesen (Berechtigung erst bei Bedarf), „Zeit?" = freie Fenster/Terminliste für den Tag; Anlegen mit Rückfrage/Bestätigung, bevorzugt direkt speichern, sonst Kalender-Editor. Code-Vorlage: `dicio/app/src/ai-disabled/.../tools/AndroidTools.kt`. |
 | **Medien, Taschenlampe, App öffnen, Rechner, Suche, Navigation, Lyrics, Benachrichtigungen, Telefon, Übersetzung, Witz** | wie Dicio | Dicio-Skills prüfen, Muster für DE/EN erweitern (mehr Formulierungen), Ergebnis über `OutputMapper`/Persönlichkeit sprechen. Telefon nur mit Bestätigung. |
@@ -84,7 +84,7 @@ Ziel: deterministisch, schnell (< 50 ms), testbar, mehrsprachig.
 2. **Lückenliste:** Skript/Test, das aus `sentences/<sprache>/` und `skill_definitions.yml` eine Matrix „Skill × Sprache" erzeugt (`docs/LANGUAGE_MATRIX.md`). Fehlende deutsche/englische Muster zuerst schließen
    (heute fehlten de: flashlight, notify, joke – ergänzt, ungetestet).
 3. **Danach:** Französisch (Dicio hat 12 Dateien), dann Spanisch, Italienisch, weitere. Gleiche Router-Schnittstelle, pro Sprache nur Extraktoren + Muster + Korpus.
-4. **STT/TTS-Sprache folgt der App-Sprache.** Heute fragt `MarmaladeInput` fest `"de"` an (`engines.listen(..., language = "de")`) – auf die gewählte Sprache umstellen; Stimmenwahl je Sprache in den Marmalade-Einstellungen.
+4. **STT/TTS-Sprache folgt der App-Sprache.** `MarmaladeInput` verwendet inzwischen `LocaleManager`. TTS fordert die App-Sprache an und berücksichtigt die ausgewählte Marmalade-Stimme, wenn sie diese Sprache unterstützt. Stimmenwahl und tatsächliche Geräteprüfung bleiben erforderlich.
 
 ### 4.4 Oberfläche (Marmalade-Design, eine App)
 
@@ -119,7 +119,7 @@ Ziel: deterministisch, schnell (< 50 ms), testbar, mehrsprachig.
 |---|---|---|
 | **M0** | Baseline bestätigen | Build grün, 35 Tests grün; Nutzer meldet: STT-Einrichtung stürzt nicht mehr ab (Gerät). |
 | **M1** | **Verstehen v1:** `IntentRouter`, Slot-Extraktoren DE/EN, Golden-Korpus, Wetter-Muster-Fix | Alle Beispiele aus Abschnitt 2 Punkt 3 liefern Intent + Ort + Datum richtig; ≥ 150 Korpuszeilen je Sprache grün; „Wetter morgen in Köln" nennt Köln und morgen. |
-| **M2** | **Wetter v2** | Forecast (heute/morgen/Wochentag/nächste Stunden), Geokodierung, Regel „Jacke/Schirm", Antworten mit Ort + Zeitraum, Fehler ehrlich (Ort unbekannt → Rückfrage). Tests mit Fake-Netz. |
+| **M2** | **Wetter v2** | Breezy-Import für jetzt/Tag/Stunde/Tageszeit/nächste Stunden, Abgleich gespeicherter Orte, Regel „Jacke/Schirm", Ort/Zeitraum in Antworten, ehrliche Datenlücken. Fixture-/Uhr-Tests und echter Breezy-Geräteroundtrip; eigener Geocoder entfällt auf Nutzerwunsch. |
 | **M3** | **Wecker/Timer/Kalender v2** DE+EN | „Wann muss ich morgen aufstehen?", „Habe ich morgen Zeit?", Termin anlegen mit Bestätigung, Timer-Befehle; Berechtigungen erst bei Bedarf; Tests. |
 | **M4** | **Neue Oberfläche** | Eine Activity, Marmalade-Theme, Chatverlauf + Mikrofon + Live-Transkript; Dicios Home/Drawer nicht mehr sichtbar; alle bisherigen Skill-Ausgaben angezeigt. |
 | **M5** | **Einstellungen und Onboarding zusammengeführt** | Ein Menü, Marmalade-STT/TTS-Bildschirme als Unterseiten der gemeinsamen Navigation, keine zweite Activity/Kopfzeile; Onboarding-Ablauf; Persönlichkeit im neuen Design. |
@@ -130,7 +130,7 @@ Reihenfolge: M0 → M1 → M2 → M3 (Funktionen, UI-unabhängig, testbar am PC)
 
 ## 6. Risiken und Entscheidungen
 
-- **Geokodierung/Forecast-Dienst:** Open-Meteo ist meines Wissens ohne Schlüssel nutzbar; Bedingungen (Nutzung, Namensnennung, Limits) **vor dem Einbau lesen** und im Repo festhalten. Fallback: OpenWeatherMap (Dicio hat einen Schlüssel eingebaut; Forecast-Endpunkte prüfen).
+- **Breezy-Vertrag:** optionale externe Datenquelle, kein Iris-Wetterdienst. Gepinnte Protokollquellen, Datenlimits und Zeitstempel-/Zeitzonen-Grenzen stehen in `docs/BREEZY_WEATHER.md`. Echten Geräte-Roundtrip prüfen.
 - **UI-Einbettung der Marmalade-Bildschirme** kann an Activity-/Intent-Annahmen scheitern. Notfalls zuerst Links, dann schrittweise einbetten; dabei Design und Menüstruktur vereinheitlichen.
 - **Zwei Hilt-Graphen/Preferences:** Dicio und Marmalade haben eigene Initialisierer und Datastores (STT nutzt `@Named("iris-stt-settings")`). Beim Einbetten nicht vermischen.
 - **ONNX Runtime:** STT 1.28.0 und TTS (früher 1.26.0) laufen gemeinsam auf 1.28.0; Verträglichkeit auf dem Gerät beobachten.

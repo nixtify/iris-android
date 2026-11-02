@@ -1,0 +1,402 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.1.0/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build
+Warning: can't read local.properties: java.io.FileNotFoundException: /tmp/iris-current/dicio/local.properties (No such file or directory)
+> Task :dicio-sentences-compiler:sentences_compiler:compileJava UP-TO-DATE
+> Task :dicio-sentences-compiler:sentences_compiler:processResources NO-SOURCE
+> Task :dicio-sentences-compiler:sentences_compiler:classes UP-TO-DATE
+> Task :dicio-sentences-compiler:sentences_compiler:jar UP-TO-DATE
+> Task :unicode-cldr-plugin:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :sentences-compiler-plugin:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :sentences-compiler-plugin:compileKotlin UP-TO-DATE
+> Task :sentences-compiler-plugin:compileJava NO-SOURCE
+> Task :sentences-compiler-plugin:pluginDescriptors UP-TO-DATE
+> Task :sentences-compiler-plugin:processResources UP-TO-DATE
+> Task :sentences-compiler-plugin:classes UP-TO-DATE
+> Task :sentences-compiler-plugin:jar UP-TO-DATE
+> Task :unicode-cldr-plugin:compileKotlin UP-TO-DATE
+> Task :unicode-cldr-plugin:compileJava NO-SOURCE
+> Task :unicode-cldr-plugin:pluginDescriptors UP-TO-DATE
+> Task :unicode-cldr-plugin:processResources UP-TO-DATE
+> Task :unicode-cldr-plugin:classes UP-TO-DATE
+> Task :unicode-cldr-plugin:jar UP-TO-DATE
+Warning: SDK processing. This version only understands SDK XML versions up to 3 but an SDK XML file of version 4 was encountered. This can happen if you use versions of Android Studio and the command-line tools that were released at different times.
+Warning: SDK processing. This version only understands SDK XML versions up to 3 but an SDK XML file of version 4 was encountered. This can happen if you use versions of Android Studio and the command-line tools that were released at different times.
+Warning: SDK processing. This version only understands SDK XML versions up to 3 but an SDK XML file of version 4 was encountered. This can happen if you use versions of Android Studio and the command-line tools that were released at different times.
+
+The Kotlin Gradle plugin was loaded multiple times in different subprojects, which is not supported and may break the build.
+This might happen in subprojects that apply the Kotlin plugins with the Gradle 'plugins { ... }' DSL if they specify explicit versions, even if the versions are equal.
+Please add the Kotlin plugin to the common parent project or the root project, then remove the versions in the subprojects.
+If the parent project does not need the plugin, add 'apply false' to the plugin line.
+See: https://docs.gradle.org/current/userguide/plugins.html#sec:subprojects_plugins_dsl
+The Kotlin plugin was loaded in the following projects: ':app', ':marmalade-stt', ':marmalade-ui', ':textproc'
+> Task :dicio-numbers:numbers:checkKotlinGradlePluginConfigurationErrors
+> Task :textproc:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :dicio-numbers:numbers:compileKotlin UP-TO-DATE
+> Task :dicio-numbers:numbers:compileJava NO-SOURCE
+> Task :dicio-numbers:numbers:processResources UP-TO-DATE
+> Task :dicio-numbers:numbers:classes UP-TO-DATE
+> Task :dicio-numbers:numbers:jar UP-TO-DATE
+> Task :textproc:compileKotlin UP-TO-DATE
+> Task :textproc:compileJava NO-SOURCE
+> Task :textproc:processResources NO-SOURCE
+> Task :textproc:classes UP-TO-DATE
+> Task :textproc:jar UP-TO-DATE
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:sentencesCompiler UP-TO-DATE
+> Task :app:unicodeCldrLanguages UP-TO-DATE
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:dataBindingMergeDependencyArtifactsDebug UP-TO-DATE
+> Task :app:generateDebugResValues UP-TO-DATE
+> Task :app:generateDebugResources UP-TO-DATE
+> Task :marmalade-stt:preBuild UP-TO-DATE
+> Task :marmalade-stt:preDebugBuild UP-TO-DATE
+> Task :marmalade-stt:generateDebugResValues UP-TO-DATE
+> Task :marmalade-stt:generateDebugResources UP-TO-DATE
+> Task :marmalade-stt:packageDebugResources UP-TO-DATE
+> Task :marmalade-tts:preBuild UP-TO-DATE
+> Task :marmalade-tts:preDebugBuild UP-TO-DATE
+> Task :marmalade-tts:generateDebugResValues UP-TO-DATE
+> Task :marmalade-tts:generateDebugResources UP-TO-DATE
+> Task :marmalade-tts:packageDebugResources UP-TO-DATE
+> Task :marmalade-ui:preBuild UP-TO-DATE
+> Task :marmalade-ui:preDebugBuild UP-TO-DATE
+> Task :marmalade-ui:generateDebugResValues UP-TO-DATE
+> Task :marmalade-ui:generateDebugResources UP-TO-DATE
+> Task :marmalade-ui:packageDebugResources UP-TO-DATE
+> Task :skill:preBuild UP-TO-DATE
+> Task :skill:preDebugBuild UP-TO-DATE
+> Task :skill:generateDebugResValues UP-TO-DATE
+> Task :skill:generateDebugResources UP-TO-DATE
+> Task :skill:packageDebugResources UP-TO-DATE
+> Task :app:mergeDebugResources UP-TO-DATE
+> Task :app:packageDebugResources UP-TO-DATE
+> Task :marmalade-stt:processDebugNavigationResources UP-TO-DATE
+> Task :marmalade-tts:processDebugNavigationResources UP-TO-DATE
+> Task :marmalade-ui:processDebugNavigationResources UP-TO-DATE
+> Task :skill:processDebugNavigationResources UP-TO-DATE
+> Task :app:processDebugNavigationResources UP-TO-DATE
+> Task :app:parseDebugLocalResources UP-TO-DATE
+> Task :marmalade-stt:parseDebugLocalResources UP-TO-DATE
+> Task :marmalade-stt:generateDebugRFile UP-TO-DATE
+> Task :marmalade-tts:parseDebugLocalResources UP-TO-DATE
+> Task :marmalade-tts:generateDebugRFile UP-TO-DATE
+> Task :marmalade-ui:parseDebugLocalResources UP-TO-DATE
+> Task :marmalade-ui:generateDebugRFile UP-TO-DATE
+> Task :skill:parseDebugLocalResources UP-TO-DATE
+> Task :skill:generateDebugRFile UP-TO-DATE
+> Task :app:dataBindingGenBaseClassesDebug UP-TO-DATE
+> Task :app:generateDebugBuildConfig UP-TO-DATE
+> Task :app:protobufDummy UP-TO-DATE
+> Task :app:extractDebugProto UP-TO-DATE
+> Task :marmalade-stt:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :marmalade-stt:generateDebugBuildConfig UP-TO-DATE
+> Task :marmalade-ui:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :marmalade-ui:compileDebugKotlin UP-TO-DATE
+> Task :marmalade-ui:javaPreCompileDebug UP-TO-DATE
+> Task :marmalade-ui:compileDebugJavaWithJavac NO-SOURCE
+> Task :marmalade-ui:bundleLibCompileToJarDebug UP-TO-DATE
+> Task :marmalade-stt:kspDebugKotlin UP-TO-DATE
+> Task :marmalade-stt:compileDebugKotlin UP-TO-DATE
+> Task :marmalade-stt:javaPreCompileDebug UP-TO-DATE
+> Task :marmalade-stt:compileDebugJavaWithJavac UP-TO-DATE
+> Task :marmalade-ui:bundleLibRuntimeToJarDebug UP-TO-DATE
+> Task :marmalade-stt:transformDebugClassesWithAsm UP-TO-DATE
+> Task :marmalade-stt:bundleLibRuntimeToJarDebug UP-TO-DATE
+> Task :marmalade-stt:processDebugJavaRes UP-TO-DATE
+> Task :marmalade-stt:createFullJarDebug UP-TO-DATE
+> Task :marmalade-tts:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :marmalade-tts:generateDebugBuildConfig UP-TO-DATE
+> Task :marmalade-tts:kspDebugKotlin
+> Task :marmalade-tts:compileDebugKotlin
+w: file:///tmp/iris-current/dicio/marmalade-tts/src/main/java/app/marmalade/tts/audio/Synthesizer.kt:147:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///tmp/iris-current/dicio/marmalade-tts/src/main/java/app/marmalade/tts/data/VoiceLatency.kt:40:26 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///tmp/iris-current/dicio/marmalade-tts/src/main/java/app/marmalade/tts/data/cloud/CloudProviderStore.kt:63:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///tmp/iris-current/dicio/marmalade-tts/src/main/java/app/marmalade/tts/di/AppModule.kt:101:14 'fun fallbackToDestructiveMigration(): RoomDatabase.Builder<MarmaladeDb>' is deprecated. Replace by overloaded version with parameter to indicate if all tables should be dropped or not.
+w: file:///tmp/iris-current/dicio/marmalade-tts/src/main/java/app/marmalade/tts/engine/PocketDevEngine.kt:76:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///tmp/iris-current/dicio/marmalade-tts/src/main/java/app/marmalade/tts/engine/PocketEngine.kt:98:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///tmp/iris-current/dicio/marmalade-tts/src/main/java/app/marmalade/tts/engine/api/CompressedAudioDecoder.kt:144:28 'static field INFO_OUTPUT_BUFFERS_CHANGED: Int' is deprecated. Deprecated in Java.
+w: file:///tmp/iris-current/dicio/marmalade-tts/src/main/java/app/marmalade/tts/engine/kitten/KittenDirectEngine.kt:174:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///tmp/iris-current/dicio/marmalade-tts/src/main/java/app/marmalade/tts/engine/kokoro/KokoroDirectEngine.kt:342:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///tmp/iris-current/dicio/marmalade-tts/src/main/java/app/marmalade/tts/engine/vits/VitsDirectEngine.kt:132:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///tmp/iris-current/dicio/marmalade-tts/src/main/java/app/marmalade/tts/install/EngineCatalog.kt:164:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///tmp/iris-current/dicio/marmalade-tts/src/main/java/app/marmalade/tts/install/EngineCatalog.kt:170:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///tmp/iris-current/dicio/marmalade-tts/src/main/java/app/marmalade/tts/install/EngineCatalog.kt:171:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///tmp/iris-current/dicio/marmalade-tts/src/main/java/app/marmalade/tts/service/EngineResidency.kt:92:29 The corresponding parameter in the supertype 'ResidencyPort' is named 'engine'. This may cause problems when calling this function with named arguments.
+w: file:///tmp/iris-current/dicio/marmalade-tts/src/main/java/app/marmalade/tts/service/EngineResidency.kt:105:27 The corresponding parameter in the supertype 'ResidencyPort' is named 'engine'. This may cause problems when calling this function with named arguments.
+w: file:///tmp/iris-current/dicio/marmalade-tts/src/main/java/app/marmalade/tts/service/KeepaliveCoordinator.kt:32:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///tmp/iris-current/dicio/marmalade-tts/src/main/java/app/marmalade/tts/service/MarmaladeSynthService.kt:715:49 'fun get(p0: String!): Any?' is deprecated. Deprecated in Java.
+w: file:///tmp/iris-current/dicio/marmalade-tts/src/main/java/app/marmalade/tts/service/MarmaladeSynthService.kt:717:51 'fun get(p0: String!): Any?' is deprecated. Deprecated in Java.
+w: file:///tmp/iris-current/dicio/marmalade-tts/src/main/java/app/marmalade/tts/service/SpeakShim.kt:103:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///tmp/iris-current/dicio/marmalade-tts/src/main/java/app/marmalade/tts/service/TopAppHold.kt:39:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///tmp/iris-current/dicio/marmalade-tts/src/main/java/app/marmalade/tts/ui/AppRoot.kt:227:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///tmp/iris-current/dicio/marmalade-tts/src/main/java/app/marmalade/tts/ui/components/JarMascot.kt:334:13 'fun quadraticBezierTo(x1: Float, y1: Float, x2: Float, y2: Float): Unit' is deprecated. Use quadraticTo() for consistency with cubicTo().
+w: file:///tmp/iris-current/dicio/marmalade-tts/src/main/java/app/marmalade/tts/ui/reader/ReaderScreen.kt:256:43 'fun centerAlignedTopAppBarColors(): TopAppBarColors' is deprecated. Use topAppBarColors instead.
+w: file:///tmp/iris-current/dicio/marmalade-tts/src/main/java/app/marmalade/tts/ui/reader/ReaderScreen.kt:258:43 'fun centerAlignedTopAppBarColors(containerColor: Color = ..., scrolledContainerColor: Color = ..., navigationIconContentColor: Color = ..., titleContentColor: Color = ..., actionIconContentColor: Color = ...): TopAppBarColors' is deprecated. Use topAppBarColors instead.
+w: file:///tmp/iris-current/dicio/marmalade-tts/src/main/java/app/marmalade/tts/ui/reader/ReaderViewModel.kt:160:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to property.
+- To opt in to applying to both value parameter and property, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///tmp/iris-current/dicio/marmalade-tts/src/main/java/app/marmalade/tts/ui/screen/AliasScreen.kt:46:8 'typealias MenuAnchorType = ExposedDropdownMenuAnchorType' is deprecated. Renamed to ExposedDropdownMenuAnchorType.
+w: file:///tmp/iris-current/dicio/marmalade-tts/src/main/java/app/marmalade/tts/ui/screen/AliasScreen.kt:1442:33 'typealias MenuAnchorType = ExposedDropdownMenuAnchorType' is deprecated. Renamed to ExposedDropdownMenuAnchorType.
+w: file:///tmp/iris-current/dicio/marmalade-tts/src/main/java/app/marmalade/tts/ui/screen/BenchmarkViewModel.kt:56:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///tmp/iris-current/dicio/marmalade-tts/src/main/java/app/marmalade/tts/ui/screen/CloudApiViewModel.kt:58:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///tmp/iris-current/dicio/marmalade-tts/src/main/java/app/marmalade/tts/ui/screen/EffectEditorViewModel.kt:50:9 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///tmp/iris-current/dicio/marmalade-tts/src/main/java/app/marmalade/tts/ui/screen/EffectsViewModel.kt:47:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///tmp/iris-current/dicio/marmalade-tts/src/main/java/app/marmalade/tts/ui/screen/EnginesViewModel.kt:65:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///tmp/iris-current/dicio/marmalade-tts/src/main/java/app/marmalade/tts/ui/screen/SpeakViewModel.kt:103:9 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///tmp/iris-current/dicio/marmalade-tts/src/main/java/app/marmalade/tts/ui/screen/VoicePickerSheet.kt:127:38 Condition is always 'true'.
+w: file:///tmp/iris-current/dicio/marmalade-tts/src/main/java/app/marmalade/tts/ui/screen/VoicePreview.kt:41:9 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+
+> Task :marmalade-tts:javaPreCompileDebug UP-TO-DATE
+> Task :marmalade-tts:compileDebugJavaWithJavac UP-TO-DATE
+> Task :marmalade-tts:transformDebugClassesWithAsm
+> Task :marmalade-tts:bundleLibRuntimeToJarDebug
+> Task :marmalade-tts:processDebugJavaRes UP-TO-DATE
+> Task :marmalade-tts:createFullJarDebug
+> Task :marmalade-ui:processDebugJavaRes UP-TO-DATE
+> Task :marmalade-ui:createFullJarDebug UP-TO-DATE
+> Task :skill:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :skill:compileDebugKotlin UP-TO-DATE
+> Task :skill:javaPreCompileDebug UP-TO-DATE
+> Task :skill:compileDebugJavaWithJavac NO-SOURCE
+> Task :skill:bundleLibRuntimeToJarDebug UP-TO-DATE
+> Task :skill:processDebugJavaRes UP-TO-DATE
+> Task :skill:createFullJarDebug UP-TO-DATE
+> Task :app:extractIncludeDebugProto
+> Task :app:extractProto UP-TO-DATE
+> Task :app:generateDebugProto UP-TO-DATE
+> Task :marmalade-stt:writeDebugAarMetadata UP-TO-DATE
+> Task :marmalade-tts:writeDebugAarMetadata UP-TO-DATE
+> Task :marmalade-ui:writeDebugAarMetadata UP-TO-DATE
+> Task :skill:writeDebugAarMetadata UP-TO-DATE
+> Task :app:checkDebugAarMetadata UP-TO-DATE
+> Task :app:compileDebugNavigationResources UP-TO-DATE
+> Task :app:mapDebugSourceSetPaths UP-TO-DATE
+> Task :app:createDebugCompatibleScreenManifests UP-TO-DATE
+> Task :app:extractDeepLinksDebug UP-TO-DATE
+> Task :marmalade-stt:extractDeepLinksDebug UP-TO-DATE
+> Task :marmalade-stt:processDebugManifest UP-TO-DATE
+> Task :marmalade-tts:extractDeepLinksDebug UP-TO-DATE
+> Task :marmalade-tts:processDebugManifest UP-TO-DATE
+> Task :marmalade-ui:extractDeepLinksDebug UP-TO-DATE
+> Task :marmalade-ui:processDebugManifest UP-TO-DATE
+> Task :skill:extractDeepLinksDebug UP-TO-DATE
+> Task :skill:processDebugManifest UP-TO-DATE
+> Task :app:processDebugMainManifest UP-TO-DATE
+> Task :app:processDebugManifest UP-TO-DATE
+> Task :app:processDebugManifestForPackage UP-TO-DATE
+> Task :marmalade-stt:compileDebugLibraryResources UP-TO-DATE
+> Task :marmalade-tts:compileDebugLibraryResources UP-TO-DATE
+> Task :marmalade-ui:compileDebugLibraryResources UP-TO-DATE
+> Task :skill:compileDebugLibraryResources UP-TO-DATE
+> Task :app:processDebugResources UP-TO-DATE
+> Task :marmalade-stt:bundleLibCompileToJarDebug UP-TO-DATE
+> Task :marmalade-tts:bundleLibCompileToJarDebug
+> Task :skill:bundleLibCompileToJarDebug UP-TO-DATE
+> Task :app:kspDebugKotlin
+> Task :app:compileDebugKotlin
+> Task :app:javaPreCompileDebug UP-TO-DATE
+> Task :app:compileDebugJavaWithJavac UP-TO-DATE
+> Task :app:hiltAggregateDepsDebug UP-TO-DATE
+> Task :app:hiltJavaCompileDebug UP-TO-DATE
+> Task :app:transformDebugClassesWithAsm
+> Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:processDebugJavaRes UP-TO-DATE
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:extractIncludeDebugUnitTestProto
+> Task :app:extractTestDebugProto UP-TO-DATE
+> Task :app:extractTestProto UP-TO-DATE
+> Task :app:generateDebugUnitTestProto NO-SOURCE
+> Task :app:kspDebugUnitTestKotlin
+
+> Task :app:compileDebugUnitTestKotlin
+w: file:///tmp/iris-current/dicio/app/src/test/kotlin/org/stypox/dicio/iris/nlu/NluGoldenTest.kt:9:33 Only safe (?.) or non-null asserted (!!.) calls are allowed on a nullable receiver of type 'ClassLoader?'.
+w: file:///tmp/iris-current/dicio/app/src/test/kotlin/org/stypox/dicio/iris/weather/WeatherForecastTest.kt:23:109 'constructor(p0: String!): Locale' is deprecated. Deprecated in Java.
+
+> Task :app:javaPreCompileDebugUnitTest UP-TO-DATE
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:hiltAggregateDepsDebugUnitTest UP-TO-DATE
+> Task :app:hiltJavaCompileDebugUnitTest NO-SOURCE
+> Task :app:processDebugUnitTestJavaRes
+> Task :app:transformDebugUnitTestClassesWithAsm
+> Task :app:testDebugUnitTest
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :app:mergeDebugShaders UP-TO-DATE
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :marmalade-stt:mergeDebugShaders UP-TO-DATE
+> Task :marmalade-stt:compileDebugShaders NO-SOURCE
+> Task :marmalade-stt:generateDebugAssets UP-TO-DATE
+> Task :marmalade-stt:mergeDebugAssets UP-TO-DATE
+> Task :marmalade-tts:mergeDebugShaders UP-TO-DATE
+> Task :marmalade-tts:compileDebugShaders NO-SOURCE
+> Task :marmalade-tts:generateDebugAssets UP-TO-DATE
+> Task :marmalade-tts:mergeDebugAssets UP-TO-DATE
+> Task :marmalade-ui:mergeDebugShaders UP-TO-DATE
+> Task :marmalade-ui:compileDebugShaders NO-SOURCE
+> Task :marmalade-ui:generateDebugAssets UP-TO-DATE
+> Task :marmalade-ui:mergeDebugAssets UP-TO-DATE
+> Task :skill:mergeDebugShaders UP-TO-DATE
+> Task :skill:compileDebugShaders NO-SOURCE
+> Task :skill:generateDebugAssets UP-TO-DATE
+> Task :skill:mergeDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets UP-TO-DATE
+> Task :app:compressDebugAssets UP-TO-DATE
+> Task :app:l8DexDesugarLibDebug UP-TO-DATE
+> Task :app:desugarDebugFileDependencies UP-TO-DATE
+> Task :app:dexBuilderDebug
+> Task :app:mergeDebugGlobalSynthetics UP-TO-DATE
+> Task :app:mergeDebugJavaResource
+> Task :app:checkDebugDuplicateClasses UP-TO-DATE
+> Task :app:mergeExtDexDebug UP-TO-DATE
+> Task :marmalade-stt:bundleLibRuntimeToDirDebug UP-TO-DATE
+> Task :marmalade-tts:bundleLibRuntimeToDirDebug
+> Task :skill:bundleLibRuntimeToDirDebug UP-TO-DATE
+> Task :marmalade-ui:bundleLibRuntimeToDirDebug UP-TO-DATE
+> Task :app:mergeLibDexDebug
+> Task :app:mergeProjectDexDebug
+> Task :app:mergeDebugJniLibFolders UP-TO-DATE
+> Task :marmalade-stt:mergeDebugJniLibFolders UP-TO-DATE
+> Task :marmalade-stt:mergeDebugNativeLibs UP-TO-DATE
+> Task :marmalade-stt:copyDebugJniLibsProjectOnly UP-TO-DATE
+> Task :marmalade-tts:configureCMakeDebug[arm64-v8a]
+> Task :marmalade-tts:buildCMakeDebug[arm64-v8a]
+> Task :marmalade-tts:mergeDebugJniLibFolders UP-TO-DATE
+> Task :marmalade-tts:mergeDebugNativeLibs UP-TO-DATE
+> Task :marmalade-tts:copyDebugJniLibsProjectOnly UP-TO-DATE
+> Task :marmalade-ui:mergeDebugJniLibFolders UP-TO-DATE
+> Task :marmalade-ui:mergeDebugNativeLibs NO-SOURCE
+> Task :marmalade-ui:copyDebugJniLibsProjectOnly UP-TO-DATE
+> Task :skill:mergeDebugJniLibFolders UP-TO-DATE
+> Task :skill:mergeDebugNativeLibs NO-SOURCE
+> Task :skill:copyDebugJniLibsProjectOnly UP-TO-DATE
+> Task :app:mergeDebugNativeLibs UP-TO-DATE
+> Task :app:stripDebugDebugSymbols UP-TO-DATE
+> Task :app:validateSigningDebug UP-TO-DATE
+> Task :app:writeDebugAppMetadata UP-TO-DATE
+> Task :app:writeDebugSigningConfigVersions UP-TO-DATE
+> Task :app:packageDebug
+> Task :app:createDebugApkListingFileRedirect UP-TO-DATE
+> Task :app:assembleDebug
+> Task :app:preDebugAndroidTestBuild SKIPPED
+> Task :app:dataBindingMergeDependencyArtifactsDebugAndroidTest UP-TO-DATE
+> Task :app:generateDebugAndroidTestResValues UP-TO-DATE
+> Task :app:generateDebugAndroidTestResources UP-TO-DATE
+> Task :app:mergeDebugAndroidTestResources UP-TO-DATE
+> Task :app:dataBindingGenBaseClassesDebugAndroidTest UP-TO-DATE
+> Task :app:processDebugAndroidTestManifest UP-TO-DATE
+> Task :app:generateDebugAndroidTestBuildConfig UP-TO-DATE
+> Task :app:extractAndroidTestDebugProto UP-TO-DATE
+> Task :app:extractAndroidTestProto UP-TO-DATE
+> Task :app:extractIncludeDebugAndroidTestProto
+> Task :app:generateDebugAndroidTestProto NO-SOURCE
+> Task :app:checkDebugAndroidTestAarMetadata UP-TO-DATE
+> Task :app:processDebugAndroidTestNavigationResources UP-TO-DATE
+> Task :app:compileDebugAndroidTestNavigationResources UP-TO-DATE
+> Task :app:mapDebugAndroidTestSourceSetPaths UP-TO-DATE
+> Task :app:processDebugAndroidTestResources UP-TO-DATE
+> Task :app:kspDebugAndroidTestKotlin
+> Task :app:compileDebugAndroidTestKotlin
+w: Detected multiple Kotlin daemon sessions at
+
+[Incubating] Problems report is available at: file:///tmp/iris-current/dicio/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.1.0/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 4m 31s
+193 actionable tasks: 30 executed, 163 up-to-date

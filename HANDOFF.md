@@ -1,100 +1,76 @@
-## Aktuelle Übergabe: `codex/unified-voice-ui` (02.11.2026)
+# Übergabe (02.11.2026)
 
-Dieser Abschnitt ersetzt widersprechende ältere Angaben weiter unten. Ausgangsbasis: `codex/alexa2-m0-m1`
-(d693d98d), davor `claude/iris-llm-first`. Der neueste Nutzerauftrag priorisiert die gemeinsame UI und
-Breezy Weather; kein LLM und keine neue Wetterdienst-Integration.
+Aktiv: `codex/unified-voice-ui`, ursprünglich `claude/iris-llm-first`, nicht main. Lies zuerst
+`.ai/CONTEXT.md`, `PLAN.md`, `docs/ALEXA2_PLAN.md`; aktuellen Prüfbericht und `IMPLEMENTATION_STATUS.md` beachten.
+Kein LLM; Wetter nur aus Breezy/Gadgetbridge. Quellen, Testwerkzeuge und Lizenzen erhalten.
 
-- `MainActivity`: einziges sichtbares Hauptfenster, Marmalade-Theme. Alte STT/TTS-/Iris-Settings-Activities
-  sind nur Weiterleitungsadapter für bestehende Android-Einstiege; IME/Sprachsheet/Reader-Dienste bleiben.
-- `iris/ui/IrisRoot.kt`: gemeinsamer NavHost, Home-Sprachchat, Einstellungen, zusammenhängender
-  STT→TTS→Wecker→Wetter→Test-Ablauf. `SetupProgress` zählt die tatsächlichen Originalschritte.
-- Je `marmalade-{stt,tts}/…/ui/IrisDestinations.kt`: sämtliche Original-Compose-Ziele ohne deren separate
-  AppRoots. Routen `stt/…`, `tts/…`; Originalquellen im Repo bleiben erhalten.
-- `iris/weather/`: begrenzter Gadgetbridge-JSON/Gzip-Parser, freiwillig aktivierter Broadcast-Empfang,
-  lokale Ablage und situationsbasierte Antworten. Kein HTTP, keine Standortabfrage. Siehe `docs/BREEZY_WEATHER.md`.
-- `iris/alarm/`: einmalige datierte Alarme über `setAlarmClock`, Aufwecken per Notification/Full-Screen-
-  Intent und Klingelseite derselben MainActivity. DST-Lücken/Mehrdeutigkeiten werden abgelehnt.
-  Kein Alarm-Dauerdienst. Neustartwiederherstellung nach Entsperren; unbedingt Gerätetest nach Anleitung.
-- `SpokenOutput`: Chat zeigt exakt die gesprochene Persönlichkeitsantwort; grafische Dicio-Skill-Ausgaben
-  bleiben darunter bedienbar, Backend-Konversationen erhalten das originale Ergebnisobjekt.
-- Erscheinungsbild: STT und TTS lesen dieselben Appearance-Schlüssel im TTS-Preferences-Store.
-  Frühere getrennte STT-Farbwahl wird nicht migriert; der bestehende TTS-Wert ist maßgeblich.
-- Dicio-WakeService/Boot-Autostart und TTS-Keepalive sind deaktiviert; keine STT-Vorladung beim Appstart.
-  Mikrofonressourcen und eigener TTS-Client werden beim Verlassen des Hauptfensters freigegeben.
-  Externe explizite TTS-/Diktat-Sitzungen behalten ihre Originallebensdauer.
+## Aktuelle Code-Einstiege
 
-Prüfergebnisse, APK-Prüfsumme und offene Punkte: `reports/UNIFIED_UI_VERIFICATION.md`.
-Nicht als vollständigen Abschluss M0–M7 ausgeben. Kalender/Notizen/Tasks.org, stündliches Wetter,
-Pop-up über allen Apps, Instrumentierung und Pixel-Latenz bleiben Folgearbeit.
+- `MainActivity`: einziges sichtbares Hauptfenster/Marmalade-Theme. STT-/TTS-/Iris-Settings-Activities
+  sind Kompatibilitätsweiterleitungen; Original-IME/Sprachsheet/Reader-Einstiege bleiben.
+- `iris/ui/IrisRoot.kt`: gemeinsamer NavHost, Home/Settings, echte Aufnahme-/TTS-Zustände, Beispiele
+  als Entwürfe, Einrichtung mit Wiederaufnahme der gespeicherten Phase. `SetupProgress` zählt die
+  tatsächlichen 6/7 STT- und 7 TTS-Schritte plus vier gemeinsame Seiten (17/18).
+- Je `marmalade-{stt,tts}/…/ui/IrisDestinations.kt`: Originalseiten im gemeinsamen Graph, Routen
+  `stt/…`, `tts/…`. Top-Level-Originalseiten haben nun Zurück. STT-/TTS-Schritte nutzen ihre ursprüngliche
+  Back-Logik auch über den gemeinsamen Toolbar-/System-Back.
+- `iris/ui/ConnectionSettings.kt`: reale Weckerfreigaben/Systemlinks; Breezy-Opt-in, Cache-Datenstand,
+  Stundenanzahl, Löschen und Zeitzone. Dicio-Wetterstandardort/Einheiten bleiben dieselben Preferences.
+- `iris/weather/BreezyData.kt`: begrenzter Gzip/JSON-Parser, Kelvin/Unix-Sekunden, max.192 Stundenzeilen.
+  `BreezyReceiver.kt`: passiver Opt-in-Receiver und private Cacheablage, kein HTTP oder Polling.
+- `iris/weather/WeatherForecast.kt`: **reine, mit injizierter Uhr geprüfte** Stunden-/Tagesauswahl und
+  Ergebnis-Situationen/Slots. Lücken/Duplikate/ungültige Zeitstempel/Zeitzonen-Mehrdeutigkeiten werden
+  nicht interpoliert. `WeatherAnswer.kt` ist nur Android-Preferences-/Persona-Adapter.
+- `iris/speech/SpeechSession.kt`: bounded cold queue (8), tatsächliche Start-/End-/Fehlerereignisse,
+  entwertete alte IDs/Callbacks nach Stop/Close. `AndroidTtsSpeechDevice` marshalt auch Aufrufe des
+  Evaluator-Threads auf Main. `SpeechOutputDeviceWrapper.phase` liefert UI-Zustände ohne Polling.
+- `iris/nlu/`: Normalizer/Slot-Extraktoren/Router; `IntentBridge` vor Dicio SkillRanker. Bei
+  `PLACE_UNCLEAR` zwingende Rückfrage vor Standardort-Fallback. Expliziter Anfrageort hat Vorrang
+  vor „Ich bin in …“. Keine mehrturnige Standort-Erinnerung, kein allgemeiner Fuzzy-Matcher.
+- `iris/alarm/`: datierte einmalige `setAlarmClock`-Alarme; UI-Klingelseite über FSI/Notification,
+  kein Dauerdienst. Bestätigung nur via `getNextAlarmClock`, DST-Lücken/Mehrdeutigkeiten abgelehnt.
+- `SpokenOutput`: gesprochene Persönlichkeitsantwort im Chat, ursprüngliche Skill-Karten und
+  Backend-Konversationen bleiben erhalten. Situationen/Slot-Regeln: `iris/agent/PersonaPack.kt`.
 
-# Übergabe (Stand 31.10.2026, Branch `claude/iris-llm-first`)
-
-> **Nächste Arbeit: `docs/ALEXA2_PLAN.md` (Meilensteine M0–M7). Prompt für eine umsetzende KI: `docs/IMPLEMENTATION_PROMPT.md`.**
-
-## Aktueller Stand in einem Absatz
-
-Phase 1 („gute Alexa" ohne KI) ist gebaut und getestet (35 Unit-Tests). **Lies `PLAN.md` als Erstes**: Vision, Entscheidungen, Phasen, Werkzeugliste, Regeln.
-Der KI-Teil (Agent, Werkzeug-Aufrufe, Gemma/Qwen/Cloud, Modelldownload) wurde bewusst **ausgebaut** und liegt unverändert in
-`dicio/app/src/ai-disabled/` (nicht Teil der APK, Wiedereinbau in der dortigen README). Gründe: 40 s Kaltstart des lokalen Modells auf dem Pixel,
-Nutzer will keinen Dauerverbrauch.
-
-## Wo was liegt (`dicio/app/src/main/kotlin/org/stypox/dicio/iris/`)
-
-- `classic/ClassicIntents.kt` – deterministische Wecker-Befehle; `classic/AlarmActions.kt` – Uhr-App-Intent + Bestätigung über `getNextAlarmClock`.
-- `classic/OutputMapper.kt` – übersetzt ein Dicio-Ergebnis in eine **Situation** + **echte Werte** für die Persönlichkeit.
-- `agent/PersonaPack.kt` – Format `iris-persona-2`: Situationen, Pflicht-/erlaubte Platzhalter, Wortbausteine, Parser mit deutschen Fehlermeldungen, `render()`.
-- `agent/PersonaPrompt.kt` – Vorlage, die der Nutzer in eine beliebige KI kopiert (identisch zu `docs/PERSONALITY_WORKFLOW.md`).
-- `classic/PersonaPhrases.kt` – eingebaute Stile (Bestätigungen); `agent/Persona.kt` – Stilliste, Standard „Sekretär (Jarvis)".
-- `core/IrisPrefs.kt`, `core/PersonaStore.kt` – Einstellungen, importierte Pakete (JSON in `filesDir/iris-personas`).
-- `ui/IrisSettingsActivity.kt` – Einstieg zu den Marmalade-Oberflächen, Persönlichkeit wählen/importieren/löschen.
-- `MarmaladeInput.kt` – STT-Adapter (Marmalade → Dicio-Eingabe); Mikrofon-Tippen unterbricht die Sprachausgabe.
-- Eingriffe in Dicio (mit „Iris" kommentiert): `eval/SkillEvaluator.kt` (Wecker-Befehle, Persönlichkeit beim Sprechen), `eval/SkillHandler.kt`
-  (`skillsById`), `settings/MainSettingsScreen.kt` (Eintrag), `MainActivity.kt` (Erststart-Einrichtung), `*Output.kt` (Felder öffentlich), Manifest
-  (Dicios eigener `RecognitionService` entfernt, Label „Iris"), `build.gradle.kts`, `sentences/de/{flashlight,notify,joke}.yml`.
+Appearance: STT/TTS lesen dieselben Theme-Schlüssel im TTS-Preferences-Store; alte getrennte STT-
+Farbwahl wird nicht migriert. WakeService/Boot-Dauerlauschen und TTS-Keepalive deaktiviert. Originale
+Modelle/Stimmen/Reader/Diktat/Effekte/Benchmarks bleiben verfügbar. Keine Modellvorladung im Application-
+Start. Explizite externe TTS-/Diktat-/Download-Sitzungen behalten ihre Originallebensdauer.
 
 ## Build
 
-Siehe `README.md`/`IMPLEMENTATION_STATUS.md` (Umgebungsfallen). `cd dicio && ./gradlew :app:testDebugUnitTest :app:assembleDebug --no-daemon`;
-Erstbuild ~8 Minuten, danach ~1 Minute. Ausgabe: `dicio/app/build/outputs/apk/debug/app-debug.apk`.
+JDK21 und JDK17, SDK36, NDK26.3.11579264, CMake3.22.1. Compose-BOM muss für alle Module identisch bleiben.
+Maven-429: vorhandenes `tools/dev/gradle-init-maven-mirror.gradle` verwenden. Espeak-Nested-Gitignore
+hatte CMakeLists ausgeschlossen; alle bereits wiederhergestellten Lizenz-/Builddateien erhalten.
 
-## Nächste Schritte
+```sh
+cd dicio
+./gradlew :app:testDebugUnitTest :app:assembleDebug :app:compileDebugAndroidTestKotlin \
+  --no-daemon --max-workers=1 -Dorg.gradle.jvmargs=-Xmx1280m \
+  -Pkotlin.compiler.execution.strategy=in-process \
+  -I ../tools/dev/gradle-init-maven-mirror.gradle
+```
 
-Siehe `PLAN.md`: (1) Gerätetest und Fehlerbehebung, (2) Pop-up über allen Apps (`docs/POPUP_DESIGN.md`), (3) mehr deutsche Satzmuster und Wetter-Vorhersage,
-(4) Kalender/Notizen/Tasks.org als Befehle, (5) KI als optionaler Zusatz (Optionen in `PLAN.md`).
+Auf dieser ressourcenbegrenzten Maschine: `. /workspace/toolchains/activate.sh`, danach JDK21 als
+JAVA_HOME/PATH; dort sind JDK17/21-Toolchainpfade eingerichtet. Build-Verzeichnisse und Gradle-Caches
+sind teilweise zwischen `/tmp` und `/workspace/scratch` verlinkt. Keine Cachepfade ins Git übernehmen;
+bei fehlenden Tools neu einrichten. Keine Parallel-Builds; Platz vor neuer APK prüfen. Fertige APKs
+werden zum Bereitstellen aus dem Build-Output verschoben, damit Folge-Builds alte Downloads nicht ändern.
 
-## Geschichte (Kurzfassung)
+528 Unit-Tests grün, Gesamtbuild und AndroidTest-Kotlin erfolgreich. APK-Signatur und ZIP-Ausrichtung
+geprüft; Details/Prüfsumme: `reports/WEATHER_POLISH_VERIFICATION.md`, `artifacts/README.md`.
+Kein Gerät: Instrumentierung nur kompiliert, **nicht ausgeführt**. Alte Dicio-Screenshotwerkzeuge
+bleiben vorhanden, wegen ersetzter Drawer/Home mit `@Ignore` markiert. Aktueller UI-Smoke-Test:
+`org.stypox.dicio.iris.IrisNavigationTest` (Navigation und Beispielentwurf).
 
-Der Vorgänger-Stand baute nie. Diese Sitzung: Build repariert (espeak-ng-Dateien, JDK 17, Maven-429, Compose-BOM), eine vollständige KI-Schicht gebaut und gemessen
-(`docs/LLM_TEST_REPORT.md`), auf dem Pixel gestartet (Log des Nutzers), dann auf Wunsch die KI ausgebaut und die Persönlichkeit als importierbares Vorlagen-Format gebaut.
+## Nächster Schritt
 
-## Update 02.11.2026: M0
+M3: Kalender lesen und Terminanlage mit expliziter Bestätigung, erst dann speichern; passende
+Runtime-Berechtigungen. Vorlagen `dicio/app/src/ai-disabled/…/tools/AndroidTools.kt` nur bei Bedarf lesen.
+Parallel bleibt die notwendige Pixel-Abnahme offen: STT/TTS-Erststart, Wiederaufnahme/Rotation,
+Breezy Paris/Köln-Stundenwerte und Alarm bei Sperre/Neustart. Kein voller M0–M7-Abschluss, keine
+Pixel-Latenz-/Akkuwerte. Pop-up, Release/R8 und breiter Fuzzy-/Grammatik-Ausbau bleiben Folgearbeit.
 
-Automatischer Ausgangsstand bestätigt: Build erfolgreich, 35 Tests / 0 Fehler. Details und Umgebungsparameter: `reports/M0_BASELINE.md`. Sprachmatrix durch `tools/dev/generate-language-matrix.py` erzeugt und mit `--check` geprüft. M0 bleibt hinsichtlich der STT-Einrichtung auf dem Pixel offen; keine Geräteprüfung in dieser Sitzung. M1 wird unabhängig davon entwickelt.
-
-## Update 02.11.2026: M1 Verstehen v1
-
-IntentRouter und sechs reine DE/EN-Parser unter `iris/nlu/`. IntentBridge bindet Wetter/Zeit/Timer typisiert an Dicio an; Kalender und datierte Wecker bleiben M3. Rückfragen und Follow-ups sowie DE/EN-Standardvorlagen in PersonaPack ergänzt. Kein LLM. Wetter-Zeitwörter werden vor der Ortserkennung entfernt; Vorhersagen werden bis M2 ausdrücklich als nicht verfügbar gemeldet, statt aktuelle Daten vorzutäuschen.
-
-Geprüft: 402 Unit-Tests / 0 Fehler, Build erfolgreich (2m27s), darunter 178 deutsche und 177 englische Golden-Zeilen. Siehe `reports/M1_VERIFICATION.md` und JUnit-XML. Keine Gerätetests, keine Zielgerät-Latenzmessung. M0-Geräteabnahme weiterhin offen. M2-Wetterdienstwahl beim Nutzer angefragt (Open-Meteo: Konditionen gelesen, API-Logs bis 90 Tage); noch kein neuer Dienst eingebaut.
-
-Für die Weiterarbeit: `IntentRouter` → `IntentBridge` → vorhandener SkillEvaluator-Ergebnispfad. Der frühere classicIntent-Aufruf ist aus dem aktiven Pfad entfernt; ClassicIntents bleibt als historische, getestete Vorlage erhalten. Neue Antwortsituationen stehen zentral in PersonaPack/PersonaDefaults und im Persönlichkeits-Workflow.
-
-M2-Vorprüfung: `docs/WEATHER_SERVICE_REVIEW.md` fasst die am 02.11.2026 gelesenen Open-Meteo-Bedingungen zusammen. Die Wetterdienstentscheidung ist beim Nutzer angefragt. Noch kein neuer Netzaufruf und kein neuer Wetterdienst eingebaut.
-
-Letzter geprüfter M1-Stand: **407 Unit-Tests / 0 Fehler**, APK-Build erfolgreich in 2m04s. Zusätzlich abgesichert: übergroße/ungültige Zeiträume und explizite Wetter-Uhrzeiten. Aktuelle JUnit-Berichte/Prüfsumme in reports/M1_VERIFICATION.md. M0-Pixel-Abnahme und M2-Wetterdienstwahl weiterhin offen.
-
-Aktuelle automatische Prüfung: **437 Tests / 0 Fehler**, APK-Build grün, AndroidTest-Kotlin kompiliert; Signatur und 16-KB-ZIP-Ausrichtung erfolgreich. Kein Gerät angeschlossen. APK-SHA-256 `45a76286eefbf999ec5dd4f8d2ac8b7371296cf563f8fbcfceff741ffead4ef2`.
-
-Bereitstellung: https://github.com/madebycli/Iris/pull/2. Release-Asset-Upload scheitert mit HTTP401 am uploads.github.com-Endpunkt; leere Draft-Release entfernt. APK lokal `/workspace/iris-unified-voice-ui-debug.apk`. Kein APK im Commit.
-
-## Natürliche Formulierungen / Ortsreferenzen
-
-Erweiterung auf `codex/unified-voice-ui`: `PlaceExtractor.resolve` liefert Ort plus explizite
-Rückfragepflicht. Satzteilgrenzen trennen Ortsname vom folgenden Fragesatz; expliziter Wetterort
-übersteuert „Ich bin in …“. `Clarification.PLACE_UNCLEAR` wird in IntentBridge **vor** dem
-Wetteradapter als Ortsrückfrage behandelt, damit ein Standardort keine unaufgelöste „hier“-Referenz
-verdeckt. Follow-up erhält Datum/Advice. Kein global gemerkter Aufenthaltsort.
-`TimeExtractor` fragt bei unterschiedlichen Zeitkandidaten/Alternativen zurück; Zahlwort-Tippfehler
-werden nicht fuzzy auf ausführbare Uhrzeiten abgebildet. Golden-Korpus DE196/EN192 plus
-`NluCompositionTest`; Prüfergebnisse in `reports/NATURAL_PHRASES_VERIFICATION.md`.
-Spätere Fuzzy-/Grammatik-/Kontextarbeit in `docs/NLU_EVOLUTION.md`.
+Direkte Release-Asset-Uploads scheiterten in dieser Umgebung mit HTTP401 am uploads.github.com-
+Endpunkt; keine leere Release publiziert. Quellcode/Prüfberichte liegen im Draft-PR #2. Keine APKs
+oder Signierschlüssel committen und kein automatischer Merge nach main.

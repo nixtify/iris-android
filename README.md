@@ -1,56 +1,54 @@
-Aktuelle Parser-Erweiterung: „Ich bin gerade in Köln … wie das Wetter morgen hier wird“ und
-weitere DE/EN-Satzreihenfolgen. Ortsbezug gilt innerhalb desselben Satzes; unbekanntes „hier“ und
-widersprüchliche Uhrzeiten führen zu Rückfragen. Fuzzy-Ausbaurichtung: [docs/NLU_EVOLUTION.md](docs/NLU_EVOLUTION.md).
-Prüfungen dieser Erweiterung: [reports/NATURAL_PHRASES_VERIFICATION.md](reports/NATURAL_PHRASES_VERIFICATION.md).
+# Iris – Sprachassistent für Android
 
-## Aktuelle Testfassung: gemeinsame Sprachoberfläche (02.11.2026)
+Eine integrierte Android-Test-App aus **Dicio**, **Marmalade STT** und **Marmalade TTS**, entwickelt
+für Pixel 9 / GrapheneOS ohne verpflichtende Google-Dienste. **Kein LLM:** Sprache wird über
+DE-/EN-Regeln und Dicio-Skills verarbeitet; Persönlichkeiten sind importierbare Antwortvorlagen.
 
-Branch `codex/unified-voice-ui`, aufbauend auf `codex/alexa2-m0-m1` / `claude/iris-llm-first`.
-**Kein LLM:** Marmalade STT → IntentRouter/Dicio-Skills → Marmalade TTS.
-Die sichtbare Dicio-Startseite/Drawer sind durch einen Marmalade-Sprachchat ersetzt: Du/Iris-Verlauf,
-Live-Transkript, Texteingabe und Mikrofon unten. Ein Hauptfenster, ein NavHost, ein gemeinsames Theme.
+## Aktuelle Testfassung (02.11.2026)
 
-Ein gemeinsames Menü enthält die Dicio-Sprache/Skills, die originalen Marmalade-STT-/TTS-Unterseiten,
-Persönlichkeit, Weckerfreigaben und Wetterverbindung. Die Original-Einrichtungen bleiben als Schritte
-im selben Ablauf eingebettet; der Kopf zeigt Seite/Gesamtzahl und verbleibende Seiten.
+- Ein Marmalade-Hauptfenster mit Sprachchat, Verlauf, Live-Transkript, Texteingabe und Mikrofon.
+- Gemeinsame Einstellungen und Original-STT-/TTS-Werkzeuge: Modelle, Stimmen, Effekte, Diktat,
+  Wörterbuch, Snippets, Reader, Benchmarks, Datenschutz und Lizenzen.
+- Zusammenhängende, fortsetzbare Einrichtung mit tatsächlicher Gesamt-/Restseitenzahl.
+- Uhrzeit, Timer, datierte Wecker und bestehende Dicio-Skills. Weckerfreigaben werden geführt;
+  „bestätigt“ nur, wenn Android den Wecker als nächsten meldet.
+- Wetter ausschließlich aus **Breezy Weathers Gadgetbridge-Weitergabe**: aktuelle/Tageswerte,
+  Stunden, Vormittag/Nachmittag/Abend und nächste Stunden, soweit vollständig übertragen.
+  Kein eigener Wetterabruf/Geocoder. Paris/Köln zuvor in Breezy speichern und an Iris weitergeben.
+- Natürliche Wetter-Satzteile wie „Ich bin gerade in Köln … Wetter morgen hier“. Unklare Orts-
+  oder Uhrzeitangaben fragen zurück. Noch kein allgemeiner Fuzzy-Matcher oder Langzeit-Dialogkontext.
+- Frühe Antworten warten auf TTS-Bereitschaft; Aufnahme-/Ausgabe-Stopp und Verlassen verwerfen
+  veraltete Antworten/Callbacks. Keine automatische Wakeword-/Keepalive-Dauerfunktion.
 
-Wetter kommt **ausschließlich über Breezy Weathers Gadgetbridge-Weitergabe**. Iris kontaktiert keinen
-Wetterdienst. Für „Wie wird das Wetter morgen in Paris?“ Paris in Breezy speichern, Iris als Empfänger
-aktivieren und die Wetterdaten aktualisieren. Einrichtung, Grenzen und Geräteschritte:
-[TESTANLEITUNG.md](TESTANLEITUNG.md), [Breezy-Protokoll](docs/BREEZY_WEATHER.md).
-Datierte Wecker nutzen Android AlarmManager, ohne dauerhaften Dienst; Freigaben unter Einstellungen → Wecker.
+**528 Unit-Tests grün**, APK gebaut, AndroidTest-Kotlin kompiliert, Signatur/16-KB-ZIP-Ausrichtung geprüft.
+**Keine Gerätetests dieser Fassung**, keine gemessene Pixel-Latenz oder Akku-/RAM-Werte.
+Aktuelle APK und Prüfsumme: [artifacts/README.md](artifacts/README.md).
 
-Der folgende ältere Projekttext und ältere Berichte dokumentieren Vorgängerstände.
-Maßgeblich für diese Fassung: [HANDOFF.md](HANDOFF.md) und [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
+## Weiterarbeiten und testen
 
-# Iris – Sprachassistent für Android (Dicio + Marmalade STT + Marmalade TTS)
+- [PLAN.md](PLAN.md): Entscheidungen und nächste Schritte; [Detailplan M0–M7](docs/ALEXA2_PLAN.md).
+- [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md): tatsächlicher Stand und offene Abnahmen.
+- [HANDOFF.md](HANDOFF.md): Code-Einstiege, Build und bekannte Umgebungsfallen.
+- [TESTANLEITUNG.md](TESTANLEITUNG.md): Einrichtung, Freigaben und Pixel-Tests.
+- [Aktueller Prüfbericht](reports/WEATHER_POLISH_VERIFICATION.md), [Breezy-Vertrag](docs/BREEZY_WEATHER.md).
+- [Persönlichkeiten](docs/PERSONALITY_WORKFLOW.md), [Fuzzy-Ausbau](docs/NLU_EVOLUTION.md), [späteres Pop-up](docs/POPUP_DESIGN.md).
 
-**Testversion, Phase 1 („gute Alexa" ohne KI).** Eine APK, eine Oberfläche, ein Einstellungsbereich: Marmalade STT (Spracherkennung, Diktat)
-→ Dicio erledigt Befehle (Wetter, Zeit, Wecker, Timer, Taschenlampe, Medien, App öffnen, Rechner …) → Marmalade TTS spricht, in einer
-**einstellbaren Persönlichkeit**. Sofort, offline (außer Wetter/Suche), kein KI-Modell, kein Hintergrunddienst. Ziel: Pixel 9 mit GrapheneOS,
-Deutsch, ohne Google-Dienste. Später: schwebendes Pop-up und optional eine KI.
+## Build und Herkunft
 
-- **Plan, Vision, Regeln für jede weitere KI:** [PLAN.md](PLAN.md)
-- **Aktuelles Ziel (Alexa 2.0) und Plan:** [docs/ALEXA2_PLAN.md](docs/ALEXA2_PLAN.md) · Prompt für die umsetzende KI: [docs/IMPLEMENTATION_PROMPT.md](docs/IMPLEMENTATION_PROMPT.md)
-- Stand (was geht, was nicht): [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) · Übergabe: [HANDOFF.md](HANDOFF.md)
-- Test auf dem Pixel: [TESTANLEITUNG.md](TESTANLEITUNG.md)
-- Persönlichkeiten per KI erstellen und importieren: [docs/PERSONALITY_WORKFLOW.md](docs/PERSONALITY_WORKFLOW.md)
-- Pop-up-Entwurf: [docs/POPUP_DESIGN.md](docs/POPUP_DESIGN.md)
-- Ausgebauter KI-Teil und seine Messungen: [dicio/app/src/ai-disabled/README.md](dicio/app/src/ai-disabled/README.md), [docs/LLM_TEST_REPORT.md](docs/LLM_TEST_REPORT.md)
-- Herkunft/Lizenzen: [UPSTREAMS.md](UPSTREAMS.md) · Protokolle: [reports/](reports/)
-
-## Struktur
-
-`dicio/` – Integrationsbasis (Dicio + Bibliotheksmodule `marmalade-stt`, `marmalade-tts`, `marmalade-ui`, `textproc`); eigener Code unter
-`dicio/app/src/main/kotlin/org/stypox/dicio/iris/`. `marmalade-stt/`, `marmalade-tts/` – gepinnte Ausgangsquellen (UI, Native, Tests).
-`tools/llm-eval/` – Skripte der Modelltests. `tools/dev/` – Build-Hilfen.
-
-## Build
-
-JDK 21 **und** 17, Android SDK 36, NDK 26.3.11579264, CMake 3.22.1 (Fallstricke in IMPLEMENTATION_STATUS.md).
+JDK21 plus JDK17-Toolchain, SDK36, NDK26.3.11579264, CMake3.22.1:
 
 ```sh
-cd dicio && ./gradlew :app:testDebugUnitTest :app:assembleDebug --no-daemon
+cd dicio
+./gradlew :app:testDebugUnitTest :app:assembleDebug --no-daemon
 ```
 
-Ergebnis: Debug-signierte APK (258 MB, wegen GitHub-Dateilimit nicht im Repository; Prüfsumme in [artifacts/README.md](artifacts/README.md)).
+Ausgabe: `dicio/app/build/outputs/apk/debug/app-debug.apk`. Modelle/Stimmpakete verwaltet der Nutzer
+in den eingebetteten Marmalade-Seiten. APKs und Signierschlüssel werden nicht neu eingecheckt.
+
+`dicio/` enthält die Integration; neuer Code liegt unter `…/iris/`. `marmalade-stt/` und
+`marmalade-tts/` behalten die Ausgangsquellen. Alle bisherigen Testwerkzeuge einschließlich
+`tools/llm-eval/` bleiben erhalten; der ausgebaute LLM-Code liegt in `dicio/app/src/ai-disabled/`.
+Historische Modellmessungen: [docs/LLM_TEST_REPORT.md](docs/LLM_TEST_REPORT.md).
+
+Gesamtwerk GPL-3.0 (Dicio/espeak-ng), bestehende Lizenzen bleiben gültig.
+Herkunft und weitere Bedingungen: [UPSTREAMS.md](UPSTREAMS.md).

@@ -147,3 +147,16 @@ andernfalls ausdrücklich übergeben/unbestätigt. Keine Vorlage darf daraus ein
 machen. Chat und Sprachausgabe zeigen denselben gerenderten Text. Neue Situationen werden durch den
 zentralen Parser und DE/EN-Standardpakettests geprüft. Die alte Wettervorlage `weather` bleibt für die
 Kompatibilität importierter Pakete erhalten; aktuelle Breezy-Antworten verwenden `weather_imported`.
+
+### Stundenwerte und TTS-Status
+
+`weather_imported` bleibt dasselbe Format. `{period}` enthält bei Stundenantworten den echten
+Timestamp-Bereich, `{temperature}` Werte mit Einheiten. `{advice}` nennt bei Stundenreihen den höchsten
+gemeldeten stündlichen Regenwert und gegebenenfalls unvollständige Wahrscheinlichkeiten; das ist keine
+berechnete Gesamtwahrscheinlichkeit. Die Standardvorlagen enthalten diese Hinweise. Es wurden keine
+neuen Situationen hinzugefügt. Der getestete Wetterdienst liefert weiterhin Situation + reale Werte;
+der IntentRouter formuliert keine freie Antwort.
+
+Die Ausgabe wartet beim Kaltstart auf die Engine. „Iris spricht“ wird erst vom echten TTS-Startcallback
+ausgelöst; davor heißt es „Sprachausgabe wird vorbereitet“. Stop/Verlassen verwirft alte IDs/Callbacks.
+Das belegt keine hörbare Wiedergabe auf dem Pixel; die Geräteabnahme bleibt erforderlich.

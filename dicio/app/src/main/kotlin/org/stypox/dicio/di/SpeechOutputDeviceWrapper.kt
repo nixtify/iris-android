@@ -39,6 +39,8 @@ class SpeechOutputDeviceWrapper @Inject constructor(
     private val scope = CoroutineScope(Dispatchers.Main)
     private var wrappedSpeechDevice: SpeechOutputDevice = NothingSpeechDevice()
     // Iris: do not keep a bound TTS engine after the visible assistant leaves the foreground.
+    private val _phase = kotlinx.coroutines.flow.MutableStateFlow(org.stypox.dicio.iris.speech.SpeechPhase.IDLE)
+    val phase: kotlinx.coroutines.flow.StateFlow<org.stypox.dicio.iris.speech.SpeechPhase> = _phase
     private var foreground = false
     private var selection: Triple<org.stypox.dicio.settings.datastore.SpeechOutputDevice, java.util.Locale, String>? = null
     fun onForeground() { foreground = true; selection?.let { replaceDevice(it.first, it.second, it.third) } }
@@ -46,7 +48,7 @@ class SpeechOutputDeviceWrapper @Inject constructor(
     private fun replaceDevice(setting: org.stypox.dicio.settings.datastore.SpeechOutputDevice, locale: java.util.Locale, voiceId: String) {
         val previous = wrappedSpeechDevice
         wrappedSpeechDevice = when (setting) {
-            UNRECOGNIZED, SPEECH_OUTPUT_DEVICE_UNSET, SPEECH_OUTPUT_DEVICE_ANDROID_TTS -> AndroidTtsSpeechDevice(context, locale, voiceId)
+            UNRECOGNIZED, SPEECH_OUTPUT_DEVICE_UNSET, SPEECH_OUTPUT_DEVICE_ANDROID_TTS -> AndroidTtsSpeechDevice(context, locale, voiceId) { _phase.value = it }
             SPEECH_OUTPUT_DEVICE_NOTHING -> NothingSpeechDevice()
             SPEECH_OUTPUT_DEVICE_TOAST -> ToastSpeechDevice(context)
             SPEECH_OUTPUT_DEVICE_SNACKBAR -> snackbarSpeechDevice

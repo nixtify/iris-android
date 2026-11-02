@@ -198,3 +198,9 @@ Stell den Wecker auf 13 Uhr bitte für morgen	ALARM_SET	-	2026-11-03	DAY	13:00	-
 Wecker morgen um sieben oder siebzehn	ALARM_SET	-	2026-11-03	DAY	-	-	TIME
 Wecker morgen um 7:00 oder 17:00	ALARM_SET	-	2026-11-03	DAY	-	-	TIME
 Wecker um siebn	ALARM_SET	-	-	-	-	-	TIME
+Wie wird das Wetter morgen Vormittag in Köln	WEATHER	Köln	2026-11-03	MORNING	-	-	-
+Wetter morgen nachmittags in Köln	WEATHER	Köln	2026-11-03	AFTERNOON	-	-	-
+Wetter morgen Abend in Köln	WEATHER	Köln	2026-11-03	EVENING	-	-	-
+Regnet es in den nächsten drei Stunden in Köln	WEATHER	Köln	2026-11-02	NEXT_HOURS	-	-	-
+Nächste drei Stunden Wetter in Köln	WEATHER	Köln	2026-11-02	NEXT_HOURS	-	-	-
+Wetter morgen in Köln um 17 Uhr	WEATHER	Köln	2026-11-03	DAY	17:00	-	-

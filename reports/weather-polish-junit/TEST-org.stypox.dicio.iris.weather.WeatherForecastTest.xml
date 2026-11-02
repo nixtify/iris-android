@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.stypox.dicio.iris.weather.WeatherForecastTest" tests="26" skipped="0" failures="0" errors="0" timestamp="2026-11-02T16:50:13.511Z" hostname="50117f79157b" time="0.108">
+  <properties/>
+  <testcase name="parses real Gadgetbridge hourly fields in Kelvin and seconds" classname="org.stypox.dicio.iris.weather.WeatherForecastTest" time="0.002"/>
+  <testcase name="hourly timestamps and temperatures are not inferred from row order" classname="org.stypox.dicio.iris.weather.WeatherForecastTest" time="0.001"/>
+  <testcase name="tomorrow at seventeen selects exactly that real timestamp" classname="org.stypox.dicio.iris.weather.WeatherForecastTest" time="0.03"/>
+  <testcase name="an explicit half hour does not silently round to a full hour" classname="org.stypox.dicio.iris.weather.WeatherForecastTest" time="0.0"/>
+  <testcase name="morning afternoon and evening use their own complete hourly rows" classname="org.stypox.dicio.iris.weather.WeatherForecastTest" time="0.017"/>
+  <testcase name="a hole in a requested interval is missing data rather than a mild forecast" classname="org.stypox.dicio.iris.weather.WeatherForecastTest" time="0.001"/>
+  <testcase name="invalid temperatures cannot be skipped to make the interval look complete" classname="org.stypox.dicio.iris.weather.WeatherForecastTest" time="0.001"/>
+  <testcase name="next hours select upcoming timestamps in order even from an unsorted payload" classname="org.stypox.dicio.iris.weather.WeatherForecastTest" time="0.001"/>
+  <testcase name="today's partly elapsed afternoon explicitly reports only remaining forecast hours" classname="org.stypox.dicio.iris.weather.WeatherForecastTest" time="0.001"/>
+  <testcase name="an elapsed period never advances to the next day" classname="org.stypox.dicio.iris.weather.WeatherForecastTest" time="0.001"/>
+  <testcase name="duplicate hourly timestamps do not choose an arbitrary temperature" classname="org.stypox.dicio.iris.weather.WeatherForecastTest" time="0.001"/>
+  <testcase name="an ambiguous daylight saving clock time is not silently disambiguated" classname="org.stypox.dicio.iris.weather.WeatherForecastTest" time="0.0"/>
+  <testcase name="missing hourly rain values cannot turn into a low rain probability claim" classname="org.stypox.dicio.iris.weather.WeatherForecastTest" time="0.001"/>
+  <testcase name="jacket umbrella and temperature advice derive only from the selected interval" classname="org.stypox.dicio.iris.weather.WeatherForecastTest" time="0.001"/>
+  <testcase name="English answers name the actual requested period" classname="org.stypox.dicio.iris.weather.WeatherForecastTest" time="0.001"/>
+  <testcase name="configured temperature scales apply to hourly readings too" classname="org.stypox.dicio.iris.weather.WeatherForecastTest" time="0.001"/>
+  <testcase name="a stale snapshot refuses even a valid-looking future hourly point" classname="org.stypox.dicio.iris.weather.WeatherForecastTest" time="0.001"/>
+  <testcase name="daily data cannot stand in for a requested hour" classname="org.stypox.dicio.iris.weather.WeatherForecastTest" time="0.001"/>
+  <testcase name="fractional hourly timestamps and probability values are not rounded into facts" classname="org.stypox.dicio.iris.weather.WeatherForecastTest" time="0.022"/>
+  <testcase name="hourly payloads are bounded independently of daily rows" classname="org.stypox.dicio.iris.weather.WeatherForecastTest" time="0.005"/>
+  <testcase name="current temperature remains usable without hourly rain data" classname="org.stypox.dicio.iris.weather.WeatherForecastTest" time="0.001"/>
+  <testcase name="daily min and max still come from the real date-bearing daily row" classname="org.stypox.dicio.iris.weather.WeatherForecastTest" time="0.0"/>
+  <testcase name="cross-midnight next-hour answers name both dates" classname="org.stypox.dicio.iris.weather.WeatherForecastTest" time="0.001"/>
+  <testcase name="invalid next-hour counts cannot turn into an unbounded window or another period" classname="org.stypox.dicio.iris.weather.WeatherForecastTest" time="0.001"/>
+  <testcase name="missing hourly readings never substitute daily data for current clothing advice" classname="org.stypox.dicio.iris.weather.WeatherForecastTest" time="0.002"/>
+  <testcase name="contradictory periods do not silently become a different hour or current weather" classname="org.stypox.dicio.iris.weather.WeatherForecastTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

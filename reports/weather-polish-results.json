@@ -1,0 +1,19 @@
+{
+  "unitTests": {
+    "tests": 528,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "goldenCorpus": {
+    "de": 202,
+    "en": 198
+  },
+  "instrumentationKotlinCompiled": true,
+  "deviceTestsRun": false,
+  "wakeServicePresent": false,
+  "keepaliveEnabled": false,
+  "breezyReceiverDefaultEnabled": false,
+  "apkBytes": 216664651,
+  "apkSha256": "e45c09959d463fda080a5bd3f942ee22c87d967ba409113fa5298f86c9246956"
+}

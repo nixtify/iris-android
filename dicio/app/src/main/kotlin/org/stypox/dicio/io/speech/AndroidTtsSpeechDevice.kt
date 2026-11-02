@@ -1,6 +1,8 @@
 package org.stypox.dicio.io.speech
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.util.Log
@@ -8,97 +10,76 @@ import android.widget.Toast
 import androidx.annotation.StringRes
 import org.dicio.skill.context.SpeechOutputDevice
 import org.stypox.dicio.R
+import org.stypox.dicio.iris.speech.SpeechPhase
+import org.stypox.dicio.iris.speech.SpeechSession
 import java.util.Locale
 
-class AndroidTtsSpeechDevice(private var context: Context, locale: Locale, preferredVoiceId: String? = null) : SpeechOutputDevice {
+/** Iris: retain the Android/Marmalade TTS path; queue cold-start replies and cancel stale callbacks. */
+class AndroidTtsSpeechDevice(
+    private val context: Context,
+    locale: Locale,
+    preferredVoiceId: String? = null,
+    phaseChanged: (SpeechPhase) -> Unit = {},
+) : SpeechOutputDevice {
     private var textToSpeech: TextToSpeech? = null
-    private var initializedCorrectly = false
-    private val runnablesWhenFinished: MutableList<Runnable> = ArrayList()
-    private var lastUtteranceId = 0
+    private var closed = false
+    private val main = Handler(Looper.getMainLooper())
+    private val session = SpeechSession(
+        enqueue = { text, id -> runCatching {
+            textToSpeech?.speak(text, TextToSpeech.QUEUE_ADD, null, id) == TextToSpeech.SUCCESS
+        }.getOrDefault(false) },
+        failure = { text -> Toast.makeText(context, context.getString(R.string.android_tts_error) + "\n" + text, Toast.LENGTH_LONG).show() },
+        phaseChanged = phaseChanged,
+    )
 
     init {
-        textToSpeech = TextToSpeech(context, { status: Int ->
-            if (status == TextToSpeech.SUCCESS) {
-                textToSpeech?.run {
-                    val errorCode = setLanguage(locale)
-                    if (errorCode >= 0) { // errors are -1 or -2
-                        // Iris: use the voice selected in Marmalade when it supports the app language.
-                        // An English-only preference must not override a German language request.
-                        voices?.firstOrNull { it.name == preferredVoiceId && it.locale.language == locale.language }
-                            ?.let { setVoice(it) }
-                        initializedCorrectly = true
-                        setOnUtteranceProgressListener(object :
-                            UtteranceProgressListener() {
-                            override fun onStart(utteranceId: String) {}
-                            override fun onDone(utteranceId: String) {
-                                if ("dicio_$lastUtteranceId" == utteranceId) {
-                                    // run only when the last enqueued utterance is finished
-                                    for (runnable in runnablesWhenFinished) {
-                                        runnable.run()
-                                    }
-                                    runnablesWhenFinished.clear()
-                                }
-                            }
-
-                            @Suppress("OVERRIDE_DEPRECATION")
-                            @Deprecated("")
-                            override fun onError(utteranceId: String) {
-                            }
-                        })
-                    } else {
-                        Log.e(TAG, "Unsupported language: $errorCode")
-                        handleInitializationError(R.string.android_tts_unsupported_language)
-                    }
+        textToSpeech = TextToSpeech(context, { status ->
+            // Always dispatch: the constructor assignment and later cleanup must precede this callback.
+            main.post {
+                if (closed) return@post
+                if (status != TextToSpeech.SUCCESS) {
+                    handleInitializationError(R.string.android_tts_error)
+                    return@post
                 }
-            } else {
-                Log.e(TAG, "TTS error: $status")
-                handleInitializationError(R.string.android_tts_error)
+                textToSpeech?.run {
+                    val code = setLanguage(locale)
+                    if (code < 0) {
+                        Log.e(TAG, "Unsupported language: $code")
+                        handleInitializationError(R.string.android_tts_unsupported_language)
+                        return@run
+                    }
+                    // Use the selected Marmalade voice when it supports the assistant language.
+                    voices?.firstOrNull { it.name == preferredVoiceId && it.locale.language == locale.language }
+                        ?.let { setVoice(it) }
+                    setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                        override fun onStart(id: String) { main.post { session.onStart(id) } }
+                        override fun onDone(id: String) { main.post { session.onDone(id) } }
+                        @Suppress("OVERRIDE_DEPRECATION")
+                        @Deprecated("")
+                        override fun onError(id: String) { main.post { session.onError(id) } }
+                        override fun onStop(id: String, interrupted: Boolean) { main.post { session.onCancelled(id) } }
+                    })
+                    session.onReady()
+                }
             }
         }, context.packageName)
     }
-
-    override fun speak(speechOutput: String) {
-        if (initializedCorrectly) {
-            lastUtteranceId += 1
-            textToSpeech?.speak(
-                speechOutput, TextToSpeech.QUEUE_ADD, null,
-                "dicio_$lastUtteranceId"
-            )
-        } else {
-            Toast.makeText(context, speechOutput, Toast.LENGTH_LONG).show()
-        }
+    private fun onMain(block: () -> Unit) {
+        if (Looper.myLooper() == main.looper) block() else main.post { block() }
     }
-
-    override fun stopSpeaking() {
-        // Iris: cancelling speech must also cancel automatic microphone reopening.
-        runnablesWhenFinished.clear()
-        textToSpeech?.stop()
+    override fun speak(speechOutput: String) = onMain { session.speak(speechOutput) }
+    override fun stopSpeaking() = onMain { session.stop(); textToSpeech?.stop() }
+    override val isSpeaking: Boolean get() = session.phase != SpeechPhase.IDLE
+    override fun runWhenFinishedSpeaking(runnable: Runnable) = onMain { session.whenFinished { runnable.run() } }
+    override fun cleanup() = onMain {
+        closed = true
+        session.close()
+        textToSpeech?.shutdown()
+        textToSpeech = null
     }
-
-    override val isSpeaking: Boolean
-        get() = textToSpeech?.isSpeaking == true
-
-    override fun runWhenFinishedSpeaking(runnable: Runnable) {
-        if (isSpeaking) {
-            runnablesWhenFinished.add(runnable)
-        } else {
-            runnable.run()
-        }
-    }
-
-    override fun cleanup() {
-        textToSpeech?.apply {
-            shutdown()
-            textToSpeech = null
-        }
-    }
-
     private fun handleInitializationError(@StringRes errorString: Int) {
-        Toast.makeText(context, errorString, Toast.LENGTH_SHORT).show()
+        Toast.makeText(context,errorString,Toast.LENGTH_SHORT).show()
         cleanup()
     }
-
-    companion object {
-        val TAG: String = AndroidTtsSpeechDevice::class.simpleName!!
-    }
+    companion object { val TAG: String = AndroidTtsSpeechDevice::class.simpleName!! }
 }

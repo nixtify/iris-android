@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.stypox.dicio.util.StringUtilsTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-11-02T16:50:13.636Z" hostname="50117f79157b" time="0.014">
+  <properties/>
+  <testcase name="joinNonBlank with default parameters" classname="org.stypox.dicio.util.StringUtilsTest" time="0.001"/>
+  <testcase name="joinNonBlank" classname="org.stypox.dicio.util.StringUtilsTest" time="0.0"/>
+  <testcase name="remove punctuation" classname="org.stypox.dicio.util.StringUtilsTest" time="0.0"/>
+  <testcase name="levenshtein distance" classname="org.stypox.dicio.util.StringUtilsTest" time="0.003"/>
+  <testcase name="levenshtein distance with different upper/lower case" classname="org.stypox.dicio.util.StringUtilsTest" time="0.001"/>
+  <testcase name="levenshtein distance with special characters" classname="org.stypox.dicio.util.StringUtilsTest" time="0.001"/>
+  <testcase name="custom string distance" classname="org.stypox.dicio.util.StringUtilsTest" time="0.002"/>
+  <testcase name="custom string distance with different upper/lower case" classname="org.stypox.dicio.util.StringUtilsTest" time="0.001"/>
+  <testcase name="custom string distance with special characters" classname="org.stypox.dicio.util.StringUtilsTest" time="0.001"/>
+  <testcase name="custom string distance with repeated letters" classname="org.stypox.dicio.util.StringUtilsTest" time="0.0"/>
+  <testcase name="contact string distance" classname="org.stypox.dicio.util.StringUtilsTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

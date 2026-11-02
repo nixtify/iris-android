@@ -147,6 +147,8 @@ fun OnboardingScreen(
     viewModel: OnboardingViewModel = viewModel(),
 ) {
     val step by viewModel.step.collectAsStateWithLifecycle()
+    // Iris: toolbar/system Back follows the same original step transition as the inline Back button.
+    androidx.activity.compose.BackHandler(enabled = step != OnboardingStep.Welcome) { viewModel.back() }
     LaunchedEffect(step) { onProgress(step.ordinal + 1, OnboardingStep.entries.size) }
     val engines by viewModel.engines.collectAsStateWithLifecycle()
     val selected by viewModel.selectedEngineIds.collectAsStateWithLifecycle()

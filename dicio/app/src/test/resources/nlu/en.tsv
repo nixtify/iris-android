@@ -194,3 +194,9 @@ Tomorrow at 1 pm I'd like an alarm	ALARM_SET	-	2026-11-03	DAY	13:00	-	-
 An alarm tomorrow at half past six please	ALARM_SET	-	2026-11-03	DAY	06:30	-	-
 Set an alarm tomorrow at seven or seventeen	ALARM_SET	-	2026-11-03	DAY	-	-	TIME
 An alarm tomorrow at 7:00 or 17:00	ALARM_SET	-	2026-11-03	DAY	-	-	TIME
+Weather tomorrow morning in Cologne	WEATHER	Cologne	2026-11-03	MORNING	-	-	-
+Weather tomorrow afternoon in Cologne	WEATHER	Cologne	2026-11-03	AFTERNOON	-	-	-
+Weather tomorrow evening in Cologne	WEATHER	Cologne	2026-11-03	EVENING	-	-	-
+Weather in the next three hours in Cologne	WEATHER	Cologne	2026-11-02	NEXT_HOURS	-	-	-
+Next three hours weather in Cologne	WEATHER	Cologne	2026-11-02	NEXT_HOURS	-	-	-
+Weather in Cologne tomorrow at 5 pm	WEATHER	Cologne	2026-11-03	DAY	17:00	-	-

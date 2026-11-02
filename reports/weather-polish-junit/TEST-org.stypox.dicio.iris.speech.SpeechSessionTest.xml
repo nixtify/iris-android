@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.stypox.dicio.iris.speech.SpeechSessionTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-11-02T16:50:13.314Z" hostname="50117f79157b" time="0.032">
+  <properties/>
+  <testcase name="a reply arriving before engine initialization is delivered once the engine is ready" classname="org.stypox.dicio.iris.speech.SpeechSessionTest" time="0.008"/>
+  <testcase name="queued replies retain their order and actual start is distinct from preparation" classname="org.stypox.dicio.iris.speech.SpeechSessionTest" time="0.002"/>
+  <testcase name="a completion waits for cold initialization and every accepted reply" classname="org.stypox.dicio.iris.speech.SpeechSessionTest" time="0.001"/>
+  <testcase name="barge-in cancels pending speech and microphone reopening" classname="org.stypox.dicio.iris.speech.SpeechSessionTest" time="0.002"/>
+  <testcase name="a late completion from cancelled speech cannot finish a newer answer" classname="org.stypox.dicio.iris.speech.SpeechSessionTest" time="0.001"/>
+  <testcase name="leaving the activity suppresses late initialization and start callbacks" classname="org.stypox.dicio.iris.speech.SpeechSessionTest" time="0.001"/>
+  <testcase name="failed synthesis cancels automatic reopening without leaving a busy state" classname="org.stypox.dicio.iris.speech.SpeechSessionTest" time="0.001"/>
+  <testcase name="native enqueue errors are visible and do not leave a stuck preparing state" classname="org.stypox.dicio.iris.speech.SpeechSessionTest" time="0.001"/>
+  <testcase name="a bounded cold queue reports overflow instead of retaining unbounded audio work" classname="org.stypox.dicio.iris.speech.SpeechSessionTest" time="0.002"/>
+  <testcase name="completion registered after a rejected submission does not reopen a microphone" classname="org.stypox.dicio.iris.speech.SpeechSessionTest" time="0.001"/>
+  <testcase name="a successful new reply can complete normally after an earlier enqueue failure" classname="org.stypox.dicio.iris.speech.SpeechSessionTest" time="0.006"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
