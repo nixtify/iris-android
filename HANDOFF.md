@@ -1,5 +1,7 @@
 # Übergabe (Stand 31.10.2026, Branch `claude/iris-llm-first`)
 
+> **Nächste Arbeit: `docs/ALEXA2_PLAN.md` (Meilensteine M0–M7). Prompt für eine umsetzende KI: `docs/IMPLEMENTATION_PROMPT.md`.**
+
 ## Aktueller Stand in einem Absatz
 
 Phase 1 („gute Alexa" ohne KI) ist gebaut und getestet (35 Unit-Tests). **Lies `PLAN.md` als Erstes**: Vision, Entscheidungen, Phasen, Werkzeugliste, Regeln.

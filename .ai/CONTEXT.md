@@ -1,6 +1,6 @@
 # Iris-Projektkontext
 
-Plan (Quelle der Wahrheit): ../PLAN.md · Stand: ../IMPLEMENTATION_STATUS.md · Übergabe: ../HANDOFF.md · Test: ../TESTANLEITUNG.md · Stand 31.10.2026
+**Aktuelles Ziel (02.11.2026): ../docs/ALEXA2_PLAN.md; Umsetzungs-Prompt: ../docs/IMPLEMENTATION_PROMPT.md.** Plan (Gesamtvision): ../PLAN.md · Stand: ../IMPLEMENTATION_STATUS.md · Übergabe: ../HANDOFF.md · Test: ../TESTANLEITUNG.md · Stand 31.10.2026
 (Branch `claude/iris-llm-first`, nicht in `main` gemergt).
 
 Phase 1 „gute Alexa" ohne KI: Dicio (Befehle) + Marmalade STT + Marmalade TTS in einer APK, Persönlichkeit als importierbares Vorlagen-Format

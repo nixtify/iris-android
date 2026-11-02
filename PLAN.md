@@ -1,4 +1,10 @@
-# Plan und Ziel (Stand 31.10.2026) – Quelle der Wahrheit für jede weitere KI/Entwicklung
+# Plan und Ziel (Stand 02.11.2026) – Quelle der Wahrheit für jede weitere KI/Entwicklung
+
+> **Aktuelles Ziel (02.11.2026): Alexa 2.0 ohne KI.** Detaillierter Plan mit Architektur, Meilensteinen M0–M7 und Abnahmekriterien: **[docs/ALEXA2_PLAN.md](docs/ALEXA2_PLAN.md)**.
+> Prompt zum Umsetzen durch eine andere KI: **[docs/IMPLEMENTATION_PROMPT.md](docs/IMPLEMENTATION_PROMPT.md)**.
+> Kurz: Iris wird auf Basis der Marmalade-Apps (Theme/UI-Bausteine) **eine** App mit Mikrofon-Knopf und Chatverlauf; Dicio ist nur noch das Backend (Skills).
+> Verstehen wird ohne LLM deutlich besser (eigene Slot-Erkennung für Ort/Datum/Zeit, Wetter-Vorhersage, Wecker/Timer/Kalender), **Deutsch und Englisch zuerst**, dann Französisch u. a.
+> Einstellungen und Navigation werden zusammengeführt (Marmalade-STT/TTS-Bildschirme als Unterseiten, nicht als App in der App). KI, Pop-up und Aktivierungswort kommen später.
 
 ## Vision (Nutzer)
 
@@ -39,19 +45,18 @@ Wächtern gegen erfundene Erfolge/Zahlen. Siehe `dicio/app/src/ai-disabled/READM
 
 ## Phasen und Aufgaben
 
-### Phase 1 – gute Alexa (in Arbeit)
+### Phase 1 – Alexa 2.0 (Plan: docs/ALEXA2_PLAN.md; Stand: Grundgerüst gebaut, Verstehen/UI/Wetter/Kalender stehen aus)
 - [x] Gesamtbuild mit Marmalade STT + TTS + Dicio in einer APK
 - [x] KI-Code ausgebaut (erhalten), kein Modell, keine KI-Bibliotheken in der APK
 - [x] Schnellpfad: Dicio-Skills sofort; Wecker-Befehle (`ClassicIntents`: „Wecker auf 17 Uhr", „Timer für 17 Uhr" = Wecker, „nächster Wecker")
 - [x] Persönlichkeit: 5 eingebaute Stile + importierbare Pakete `iris-persona-2` (Vorlagen, Wortbausteine, Platzhalter, Validierung)
 - [x] Einstellungen: Marmalade-STT/TTS-Einstieg, Persönlichkeit wählen/importieren/löschen, Vorlage für die KI kopieren
 - [ ] **Gerätetest** nach `TESTANLEITUNG.md` (Nutzer), Fehler zurückmelden
-- [ ] Deutsche Satzmuster erweitern (mehr Formulierungen pro Skill, Zahlwörter „halb acht", Wochentage, „morgen")
-- [ ] Wetter „morgen"/Vorhersage-Endpunkt statt nur aktuelles Wetter (Dicio liefert nur aktuell)
+- [ ] **M1–M7 aus `docs/ALEXA2_PLAN.md`**: IntentRouter + Slot-Extraktoren (DE/EN), Wetter v2 (Forecast, Geokodierung), Wecker/Timer/Kalender v2, neue Marmalade-UI mit Chatverlauf, zusammengeführte Einstellungen, Sprachen-Matrix, Politur
 - [ ] Neue Werkzeuge, siehe Liste unten
 - [ ] Release-Build (R8, kleinere APK), Release-Signatur, CI
 
-### Phase 2 – Pop-up (nächste große Aufgabe)
+### Phase 2 – Pop-up (nach Phase 1)
 Details: `docs/POPUP_DESIGN.md`. Kompakte, durchscheinende Karte über der aktuellen App mit Live-Transkript, Antwort und Mikrofon;
 Start per Assist-Geste/Power-Taste/Kachel; schließt von selbst.
 

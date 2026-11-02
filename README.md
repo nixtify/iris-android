@@ -6,6 +6,7 @@
 Deutsch, ohne Google-Dienste. Später: schwebendes Pop-up und optional eine KI.
 
 - **Plan, Vision, Regeln für jede weitere KI:** [PLAN.md](PLAN.md)
+- **Aktuelles Ziel (Alexa 2.0) und Plan:** [docs/ALEXA2_PLAN.md](docs/ALEXA2_PLAN.md) · Prompt für die umsetzende KI: [docs/IMPLEMENTATION_PROMPT.md](docs/IMPLEMENTATION_PROMPT.md)
 - Stand (was geht, was nicht): [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) · Übergabe: [HANDOFF.md](HANDOFF.md)
 - Test auf dem Pixel: [TESTANLEITUNG.md](TESTANLEITUNG.md)
 - Persönlichkeiten per KI erstellen und importieren: [docs/PERSONALITY_WORKFLOW.md](docs/PERSONALITY_WORKFLOW.md)
