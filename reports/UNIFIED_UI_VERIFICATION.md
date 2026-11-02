@@ -65,3 +65,12 @@ nicht bestätigt. Keine NPU-/Latenz-/Akku-/RAM-Messung, keine Behauptung von nul
 
 Nächste Abnahme: TESTANLEITUNG.md, insbesondere kompletter STT/TTS-Erststart, Original-Unterseiten,
 englische App-Sprache, Breezy Paris-Roundtrip und Wecker unter Sperre/Neustart/entzogenen Freigaben.
+
+## Bereitstellung
+
+Quellcode gepusht, Review: https://github.com/madebycli/Iris/pull/2.
+Direkter Release-Asset-Upload über `gh release` am 02.11.2026 tatsächlich versucht: GitHub-
+Upload-Endpunkt antwortete **HTTP 401 Bad credentials**. Die angelegte leere Draft-Release wurde
+wieder entfernt; keine veröffentlichte Release ohne APK. APK stattdessen lokal unter dem oben genannten
+Workspace-Pfad bereitgestellt. Kein APK-Commit als Umgehung. Buildlogs nur hinsichtlich Leerzeichen
+am Zeilenende normalisiert; Resultate und Fehlermeldungen unverändert.

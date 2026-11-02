@@ -1,5 +1,5 @@
 To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.1.0/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
-Daemon will be stopped at the end of the build 
+Daemon will be stopped at the end of the build
 Warning: can't read local.properties: java.io.FileNotFoundException: /tmp/iris-current/dicio/local.properties (No such file or directory)
 > Task :dicio-sentences-compiler:sentences_compiler:compileJava UP-TO-DATE
 > Task :dicio-sentences-compiler:sentences_compiler:processResources NO-SOURCE
@@ -23,7 +23,7 @@ Warning: SDK processing. This version only understands SDK XML versions up to 3 
 Warning: SDK processing. This version only understands SDK XML versions up to 3 but an SDK XML file of version 4 was encountered. This can happen if you use versions of Android Studio and the command-line tools that were released at different times.
 Warning: SDK processing. This version only understands SDK XML versions up to 3 but an SDK XML file of version 4 was encountered. This can happen if you use versions of Android Studio and the command-line tools that were released at different times.
 
-The Kotlin Gradle plugin was loaded multiple times in different subprojects, which is not supported and may break the build. 
+The Kotlin Gradle plugin was loaded multiple times in different subprojects, which is not supported and may break the build.
 This might happen in subprojects that apply the Kotlin plugins with the Gradle 'plugins { ... }' DSL if they specify explicit versions, even if the versions are equal.
 Please add the Kotlin plugin to the common parent project or the root project, then remove the versions in the subprojects.
 If the parent project does not need the plugin, add 'apply false' to the plugin line.

@@ -4,7 +4,7 @@
 Paket `app.iris.assistant.debug`, Version `4.2-debug` / Code 19, Debug-Signatur (v2).
 SHA-256: `45a76286eefbf999ec5dd4f8d2ac8b7371296cf563f8fbcfceff741ffead4ef2`.
 
-APK nicht eingecheckt. Lokal bereitgestellt als `/workspace/iris-unified-voice-ui-debug.apk`.
+APK nicht eingecheckt. GitHub-Release-Upload versucht, vom Upload-Endpunkt mit HTTP 401 abgewiesen; keine Release veröffentlicht. Quellcode: https://github.com/madebycli/Iris/pull/2. Lokal bereitgestellt als `/workspace/iris-unified-voice-ui-debug.apk`.
 437 Unit-Tests grün, Gesamtbuild und Instrumentierungscode kompiliert, Signatur/16-KB-ZIP-Ausrichtung geprüft.
 **Keine Installation oder Gerätetests dieser Fassung.** Anleitung `TESTANLEITUNG.md`, Details `reports/UNIFIED_UI_VERIFICATION.md`.
 Ältere APKs im Git-Verlauf oder unten sind Vorgängerstände und enthalten diese neue Oberfläche nicht.
