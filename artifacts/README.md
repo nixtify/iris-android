@@ -8,4 +8,4 @@ Paket `app.iris.assistant.debug`, ARM64, Debug-Schlüssel. SHA-256: `3a238d9a268
 
 ## M1, 02.11.2026
 
-Branch `codex/alexa2-m0-m1`: Build grün, 402 Tests / 0 Fehler. APK-SHA-256: `21b72731a107d2f9af7bc515a7cb63ae10d59bc2ba59c2adc872a45071c206a4`. APK nicht eingecheckt und noch nicht auf Pixel geprüft. Forecast noch nicht aktiv; siehe reports/M1_VERIFICATION.md.
+Branch `codex/alexa2-m0-m1`: Build grün, 407 Tests / 0 Fehler. APK-SHA-256: `d27b14076cee4515a597a5892d916778ff5d5feb79fa8ffc755406afa1cd80d5`. APK nicht eingecheckt und noch nicht auf Pixel geprüft. Forecast noch nicht aktiv; siehe reports/M1_VERIFICATION.md.

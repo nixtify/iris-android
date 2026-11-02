@@ -119,6 +119,7 @@ Zusätzliche optionale Situationen im bestehenden Format (alte Pakete bleiben g�
 | `ask_place` | – | Ort fehlt; keine stille IP-Ortung |
 | `ask_time` | – | eindeutige Uhrzeit fehlt |
 | `ask_duration` | – | Timer-Dauer fehlt |
+| `invalid_date` | – | ungültiger oder nicht unterstützter Zeitraum |
 | `invalid_time` | – | Stunde/Minute außerhalb des gültigen Bereichs |
 | `forecast_unavailable` | `{city}`, `{period}` | Vorhersage noch nicht angebunden; nennt Ort und Zeitraum statt aktuelle Werte vorzutäuschen |
 | `capability_unavailable` | `{action}` | erkannte Funktion noch nicht verfügbar oder deaktiviert |

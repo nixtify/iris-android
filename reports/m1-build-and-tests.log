@@ -5,20 +5,20 @@ Warning: can't read local.properties: java.io.FileNotFoundException: /tmp/iris-c
 > Task :dicio-sentences-compiler:sentences_compiler:processResources NO-SOURCE
 > Task :dicio-sentences-compiler:sentences_compiler:classes UP-TO-DATE
 > Task :dicio-sentences-compiler:sentences_compiler:jar UP-TO-DATE
-> Task :sentences-compiler-plugin:checkKotlinGradlePluginConfigurationErrors SKIPPED
 > Task :unicode-cldr-plugin:checkKotlinGradlePluginConfigurationErrors SKIPPED
-> Task :unicode-cldr-plugin:compileKotlin UP-TO-DATE
-> Task :unicode-cldr-plugin:compileJava NO-SOURCE
-> Task :unicode-cldr-plugin:pluginDescriptors UP-TO-DATE
-> Task :unicode-cldr-plugin:processResources UP-TO-DATE
-> Task :unicode-cldr-plugin:classes UP-TO-DATE
-> Task :unicode-cldr-plugin:jar UP-TO-DATE
+> Task :sentences-compiler-plugin:checkKotlinGradlePluginConfigurationErrors SKIPPED
 > Task :sentences-compiler-plugin:compileKotlin UP-TO-DATE
 > Task :sentences-compiler-plugin:compileJava NO-SOURCE
 > Task :sentences-compiler-plugin:pluginDescriptors UP-TO-DATE
 > Task :sentences-compiler-plugin:processResources UP-TO-DATE
 > Task :sentences-compiler-plugin:classes UP-TO-DATE
 > Task :sentences-compiler-plugin:jar UP-TO-DATE
+> Task :unicode-cldr-plugin:compileKotlin UP-TO-DATE
+> Task :unicode-cldr-plugin:compileJava NO-SOURCE
+> Task :unicode-cldr-plugin:pluginDescriptors UP-TO-DATE
+> Task :unicode-cldr-plugin:processResources UP-TO-DATE
+> Task :unicode-cldr-plugin:classes UP-TO-DATE
+> Task :unicode-cldr-plugin:jar UP-TO-DATE
 Warning: SDK processing. This version only understands SDK XML versions up to 3 but an SDK XML file of version 4 was encountered. This can happen if you use versions of Android Studio and the command-line tools that were released at different times.
 Warning: SDK processing. This version only understands SDK XML versions up to 3 but an SDK XML file of version 4 was encountered. This can happen if you use versions of Android Studio and the command-line tools that were released at different times.
 Warning: SDK processing. This version only understands SDK XML versions up to 3 but an SDK XML file of version 4 was encountered. This can happen if you use versions of Android Studio and the command-line tools that were released at different times.
@@ -29,8 +29,13 @@ Please add the Kotlin plugin to the common parent project or the root project, t
 If the parent project does not need the plugin, add 'apply false' to the plugin line.
 See: https://docs.gradle.org/current/userguide/plugins.html#sec:subprojects_plugins_dsl
 The Kotlin plugin was loaded in the following projects: ':app', ':marmalade-stt', ':marmalade-ui', ':textproc'
-> Task :textproc:checkKotlinGradlePluginConfigurationErrors SKIPPED
 > Task :dicio-numbers:numbers:checkKotlinGradlePluginConfigurationErrors
+> Task :textproc:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :dicio-numbers:numbers:compileKotlin UP-TO-DATE
+> Task :dicio-numbers:numbers:compileJava NO-SOURCE
+> Task :dicio-numbers:numbers:processResources UP-TO-DATE
+> Task :dicio-numbers:numbers:classes UP-TO-DATE
+> Task :dicio-numbers:numbers:jar UP-TO-DATE
 > Task :textproc:compileKotlin UP-TO-DATE
 > Task :textproc:compileJava NO-SOURCE
 > Task :textproc:processResources NO-SOURCE
@@ -38,14 +43,9 @@ The Kotlin plugin was loaded in the following projects: ':app', ':marmalade-stt'
 > Task :textproc:jar UP-TO-DATE
 > Task :app:preBuild UP-TO-DATE
 > Task :app:preDebugBuild UP-TO-DATE
-> Task :app:sentencesCompiler
+> Task :app:sentencesCompiler UP-TO-DATE
 > Task :app:unicodeCldrLanguages UP-TO-DATE
 > Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
-> Task :dicio-numbers:numbers:compileKotlin UP-TO-DATE
-> Task :dicio-numbers:numbers:compileJava NO-SOURCE
-> Task :dicio-numbers:numbers:processResources UP-TO-DATE
-> Task :dicio-numbers:numbers:classes UP-TO-DATE
-> Task :dicio-numbers:numbers:jar UP-TO-DATE
 > Task :app:dataBindingMergeDependencyArtifactsDebug UP-TO-DATE
 > Task :app:generateDebugResValues UP-TO-DATE
 > Task :app:generateDebugResources UP-TO-DATE
@@ -158,13 +158,13 @@ The Kotlin plugin was loaded in the following projects: ':app', ':marmalade-stt'
 > Task :app:kspDebugKotlin
 > Task :app:compileDebugKotlin
 > Task :app:javaPreCompileDebug UP-TO-DATE
-> Task :app:compileDebugJavaWithJavac
+> Task :app:compileDebugJavaWithJavac UP-TO-DATE
 > Task :app:hiltAggregateDepsDebug UP-TO-DATE
-> Task :app:hiltJavaCompileDebug
+> Task :app:hiltJavaCompileDebug UP-TO-DATE
 > Task :app:transformDebugClassesWithAsm
 > Task :app:bundleDebugClassesToRuntimeJar
 > Task :app:preDebugUnitTestBuild UP-TO-DATE
-> Task :app:processDebugJavaRes
+> Task :app:processDebugJavaRes UP-TO-DATE
 > Task :app:bundleDebugClassesToCompileJar
 > Task :app:extractIncludeDebugUnitTestProto
 > Task :app:extractTestDebugProto UP-TO-DATE
@@ -179,7 +179,7 @@ w: file:///tmp/iris-current/dicio/app/src/test/kotlin/org/stypox/dicio/iris/nlu/
 > Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
 > Task :app:hiltAggregateDepsDebugUnitTest UP-TO-DATE
 > Task :app:hiltJavaCompileDebugUnitTest NO-SOURCE
-> Task :app:processDebugUnitTestJavaRes
+> Task :app:processDebugUnitTestJavaRes UP-TO-DATE
 > Task :app:transformDebugUnitTestClassesWithAsm
 > Task :app:testDebugUnitTest
 > Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
@@ -208,7 +208,7 @@ w: file:///tmp/iris-current/dicio/app/src/test/kotlin/org/stypox/dicio/iris/nlu/
 > Task :app:desugarDebugFileDependencies UP-TO-DATE
 > Task :app:dexBuilderDebug
 > Task :app:mergeDebugGlobalSynthetics UP-TO-DATE
-> Task :app:mergeDebugJavaResource
+> Task :app:mergeDebugJavaResource UP-TO-DATE
 > Task :app:checkDebugDuplicateClasses UP-TO-DATE
 > Task :app:mergeExtDexDebug UP-TO-DATE
 > Task :marmalade-stt:bundleLibRuntimeToDirDebug UP-TO-DATE
@@ -249,5 +249,5 @@ You can use '--warning-mode all' to show the individual deprecation warnings and
 
 For more on this, please refer to https://docs.gradle.org/9.1.0/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
 
-BUILD SUCCESSFUL in 2m 27s
-176 actionable tasks: 22 executed, 154 up-to-date
+BUILD SUCCESSFUL in 2m 4s
+176 actionable tasks: 16 executed, 160 up-to-date

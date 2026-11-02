@@ -25,6 +25,7 @@ class IntentBridge(private val ctx: SkillContextInternal, private val skills: Sk
         when (request.clarification) {
             Clarification.PLACE -> return Outcome.Message(Situation.ASK_PLACE)
             Clarification.TIME -> return Outcome.Message(Situation.ASK_TIME)
+            Clarification.INVALID_DATE -> return Outcome.Message(Situation.INVALID_DATE)
             Clarification.INVALID_TIME -> return Outcome.Message(Situation.INVALID_TIME)
             Clarification.DURATION -> return Outcome.Message(Situation.ASK_DURATION)
             null -> Unit

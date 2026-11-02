@@ -6,7 +6,7 @@ import java.time.Duration
 
 enum class IntentKind { WEATHER, ALARM_SET, ALARM_NEXT, TIMER_SET, TIMER_QUERY, TIMER_CANCEL, CALENDAR_QUERY, CALENDAR_CREATE, TIME, DATE }
 enum class WeatherAdvice { JACKET, UMBRELLA }
-enum class Clarification { PLACE, TIME, DURATION, INVALID_TIME }
+enum class Clarification { PLACE, TIME, DURATION, INVALID_TIME, INVALID_DATE }
 data class RoutedIntent(val kind: IntentKind, val date: DateSlot? = null, val place: String? = null,
     val time: LocalTime? = null, val duration: Duration? = null, val clarification: Clarification? = null, val advice: Set<WeatherAdvice> = emptySet())
 
@@ -22,6 +22,7 @@ object IntentRouter {
                 if (time.time != null) previous.copy(time = time.time, clarification = null) else null
             }
             Clarification.DURATION -> DurationExtractor.extract(t)?.let { previous.copy(duration = it, clarification = null) }
+            Clarification.INVALID_DATE -> null
             null -> null
         }
     }
@@ -35,14 +36,14 @@ object IntentRouter {
         fun has(pattern: String) = Regex(pattern).containsMatchIn(t)
         if (has("\\b(wetter|weather|regnet|regnen|rain|raining|schirm|umbrella|jacke|jacket)\\b")) {
             val place = PlaceExtractor.extract(time.rest)
-            return RoutedIntent(IntentKind.WEATHER, date.slot ?: DateSlot(today, Period.NOW), place, clarification = if (place == null) Clarification.PLACE else null, advice = buildSet {
+            return RoutedIntent(IntentKind.WEATHER, date.slot ?: DateSlot(today, if (time.time != null) Period.DAY else Period.NOW), place, time = time.time, clarification = if (date.invalid) Clarification.INVALID_DATE else if (time.invalid) Clarification.INVALID_TIME else if (place == null) Clarification.PLACE else null, advice = buildSet {
                 if (has("\\b(jacke|jacket)\\b")) add(WeatherAdvice.JACKET)
                 if (has("\\b(schirm|umbrella)\\b")) add(WeatherAdvice.UMBRELLA)
             })
         }
         if (has("\\b(wecker|weck mich|alarm|wake me|aufstehen|get up)\\b")) {
             if (has("\\b(wann|when|nächster|nächsten|next)\\b")) return RoutedIntent(IntentKind.ALARM_NEXT, date.slot)
-            return RoutedIntent(IntentKind.ALARM_SET, date.slot, time = time.time, clarification = when { time.invalid -> Clarification.INVALID_TIME; time.time == null -> Clarification.TIME; else -> null })
+            return RoutedIntent(IntentKind.ALARM_SET, date.slot, time = time.time, clarification = when { date.invalid -> Clarification.INVALID_DATE; time.invalid -> Clarification.INVALID_TIME; time.time == null -> Clarification.TIME; else -> null })
         }
         if (has("\\btimer\\b")) {
             if (has("\\b(stoppe|stop|cancel|lösche|beende)\\b")) return RoutedIntent(IntentKind.TIMER_CANCEL)
