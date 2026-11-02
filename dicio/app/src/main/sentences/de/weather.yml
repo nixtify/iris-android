@@ -5,4 +5,5 @@ current:
   - regnet|schneit|hagelt es (in .where.)?
   - ist es (in .where.)? kalt|warm|eisig|nebelig|regnerisch|verschneit|sonnig (in .where.)?
   - scheint die sonne (in .where.)?
-  - wetter .where.
+  # Iris: bare city commands are parsed by IntentRouter after temporal extraction.
+  - wetter in .where.

@@ -109,3 +109,19 @@ Die Persönlichkeit soll sein: <HIER BESCHREIBEN>
 
 Neue Befehle, Wissen oder echte Gespräche. Sie macht aus festen Antworten abwechslungsreiche, charaktervolle Antworten. Freie
 Fragen („Warum ist der Himmel blau?") braucht ein Sprachmodell. Der KI-Modus liegt ausgebaut in `dicio/app/src/ai-disabled/`.
+
+## Alexa 2.0: Rückfragen und Routing (M1)
+
+Zusätzliche optionale Situationen im bestehenden Format (alte Pakete bleiben gültig):
+
+| Situation | Pflicht-Platzhalter | Bedeutung |
+|---|---|---|
+| `ask_place` | – | Ort fehlt; keine stille IP-Ortung |
+| `ask_time` | – | eindeutige Uhrzeit fehlt |
+| `ask_duration` | – | Timer-Dauer fehlt |
+| `invalid_time` | – | Stunde/Minute außerhalb des gültigen Bereichs |
+| `forecast_unavailable` | `{city}`, `{period}` | Vorhersage noch nicht angebunden; nennt Ort und Zeitraum statt aktuelle Werte vorzutäuschen |
+| `capability_unavailable` | `{action}` | erkannte Funktion noch nicht verfügbar oder deaktiviert |
+| `date` | `{date}` | tatsächliches Datum |
+
+Die DE-/EN-Standardantworten stehen zentral in `PersonaDefaults` in `PersonaPack.kt`, werden mit demselben Parser geprüft und können von importierten Paketen überschrieben werden. Der IntentRouter liefert nur typisierte Intents/Slots. Unbekannte Eingaben gehen weiter an Dicio; der letzte Fallback bietet konkrete Beispielsätze.

@@ -41,6 +41,9 @@ class SkillEvaluatorImpl(
     private val iris: org.stypox.dicio.iris.IrisAssistant, // Filen-style marker: Iris fork
 ) : SkillEvaluator {
 
+    // Iris: rule routing precedes Dicio; keep at most one explicit clarification.
+    private var pendingNlu: org.stypox.dicio.iris.nlu.RoutedIntent? = null
+    private val intentBridge = org.stypox.dicio.iris.nlu.IntentBridge(skillContext, skillHandler, iris)
     private val scope = CoroutineScope(Dispatchers.Default)
 
     private val skillRanker: SkillRanker
@@ -81,9 +84,7 @@ class SkillEvaluatorImpl(
                     )
                 )
                 val utterances = event.utterances.map { it.first }
-                if (!classicIntent(utterances[0])) {
-                    evaluateMatchingSkill(utterances)
-                }
+                evaluateMatchingSkill(utterances) // Iris: IntentRouter first; legacy patterns remain fallback.
             }
             InputEvent.None -> {
                 _state.value = _state.value.copy(pendingQuestion = null)
@@ -155,8 +156,27 @@ class SkillEvaluatorImpl(
     }
 
     private suspend fun evaluateMatchingSkill(utterances: List<String>) {
+        // Iris: typed invocation without normalizing back into a Dicio sentence.
+        val language = skillContext.locale.language
+        val request = org.stypox.dicio.iris.nlu.IntentRouter.route(utterances[0], language)
+            ?: pendingNlu?.let { org.stypox.dicio.iris.nlu.IntentRouter.followUp(it, utterances[0], language) }
+        pendingNlu = null
+        val routed = try { request?.let { intentBridge.prepare(it) } } catch (e: Exception) {
+            addErrorInteractionFromPending(e)
+            return
+        }
+        if (routed is org.stypox.dicio.iris.nlu.IntentBridge.Outcome.Message) {
+            pendingNlu = request?.takeIf { it.clarification != null }
+            val spoken = iris.activePack()?.render(routed.situation, routed.slots)
+                ?: org.stypox.dicio.iris.agent.PersonaDefaults.pack(language).render(routed.situation, routed.slots)
+                ?: routed.fallback
+                ?: org.stypox.dicio.iris.agent.PersonaDefaults.pack(language).render(org.stypox.dicio.iris.agent.Situation.UNKNOWN, emptyMap())!!
+            irisReply(spoken)
+            return
+        }
+        val typed = (routed as? org.stypox.dicio.iris.nlu.IntentBridge.Outcome.Skill)?.invocation
         val (chosenInput, chosenSkill) = try {
-            utterances.firstNotNullOfOrNull { input: String ->
+            typed?.let { Pair(utterances[0], it) } ?: utterances.firstNotNullOfOrNull { input: String ->
                 skillContext.standardMatchHelper = MatchHelper(skillContext.parserFormatter, input)
                 skillRanker.getBest(skillContext, input)?.let { skillWithResult ->
                     Pair(input, skillWithResult)

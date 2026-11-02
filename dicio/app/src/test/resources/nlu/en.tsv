@@ -1,0 +1,179 @@
+# Reference date: 2026-11-02 (Monday)
+# text	kind	place	date	period	time	seconds	clarification
+Weather today in London?	WEATHER	London	2026-11-02	DAY	-	-	-
+Weather today in New York?	WEATHER	New York	2026-11-02	DAY	-	-	-
+Weather today in San Francisco?	WEATHER	San Francisco	2026-11-02	DAY	-	-	-
+Weather today in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-02	DAY	-	-	-
+Weather today in Den Haag?	WEATHER	Den Haag	2026-11-02	DAY	-	-	-
+Weather tomorrow in London?	WEATHER	London	2026-11-03	DAY	-	-	-
+Weather tomorrow in New York?	WEATHER	New York	2026-11-03	DAY	-	-	-
+Weather tomorrow in San Francisco?	WEATHER	San Francisco	2026-11-03	DAY	-	-	-
+Weather tomorrow in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-03	DAY	-	-	-
+Weather tomorrow in Den Haag?	WEATHER	Den Haag	2026-11-03	DAY	-	-	-
+Weather day after tomorrow in London?	WEATHER	London	2026-11-04	DAY	-	-	-
+Weather day after tomorrow in New York?	WEATHER	New York	2026-11-04	DAY	-	-	-
+Weather day after tomorrow in San Francisco?	WEATHER	San Francisco	2026-11-04	DAY	-	-	-
+Weather day after tomorrow in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-04	DAY	-	-	-
+Weather day after tomorrow in Den Haag?	WEATHER	Den Haag	2026-11-04	DAY	-	-	-
+Weather on Friday in London?	WEATHER	London	2026-11-06	DAY	-	-	-
+Weather on Friday in New York?	WEATHER	New York	2026-11-06	DAY	-	-	-
+Weather on Friday in San Francisco?	WEATHER	San Francisco	2026-11-06	DAY	-	-	-
+Weather on Friday in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-06	DAY	-	-	-
+Weather on Friday in Den Haag?	WEATHER	Den Haag	2026-11-06	DAY	-	-	-
+Weather tonight in London?	WEATHER	London	2026-11-02	EVENING	-	-	-
+Weather tonight in New York?	WEATHER	New York	2026-11-02	EVENING	-	-	-
+Weather tonight in San Francisco?	WEATHER	San Francisco	2026-11-02	EVENING	-	-	-
+Weather tonight in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-02	EVENING	-	-	-
+Weather tonight in Den Haag?	WEATHER	Den Haag	2026-11-02	EVENING	-	-	-
+What is the weather today in London?	WEATHER	London	2026-11-02	DAY	-	-	-
+What is the weather today in New York?	WEATHER	New York	2026-11-02	DAY	-	-	-
+What is the weather today in San Francisco?	WEATHER	San Francisco	2026-11-02	DAY	-	-	-
+What is the weather today in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-02	DAY	-	-	-
+What is the weather today in Den Haag?	WEATHER	Den Haag	2026-11-02	DAY	-	-	-
+What is the weather tomorrow in London?	WEATHER	London	2026-11-03	DAY	-	-	-
+What is the weather tomorrow in New York?	WEATHER	New York	2026-11-03	DAY	-	-	-
+What is the weather tomorrow in San Francisco?	WEATHER	San Francisco	2026-11-03	DAY	-	-	-
+What is the weather tomorrow in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-03	DAY	-	-	-
+What is the weather tomorrow in Den Haag?	WEATHER	Den Haag	2026-11-03	DAY	-	-	-
+What is the weather day after tomorrow in London?	WEATHER	London	2026-11-04	DAY	-	-	-
+What is the weather day after tomorrow in New York?	WEATHER	New York	2026-11-04	DAY	-	-	-
+What is the weather day after tomorrow in San Francisco?	WEATHER	San Francisco	2026-11-04	DAY	-	-	-
+What is the weather day after tomorrow in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-04	DAY	-	-	-
+What is the weather day after tomorrow in Den Haag?	WEATHER	Den Haag	2026-11-04	DAY	-	-	-
+What is the weather on Friday in London?	WEATHER	London	2026-11-06	DAY	-	-	-
+What is the weather on Friday in New York?	WEATHER	New York	2026-11-06	DAY	-	-	-
+What is the weather on Friday in San Francisco?	WEATHER	San Francisco	2026-11-06	DAY	-	-	-
+What is the weather on Friday in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-06	DAY	-	-	-
+What is the weather on Friday in Den Haag?	WEATHER	Den Haag	2026-11-06	DAY	-	-	-
+What is the weather tonight in London?	WEATHER	London	2026-11-02	EVENING	-	-	-
+What is the weather tonight in New York?	WEATHER	New York	2026-11-02	EVENING	-	-	-
+What is the weather tonight in San Francisco?	WEATHER	San Francisco	2026-11-02	EVENING	-	-	-
+What is the weather tonight in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-02	EVENING	-	-	-
+What is the weather tonight in Den Haag?	WEATHER	Den Haag	2026-11-02	EVENING	-	-	-
+Tell me the weather today in London?	WEATHER	London	2026-11-02	DAY	-	-	-
+Tell me the weather today in New York?	WEATHER	New York	2026-11-02	DAY	-	-	-
+Tell me the weather today in San Francisco?	WEATHER	San Francisco	2026-11-02	DAY	-	-	-
+Tell me the weather today in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-02	DAY	-	-	-
+Tell me the weather today in Den Haag?	WEATHER	Den Haag	2026-11-02	DAY	-	-	-
+Tell me the weather tomorrow in London?	WEATHER	London	2026-11-03	DAY	-	-	-
+Tell me the weather tomorrow in New York?	WEATHER	New York	2026-11-03	DAY	-	-	-
+Tell me the weather tomorrow in San Francisco?	WEATHER	San Francisco	2026-11-03	DAY	-	-	-
+Tell me the weather tomorrow in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-03	DAY	-	-	-
+Tell me the weather tomorrow in Den Haag?	WEATHER	Den Haag	2026-11-03	DAY	-	-	-
+Tell me the weather day after tomorrow in London?	WEATHER	London	2026-11-04	DAY	-	-	-
+Tell me the weather day after tomorrow in New York?	WEATHER	New York	2026-11-04	DAY	-	-	-
+Tell me the weather day after tomorrow in San Francisco?	WEATHER	San Francisco	2026-11-04	DAY	-	-	-
+Tell me the weather day after tomorrow in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-04	DAY	-	-	-
+Tell me the weather day after tomorrow in Den Haag?	WEATHER	Den Haag	2026-11-04	DAY	-	-	-
+Tell me the weather on Friday in London?	WEATHER	London	2026-11-06	DAY	-	-	-
+Tell me the weather on Friday in New York?	WEATHER	New York	2026-11-06	DAY	-	-	-
+Tell me the weather on Friday in San Francisco?	WEATHER	San Francisco	2026-11-06	DAY	-	-	-
+Tell me the weather on Friday in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-06	DAY	-	-	-
+Tell me the weather on Friday in Den Haag?	WEATHER	Den Haag	2026-11-06	DAY	-	-	-
+Tell me the weather tonight in London?	WEATHER	London	2026-11-02	EVENING	-	-	-
+Tell me the weather tonight in New York?	WEATHER	New York	2026-11-02	EVENING	-	-	-
+Tell me the weather tonight in San Francisco?	WEATHER	San Francisco	2026-11-02	EVENING	-	-	-
+Tell me the weather tonight in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-02	EVENING	-	-	-
+Tell me the weather tonight in Den Haag?	WEATHER	Den Haag	2026-11-02	EVENING	-	-	-
+Can you tell me the weather today in London?	WEATHER	London	2026-11-02	DAY	-	-	-
+Can you tell me the weather today in New York?	WEATHER	New York	2026-11-02	DAY	-	-	-
+Can you tell me the weather today in San Francisco?	WEATHER	San Francisco	2026-11-02	DAY	-	-	-
+Can you tell me the weather today in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-02	DAY	-	-	-
+Can you tell me the weather today in Den Haag?	WEATHER	Den Haag	2026-11-02	DAY	-	-	-
+Can you tell me the weather tomorrow in London?	WEATHER	London	2026-11-03	DAY	-	-	-
+Can you tell me the weather tomorrow in New York?	WEATHER	New York	2026-11-03	DAY	-	-	-
+Can you tell me the weather tomorrow in San Francisco?	WEATHER	San Francisco	2026-11-03	DAY	-	-	-
+Can you tell me the weather tomorrow in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-03	DAY	-	-	-
+Can you tell me the weather tomorrow in Den Haag?	WEATHER	Den Haag	2026-11-03	DAY	-	-	-
+Can you tell me the weather day after tomorrow in London?	WEATHER	London	2026-11-04	DAY	-	-	-
+Can you tell me the weather day after tomorrow in New York?	WEATHER	New York	2026-11-04	DAY	-	-	-
+Can you tell me the weather day after tomorrow in San Francisco?	WEATHER	San Francisco	2026-11-04	DAY	-	-	-
+Can you tell me the weather day after tomorrow in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-04	DAY	-	-	-
+Can you tell me the weather day after tomorrow in Den Haag?	WEATHER	Den Haag	2026-11-04	DAY	-	-	-
+Can you tell me the weather on Friday in London?	WEATHER	London	2026-11-06	DAY	-	-	-
+Can you tell me the weather on Friday in New York?	WEATHER	New York	2026-11-06	DAY	-	-	-
+Can you tell me the weather on Friday in San Francisco?	WEATHER	San Francisco	2026-11-06	DAY	-	-	-
+Can you tell me the weather on Friday in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-06	DAY	-	-	-
+Can you tell me the weather on Friday in Den Haag?	WEATHER	Den Haag	2026-11-06	DAY	-	-	-
+Can you tell me the weather tonight in London?	WEATHER	London	2026-11-02	EVENING	-	-	-
+Can you tell me the weather tonight in New York?	WEATHER	New York	2026-11-02	EVENING	-	-	-
+Can you tell me the weather tonight in San Francisco?	WEATHER	San Francisco	2026-11-02	EVENING	-	-	-
+Can you tell me the weather tonight in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-02	EVENING	-	-	-
+Can you tell me the weather tonight in Den Haag?	WEATHER	Den Haag	2026-11-02	EVENING	-	-	-
+Please check the weather today in London?	WEATHER	London	2026-11-02	DAY	-	-	-
+Please check the weather today in New York?	WEATHER	New York	2026-11-02	DAY	-	-	-
+Please check the weather today in San Francisco?	WEATHER	San Francisco	2026-11-02	DAY	-	-	-
+Please check the weather today in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-02	DAY	-	-	-
+Please check the weather today in Den Haag?	WEATHER	Den Haag	2026-11-02	DAY	-	-	-
+Please check the weather tomorrow in London?	WEATHER	London	2026-11-03	DAY	-	-	-
+Please check the weather tomorrow in New York?	WEATHER	New York	2026-11-03	DAY	-	-	-
+Please check the weather tomorrow in San Francisco?	WEATHER	San Francisco	2026-11-03	DAY	-	-	-
+Please check the weather tomorrow in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-03	DAY	-	-	-
+Please check the weather tomorrow in Den Haag?	WEATHER	Den Haag	2026-11-03	DAY	-	-	-
+Please check the weather day after tomorrow in London?	WEATHER	London	2026-11-04	DAY	-	-	-
+Please check the weather day after tomorrow in New York?	WEATHER	New York	2026-11-04	DAY	-	-	-
+Please check the weather day after tomorrow in San Francisco?	WEATHER	San Francisco	2026-11-04	DAY	-	-	-
+Please check the weather day after tomorrow in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-04	DAY	-	-	-
+Please check the weather day after tomorrow in Den Haag?	WEATHER	Den Haag	2026-11-04	DAY	-	-	-
+Please check the weather on Friday in London?	WEATHER	London	2026-11-06	DAY	-	-	-
+Please check the weather on Friday in New York?	WEATHER	New York	2026-11-06	DAY	-	-	-
+Please check the weather on Friday in San Francisco?	WEATHER	San Francisco	2026-11-06	DAY	-	-	-
+Please check the weather on Friday in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-06	DAY	-	-	-
+Please check the weather on Friday in Den Haag?	WEATHER	Den Haag	2026-11-06	DAY	-	-	-
+Please check the weather tonight in London?	WEATHER	London	2026-11-02	EVENING	-	-	-
+Please check the weather tonight in New York?	WEATHER	New York	2026-11-02	EVENING	-	-	-
+Please check the weather tonight in San Francisco?	WEATHER	San Francisco	2026-11-02	EVENING	-	-	-
+Please check the weather tonight in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-02	EVENING	-	-	-
+Please check the weather tonight in Den Haag?	WEATHER	Den Haag	2026-11-02	EVENING	-	-	-
+What will the weather be today in London?	WEATHER	London	2026-11-02	DAY	-	-	-
+What will the weather be today in New York?	WEATHER	New York	2026-11-02	DAY	-	-	-
+What will the weather be today in San Francisco?	WEATHER	San Francisco	2026-11-02	DAY	-	-	-
+What will the weather be today in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-02	DAY	-	-	-
+What will the weather be today in Den Haag?	WEATHER	Den Haag	2026-11-02	DAY	-	-	-
+What will the weather be tomorrow in London?	WEATHER	London	2026-11-03	DAY	-	-	-
+What will the weather be tomorrow in New York?	WEATHER	New York	2026-11-03	DAY	-	-	-
+What will the weather be tomorrow in San Francisco?	WEATHER	San Francisco	2026-11-03	DAY	-	-	-
+What will the weather be tomorrow in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-03	DAY	-	-	-
+What will the weather be tomorrow in Den Haag?	WEATHER	Den Haag	2026-11-03	DAY	-	-	-
+What will the weather be day after tomorrow in London?	WEATHER	London	2026-11-04	DAY	-	-	-
+What will the weather be day after tomorrow in New York?	WEATHER	New York	2026-11-04	DAY	-	-	-
+What will the weather be day after tomorrow in San Francisco?	WEATHER	San Francisco	2026-11-04	DAY	-	-	-
+What will the weather be day after tomorrow in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-04	DAY	-	-	-
+What will the weather be day after tomorrow in Den Haag?	WEATHER	Den Haag	2026-11-04	DAY	-	-	-
+What will the weather be on Friday in London?	WEATHER	London	2026-11-06	DAY	-	-	-
+What will the weather be on Friday in New York?	WEATHER	New York	2026-11-06	DAY	-	-	-
+What will the weather be on Friday in San Francisco?	WEATHER	San Francisco	2026-11-06	DAY	-	-	-
+What will the weather be on Friday in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-06	DAY	-	-	-
+What will the weather be on Friday in Den Haag?	WEATHER	Den Haag	2026-11-06	DAY	-	-	-
+What will the weather be tonight in London?	WEATHER	London	2026-11-02	EVENING	-	-	-
+What will the weather be tonight in New York?	WEATHER	New York	2026-11-02	EVENING	-	-	-
+What will the weather be tonight in San Francisco?	WEATHER	San Francisco	2026-11-02	EVENING	-	-	-
+What will the weather be tonight in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-02	EVENING	-	-	-
+What will the weather be tonight in Den Haag?	WEATHER	Den Haag	2026-11-02	EVENING	-	-	-
+What is the weather today?	WEATHER	-	2026-11-02	DAY	-	-	PLACE
+Weather tomorrow in London	WEATHER	London	2026-11-03	DAY	-	-	-
+Will it rain in the next hours	WEATHER	-	2026-11-02	NEXT_HOURS	-	-	PLACE
+Do I need an umbrella?	WEATHER	-	2026-11-02	NOW	-	-	PLACE
+Do I have anything tomorrow?	CALENDAR_QUERY	-	2026-11-03	DAY	-	-	-
+When do I have to get up tomorrow?	ALARM_NEXT	-	2026-11-03	DAY	-	-	-
+Set an alarm for half past seven	ALARM_SET	-	-	-	07:30	-	-
+Set a timer for ten minutes	TIMER_SET	-	-	-	-	600	-
+Set an alarm tomorrow at seven am	ALARM_SET	-	2026-11-03	DAY	07:00	-	-
+Wake me tomorrow morning	ALARM_SET	-	2026-11-03	MORNING	-	-	TIME
+Set an alarm at 25:90	ALARM_SET	-	-	-	-	-	INVALID_TIME
+Cancel the timer	TIMER_CANCEL	-	-	-	-	-	-
+How long is the timer remaining	TIMER_QUERY	-	-	-	-	-	-
+What time is it?	TIME	-	-	-	-	-	-
+What's the date today?	DATE	-	2026-11-02	DAY	-	-	-
+Set a timer for two minutes	TIMER_SET	-	-	-	-	120	-
+Set a timer for five minutes	TIMER_SET	-	-	-	-	300	-
+Set a timer for twenty minutes	TIMER_SET	-	-	-	-	1200	-
+Set a timer for twenty one minutes	TIMER_SET	-	-	-	-	1260	-
+Set an alarm at 6:45	ALARM_SET	-	-	-	06:45	-	-
+Set an alarm at 7:45	ALARM_SET	-	-	-	07:45	-	-
+Set an alarm at 8:45	ALARM_SET	-	-	-	08:45	-	-
+Set an alarm at 9:45	ALARM_SET	-	-	-	09:45	-	-
+Open the weather app	UNKNOWN	-	-	-	-	-	-
+Play the next song	UNKNOWN	-	-	-	-	-	-
+Hello	UNKNOWN	-	-	-	-	-	-
+Search weather London	UNKNOWN	-	-	-	-	-	-

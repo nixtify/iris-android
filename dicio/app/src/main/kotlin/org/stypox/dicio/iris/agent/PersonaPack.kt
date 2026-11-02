@@ -18,6 +18,13 @@ enum class Situation(val key: String, val required: Set<String>, val allowed: Se
     APP_OPENED("app_opened", setOf("app"), setOf("app")),
     APP_NOT_FOUND("app_not_found", setOf("app"), setOf("app")),
     CALCULATION("calculation", setOf("result"), setOf("result")),
+    FORECAST_UNAVAILABLE("forecast_unavailable", setOf("city", "period"), setOf("city", "period")),
+    ASK_PLACE("ask_place", emptySet(), emptySet()),
+    ASK_TIME("ask_time", emptySet(), emptySet()),
+    ASK_DURATION("ask_duration", emptySet(), emptySet()),
+    INVALID_TIME("invalid_time", emptySet(), emptySet()),
+    CAPABILITY_UNAVAILABLE("capability_unavailable", setOf("action"), setOf("action")),
+    DATE("date", setOf("date"), setOf("date")),
     UNKNOWN("unknown", emptySet(), emptySet()),
     ERROR("error", setOf("reason"), setOf("reason"));
 
@@ -143,5 +150,23 @@ data class PersonaPack(
             val id = name.lowercase().replace(Regex("[^a-z0-9äöüß]+"), "-").trim('-').ifEmpty { "persona" }
             return Parsed.Ok(PersonaPack(id, name, description, blocks, responses))
         }
+    }
+}
+
+
+/** Built-in DE/EN fallbacks for routing situations; imported packs may override each one. */
+object PersonaDefaults {
+    fun pack(language: String): PersonaPack {
+        val en = language == "en"
+        return PersonaPack("builtin-$language", "Iris", "", emptyMap(), mapOf(
+            Situation.FORECAST_UNAVAILABLE to listOf(if (en) "A forecast for {city}, {period}, is not available in this test version yet." else "Für {city}, {period}, ist in dieser Testversion noch keine Vorhersage verfügbar."),
+            Situation.ASK_PLACE to listOf(if (en) "For which city?" else "Für welche Stadt?"),
+            Situation.ASK_TIME to listOf(if (en) "At what time?" else "Zu welcher Uhrzeit?"),
+            Situation.ASK_DURATION to listOf(if (en) "How long should the timer run?" else "Wie lange soll der Timer laufen?"),
+            Situation.INVALID_TIME to listOf(if (en) "That time is invalid. Please give an hour and minute." else "Diese Uhrzeit ist ungültig. Bitte nenne Stunde und Minute."),
+            Situation.CAPABILITY_UNAVAILABLE to listOf(if (en) "The requested function is not available in this test version: {action}." else "Diese Funktion ist in der Testversion noch nicht verfügbar: {action}."),
+            Situation.DATE to listOf(if (en) "Today is {date}." else "Heute ist {date}."),
+            Situation.UNKNOWN to listOf(if (en) "I did not understand. Try weather in London, the current time, or a timer for ten minutes." else "Das habe ich nicht verstanden. Versuche Wetter in Köln, die Uhrzeit oder einen Timer für zehn Minuten.")
+        ))
     }
 }

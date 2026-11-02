@@ -43,3 +43,16 @@ Einstellungen → System → Tastatur → Bildschirmtastatur: „Marmalade voice
 ## 6. Fehlerfälle
 
 Flugmodus + Wetter → ehrliche Fehlermeldung. Berechtigung verweigern → keine Erfolgsmeldung. Unverständlicher Satz → „nicht verstanden" statt Fantasieantwort.
+
+## M0/M1 – zusätzliche Abnahme (02.11.2026)
+
+1. **M0 offen:** STT-Einrichtung und Modellauswahl öffnen. Stürzt sie weiterhin ab? Ohne echten Gerätetest wird der Punkt nicht als bestanden markiert.
+2. „Wetter morgen in Köln“ und „Wie wird das Wetter morgen in Hamburg?“: M1 nennt Ort und morgen, meldet aber noch fehlende Vorhersage (M2). Es darf keine Stadt namens „morgen in Köln“ angefragt und kein aktueller Wert als Prognose gesprochen werden.
+3. „Wetter Berlin“: aktueller Dicio-Wetterabruf für Berlin. „Was sagt das Wetter heute?“ ohne Ort: Rückfrage nach Stadt; danach „Köln“ sagen. Noch kein automatischer Standardort im neuen Router.
+4. „Stell einen Wecker auf halb sieben“: Zielzeit 06:30 an Uhr-App; „bestätigt“ nur nach dem vorhandenen Android-Nachweis. „Wecker morgen früh“: Rückfrage nach Uhrzeit; datierte Ausführung bleibt M3.
+5. „Timer für zehn Minuten“, Rückfrage „Timer“ → „zehn Minuten“, Timer abfragen/stoppen. Dicios bestehende Timer-Bestätigungen bleiben bestehen.
+6. App-Sprache Englisch wählen: „Weather tomorrow in London“, „set an alarm for 6:30“, „set a timer for ten minutes“. **Noch offen bis M6:** STT-/TTS-Sprache folgt noch nicht durchgängig der App-Sprache; englische Befehle nötigenfalls tippen.
+7. „Habe ich morgen Zeit?“/„When do I have to get up tomorrow?“ werden als Kalender-/datierte Weckerfrage erkannt, aber nur im bereits nachweisbaren Umfang beantwortet; keine Termine oder Wecker erfinden.
+8. Eine neue klare Frage während einer Rückfrage ersetzt den offenen Dialog („Wetter morgen“ → „Wie spät ist es?“). Unverständliches bekommt Beispielsätze.
+
+Keine Neuinstallation/Deinstallation pauschal nötig. Beim Wechsel von Signaturen Installation nicht erzwingen; im Zweifel Fehlermeldung melden. Keine dieser Geräteprüfungen wurde hier ausgeführt.

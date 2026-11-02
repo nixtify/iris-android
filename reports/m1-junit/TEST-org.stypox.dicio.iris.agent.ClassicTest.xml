@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.stypox.dicio.iris.agent.ClassicTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-11-02T13:02:18.460Z" hostname="50117f79157b" time="0.053">
+  <properties/>
+  <testcase name="alarm phrases with clock times" classname="org.stypox.dicio.iris.agent.ClassicTest" time="0.013"/>
+  <testcase name="a timer for a clock time is an alarm, a timer for a duration is not" classname="org.stypox.dicio.iris.agent.ClassicTest" time="0.002"/>
+  <testcase name="no invented times" classname="org.stypox.dicio.iris.agent.ClassicTest" time="0.002"/>
+  <testcase name="next alarm question" classname="org.stypox.dicio.iris.agent.ClassicTest" time="0.025"/>
+  <testcase name="persona phrases: built-in styles only have confirmations" classname="org.stypox.dicio.iris.agent.ClassicTest" time="0.007"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

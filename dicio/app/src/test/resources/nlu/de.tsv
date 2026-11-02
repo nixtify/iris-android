@@ -1,0 +1,180 @@
+# Reference date: 2026-11-02 (Monday)
+# text	kind	place	date	period	time	seconds	clarification
+Wetter heute in Köln?	WEATHER	Köln	2026-11-02	DAY	-	-	-
+Wetter heute in Hamburg?	WEATHER	Hamburg	2026-11-02	DAY	-	-	-
+Wetter heute in New York?	WEATHER	New York	2026-11-02	DAY	-	-	-
+Wetter heute in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-02	DAY	-	-	-
+Wetter heute in Den Haag?	WEATHER	Den Haag	2026-11-02	DAY	-	-	-
+Wetter morgen in Köln?	WEATHER	Köln	2026-11-03	DAY	-	-	-
+Wetter morgen in Hamburg?	WEATHER	Hamburg	2026-11-03	DAY	-	-	-
+Wetter morgen in New York?	WEATHER	New York	2026-11-03	DAY	-	-	-
+Wetter morgen in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-03	DAY	-	-	-
+Wetter morgen in Den Haag?	WEATHER	Den Haag	2026-11-03	DAY	-	-	-
+Wetter übermorgen in Köln?	WEATHER	Köln	2026-11-04	DAY	-	-	-
+Wetter übermorgen in Hamburg?	WEATHER	Hamburg	2026-11-04	DAY	-	-	-
+Wetter übermorgen in New York?	WEATHER	New York	2026-11-04	DAY	-	-	-
+Wetter übermorgen in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-04	DAY	-	-	-
+Wetter übermorgen in Den Haag?	WEATHER	Den Haag	2026-11-04	DAY	-	-	-
+Wetter am Freitag in Köln?	WEATHER	Köln	2026-11-06	DAY	-	-	-
+Wetter am Freitag in Hamburg?	WEATHER	Hamburg	2026-11-06	DAY	-	-	-
+Wetter am Freitag in New York?	WEATHER	New York	2026-11-06	DAY	-	-	-
+Wetter am Freitag in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-06	DAY	-	-	-
+Wetter am Freitag in Den Haag?	WEATHER	Den Haag	2026-11-06	DAY	-	-	-
+Wetter heute Abend in Köln?	WEATHER	Köln	2026-11-02	EVENING	-	-	-
+Wetter heute Abend in Hamburg?	WEATHER	Hamburg	2026-11-02	EVENING	-	-	-
+Wetter heute Abend in New York?	WEATHER	New York	2026-11-02	EVENING	-	-	-
+Wetter heute Abend in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-02	EVENING	-	-	-
+Wetter heute Abend in Den Haag?	WEATHER	Den Haag	2026-11-02	EVENING	-	-	-
+Wie wird das Wetter heute in Köln?	WEATHER	Köln	2026-11-02	DAY	-	-	-
+Wie wird das Wetter heute in Hamburg?	WEATHER	Hamburg	2026-11-02	DAY	-	-	-
+Wie wird das Wetter heute in New York?	WEATHER	New York	2026-11-02	DAY	-	-	-
+Wie wird das Wetter heute in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-02	DAY	-	-	-
+Wie wird das Wetter heute in Den Haag?	WEATHER	Den Haag	2026-11-02	DAY	-	-	-
+Wie wird das Wetter morgen in Köln?	WEATHER	Köln	2026-11-03	DAY	-	-	-
+Wie wird das Wetter morgen in Hamburg?	WEATHER	Hamburg	2026-11-03	DAY	-	-	-
+Wie wird das Wetter morgen in New York?	WEATHER	New York	2026-11-03	DAY	-	-	-
+Wie wird das Wetter morgen in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-03	DAY	-	-	-
+Wie wird das Wetter morgen in Den Haag?	WEATHER	Den Haag	2026-11-03	DAY	-	-	-
+Wie wird das Wetter übermorgen in Köln?	WEATHER	Köln	2026-11-04	DAY	-	-	-
+Wie wird das Wetter übermorgen in Hamburg?	WEATHER	Hamburg	2026-11-04	DAY	-	-	-
+Wie wird das Wetter übermorgen in New York?	WEATHER	New York	2026-11-04	DAY	-	-	-
+Wie wird das Wetter übermorgen in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-04	DAY	-	-	-
+Wie wird das Wetter übermorgen in Den Haag?	WEATHER	Den Haag	2026-11-04	DAY	-	-	-
+Wie wird das Wetter am Freitag in Köln?	WEATHER	Köln	2026-11-06	DAY	-	-	-
+Wie wird das Wetter am Freitag in Hamburg?	WEATHER	Hamburg	2026-11-06	DAY	-	-	-
+Wie wird das Wetter am Freitag in New York?	WEATHER	New York	2026-11-06	DAY	-	-	-
+Wie wird das Wetter am Freitag in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-06	DAY	-	-	-
+Wie wird das Wetter am Freitag in Den Haag?	WEATHER	Den Haag	2026-11-06	DAY	-	-	-
+Wie wird das Wetter heute Abend in Köln?	WEATHER	Köln	2026-11-02	EVENING	-	-	-
+Wie wird das Wetter heute Abend in Hamburg?	WEATHER	Hamburg	2026-11-02	EVENING	-	-	-
+Wie wird das Wetter heute Abend in New York?	WEATHER	New York	2026-11-02	EVENING	-	-	-
+Wie wird das Wetter heute Abend in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-02	EVENING	-	-	-
+Wie wird das Wetter heute Abend in Den Haag?	WEATHER	Den Haag	2026-11-02	EVENING	-	-	-
+Sag mir das Wetter heute in Köln?	WEATHER	Köln	2026-11-02	DAY	-	-	-
+Sag mir das Wetter heute in Hamburg?	WEATHER	Hamburg	2026-11-02	DAY	-	-	-
+Sag mir das Wetter heute in New York?	WEATHER	New York	2026-11-02	DAY	-	-	-
+Sag mir das Wetter heute in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-02	DAY	-	-	-
+Sag mir das Wetter heute in Den Haag?	WEATHER	Den Haag	2026-11-02	DAY	-	-	-
+Sag mir das Wetter morgen in Köln?	WEATHER	Köln	2026-11-03	DAY	-	-	-
+Sag mir das Wetter morgen in Hamburg?	WEATHER	Hamburg	2026-11-03	DAY	-	-	-
+Sag mir das Wetter morgen in New York?	WEATHER	New York	2026-11-03	DAY	-	-	-
+Sag mir das Wetter morgen in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-03	DAY	-	-	-
+Sag mir das Wetter morgen in Den Haag?	WEATHER	Den Haag	2026-11-03	DAY	-	-	-
+Sag mir das Wetter übermorgen in Köln?	WEATHER	Köln	2026-11-04	DAY	-	-	-
+Sag mir das Wetter übermorgen in Hamburg?	WEATHER	Hamburg	2026-11-04	DAY	-	-	-
+Sag mir das Wetter übermorgen in New York?	WEATHER	New York	2026-11-04	DAY	-	-	-
+Sag mir das Wetter übermorgen in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-04	DAY	-	-	-
+Sag mir das Wetter übermorgen in Den Haag?	WEATHER	Den Haag	2026-11-04	DAY	-	-	-
+Sag mir das Wetter am Freitag in Köln?	WEATHER	Köln	2026-11-06	DAY	-	-	-
+Sag mir das Wetter am Freitag in Hamburg?	WEATHER	Hamburg	2026-11-06	DAY	-	-	-
+Sag mir das Wetter am Freitag in New York?	WEATHER	New York	2026-11-06	DAY	-	-	-
+Sag mir das Wetter am Freitag in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-06	DAY	-	-	-
+Sag mir das Wetter am Freitag in Den Haag?	WEATHER	Den Haag	2026-11-06	DAY	-	-	-
+Sag mir das Wetter heute Abend in Köln?	WEATHER	Köln	2026-11-02	EVENING	-	-	-
+Sag mir das Wetter heute Abend in Hamburg?	WEATHER	Hamburg	2026-11-02	EVENING	-	-	-
+Sag mir das Wetter heute Abend in New York?	WEATHER	New York	2026-11-02	EVENING	-	-	-
+Sag mir das Wetter heute Abend in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-02	EVENING	-	-	-
+Sag mir das Wetter heute Abend in Den Haag?	WEATHER	Den Haag	2026-11-02	EVENING	-	-	-
+Kannst du mir das Wetter sagen heute in Köln?	WEATHER	Köln	2026-11-02	DAY	-	-	-
+Kannst du mir das Wetter sagen heute in Hamburg?	WEATHER	Hamburg	2026-11-02	DAY	-	-	-
+Kannst du mir das Wetter sagen heute in New York?	WEATHER	New York	2026-11-02	DAY	-	-	-
+Kannst du mir das Wetter sagen heute in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-02	DAY	-	-	-
+Kannst du mir das Wetter sagen heute in Den Haag?	WEATHER	Den Haag	2026-11-02	DAY	-	-	-
+Kannst du mir das Wetter sagen morgen in Köln?	WEATHER	Köln	2026-11-03	DAY	-	-	-
+Kannst du mir das Wetter sagen morgen in Hamburg?	WEATHER	Hamburg	2026-11-03	DAY	-	-	-
+Kannst du mir das Wetter sagen morgen in New York?	WEATHER	New York	2026-11-03	DAY	-	-	-
+Kannst du mir das Wetter sagen morgen in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-03	DAY	-	-	-
+Kannst du mir das Wetter sagen morgen in Den Haag?	WEATHER	Den Haag	2026-11-03	DAY	-	-	-
+Kannst du mir das Wetter sagen übermorgen in Köln?	WEATHER	Köln	2026-11-04	DAY	-	-	-
+Kannst du mir das Wetter sagen übermorgen in Hamburg?	WEATHER	Hamburg	2026-11-04	DAY	-	-	-
+Kannst du mir das Wetter sagen übermorgen in New York?	WEATHER	New York	2026-11-04	DAY	-	-	-
+Kannst du mir das Wetter sagen übermorgen in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-04	DAY	-	-	-
+Kannst du mir das Wetter sagen übermorgen in Den Haag?	WEATHER	Den Haag	2026-11-04	DAY	-	-	-
+Kannst du mir das Wetter sagen am Freitag in Köln?	WEATHER	Köln	2026-11-06	DAY	-	-	-
+Kannst du mir das Wetter sagen am Freitag in Hamburg?	WEATHER	Hamburg	2026-11-06	DAY	-	-	-
+Kannst du mir das Wetter sagen am Freitag in New York?	WEATHER	New York	2026-11-06	DAY	-	-	-
+Kannst du mir das Wetter sagen am Freitag in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-06	DAY	-	-	-
+Kannst du mir das Wetter sagen am Freitag in Den Haag?	WEATHER	Den Haag	2026-11-06	DAY	-	-	-
+Kannst du mir das Wetter sagen heute Abend in Köln?	WEATHER	Köln	2026-11-02	EVENING	-	-	-
+Kannst du mir das Wetter sagen heute Abend in Hamburg?	WEATHER	Hamburg	2026-11-02	EVENING	-	-	-
+Kannst du mir das Wetter sagen heute Abend in New York?	WEATHER	New York	2026-11-02	EVENING	-	-	-
+Kannst du mir das Wetter sagen heute Abend in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-02	EVENING	-	-	-
+Kannst du mir das Wetter sagen heute Abend in Den Haag?	WEATHER	Den Haag	2026-11-02	EVENING	-	-	-
+Was sagt das Wetter heute in Köln?	WEATHER	Köln	2026-11-02	DAY	-	-	-
+Was sagt das Wetter heute in Hamburg?	WEATHER	Hamburg	2026-11-02	DAY	-	-	-
+Was sagt das Wetter heute in New York?	WEATHER	New York	2026-11-02	DAY	-	-	-
+Was sagt das Wetter heute in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-02	DAY	-	-	-
+Was sagt das Wetter heute in Den Haag?	WEATHER	Den Haag	2026-11-02	DAY	-	-	-
+Was sagt das Wetter morgen in Köln?	WEATHER	Köln	2026-11-03	DAY	-	-	-
+Was sagt das Wetter morgen in Hamburg?	WEATHER	Hamburg	2026-11-03	DAY	-	-	-
+Was sagt das Wetter morgen in New York?	WEATHER	New York	2026-11-03	DAY	-	-	-
+Was sagt das Wetter morgen in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-03	DAY	-	-	-
+Was sagt das Wetter morgen in Den Haag?	WEATHER	Den Haag	2026-11-03	DAY	-	-	-
+Was sagt das Wetter übermorgen in Köln?	WEATHER	Köln	2026-11-04	DAY	-	-	-
+Was sagt das Wetter übermorgen in Hamburg?	WEATHER	Hamburg	2026-11-04	DAY	-	-	-
+Was sagt das Wetter übermorgen in New York?	WEATHER	New York	2026-11-04	DAY	-	-	-
+Was sagt das Wetter übermorgen in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-04	DAY	-	-	-
+Was sagt das Wetter übermorgen in Den Haag?	WEATHER	Den Haag	2026-11-04	DAY	-	-	-
+Was sagt das Wetter am Freitag in Köln?	WEATHER	Köln	2026-11-06	DAY	-	-	-
+Was sagt das Wetter am Freitag in Hamburg?	WEATHER	Hamburg	2026-11-06	DAY	-	-	-
+Was sagt das Wetter am Freitag in New York?	WEATHER	New York	2026-11-06	DAY	-	-	-
+Was sagt das Wetter am Freitag in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-06	DAY	-	-	-
+Was sagt das Wetter am Freitag in Den Haag?	WEATHER	Den Haag	2026-11-06	DAY	-	-	-
+Was sagt das Wetter heute Abend in Köln?	WEATHER	Köln	2026-11-02	EVENING	-	-	-
+Was sagt das Wetter heute Abend in Hamburg?	WEATHER	Hamburg	2026-11-02	EVENING	-	-	-
+Was sagt das Wetter heute Abend in New York?	WEATHER	New York	2026-11-02	EVENING	-	-	-
+Was sagt das Wetter heute Abend in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-02	EVENING	-	-	-
+Was sagt das Wetter heute Abend in Den Haag?	WEATHER	Den Haag	2026-11-02	EVENING	-	-	-
+Bitte das Wetter heute in Köln?	WEATHER	Köln	2026-11-02	DAY	-	-	-
+Bitte das Wetter heute in Hamburg?	WEATHER	Hamburg	2026-11-02	DAY	-	-	-
+Bitte das Wetter heute in New York?	WEATHER	New York	2026-11-02	DAY	-	-	-
+Bitte das Wetter heute in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-02	DAY	-	-	-
+Bitte das Wetter heute in Den Haag?	WEATHER	Den Haag	2026-11-02	DAY	-	-	-
+Bitte das Wetter morgen in Köln?	WEATHER	Köln	2026-11-03	DAY	-	-	-
+Bitte das Wetter morgen in Hamburg?	WEATHER	Hamburg	2026-11-03	DAY	-	-	-
+Bitte das Wetter morgen in New York?	WEATHER	New York	2026-11-03	DAY	-	-	-
+Bitte das Wetter morgen in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-03	DAY	-	-	-
+Bitte das Wetter morgen in Den Haag?	WEATHER	Den Haag	2026-11-03	DAY	-	-	-
+Bitte das Wetter übermorgen in Köln?	WEATHER	Köln	2026-11-04	DAY	-	-	-
+Bitte das Wetter übermorgen in Hamburg?	WEATHER	Hamburg	2026-11-04	DAY	-	-	-
+Bitte das Wetter übermorgen in New York?	WEATHER	New York	2026-11-04	DAY	-	-	-
+Bitte das Wetter übermorgen in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-04	DAY	-	-	-
+Bitte das Wetter übermorgen in Den Haag?	WEATHER	Den Haag	2026-11-04	DAY	-	-	-
+Bitte das Wetter am Freitag in Köln?	WEATHER	Köln	2026-11-06	DAY	-	-	-
+Bitte das Wetter am Freitag in Hamburg?	WEATHER	Hamburg	2026-11-06	DAY	-	-	-
+Bitte das Wetter am Freitag in New York?	WEATHER	New York	2026-11-06	DAY	-	-	-
+Bitte das Wetter am Freitag in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-06	DAY	-	-	-
+Bitte das Wetter am Freitag in Den Haag?	WEATHER	Den Haag	2026-11-06	DAY	-	-	-
+Bitte das Wetter heute Abend in Köln?	WEATHER	Köln	2026-11-02	EVENING	-	-	-
+Bitte das Wetter heute Abend in Hamburg?	WEATHER	Hamburg	2026-11-02	EVENING	-	-	-
+Bitte das Wetter heute Abend in New York?	WEATHER	New York	2026-11-02	EVENING	-	-	-
+Bitte das Wetter heute Abend in Frankfurt am Main?	WEATHER	Frankfurt am Main	2026-11-02	EVENING	-	-	-
+Bitte das Wetter heute Abend in Den Haag?	WEATHER	Den Haag	2026-11-02	EVENING	-	-	-
+Was sagt das Wetter heute?	WEATHER	-	2026-11-02	DAY	-	-	PLACE
+Wetter morgen in Köln	WEATHER	Köln	2026-11-03	DAY	-	-	-
+Wie wird das Wetter morgen in Hamburg?	WEATHER	Hamburg	2026-11-03	DAY	-	-	-
+Wetter Berlin	WEATHER	Berlin	2026-11-02	NOW	-	-	-
+Brauche ich eine Jacke, soll es in den nächsten Stunden regnen?	WEATHER	-	2026-11-02	NEXT_HOURS	-	-	PLACE
+Habe ich morgen Zeit?	CALENDAR_QUERY	-	2026-11-03	DAY	-	-	-
+Wann muss ich morgen aufstehen?	ALARM_NEXT	-	2026-11-03	DAY	-	-	-
+Stell einen Wecker auf halb sieben	ALARM_SET	-	-	-	06:30	-	-
+Timer für zehn Minuten	TIMER_SET	-	-	-	-	600	-
+Wecker für morgen um sieben	ALARM_SET	-	2026-11-03	DAY	07:00	-	-
+Wecker morgen früh	ALARM_SET	-	2026-11-03	MORNING	-	-	TIME
+Stell einen Wecker auf 25:90	ALARM_SET	-	-	-	-	-	INVALID_TIME
+Stoppe den Timer	TIMER_CANCEL	-	-	-	-	-	-
+Wie lange läuft der Timer noch	TIMER_QUERY	-	-	-	-	-	-
+Wie viel Uhr ist es?	TIME	-	-	-	-	-	-
+Welcher Tag ist heute?	DATE	-	2026-11-02	DAY	-	-	-
+Timer für zwei Minuten	TIMER_SET	-	-	-	-	120	-
+Timer für fünf Minuten	TIMER_SET	-	-	-	-	300	-
+Timer für zwanzig Minuten	TIMER_SET	-	-	-	-	1200	-
+Timer für einundzwanzig Minuten	TIMER_SET	-	-	-	-	1260	-
+Wecker auf 6:45	ALARM_SET	-	-	-	06:45	-	-
+Wecker auf 7:45	ALARM_SET	-	-	-	07:45	-	-
+Wecker auf 8:45	ALARM_SET	-	-	-	08:45	-	-
+Wecker auf 9:45	ALARM_SET	-	-	-	09:45	-	-
+Öffne die Wetter App	UNKNOWN	-	-	-	-	-	-
+Spiele das nächste Lied	UNKNOWN	-	-	-	-	-	-
+Hallo	UNKNOWN	-	-	-	-	-	-
+Suche Wetter Köln	UNKNOWN	-	-	-	-	-	-

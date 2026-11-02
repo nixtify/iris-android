@@ -11,3 +11,5 @@ Nicht gemessen: Antwortzeit auf dem Pixel. Keine NPU-Nutzung. Regeln: ehrlich bl
 Hintergrunddienst ohne Zustimmung, keine Zugangsdaten/APKs ins Repo.
 
 Aktive Arbeit: Branch `codex/alexa2-m0-m1` von `claude/iris-llm-first` (Basis 082ea8ac). M0 automatisiert bestätigt (35 Tests, Build grün), Pixel-/STT-Abnahme bleibt offen. Siehe reports/M0_BASELINE.md. Sprachmatrix erzeugt. Keine neuen APKs im Repository.
+
+M1 automatisiert bestätigt: 402 Tests/0 Fehler und APK-Build grün, Golden-Korpus DE178/EN177. Neuer Code iris/nlu, Dicio-Einbindung IntentBridge vor SkillRanker. Forecast und Kalender noch nicht aktiv; ehrliche Rückfragen/Verfügbarkeitsmeldungen. M0-Pixel-Abnahme offen. M2-Dienstpräferenz ist beim Nutzer angefragt; bis Antwort nur providerunabhängig weiterarbeiten. Doku reports/M1_VERIFICATION.md.

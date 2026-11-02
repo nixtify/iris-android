@@ -58,4 +58,12 @@ class PersonaPackTest : StringSpec({
         val p = ok(VALID)
         ok(p.toJson().toString()).responses.keys shouldBe p.responses.keys
     }
+    "routing default packs validate in both languages and preserve forecast slots" {
+        for (language in listOf("de", "en")) {
+            val defaults = PersonaDefaults.pack(language)
+            (PersonaPack.parse(defaults.toJson().toString()) is PersonaPack.Parsed.Ok) shouldBe true
+            defaults.render(Situation.FORECAST_UNAVAILABLE, mapOf("city" to "Köln")) shouldBe null
+            defaults.render(Situation.FORECAST_UNAVAILABLE, mapOf("city" to "Köln", "period" to "morgen"))!! shouldContain "Köln"
+        }
+    }
 })
