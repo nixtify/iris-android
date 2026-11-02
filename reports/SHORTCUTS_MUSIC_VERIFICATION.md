@@ -19,3 +19,22 @@ Stand 02.11.2026, Entwicklungsbranch codex/iris-shortcuts-music.
 Vorheriger627-Build tatsächlich erfolgreich: https://github.com/madebycli/Iris/actions/runs/41540342450
 Release iris-test-3-74cfd813; SHA7328acd364a60d05375452c6f53efae81c0d0dadcf509cfd964a8752095e1282.
 Öffentliche Assets vollständig gelesen, Größe216911423Bytes. Kein Nachweis neuer Musikfunktionen darin.
+
+## Tatsächliche externe Protokollprüfung
+
+Ein einzelner HTTP-Request mit der **synthetischen 12-Sekunden-Tonfolge** des Rust-Hosttests wurde
+von der Entwicklungsumgebung an denselben Shazam-Endpunkt mit demselben ehrlichen Iris-User-Agent,
+Millisekunden-Zeitstempel und tatsächlicher Zeitzone gesendet. HTTP200, gültiges JSON und leere
+`matches`-Liste: erwarteter **kein Treffer**, kein erfundener Song. Keine Mikrofonaufnahme und keine
+Nutzerdaten. Sanitisiertes Ergebnis: `reports/SHAZAM_SYNTHETIC_PROTOCOL.json`. Dies prüft die
+aktuelle HTTP-Verträglichkeit, **keine** reale Musikerkennung oder Android-JNI-/Mikrofon-Laufzeit.
+
+`javap` bestätigt `static native String fromPcm16Mono16kHz(short[])` an genau der registrierten
+JNI-Klasse. Rust-Bericht zeigt alle LOAD-Segmente mit0x4000. Auch dies ersetzt keinen Gerätetest.
+
+## Lizenz- und Quellprüfung
+
+36 registry-Abhängigkeitsarchive anhand Cargo.lock-SHA256 geprüft, MIT/Apache/Unlicense/Unicode-
+Nachweise gesammelt, plus Rust1.95.0-Laufzeittexte und GPL-Kernnachweis. Offline im About-Menü;
+APK-Prüfung verlangt alle drei Notice-Assets und die JNI-Bibliothek. Wiederholbarer Sammler:
+`tools/dev/collect-rust-notices.py`. Keine Änderungen an privaten App-Repositories.

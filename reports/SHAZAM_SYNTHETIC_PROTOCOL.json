@@ -1,0 +1,16 @@
+{
+  "input": "12-second synthetic changing-tone host-test fixture, no microphone or user audio",
+  "timestamp_unit": "milliseconds",
+  "signature_bytes": 1021,
+  "device_test": false,
+  "http_status": 200,
+  "json_response": true,
+  "response_keys": [
+    "matches",
+    "tagid",
+    "timestamp",
+    "timezone"
+  ],
+  "matches_count": 0,
+  "real_track_returned": false
+}

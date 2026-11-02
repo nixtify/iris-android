@@ -32,3 +32,10 @@ GPL-Verträglichkeit zu prüfen. AudD/ACRCloud mit eigenen Zugangsdaten bleiben 
 Build: Rust1.95.0 und NDK26.3, `tools/dev/build-music-fingerprint.sh` vor `:app:assembleDebug`.
 Hosttests prüfen deterministische Signaturen; Android-JNI wird für arm64/API28 mit 16-KB-ELF-Seiten
 gebaut. Kein erfolgreicher Geräte- oder Live-Erkennungstest behaupten, bevor er tatsächlich lief.
+
+## Geprüfter Netzwerkvertrag
+
+Ein einzelner echter Abgleich aus der Entwicklungsumgebung mit der synthetischen Hosttest-Tonfolge
+liefert HTTP200 und `matches: []` ohne Track. Unveränderte Iris-Kennung, kein GPS/zufälliges Gerät,
+Millisekunden-Zeitstempel. Damit ist die Anfrage aktuell akzeptiert; es ist kein Songerkennungs- oder
+Pixel-Erfolg. Bericht: `../reports/SHAZAM_SYNTHETIC_PROTOCOL.json`.

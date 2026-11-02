@@ -20,3 +20,11 @@ ad381a1217c1fbd0af11645f92954cf114b1b3ae (GPL-3.0-or-later). It derives from Son
 are retained. Source-built arm64 library; no separate app/boot service or proprietary
 Shazam SDK is bundled. License is also shipped as an offline app asset.
 See `docs/MUSIC_RECOGNITION.md` for third-party service conditions and data flow.
+
+Iris bundles the Rust runtime and license notices for all36 Cargo.lock registry dependencies,
+including Unicode-3.0 data. Archives checked against lockfile SHA-256; source attribution and original
+license texts are in `assets/iris_licenses/rust-dependencies.txt`, offline under About. Reproduce with
+`python3 tools/dev/collect-rust-notices.py`. For workspace crates omitting packaged license files,
+immutable upstream VCS commits are used. Audited RealFFT3.5.0 declares MIT without a license file;
+its Cargo authors and the standard SPDX-MIT text are retained explicitly as such, not invented as an
+upstream file. Rust1.95.0 runtime source/licenses: `https://github.com/rust-lang/rust/tree/1.95.0`.

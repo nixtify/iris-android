@@ -15,7 +15,8 @@ with zipfile.ZipFile(p) as z:
     abis = {name.split('/')[1] for name in z.namelist() if name.startswith('lib/') and name.endswith('.so')}
     assert abis == {'arm64-v8a'}, abis
     assert 'lib/arm64-v8a/libsongrecfp.so' in z.namelist(), 'Missing music fingerprint JNI core'
-    assert 'assets/iris_licenses/audile-songrecfp.txt' in z.namelist(), 'Missing fingerprint license'
+    for notice in ['audile-songrecfp.txt', 'rust-dependencies.txt', 'rust-runtime.txt']:
+        assert len(z.read('assets/iris_licenses/' + notice)) > 1000, 'Missing native license: ' + notice
     assert not any(name.endswith(('.gguf', '.task', '.litertlm')) for name in z.namelist()), 'Unexpected LLM model asset'
 print(f'bytes={p.stat().st_size}')
 h = hashlib.sha256()

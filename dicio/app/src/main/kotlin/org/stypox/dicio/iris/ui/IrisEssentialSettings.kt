@@ -49,10 +49,11 @@ fun IrisOutputSettings(onVoices: () -> Unit, onModels: () -> Unit, onPerformance
 fun IrisInfoSettings(onSttLicenses: () -> Unit, onTtsLicenses: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var showMusicLicense by remember { mutableStateOf(false) }
+    var licenseFile by remember { mutableStateOf("audile-songrecfp.txt") }
     if (showMusicLicense) {
-        val license = remember { context.assets.open("iris_licenses/audile-songrecfp.txt").bufferedReader().use { it.readText() } }
+        val license = remember(licenseFile) { context.assets.open("iris_licenses/$licenseFile").bufferedReader().use { it.readText() } }
         AlertDialog(onDismissRequest = { showMusicLicense = false },
-            title = { Text("Audile / SongRec · GPL-3.0+") },
+            title = { Text(if (licenseFile == "audile-songrecfp.txt") "Audile / SongRec · GPL-3.0+" else "Rust · Open-source licenses") },
             text = { androidx.compose.foundation.text.selection.SelectionContainer { Text(license, Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) } },
             confirmButton = { TextButton(onClick = { showMusicLicense = false }) { Text(label("Schließen", "Close")) } })
     }
@@ -62,6 +63,8 @@ fun IrisInfoSettings(onSttLicenses: () -> Unit, onTtsLicenses: () -> Unit) {
         Text("GPL-3.0 · https://github.com/madebycli/Iris")
         OutlinedButton(onClick = onSttLicenses) { Text(label("Dicio / STT: Lizenzen", "Dicio / STT: licenses")) }
         OutlinedButton(onClick = onTtsLicenses) { Text(label("TTS: Lizenzen", "TTS: licenses")) }
-        OutlinedButton(onClick = { showMusicLicense = true }) { Text(label("Musikerkennung: Quellnachweis und Lizenz", "Music recognition: source and license")) }
+        OutlinedButton(onClick = { licenseFile = "audile-songrecfp.txt"; showMusicLicense = true }) { Text(label("Musikerkennung: Quellnachweis und Lizenz", "Music recognition: source and license")) }
+        OutlinedButton(onClick = { licenseFile = "rust-dependencies.txt"; showMusicLicense = true }) { Text(label("Rust-Abhängigkeiten: Lizenzen", "Rust dependencies: licenses")) }
+        OutlinedButton(onClick = { licenseFile = "rust-runtime.txt"; showMusicLicense = true }) { Text(label("Rust-Laufzeit: Lizenz", "Rust runtime: license")) }
     }
 }
