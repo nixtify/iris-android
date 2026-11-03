@@ -28,7 +28,8 @@ import org.stypox.dicio.iris.lumo.LumoSession
     val context = LocalContext.current
     val container = remember { LumoWebContainer(context) }
     DisposableEffect(container) { onDispose { container.dispose() } }
-    LaunchedEffect(showPage) { if (!showPage) LumoSession.pageLoaded(container.main) }
+    var wasShown by remember { mutableStateOf(false) }
+    LaunchedEffect(showPage) { if (showPage) wasShown = true else LumoSession.pageLoaded(container.main, captureSelection = wasShown) }
     AndroidView(factory = { container }, modifier = modifier.clipToBounds(), update = { it.setInteractive(showPage) })
 }
 

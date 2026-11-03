@@ -13,7 +13,7 @@
     }
     function tools() {
         if (!turn || !capabilities.length) return [];
-        return [{type:'function',function:{name:'iris_skill',description:'Use a real enabled Iris Android function. Iris checks permissions and confirmations and returns real local results. Weather must come from Breezy using the weather skill. One function per user turn.',parameters:{type:'object',properties:{request:{type:'string',enum:[turn.token],description:'Copy the current IRIS_REQUEST_ID exactly.'},skill:{type:'string',enum:capabilities.map(function(c){return c.id;})},command:{type:'string',description:'A canonical request with the user-provided date, time, city, names or expression. Examples: '+capabilities.map(function(c){return c.id+': '+c.example;}).join(' | ')}},required:['request','skill','command'],additionalProperties:false}}}];
+        return [{type:'function',function:{name:'iris_skill',description:'Use a real enabled Iris Android function. Iris checks permissions and confirmations and returns real local results. Weather must come from Breezy using the weather skill. One function per user turn.',parameters:{type:'object',properties:{request:{type:'string',enum:[turn.token],description:'Copy the current IRIS_REQUEST_ID exactly.'},skill:{type:'string',enum:capabilities.map(function(c){return c.id;})},command:{type:'string',description:'Canonical user request preserving dates, times, city, names and expression. Follow the established Iris protocol.'}},required:['request','skill','command'],additionalProperties:false}}}];
     }
     function execute(call) {
         var fn = call.function || call;

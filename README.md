@@ -1,3 +1,15 @@
+# Aktueller Ausbau: Hybrid-Routing und Gast-Wiederanlauf (03.11.2026)
+
+Nutzer bestätigt APK11 größtenteils funktionsfähig. Neuer Branch codex/iris-hybrid-sessions. Lokale
+Iris-/Dicio-Funktionen vor Cloud (Standard), einmalige Regeln und kurze Folgeprompts. Modell-/Modus-
+wunsch speichern, nach Refresh tatsächlich prüfen. Automatische Gast-Webdaten-Bereinigung an der
+20-Anfragen-Kontextgrenze und nach erkanntem Limit; Aktivierung/Modellwunsch erhalten. Providerlimit
+samt Tag bleibt über Webdaten-Löschen/Prozessneustart gespeichert. Keine Anfragenserie bei Limit;
+normaler Verfügbarkeitsversuch beim Öffnen an einem folgenden Tag. Angemeldete Konten nicht automatisch
+abmelden. Manuelles Löschen schaltet Lumo nicht mehr aus. Details: reports/LUMO_HYBRID_SESSIONS.md.
+39 Browser-Fixtures und acht Request-Lifecycle-Fälle grün; vollständiger Build/754 Tests/APK folgen.
+Kein eigener Geräte-/Tageswechseltest. Unten verlinkte APK11 ist der Vorgänger dieses Ausbaus.
+
 # Iris – Sprachassistent für Android
 
 Der zweite Nutzerlog von Release10 zeigt einen bereiten Webclient, aber keinen Sendebeginn.

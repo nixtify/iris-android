@@ -2,13 +2,16 @@
 (function () {
     'use strict';
     if (window.top !== window || location.origin !== 'https://lumo.proton.me') return 'wrong_origin';
-    if (window.__irisLumo && window.__irisLumo.version === 2) return 'ready';
+    if (window.__irisLumo && window.__irisLumo.version === 3) return 'ready';
     var pending = null;
+    var prepared = null;
+    var newChatPending = false;
     function api() { return window.nativeComposerApiInstance; }
     function state() { var a = api(); return a && typeof a.getState === 'function' ? a.getState() : null; }
     function messages() { return Array.from(document.querySelectorAll('[data-message-role][data-message-id]')); }
     function status() {
         var s = state();
+        var composer = document.querySelector('textarea,[contenteditable="true"]');
         if (s && typeof api().onComposerError === 'function' && !api().__irisErrorHook) {
             var original = api().onComposerError;
             api().onComposerError = function (error) {
@@ -18,16 +21,17 @@
             api().__irisErrorHook = true;
         }
         var flags = s && s.featureFlags || {};
-        return {status: s && typeof api().sendPrompt === 'function' ? 'ready' : 'connect',
+        return {status: s && composer && typeof api().sendPrompt === 'function' ? 'ready' : 'connect',
             model: s ? String(s.model || '') : '', busy: !!s && s.lumoMode !== 'Idle',
             responseMode: s ? String(s.responseMode || '') : '', guest: !!(s && s.userFlags && s.userFlags.isGuestUser),
             modelSelection: flags.isModelSelectionEnabled === true && typeof api().changeModelTier === 'function',
             responseSelection: flags.isModelSelectionEnabled === true && typeof api().changeResponseMode === 'function',
             aperture: flags.isApertusModelEnabled === true,
+            context: prepared && prepared.path === location.pathname ? prepared.token : '', messages: messages().filter(function(n){return n.getAttribute('data-message-role')==='user';}).length,
             maxAvailability: s ? String(s.maxModelAvailability || (s.isMaxModelAvailable === true ? 'available' : 'unknown')) : 'unknown'};
     }
     window.__irisLumo = {
-        version: 2,
+        version: 3,
         status: status,
         select: function (kind, value) {
             var current = status();
@@ -43,11 +47,29 @@
             // This acknowledges only a request. Android must read back the real provider state.
             return {status:'requested'};
         },
+        markPrepared: function(token) { prepared={token:token,path:location.pathname};return {status:'ready'}; },
+        newChat: function() {
+            if (pending || status().busy) return {status:'busy'};
+            var button = Array.from(document.querySelectorAll('[aria-label="New chat"], [aria-label="Neuer Chat"], [aria-label="Nouvelle discussion"]')).map(function(n){return n.closest('button') || n;}).find(function(n){return !n.disabled && !n.closest('[inert]') && n.getClientRects().length > 0;});
+            if (!button) return {status:'unavailable'};
+            prepared=null;newChatPending=true;button.click();return {status:'requested'};
+        },
+        finishNewChat: function() {
+            if (!newChatPending) return {status:'unavailable'};
+            var dialogs=Array.from(document.querySelectorAll('[role="dialog"],[role="alertdialog"]'));
+            var disclaimer=dialogs.find(function(d){return !!d.querySelector('a[href*="account.proton.me/lumo"]');});
+            if(disclaimer) {
+                var next=Array.from(disclaimer.querySelectorAll('button')).find(function(b){return ['Continue','Weiter','Fortfahren','Continuer'].indexOf(b.textContent.trim())>=0;});
+                if(next) {next.click();return {status:'waiting'};}
+            }
+            if(!dialogs.length && !messages().some(function(n){return n.getAttribute('data-message-role')==='user';})) {newChatPending=false;return {status:'ready'};}
+            return {status:'waiting'};
+        },
         start: function (token, prompt) {
             status();
             var s = state();
             if (!s || typeof api().sendPrompt !== 'function') return {status: 'connect'};
-            if (pending || s.lumoMode !== 'Idle') return {status: 'busy'};
+            if (pending || newChatPending || s.lumoMode !== 'Idle') return {status: 'busy'};
             if ((s.attachedFiles && s.attachedFiles.length) || (s.editMode && s.editMode.active) || s.isCreateImageEnabled || s.selectedCustomLumo) return {status: 'text_mode'};
             var baseline = new Set(messages().map(function (n) { return n.getAttribute('data-message-id'); }));
             pending = {token: token, baseline: baseline, text: '', stable: 0, started: Date.now(), accepted:false};
@@ -57,7 +79,7 @@
                 var at = prompt.lastIndexOf(marker);
                 window.__irisLumoNative.configure([]);
                 if (at >= 0) {
-                    try { window.__irisLumoNative.configure(JSON.parse(prompt.slice(at + marker.length)).enabled_skills); } catch(e) { pending=null; return {status:'failed'}; }
+                    try { var meta=JSON.parse(prompt.slice(at + marker.length)); if(!meta.boot_only)window.__irisLumoNative.configure(meta.enabled_skills || (meta.skill_ids||[]).map(function(id){return {id:id,example:""};})); } catch(e) { pending=null; return {status:'failed'}; }
                 }
                 window.__irisLumoNative.begin(token);
             }
@@ -106,8 +128,9 @@
             return {status:finished?'finished':'idle'};
         },
         cancel: function () {
+            newChatPending=false;
             if (window.__irisLumoNative) window.__irisLumoNative.cancel();
-            if (pending && api() && typeof api().abortPrompt === 'function') api().abortPrompt();
+            if (api() && typeof api().abortPrompt === 'function' && (pending || (state() && state().lumoMode !== 'Idle'))) api().abortPrompt();
             pending = null;
             return {status: 'cancelled'};
         }

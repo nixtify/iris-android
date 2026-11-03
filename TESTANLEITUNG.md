@@ -1,3 +1,24 @@
+# Neue Abnahme: schnell lokal, kurzer Lumo-Kontext und Gast-Wiederanlauf
+
+Neue APK folgt nach Gesamtbuild. Zuerst KI / Lumo → „Lokale Befehle zuerst“ eingeschaltet lassen.
+„Öffne WhatsApp“, Uhrzeit, Kalender und Timer prüfen: direkt lokal, keine neue Lumo-Anfrage zählen.
+Unbekannte Frage/Freigespräch → Lumo. Auf „Regeln vorbereitet“ warten; Folgeprompt im Webclient muss
+kurz sein. Neue Skills/App-Sprache oder Refresh → neu vorbereiten, jede Aktion weiterhin prüfen.
+Modell/Modus wählen, anschließend manuell Webdaten löschen: Lumo bleibt aktiviert, gewünschte Auswahl
+wird nach Laden geprüft. Bei Proton-Sperre Wiederherstellungshinweis statt erfundener Erfolgsmeldung.
+
+Gast-Bereinigung standardmäßig an. Init, Verbindungstest und Formatkorrekturen zählen zur20-Grenze.
+Vor mehr als20 Iris-Anfragen automatisches Bereinigen/Neuaufbau; Profil bleibt in Iris gespeichert.
+Bei echtem Providerlimit: eine verständliche Meldung, automatische Bereinigung und pausierte Cloud;
+lokale Befehle weiter benutzbar. App schließen/öffnen am gleichen Tag darf kein neues Kontingent
+behaupten. Nach tatsächlichem Tageswechsel öffnen: ein normaler Versuch, bei Ablehnung wieder Pause.
+Kein Dauerpolling über Nacht. Nicht durch absichtliches massenhaftes Senden Tests erzwingen.
+Angemeldetes Konto: keine automatische Abmeldung; Gastoption/Opt-out und manuelle Löschung prüfen.
+Unterbrechen/Sperre/Rotation bei Bereinigung prüfen; keine spätere Android-Aktion oder Audioausgabe.
+
+Hier kein eigener Pixel-, Cookie-Reset- oder Tageswechseltest. Daten/Modelle vor einer möglicherweise
+nötigen Neuinstallation sichern. Details: reports/LUMO_HYBRID_SESSIONS.md. Alte Nachweise unten historisch.
+
 # Neuer Pflichtcheck: Verbindungstest nach Coroutine-Korrektur
 
 [GitHub-Testrelease](https://github.com/madebycli/Iris/releases/tag/iris-test-11-d1d4b7eb) · [APK](https://github.com/madebycli/Iris/releases/download/iris-test-11-d1d4b7eb/iris-test-arm64.apk) · [CI](https://github.com/madebycli/Iris/actions/runs/41633804939) · [PR #9](https://github.com/madebycli/Iris/pull/9)

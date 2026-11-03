@@ -9,6 +9,8 @@ internal class LumoRequestRunner {
     private val lock = Any()
     private var active: Deferred<*>? = null
 
+    fun running(): Boolean = synchronized(lock) { active != null }
+
     fun stop(): Boolean {
         val worker = synchronized(lock) { active } ?: return false
         worker.cancel()

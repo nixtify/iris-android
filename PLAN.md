@@ -1,3 +1,11 @@
+# Aktueller Ausbau: Hybrid-Routing, kurze Prompts und automatische Gast-Pflege
+
+Erst native Regeln, dann Dicio, dann Lumo. Einmaliges Regelpaket, kurze Folgeaufträge und Format-
+Reparatur vor Ausführung. Guest-Webdaten nach20 Kontextanfragen/Providerlimit automatisch bereinigen,
+Aktivierung/Modellauswahl behalten, Limittag über Reset erhalten und beim nächsten Tag normal prüfen.
+Keine zusätzliche Anbieterquote versprechen. Vollständiger Build/Tests und neue GitHub-Test-APK.
+Vertrag/Prüfung: reports/LUMO_HYBRID_SESSIONS.md. Geräte-/Tagwechselabnahme bleibt offen.
+
 # Priorität: Lumo-Selbstabbruch vor Sendebeginn korrigieren
 
 Reproduzierte Kotlin-Scope-Verwechslung nach Nutzerlog von APK10. Gemeinsamen RequestRunner mit

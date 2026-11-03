@@ -65,6 +65,7 @@ jobs:
           NODE_PATH="$RUNNER_TEMP/iris-lumo-browser/node_modules" node tools/dev/test-lumo-adapter.cjs | tee dist/LUMO_BROWSER_FIXTURES.txt
           cp reports/LUMO_LIVE_BROWSER.json dist/LUMO_LIVE_BROWSER.json
           cp reports/LUMO_MOBILE_BROWSER.json dist/LUMO_MOBILE_BROWSER.json
+          cp reports/LUMO_HYBRID_INITIAL_LIVE.json dist/LUMO_HYBRID_INITIAL_LIVE.json
       - name: Check actual parser patterns with native ICU
         shell: bash
         run: |
@@ -86,12 +87,16 @@ jobs:
           for p in Path('dicio/app/build/test-results/testDebugUnitTest').glob('TEST-*.xml'):
               root=E.parse(p).getroot()
               for key in totals: totals[key]+=int(root.get(key,0))
-          assert totals['tests'] >= 728 and totals['failures']==0 and totals['errors']==0 and totals['skipped']==0, totals
+          assert totals['tests'] >= 754 and totals['failures']==0 and totals['errors']==0 and totals['skipped']==0, totals
           summary=', '.join(f'{k}: {v}' for k,v in totals.items())
           Path('dist/TEST_RESULTS.txt').write_text(summary+'\nNo device tests were run.\n')
           Path('dist/RELEASE_NOTES.md').write_text(
               'Iris-Testfassung mit optionalem direktem Lumo von Proton. **iris-test-arm64.apk** unten unter Assets herunterladen. '
               'Eine App: Marmalade STT/TTS bleiben lokal, Iris/Dicio führt reale Funktionen aus. Kein externer API-Server, keine Early-Access-API und kein API-Key nötig.\n\n'
+              'Neu: lokale Iris-/Dicio-Befehle zuerst (Standard), Lumo für nicht erkannte Anfragen. Einmaliger Regel-Prompt, kurze Folgeaufträge, Modell-/Moduswunsch gespeichert. '
+              'Gast-Webdaten automatisch vor Überschreiten von 20 Iris-Anfragen und nach erkanntem Limit bereinigen. Aktivierung und Modellwunsch bleiben erhalten. '
+              'Ein erkanntes Limit bleibt gespeichert; keine weitere Modell-Anfragenserie am selben Tag. Prüfung beim Öffnen an einem folgenden Tag, Anbieter entscheidet Verfügbarkeit. '
+              'Angemeldete Konten werden nicht automatisch abgemeldet. Manuelles Löschen bleibt möglich. **Geräteabnahme offen.**\n\n'
               'Kernkorrektur nach dem zweiten Handylog: Der bisherige Android-Aufruf brach seine neue Coroutine vor dem Senden selbst ab. '
               'Gemeinsamer getesteter RequestRunner für Verbindungstest und Sprachchat: nur alte Worker abbrechen, Cleanup abwarten, neuen Auftrag starten. '
               'Acht tatsächliche Kotlin-Regressionsfälle inklusive Reproduktion des alten Fehlers. **Noch kein eigener Pixel-Gerätetest.**\n\n'
@@ -135,4 +140,4 @@ jobs:
             --prerelease --title "Iris installierbare Test-APK ${IRIS_COMMIT:0:8}" \
             --notes-file dist/RELEASE_NOTES.md dist/iris-test-arm64.apk dist/SHA256SUMS \
             dist/TEST_RESULTS.txt dist/APK_VERIFICATION.txt dist/ICU_VERIFICATION.txt dist/MUSIC_NATIVE_TESTS.txt \
-            dist/LUMO_BROWSER_FIXTURES.txt dist/LUMO_LIVE_BROWSER.json dist/LUMO_MOBILE_BROWSER.json dist/LUMO_REQUEST_LIFECYCLE.json
+            dist/LUMO_BROWSER_FIXTURES.txt dist/LUMO_LIVE_BROWSER.json dist/LUMO_MOBILE_BROWSER.json dist/LUMO_REQUEST_LIFECYCLE.json dist/LUMO_HYBRID_INITIAL_LIVE.json

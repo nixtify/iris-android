@@ -1,0 +1,58 @@
+{
+  "normal_lumo_webclient": true,
+  "mobile_browser_emulation": true,
+  "device_execution": false,
+  "cookies_cleared": false,
+  "early_access_api_used": false,
+  "cases": [
+    {
+      "kind": "bootstrap",
+      "prompt_chars": 3173,
+      "start": "sent",
+      "status": "done",
+      "request_matched": true,
+      "valid": true,
+      "frame_type": "reply",
+      "elapsed_ms": 7080
+    },
+    {
+      "kind": "compact_hello",
+      "prompt_chars": 356,
+      "start": "sent",
+      "status": "done",
+      "request_matched": true,
+      "valid": true,
+      "frame_type": "reply",
+      "elapsed_ms": 8076
+    },
+    {
+      "kind": "compact_time",
+      "prompt_chars": 371,
+      "start": "sent",
+      "status": "native_tool",
+      "request_matched": true,
+      "valid": true,
+      "frame_type": "tool",
+      "skill": "current_time",
+      "elapsed_ms": 5284
+    },
+    {
+      "kind": "compact_weather",
+      "prompt_chars": 373,
+      "start": "sent",
+      "status": "native_tool",
+      "request_matched": true,
+      "valid": true,
+      "frame_type": "tool",
+      "skill": "weather",
+      "elapsed_ms": 4518
+    }
+  ],
+  "short_chars": 304,
+  "full_chars": 2832,
+  "new_chat_request": {
+    "status": "requested"
+  },
+  "error": "TimeoutError: page.waitForFunction: Timeout 30000ms exceeded.",
+  "valid_cases": 4
+}

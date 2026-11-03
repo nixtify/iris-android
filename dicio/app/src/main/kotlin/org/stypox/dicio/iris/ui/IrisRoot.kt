@@ -66,6 +66,7 @@ fun IrisRoot(iris: IrisAssistant, incoming: Intent?, onConsumed: () -> Unit, vm:
     val context = LocalContext.current
     remember(context) { LumoPreferences.initialize(context) }
     val cloudEnabled by LumoPreferences.enabled.collectAsStateWithLifecycle()
+    DisposableEffect(vm) { LumoSession.configure { vm.evaluator.lumoConfiguration() }; onDispose { LumoSession.configure(null) } }
     val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val sttTotal = 2
     var localStt by rememberSaveable { mutableIntStateOf(1) }
@@ -240,6 +241,7 @@ private fun VoiceChat(vm: IrisViewModel, onLumo: () -> Unit) {
     val music by org.stypox.dicio.iris.music.MusicRecognition.phase.collectAsStateWithLifecycle()
     val lumo by LumoSession.phase.collectAsStateWithLifecycle()
     val lumoSeconds by LumoSession.elapsedSeconds.collectAsStateWithLifecycle()
+    val lumoContext by LumoSession.conversationInfo.collectAsStateWithLifecycle()
     val cloudEnabled by LumoPreferences.enabled.collectAsStateWithLifecycle()
     val rows = log.interactions.flatMap { it.questionsAnswers }
     val scroll = rememberLazyListState()
@@ -272,7 +274,7 @@ private fun VoiceChat(vm: IrisViewModel, onLumo: () -> Unit) {
     Column(Modifier.fillMaxSize().imePadding()) {
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = scroll, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (cloudEnabled) item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Lumo · Cloud", style = MaterialTheme.typography.labelMedium)
+                Text(if (lumoContext.limited) label("Lumo · Limit erreicht", "Lumo · usage limit reached") else "Lumo · Cloud", style = MaterialTheme.typography.labelMedium)
                 TextButton(onClick = onLumo) { Text(label("Verbindung", "Connection")) }
             } }
             if (rows.isEmpty()) item {
@@ -300,7 +302,7 @@ private fun VoiceChat(vm: IrisViewModel, onLumo: () -> Unit) {
         Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 FilledIconButton(onClick = {
-                    if (lumo != LumoPhase.IDLE) LumoSession.cancel()
+                    if (lumo != LumoPhase.IDLE) LumoSession.cancelForNewInput()
                     if (musicActive) org.stypox.dicio.iris.music.MusicRecognition.cancel()
                     else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) { permissionMessage = ""; vm.input.onClick(vm.evaluator::processInputEvent) }
                     else microphone.launch(Manifest.permission.RECORD_AUDIO)
@@ -314,6 +316,7 @@ private fun VoiceChat(vm: IrisViewModel, onLumo: () -> Unit) {
                 music == org.stypox.dicio.iris.music.MusicPhase.RECORDING -> label("Hört Musik · tippen zum Abbrechen", "Listening to music · tap to cancel")
                 music == org.stypox.dicio.iris.music.MusicPhase.FINGERPRINT -> label("Berechnet den Musik-Fingerabdruck", "Computing music fingerprint")
                 music == org.stypox.dicio.iris.music.MusicPhase.NETWORK -> label("Fragt Shazam", "Requesting Shazam")
+                lumoContext.preparing -> label("Lumo wird vorbereitet", "Preparing Lumo")
                 lumo == LumoPhase.PREPARING -> label("Verbindet mit Lumo · ${lumoSeconds}s", "Connecting to Lumo · ${lumoSeconds}s")
                 lumo == LumoPhase.WAITING -> label("Wartet auf Lumo · ${lumoSeconds}s", "Waiting for Lumo · ${lumoSeconds}s")
                 evaluating -> label("Anfrage wird verarbeitet", "Processing request")

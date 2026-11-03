@@ -77,7 +77,7 @@ class SkillEvaluatorImpl(
         if (event is InputEvent.Final || event is InputEvent.Partial) {
             skillContext.speechOutputDevice.stopSpeaking()
             org.stypox.dicio.iris.music.MusicRecognition.cancel()
-            LumoSession.cancel()
+            LumoSession.cancelForNewInput()
         }
         scope.launch {
             inputMutex.withLock { suspendProcessInputEvent(event) }
@@ -204,7 +204,9 @@ class SkillEvaluatorImpl(
             if (newCommand) lumoConfirmation.clear()
             else { lumoSay(org.stypox.dicio.iris.agent.Situation.LUMO_CONFIRM, mapOf("command" to proposal.command)); return }
         }
-        if (allowLumo && lumoEnabled && pendingNlu == null && !skillRanker.hasAnyBatches()) {
+        val cloudDialogPending = pendingNlu != null || skillRanker.hasAnyBatches()
+        val localFirst = LumoPreferences.localFirst(skillContext.android) || LumoSession.conversationInfo.value.limited
+        if (LumoHybridRouting.cloud(lumoEnabled, allowLumo, localFirst, cloudDialogPending, null)) {
             runLumo(utterances[0]); return
         }
         val system = org.stypox.dicio.iris.device.SystemCommands.parse(prepared,language)
@@ -276,6 +278,10 @@ class SkillEvaluatorImpl(
             skillContext.standardMatchHelper = null
         }
         val skillInfo = chosenSkill.skill.correspondingSkillInfo
+        // Iris: native rules, slots and Dicio patterns get the first chance; only unmatched text uses cloud.
+        if (LumoHybridRouting.cloud(lumoEnabled, allowLumo, localFirst, cloudDialogPending, skillInfo.id)) {
+            runLumo(utterances[0]); return
+        }
         if (expectedSkill != null && classifiedId == null && skillInfo.id != expectedSkill) {
             lumoSay(org.stypox.dicio.iris.agent.Situation.LUMO_FAILED, mapOf("reason" to if (language == "en") "That command did not match the requested function." else "Das Kommando wurde nicht als die angeforderte Funktion erkannt.")); return
         }
@@ -386,6 +392,8 @@ class SkillEvaluatorImpl(
         irisReply(output.getSpeechOutput(skillContext))
     }
 
+    fun lumoConfiguration() = LumoConfiguration(skillContext.locale.language, lumoCapabilities())
+
     private fun lumoCapabilities(): List<LumoCapability> {
         val items = skillHandler.enabledSkillsInfo.value.orEmpty().filter { it.id !in setOf("listening", "text") }
             .map { LumoCapability(it.id, it.name(skillContext.android), it.sentenceExample(skillContext.android)) }
@@ -396,7 +404,7 @@ class SkillEvaluatorImpl(
     private suspend fun runLumo(input: String) {
         try {
             val capabilities = lumoCapabilities()
-            val reply = LumoPlanner.plan(input, skillContext.locale.language, capabilities, LumoSession.takeReceipt(), nativeTools = LumoSession.nativeTools) { prompt, request -> LumoSession.ask(prompt, request) }
+            val reply = LumoSession.plan(input, skillContext.locale.language, capabilities, LumoSession.takeReceipt())
             if (!LumoPreferences.isEnabled(skillContext.android)) { lumoSay(org.stypox.dicio.iris.agent.Situation.DIALOG_CANCELLED); return }
             when (reply) {
                 is LumoReply.Text -> {
@@ -453,7 +461,10 @@ class SkillEvaluatorImpl(
             "timeout" -> if (en) "Lumo did not answer in time. Open the Lumo connection and check its status." else "Lumo hat nicht rechtzeitig geantwortet. Öffne die Lumo-Verbindung und prüfe den Status."
             "login" -> if (en) "Finish the Proton sign-in in the Lumo view, then return to Iris chat." else "Schließe die Proton-Anmeldung in der Lumo-Ansicht ab und kehre zum Iris-Sprachchat zurück."
             "not_sent" -> if (en) "The Lumo web client did not accept the question. Open its page, check access and return to Iris." else "Der Lumo-Webclient hat die Frage nicht angenommen. Öffne die Lumo-Seite, prüfe den Zugang und kehre zu Iris zurück."
-            "limit" -> if (en) "Lumo reports a usage limit. Check the Lumo page; Iris cannot bypass it." else "Lumo meldet ein Nutzungslimit. Prüfe die Lumo-Seite; Iris kann es nicht umgehen."
+            "new_chat" -> if (en) "Open Lumo and start a new conversation, then return to Iris." else "Öffne Lumo und beginne eine neue Unterhaltung. Kehre danach zu Iris zurück."
+            "resetting" -> if (en) "The local web session is being cleared. Please wait briefly." else "Die lokalen Webdaten werden gerade gelöscht. Warte bitte kurz."
+            "bootstrap" -> if (en) "The conversation rules were not confirmed. Prepare Lumo again in settings." else "Die Gesprächsregeln wurden nicht bestätigt. Bereite Lumo in den Einstellungen erneut vor."
+            "limit" -> if (en) "Proton’s usage limit has been reached. Local commands still work. Please try Lumo again later." else "Das Nutzungslimit bei Proton ist erreicht. Lokale Befehle funktionieren weiter. Versuche Lumo später erneut."
             "provider_error" -> if (en) "Lumo reports an error. Open its page and check connection or account status." else "Lumo meldet einen Fehler. Öffne die Lumo-Seite und prüfe Verbindung oder Kontostatus."
             "connect", "page_changed" -> if (en) "Open Settings → AI / Lumo, load the page and sign in if needed." else "Öffne Einstellungen → KI / Lumo, lade die Seite und melde dich bei Bedarf an."
             "text_mode" -> if (en) "Use normal Lumo text chat without attachments, editing, image mode or a custom Lumo." else "Nutze den normalen Lumo-Textchat ohne Anhänge, Bearbeitung, Bildmodus oder eigenes Lumo."
