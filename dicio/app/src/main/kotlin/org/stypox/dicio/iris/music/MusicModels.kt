@@ -26,8 +26,9 @@ object ShazamProtocol {
     fun parse(raw: String): MusicResult { return try {
         if(raw.length>524_288)return MusicResult.Failed(MusicFailure.RESPONSE)
         val response=JSONObject(raw);val track=response.optJSONObject("track")
-        val title=track?.optString("title")?.trim()?.takeIf { it.isNotBlank() && it.length<=300 }
-        if(title!=null && track!=null) MusicResult.Found(RecognizedTrack(title,track.optString("subtitle").trim().takeIf { it.isNotBlank() }?.take(300),
+        // Android org.json may stringify JSON null/numbers differently from JVM org.json.
+        val title=(track?.opt("title") as? String)?.trim()?.takeIf { it.isNotBlank() && it.length<=300 }
+        if(title!=null && track!=null) MusicResult.Found(RecognizedTrack(title,(track.opt("subtitle") as? String)?.trim()?.takeIf { it.isNotBlank() }?.take(300),
             https(track.optJSONObject("images")?.optString("coverarthq")) ?: https(track.optJSONObject("images")?.optString("coverart")),https(track.optString("url"))))
         else if(response.optJSONArray("matches")?.length()==0) MusicResult.NoMatch
         else MusicResult.Failed(MusicFailure.RESPONSE)

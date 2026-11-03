@@ -71,7 +71,7 @@ jobs:
           for p in Path('dicio/app/build/test-results/testDebugUnitTest').glob('TEST-*.xml'):
               root=E.parse(p).getroot()
               for key in totals: totals[key]+=int(root.get(key,0))
-          assert totals['tests'] >= 678 and totals['failures']==0 and totals['errors']==0, totals
+          assert totals['tests'] >= 679 and totals['failures']==0 and totals['errors']==0, totals
           summary=', '.join(f'{k}: {v}' for k,v in totals.items())
           Path('dist/TEST_RESULTS.txt').write_text(summary+'\nNo device tests were run.\n')
           Path('dist/RELEASE_NOTES.md').write_text(

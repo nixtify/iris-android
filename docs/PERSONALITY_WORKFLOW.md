@@ -202,3 +202,12 @@ niemals einen bestätigten Schaltzustand. `system_state`: `{setting}`, `{state}`
 `user_action_confirm`: `{action}`; `user_action_missing` ohne Slots. Ausführung bestätigt höchstens
 die Übergabe (`action_sent`), keine App-interne Remoteaktion. Vorlagen bleiben höchstens 200 Zeichen;
 Schreibvarianten/unscharfes Ja gehören nicht in Persönlichkeitsdateien, sondern in geprüfte Parser.
+
+## Viele Antworten ohne Laufzeit-LLM
+
+Der vorhandene Import erlaubt bis zu40 Vorlagen je Situation und60 Einträge je Wortbaustein.
+Schon20 Vorlagen mit fünf passenden Einstiegen ergeben100 Formulierungen, ohne Netzwerk oder
+Modellinferenz. Die Auswahl bleibt an dieselbe Situation und die echten Werte gebunden; Fehler/
+fehlende Daten werden nicht durch besonders selbstsichere Texte ersetzt. Varianten sollten im
+Vorlesen geprüft werden: Zahlenwerte als Slots, Einheiten ausgeschrieben, kurze Sätze. Ein anderer
+Antworttext erweitert keine Fähigkeit und ersetzt keine neue Slot-/Handler-Implementierung.

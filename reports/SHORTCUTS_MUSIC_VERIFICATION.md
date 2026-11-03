@@ -38,3 +38,11 @@ JNI-Klasse. Rust-Bericht zeigt alle LOAD-Segmente mit0x4000. Auch dies ersetzt k
 Nachweise gesammelt, plus Rust1.95.0-Laufzeittexte und GPL-Kernnachweis. Offline im About-Menü;
 APK-Prüfung verlangt alle drei Notice-Assets und die JNI-Bibliothek. Wiederholbarer Sammler:
 `tools/dev/collect-rust-notices.py`. Keine Änderungen an privaten App-Repositories.
+
+## Abschließende Metadatenregression
+
+Androids org.json kann JSON-Null/Zahlen anders als die JVM-Bibliothek in Strings umwandeln. Titel/
+Interpret werden deshalb ausdrücklich als vorhandene Strings gelesen. Regression: null-Titel mit
+leeren Matches bleibt NoMatch, Zahl als Titel ist fehlerhafte Antwort, fehlender Interpret bleibt
+fehlend. Letzter lokaler Lauf2m16s: **679 Tests/0 Fehler/0 übersprungen**, AndroidTest kompiliert,
+Host-ICU unverändert78 Muster/5 Fälle. Nur ein neuer Regressionstest, keine neue Gerätebehauptung.

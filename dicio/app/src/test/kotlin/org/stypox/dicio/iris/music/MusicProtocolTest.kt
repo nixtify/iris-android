@@ -22,6 +22,12 @@ class MusicProtocolTest : StringSpec({
         val r=ShazamProtocol.parse("""{"track":{"title":"Song","subtitle":"Artist","images":{"coverart":"javascript:bad"},"url":"https://www.shazam.com/song/1"}}""") as MusicResult.Found
         r.track.title shouldBe "Song";r.track.artist shouldBe "Artist";r.track.cover shouldBe null
     }
+    "null or numeric metadata never becomes an invented song title" {
+        ShazamProtocol.parse("""{"track":{"title":null},"matches":[]}""") shouldBe MusicResult.NoMatch
+        ShazamProtocol.parse("""{"track":{"title":42}}""") shouldBe MusicResult.Failed(MusicFailure.RESPONSE)
+        val result=ShazamProtocol.parse("""{"track":{"title":"Real title","subtitle":null}}""") as MusicResult.Found
+        result.track.artist shouldBe null
+    }
     "platform links encode title and artist rather than execute provider text" {
         val song=RecognizedTrack("A & B?#","Artist",null,null)
         MusicDestination.entries.forEach { java.net.URI(it.searchUrl(song)).scheme shouldBe "https" }
