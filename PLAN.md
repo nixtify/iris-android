@@ -1,3 +1,9 @@
+# Priorität: Lumo-Selbstabbruch vor Sendebeginn korrigieren
+
+Reproduzierte Kotlin-Scope-Verwechslung nach Nutzerlog von APK10. Gemeinsamen RequestRunner mit
+acht echten Regressionen einsetzen, vollständige Suite/APK bauen und GitHub-Download verifizieren.
+Erst dann Pixel-Verbindungstest und Sprachpfad erneut abnehmen. Keine zusätzlichen Dienste/Rechte.
+
 # Aktuelle Fehlerkorrektur nach Nutzer-Gerätetest
 
 Release8 ohne Antwort/mit überlagerter Webansicht gemeldet. Neue Korrektur-APK10 tatsächlich

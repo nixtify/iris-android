@@ -1,3 +1,12 @@
+# Neuer Pflichtcheck: Verbindungstest nach Coroutine-Korrektur
+
+Neue APK folgt nach verifiziertem Gesamtbuild. KI / Lumo → Seite laden → Verbindung testen.
+Erwartete Diagnose: request_entered → request_preparing → request_sent → model_reply_received
+oder konkrete Fehlermeldung. Eine geladene Website allein ist kein bestandener Verbindungstest.
+Danach getippte Uhrzeit, gesprochene Uhrzeit samt TTS und erst dann bestätigten Testwecker/Breezy-Wetter
+prüfen. Stoppen/Verlassen: keine spätere Ausgabe/Aktion. Befund: reports/LUMO_REQUEST_CANCELLATION.md.
+Die vollständige Kette wurde hier noch nicht auf einem Pixel geprüft. Alte Tests unten sind historisch.
+
 # Erneuter Lumo-Gerätetest nach Release8
 
 [GitHub-Testrelease](https://github.com/madebycli/Iris/releases/tag/iris-test-10-c9b57cac) · [APK](https://github.com/madebycli/Iris/releases/download/iris-test-10-c9b57cac/iris-test-arm64.apk) · [CI](https://github.com/madebycli/Iris/actions/runs/41622838039) · [PR #8](https://github.com/madebycli/Iris/pull/8)

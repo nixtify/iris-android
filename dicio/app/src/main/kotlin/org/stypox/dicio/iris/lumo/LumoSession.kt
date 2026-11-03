@@ -17,7 +17,7 @@ data class LumoConnection(val pageReady: Boolean = false, val model: String = ""
 object LumoSession {
     @Volatile private var web: WebView? = null
     @Volatile private var foreground = false
-    @Volatile private var active: Deferred<String>? = null
+    private val requests = LumoRequestRunner()
     @Volatile private var nativePendingRequest: String? = null
     @Volatile private var lastReceipt: String? = null
     private var script = ""
@@ -104,15 +104,17 @@ object LumoSession {
             }
         }
     }
-    fun cancel() { active?.let { diagnostic("request_cancelled"); it.cancel() } }
+    fun cancel() { if (requests.stop()) diagnostic("request_cancelled") }
     fun abortAll() {
         cancel(); nativePendingRequest = null
         web?.takeIf { isLumo(it.url) }?.evaluateJavascript("window.__irisLumo && window.__irisLumo.cancel()", null)
     }
-    suspend fun ask(prompt: String, request: String): String = supervisorScope {
+    suspend fun ask(prompt: String, request: String): String {
         if (!foreground || web == null) { diagnostic("request_no_foreground_client"); throw LumoUnavailable("connect") }
-        cancel()
-        val task = async(Dispatchers.Main.immediate) {
+        diagnostic("request_entered")
+        try { return requests.run(Dispatchers.Main.immediate, onIdle = {
+            _phase.value = LumoPhase.IDLE; _elapsedSeconds.value = 0
+        }) {
             val view = web ?: throw LumoUnavailable("connect")
             var handedOffNative = false
             val startedAt = android.os.SystemClock.elapsedRealtime()
@@ -177,16 +179,8 @@ object LumoSession {
                 if (!handedOffNative && web === view && isLumo(view.url)) view.evaluateJavascript("window.__irisLumo && window.__irisLumo.cancel()", null)
             }
         }
-        active = task
-        try { task.await() }
-        catch (_: TimeoutCancellationException) { diagnostic("request_timeout"); throw LumoUnavailable("timeout") }
+        } catch (_: TimeoutCancellationException) { diagnostic("request_timeout"); throw LumoUnavailable("timeout") }
         catch (e: CancellationException) { if (currentCoroutineContext().isActive) throw LumoUnavailable("cancelled") else throw e }
-        finally {
-            if (active === task) {
-                active = null; _phase.value = LumoPhase.IDLE; _elapsedSeconds.value = 0
-
-            }
-        }
     }
     private suspend fun json(view: WebView, expression: String): JSONObject {
         val raw = evaluate(view, "JSON.stringify(" + expression + ")")

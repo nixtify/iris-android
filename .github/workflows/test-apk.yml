@@ -50,6 +50,12 @@ jobs:
             -Dorg.gradle.jvmargs=-Xmx3g -Pkotlin.compiler.execution.strategy=in-process \
             -Porg.gradle.java.installations.paths="$JAVA_HOME_17_X64,$JAVA_HOME_21_X64" \
             -I ../tools/dev/gradle-init-maven-mirror.gradle
+      - name: Reproduce and check the Android request coroutine lifecycle
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          tools/dev/check-lumo-request-runner.sh | tee dist/LUMO_REQUEST_LIFECYCLE.json
       - name: Check Lumo adapter in a real browser with offline fixtures
         shell: bash
         run: |
@@ -80,12 +86,15 @@ jobs:
           for p in Path('dicio/app/build/test-results/testDebugUnitTest').glob('TEST-*.xml'):
               root=E.parse(p).getroot()
               for key in totals: totals[key]+=int(root.get(key,0))
-          assert totals['tests'] >= 720 and totals['failures']==0 and totals['errors']==0 and totals['skipped']==0, totals
+          assert totals['tests'] >= 728 and totals['failures']==0 and totals['errors']==0 and totals['skipped']==0, totals
           summary=', '.join(f'{k}: {v}' for k,v in totals.items())
           Path('dist/TEST_RESULTS.txt').write_text(summary+'\nNo device tests were run.\n')
           Path('dist/RELEASE_NOTES.md').write_text(
               'Iris-Testfassung mit optionalem direktem Lumo von Proton. **iris-test-arm64.apk** unten unter Assets herunterladen. '
               'Eine App: Marmalade STT/TTS bleiben lokal, Iris/Dicio führt reale Funktionen aus. Kein externer API-Server, keine Early-Access-API und kein API-Key nötig.\n\n'
+              'Kernkorrektur nach dem zweiten Handylog: Der bisherige Android-Aufruf brach seine neue Coroutine vor dem Senden selbst ab. '
+              'Gemeinsamer getesteter RequestRunner für Verbindungstest und Sprachchat: nur alte Worker abbrechen, Cleanup abwarten, neuen Auftrag starten. '
+              'Acht tatsächliche Kotlin-Regressionsfälle inklusive Reproduktion des alten Fehlers. **Noch kein eigener Pixel-Gerätetest.**\n\n'
               'Neu nach dem Handytest: begrenzte, normal gerenderte Webansicht; kompakte Leiste/Home; nutzerinitiierte Pop-ups innerhalb von Iris. '
               'Native Anmeldeschaltfläche und Modell-/Moduswahl nach tatsächlicher Proton-Freigabe, Provider-Zustand zurücklesen. '
               'Im aktuellen Gasttest keine Modell-/Moduswahl freigegeben. Sichtbare Wartezeit, Provider-/Limitfehler und bereinigte IrisLumo-Diagnose.\n\n'
@@ -126,4 +135,4 @@ jobs:
             --prerelease --title "Iris installierbare Test-APK ${IRIS_COMMIT:0:8}" \
             --notes-file dist/RELEASE_NOTES.md dist/iris-test-arm64.apk dist/SHA256SUMS \
             dist/TEST_RESULTS.txt dist/APK_VERIFICATION.txt dist/ICU_VERIFICATION.txt dist/MUSIC_NATIVE_TESTS.txt \
-            dist/LUMO_BROWSER_FIXTURES.txt dist/LUMO_LIVE_BROWSER.json dist/LUMO_MOBILE_BROWSER.json
+            dist/LUMO_BROWSER_FIXTURES.txt dist/LUMO_LIVE_BROWSER.json dist/LUMO_MOBILE_BROWSER.json dist/LUMO_REQUEST_LIFECYCLE.json

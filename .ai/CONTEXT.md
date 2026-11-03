@@ -1,3 +1,12 @@
+# Aktuell: Ursache für Lumo-Sendeabbruch reproduziert (03.11.2026)
+
+Release10: Nutzer meldet erneut fehlgeschlagenen Verbindungstest. Neues Log zeigt bereite Website,
+aber keinen Sendebeginn. Kotlin-Negativkontrolle bestätigt: unqualifiziertes cancel() in supervisorScope
+bricht den neuen Auftrag ab, statt den vorherigen Lumo-Worker zu stoppen. Gemeinsamer Produktions-
+RequestRunner ersetzt diesen Pfad. Acht echte Kotlin-Lifecycle-Tests und31 Browser-Fixtures grün;
+vollständiger Android-Build/JVM-Suite und neue APK folgen über GitHub. Kein eigener Pixel-Test.
+Details: reports/LUMO_REQUEST_CANCELLATION.md. Die unten verlinkte APK10 ist der fehlerhafte Vorgänger.
+
 # Iris: aktueller Projektkontext (03.11.2026)
 
 Release8 lieferte dem Nutzer am Handy keine Antwort; Login-/Modellbedienung war überlagert.

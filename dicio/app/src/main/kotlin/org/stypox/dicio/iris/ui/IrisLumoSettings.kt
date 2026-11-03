@@ -52,7 +52,7 @@ import org.stypox.dicio.iris.lumo.*
                 Text(label("Lumo-Anfrage läuft · ${elapsed}s", "Lumo request in progress · ${elapsed}s"))
                 TextButton(onClick = { LumoSession.cancel() }) { Text(label("Anfrage stoppen", "Stop request")) }
             }
-            OutlinedButton(enabled = phase == LumoPhase.IDLE && !choosing, onClick = { scope.launch { message = try { if (LumoSession.test()) messageText("Modellantwort bestätigt.", "Model response verified.") else messageText("Antwortformat nicht nutzbar.", "Unusable response format.") } catch (_: Exception) { messageText("Verbindung fehlgeschlagen. Lumo öffnen und normalen Textchat prüfen.", "Connection failed. Open Lumo and check normal text chat.") } } }) { Text(label("Verbindung testen · sendet Testtext", "Test connection · sends test text")) }
+            OutlinedButton(enabled = phase == LumoPhase.IDLE && !choosing, onClick = { scope.launch { message = try { if (LumoSession.test()) messageText("Modellantwort bestätigt.", "Model response verified.") else messageText("Antwortformat nicht nutzbar.", "Unusable response format.") } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { messageText("Verbindung fehlgeschlagen. Lumo öffnen und normalen Textchat prüfen.", "Connection failed. Open Lumo and check normal text chat.") } } }) { Text(label("Verbindung testen · sendet Testtext", "Test connection · sends test text")) }
             TextButton(onClick = { LumoSession.reload(); onConnect() }) { Text(label("Lumo-Seite neu laden", "Reload Lumo page")) }
             TextButton(onClick = { LumoPreferences.setEnabled(context, false); message = "" }) { Text(label("Cloud-Modus deaktivieren", "Disable cloud mode")) }
         }
