@@ -1,6 +1,15 @@
 # Lumo am Handy testen
 
-Die neue Test-APK wird nach dem Gesamtbuild über GitHub bereitgestellt. Keine Gerätetests hier.
+[GitHub-Testrelease](https://github.com/madebycli/Iris/releases/tag/iris-test-8-7c8f6c5c) · [APK](https://github.com/madebycli/Iris/releases/download/iris-test-8-7c8f6c5c/iris-test-arm64.apk) · [CI](https://github.com/madebycli/Iris/actions/runs/41615033694) · [PR #7](https://github.com/madebycli/Iris/pull/7)
+
+**713 JVM-Tests, 0 Fehler, 0 übersprungen**; Gesamt-APK-Build und AndroidTest-Kotlin erfolgreich.
+23 echte Offline-Chromium-Fixtures/0 Fehler. Drei tatsächliche Lumo-Webclient-Fragen gültig,
+davon zwei native `iris_skill`-Aufrufe; im Browser ausdrücklich keine Android-Aktion ausgeführt.
+Native Host-ICU: 86 echte Muster/5 Unicodefälle und negative Kontrolle, ein Rust-Hosttest;
+ARM64-JNI/API28 gebaut, APK-Signatur/16-KB-ZIP-Ausrichtung geprüft. Alle acht öffentlichen Release-
+Assets vollständig gelesen, Größen/GitHub-Digests/SHA256SUMS geprüft. **Keine Android-/Pixel-/
+Login-/Audio-/Provider-Geräteabnahme**. Browsererfolg bestätigt keine reale OS-Aktion.
+
 
 1. Die normale Iris-STT/TTS-Einrichtung bleibt unverändert (maximal7 Schritte). Unter Einstellungen
    nun zehn Bereiche, darunter KI / Lumo. Standard ohne Cloud, keine zweite App installieren.
@@ -29,18 +38,10 @@ verwaltung von Lumo und autonome Mehrschrittautomation sind noch keine Native-Ch
 Bei Signaturkonflikt kann Neuinstallation nötig sein; sie löscht lokale Daten/Modelle. Die folgenden
 älteren Schritte gelten für die enthaltene Basis, nicht als bereits bestandene Gerätetests.
 
-# Aktueller Lumo-Nachtrag (03.11.2026)
-
-Neuer Branch codex/iris-lumo-tools. Optionaler direkter Lumo-Webclient mit nativen Iris-Tool-Aufrufen,
-keine externe API-Middleware oder Early-Access-API. 713 JVM-Tests/0 Fehler, AndroidTest kompiliert;
-23 Offline-Chromium-Fixtures/0 Fehler, drei echte Webclient-Anfragen gültig (zwei native Callbacks).
-Keine Android-/Pixel-/Login-/Audio-/Provider-Abnahme. Neuer Gesamt-APK-Build folgt, alte Downloads
-unten sind Vorgänger. Vertrag docs/LUMO_INTEGRATION.md; Prüfung reports/LUMO_VERIFICATION.md.
-
 # Iris-Testanleitung: Sprachaktionen und Musik
 
-[Neue GitHub-Test-APK](https://github.com/madebycli/Iris/releases/tag/iris-test-7-31e248f9) → Assets → `iris-test-arm64.apk`.
-**Hier wurde kein Gerätetest ausgeführt.** 679 JVM-Tests/Build und ein Rust-Hosttest sind keine
+[Neue GitHub-Test-APK](https://github.com/madebycli/Iris/releases/tag/iris-test-8-7c8f6c5c) → Assets → `iris-test-arm64.apk`.
+**Hier wurde kein Gerätetest ausgeführt.** 713 JVM-Tests/Build und ein Rust-Hosttest sind keine
 Audio-/Wecker-Zuverlässigkeitszusage. Paket `app.iris.assistant.debug`, ARM64, Pixel 9/GrapheneOS.
 Bei Signaturkonflikt Daten/Modelle sichern; nötige Deinstallation löscht die App-Daten.
 
@@ -50,7 +51,7 @@ Bei Signaturkonflikt Daten/Modelle sichern; nötige Deinstallation löscht die A
    Sprachtest abschließen. Höchstens 7 Seiten, passende Gesamt-/Restzahl. Kein Keyboard-, externer STT-
    oder Standard-TTS-Dienst nötig. Einrichtwechsel STT→TTS darf nicht abstürzen. Zurück/Rotation/
    verweigertes Mikrofon/Abbrechen und Wiederaufnehmen testen; „Weiter“ erst bei installiertem Modell.
-2. Einstellungen: neun Bereiche plus getrennte Debug-Testwerkzeuge. STT-Aufnahmeende/Modelle,
+2. Einstellungen: zehn Bereiche plus getrennte Debug-Testwerkzeuge. STT-Aufnahmeende/Modelle,
    TTS-Stimmen/Modelle/Laufzeit, Dicio-Sprache/Skills und Design über denselben NavHost erreichbar.
    Große Schrift/Tastatur/Zurück prüfen. Keine Beispielwerbung im leeren Home.
 3. Nur die tatsächlich verwendete Fähigkeit freigeben: Kontakte/Telefon beim Anruf, Kalender-Lesen

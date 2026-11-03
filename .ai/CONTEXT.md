@@ -1,82 +1,47 @@
-# Aktueller Lumo-Code/Prüfstand (03.11.2026)
+# Iris: aktueller Projektkontext (03.11.2026)
 
-Branch codex/iris-lumo-tools. Der spätere Nutzerauftrag verlangt einen direkten optionalen Lumo-
-Einbau und ersetzt den früheren LLM-Ausschluss. Keine externe Middleware oder Early-Access-API.
-Normalen Proton-Webclient in WebView nutzen; Sitzung bleibt privat, kein Cookie-/Passwortexport.
-NativeClientTools über window.LumoConnectors / iris_skill, per DocumentStart vor SDK-Start registriert.
-Request-ID + aktivierte Skill-ID + Kommando lokal prüfen, vor IntentBridge-Prepare Scope abgleichen;
-Dicio-Rechte/Bestätigungen bleiben wirksam. Echte Ergebnisse lokal sprechen, private Kalender-/
-Kontakt-/Benachrichtigungsinhalte nicht als Ergebnisse in die Cloud schicken. Wetter nur Breezy.
-Default klassische Bedienung, Cloud erst nach sichtbarer Aktivierung; keine Dienste/Idle-Pollschleifen.
+App-Commit `7c8f6c5c2e565da80580fa703eddf92475d4f153`, Branch `codex/iris-lumo-tools`, Basis `codex/iris-shortcuts-music`; main unverändert.
+[GitHub-Testrelease](https://github.com/madebycli/Iris/releases/tag/iris-test-8-7c8f6c5c) · [APK](https://github.com/madebycli/Iris/releases/download/iris-test-8-7c8f6c5c/iris-test-arm64.apk) · [CI](https://github.com/madebycli/Iris/actions/runs/41615033694) · [PR #7](https://github.com/madebycli/Iris/pull/7)
+SHA-256 `3870e9177322ce02b4b289ca0c6e3f7893268a321e0be84bca56f2c07db1769e`, 218497533 Bytes, ARM64, minSdk28/targetSdk36, Paket `app.iris.assistant.debug`.
 
-713 JVM-Tests grün, AndroidTest kompiliert; 23 echte Offline-Chromium-Fixtures grün. Drei echte
-Lumo-Webclient-Fragen gültig: Zeit/Wetter als native Toolcalls, fehlende Weckerzeit als Rückfrage.
-Kein Gerät, keine tatsächlichen Android-Aktionen im Browsertest. Host-ICU86 Muster/5 Fälle grün.
-Bericht reports/LUMO_VERIFICATION.md, Vertrag docs/LUMO_INTEGRATION.md. APK-Gesamtbuild folgt.
-Unten steht der historische Vorgänger; nicht dessen LLM-Ausschluss oder alten Download als neu melden.
+Optionaler direkter Lumo-Webclient von Proton mit nativen Iris-/Dicio-Funktionsaufrufen.
+Kein zusätzlicher Server, keine Early-Access-API, kein API-Key. Marmalade STT/TTS bleiben lokal;
+klassische Bedienung ohne Cloud bleibt Standard. Zehn Einstellungsbereiche, Setup maximal sieben
+Schritte mit Restzähler, keine Tastatur-/Systemrollen-Einrichtung. Alle Testwerkzeuge erhalten.
 
-# Neuer Nutzerauftrag (03.11.2026): optionales Lumo-LLM mit echten Iris-Funktionen
+Der ausdrückliche spätere Nutzerauftrag ersetzt den früheren LLM-Ausschluss. Protons normaler
+Webclient bleibt für Anmeldung/Gastzugang/Modellwahl zuständig. Keine Cookies/Passwörter exportieren.
+Client-Tools über window.LumoConnectors/iris_skill; DocumentStart auf exakter Lumo-Origin, sonst
+validiertes JSON. Request-ID/aktivierte Skill-ID/Kommando streng prüfen, Scope vor IntentBridge-
+Prepare abgleichen. Rechte/Bestätigungen und echte Ergebnisquellen bleiben lokal. Kein Javascript-
+Android-Interface und keine freie Ausführung von Modellcode. Lokale Dialoge haben Vorrang.
 
-Die frühere Vorgabe „kein LLM“ ist durch den ausdrücklichen neuen Auftrag ersetzt: Lumo von Proton
-in Iris anbinden, auch über eingebetteten Webclient. Neuer Branch codex/iris-lumo-tools von
-codex/iris-shortcuts-music. STT/TTS bleiben lokal, klassischer Modus bleibt verfügbar. Cloud erst
-nach sichtbarer Aktivierung; keine Passwörter/Sitzungscookies exportieren. Lumo darf nur strukturierte,
-lokal validierte Skill-Anfragen stellen; Rechte/Bestätigungen/Datenquellen bleiben bei Iris.
-Wetter weiterhin ausschließlich Breezy. Historische Nein-LLM-Angaben unten gelten für den Vorgänger.
+## Tatsächlicher Prüfstand
 
-# Iris: eindeutiger aktueller Projektkontext (03.11.2026)
-
-App-Commit `31e248f9eb23b59e9fdfb186a46c2d9b0e4f44eb`, Branch `codex/iris-shortcuts-music`, [PR #6](https://github.com/madebycli/Iris/pull/6),
-Basis `codex/iris-dialogue-expansion`, ursprünglich `claude/iris-llm-first`; main unverändert.
-[GitHub-Testrelease](https://github.com/madebycli/Iris/releases/tag/iris-test-7-31e248f9) · [APK](https://github.com/madebycli/Iris/releases/download/iris-test-7-31e248f9/iris-test-arm64.apk) · [CI](https://github.com/madebycli/Iris/actions/runs/41550682480).
-SHA-256 `07f033639b0a55e5eb32c09b24869a8c521565bbe3cb7749d79dab5cccaf361b`, 218145004 Bytes, ARM64, minSdk28/targetSdk36, Paket `app.iris.assistant.debug`.
-
-## Verbindlicher Nutzerstand
-
-Kein Laufzeit-LLM. Marmalade STT → deterministische Iris-DE/EN-Slots/Dialoge → Dicio-Skills → Marmalade
-TTS. Eine App, keine Google-Play-Services-Pflicht, Pixel 9/GrapheneOS. Neue Arbeit nur auf eigenem
-Branch vom aktuellen Stand; main nicht ändern. Wetter ausschließlich Breezy/Gadgetbridge, kein
-neuer Wetterdienst/Geocoder. Nutzer möchte nur Iris-relevante Settings, Originalquellen/Lizenzen/
-Testwerkzeuge erhalten. Maximal 7 Setupseiten und 9 Settings-Bereiche; Tastatur/externer STT/Keepalive
-bleiben deaktiviert. Mikrofon und lokale Modell-/Stimmenwahl, keine unnötigen Systemrollen.
-
-Die ältere Entscheidung „Musikerkennung nur planen“ ist durch späteren ausdrücklichen Auftrag
-aufgehoben: GPL-Audile/SongRec-Kern jetzt eingebettet, optionale Shazam-Kompatibilität nur nach
-Zustimmung, acht Sekunden sichtbare Einmalaufnahme, nur Fingerprint/Metadaten hochladen. Abbruch
-beim Verlassen, echte Track-/Coverdaten, installierte Musik-App-Logos/Suchlinks. Keine zweite App-UI.
-Keine Änderungen an AI Usage/Kiyori-Apps oder Repositories; keine privaten Dateien/Tokens lesen.
-
-## Aktueller Prüfstand
-
-**679 JVM-Tests, 0 Fehler, 0 übersprungen**; APK-Gesamtbuild und AndroidTest-Kotlin erfolgreich.
-Host-ICU: 78 echte Muster/5 Unicodefälle plus negative Kontrolle, 1 deterministischer Rust-Hosttest,
-JNI-ARM64/API28 kompiliert (neue Bibliothek: LOAD-Ausrichtung 0x4000), APK-Signatur/16-KB-ZIP geprüft.
-Alle sechs öffentlichen Release-Assets vollständig gelesen, Größen/GitHub-Digests/SHA256SUMS geprüft.
-**Kein Pixel-/Android-Gerätetest**: AndroidTest nur kompiliert, JNI nicht auf einem Gerät aufgerufen.
-Ein tatsächlicher HTTP-Protokolltest mit synthetischem Signal liefert 200 und keine Treffer; kein echter
-Song-/Mikrofonerfolg. 36 Cargo-Registry-Archive anhand Lockfile-Hash auf Lizenztexte geprüft.
+**713 JVM-Tests, 0 Fehler, 0 übersprungen**; Gesamt-APK-Build und AndroidTest-Kotlin erfolgreich.
+23 echte Offline-Chromium-Fixtures/0 Fehler. Drei tatsächliche Lumo-Webclient-Fragen gültig,
+davon zwei native `iris_skill`-Aufrufe; im Browser ausdrücklich keine Android-Aktion ausgeführt.
+Native Host-ICU: 86 echte Muster/5 Unicodefälle und negative Kontrolle, ein Rust-Hosttest;
+ARM64-JNI/API28 gebaut, APK-Signatur/16-KB-ZIP-Ausrichtung geprüft. Alle acht öffentlichen Release-
+Assets vollständig gelesen, Größen/GitHub-Digests/SHA256SUMS geprüft. **Keine Android-/Pixel-/
+Login-/Audio-/Provider-Geräteabnahme**. Browsererfolg bestätigt keine reale OS-Aktion.
 
 ## Grenzen und nächste Arbeit
 
-- Keine allgemeine Bedeutungserkennung beliebiger Sätze: geschlossene DE/EN-Regeln, Höflichkeits-
-  hüllen und eindeutige kleine Befehlswortfehler. Namen/Suchtexte/Titel/Orte schützen; kein fuzzy Ja.
-- Google Clock: nur nächste tatsächliche Uhrzeit-Vorkommnis über öffentliche AlarmClock-API. Keine
-  beliebigen einmaligen Daten oder vollständigen Fremd-Weckerlisten; keine Wochenwecker als Ersatz.
-- Bestehende Dicio-Timer bleiben prozessgebunden, noch keine Zuverlässigkeitszusage nach Prozessende.
-- Öffentliche statische/CREATE_SHORTCUT-App-Verknüpfungen; private/dynamische Launcher-Shortcuts nicht
-  allgemein zugänglich. ComiQ/Reader-Weiterlesen nur bei echter veröffentlichter Schnittstelle.
-- WLAN/Daten/Flugmodus öffnen Systemeinstellungen; Iris darf diese Schalter nicht direkt setzen.
-- Tasks.org/Notizen/persistenteTimer/WhatsApp-RemoteInput/mehrstufigeAutomationen/Extension-Updates und
-  private Usage/Kiyori/Untis-Daten bleiben offen. Keine Änderungen an AI Usage oder Kiyori.
-- Keine gemessenen Pixel-Latenz-/RAM-/Akkuwerte, keine zugesicherte NPU-Nutzung oder null RAM.
-- CI-Debugsignaturen können sich unterscheiden. Bei Konflikt Modelle/Daten sichern; Neuinstallation
-  löscht lokale Daten. Dauerhafte private Signaturverwaltung ist noch offen, keine Schlüssel im Git.
+- Pro Nutzerturn eine Iris-Funktion; keine fertige native Datei-/Bild-/Projektintegration und kein autonomer Mehrschritt-Agent. Der Webclient-Vertrag kann sich bei Proton ändern.
+- Google Clock: nur nächste tatsächliche Uhrzeit-Vorkommnis über öffentliche API. Keine beliebigen einmaligen Daten oder vollständige Fremd-Weckerliste. „Bestätigt“ nur aus tatsächlichem Android-Status.
+- Bestehende Dicio-Timer bleiben prozessgebunden. Keine Zuverlässigkeitszusage nach Prozessende.
+- Wetter ausschließlich echte Breezy-/Gadgetbridge-Daten; Orte dort speichern/aktualisieren/weitergeben. Kein eigener Wetterdienst/Geocoder, keine erfundenen Werte.
+- Kalender-, Kontakt- und Benachrichtigungsinhalte werden nicht als Cloud-Toolresultate übertragen. Eingaben mit Namen gehen bei aktiviertem Lumo an Proton; andere kurze lokale Ergebnisse können als Callback und späterer Kontext übertragen werden.
+- Öffentliche App-/Web-/CREATE_SHORTCUT-Verknüpfungen; private dynamische Launcher-Shortcuts nicht allgemein zugänglich. WLAN/Daten/Flugmodus öffnen Systemeinstellungen, keine privilegierten Toggles.
+- Tasks.org/Notizen/persistente Timer/WhatsApp-RemoteInput/mehrstufige Automationen/Extension-Updates und private Usage/Kiyori/Untis-Daten bleiben offen. AI Usage/Kiyori nicht geändert.
+- Keine gemessenen Pixel-Latenz-/RAM-/Akkuwerte oder NPU-Zusage. Website nur bei aktivem Cloudmodus und geöffneter App; keine eigene Hintergrunddienst-/Leerlauf-Pollschleife. Original-Website kann eigene Netzwerkverbindungen unterhalten.
+- CI-Debugsignaturen können abweichen: vor nötiger Neuinstallation Daten/Modelle sichern; Deinstallation löscht lokale Daten. Dauerhafte private Signaturverwaltung noch offen. APKs/Schlüssel nicht committen.
 
-Lies `HANDOFF.md` für Build/Einstiege, `IMPLEMENTATION_STATUS.md` und
-`reports/SHORTCUTS_MUSIC_VERIFICATION.md` für tatsächliche Prüfung. `docs/CAPABILITIES.md` erklärt
-reale Befehle, `docs/roadmap/IRIS_EXPANSION.md` den großen Ausbau. M0–M7 nicht insgesamt fertig.
-Persönlichkeit nur Situation+echte Slots via PersonaPack, keine erfundenen Fakten/Erfolge.
-Kleine Dicio-Eingriffe mit „Iris:“ markieren, neuer Code unter `…/iris/`. Keine APKs/Schlüssel
-committen. GitHub-Release per Actions-Workflow, Uploads aus Workspace können401 scheitern.
-
-Ältere widersprüchliche Stände sind nur historisch: `docs/history/STATE_BEFORE_MUSIC_SHORTCUTS.md`.
+Zuerst Pixel-Abnahme gemäß TESTANLEITUNG.md, besonders Login/WebView → STT → Lumo → Skill → TTS,
+Bestätigung/Abbruch/Hintergrund und deaktivierter Modus. M0–M7 nicht insgesamt abgenommen.
+Persönlichkeit: Situationen + echte Slots via PersonaPack. Neuer Code unter …/iris/, kleine Dicio-
+Eingriffe mit „Iris:“ markieren. Lizenzen/Originalquellen/Testtools erhalten, keine APKs/Schlüssel
+committen, main nicht ändern. Keine Arbeit in AI Usage/Kiyori. Details: HANDOFF.md,
+docs/LUMO_INTEGRATION.md, reports/LUMO_VERIFICATION.md. Frühere widersprüchliche Stände:
+docs/history/STATE_BEFORE_LUMO.md; frühere APK nicht als aktuelle Lumo-Fassung ausgeben.

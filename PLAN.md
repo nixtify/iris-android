@@ -10,9 +10,12 @@ Abbruch im Hintergrund, keine Vorladung bei deaktiviertem Modus. Klassischer Mod
 Prüfen: Protokoll-/Scope-/Replay-/Bestätigungsfälle, echte Browser-Anfrage mit synthetischen Fragen,
 Webclient-Adapter im Chromium, JVM/AndroidTest-Kompilierung, vollständiger APK-Build und GitHub-Release.
 Pixel-/Login-/Mikrofonabnahme nur als bestanden melden, wenn tatsächlich ausgeführt.
-Details werden in docs/LUMO_INTEGRATION.md und dem neuen Prüfbericht festgehalten.
+Implementiert und automatisch geprüft: 713 JVM-Tests, 23 Offline-Browser-Fixtures, drei echte
+Lumo-Fragen (zwei native Callbacks), APK-Gesamtbuild und GitHub-Release. Kein Gerätetest.
+Aktueller Nachweis: reports/LUMO_VERIFICATION.md; Vertrag: docs/LUMO_INTEGRATION.md.
+Die folgenden früheren No-LLM-Vorgaben gelten nur, soweit sie dem neueren Auftrag nicht widersprechen.
 
-# Aktuelle Fortschreibung (03.11.2026)
+# Historische Fortschreibung vor dem späteren Lumo-Auftrag (03.11.2026)
 
 Kein Laufzeit-LLM. Gemeinsame Iris-Einrichtung/Sprachchat und neun Settings-Bereiche, Dialoge/
 Alltagsadapter/Kalender sowie jetzt eigene Sprachaktionen, Systempanels und optionale Shazam-

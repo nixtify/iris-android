@@ -1,0 +1,72 @@
+{
+  "tag": "iris-test-8-7c8f6c5c",
+  "source_commit": "7c8f6c5c2e565da80580fa703eddf92475d4f153",
+  "release_url": "https://github.com/madebycli/Iris/releases/tag/iris-test-8-7c8f6c5c",
+  "assets": [
+    {
+      "name": "APK_VERIFICATION.txt",
+      "bytes": 774,
+      "sha256": "d3acc09f285d8624d31191481e301e00c493f87de69b07d0097edb923e5cebf8",
+      "github_digest_verified": true,
+      "url": "https://github.com/madebycli/Iris/releases/download/iris-test-8-7c8f6c5c/APK_VERIFICATION.txt"
+    },
+    {
+      "name": "ICU_VERIFICATION.txt",
+      "bytes": 104,
+      "sha256": "8d357a62319d7fa2420a7fa2eae3e70e31bedcb0f715bcf44e85400daa0914f1",
+      "github_digest_verified": true,
+      "url": "https://github.com/madebycli/Iris/releases/download/iris-test-8-7c8f6c5c/ICU_VERIFICATION.txt"
+    },
+    {
+      "name": "iris-test-arm64.apk",
+      "bytes": 218497533,
+      "sha256": "3870e9177322ce02b4b289ca0c6e3f7893268a321e0be84bca56f2c07db1769e",
+      "github_digest_verified": true,
+      "url": "https://github.com/madebycli/Iris/releases/download/iris-test-8-7c8f6c5c/iris-test-arm64.apk"
+    },
+    {
+      "name": "LUMO_BROWSER_FIXTURES.txt",
+      "bytes": 78,
+      "sha256": "bddaf746a1435fea1519999e180a0f81170f9ea42cdc5c15b77541df3e7f7613",
+      "github_digest_verified": true,
+      "url": "https://github.com/madebycli/Iris/releases/download/iris-test-8-7c8f6c5c/LUMO_BROWSER_FIXTURES.txt"
+    },
+    {
+      "name": "LUMO_LIVE_BROWSER.json",
+      "bytes": 1422,
+      "sha256": "c950433d32024b123732848d0209109310a854f31fbf7fdf6cb5ba308b5c39d3",
+      "github_digest_verified": true,
+      "url": "https://github.com/madebycli/Iris/releases/download/iris-test-8-7c8f6c5c/LUMO_LIVE_BROWSER.json"
+    },
+    {
+      "name": "MUSIC_NATIVE_TESTS.txt",
+      "bytes": 5300,
+      "sha256": "6f88eec0e8f079c554dcc9f54f369de1e12b7dc1340f83fa55c004774b4eb77b",
+      "github_digest_verified": true,
+      "url": "https://github.com/madebycli/Iris/releases/download/iris-test-8-7c8f6c5c/MUSIC_NATIVE_TESTS.txt"
+    },
+    {
+      "name": "SHA256SUMS",
+      "bytes": 86,
+      "sha256": "944e3f1740f495decbdf418e05896565dc95848f21b49192fca468aa7cdc3b5b",
+      "github_digest_verified": true,
+      "url": "https://github.com/madebycli/Iris/releases/download/iris-test-8-7c8f6c5c/SHA256SUMS"
+    },
+    {
+      "name": "TEST_RESULTS.txt",
+      "bytes": 73,
+      "sha256": "5a4d10dd589daeee5dfc1e9b4e244f47cd575a7d4611e1b190038d819c65f9e0",
+      "github_digest_verified": true,
+      "url": "https://github.com/madebycli/Iris/releases/download/iris-test-8-7c8f6c5c/TEST_RESULTS.txt"
+    }
+  ],
+  "host_icu_patterns": 86,
+  "unit_tests": 713,
+  "rust_host_tests": 1,
+  "device_tests_run": false,
+  "browser_fixtures": 23,
+  "live_browser_cases": 3,
+  "live_native_tool_calls": 2,
+  "ci_run": "https://github.com/madebycli/Iris/actions/runs/41615033694",
+  "verification": "All eight public release assets streamed fully; sizes, GitHub SHA-256 digests and SHA256SUMS matched. No Android device execution."
+}

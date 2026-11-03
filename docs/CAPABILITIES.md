@@ -8,7 +8,7 @@ private Ergebnisse bleiben lokal. Pro Turn eine Funktion. Details: [LUMO_INTEGRA
 
 # Iris: Fähigkeiten und Sprachbeispiele
 
-Stand 02.11.2026, Branch `codex/iris-shortcuts-music`. **Implementiert** bedeutet Code und
+Stand 03.11.2026, Branch `codex/iris-lumo-tools`. **Implementiert** bedeutet Code und
 Automatikprüfungen vorhanden; die tatsächliche Pixel-/Provider-/Audioabnahme bleibt offen.
 Der große Zielkatalog mit künftigen Varianten steht in [IRIS_EXPANSION.md](roadmap/IRIS_EXPANSION.md).
 

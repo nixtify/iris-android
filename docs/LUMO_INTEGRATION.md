@@ -48,7 +48,7 @@ Fehlende Slots erzeugen native Rückfragen. Bestätigungen und Kontakt-/Kalender
 Echte lokale Antworten werden sofort im Iris-Chat gezeigt/gesprochen. Native Lumo-Toolcallbacks
 bekommen einen statusgebundenen Ergebnisbeleg; eine Übergabe wird nicht als verifizierter Erfolg
 umgedeutet. Kalender-, Kontakt- und Benachrichtigungsinhalte bleiben aus dem Cloud-Ergebnis heraus.
-Andere kurze lokale Antworten können im nächsten Cloud-Turn als Kontext übermittelt werden.
+Andere kurze lokale Antworten können als natives Callback-Ergebnis und im nächsten Cloud-Turn als Kontext übermittelt werden.
 
 Wetter bleibt ausschließlich Breezy/Gadgetbridge. Für Iris-Anfragen wird Lumos automatische
 Websuche deaktiviert. Der native Chat bietet keine Bild-/Datei-Uploads oder Lumo-Projektverwaltung;
@@ -64,7 +64,7 @@ wird durch den nativen Controller ausgewertet, keine Konto-Anmeldeseite oder fre
 TLS-Fehler werden abgewiesen. Keine Logcat-Ausgabe von Webseiten-Konsole, Prompts oder Tokens.
 
 Die Website läuft nur bei aktivierter Option und geöffneter Iris-App. Kein eigener Dienst/Worker,
-kein Leerlauf-Polling. Eine konkrete Frage wird befristet beobachtet; Stoppen/App-Hintergrund beendet
+keine eigene Leerlauf-Pollschleife; die Original-Website kann eigene Verbindungen unterhalten. Eine konkrete Frage wird befristet beobachtet; Stoppen/App-Hintergrund beendet
 sie. Alte Antworten werden über Request-ID/DOM-Nachrichtenbindung ausgeschlossen. Der Cloud-Modus
 kann ausgeschaltet, die lokale Sitzung gelöscht oder die normale Lumo-Seite neu geladen werden.
 Tatsächlicher Akku-/RAM-/Pixel-Verbrauch ist damit noch nicht gemessen.

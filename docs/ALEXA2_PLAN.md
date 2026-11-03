@@ -1,3 +1,9 @@
+> Fortschreibung 03.11.2026: Der spätere Nutzerauftrag ergänzt optionales Lumo direkt im
+> eingebetteten normalen Webclient, ohne zusätzlichen API-Server/Early Access. Frühere No-LLM-
+> Vorgaben gelten für den weiterhin verfügbaren klassischen Modus. Aktueller Stand/Abnahme:
+> `.ai/CONTEXT.md`, `IMPLEMENTATION_STATUS.md`, `docs/LUMO_INTEGRATION.md`.
+> Frühere Meilensteine sind durch den neuen Einbau nicht automatisch abgeschlossen.
+
 # Aktuelle Fortschreibung (03.11.2026)
 
 Kein Laufzeit-LLM. Gemeinsame Iris-Einrichtung/Sprachchat und neun Settings-Bereiche, Dialoge/
