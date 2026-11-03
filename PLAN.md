@@ -1,3 +1,9 @@
+# Aktuelle Fehlerkorrektur nach Nutzer-Gerätetest
+
+Release8 ohne Antwort/mit überlagerter Webansicht gemeldet. Korrekturen und tatsächliche Belege:
+`reports/LUMO_WEBVIEW_FIXES.md`; native Modellauswahl nur nach Proton-Freigabe, keine erzwungenen
+Flags oder Anmelde-/Limitumgehung. Gerätetest bleibt offen. Quellen/Testwerkzeuge erhalten.
+
 # Aktueller Arbeitsauftrag: Lumo und kontrollierte Iris-Skills (03.11.2026)
 
 Optionaler Cloud-Modus über Protons nativen Composer im eingebetteten Lumo-Webclient, kein extra

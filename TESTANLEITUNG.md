@@ -1,3 +1,28 @@
+# Erneuter Lumo-Gerätetest nach Release8
+
+Die neue APK folgt nach dem Gesamtbuild. Details/Befund: reports/LUMO_WEBVIEW_FIXES.md.
+
+1. KI / Lumo → Seite neu laden. Die Website muss vollständig unter der kompakten Iris-Leiste liegen.
+   Obere Proton-Buttons, Tastatur, Hoch-/Querformat und große Schrift prüfen. Home-Symbol rechts oben
+   führt in den Iris-Sprachchat, der Pfeil/Android-Zurück geht in der Website zurück bzw. schließt Pop-ups.
+2. „Bei Proton anmelden“ öffnet direkt die echte Proton-Anmeldeseite innerhalb von Iris. Passwort/2FA
+   dort eingeben. Kein Passwortformular von Iris. Nutzerinitiierte Anmeldefenster dürfen keine zweite
+   App starten oder hinter der Toolbar verschwinden. Anmeldung/Geräte-WebView hier noch ungetestet.
+3. Zurück zu KI / Lumo → Status aktualisieren. Native Modell-/Modusknöpfe berücksichtigen Proton-
+   Freigaben und Kontingente. Im beobachteten Gastzugang ist beides gesperrt: korrekter Hinweis statt
+   wirkungsloser Auswahl. Nur nach tatsächlichem Wechsel darf „Auswahl von Lumo bestätigt“ erscheinen.
+4. „Verbindung testen“ muss eine tatsächliche Modellantwort prüfen. Laufzeit/Stoppen sichtbar; bei
+   Fehlern verständlicher Hinweis. Danach Home → zunächst „Wie viel Uhr ist es?“ tippen, dann sprechen;
+   freies Gespräch, danach echtes Breezy-Wetter und ein bewusst bestätigter Wecker. Mit Uhr/Clock/
+   Breezy vergleichen, nicht aus einem angezeigten Tool-Aufruf auf erfolgreiche OS-Ausführung schließen.
+5. Bei fehlender Antwort Zeit/Phase und Anzeige festhalten, danach ein neues Log teilen. `IrisLumo`
+   enthält jetzt page_loading/page_loaded_ready/request_sent/native_tool_received/model_reply_received/
+   Wartezeit/Fehlerklasse/Abbruch. Keine Gesprächsinhalte, Tokens oder Passwörter dafür erforderlich.
+6. Stoppen, neues Mikrofon, Hintergrund/Sperre, Cloud aus und lokale Bedienung prüfen. Keine verspätete
+   Aktion/Antwort. Keine neuen Bluetooth-/MTE-/Systemrollen-Freigaben wegen der Initialisierungswarnungen.
+
+Die folgenden Schritte gelten weiterhin; alte Buildzahlen sind historische Nachweise.
+
 # Lumo am Handy testen
 
 [GitHub-Testrelease](https://github.com/madebycli/Iris/releases/tag/iris-test-8-7c8f6c5c) · [APK](https://github.com/madebycli/Iris/releases/download/iris-test-8-7c8f6c5c/iris-test-arm64.apk) · [CI](https://github.com/madebycli/Iris/actions/runs/41615033694) · [PR #7](https://github.com/madebycli/Iris/pull/7)

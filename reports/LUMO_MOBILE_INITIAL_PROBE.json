@@ -1,0 +1,58 @@
+{
+  "normal_lumo_webclient": true,
+  "mobile_browser_emulation": true,
+  "device_execution": false,
+  "early_access_api_used": false,
+  "external_proxy_api_used": false,
+  "synthetic_questions": true,
+  "cases": [
+    {
+      "kind": "response_mode",
+      "requested": "requested",
+      "provider_readback_fast": false,
+      "valid": false
+    },
+    {
+      "kind": "connection_reply",
+      "start_status": "sent",
+      "status": "done",
+      "request_matched": true,
+      "frame_type": "reply",
+      "valid": true,
+      "elapsed_ms": 8993
+    },
+    {
+      "kind": "time_tool",
+      "start_status": "sent",
+      "status": "native_tool",
+      "request_matched": true,
+      "frame_type": "tool",
+      "frame_skill": "current_time",
+      "valid": true,
+      "elapsed_ms": 9271
+    },
+    {
+      "kind": "weather_tool",
+      "start_status": "sent",
+      "status": "native_tool",
+      "request_matched": true,
+      "frame_type": "tool",
+      "frame_skill": "weather",
+      "valid": true,
+      "elapsed_ms": 8576
+    }
+  ],
+  "initial_state": {
+    "status": "ready",
+    "model": "lumo-max",
+    "busy": false,
+    "responseMode": "thinking",
+    "guest": true,
+    "modelSelection": false,
+    "responseSelection": true,
+    "aperture": false,
+    "maxAvailability": "available"
+  },
+  "valid_cases": 3,
+  "native_function_calls": 2
+}

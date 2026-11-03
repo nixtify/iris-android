@@ -22,6 +22,6 @@ object LumoPreferences {
         initialize(context)
         store!!.edit().putBoolean("enabled", value).apply()
         _enabled.value = value
-        if (!value) { revision++; LumoSession.clearReceipt(); LumoSession.cancel() }
+        if (!value) { revision++; LumoSession.clearReceipt(); LumoSession.abortAll() }
     }
 }

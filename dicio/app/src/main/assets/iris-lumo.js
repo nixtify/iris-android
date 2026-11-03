@@ -2,25 +2,55 @@
 (function () {
     'use strict';
     if (window.top !== window || location.origin !== 'https://lumo.proton.me') return 'wrong_origin';
-    if (window.__irisLumo && window.__irisLumo.version === 1) return 'ready';
+    if (window.__irisLumo && window.__irisLumo.version === 2) return 'ready';
     var pending = null;
     function api() { return window.nativeComposerApiInstance; }
     function state() { var a = api(); return a && typeof a.getState === 'function' ? a.getState() : null; }
     function messages() { return Array.from(document.querySelectorAll('[data-message-role][data-message-id]')); }
     function status() {
         var s = state();
-        return {status: s && typeof api().sendPrompt === 'function' ? 'ready' : 'connect', model: s ? String(s.model || s.modelTier || '') : '', busy: !!s && s.lumoMode !== 'Idle'};
+        if (s && typeof api().onComposerError === 'function' && !api().__irisErrorHook) {
+            var original = api().onComposerError;
+            api().onComposerError = function (error) {
+                if (pending) pending.error = /limit/i.test(String(error)) ? 'limit' : 'provider_error';
+                return original.apply(this, arguments);
+            };
+            api().__irisErrorHook = true;
+        }
+        var flags = s && s.featureFlags || {};
+        return {status: s && typeof api().sendPrompt === 'function' ? 'ready' : 'connect',
+            model: s ? String(s.model || '') : '', busy: !!s && s.lumoMode !== 'Idle',
+            responseMode: s ? String(s.responseMode || '') : '', guest: !!(s && s.userFlags && s.userFlags.isGuestUser),
+            modelSelection: flags.isModelSelectionEnabled === true && typeof api().changeModelTier === 'function',
+            responseSelection: flags.isModelSelectionEnabled === true && typeof api().changeResponseMode === 'function',
+            aperture: flags.isApertusModelEnabled === true,
+            maxAvailability: s ? String(s.maxModelAvailability || (s.isMaxModelAvailable === true ? 'available' : 'unknown')) : 'unknown'};
     }
     window.__irisLumo = {
-        version: 1,
+        version: 2,
         status: status,
+        select: function (kind, value) {
+            var current = status();
+            if (current.status !== 'ready' || current.busy || pending) return {status:'busy'};
+            if (kind === 'model') {
+                if (!current.modelSelection || ['lumo-lite','lumo-max','apertus-15'].indexOf(value) < 0 ||
+                    (value === 'apertus-15' && !current.aperture) || (value === 'lumo-max' && current.maxAvailability !== 'available')) return {status:'unavailable'};
+                Promise.resolve(api().changeModelTier(value)).catch(function(){});
+            } else if (kind === 'response') {
+                if (!current.responseSelection || ['fast','thinking'].indexOf(value) < 0) return {status:'unavailable'};
+                Promise.resolve(api().changeResponseMode(value)).catch(function(){});
+            } else return {status:'unavailable'};
+            // This acknowledges only a request. Android must read back the real provider state.
+            return {status:'requested'};
+        },
         start: function (token, prompt) {
+            status();
             var s = state();
             if (!s || typeof api().sendPrompt !== 'function') return {status: 'connect'};
             if (pending || s.lumoMode !== 'Idle') return {status: 'busy'};
             if ((s.attachedFiles && s.attachedFiles.length) || (s.editMode && s.editMode.active) || s.isCreateImageEnabled || s.selectedCustomLumo) return {status: 'text_mode'};
             var baseline = new Set(messages().map(function (n) { return n.getAttribute('data-message-id'); }));
-            pending = {token: token, baseline: baseline, text: '', stable: 0};
+            pending = {token: token, baseline: baseline, text: '', stable: 0, started: Date.now(), accepted:false};
             // sendPrompt consumes this explicit value, independently of the web's automatic-search preference.
             if (window.__irisLumoNative) {
                 var marker = 'CURRENT_INPUT:\n';
@@ -32,12 +62,12 @@
                 window.__irisLumoNative.begin(token);
             }
             api().setWebSearch(false);
-            Promise.resolve(api().sendPrompt(prompt)).catch(function () { if (pending && pending.token === token) pending.error = true; });
+            Promise.resolve(api().sendPrompt(prompt)).catch(function () { if (pending && pending.token === token) pending.error = 'provider_error'; });
             return {status: 'sent'};
         },
         read: function (token) {
             if (!pending || pending.token !== token) return {status: 'cancelled'};
-            if (pending.error) { pending = null; return {status: 'failed'}; }
+            if (pending.error) { var error = pending.error; return {status: error}; }
             var s = state();
             if (!s) return {status: 'connect'};
             var call = window.__irisLumoNative && window.__irisLumoNative.poll(token);
@@ -49,7 +79,8 @@
             }
             var ordered = messages();
             var ownUser = ordered.findIndex(function (n) { return n.getAttribute('data-message-role') === 'user' && !pending.baseline.has(n.getAttribute('data-message-id')) && n.textContent.indexOf(token) >= 0; });
-            if (ownUser < 0) return {status: 'waiting'};
+            if (s.lumoMode !== 'Idle' || ownUser >= 0) pending.accepted = true;
+            if (ownUser < 0) return {status: !pending.accepted && Date.now()-pending.started > 10000 ? 'not_sent' : 'waiting'};
             var fresh = [];
             for (var i = ownUser + 1; i < ordered.length; i++) {
                 var node = ordered[i];

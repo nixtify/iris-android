@@ -1,3 +1,17 @@
+# Aktueller Nachtrag: Lumo nach dem Nutzer-Gerätetest (03.11.2026)
+
+Neuer Branch `codex/iris-lumo-webview-fixes` von `codex/iris-lumo-tools`. Der Nutzer meldet für
+Release8 keine Antwort und verdeckte Web-Bedienelemente. Keine bestätigte Ursache aus dem Log;
+kein eigener Pixel-Test. Korrekturen: normal gerenderter begrenzter Browser hinter dem nativen Chat,
+kompakte Leiste/Home, nutzerinitiierte Pop-ups, direkte Proton-Anmeldeschaltfläche, native Modell-/
+Moduswahl nach tatsächlicher Freigabe und Zustandsrücklesung. Im aktuellen Gasttest beides gesperrt.
+Sichtbare Wartezeit, Provider-/Limitfehler und bereinigte `IrisLumo`-Diagnose. Kein neuer Server/API.
+
+720 JVM-Tests/0 Fehler, AndroidTest kompiliert, 31 Offline-Browser-Fixtures grün. Mobile Browser-
+emulation: drei echte Antworten (Verbindungstext, Zeit/Wetter als native Tools), Anbieter-Sperre
+korrekt erkannt; insgesamt vier gültige Prüffälle. Keine Android-Ausführung/Login-Abnahme. Bericht:
+`reports/LUMO_WEBVIEW_FIXES.md`. Neuer Gesamtbuild folgt; unten verlinkte APK8 ist der Vorgänger.
+
 # Iris: aktueller Projektkontext (03.11.2026)
 
 App-Commit `7c8f6c5c2e565da80580fa703eddf92475d4f153`, Branch `codex/iris-lumo-tools`, Basis `codex/iris-shortcuts-music`; main unverändert.

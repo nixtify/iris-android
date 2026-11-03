@@ -2,6 +2,8 @@ package org.stypox.dicio.iris.ui
 
 import org.stypox.dicio.iris.lumo.*
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.background
 
 import android.Manifest
 import android.content.Intent
@@ -82,6 +84,7 @@ fun IrisRoot(iris: IrisAssistant, incoming: Intent?, onConsumed: () -> Unit, vm:
         nav.navigate(destination) { popUpTo(nav.graph.id); launchSingleTop = true }
     }
     BackHandler(enabled = route == "settings") { openRoot("home") }
+    BackHandler(enabled = route == "lumo-web") { if (!LumoSession.goBack()) nav.popBackStack() }
     LaunchedEffect(route, wizard) {
         if (wizard && stage > 0) iris.prefs.setupStage = stage
     }
@@ -123,8 +126,7 @@ fun IrisRoot(iris: IrisAssistant, incoming: Intent?, onConsumed: () -> Unit, vm:
                     "custom-actions" -> label("Eigene Aktionen", "My actions")
                     "test-tools" -> label("Testwerkzeuge", "Test tools")
                     else -> label("Sprache und Design", "Language and appearance")
-                }) }, navigationIcon = { if (!rootPage && nav.previousBackStackEntry != null) IconButton(onClick = { backDispatcher?.onBackPressed() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, label("Zurück", "Back")) } })
-                if (route == "lumo-web") TextButton(onClick = { openRoot("home") }) { Text(label("Zum Iris-Sprachchat", "Return to Iris chat")) }
+                }) }, navigationIcon = { if (!rootPage && nav.previousBackStackEntry != null) IconButton(onClick = { backDispatcher?.onBackPressed() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, label("Zurück", "Back")) } }, actions = { if (route == "lumo-web") IconButton(onClick = { openRoot("home") }) { Icon(Icons.Default.Home, label("Zum Iris-Sprachchat", "Return to Iris chat")) } })
                 if (setupVisible) {
                     LinearProgressIndicator(progress = { page.toFloat() / progress.total }, modifier = Modifier.fillMaxWidth())
                     Text(label("Noch ${progress.total - page} Seiten", "${progress.total - page} pages remaining"), Modifier.padding(horizontal = 20.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium)
@@ -138,14 +140,14 @@ fun IrisRoot(iris: IrisAssistant, incoming: Intent?, onConsumed: () -> Unit, vm:
             }
         }
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
-        NavHost(nav, startDestination = if (iris.prefs.unifiedSetupDone) "home" else "setup", modifier = Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().padding(padding).clipToBounds()) {
+        NavHost(nav, startDestination = if (iris.prefs.unifiedSetupDone) "home" else "setup", modifier = Modifier.fillMaxSize().zIndex(if (route == "lumo-web") -1f else 1f).background(MaterialTheme.colorScheme.background)) {
             composable("alarm/ringing/{id}") { alarmEntry ->
                 val id = alarmEntry.arguments?.getString("id")?.toIntOrNull() ?: -1
                 RingingAlarm(id) { nav.navigate("home") { popUpTo(nav.graph.id) { inclusive = true } } }
             }
             composable("home") { VoiceChat(vm, onLumo = { LumoSession.cancel(); nav.navigate("lumo") }) }
-            composable("lumo") { IrisLumoSettings(onConnect = { LumoSession.cancel(); nav.navigate("lumo-web") }) }
+            composable("lumo") { IrisLumoSettings(onConnect = { LumoSession.cancel(); nav.navigate("lumo-web") }, onLogin = { LumoSession.openLogin(); nav.navigate("lumo-web") }) }
             composable("lumo-web") { }
             composable("settings") {
                 SettingsMenu( onOpen = { nav.navigate(it) }, onSetup = { wizard = true; if (iris.prefs.unifiedSetupDone) iris.prefs.setupStage = 0; nav.navigate("setup") { launchSingleTop = true } })
@@ -194,7 +196,7 @@ fun IrisRoot(iris: IrisAssistant, incoming: Intent?, onConsumed: () -> Unit, vm:
                 settingsContent = { IrisOutputSettings(onVoices = { nav.navigate(TtsRoutes.Voices) },
                     onModels = { nav.navigate(TtsRoutes.Engines) }, onPerformance = { nav.navigate(TtsRoutes.AdvancedSettings) }) })
         }
-        if (cloudEnabled) IrisLumoHost(showPage = route == "lumo-web", modifier = Modifier.fillMaxSize().zIndex(if (route == "lumo-web") 1f else -1f))
+        if (cloudEnabled) IrisLumoHost(showPage = route == "lumo-web", modifier = Modifier.fillMaxSize().zIndex(0f))
         }
     }
 }
@@ -237,6 +239,7 @@ private fun VoiceChat(vm: IrisViewModel, onLumo: () -> Unit) {
     val speech by vm.speech.phase.collectAsStateWithLifecycle()
     val music by org.stypox.dicio.iris.music.MusicRecognition.phase.collectAsStateWithLifecycle()
     val lumo by LumoSession.phase.collectAsStateWithLifecycle()
+    val lumoSeconds by LumoSession.elapsedSeconds.collectAsStateWithLifecycle()
     val cloudEnabled by LumoPreferences.enabled.collectAsStateWithLifecycle()
     val rows = log.interactions.flatMap { it.questionsAnswers }
     val scroll = rememberLazyListState()
@@ -311,8 +314,8 @@ private fun VoiceChat(vm: IrisViewModel, onLumo: () -> Unit) {
                 music == org.stypox.dicio.iris.music.MusicPhase.RECORDING -> label("Hört Musik · tippen zum Abbrechen", "Listening to music · tap to cancel")
                 music == org.stypox.dicio.iris.music.MusicPhase.FINGERPRINT -> label("Berechnet den Musik-Fingerabdruck", "Computing music fingerprint")
                 music == org.stypox.dicio.iris.music.MusicPhase.NETWORK -> label("Fragt Shazam", "Requesting Shazam")
-                lumo == LumoPhase.PREPARING -> label("Verbindet mit Lumo", "Connecting to Lumo")
-                lumo == LumoPhase.WAITING -> label("Lumo antwortet", "Waiting for Lumo")
+                lumo == LumoPhase.PREPARING -> label("Verbindet mit Lumo · ${lumoSeconds}s", "Connecting to Lumo · ${lumoSeconds}s")
+                lumo == LumoPhase.WAITING -> label("Wartet auf Lumo · ${lumoSeconds}s", "Waiting for Lumo · ${lumoSeconds}s")
                 evaluating -> label("Anfrage wird verarbeitet", "Processing request")
                 speech == org.stypox.dicio.iris.speech.SpeechPhase.SPEAKING -> label("Iris spricht", "Iris is speaking")
                 speech == org.stypox.dicio.iris.speech.SpeechPhase.PREPARING -> label("Sprachausgabe wird vorbereitet", "Preparing speech output")

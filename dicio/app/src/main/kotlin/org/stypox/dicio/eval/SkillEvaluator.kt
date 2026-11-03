@@ -451,6 +451,10 @@ class SkillEvaluatorImpl(
         val en = skillContext.locale.language == "en"
         return when (code) {
             "timeout" -> if (en) "Lumo did not answer in time. Open the Lumo connection and check its status." else "Lumo hat nicht rechtzeitig geantwortet. Öffne die Lumo-Verbindung und prüfe den Status."
+            "login" -> if (en) "Finish the Proton sign-in in the Lumo view, then return to Iris chat." else "Schließe die Proton-Anmeldung in der Lumo-Ansicht ab und kehre zum Iris-Sprachchat zurück."
+            "not_sent" -> if (en) "The Lumo web client did not accept the question. Open its page, check access and return to Iris." else "Der Lumo-Webclient hat die Frage nicht angenommen. Öffne die Lumo-Seite, prüfe den Zugang und kehre zu Iris zurück."
+            "limit" -> if (en) "Lumo reports a usage limit. Check the Lumo page; Iris cannot bypass it." else "Lumo meldet ein Nutzungslimit. Prüfe die Lumo-Seite; Iris kann es nicht umgehen."
+            "provider_error" -> if (en) "Lumo reports an error. Open its page and check connection or account status." else "Lumo meldet einen Fehler. Öffne die Lumo-Seite und prüfe Verbindung oder Kontostatus."
             "connect", "page_changed" -> if (en) "Open Settings → AI / Lumo, load the page and sign in if needed." else "Öffne Einstellungen → KI / Lumo, lade die Seite und melde dich bei Bedarf an."
             "text_mode" -> if (en) "Use normal Lumo text chat without attachments, editing, image mode or a custom Lumo." else "Nutze den normalen Lumo-Textchat ohne Anhänge, Bearbeitung, Bildmodus oder eigenes Lumo."
             "protocol" -> if (en) "Lumo did not return a usable, verified Iris function request or answer." else "Lumo hat keinen nutzbaren, geprüften Iris-Funktionsaufruf oder Antworttext geliefert."

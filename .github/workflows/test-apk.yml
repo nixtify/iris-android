@@ -58,6 +58,7 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/iris-lumo-browser" --ignore-scripts --no-audit --no-fund playwright@1.62.1
           NODE_PATH="$RUNNER_TEMP/iris-lumo-browser/node_modules" node tools/dev/test-lumo-adapter.cjs | tee dist/LUMO_BROWSER_FIXTURES.txt
           cp reports/LUMO_LIVE_BROWSER.json dist/LUMO_LIVE_BROWSER.json
+          cp reports/LUMO_MOBILE_BROWSER.json dist/LUMO_MOBILE_BROWSER.json
       - name: Check actual parser patterns with native ICU
         shell: bash
         run: |
@@ -79,20 +80,24 @@ jobs:
           for p in Path('dicio/app/build/test-results/testDebugUnitTest').glob('TEST-*.xml'):
               root=E.parse(p).getroot()
               for key in totals: totals[key]+=int(root.get(key,0))
-          assert totals['tests'] >= 713 and totals['failures']==0 and totals['errors']==0 and totals['skipped']==0, totals
+          assert totals['tests'] >= 720 and totals['failures']==0 and totals['errors']==0 and totals['skipped']==0, totals
           summary=', '.join(f'{k}: {v}' for k,v in totals.items())
           Path('dist/TEST_RESULTS.txt').write_text(summary+'\nNo device tests were run.\n')
           Path('dist/RELEASE_NOTES.md').write_text(
               'Iris-Testfassung mit optionalem direktem Lumo von Proton. **iris-test-arm64.apk** unten unter Assets herunterladen. '
               'Eine App: Marmalade STT/TTS bleiben lokal, Iris/Dicio führt reale Funktionen aus. Kein externer API-Server, keine Early-Access-API und kein API-Key nötig.\n\n'
+              'Neu nach dem Handytest: begrenzte, normal gerenderte Webansicht; kompakte Leiste/Home; nutzerinitiierte Pop-ups innerhalb von Iris. '
+              'Native Anmeldeschaltfläche und Modell-/Moduswahl nach tatsächlicher Proton-Freigabe, Provider-Zustand zurücklesen. '
+              'Im aktuellen Gasttest keine Modell-/Moduswahl freigegeben. Sichtbare Wartezeit, Provider-/Limitfehler und bereinigte IrisLumo-Diagnose.\n\n'
               'Aktivierung: Einstellungen → KI / Lumo → Datenhinweis bestätigen → Lumo aktivieren. Normalen Gast-/Anmeldeweg laden, '
-              'dann Zum Iris-Sprachchat. Verfügbares Lumo-Modell im Webclient wählen. Der klassische Modus bleibt bei deaktivierter Option erhalten.\n\n'
+              'dann Home-Symbol für Zum Iris-Sprachchat. Verfügbares Lumo-Modell im Webclient wählen. Der klassische Modus bleibt bei deaktivierter Option erhalten.\n\n'
               'Native Lumo-Client-Tools über den direkten Webclient: Zeit/Wetter wurden in einem echten Browserlauf als native Iris-Funktionsaufrufe empfangen; '
               'bei fehlender Wecker-Uhrzeit kam eine Rückfrage. Das waren synthetische Fragen ohne Android-Ausführung. '
               'Ältere WebViews nutzen ein validiertes JSON-Protokoll. Android-Rechte und lokale Bestätigungen bleiben bestehen, '
               'Wetter ausschließlich Breezy. Kontakt-/Kalender-/Benachrichtigungsinhalte bleiben lokal.\n\n'
               'Pro Turn ein Iris-Funktionsaufruf. Lumo-Dateien/Bilder/Projektverwaltung und ein autonomer Mehrschritt-Agent sind keine fertigen Native-Chat-Funktionen. '
               'Öffentliche Google-Clock-Datums-/Listenbegrenzungen bleiben, Timer noch prozessgebunden.\n\n'
+              'Mobile Browseremulation: echte Textantwort und zwei native Toolcalls, keine Android-Ausführung; Auswahl-Sperre korrekt erkannt. '
               'Automatisch: '+summary+'. Rust-Hosttest, Host-ICU, Offline-Browser-Fixtures, APK-Signatur/ZIP geprüft. '
               '**Keine Pixel-, Login-, Mikrofon-/TTS- oder Android-Gerätetests dieser Fassung.** Quoten/Verfügbarkeit bestimmt Proton. '
               'CI-Debugsignatur: Bei Signaturkonflikt ist eine Neuinstallation mit Verlust lokaler App-Daten nötig.\n\n'
@@ -121,4 +126,4 @@ jobs:
             --prerelease --title "Iris installierbare Test-APK ${IRIS_COMMIT:0:8}" \
             --notes-file dist/RELEASE_NOTES.md dist/iris-test-arm64.apk dist/SHA256SUMS \
             dist/TEST_RESULTS.txt dist/APK_VERIFICATION.txt dist/ICU_VERIFICATION.txt dist/MUSIC_NATIVE_TESTS.txt \
-            dist/LUMO_BROWSER_FIXTURES.txt dist/LUMO_LIVE_BROWSER.json
+            dist/LUMO_BROWSER_FIXTURES.txt dist/LUMO_LIVE_BROWSER.json dist/LUMO_MOBILE_BROWSER.json

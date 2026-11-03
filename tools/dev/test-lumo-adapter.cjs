@@ -9,7 +9,7 @@ const nativeAdapter = fs.readFileSync(path.join(__dirname, '../../dicio/app/src/
 const adapter = fs.readFileSync(path.join(__dirname, '../../dicio/app/src/main/assets/iris-lumo.js'), 'utf8');
 const fixture = '<!doctype html><html><body><div id="messages"></div><script>' +
 'window.testState={lumoMode:"Idle",model:"fixture-model",isWebSearchEnabled:true,attachedFiles:[],editMode:{active:false}};window.sent=[];window.aborted=0;' +
-'window.nativeComposerApiInstance={getState:()=>window.testState,setWebSearch:v=>window.testState.isWebSearchEnabled=v,sendPrompt:p=>window.sent.push({prompt:p,search:window.testState.isWebSearchEnabled}),abortPrompt:()=>{window.aborted++;window.testState.lumoMode="Idle";}};' +
+'window.nativeComposerApiInstance={getState:()=>window.testState,setWebSearch:v=>window.testState.isWebSearchEnabled=v,sendPrompt:p=>window.sent.push({prompt:p,search:window.testState.isWebSearchEnabled}),onComposerError:()=>{},changeModelTier:v=>window.requestedModel=v,changeResponseMode:v=>window.requestedMode=v,abortPrompt:()=>{window.aborted++;window.testState.lumoMode="Idle";}};' +
 'window.user=(id,text)=>{const n=document.createElement("div");n.dataset.messageRole="user";n.dataset.messageId=id;n.textContent=text;document.querySelector("#messages").append(n);};' +
 'window.answer=(id,text)=>{const n=document.createElement("div");n.dataset.messageRole="assistant";n.dataset.messageId=id;n.innerHTML="<span>Worked through your question</span><div class=markdown-rendering></div><span>Conversation encrypted</span>";n.querySelector(".markdown-rendering").textContent=text;document.querySelector("#messages").append(n);};' +
 '</script></body></html>';
@@ -48,6 +48,18 @@ const fixture = '<!doctype html><html><body><div id="messages"></div><script>' +
    await reset();await page.evaluate(({key,value})=>window.testState[key]=value,{key,value});assert.equal((await start('blocked')).status,'text_mode');assert.equal(await page.evaluate(()=>window.sent.length),0);passed++;
   }
   await reset();await page.evaluate(()=>window.testState.lumoMode='Working');assert.equal((await start('busy')).status,'busy');passed++;
+  await reset();
+  assert.equal((await page.evaluate(()=>window.__irisLumo.select('model','lumo-lite'))).status,'unavailable');passed++;
+  await page.evaluate(()=>{window.testState.featureFlags={isModelSelectionEnabled:true};window.testState.maxModelAvailability='unavailable_limit_reached';});
+  assert.equal((await page.evaluate(()=>window.__irisLumo.select('model','lumo-max'))).status,'unavailable');passed++;
+  assert.equal((await page.evaluate(()=>window.__irisLumo.select('model','apertus-15'))).status,'unavailable');passed++;
+  assert.equal((await page.evaluate(()=>window.__irisLumo.select('model','lumo-lite'))).status,'requested');
+  assert.equal(await page.evaluate(()=>window.requestedModel),'lumo-lite');assert.equal(await page.evaluate(()=>window.testState.model),'fixture-model');passed++;
+  assert.equal((await page.evaluate(()=>window.__irisLumo.select('response','fast'))).status,'requested');assert.equal(await page.evaluate(()=>window.requestedMode),'fast');passed++;
+  assert.equal((await page.evaluate(()=>window.__irisLumo.select('response','evil'))).status,'unavailable');passed++;
+  await reset();await start('provider-error');await page.evaluate(()=>window.nativeComposerApiInstance.onComposerError('MessageLimitReached'));
+  assert.equal((await read('provider-error')).status,'limit');await page.evaluate(()=>window.__irisLumo.cancel());passed++;
+  await reset();await start('not-delivered');await page.evaluate(()=>{const realNow=Date.now();Date.now=()=>realNow+11000;});assert.equal((await read('not-delivered')).status,'not_sent');passed++;
   await reset();await page.evaluate(nativeAdapter);
   assert.equal(await page.evaluate(()=>window.LumoConnectors.getTools().length),0);passed++;
   const nativePrompt=token=>'IRIS_REQUEST_ID='+token+'\nCURRENT_INPUT:\n'+JSON.stringify({request:token,enabled_skills:[{id:'weather',example:'Wetter Paris'}]});

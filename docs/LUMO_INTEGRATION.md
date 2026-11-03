@@ -10,7 +10,10 @@ Marmalade STT → Lumo-Webclient in Android WebView → strukturierter Iris-Skil
 Dicio-/Iris-Handler mit Android-Rechten/Bestätigung → echte lokale Ausgabe und Marmalade TTS.
 
 Der originale Lumo-Webclient wird von `https://lumo.proton.me` geladen. Anmeldung/Gastzugang,
-Verschlüsselung, Modellwahl und Kontingente erledigt der originale Webclient. Iris liest weder
+Verschlüsselung und Kontingente erledigt der originale Webclient. Iris bietet native Modell-/Modus-
+Schaltflächen über changeModelTier/changeResponseMode; nur freigegebene Optionen, Erfolg erst nach
+Rücklesen des echten Zustands. Keine Freischaltung gesperrter Modelle. Die native Anmeldeschaltfläche
+öffnet direkt https://account.proton.me/lumo innerhalb von Iris; das Formular stammt von Proton. Iris liest weder
 Passwörter noch Cookies aus. Der Client ist nicht als öffentliche stabile Plugin-API zugesichert.
 
 Für native Client-Tools implementiert Iris Protons veröffentlichten `window.LumoConnectors`-Vertrag
@@ -63,6 +66,11 @@ Kein JavaScriptInterface zum Aufrufen beliebiger Android-Methoden. Nur die exakt
 wird durch den nativen Controller ausgewertet, keine Konto-Anmeldeseite oder fremde Frames.
 TLS-Fehler werden abgewiesen. Keine Logcat-Ausgabe von Webseiten-Konsole, Prompts oder Tokens.
 
+Ein geclippter Android-Container hält die Website normal gerendert unter dem deckenden nativen
+Chat. Verdeckter Fokus/Eingaben/Accessibility sind gesperrt; keine Alpha0-/Disabled-WebView. Nutzer-
+initiierte Pop-ups bleiben im begrenzten Inhaltsbereich, Zurück schließt sie. Kompakte Iris-Leiste
+mit Home-Symbol; bereits behandelte Fenster-Inset-Werte nicht doppelt an WebView weiterreichen.
+
 Die Website läuft nur bei aktivierter Option und geöffneter Iris-App. Kein eigener Dienst/Worker,
 keine eigene Leerlauf-Pollschleife; die Original-Website kann eigene Verbindungen unterhalten. Eine konkrete Frage wird befristet beobachtet; Stoppen/App-Hintergrund beendet
 sie. Alte Antworten werden über Request-ID/DOM-Nachrichtenbindung ausgeschlossen. Der Cloud-Modus
@@ -86,6 +94,9 @@ Nutzerwunsch **nicht** Produktionsbestandteil. Kein externer Server und kein API
 - `node tools/dev/test-lumo-adapter.cjs`: Offline-Chromium-Fixtures für den tatsächlichen Adapter.
 - `node tools/dev/probe-lumo-live.cjs --live /tmp/iris-live.json`: ausdrücklich drei synthetische
   Fragen an den normalen Lumo-Webclient; keine Android-Aktion. Benötigt Playwright und Chromium.
+- `node tools/dev/probe-lumo-mobile.cjs --live /tmp/iris-mobile.json`: drei synthetische Fragen und
+  Provider-Auswahlkontrolle in mobiler Browseremulation, kein Android-WebView-/Pixeltest.
+- Debug-Diagnose `IrisLumo`: ausschließlich Ablauf/Fehlerklasse/Sekunden, keine Gesprächs-/Authdaten.
 - Pixel: Aktivierung/Gast-/Loginweg, echte Modellantwort, Uhrzeit, Breezy-Wetter, Wecker mit Nein/Ja,
   Kontakt-Folgefrage, Mikrofon/TTS, Stoppen/Rotation/Hintergrund, Cloud aus und lokale Nutzung.
 
