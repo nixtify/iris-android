@@ -1,6 +1,16 @@
 # Erneuter Lumo-Gerätetest nach Release8
 
-Die neue APK folgt nach dem Gesamtbuild. Details/Befund: reports/LUMO_WEBVIEW_FIXES.md.
+[GitHub-Testrelease](https://github.com/madebycli/Iris/releases/tag/iris-test-10-c9b57cac) · [APK](https://github.com/madebycli/Iris/releases/download/iris-test-10-c9b57cac/iris-test-arm64.apk) · [CI](https://github.com/madebycli/Iris/actions/runs/41622838039) · [PR #8](https://github.com/madebycli/Iris/pull/8)
+
+**720 JVM-Tests, 0 Fehler, 0 übersprungen**, Gesamt-APK-Build und AndroidTest-Kotlin erfolgreich.
+31 Offline-Chromium-Fixtures/0 Fehler. Mobile Browseremulation: drei echte synthetische Lumo-Fragen
+beantwortet (Text, Zeit-/Wetter-Tool), Anbieter-Auswahlsperre korrekt erkannt; vier gültige Fälle.
+Keine Android-Aktion ausgeführt. ICU86 echte Muster/5 Unicodefälle/negative Kontrolle, ein Rust-
+Hosttest, ARM64/JNI/API28, APK-Signatur/16-KB-ZIP geprüft. Alle neun öffentlichen Release-Assets
+vollständig gelesen, Größen/GitHub-Digests/SHA256SUMS stimmen. **Kein eigener Pixel-/Login-/WebView-/
+Mikrofon-/TTS-/Provider-Gerätetest.** Browsererfolg beweist keine erfolgreiche Android-Aktion.
+
+Details/Befund: reports/LUMO_WEBVIEW_FIXES.md.
 
 1. KI / Lumo → Seite neu laden. Die Website muss vollständig unter der kompakten Iris-Leiste liegen.
    Obere Proton-Buttons, Tastatur, Hoch-/Querformat und große Schrift prüfen. Home-Symbol rechts oben
@@ -25,13 +35,13 @@ Die folgenden Schritte gelten weiterhin; alte Buildzahlen sind historische Nachw
 
 # Lumo am Handy testen
 
-[GitHub-Testrelease](https://github.com/madebycli/Iris/releases/tag/iris-test-8-7c8f6c5c) · [APK](https://github.com/madebycli/Iris/releases/download/iris-test-8-7c8f6c5c/iris-test-arm64.apk) · [CI](https://github.com/madebycli/Iris/actions/runs/41615033694) · [PR #7](https://github.com/madebycli/Iris/pull/7)
+[GitHub-Testrelease](https://github.com/madebycli/Iris/releases/tag/iris-test-10-c9b57cac) · [APK](https://github.com/madebycli/Iris/releases/download/iris-test-10-c9b57cac/iris-test-arm64.apk) · [CI](https://github.com/madebycli/Iris/actions/runs/41622838039) · [PR #8](https://github.com/madebycli/Iris/pull/8)
 
-**713 JVM-Tests, 0 Fehler, 0 übersprungen**; Gesamt-APK-Build und AndroidTest-Kotlin erfolgreich.
-23 echte Offline-Chromium-Fixtures/0 Fehler. Drei tatsächliche Lumo-Webclient-Fragen gültig,
+**720 JVM-Tests, 0 Fehler, 0 übersprungen**; Gesamt-APK-Build und AndroidTest-Kotlin erfolgreich.
+31 echte Offline-Chromium-Fixtures/0 Fehler. Drei tatsächliche Lumo-Webclient-Fragen gültig,
 davon zwei native `iris_skill`-Aufrufe; im Browser ausdrücklich keine Android-Aktion ausgeführt.
 Native Host-ICU: 86 echte Muster/5 Unicodefälle und negative Kontrolle, ein Rust-Hosttest;
-ARM64-JNI/API28 gebaut, APK-Signatur/16-KB-ZIP-Ausrichtung geprüft. Alle acht öffentlichen Release-
+ARM64-JNI/API28 gebaut, APK-Signatur/16-KB-ZIP-Ausrichtung geprüft. Alle neun öffentlichen Release-
 Assets vollständig gelesen, Größen/GitHub-Digests/SHA256SUMS geprüft. **Keine Android-/Pixel-/
 Login-/Audio-/Provider-Geräteabnahme**. Browsererfolg bestätigt keine reale OS-Aktion.
 
@@ -65,8 +75,8 @@ Bei Signaturkonflikt kann Neuinstallation nötig sein; sie löscht lokale Daten/
 
 # Iris-Testanleitung: Sprachaktionen und Musik
 
-[Neue GitHub-Test-APK](https://github.com/madebycli/Iris/releases/tag/iris-test-8-7c8f6c5c) → Assets → `iris-test-arm64.apk`.
-**Hier wurde kein Gerätetest ausgeführt.** 713 JVM-Tests/Build und ein Rust-Hosttest sind keine
+[Neue GitHub-Test-APK](https://github.com/madebycli/Iris/releases/tag/iris-test-10-c9b57cac) → Assets → `iris-test-arm64.apk`.
+**Hier wurde kein Gerätetest ausgeführt.** 720 JVM-Tests/Build und ein Rust-Hosttest sind keine
 Audio-/Wecker-Zuverlässigkeitszusage. Paket `app.iris.assistant.debug`, ARM64, Pixel 9/GrapheneOS.
 Bei Signaturkonflikt Daten/Modelle sichern; nötige Deinstallation löscht die App-Daten.
 

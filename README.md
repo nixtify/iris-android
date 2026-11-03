@@ -1,25 +1,22 @@
-# Aktueller Nachtrag: Lumo nach dem Nutzer-Gerätetest (03.11.2026)
-
-Neuer Branch `codex/iris-lumo-webview-fixes` von `codex/iris-lumo-tools`. Der Nutzer meldet für
-Release8 keine Antwort und verdeckte Web-Bedienelemente. Keine bestätigte Ursache aus dem Log;
-kein eigener Pixel-Test. Korrekturen: normal gerenderter begrenzter Browser hinter dem nativen Chat,
-kompakte Leiste/Home, nutzerinitiierte Pop-ups, direkte Proton-Anmeldeschaltfläche, native Modell-/
-Moduswahl nach tatsächlicher Freigabe und Zustandsrücklesung. Im aktuellen Gasttest beides gesperrt.
-Sichtbare Wartezeit, Provider-/Limitfehler und bereinigte `IrisLumo`-Diagnose. Kein neuer Server/API.
-
-720 JVM-Tests/0 Fehler, AndroidTest kompiliert, 31 Offline-Browser-Fixtures grün. Mobile Browser-
-emulation: drei echte Antworten (Verbindungstext, Zeit/Wetter als native Tools), Anbieter-Sperre
-korrekt erkannt; insgesamt vier gültige Prüffälle. Keine Android-Ausführung/Login-Abnahme. Bericht:
-`reports/LUMO_WEBVIEW_FIXES.md`. Neuer Gesamtbuild folgt; unten verlinkte APK8 ist der Vorgänger.
-
 # Iris – Sprachassistent für Android
+
+Release8 lieferte dem Nutzer am Handy keine Antwort; Login-/Modellbedienung war überlagert.
+Aus dessen Log ist die genaue Ursache der fehlenden Lumo-Antwort nicht sicher bestimmbar.
+Diese Fassung korrigiert die WebView-Einbettung und liefert Ablaufdiagnose für die erneute Abnahme:
+normal gerenderte Website unter deckendem nativem Chat, explizite Android-/Compose-Begrenzung,
+keine doppelten Insets, kompakte Toolbar/Home, nutzerinitiierte Pop-ups innerhalb von Iris.
+Native Anmeldeschaltfläche öffnet direkt das echte Proton-Formular. Native Modell-/Modusknöpfe
+beachten Provider-Freigabe und lesen den tatsächlichen Zustand zurück. Im beobachteten Gastzugang
+ist beides gesperrt; Gast-Text-/Toolantworten funktionieren im Browser trotzdem. Sichtbare Sekunden,
+Provider-/Limit-/Sendeannahmefehler und bereinigtes Debug-Log `IrisLumo`, ohne Gesprächs-/Authdaten.
+Die Behebung auf dem Nutzer-Pixel ist **noch nicht bestätigt**.
 
 Optionaler direkter Lumo-Webclient von Proton mit nativen Iris-/Dicio-Funktionsaufrufen.
 Kein zusätzlicher Server, keine Early-Access-API, kein API-Key. Marmalade STT/TTS bleiben lokal;
 klassische Bedienung ohne Cloud bleibt Standard. Zehn Einstellungsbereiche, Setup maximal sieben
 Schritte mit Restzähler, keine Tastatur-/Systemrollen-Einrichtung. Alle Testwerkzeuge erhalten.
 
-[GitHub-Testrelease](https://github.com/madebycli/Iris/releases/tag/iris-test-8-7c8f6c5c) · [APK](https://github.com/madebycli/Iris/releases/download/iris-test-8-7c8f6c5c/iris-test-arm64.apk) · [CI](https://github.com/madebycli/Iris/actions/runs/41615033694) · [PR #7](https://github.com/madebycli/Iris/pull/7)
+[GitHub-Testrelease](https://github.com/madebycli/Iris/releases/tag/iris-test-10-c9b57cac) · [APK](https://github.com/madebycli/Iris/releases/download/iris-test-10-c9b57cac/iris-test-arm64.apk) · [CI](https://github.com/madebycli/Iris/actions/runs/41622838039) · [PR #8](https://github.com/madebycli/Iris/pull/8)
 
 Eine App aus Dicio, Marmalade STT und Marmalade TTS für Pixel 9 / GrapheneOS ohne verpflichtende
 Google-Dienste. Neu: **STT → optional Lumo → echte Iris-/Dicio-Funktion → Marmalade TTS**.
@@ -47,13 +44,13 @@ Kontingente bleiben bei Proton; keine Sitzungsdaten exportieren. Die Online-Nutz
 
 ## Tatsächlich geprüft
 
-**713 JVM-Tests, 0 Fehler, 0 übersprungen**; Gesamt-APK-Build und AndroidTest-Kotlin erfolgreich.
-23 echte Offline-Chromium-Fixtures/0 Fehler. Drei tatsächliche Lumo-Webclient-Fragen gültig,
-davon zwei native `iris_skill`-Aufrufe; im Browser ausdrücklich keine Android-Aktion ausgeführt.
-Native Host-ICU: 86 echte Muster/5 Unicodefälle und negative Kontrolle, ein Rust-Hosttest;
-ARM64-JNI/API28 gebaut, APK-Signatur/16-KB-ZIP-Ausrichtung geprüft. Alle acht öffentlichen Release-
-Assets vollständig gelesen, Größen/GitHub-Digests/SHA256SUMS geprüft. **Keine Android-/Pixel-/
-Login-/Audio-/Provider-Geräteabnahme**. Browsererfolg bestätigt keine reale OS-Aktion.
+**720 JVM-Tests, 0 Fehler, 0 übersprungen**, Gesamt-APK-Build und AndroidTest-Kotlin erfolgreich.
+31 Offline-Chromium-Fixtures/0 Fehler. Mobile Browseremulation: drei echte synthetische Lumo-Fragen
+beantwortet (Text, Zeit-/Wetter-Tool), Anbieter-Auswahlsperre korrekt erkannt; vier gültige Fälle.
+Keine Android-Aktion ausgeführt. ICU86 echte Muster/5 Unicodefälle/negative Kontrolle, ein Rust-
+Hosttest, ARM64/JNI/API28, APK-Signatur/16-KB-ZIP geprüft. Alle neun öffentlichen Release-Assets
+vollständig gelesen, Größen/GitHub-Digests/SHA256SUMS stimmen. **Kein eigener Pixel-/Login-/WebView-/
+Mikrofon-/TTS-/Provider-Gerätetest.** Browsererfolg beweist keine erfolgreiche Android-Aktion.
 
 ## Grenzen
 
@@ -69,7 +66,7 @@ Login-/Audio-/Provider-Geräteabnahme**. Browsererfolg bestätigt keine reale OS
 
 ## Weiterarbeiten und testen
 
-[Einrichtung/Pixel-Tests](TESTANLEITUNG.md) · [Prüfbericht](reports/LUMO_VERIFICATION.md) ·
+[Einrichtung/Pixel-Tests](TESTANLEITUNG.md) · [Prüfbericht](reports/LUMO_WEBVIEW_FIXES.md) ·
 [Lumo-Vertrag](docs/LUMO_INTEGRATION.md) · [Download/Prüfsumme](artifacts/README.md) ·
 [Funktionsübersicht](docs/CAPABILITIES.md) · [Plan](PLAN.md) ·
 [Status](IMPLEMENTATION_STATUS.md) · [Übergabe/Build](HANDOFF.md) ·
@@ -80,4 +77,4 @@ JDK21+17, SDK36/NDK26.3/CMake3.22.1 und Rust1.95: `tools/dev/build-music-fingerp
 Modelle/Stimmen werden über die eingebetteten Marmalade-Seiten verwaltet. Quellen/Testwerkzeuge,
 `ai-disabled/` und `tools/llm-eval/` bleiben erhalten. Alte lokale LLM-Messungen sind historisch.
 Gesamtwerk GPL-3.0, bestehende Lizenzen bleiben erhalten: [UPSTREAMS.md](UPSTREAMS.md).
-Historischer Vorgänger ohne Lumo: [Archiv](docs/history/STATE_BEFORE_LUMO.md).
+Historischer Vorgänger ohne Lumo: [Archiv](docs/history/STATE_BEFORE_LUMO_WEBVIEW_FIXES.md).

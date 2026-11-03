@@ -1,6 +1,8 @@
 # Aktuelle Fehlerkorrektur nach Nutzer-Gerätetest
 
-Release8 ohne Antwort/mit überlagerter Webansicht gemeldet. Korrekturen und tatsächliche Belege:
+Release8 ohne Antwort/mit überlagerter Webansicht gemeldet. Neue Korrektur-APK10 tatsächlich
+gebaut/veröffentlicht; 720 JVM-Tests, 31 Browser-Fixtures, mobile Browserfragen erfolgreich.
+Pixel-Behebung noch nicht bestätigt. Korrekturen und tatsächliche Belege:
 `reports/LUMO_WEBVIEW_FIXES.md`; native Modellauswahl nur nach Proton-Freigabe, keine erzwungenen
 Flags oder Anmelde-/Limitumgehung. Gerätetest bleibt offen. Quellen/Testwerkzeuge erhalten.
 

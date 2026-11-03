@@ -1,3 +1,6 @@
+> Historischer Nachweis der ersten Lumo-Fassung (Release8). Nach dem Nutzer-Gerätetest:
+> [aktuelle Korrekturen/Prüfung](LUMO_WEBVIEW_FIXES.md). Die Behebung am Pixel ist noch offen.
+
 # Direkte Lumo-Anbindung: tatsächlich geprüfter Stand (03.11.2026)
 
 Branch `codex/iris-lumo-tools`, vom geprüften `codex/iris-shortcuts-music`. Kein Merge nach main.

@@ -1,0 +1,79 @@
+{
+  "tag": "iris-test-10-c9b57cac",
+  "source_commit": "c9b57cacead69cb58017225a92e66281201805d4",
+  "release_url": "https://github.com/madebycli/Iris/releases/tag/iris-test-10-c9b57cac",
+  "assets": [
+    {
+      "name": "APK_VERIFICATION.txt",
+      "bytes": 774,
+      "sha256": "d865acd8156043cf790dd165544b9ba67cddfd6ffdb0abb810077c2ff643ca36",
+      "github_digest_verified": true,
+      "url": "https://github.com/madebycli/Iris/releases/download/iris-test-10-c9b57cac/APK_VERIFICATION.txt"
+    },
+    {
+      "name": "ICU_VERIFICATION.txt",
+      "bytes": 104,
+      "sha256": "8d357a62319d7fa2420a7fa2eae3e70e31bedcb0f715bcf44e85400daa0914f1",
+      "github_digest_verified": true,
+      "url": "https://github.com/madebycli/Iris/releases/download/iris-test-10-c9b57cac/ICU_VERIFICATION.txt"
+    },
+    {
+      "name": "iris-test-arm64.apk",
+      "bytes": 218547381,
+      "sha256": "9ad4203f176846031882af4ccb89a8029d8345160a24e749b037b0d4272bdcca",
+      "github_digest_verified": true,
+      "url": "https://github.com/madebycli/Iris/releases/download/iris-test-10-c9b57cac/iris-test-arm64.apk"
+    },
+    {
+      "name": "LUMO_BROWSER_FIXTURES.txt",
+      "bytes": 78,
+      "sha256": "b946f3650ea9056ff11c877666a3e4fa54c10de302ed11f7721a493a273f20c8",
+      "github_digest_verified": true,
+      "url": "https://github.com/madebycli/Iris/releases/download/iris-test-10-c9b57cac/LUMO_BROWSER_FIXTURES.txt"
+    },
+    {
+      "name": "LUMO_LIVE_BROWSER.json",
+      "bytes": 1422,
+      "sha256": "c950433d32024b123732848d0209109310a854f31fbf7fdf6cb5ba308b5c39d3",
+      "github_digest_verified": true,
+      "url": "https://github.com/madebycli/Iris/releases/download/iris-test-10-c9b57cac/LUMO_LIVE_BROWSER.json"
+    },
+    {
+      "name": "LUMO_MOBILE_BROWSER.json",
+      "bytes": 1403,
+      "sha256": "3d0d284f5438ce9a59b03ae128cf115000ccac598cc9ffa0eb52e15cf0f41528",
+      "github_digest_verified": true,
+      "url": "https://github.com/madebycli/Iris/releases/download/iris-test-10-c9b57cac/LUMO_MOBILE_BROWSER.json"
+    },
+    {
+      "name": "MUSIC_NATIVE_TESTS.txt",
+      "bytes": 5300,
+      "sha256": "2b4fe87c67c16b65d627381f60795d748bf973305a54f3a8ae8e503f490c84f7",
+      "github_digest_verified": true,
+      "url": "https://github.com/madebycli/Iris/releases/download/iris-test-10-c9b57cac/MUSIC_NATIVE_TESTS.txt"
+    },
+    {
+      "name": "SHA256SUMS",
+      "bytes": 86,
+      "sha256": "a4750c96a38695547d96d0b13771059fe0e56b0ed770767c6836c41ef4316a63",
+      "github_digest_verified": true,
+      "url": "https://github.com/madebycli/Iris/releases/download/iris-test-10-c9b57cac/SHA256SUMS"
+    },
+    {
+      "name": "TEST_RESULTS.txt",
+      "bytes": 73,
+      "sha256": "87b11c3e1e6d98e8364642f31bc6bf71a5964f6080b8884e9ceed039373789b0",
+      "github_digest_verified": true,
+      "url": "https://github.com/madebycli/Iris/releases/download/iris-test-10-c9b57cac/TEST_RESULTS.txt"
+    }
+  ],
+  "host_icu_patterns": 86,
+  "unit_tests": 720,
+  "rust_host_tests": 1,
+  "browser_fixtures": 31,
+  "mobile_valid_cases": 4,
+  "mobile_live_questions": 3,
+  "mobile_native_calls": 2,
+  "device_tests_run": false,
+  "ci_run": "https://github.com/madebycli/Iris/actions/runs/41622838039"
+}
