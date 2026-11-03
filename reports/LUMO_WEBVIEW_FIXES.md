@@ -18,7 +18,7 @@ Modell-/Anmeldebedienung nicht erreichbar. Sein vollständiges Log bleibt außer
 
 - WebView bleibt normal gerendert hinter dem vollständig deckenden nativen Chat, statt Alpha0 und
   deaktiviertem WebView. Verdeckte Eingaben/Fokus/Accessibility bleiben gesperrt. Hintergrund pausiert
-  weiterhin Website/Anfrage; kein eigener Hintergrunddienst oder Leerlauf-Polling.
+  weiterhin Website/Anfrage; nach Renderer-Verlust Wiederherstellung erst bei sichtbarem, angehängtem Fenster; kein eigener Hintergrunddienst oder Leerlauf-Polling.
 - Android-FrameLayout und Compose clippen Hauptansicht/Kindfenster auf den Scaffold-Inhaltsbereich.
   Bereits behandelte System-Inset-Werte werden nicht erneut an den Browser weitergegeben. Kompakte
   obere Leiste statt zusätzlicher Rückkehrzeile, Home-Symbol führt zum Iris-Sprachchat.
@@ -52,6 +52,9 @@ bewiesen. Layout/Pop-ups/Login/Sprachpfad benötigen einen erneuten Gerätetest 
   Provider-Freigabe berücksichtigen UND tatsächlichen Zustand zurücklesen. Beide Berichte erhalten:
   `LUMO_MOBILE_INITIAL_PROBE.json` und `LUMO_MOBILE_BROWSER.json`.
 
-Finaler lokaler JVM-/AndroidTest-Kompilierlauf erfolgreich in 2m19s: 720 Tests/0 Fehler.
+Nach zusätzlicher Lifecycle-Korrektur nochmals lokal erfolgreich in 2m20s: 720 Tests/0 Fehler.
 Host-ICU76: 86 tatsächliche Muster/5 Unicodefälle, negative Kontrolle abgewiesen.
 GitHub-Gesamtbuild/Veröffentlichung und öffentliche Download-Prüfung stehen noch aus. Keine eigene Pixel-/Login-/WebView-/Audio-Abnahme; alte Bestandsprüfungen bleiben historisch.
+
+CI41621076202 (Quellstand a3fc7ace) für die zusätzliche Lifecycle-Korrektur ausdrücklich abgebrochen.
+Kein erfolgreicher Gesamtbuild/Release dieses Laufs behauptet; endgültige Auslieferung folgt separat.
