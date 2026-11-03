@@ -1,31 +1,21 @@
-# Aktuell: Ursache für Lumo-Sendeabbruch reproduziert (03.11.2026)
-
-Release10: Nutzer meldet erneut fehlgeschlagenen Verbindungstest. Neues Log zeigt bereite Website,
-aber keinen Sendebeginn. Kotlin-Negativkontrolle bestätigt: unqualifiziertes cancel() in supervisorScope
-bricht den neuen Auftrag ab, statt den vorherigen Lumo-Worker zu stoppen. Gemeinsamer Produktions-
-RequestRunner ersetzt diesen Pfad. Acht echte Kotlin-Lifecycle-Tests und31 Browser-Fixtures grün;
-vollständiger Android-Build/JVM-Suite und neue APK folgen über GitHub. Kein eigener Pixel-Test.
-Details: reports/LUMO_REQUEST_CANCELLATION.md. Die unten verlinkte APK10 ist der fehlerhafte Vorgänger.
-
 # Iris – Sprachassistent für Android
 
-Release8 lieferte dem Nutzer am Handy keine Antwort; Login-/Modellbedienung war überlagert.
-Aus dessen Log ist die genaue Ursache der fehlenden Lumo-Antwort nicht sicher bestimmbar.
-Diese Fassung korrigiert die WebView-Einbettung und liefert Ablaufdiagnose für die erneute Abnahme:
-normal gerenderte Website unter deckendem nativem Chat, explizite Android-/Compose-Begrenzung,
-keine doppelten Insets, kompakte Toolbar/Home, nutzerinitiierte Pop-ups innerhalb von Iris.
-Native Anmeldeschaltfläche öffnet direkt das echte Proton-Formular. Native Modell-/Modusknöpfe
-beachten Provider-Freigabe und lesen den tatsächlichen Zustand zurück. Im beobachteten Gastzugang
-ist beides gesperrt; Gast-Text-/Toolantworten funktionieren im Browser trotzdem. Sichtbare Sekunden,
-Provider-/Limit-/Sendeannahmefehler und bereinigtes Debug-Log `IrisLumo`, ohne Gesprächs-/Authdaten.
-Die Behebung auf dem Nutzer-Pixel ist **noch nicht bestätigt**.
+Der zweite Nutzerlog von Release10 zeigt einen bereiten Webclient, aber keinen Sendebeginn.
+Konkrete Ursache reproduziert: `cancel()` in `supervisorScope` wählte `CoroutineScope.cancel`
+statt der gleichnamigen LumoSession-Methode. Die neue Anfrage brach sich vor dem Senden selbst ab.
+Der gemeinsame Produktions-RequestRunner für Chat und Verbindungstest stoppt jetzt gezielt den
+vorherigen Worker, wartet auf Cleanup und startet den neuen Auftrag. Status und Aufrufer bleiben
+korrekt getrennt; Owner-Schließen verhindert einen späteren Sendebeginn. Kein neuer Server/Dienst
+oder neue Berechtigung. Die früheren Browsertests deckten diese Kotlin-Aufrufstelle nicht ab.
+Die Korrektur ist durch echte Kotlin-Regressionen und Gesamtbuild geprüft; **auf dem Pixel ist der
+vollständige STT → Lumo → Skill → TTS-Ablauf weiterhin nicht bestätigt**.
 
 Optionaler direkter Lumo-Webclient von Proton mit nativen Iris-/Dicio-Funktionsaufrufen.
 Kein zusätzlicher Server, keine Early-Access-API, kein API-Key. Marmalade STT/TTS bleiben lokal;
 klassische Bedienung ohne Cloud bleibt Standard. Zehn Einstellungsbereiche, Setup maximal sieben
 Schritte mit Restzähler, keine Tastatur-/Systemrollen-Einrichtung. Alle Testwerkzeuge erhalten.
 
-[GitHub-Testrelease](https://github.com/madebycli/Iris/releases/tag/iris-test-10-c9b57cac) · [APK](https://github.com/madebycli/Iris/releases/download/iris-test-10-c9b57cac/iris-test-arm64.apk) · [CI](https://github.com/madebycli/Iris/actions/runs/41622838039) · [PR #8](https://github.com/madebycli/Iris/pull/8)
+[GitHub-Testrelease](https://github.com/madebycli/Iris/releases/tag/iris-test-11-d1d4b7eb) · [APK](https://github.com/madebycli/Iris/releases/download/iris-test-11-d1d4b7eb/iris-test-arm64.apk) · [CI](https://github.com/madebycli/Iris/actions/runs/41633804939) · [PR #9](https://github.com/madebycli/Iris/pull/9)
 
 Eine App aus Dicio, Marmalade STT und Marmalade TTS für Pixel 9 / GrapheneOS ohne verpflichtende
 Google-Dienste. Neu: **STT → optional Lumo → echte Iris-/Dicio-Funktion → Marmalade TTS**.
@@ -53,13 +43,14 @@ Kontingente bleiben bei Proton; keine Sitzungsdaten exportieren. Die Online-Nutz
 
 ## Tatsächlich geprüft
 
-**720 JVM-Tests, 0 Fehler, 0 übersprungen**, Gesamt-APK-Build und AndroidTest-Kotlin erfolgreich.
-31 Offline-Chromium-Fixtures/0 Fehler. Mobile Browseremulation: drei echte synthetische Lumo-Fragen
-beantwortet (Text, Zeit-/Wetter-Tool), Anbieter-Auswahlsperre korrekt erkannt; vier gültige Fälle.
-Keine Android-Aktion ausgeführt. ICU86 echte Muster/5 Unicodefälle/negative Kontrolle, ein Rust-
-Hosttest, ARM64/JNI/API28, APK-Signatur/16-KB-ZIP geprüft. Alle neun öffentlichen Release-Assets
-vollständig gelesen, Größen/GitHub-Digests/SHA256SUMS stimmen. **Kein eigener Pixel-/Login-/WebView-/
-Mikrofon-/TTS-/Provider-Gerätetest.** Browsererfolg beweist keine erfolgreiche Android-Aktion.
+**728 JVM-Tests, 0 Fehler, 0 übersprungen**, Gesamt-APK-Build und AndroidTest-Kotlin erfolgreich.
+Darin acht neue Request-Lifecycle-Fälle einschließlich Reproduktion des alten Fehlers; dieselben
+acht Fälle zusätzlich per Kotlin-CLI gegen den Produktionsrunner ausgeführt, kein zusätzlicher
+separater Testsatz. 31 Offline-Chromium-Fixtures/0 Fehler. ICU86 Muster/5 Unicodefälle/negative
+Kontrolle, ein Rust-Hosttest, ARM64/JNI/API28 und APK-Signatur/16-KB-ZIP geprüft. Alle zehn öffentlichen
+Release-Assets vollständig gelesen; Größen/GitHub-Digests/SHA256SUMS stimmen. **Kein eigener Pixel-/
+Android-End-to-End-/Login-/Audio-Gerätetest dieser Korrektur; keine neue Live-Cloudanfrage in dieser
+Sitzung.** Frühere Browser-Liveberichte sind ausdrücklich historische Referenzen.
 
 ## Grenzen
 
@@ -75,7 +66,7 @@ Mikrofon-/TTS-/Provider-Gerätetest.** Browsererfolg beweist keine erfolgreiche 
 
 ## Weiterarbeiten und testen
 
-[Einrichtung/Pixel-Tests](TESTANLEITUNG.md) · [Prüfbericht](reports/LUMO_WEBVIEW_FIXES.md) ·
+[Einrichtung/Pixel-Tests](TESTANLEITUNG.md) · [Prüfbericht](reports/LUMO_REQUEST_CANCELLATION.md) ·
 [Lumo-Vertrag](docs/LUMO_INTEGRATION.md) · [Download/Prüfsumme](artifacts/README.md) ·
 [Funktionsübersicht](docs/CAPABILITIES.md) · [Plan](PLAN.md) ·
 [Status](IMPLEMENTATION_STATUS.md) · [Übergabe/Build](HANDOFF.md) ·
@@ -86,4 +77,4 @@ JDK21+17, SDK36/NDK26.3/CMake3.22.1 und Rust1.95: `tools/dev/build-music-fingerp
 Modelle/Stimmen werden über die eingebetteten Marmalade-Seiten verwaltet. Quellen/Testwerkzeuge,
 `ai-disabled/` und `tools/llm-eval/` bleiben erhalten. Alte lokale LLM-Messungen sind historisch.
 Gesamtwerk GPL-3.0, bestehende Lizenzen bleiben erhalten: [UPSTREAMS.md](UPSTREAMS.md).
-Historischer Vorgänger ohne Lumo: [Archiv](docs/history/STATE_BEFORE_LUMO_WEBVIEW_FIXES.md).
+Historischer Vorgänger ohne Lumo: [Archiv](docs/history/STATE_BEFORE_LUMO_REQUEST_FIX.md).

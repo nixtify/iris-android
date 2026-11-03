@@ -1,28 +1,26 @@
 # Iris über GitHub herunterladen
 
-App-Commit `c9b57cacead69cb58017225a92e66281201805d4`, Branch `codex/iris-lumo-webview-fixes`, Basis `codex/iris-lumo-tools`; main unverändert.
-[GitHub-Testrelease](https://github.com/madebycli/Iris/releases/tag/iris-test-10-c9b57cac) · [APK](https://github.com/madebycli/Iris/releases/download/iris-test-10-c9b57cac/iris-test-arm64.apk) · [CI](https://github.com/madebycli/Iris/actions/runs/41622838039) · [PR #8](https://github.com/madebycli/Iris/pull/8)
-SHA-256 `9ad4203f176846031882af4ccb89a8029d8345160a24e749b037b0d4272bdcca`, 218547381 Bytes, ARM64, minSdk28/targetSdk36, Paket `app.iris.assistant.debug`.
+App-Commit `d1d4b7ebd49123ced9f636d3055839b4ed7b5c31`, Branch `codex/iris-lumo-request-cancel`, Basis `codex/iris-lumo-webview-fixes`; main unverändert.
+[GitHub-Testrelease](https://github.com/madebycli/Iris/releases/tag/iris-test-11-d1d4b7eb) · [APK](https://github.com/madebycli/Iris/releases/download/iris-test-11-d1d4b7eb/iris-test-arm64.apk) · [CI](https://github.com/madebycli/Iris/actions/runs/41633804939) · [PR #9](https://github.com/madebycli/Iris/pull/9)
+SHA-256 `d4ff0dd679eae296fc4aebbbebc3234b72cc4b46769104e7ac4e575b40bab696`, 218547381 Bytes, ARM64, minSdk28/targetSdk36, Paket `app.iris.assistant.debug`.
 
-Auf der Release-Seite **Assets → iris-test-arm64.apk** herunterladen. Eine App, keine getrennten
+Auf der Release-Seite **Assets → iris-test-arm64.apk** herunterladen. Eine App, keine separaten
 Dicio-/Marmalade-Installationen. Android kann „Unbekannte Apps installieren“ für den Browser
-verlangen. Bei Signaturkonflikt Daten/Modelle sichern; Deinstallation löscht lokale Daten.
+verlangen. Bei Signaturkonflikt kann Neuinstallation nötig sein; sie löscht lokale Daten/Modelle.
 
-Mikrofon/STT-Modell/TTS-Stimme einrichten. KI / Lumo → Seite neu laden. „Bei Proton anmelden“ führt
-direkt zum echten Formular; Gastzugang ist ebenfalls möglich. Home-Symbol rechts oben führt zum
-Sprachchat. „Status aktualisieren“ liest native Modell-/Modusfreigaben und den echten Zustand.
-Im aktuellen Gasttest Modell-/Moduswahl gesperrt, Text-/Toolantworten im Browser möglich.
-„Verbindung testen“, danach zunächst Uhrzeit tippen und dann sprechen. Sichtbare Wartezeit/Stoppen;
-bei erneutem Fehler neues Log mit IrisLumo-Diagnose teilen, keine Passwörter/Tokens erforderlich.
+KI / Lumo → Seite laden → Verbindung testen. Diagnose muss jetzt request_entered → request_preparing
+→ request_sent → model_reply_received oder konkreter Fehler zeigen. Danach Home-Symbol → erst
+getippte Uhrzeit, dann Sprache mit TTS, danach bestätigter Testwecker/Breezy-Wetter. Modell-/Moduswahl
+bleibt abhängig von Protons Freigabe; im letzten Gasttest gesperrt. Keine neuen Rechte/Server nötig.
 
-**720 JVM-Tests, 0 Fehler, 0 übersprungen**, Gesamt-APK-Build und AndroidTest-Kotlin erfolgreich.
-31 Offline-Chromium-Fixtures/0 Fehler. Mobile Browseremulation: drei echte synthetische Lumo-Fragen
-beantwortet (Text, Zeit-/Wetter-Tool), Anbieter-Auswahlsperre korrekt erkannt; vier gültige Fälle.
-Keine Android-Aktion ausgeführt. ICU86 echte Muster/5 Unicodefälle/negative Kontrolle, ein Rust-
-Hosttest, ARM64/JNI/API28, APK-Signatur/16-KB-ZIP geprüft. Alle neun öffentlichen Release-Assets
-vollständig gelesen, Größen/GitHub-Digests/SHA256SUMS stimmen. **Kein eigener Pixel-/Login-/WebView-/
-Mikrofon-/TTS-/Provider-Gerätetest.** Browsererfolg beweist keine erfolgreiche Android-Aktion.
+**728 JVM-Tests, 0 Fehler, 0 übersprungen**, Gesamt-APK-Build und AndroidTest-Kotlin erfolgreich.
+Darin acht neue Request-Lifecycle-Fälle einschließlich Reproduktion des alten Fehlers; dieselben
+acht Fälle zusätzlich per Kotlin-CLI gegen den Produktionsrunner ausgeführt, kein zusätzlicher
+separater Testsatz. 31 Offline-Chromium-Fixtures/0 Fehler. ICU86 Muster/5 Unicodefälle/negative
+Kontrolle, ein Rust-Hosttest, ARM64/JNI/API28 und APK-Signatur/16-KB-ZIP geprüft. Alle zehn öffentlichen
+Release-Assets vollständig gelesen; Größen/GitHub-Digests/SHA256SUMS stimmen. **Kein eigener Pixel-/
+Android-End-to-End-/Login-/Audio-Gerätetest dieser Korrektur; keine neue Live-Cloudanfrage in dieser
+Sitzung.** Frühere Browser-Liveberichte sind ausdrücklich historische Referenzen.
 
-[Handy-Testanleitung](../TESTANLEITUNG.md), [Befund/Grenzen](../reports/LUMO_WEBVIEW_FIXES.md),
-[Lumo-Vertrag](LUMO_INTEGRATION.md). Bestehende Clock-/Timer-/Provider-Grenzen bleiben. Keine
-Zuverlässigkeitszusage für vollständigen Sprachpfad oder Alarme ohne eigene Geräteabnahme.
+[Ursache und Befunde](../reports/LUMO_REQUEST_CANCELLATION.md), [Testanleitung](../TESTANLEITUNG.md),
+[Lumo-Vertrag](LUMO_INTEGRATION.md). Bestehende Clock-/Timer-/Cloud-/Provider-Grenzen bleiben.

@@ -1,3 +1,8 @@
+> Android-Aufruf korrigiert nach Nutzerlog von Release10: kein unqualifiziertes cancel() in
+> supervisorScope. Gemeinsamer LumoRequestRunner für Chat/Verbindungstest mit acht tatsächlichen
+> Kotlin-Regressionen; [Nachweis](../reports/LUMO_REQUEST_CANCELLATION.md). Browser-Livetests allein
+> decken den Android-Aufruf nicht ab. Pixel-End-to-End weiterhin offen.
+
 # Lumo direkt in Iris (03.11.2026)
 
 Der neue Nutzerauftrag ersetzt den früheren Ausschluss von LLMs. Lumo ist optional; der klassische

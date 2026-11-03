@@ -1,28 +1,18 @@
-# Aktuell: Ursache für Lumo-Sendeabbruch reproduziert (03.11.2026)
-
-Release10: Nutzer meldet erneut fehlgeschlagenen Verbindungstest. Neues Log zeigt bereite Website,
-aber keinen Sendebeginn. Kotlin-Negativkontrolle bestätigt: unqualifiziertes cancel() in supervisorScope
-bricht den neuen Auftrag ab, statt den vorherigen Lumo-Worker zu stoppen. Gemeinsamer Produktions-
-RequestRunner ersetzt diesen Pfad. Acht echte Kotlin-Lifecycle-Tests und31 Browser-Fixtures grün;
-vollständiger Android-Build/JVM-Suite und neue APK folgen über GitHub. Kein eigener Pixel-Test.
-Details: reports/LUMO_REQUEST_CANCELLATION.md. Die unten verlinkte APK10 ist der fehlerhafte Vorgänger.
-
 # Übergabe: direktes Lumo mit nativen Iris-Tools (03.11.2026)
 
-Release8 lieferte dem Nutzer am Handy keine Antwort; Login-/Modellbedienung war überlagert.
-Aus dessen Log ist die genaue Ursache der fehlenden Lumo-Antwort nicht sicher bestimmbar.
-Diese Fassung korrigiert die WebView-Einbettung und liefert Ablaufdiagnose für die erneute Abnahme:
-normal gerenderte Website unter deckendem nativem Chat, explizite Android-/Compose-Begrenzung,
-keine doppelten Insets, kompakte Toolbar/Home, nutzerinitiierte Pop-ups innerhalb von Iris.
-Native Anmeldeschaltfläche öffnet direkt das echte Proton-Formular. Native Modell-/Modusknöpfe
-beachten Provider-Freigabe und lesen den tatsächlichen Zustand zurück. Im beobachteten Gastzugang
-ist beides gesperrt; Gast-Text-/Toolantworten funktionieren im Browser trotzdem. Sichtbare Sekunden,
-Provider-/Limit-/Sendeannahmefehler und bereinigtes Debug-Log `IrisLumo`, ohne Gesprächs-/Authdaten.
-Die Behebung auf dem Nutzer-Pixel ist **noch nicht bestätigt**.
+Der zweite Nutzerlog von Release10 zeigt einen bereiten Webclient, aber keinen Sendebeginn.
+Konkrete Ursache reproduziert: `cancel()` in `supervisorScope` wählte `CoroutineScope.cancel`
+statt der gleichnamigen LumoSession-Methode. Die neue Anfrage brach sich vor dem Senden selbst ab.
+Der gemeinsame Produktions-RequestRunner für Chat und Verbindungstest stoppt jetzt gezielt den
+vorherigen Worker, wartet auf Cleanup und startet den neuen Auftrag. Status und Aufrufer bleiben
+korrekt getrennt; Owner-Schließen verhindert einen späteren Sendebeginn. Kein neuer Server/Dienst
+oder neue Berechtigung. Die früheren Browsertests deckten diese Kotlin-Aufrufstelle nicht ab.
+Die Korrektur ist durch echte Kotlin-Regressionen und Gesamtbuild geprüft; **auf dem Pixel ist der
+vollständige STT → Lumo → Skill → TTS-Ablauf weiterhin nicht bestätigt**.
 
-App-Commit `c9b57cacead69cb58017225a92e66281201805d4`, Branch `codex/iris-lumo-webview-fixes`, Basis `codex/iris-lumo-tools`; main unverändert.
-[GitHub-Testrelease](https://github.com/madebycli/Iris/releases/tag/iris-test-10-c9b57cac) · [APK](https://github.com/madebycli/Iris/releases/download/iris-test-10-c9b57cac/iris-test-arm64.apk) · [CI](https://github.com/madebycli/Iris/actions/runs/41622838039) · [PR #8](https://github.com/madebycli/Iris/pull/8)
-SHA-256 `9ad4203f176846031882af4ccb89a8029d8345160a24e749b037b0d4272bdcca`, 218547381 Bytes, ARM64, minSdk28/targetSdk36, Paket `app.iris.assistant.debug`.
+App-Commit `d1d4b7ebd49123ced9f636d3055839b4ed7b5c31`, Branch `codex/iris-lumo-request-cancel`, Basis `codex/iris-lumo-webview-fixes`; main unverändert.
+[GitHub-Testrelease](https://github.com/madebycli/Iris/releases/tag/iris-test-11-d1d4b7eb) · [APK](https://github.com/madebycli/Iris/releases/download/iris-test-11-d1d4b7eb/iris-test-arm64.apk) · [CI](https://github.com/madebycli/Iris/actions/runs/41633804939) · [PR #9](https://github.com/madebycli/Iris/pull/9)
+SHA-256 `d4ff0dd679eae296fc4aebbbebc3234b72cc4b46769104e7ac4e575b40bab696`, 218547381 Bytes, ARM64, minSdk28/targetSdk36, Paket `app.iris.assistant.debug`.
 
 Optionaler direkter Lumo-Webclient von Proton mit nativen Iris-/Dicio-Funktionsaufrufen.
 Kein zusätzlicher Server, keine Early-Access-API, kein API-Key. Marmalade STT/TTS bleiben lokal;
@@ -31,18 +21,20 @@ Schritte mit Restzähler, keine Tastatur-/Systemrollen-Einrichtung. Alle Testwer
 
 ## Tatsächlich geprüft
 
-**720 JVM-Tests, 0 Fehler, 0 übersprungen**, Gesamt-APK-Build und AndroidTest-Kotlin erfolgreich.
-31 Offline-Chromium-Fixtures/0 Fehler. Mobile Browseremulation: drei echte synthetische Lumo-Fragen
-beantwortet (Text, Zeit-/Wetter-Tool), Anbieter-Auswahlsperre korrekt erkannt; vier gültige Fälle.
-Keine Android-Aktion ausgeführt. ICU86 echte Muster/5 Unicodefälle/negative Kontrolle, ein Rust-
-Hosttest, ARM64/JNI/API28, APK-Signatur/16-KB-ZIP geprüft. Alle neun öffentlichen Release-Assets
-vollständig gelesen, Größen/GitHub-Digests/SHA256SUMS stimmen. **Kein eigener Pixel-/Login-/WebView-/
-Mikrofon-/TTS-/Provider-Gerätetest.** Browsererfolg beweist keine erfolgreiche Android-Aktion.
+**728 JVM-Tests, 0 Fehler, 0 übersprungen**, Gesamt-APK-Build und AndroidTest-Kotlin erfolgreich.
+Darin acht neue Request-Lifecycle-Fälle einschließlich Reproduktion des alten Fehlers; dieselben
+acht Fälle zusätzlich per Kotlin-CLI gegen den Produktionsrunner ausgeführt, kein zusätzlicher
+separater Testsatz. 31 Offline-Chromium-Fixtures/0 Fehler. ICU86 Muster/5 Unicodefälle/negative
+Kontrolle, ein Rust-Hosttest, ARM64/JNI/API28 und APK-Signatur/16-KB-ZIP geprüft. Alle zehn öffentlichen
+Release-Assets vollständig gelesen; Größen/GitHub-Digests/SHA256SUMS stimmen. **Kein eigener Pixel-/
+Android-End-to-End-/Login-/Audio-Gerätetest dieser Korrektur; keine neue Live-Cloudanfrage in dieser
+Sitzung.** Frühere Browser-Liveberichte sind ausdrücklich historische Referenzen.
 
 ## Lumo-Einstiege
 
 - `iris/lumo/LumoProtocol.kt`: strenges Protokoll, Skill-Scope, Prompts, Ergebnisredaktion, Bestätigungsregeln.
 - `LumoPlanner.kt`: höchstens eine Formatkorrektur vor lokaler Ausführung; UUID pro Anfrage.
+- `LumoRequestRunner.kt`: gemeinsamer plattformfreier Lifecycle; kein unqualifiziertes cancel() in CoroutineScope.
 - `LumoSession.kt`: foreground WebView, reale Client-Tools/Callbacks, Abbruch, begrenzte aktive Beobachtung.
 - `LumoPreferences.kt`: Cloud standardmäßig aus; Revision entwertet alte Vorschau nach Ausschalten.
 - Assets `iris-lumo-native.js` und `iris-lumo.js`: originales Client-SDK/Composer, keine Auth-Extraktion.
@@ -126,11 +118,21 @@ oder private Tokens ins Repo schreiben. Workspace-Release-Uploads401, Actions-Up
 
 Zuerst Pixel-Abnahme gemäß TESTANLEITUNG.md; Browserfixtures ersetzen keine Android-WebView-/Login-
 Tests. Danach bestehender Ausbauplan. Vertrag docs/LUMO_INTEGRATION.md und Prüfung
-reports/LUMO_WEBVIEW_FIXES.md. M0–M7 bleiben teilweise offen.
+reports/LUMO_REQUEST_CANCELLATION.md. M0–M7 bleiben teilweise offen.
 
 GitHub-Veröffentlichung: `.github/workflows/test-apk.yml`, Push nach `codex/apk-release-workflow`.
 Doku-Commits mit [skip ci] vermeiden neue APKs. Workflow-Änderungen benötigen das passende Quell-Tag
-vor Publish mit autorisierten Git-Rechten; sonst POST/releases403. Run10: Tag iris-test-10-c9b57cac
+vor Publish mit autorisierten Git-Rechten; sonst POST/releases403. Run11: Tag iris-test-11-d1d4b7eb
 vorab angelegt, dann Actions-Release. Mobile Probe: tools/dev/probe-lumo-mobile.cjs --live,
 vier Fälle/3 echte Fragen; früherer Moduswechsel-Fehlversuch erhalten. Keine Gerätebelege ersetzen. Keine Schlüssel/Token ins Repo; kein Merge nach main.
-Historischer Vorgänger: docs/history/STATE_BEFORE_LUMO_WEBVIEW_FIXES.md.
+Historischer Vorgänger: docs/history/STATE_BEFORE_LUMO_REQUEST_FIX.md.
+
+## Umgebung dieser Korrektur
+
+Persistenter sparsamer Checkout `/workspace/iris-lumo-request-fix`. Temporäres `/tmp` und Maven-
+Caches wurden beim Umgebungsneustart gelöscht; kein voller lokaler Gradle-Build dieser Korrektur.
+GitHub baut den vollständigen Quellbaum. Lokal tatsächlich: `tools/dev/check-lumo-request-runner.sh`
+mit Gradle9.1/lib (Kotlin-Compiler/Core-Coroutines) für dieselben acht Tests wie die JVM-Suite;
+31 Offline-Browser-Fixtures. Keine Android-/Cloud-Requests im Coroutine-Test. Keine angeblichen
+Pixel-Erfolge aus diesen Tests ableiten. Bei vollständigem lokalem Checkout ausreichend Speicher
+bereitstellen und die oben dokumentierten Toolchains nutzen; alte Nutzer-APKs/Tools nicht löschen.

@@ -1,3 +1,6 @@
+> Historischer Stand vor der reproduzierten Kotlin-Sendeabbruch-Korrektur. Aktuell:
+> [LUMO_REQUEST_CANCELLATION.md](LUMO_REQUEST_CANCELLATION.md).
+
 # Lumo: Korrekturen nach dem Handytest (03.11.2026)
 
 Branch `codex/iris-lumo-webview-fixes` von `codex/iris-lumo-tools`, main unverändert.

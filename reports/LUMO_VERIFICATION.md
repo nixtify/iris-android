@@ -1,3 +1,6 @@
+> Historischer Stand vor der reproduzierten Kotlin-Sendeabbruch-Korrektur. Aktuell:
+> [LUMO_REQUEST_CANCELLATION.md](LUMO_REQUEST_CANCELLATION.md).
+
 > Historischer Nachweis der ersten Lumo-Fassung (Release8). Nach dem Nutzer-Gerätetest:
 > [aktuelle Korrekturen/Prüfung](LUMO_WEBVIEW_FIXES.md). Die Behebung am Pixel ist noch offen.
 

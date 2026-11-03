@@ -53,7 +53,7 @@ Cancellation nicht mehr als allgemeine Verbindungsfehlermeldung.
 Ein vollständiger lokaler Android-/Gradle-Build wurde in dieser Sitzung nicht ausgeführt: nach
 Umgebungsneustart waren temporäre Projekt-/Maven-Caches weg; wenig persistenter Platz. Aktuell
 sparsamer Checkout `/workspace/iris-lumo-request-fix`. Vollständigen Build/728 JVM-Tests und APK-
-Veröffentlichung führt GitHub Actions aus; Ergebnis und Integritätsprüfung folgen erst nach Erfolg.
+Veröffentlichung führte GitHub Actions erfolgreich aus; Nachweis siehe unten.
 
 ## Erneuter Handytest
 
@@ -63,3 +63,23 @@ erscheinen. Erfolg erst bei tatsächlicher Antwort. Dann Chat erst mit getippter
 Mikrofon/TTS testen; Breezy-Wetter und bewusst bestätigten Testwecker separat prüfen. Stoppen und
 App-Hintergrund dürfen keine spätere Aktion auslösen. Bestehende Cloud-/Modell-/Clock-/Timergrenzen
 bleiben. Kein Cookie-/Passwortexport. Debug-Signatur kann eine Daten löschende Neuinstallation verlangen.
+
+## Verifizierte Auslieferung
+
+App-Commit `d1d4b7ebd49123ced9f636d3055839b4ed7b5c31`, Branch `codex/iris-lumo-request-cancel`, Basis `codex/iris-lumo-webview-fixes`; main unverändert.
+[GitHub-Testrelease](https://github.com/madebycli/Iris/releases/tag/iris-test-11-d1d4b7eb) · [APK](https://github.com/madebycli/Iris/releases/download/iris-test-11-d1d4b7eb/iris-test-arm64.apk) · [CI](https://github.com/madebycli/Iris/actions/runs/41633804939) · [PR #9](https://github.com/madebycli/Iris/pull/9)
+SHA-256 `d4ff0dd679eae296fc4aebbbebc3234b72cc4b46769104e7ac4e575b40bab696`, 218547381 Bytes, ARM64, minSdk28/targetSdk36, Paket `app.iris.assistant.debug`.
+
+**728 JVM-Tests, 0 Fehler, 0 übersprungen**, Gesamt-APK-Build und AndroidTest-Kotlin erfolgreich.
+Darin acht neue Request-Lifecycle-Fälle einschließlich Reproduktion des alten Fehlers; dieselben
+acht Fälle zusätzlich per Kotlin-CLI gegen den Produktionsrunner ausgeführt, kein zusätzlicher
+separater Testsatz. 31 Offline-Chromium-Fixtures/0 Fehler. ICU86 Muster/5 Unicodefälle/negative
+Kontrolle, ein Rust-Hosttest, ARM64/JNI/API28 und APK-Signatur/16-KB-ZIP geprüft. Alle zehn öffentlichen
+Release-Assets vollständig gelesen; Größen/GitHub-Digests/SHA256SUMS stimmen. **Kein eigener Pixel-/
+Android-End-to-End-/Login-/Audio-Gerätetest dieser Korrektur; keine neue Live-Cloudanfrage in dieser
+Sitzung.** Frühere Browser-Liveberichte sind ausdrücklich historische Referenzen.
+
+Zusätzliche statische Prüfung am veröffentlichten APK: LumoSession, LumoRequestRunner und
+dessen tatsächlich benannte Coroutine im DEX nachgewiesen; Datei erneut gehasht. Eine erste
+Prüfannahme über die Nummer eines compiler-generierten Klassennamens passte nicht; geprüft wurde
+anschließend der tatsächliche DEX-Descriptor statt eines fest angenommenen Suffixes. Kein Gerätetest.
