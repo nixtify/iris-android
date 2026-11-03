@@ -1,3 +1,15 @@
+# Aktuelle Fortschreibung (03.11.2026)
+
+Kein Laufzeit-LLM. Gemeinsame Iris-Einrichtung/Sprachchat und neun Settings-Bereiche, Dialoge/
+Alltagsadapter/Kalender sowie jetzt eigene Sprachaktionen, Systempanels und optionale Shazam-
+Kompatibilität sind implementiert. Die frühere Zurückstellung der Musikerkennung ist durch späteren
+Nutzerauftrag aufgehoben. Neuer Ausbauplan: `docs/roadmap/IRIS_EXPANSION.md`, echte Befehle:
+`docs/CAPABILITIES.md`, Build-/Gerätestand: `IMPLEMENTATION_STATUS.md`. Bei diesem Plan im docs-
+Unterordner gelten diese Pfade ab Repository-Wurzel. M0–M7 nicht insgesamt fertig: reale Pixelabnahme,
+Tasks.org/Notizen, belastbare Timer, weitere Sprachen und Release-/Performancearbeit bleiben offen.
+Die folgenden Architektur-/Milestone-Vorgaben gelten, soweit nicht durch diese neuere Entscheidung
+oder den expliziten Nutzerauftrag ersetzt. Alte LLM-Vision ist keine aktive Implementierungsaufgabe.
+
 ## Aktueller Nutzer-Nachtrag: Iris-Einrichtung (02.11.2026)
 
 Der Nutzer möchte ausschließlich für Iris relevante Einstellungen und eine kurze Einrichtung.

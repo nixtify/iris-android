@@ -1,0 +1,53 @@
+{
+  "tag": "iris-test-7-31e248f9",
+  "source_commit": "31e248f9eb23b59e9fdfb186a46c2d9b0e4f44eb",
+  "release_url": "https://github.com/madebycli/Iris/releases/tag/iris-test-7-31e248f9",
+  "assets": [
+    {
+      "name": "APK_VERIFICATION.txt",
+      "bytes": 774,
+      "sha256": "bf762e25ba3a487c4ce5ddc2dbc94150887ad736b8932b4154b7dd542cf3f8c0",
+      "github_digest_verified": true,
+      "url": "https://github.com/madebycli/Iris/releases/download/iris-test-7-31e248f9/APK_VERIFICATION.txt"
+    },
+    {
+      "name": "ICU_VERIFICATION.txt",
+      "bytes": 104,
+      "sha256": "473783d221835f6af66cd2f4c6010faf696567fcfc740853bd61324e4f7ab8f3",
+      "github_digest_verified": true,
+      "url": "https://github.com/madebycli/Iris/releases/download/iris-test-7-31e248f9/ICU_VERIFICATION.txt"
+    },
+    {
+      "name": "iris-test-arm64.apk",
+      "bytes": 218145004,
+      "sha256": "07f033639b0a55e5eb32c09b24869a8c521565bbe3cb7749d79dab5cccaf361b",
+      "github_digest_verified": true,
+      "url": "https://github.com/madebycli/Iris/releases/download/iris-test-7-31e248f9/iris-test-arm64.apk"
+    },
+    {
+      "name": "MUSIC_NATIVE_TESTS.txt",
+      "bytes": 5300,
+      "sha256": "30b7360c23756a129830294795fa3360acb1d6ddcc97079fd1dd19772185d5c0",
+      "github_digest_verified": true,
+      "url": "https://github.com/madebycli/Iris/releases/download/iris-test-7-31e248f9/MUSIC_NATIVE_TESTS.txt"
+    },
+    {
+      "name": "SHA256SUMS",
+      "bytes": 86,
+      "sha256": "39d71d1e879a7e4cd6217c879178459bc24095fc950f9283fca6e18af79b568a",
+      "github_digest_verified": true,
+      "url": "https://github.com/madebycli/Iris/releases/download/iris-test-7-31e248f9/SHA256SUMS"
+    },
+    {
+      "name": "TEST_RESULTS.txt",
+      "bytes": 73,
+      "sha256": "57d7544d8e23436f7a23803c70f4c0209b428f59c51e3baecd4f49215dae323c",
+      "github_digest_verified": true,
+      "url": "https://github.com/madebycli/Iris/releases/download/iris-test-7-31e248f9/TEST_RESULTS.txt"
+    }
+  ],
+  "host_icu_patterns": 78,
+  "unit_tests": 679,
+  "rust_host_tests": 1,
+  "device_tests_run": false
+}

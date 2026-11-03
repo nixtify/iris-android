@@ -44,7 +44,9 @@ Ausbauplan: `docs/roadmap/IRIS_EXPANSION.md`; echte Befehle/Abgrenzung: `docs/CA
   einschließlich neuer Dialog-/Adapterfälle kompiliert, nicht auf einem Gerät ausgeführt.
 - Kein Gerät angeschlossen. Keine tatsächlichen Mikrofon-/TTS-/Anruf-/MediaSession-/Kalenderprovider-
   Schreib-/Breezy-/Clock-/Sperr-/Neustart-/Pixel-Latenz-Tests. Keine NPU-/Akku-/Nullverbrauchsbehauptung.
-- APK-Gesamtbuild/Signatur/öffentlicher Download werden anschließend in GitHub Actions geprüft.
+- Anschließend tatsächlich gebaut/veröffentlicht: CI41540342450, Release iris-test-3-74cfd813,
+  216911423Bytes, SHA7328acd364a60d05375452c6f53efae81c0d0dadcf509cfd964a8752095e1282.
+  Alle öffentlichen Assets/Hash geprüft. Dieser627er-Build ist Vorgänger, nicht die neue Musik-/Shortcut-APK.
 
 ## Recherche und ausstehende Schnittstellen
 

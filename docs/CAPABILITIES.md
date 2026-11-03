@@ -61,7 +61,7 @@ Skill gelten weiter. „Eingebaut“ bedeutet keine vollständige Geräteabnahme
   oder Wechsel zu einer separaten Erkennungs-App. Netzwerk-/Gerätefehler werden ehrlich angezeigt.
 - Tasks.org-Datenadapter. Konkreter neuer Upstream-Vertrag gefunden: `content://org.tasks.api/v0/tasks`,
   eigene READ_TASKS/WRITE_TASKS-Rechte. Installierte Version, Datumssemantik, Listen und Bestätigungs-
-  Abläufe müssen vor einer Implementierungsfreigabe als fertig getestet werden.
+  Abläufe müssen vor einer Fertigmeldung mit der installierten Version getestet werden.
 - Persönliche AI-Usage-Kontingente und Reset-Prognosen: die gelesene App veröffentlicht im geprüften
   Manifest keinen solchen Datenprovider. Keine privaten Tokens/App-Dateien übernehmen. Quelle/Account/
   Datenstand und persönliche Werte versus öffentliche Schätzungen müssen getrennt bleiben.

@@ -1,34 +1,33 @@
 # Iris über GitHub herunterladen
 
-Die installierbare Testfassung liegt als **GitHub-Prerelease** vor. Die APK ist ein Release-Asset,
-kein Bestandteil der Git-Commits. Es sind keine separaten Dicio-/Marmalade-Installationen nötig.
+[**Neue Test-APK: Release öffnen**](https://github.com/madebycli/Iris/releases/tag/iris-test-7-31e248f9) · [Direkte APK-Datei](https://github.com/madebycli/Iris/releases/download/iris-test-7-31e248f9/iris-test-arm64.apk)
 
-- Release: https://github.com/madebycli/Iris/releases/tag/iris-test-2-a6a6a866
-- APK: https://github.com/madebycli/Iris/releases/download/iris-test-2-a6a6a866/iris-test-arm64.apk
-- SHA-256: 24750e48f0cd3618288ca7a0d88f0bf2765953a4f070e989d3896eea481dfac8
-- Dateigröße: 216762955 Bytes, ARM64, Paket `app.iris.assistant.debug`.
+Auf der Release-Seite unter **Assets → iris-test-arm64.apk** herunterladen. Eine APK, keine getrennten
+Dicio-/Marmalade-Installationen. ARM64/Pixel 9/GrapheneOS, minSdk28, Paket `app.iris.assistant.debug`.
+218145004 Bytes, SHA-256 `07f033639b0a55e5eb32c09b24869a8c521565bbe3cb7749d79dab5cccaf361b`. APK/Schlüssel nicht in Git-Commits.
 
-Auf dem Telefon den APK-Link öffnen und den Download installieren. Android kann für die verwendete
-Browser-/Datei-App die Freigabe „Unbekannte Apps installieren“ verlangen. Danach führt Iris durch
-Mikrofon, STT-Modell und Stimme (maximal sieben Seiten, ohne Tastatur/System-Sprachrollen); Details in `TESTANLEITUNG.md`.
+Android kann für Browser/Dateimanager „Unbekannte Apps installieren“ verlangen. CI-Debugsignaturen
+können von älteren Fassungen abweichen. Bei Signaturkonflikt Modelle/Daten sichern und neu installieren;
+Deinstallation löscht lokale Daten. Eine dauerhafte private Signaturverwaltung ist noch offen.
 
-Diese Fassung wird bei GitHub aus dem Quellcode gebaut und mit einer **CI-Debugsignatur** signiert.
-Falls eine ältere Test-App mit anderer Signatur installiert ist, kann Android kein direktes Update
-zulassen. Lokale Daten/Modelle sichern und die ältere Test-App vor der Neuinstallation entfernen.
-Für dauerhafte Updates wird später eine dauerhaft verwaltete Signatur benötigt; keine privaten
-Signierschlüssel werden ins Repository eingecheckt.
+Einrichtung: Mikrofon erlauben, lokales STT-Modell installieren, TTS-Modell/Stimme wählen und testen.
+Maximal 7 Seiten mit Restzähler; keine Tastatur-/System-Sprachrollen-Einrichtung. Einstellungen sind in
+neun Iris-Bereichen vereint. Kalender/Kontakte/Benachrichtigungszugriff nur für jeweilige Fähigkeiten;
+Musikabgleich benötigt freiwillige Online-Freigabe. Neue Wecker über installierte Google Clock,
+Wetter über Breezy/Gadgetbridge (Ort dort speichern/aktualisieren/weitergeben).
 
-Verifiziert: 531 Unit-Tests, APK-Build, APK-Signatur und ZIP-Ausrichtung. Kein Gerätetest;
-Öffentlicher Download vollständig gelesen und SHA/Byteanzahl verifiziert.
-Native Host-ICU-Prüfung mit 38 Parser-Mustern und fünf Unicode-Fällen bestanden.
-Audio, Breezy-Roundtrip und Wecker bei Sperre/Neustart vor echtem Einsatz prüfen.
+**679 JVM-Tests, 0 Fehler, 0 übersprungen**; APK-Gesamtbuild und AndroidTest-Kotlin erfolgreich.
+Host-ICU: 78 echte Muster/5 Unicodefälle plus negative Kontrolle, 1 deterministischer Rust-Hosttest,
+JNI-ARM64/API28 kompiliert (neue Bibliothek: LOAD-Ausrichtung 0x4000), APK-Signatur/16-KB-ZIP geprüft.
+Alle sechs öffentlichen Release-Assets vollständig gelesen, Größen/GitHub-Digests/SHA256SUMS geprüft.
+**Kein Pixel-/Android-Gerätetest**: AndroidTest nur kompiliert, JNI nicht auf einem Gerät aufgerufen.
+Ein tatsächlicher HTTP-Protokolltest mit synthetischem Signal liefert 200 und keine Treffer; kein echter
+Song-/Mikrofonerfolg. 36 Cargo-Registry-Archive anhand Lockfile-Hash auf Lizenztexte geprüft.
 
-## Technische Bereitstellung
+Quelle `31e248f9eb23b59e9fdfb186a46c2d9b0e4f44eb`, [CI](https://github.com/madebycli/Iris/actions/runs/41550682480), [PR6](https://github.com/madebycli/Iris/pull/6).
+`main` unverändert. [Testanleitung](../TESTANLEITUNG.md), [Fähigkeiten](CAPABILITIES.md),
+[Musikvertrag](MUSIC_RECOGNITION.md), [Restplan](roadmap/IRIS_EXPANSION.md).
 
-Workflow `.github/workflows/test-apk.yml` auf `codex/apk-release-workflow`, Lauf https://github.com/madebycli/Iris/actions/runs/41515212852.
-App-Code aus `codex/iris-essential-setup`, Commit `a6a6a8662db4af7749cb00e80f0c3b9c6137f0ce`;
-[PR #4](https://github.com/madebycli/Iris/pull/4) enthält Kurz-Einrichtung, relevante Settings und Absturzkorrekturen. `main` bleibt unverändert. Durch Push auf den Workflow-Branch wird eine neue
-Testfassung gebaut. Dokumentations-Commits mit `[skip ci]` lösen keinen weiteren Build aus.
-
-Die Release-Namen enthalten Laufnummer und Quell-Commit; daher ist der konkrete Download-Link
-maßgeblich. Das ist ein Prerelease, kein behaupteter stabiler Produktionsstand.
+Öffentliche Grenzen: keine allgemeine KI, keine beliebigen Google-Clock-Einmaldaten/volle Weckerliste;
+Timer noch prozessgebunden, private App-Daten ohne Schnittstelle nicht lesbar. Gerätetests vor realer
+Nutzung durchführen; automatischer Build ist keine Audio-/Wecker-Zuverlässigkeitszusage.

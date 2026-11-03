@@ -7,7 +7,7 @@ Panels. Optionale Shazam-kompatible Musikerkennung im Chat mit Cover/Suchlinks, 
 zur Erkennungs-App. Nur Fingerprint/Metadaten nach Zustimmung, kein Roh-Audio-Upload. Vertrag:
 [Musikerkennung](docs/MUSIC_RECOGNITION.md). Kein allgemeines Verstehen beliebiger Sätze versprechen.
 
-Der unten stehende Download627 ist bereits veröffentlicht/geprüft; neuer Gesamt-APK-Build folgt.
+Der unten verlinkte neue Build enthält diese Funktionen; Geräteabnahme bleibt offen.
 
 # Iris – Sprachassistent für Android
 
@@ -15,9 +15,9 @@ Eine integrierte Android-Test-App aus **Dicio**, **Marmalade STT** und **Marmala
 für Pixel 9 / GrapheneOS ohne verpflichtende Google-Dienste. **Kein LLM:** Sprache wird über
 DE-/EN-Regeln und Dicio-Skills verarbeitet; Persönlichkeiten sind importierbare Antwortvorlagen.
 
-[**Test-APK über GitHub herunterladen**](https://github.com/madebycli/Iris/releases/download/iris-test-3-74cfd813/iris-test-arm64.apk) · [Release](https://github.com/madebycli/Iris/releases/tag/iris-test-3-74cfd813)
+[**Test-APK über GitHub herunterladen**](https://github.com/madebycli/Iris/releases/download/iris-test-7-31e248f9/iris-test-arm64.apk) · [Release](https://github.com/madebycli/Iris/releases/tag/iris-test-7-31e248f9)
 
-## Aktuelle Testfassung (02.11.2026)
+## Aktuelle Testfassung (03.11.2026)
 
 - Ein Marmalade-Hauptfenster mit Sprachchat, Verlauf, Live-Transkript, Texteingabe und Mikrofon.
 - Neun Iris-Einstellungsbereiche: Sprache/Design, STT, TTS, Skills/Rechte, Persönlichkeit, Wecker,
@@ -34,8 +34,9 @@ DE-/EN-Regeln und Dicio-Skills verarbeitet; Persönlichkeiten sind importierbare
 - Frühe Antworten warten auf TTS-Bereitschaft; Aufnahme-/Ausgabe-Stopp und Verlassen verwerfen
   veraltete Antworten/Callbacks. Keine automatische Wakeword-/Keepalive-Dauerfunktion.
 
-**678 Unit-Tests grün**, AndroidTest-Kotlin kompiliert. Host-ICU prüft 78 reale Muster und fünf Unicode-Fälle.
-GPL-Rust-Fingerprintkern für ARM64 gebaut und 1 Hosttest bestanden; neuer Gesamt-APK-Build ausstehend.
+**679 Unit-Tests grün**, AndroidTest-Kotlin kompiliert. Host-ICU prüft 78 reale Muster und fünf Unicode-Fälle.
+GPL-Rust-Fingerprintkern für ARM64 gebaut und 1 Hosttest bestanden; APK/Signatur/ZIP geprüft.
+Öffentlichen Download vollständig gelesen und Hash verifiziert. Synthetischer HTTP-Test:200/kein Treffer.
 **Keine Gerätetests dieser Fassung**, keine gemessene Pixel-Latenz oder Akku-/RAM-Werte.
 Aktuelle APK und Prüfsumme: [artifacts/README.md](artifacts/README.md).
 
@@ -45,7 +46,7 @@ Aktuelle APK und Prüfsumme: [artifacts/README.md](artifacts/README.md).
 - [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md): tatsächlicher Stand und offene Abnahmen.
 - [HANDOFF.md](HANDOFF.md): Code-Einstiege, Build und bekannte Umgebungsfallen.
 - [TESTANLEITUNG.md](TESTANLEITUNG.md): Einrichtung, Freigaben und Pixel-Tests.
-- [Aktueller Prüfbericht](reports/WEATHER_POLISH_VERIFICATION.md), [Breezy-Vertrag](docs/BREEZY_WEATHER.md).
+- [Aktueller Prüfbericht](reports/SHORTCUTS_MUSIC_VERIFICATION.md), [Breezy-Vertrag](docs/BREEZY_WEATHER.md).
 - [Persönlichkeiten](docs/PERSONALITY_WORKFLOW.md), [Fuzzy-Ausbau](docs/NLU_EVOLUTION.md), [späteres Pop-up](docs/POPUP_DESIGN.md).
 
 ## Build und Herkunft

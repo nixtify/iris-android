@@ -1,3 +1,26 @@
+# Aktueller öffentlicher Download: Sprachaktionen und Musik
+
+[**Iris-Test-APK auf GitHub**](https://github.com/madebycli/Iris/releases/tag/iris-test-7-31e248f9) · [APK-Datei](https://github.com/madebycli/Iris/releases/download/iris-test-7-31e248f9/iris-test-arm64.apk)
+
+App-Commit `31e248f9eb23b59e9fdfb186a46c2d9b0e4f44eb`, Branch `codex/iris-shortcuts-music`, [PR #6](https://github.com/madebycli/Iris/pull/6),
+Basis `codex/iris-dialogue-expansion`, ursprünglich `claude/iris-llm-first`; main unverändert.
+[GitHub-Testrelease](https://github.com/madebycli/Iris/releases/tag/iris-test-7-31e248f9) · [APK](https://github.com/madebycli/Iris/releases/download/iris-test-7-31e248f9/iris-test-arm64.apk) · [CI](https://github.com/madebycli/Iris/actions/runs/41550682480).
+SHA-256 `07f033639b0a55e5eb32c09b24869a8c521565bbe3cb7749d79dab5cccaf361b`, 218145004 Bytes, ARM64, minSdk28/targetSdk36, Paket `app.iris.assistant.debug`.
+
+**679 JVM-Tests, 0 Fehler, 0 übersprungen**; APK-Gesamtbuild und AndroidTest-Kotlin erfolgreich.
+Host-ICU: 78 echte Muster/5 Unicodefälle plus negative Kontrolle, 1 deterministischer Rust-Hosttest,
+JNI-ARM64/API28 kompiliert (neue Bibliothek: LOAD-Ausrichtung 0x4000), APK-Signatur/16-KB-ZIP geprüft.
+Alle sechs öffentlichen Release-Assets vollständig gelesen, Größen/GitHub-Digests/SHA256SUMS geprüft.
+**Kein Pixel-/Android-Gerätetest**: AndroidTest nur kompiliert, JNI nicht auf einem Gerät aufgerufen.
+Ein tatsächlicher HTTP-Protokolltest mit synthetischem Signal liefert 200 und keine Treffer; kein echter
+Song-/Mikrofonerfolg. 36 Cargo-Registry-Archive anhand Lockfile-Hash auf Lizenztexte geprüft.
+
+Keine Binärdateien/Schlüssel im Git. Details: [Prüfbericht](../reports/SHORTCUTS_MUSIC_VERIFICATION.md),
+[Installation](../docs/GITHUB_DOWNLOAD.md), [Testanleitung](../TESTANLEITUNG.md).
+CI-Signatur kann von älteren Test-Apps abweichen; Daten/Modelle vor nötiger Neuinstallation sichern.
+
+Nachfolgende Downloads und Hashes sind ausschließlich historisch.
+
 # Aktueller öffentlicher GitHub-Download
 
 [**Iris-Test-APK herunterladen**](https://github.com/madebycli/Iris/releases/download/iris-test-2-a6a6a866/iris-test-arm64.apk) · [Release öffnen](https://github.com/madebycli/Iris/releases/tag/iris-test-2-a6a6a866)

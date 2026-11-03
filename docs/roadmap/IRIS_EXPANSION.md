@@ -218,7 +218,7 @@ weiterhin App-Update oder eine explizite Android-Service-Schnittstelle. Jetzt ke
   committen. Stabile Signierung bleibt eigener Infrastrukturpunkt; bestehende CI-Signaturen können
   eine Neuinstallation mit Datenverlust erfordern.
 
-## H. Audile: späterer nativer Chatvertrag, aktuell zurückgestellt
+## H. Historischer Audile-Vertrag, durch Fortschreibung oben ersetzt
 
 Kein Activity-Shortcut als Ersatz. Die unveränderte installierte Audile-App bietet im geprüften
 Stand keinen exportierten Recognize-and-return-Vertrag. Ihr RecognitionControlService ist privat;
