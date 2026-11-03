@@ -1,3 +1,11 @@
+# Optionales Lumo vor den vorhandenen Funktionen
+
+Der neue Nutzerauftrag ersetzt den früheren LLM-Ausschluss. Einstellungen → KI / Lumo aktiviert
+den normalen Lumo-Webclient direkt in Iris, ohne zusätzliche API-Server. Lumo kann native Requests
+für die tatsächlich aktivierten unten beschriebenen Funktionen stellen; Ausführung/Rechte/echte
+Antworten bleiben bei Iris. Klassischer Modus bleibt ohne Aktivierung erhalten. Wetter nur Breezy,
+private Ergebnisse bleiben lokal. Pro Turn eine Funktion. Details: [LUMO_INTEGRATION.md](LUMO_INTEGRATION.md).
+
 # Iris: Fähigkeiten und Sprachbeispiele
 
 Stand 02.11.2026, Branch `codex/iris-shortcuts-music`. **Implementiert** bedeutet Code und

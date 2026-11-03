@@ -1,3 +1,42 @@
+# Lumo am Handy testen
+
+Die neue Test-APK wird nach dem Gesamtbuild über GitHub bereitgestellt. Keine Gerätetests hier.
+
+1. Die normale Iris-STT/TTS-Einrichtung bleibt unverändert (maximal7 Schritte). Unter Einstellungen
+   nun zehn Bereiche, darunter KI / Lumo. Standard ohne Cloud, keine zweite App installieren.
+2. Datenhinweis lesen, Checkbox aktivieren, „Lumo aktivieren und verbinden“. Nur der normale
+   Proton-Webclient wird geladen. Gastzugang oder eigene normale Anmeldung; kein API-Key nötig.
+   Falls GrapheneOS das Netzwerkrecht der App entzogen hat, für die Cloud-Nutzung wieder erlauben.
+3. Gewünschtes verfügbares Lumo-Modell im Webclient wählen, danach „Zum Iris-Sprachchat“.
+   „Webclient geladen“ ist noch kein Modell-Erfolg; „Verbindung testen“ sendet einen echten Testtext.
+4. Erst tippen, dann sprechen: Uhrzeit; Wetter morgen Paris (vorher echte Breezy-Daten übertragen).
+   Zeit und Wetter müssen aus dem realen lokalen Skill kommen. In KI / Lumo darf „natives Tool-Calling
+   empfangen“ nur nach einem echten Callback stehen, nicht bloß nach dem Laden der Webseite.
+5. „Stelle mir einen Wecker“ → Zeitrückfrage. Einen vollständig angegebenen KI-Wecker zuerst mit Nein
+   ablehnen: kein Wecker. Neu starten, konkrete Zeit prüfen und mit Ja bestätigen. Google-Clock-
+   Datumsgrenzen gelten weiterhin; zum Klingeltest einen Wecker eine Minute voraus verwenden.
+6. Kontakt mit mehreren Treffern → „den ersten“ → erst Nein, dann in separatem bewussten Test Ja/Yeah.
+   Kandidaten und Zustimmung bleiben lokal, kein Kontakt-/Benachrichtigungsinhalt wird als Ergebnis
+   hochgeladen. Kalender verlangt wie bisher einen vollständigen Entwurf vor der Schreibbestätigung.
+7. Bei laufender Lumo-Anfrage Stoppen/Mikrofon/App-Hintergrund testen: keine verspätete Aktion oder
+   Antwort. Cloud bei einer Vorschau ausschalten; ein späteres Ja darf die alte Vorschau nicht ausführen.
+8. Cloud ausschalten → klassische Uhrzeit/Timer/etc. weiter benutzen, kein Webclient im Hintergrund.
+   Lokale Sitzung löschen und optional neu verbinden. Das löscht keine gespeicherte Proton-Historie
+   auf dem Server und keine lokalen STT-/TTS-Modelle. Login/2FA/Rotation am Pixel separat prüfen.
+
+Ein Funktionsaufruf ist kein bestätigter OS-Erfolg. Pro Turn eine Iris-Funktion. Bild-/Datei-/Projekt-
+verwaltung von Lumo und autonome Mehrschrittautomation sind noch keine Native-Chat-Funktionen.
+Bei Signaturkonflikt kann Neuinstallation nötig sein; sie löscht lokale Daten/Modelle. Die folgenden
+älteren Schritte gelten für die enthaltene Basis, nicht als bereits bestandene Gerätetests.
+
+# Aktueller Lumo-Nachtrag (03.11.2026)
+
+Neuer Branch codex/iris-lumo-tools. Optionaler direkter Lumo-Webclient mit nativen Iris-Tool-Aufrufen,
+keine externe API-Middleware oder Early-Access-API. 713 JVM-Tests/0 Fehler, AndroidTest kompiliert;
+23 Offline-Chromium-Fixtures/0 Fehler, drei echte Webclient-Anfragen gültig (zwei native Callbacks).
+Keine Android-/Pixel-/Login-/Audio-/Provider-Abnahme. Neuer Gesamt-APK-Build folgt, alte Downloads
+unten sind Vorgänger. Vertrag docs/LUMO_INTEGRATION.md; Prüfung reports/LUMO_VERIFICATION.md.
+
 # Iris-Testanleitung: Sprachaktionen und Musik
 
 [Neue GitHub-Test-APK](https://github.com/madebycli/Iris/releases/tag/iris-test-7-31e248f9) → Assets → `iris-test-arm64.apk`.

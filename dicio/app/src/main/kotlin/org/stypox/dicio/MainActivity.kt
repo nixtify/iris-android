@@ -50,8 +50,9 @@ class MainActivity : BaseActivity() {
         val ringing = org.stypox.dicio.iris.alarm.DatedAlarms.fired(this, intent?.getIntExtra("iris.alarm.id", -1) ?: -1)
         setShowWhenLocked(ringing); setTurnScreenOn(ringing)
     }
-    override fun onStart() { super.onStart(); isInForeground++; speech.onForeground(); org.stypox.dicio.iris.music.MusicRecognition.onForeground() }
+    override fun onStart() { super.onStart(); isInForeground++; speech.onForeground(); org.stypox.dicio.iris.music.MusicRecognition.onForeground(); org.stypox.dicio.iris.lumo.LumoSession.onForeground() }
     override fun onStop() {
+        org.stypox.dicio.iris.lumo.LumoSession.onBackground()
         org.stypox.dicio.iris.music.MusicRecognition.onBackground()
         stt.reinitializeToReleaseResources()
         speech.onBackground()

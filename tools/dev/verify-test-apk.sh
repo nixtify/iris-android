@@ -17,6 +17,8 @@ with zipfile.ZipFile(p) as z:
     assert 'lib/arm64-v8a/libsongrecfp.so' in z.namelist(), 'Missing music fingerprint JNI core'
     for notice in ['audile-songrecfp.txt', 'rust-dependencies.txt', 'rust-runtime.txt']:
         assert len(z.read('assets/iris_licenses/' + notice)) > 1000, 'Missing native license: ' + notice
+    for bridge in ['iris-lumo.js', 'iris-lumo-native.js']:
+        assert len(z.read('assets/' + bridge)) > 1000, 'Missing Lumo bridge: ' + bridge
     assert not any(name.endswith(('.gguf', '.task', '.litertlm')) for name in z.namelist()), 'Unexpected LLM model asset'
 print(f'bytes={p.stat().st_size}')
 h = hashlib.sha256()

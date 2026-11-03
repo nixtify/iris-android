@@ -53,18 +53,19 @@ fun IrisInfoSettings(onSttLicenses: () -> Unit, onTtsLicenses: () -> Unit) {
     if (showMusicLicense) {
         val license = remember(licenseFile) { context.assets.open("iris_licenses/$licenseFile").bufferedReader().use { it.readText() } }
         AlertDialog(onDismissRequest = { showMusicLicense = false },
-            title = { Text(if (licenseFile == "audile-songrecfp.txt") "Audile / SongRec · GPL-3.0+" else "Rust · Open-source licenses") },
+            title = { Text(if (licenseFile == "audile-songrecfp.txt") "Audile / SongRec · GPL-3.0+" else if (licenseFile.startsWith("rust-")) "Rust · Open-source licenses" else "Lumo / AndroidX WebKit") },
             text = { androidx.compose.foundation.text.selection.SelectionContainer { Text(license, Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) } },
             confirmButton = { TextButton(onClick = { showMusicLicense = false }) { Text(label("Schließen", "Close")) } })
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Iris", style = MaterialTheme.typography.headlineSmall)
-        Text(label("Lokaler Sprachassistent mit Dicio, Marmalade STT und Marmalade TTS. Kein Sprachmodell. Wetterdaten werden nur aus deiner Breezy-Verbindung gelesen.", "Local assistant using Dicio, Marmalade STT and Marmalade TTS. No language model. Weather comes only from your Breezy connection."))
+        Text(label("Lokaler Sprachassistent mit Dicio, Marmalade STT und Marmalade TTS. Optionaler Lumo-Cloudmodus. Wetterdaten werden nur aus deiner Breezy-Verbindung gelesen.", "Local assistant using Dicio, Marmalade STT and Marmalade TTS. Optional Lumo cloud mode. Weather comes only from your Breezy connection."))
         Text("GPL-3.0 · https://github.com/madebycli/Iris")
         OutlinedButton(onClick = onSttLicenses) { Text(label("Dicio / STT: Lizenzen", "Dicio / STT: licenses")) }
         OutlinedButton(onClick = onTtsLicenses) { Text(label("TTS: Lizenzen", "TTS: licenses")) }
         OutlinedButton(onClick = { licenseFile = "audile-songrecfp.txt"; showMusicLicense = true }) { Text(label("Musikerkennung: Quellnachweis und Lizenz", "Music recognition: source and license")) }
         OutlinedButton(onClick = { licenseFile = "rust-dependencies.txt"; showMusicLicense = true }) { Text(label("Rust-Abhängigkeiten: Lizenzen", "Rust dependencies: licenses")) }
+        OutlinedButton(onClick = { licenseFile = "lumo-integration.txt"; showMusicLicense = true }) { Text(label("Lumo-Anbindung: Quellen und Lizenzen", "Lumo integration: sources and licenses")) }
         OutlinedButton(onClick = { licenseFile = "rust-runtime.txt"; showMusicLicense = true }) { Text(label("Rust-Laufzeit: Lizenz", "Rust runtime: license")) }
     }
 }

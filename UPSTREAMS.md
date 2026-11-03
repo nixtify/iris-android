@@ -28,3 +28,13 @@ license texts are in `assets/iris_licenses/rust-dependencies.txt`, offline under
 immutable upstream VCS commits are used. Audited RealFFT3.5.0 declares MIT without a license file;
 its Cargo authors and the standard SPDX-MIT text are retained explicitly as such, not invented as an
 upstream file. Rust1.95.0 runtime source/licenses: `https://github.com/rust-lang/rust/tree/1.95.0`.
+
+## Direct Lumo integration (03.11.2026)
+
+The optional adapter loads the original Proton Lumo web application. Iris implements the public-source
+native-composer and LumoConnectors client-tool interfaces; no Proton frontend is bundled or forked.
+References pinned at ProtonMail/WebClients91a97d5abcf04bde6f164df4a576924fd2cd5b9b. Own bridge code
+remains GPL-3.0. AndroidX WebKit1.14.0 is Apache-2.0; attribution/license in the offline About screen.
+No external middleware, no Early-Access-API client or API-key generator. Service terms and observed
+capability limits: docs/LUMO_INTEGRATION.md. Developer tracker and browser-wrapper projects are research
+references, not code included in Iris. No changes to AI Usage/Kiyori repositories.

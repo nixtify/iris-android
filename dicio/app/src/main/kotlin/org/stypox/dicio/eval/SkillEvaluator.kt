@@ -1,6 +1,7 @@
 package org.stypox.dicio.eval
 
 import android.util.Log
+import org.stypox.dicio.iris.lumo.*
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -52,6 +53,9 @@ class SkillEvaluatorImpl(
     private var legacyQuestion: SkillOutput? = null
     private val intentBridge = org.stypox.dicio.iris.nlu.IntentBridge(skillContext, skillHandler, iris)
     private val scope = CoroutineScope(Dispatchers.Default)
+    private val lumoConfirmation = org.stypox.dicio.iris.dialogue.DialogMemory<LumoReply.Tool>()
+    private var lumoProposalRevision = 0L
+    private var executingLumoSkill: String? = null
     private val inputMutex = Mutex() // Iris: prevent a late read-only result from stealing a newer turn.
 
     private val skillRanker: SkillRanker
@@ -73,6 +77,7 @@ class SkillEvaluatorImpl(
         if (event is InputEvent.Final || event is InputEvent.Partial) {
             skillContext.speechOutputDevice.stopSpeaking()
             org.stypox.dicio.iris.music.MusicRecognition.cancel()
+            LumoSession.cancel()
         }
         scope.launch {
             inputMutex.withLock { suspendProcessInputEvent(event) }
@@ -114,6 +119,7 @@ class SkillEvaluatorImpl(
     }
 
     private suspend fun irisReply(text: String) {
+        executingLumoSkill?.let { LumoSession.rememberReceipt(it, text) }
         val output = object : org.stypox.dicio.io.graphical.HeadlineSpeechSkillOutput {
             override fun getSpeechOutput(ctx: org.dicio.skill.context.SkillContext) = text
         }
@@ -164,7 +170,7 @@ class SkillEvaluatorImpl(
         }
     }
 
-    private suspend fun evaluateMatchingSkill(utterances: List<String>) {
+    private suspend fun evaluateMatchingSkill(utterances: List<String>, allowLumo: Boolean = true, expectedSkill: String? = null, displayedInput: String = utterances[0]) {
         // Iris: typed invocation without normalizing back into a Dicio sentence.
         val language = skillContext.locale.language
         val prepared = org.stypox.dicio.iris.language.CommandParaphrases.prepare(utterances[0])
@@ -179,6 +185,27 @@ class SkillEvaluatorImpl(
         if (org.stypox.dicio.iris.language.CommandParaphrases.isNegatedAction(prepared)) {
             pendingNlu=null;legacyMemory.clear();legacyQuestion=null;skillRanker.removeAllBatches()
             irisReply(phrase(org.stypox.dicio.iris.agent.Situation.DIALOG_CANCELLED));return
+        }
+        // Iris: cloud proposals cannot bypass local dialogs, scope checks or Android permissions.
+        val lumoEnabled = LumoPreferences.isEnabled(skillContext.android)
+        if (!lumoEnabled || lumoProposalRevision != LumoPreferences.revision) lumoConfirmation.clear()
+        val proposal = lumoConfirmation.current()
+        if (proposal != null && expectedSkill == null) {
+            val answer = org.stypox.dicio.iris.dialogue.DialogReply.confirmation(utterances[0])
+            if (answer != null || org.stypox.dicio.iris.dialogue.DialogReply.cancel(utterances[0])) {
+                lumoConfirmation.clear()
+                if (answer == true) executeLumoTool(proposal, displayedInput)
+                else { LumoSession.rejectNative("user_declined"); irisReply(phrase(org.stypox.dicio.iris.agent.Situation.DIALOG_CANCELLED)) }
+                return
+            }
+            val newCommand = org.stypox.dicio.iris.nlu.IntentRouter.route(prepared, language) != null ||
+                org.stypox.dicio.iris.actions.ExtraCommandParser.parse(prepared, language) != null ||
+                org.stypox.dicio.iris.nlu.nluRegex("(?i)^(?:öffne|open|ruf|rufe|call|schalte|turn|starte|start|erzähle|tell|übersetze|translate|navigiere|navigate)\\b").containsMatchIn(prepared)
+            if (newCommand) lumoConfirmation.clear()
+            else { lumoSay(org.stypox.dicio.iris.agent.Situation.LUMO_CONFIRM, mapOf("command" to proposal.command)); return }
+        }
+        if (allowLumo && lumoEnabled && pendingNlu == null && !skillRanker.hasAnyBatches()) {
+            runLumo(utterances[0]); return
         }
         val system = org.stypox.dicio.iris.device.SystemCommands.parse(prepared,language)
         val music = org.stypox.dicio.iris.music.MusicCommands.matches(prepared,language)
@@ -206,6 +233,17 @@ class SkillEvaluatorImpl(
         val request = if(special!=null)null else org.stypox.dicio.iris.nlu.IntentRouter.route(prepared, language)
             ?: pendingNlu?.let { org.stypox.dicio.iris.nlu.IntentRouter.followUp(it, prepared, language) }
         pendingNlu = null
+        val classifiedId = when {
+            explicitAction -> "user-actions"
+            system != null -> "system-panels"
+            music -> "music-recognition"
+            request != null -> LumoRouting.id(request.kind)
+            extra != null -> LumoRouting.id(extra.kind)
+            else -> null
+        }
+        if (!LumoRouting.matches(expectedSkill, classifiedId)) {
+            lumoSay(org.stypox.dicio.iris.agent.Situation.LUMO_FAILED, mapOf("reason" to if (language == "en") "The proposed action does not match its function." else "Die vorgeschlagene Aktion passt nicht zu ihrer Funktion.")); return
+        }
         val routed = try { special ?: request?.let { intentBridge.prepare(it, prepared) } ?: extra?.let { org.stypox.dicio.iris.actions.ExtraActions.prepare(it, skillHandler) } } catch (e: Exception) {
             addErrorInteractionFromPending(e)
             return
@@ -238,6 +276,9 @@ class SkillEvaluatorImpl(
             skillContext.standardMatchHelper = null
         }
         val skillInfo = chosenSkill.skill.correspondingSkillInfo
+        if (expectedSkill != null && classifiedId == null && skillInfo.id != expectedSkill) {
+            lumoSay(org.stypox.dicio.iris.agent.Situation.LUMO_FAILED, mapOf("reason" to if (language == "en") "That command did not match the requested function." else "Das Kommando wurde nicht als die angeforderte Funktion erkannt.")); return
+        }
         // Iris: a failed reply does not consume the pending slot/candidate list or the previous output.
         if (skillInfo.id == "text" && (awaiting != null || skillRanker.hasAnyBatches())) {
             pendingNlu = awaiting
@@ -252,7 +293,7 @@ class SkillEvaluatorImpl(
 
         _state.value = _state.value.copy(
             pendingQuestion = PendingQuestion(
-                userInput = utterances[0], // Iris: preserve original transcript while matching corrected command text.
+                userInput = displayedInput, // Iris: preserve original transcript while matching corrected command text.
                 // the skill ranker would have discarded all batches, if the chosen skill was not
                 // the continuation of the last interaction (since continuing an
                 // interaction/conversation is done through the stack of batches)
@@ -281,6 +322,7 @@ class SkillEvaluatorImpl(
             }
 
             val interactionPlan = output.getInteractionPlan(skillContext)
+            if (lumoEnabled) LumoSession.rememberReceipt(expectedSkill ?: skillInfo.id, output.getSpeechOutput(skillContext), interactionPlan.reopenMicrophone)
             var recorded = false
             output.getSpeechOutput(skillContext).let { default ->
                 if (default.isNotBlank()) {
@@ -335,6 +377,86 @@ class SkillEvaluatorImpl(
         } catch (throwable: Throwable) {
             addErrorInteractionFromPending(throwable)
             return
+        }
+    }
+
+
+    private suspend fun lumoSay(situation: org.stypox.dicio.iris.agent.Situation, values: Map<String, String> = emptyMap()) {
+        val output = org.stypox.dicio.iris.actions.StructuredOutput(situation, values)
+        irisReply(output.getSpeechOutput(skillContext))
+    }
+
+    private fun lumoCapabilities(): List<LumoCapability> {
+        val items = skillHandler.enabledSkillsInfo.value.orEmpty().filter { it.id !in setOf("listening", "text") }
+            .map { LumoCapability(it.id, it.name(skillContext.android), it.sentenceExample(skillContext.android)) }
+        return items + listOf(LumoCapability("alarm", "Google Clock alarms: set, next alarm, show list. Public API date limits apply.", if (skillContext.locale.language == "en") "Set an alarm tomorrow at 13:00" else "Stelle einen Wecker morgen um 13 Uhr"),
+            LumoCapability("date", "Read the actual current date", if (skillContext.locale.language == "en") "What is the date today?" else "Welches Datum ist heute?"))
+    }
+
+    private suspend fun runLumo(input: String) {
+        try {
+            val capabilities = lumoCapabilities()
+            val reply = LumoPlanner.plan(input, skillContext.locale.language, capabilities, LumoSession.takeReceipt(), nativeTools = LumoSession.nativeTools) { prompt, request -> LumoSession.ask(prompt, request) }
+            if (!LumoPreferences.isEnabled(skillContext.android)) { lumoSay(org.stypox.dicio.iris.agent.Situation.DIALOG_CANCELLED); return }
+            when (reply) {
+                is LumoReply.Text -> {
+                    if (LumoClaims.requiresTool(input) || LumoClaims.unsupportedCompletion(reply.text)) throw LumoProtocolException("unverified_claim")
+                    lumoSay(org.stypox.dicio.iris.agent.Situation.LUMO_REPLY, mapOf("text" to reply.text))
+                }
+                is LumoReply.Ask -> {
+                    val en = skillContext.locale.language == "en"
+                    val question = when (reply.slot) {
+                        LumoSlot.TIME -> if(en) "At what time?" else "Für welche Uhrzeit?"
+                        LumoSlot.DATE -> if(en) "On which day?" else "An welchem Tag?"
+                        LumoSlot.PLACE -> if(en) "For which place?" else "Für welchen Ort?"
+                        LumoSlot.DURATION -> if(en) "For how long?" else "Für welche Dauer?"
+                        LumoSlot.TITLE -> if(en) "What should the appointment be called?" else "Wie soll der Termin heißen?"
+                        LumoSlot.TARGET -> if(en) "Which app, person or destination do you mean?" else "Welche App, Person oder welches Ziel meinst du?"
+                        LumoSlot.CHOICE -> if(en) "Which of those actions should I do first?" else "Welche der genannten Aktionen soll ich zuerst ausführen?"
+                    }
+                    lumoSay(org.stypox.dicio.iris.agent.Situation.LUMO_ASK, mapOf("question" to question))
+                }
+                is LumoReply.Tool -> {
+                    if (LumoRouting.needsConfirmation(reply)) {
+                        lumoProposalRevision = LumoPreferences.revision
+                        lumoConfirmation.remember(reply)
+                        lumoSay(org.stypox.dicio.iris.agent.Situation.LUMO_CONFIRM, mapOf("command" to reply.command))
+                        if (androidx.core.content.ContextCompat.checkSelfPermission(skillContext.android, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                            skillContext.speechOutputDevice.runWhenFinishedSpeaking { sttInputDevice.tryLoad(this::processInputEvent) }
+                        }
+                    } else executeLumoTool(reply, input)
+                }
+            }
+        } catch (e: LumoUnavailable) {
+            if (e.code == "cancelled") lumoSay(org.stypox.dicio.iris.agent.Situation.DIALOG_CANCELLED)
+            else lumoSay(org.stypox.dicio.iris.agent.Situation.LUMO_FAILED, mapOf("reason" to lumoFailure(e.code)))
+        } catch (_: LumoProtocolException) {
+            LumoSession.rejectNative("invalid_request")
+            lumoSay(org.stypox.dicio.iris.agent.Situation.LUMO_FAILED, mapOf("reason" to lumoFailure("protocol")))
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (_: Exception) { lumoSay(org.stypox.dicio.iris.agent.Situation.LUMO_FAILED, mapOf("reason" to lumoFailure("failed"))) }
+    }
+
+    private suspend fun executeLumoTool(tool: LumoReply.Tool, displayInput: String) {
+        if (!LumoPreferences.isEnabled(skillContext.android) || tool.skill !in lumoCapabilities().map { it.id }) {
+            LumoSession.rejectNative("disabled")
+            lumoSay(org.stypox.dicio.iris.agent.Situation.LUMO_FAILED, mapOf("reason" to lumoFailure("disabled"))); return
+        }
+        executingLumoSkill = tool.skill
+        try { evaluateMatchingSkill(listOf(tool.command), allowLumo = false, expectedSkill = tool.skill, displayedInput = displayInput) }
+        finally { LumoSession.rejectNative("local_result_unavailable"); executingLumoSkill = null }
+    }
+
+    private fun lumoFailure(code: String): String {
+        val en = skillContext.locale.language == "en"
+        return when (code) {
+            "timeout" -> if (en) "Lumo did not answer in time. Open the Lumo connection and check its status." else "Lumo hat nicht rechtzeitig geantwortet. Öffne die Lumo-Verbindung und prüfe den Status."
+            "connect", "page_changed" -> if (en) "Open Settings → AI / Lumo, load the page and sign in if needed." else "Öffne Einstellungen → KI / Lumo, lade die Seite und melde dich bei Bedarf an."
+            "text_mode" -> if (en) "Use normal Lumo text chat without attachments, editing, image mode or a custom Lumo." else "Nutze den normalen Lumo-Textchat ohne Anhänge, Bearbeitung, Bildmodus oder eigenes Lumo."
+            "protocol" -> if (en) "Lumo did not return a usable, verified Iris function request or answer." else "Lumo hat keinen nutzbaren, geprüften Iris-Funktionsaufruf oder Antworttext geliefert."
+            "disabled" -> if (en) "Lumo or the requested function is disabled." else "Lumo oder die angeforderte Funktion ist deaktiviert."
+            "busy" -> if (en) "Lumo is still busy. Stop its current response first." else "Lumo ist noch beschäftigt. Beende zuerst die laufende Antwort."
+            else -> if (en) "Check the Lumo page for a connection, login or usage-limit message." else "Prüfe auf der Lumo-Seite Verbindung, Anmeldung oder ein Nutzungslimit."
         }
     }
 

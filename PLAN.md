@@ -1,3 +1,17 @@
+# Aktueller Arbeitsauftrag: Lumo und kontrollierte Iris-Skills (03.11.2026)
+
+Optionaler Cloud-Modus über Protons nativen Composer im eingebetteten Lumo-Webclient, kein extra
+API-Server und kein Cookie-Export. Eingabetext → Lumo → JSON mit Request-ID/Skill-ID/Kommando →
+lokale Validierung und bestehende Iris-Permissions/Bestätigungen → echte Ausgabe über Marmalade TTS.
+Keine freien Modellbehauptungen als Bestätigung einer Android-Aktion. Private Kalender-/Kontakt-/
+Benachrichtigungsinhalte nicht als Toolresultate zur Cloud schicken. Sichtbare Einmalanfragen,
+Abbruch im Hintergrund, keine Vorladung bei deaktiviertem Modus. Klassischer Modus bleibt erhalten.
+
+Prüfen: Protokoll-/Scope-/Replay-/Bestätigungsfälle, echte Browser-Anfrage mit synthetischen Fragen,
+Webclient-Adapter im Chromium, JVM/AndroidTest-Kompilierung, vollständiger APK-Build und GitHub-Release.
+Pixel-/Login-/Mikrofonabnahme nur als bestanden melden, wenn tatsächlich ausgeführt.
+Details werden in docs/LUMO_INTEGRATION.md und dem neuen Prüfbericht festgehalten.
+
 # Aktuelle Fortschreibung (03.11.2026)
 
 Kein Laufzeit-LLM. Gemeinsame Iris-Einrichtung/Sprachchat und neun Settings-Bereiche, Dialoge/

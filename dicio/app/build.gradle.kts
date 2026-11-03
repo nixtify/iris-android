@@ -231,7 +231,7 @@ fun gitBranch(): String {
 }
 
 // Iris: embedded speech libraries; no language-model runtime in the active app.
-dependencies { implementation(project(":marmalade-stt")); implementation(project(":marmalade-tts")) }
+dependencies { implementation(project(":marmalade-stt")); implementation(project(":marmalade-tts")); implementation("androidx.webkit:webkit:1.14.0") }
 
 // Iris: never publish a music-capable APK missing its source-built native core.
 val verifyMusicFingerprintLibrary by tasks.registering {

@@ -211,3 +211,12 @@ Modellinferenz. Die Auswahl bleibt an dieselbe Situation und die echten Werte ge
 fehlende Daten werden nicht durch besonders selbstsichere Texte ersetzt. Varianten sollten im
 Vorlesen geprüft werden: Zahlenwerte als Slots, Einheiten ausgeschrieben, kurze Sätze. Ein anderer
 Antworttext erweitert keine Fähigkeit und ersetzt keine neue Slot-/Handler-Implementierung.
+
+## Lumo-Situationen (optionaler Cloudmodus)
+
+`lumo_reply`: Pflichtslot `{text}`, durch den Protokoll-/Claim-Guard akzeptierter Gesprächsinhalt.
+`lumo_ask`: `{question}`, ausschließlich native Rückfrage zu einem geprüften Slot-Enum, keine
+vom Modell erfundenen Fakten. `lumo_confirm`: `{command}` zeigt den tatsächlich vorgeschlagenen
+Befehl vor relevanten Mutationen. `lumo_failed`: `{reason}` ist eine lokale Fehlermeldung, keine
+Bestätigung. Native Toolresultate verwenden weiterhin ihre vorhandenen Situationen mit echten
+Werten. Persönlichkeitspakete erweitern keine Berechtigungen oder Skill-Scopes.

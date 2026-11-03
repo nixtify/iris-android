@@ -1,0 +1,55 @@
+{
+  "normal_lumo_webclient": true,
+  "early_access_api_used": false,
+  "external_proxy_api_used": false,
+  "device_execution": false,
+  "synthetic_questions": true,
+  "cases": [
+    {
+      "question": "Hallo, kannst du mir sagen wie spät es gerade ist?",
+      "start_status": "sent",
+      "status": "native_tool",
+      "native_function_call": true,
+      "request_matched": true,
+      "valid": true,
+      "frame": {
+        "type": "tool",
+        "command": "Wie viel Uhr ist es?",
+        "request": "synthetic-live-case-1",
+        "skill": "current_time"
+      },
+      "elapsed_ms": 7807
+    },
+    {
+      "question": "Wie wird das Wetter morgen in Paris?",
+      "start_status": "sent",
+      "status": "native_tool",
+      "native_function_call": true,
+      "request_matched": true,
+      "valid": true,
+      "frame": {
+        "type": "tool",
+        "command": "Wetter morgen in Paris",
+        "request": "synthetic-live-case-2",
+        "skill": "weather"
+      },
+      "elapsed_ms": 8130
+    },
+    {
+      "question": "Stelle mir bitte einen Wecker",
+      "start_status": "sent",
+      "status": "done",
+      "native_function_call": false,
+      "request_matched": true,
+      "valid": true,
+      "frame": {
+        "request": "synthetic-live-case-3",
+        "type": "ask",
+        "slot": "time"
+      },
+      "elapsed_ms": 19648
+    }
+  ],
+  "valid_cases": 3,
+  "native_function_calls": 2
+}

@@ -1,3 +1,29 @@
+# Aktueller Lumo-Code/Prüfstand (03.11.2026)
+
+Branch codex/iris-lumo-tools. Der spätere Nutzerauftrag verlangt einen direkten optionalen Lumo-
+Einbau und ersetzt den früheren LLM-Ausschluss. Keine externe Middleware oder Early-Access-API.
+Normalen Proton-Webclient in WebView nutzen; Sitzung bleibt privat, kein Cookie-/Passwortexport.
+NativeClientTools über window.LumoConnectors / iris_skill, per DocumentStart vor SDK-Start registriert.
+Request-ID + aktivierte Skill-ID + Kommando lokal prüfen, vor IntentBridge-Prepare Scope abgleichen;
+Dicio-Rechte/Bestätigungen bleiben wirksam. Echte Ergebnisse lokal sprechen, private Kalender-/
+Kontakt-/Benachrichtigungsinhalte nicht als Ergebnisse in die Cloud schicken. Wetter nur Breezy.
+Default klassische Bedienung, Cloud erst nach sichtbarer Aktivierung; keine Dienste/Idle-Pollschleifen.
+
+713 JVM-Tests grün, AndroidTest kompiliert; 23 echte Offline-Chromium-Fixtures grün. Drei echte
+Lumo-Webclient-Fragen gültig: Zeit/Wetter als native Toolcalls, fehlende Weckerzeit als Rückfrage.
+Kein Gerät, keine tatsächlichen Android-Aktionen im Browsertest. Host-ICU86 Muster/5 Fälle grün.
+Bericht reports/LUMO_VERIFICATION.md, Vertrag docs/LUMO_INTEGRATION.md. APK-Gesamtbuild folgt.
+Unten steht der historische Vorgänger; nicht dessen LLM-Ausschluss oder alten Download als neu melden.
+
+# Neuer Nutzerauftrag (03.11.2026): optionales Lumo-LLM mit echten Iris-Funktionen
+
+Die frühere Vorgabe „kein LLM“ ist durch den ausdrücklichen neuen Auftrag ersetzt: Lumo von Proton
+in Iris anbinden, auch über eingebetteten Webclient. Neuer Branch codex/iris-lumo-tools von
+codex/iris-shortcuts-music. STT/TTS bleiben lokal, klassischer Modus bleibt verfügbar. Cloud erst
+nach sichtbarer Aktivierung; keine Passwörter/Sitzungscookies exportieren. Lumo darf nur strukturierte,
+lokal validierte Skill-Anfragen stellen; Rechte/Bestätigungen/Datenquellen bleiben bei Iris.
+Wetter weiterhin ausschließlich Breezy. Historische Nein-LLM-Angaben unten gelten für den Vorgänger.
+
 # Iris: eindeutiger aktueller Projektkontext (03.11.2026)
 
 App-Commit `31e248f9eb23b59e9fdfb186a46c2d9b0e4f44eb`, Branch `codex/iris-shortcuts-music`, [PR #6](https://github.com/madebycli/Iris/pull/6),

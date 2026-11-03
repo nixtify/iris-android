@@ -1,3 +1,11 @@
+# Aktueller Lumo-Nachtrag (03.11.2026)
+
+Neuer Branch codex/iris-lumo-tools. Optionaler direkter Lumo-Webclient mit nativen Iris-Tool-Aufrufen,
+keine externe API-Middleware oder Early-Access-API. 713 JVM-Tests/0 Fehler, AndroidTest kompiliert;
+23 Offline-Chromium-Fixtures/0 Fehler, drei echte Webclient-Anfragen gültig (zwei native Callbacks).
+Keine Android-/Pixel-/Login-/Audio-/Provider-Abnahme. Neuer Gesamt-APK-Build folgt, alte Downloads
+unten sind Vorgänger. Vertrag docs/LUMO_INTEGRATION.md; Prüfung reports/LUMO_VERIFICATION.md.
+
 # Tatsächlicher Stand: Sprachaktionen und Musikerkennung (03.11.2026)
 
 App-Commit `31e248f9eb23b59e9fdfb186a46c2d9b0e4f44eb`, Branch `codex/iris-shortcuts-music`, [PR #6](https://github.com/madebycli/Iris/pull/6),

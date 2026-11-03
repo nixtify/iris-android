@@ -1,5 +1,8 @@
 package org.stypox.dicio.iris.ui
 
+import org.stypox.dicio.iris.lumo.*
+import androidx.compose.ui.zIndex
+
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -59,6 +62,8 @@ fun IrisRoot(iris: IrisAssistant, incoming: Intent?, onConsumed: () -> Unit, vm:
     val route = entry?.destination?.route ?: if (iris.prefs.unifiedSetupDone) "home" else "setup"
     var wizard by rememberSaveable { mutableStateOf(!iris.prefs.unifiedSetupDone) }
     val context = LocalContext.current
+    remember(context) { LumoPreferences.initialize(context) }
+    val cloudEnabled by LumoPreferences.enabled.collectAsStateWithLifecycle()
     val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val sttTotal = 2
     var localStt by rememberSaveable { mutableIntStateOf(1) }
@@ -70,7 +75,7 @@ fun IrisRoot(iris: IrisAssistant, incoming: Intent?, onConsumed: () -> Unit, vm:
     val setupVisible = wizard && route in SetupRoutes
     val page = progress.position(stage, if (stage == 1) localStt else if (stage == 2) localTts else 1)
     val rootPage = route == "home" || route == "settings"
-    val sharedToolbar = rootPage || setupVisible || route in listOf("assistant", "skills", "alarms", "weather", "setup/review", "setup", "iris/stt-setup", "tts/setup", "iris/stt-settings", "iris/tts-settings", "about", "test-tools", "custom-actions", SttRoutes.Settings, TtsRoutes.Settings)
+    val sharedToolbar = rootPage || setupVisible || route in listOf("assistant", "skills", "alarms", "weather", "setup/review", "setup", "iris/stt-setup", "tts/setup", "iris/stt-settings", "iris/tts-settings", "about", "test-tools", "custom-actions", "lumo", "lumo-web", SttRoutes.Settings, TtsRoutes.Settings)
     fun gotoStage(index: Int) { iris.prefs.setupStage = index; nav.navigate(SetupRoutes[index]) { launchSingleTop = true } }
     fun openRoot(destination: String) {
         wizard = false
@@ -114,10 +119,12 @@ fun IrisRoot(iris: IrisAssistant, incoming: Intent?, onConsumed: () -> Unit, vm:
                     "iris/stt-settings" -> label("Spracherkennung", "Speech recognition")
                     "iris/tts-settings" -> label("Stimme und Sprachausgabe", "Voice and speech output")
                     "about" -> label("Über Iris", "About Iris")
+                    "lumo", "lumo-web" -> label("KI / Lumo", "AI / Lumo")
                     "custom-actions" -> label("Eigene Aktionen", "My actions")
                     "test-tools" -> label("Testwerkzeuge", "Test tools")
                     else -> label("Sprache und Design", "Language and appearance")
                 }) }, navigationIcon = { if (!rootPage && nav.previousBackStackEntry != null) IconButton(onClick = { backDispatcher?.onBackPressed() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, label("Zurück", "Back")) } })
+                if (route == "lumo-web") TextButton(onClick = { openRoot("home") }) { Text(label("Zum Iris-Sprachchat", "Return to Iris chat")) }
                 if (setupVisible) {
                     LinearProgressIndicator(progress = { page.toFloat() / progress.total }, modifier = Modifier.fillMaxWidth())
                     Text(label("Noch ${progress.total - page} Seiten", "${progress.total - page} pages remaining"), Modifier.padding(horizontal = 20.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium)
@@ -131,12 +138,15 @@ fun IrisRoot(iris: IrisAssistant, incoming: Intent?, onConsumed: () -> Unit, vm:
             }
         }
     ) { padding ->
-        NavHost(nav, startDestination = if (iris.prefs.unifiedSetupDone) "home" else "setup", modifier = Modifier.padding(padding)) {
+        Box(Modifier.fillMaxSize().padding(padding)) {
+        NavHost(nav, startDestination = if (iris.prefs.unifiedSetupDone) "home" else "setup", modifier = Modifier.fillMaxSize()) {
             composable("alarm/ringing/{id}") { alarmEntry ->
                 val id = alarmEntry.arguments?.getString("id")?.toIntOrNull() ?: -1
                 RingingAlarm(id) { nav.navigate("home") { popUpTo(nav.graph.id) { inclusive = true } } }
             }
-            composable("home") { VoiceChat(vm) }
+            composable("home") { VoiceChat(vm, onLumo = { LumoSession.cancel(); nav.navigate("lumo") }) }
+            composable("lumo") { IrisLumoSettings(onConnect = { LumoSession.cancel(); nav.navigate("lumo-web") }) }
+            composable("lumo-web") { }
             composable("settings") {
                 SettingsMenu( onOpen = { nav.navigate(it) }, onSetup = { wizard = true; if (iris.prefs.unifiedSetupDone) iris.prefs.setupStage = 0; nav.navigate("setup") { launchSingleTop = true } })
             }
@@ -184,6 +194,8 @@ fun IrisRoot(iris: IrisAssistant, incoming: Intent?, onConsumed: () -> Unit, vm:
                 settingsContent = { IrisOutputSettings(onVoices = { nav.navigate(TtsRoutes.Voices) },
                     onModels = { nav.navigate(TtsRoutes.Engines) }, onPerformance = { nav.navigate(TtsRoutes.AdvancedSettings) }) })
         }
+        if (cloudEnabled) IrisLumoHost(showPage = route == "lumo-web", modifier = Modifier.fillMaxSize().zIndex(if (route == "lumo-web") 1f else -1f))
+        }
     }
 }
 
@@ -191,7 +203,7 @@ fun IrisRoot(iris: IrisAssistant, incoming: Intent?, onConsumed: () -> Unit, vm:
 private fun SetupWelcome(resumable: Boolean, onContinue: () -> Unit, onTextOnly: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(label("Deine Stimme. Deine Daten.", "Your voice. Your data."), style = MaterialTheme.typography.headlineMedium)
-        Text(label("Ein Ablauf: Mikrofon und Sprachmodell für STT, Stimme für TTS und ein Testsatz. Wecker und Wetter kannst du später nach Bedarf freigeben. Kein LLM und kein dauerhaft lauschender Dienst.", "One flow: microphone and STT model, TTS voice and a speech test. Set up alarms and weather later when needed. No LLM or always-listening service."))
+        Text(label("Ein Ablauf: Mikrofon und Sprachmodell für STT, Stimme für TTS und ein Testsatz. Wecker und Wetter kannst du später nach Bedarf freigeben. Lumo kannst du später optional aktivieren. Kein dauerhaft lauschender Dienst.", "One flow: microphone and STT model, TTS voice and a speech test. Set up alarms and weather later when needed. Enable Lumo separately if wanted. No always-listening service."))
         Button(onClick = onContinue, modifier = Modifier.fillMaxWidth()) { Text(if (resumable) label("Einrichtung fortsetzen", "Continue setup") else label("Einrichten", "Set up")) }
         TextButton(onClick = onTextOnly) { Text(label("Zunächst mit Text testen", "Try text first")) }
     }
@@ -200,12 +212,13 @@ private fun SetupWelcome(resumable: Boolean, onContinue: () -> Unit, onTextOnly:
 @Composable
 private fun SettingsMenu(onOpen: (String) -> Unit, onSetup: () -> Unit) {
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { Text(label("9 Bereiche · Iris-Einstellungen", "9 sections · Iris settings"), style = MaterialTheme.typography.labelLarge) }
+        item { Text(label("10 Bereiche · Iris-Einstellungen", "10 sections · Iris settings"), style = MaterialTheme.typography.labelLarge) }
         val groups = listOf(
             Triple("assistant", "Sprache und Design", "Language and appearance"),
             Triple("iris/stt-settings", "Spracherkennung", "Speech recognition"),
             Triple("iris/tts-settings", "Stimme und Sprachausgabe", "Voice and speech output"),
             Triple("skills", "Fähigkeiten und Berechtigungen", "Capabilities and permissions"),
+            Triple("lumo", "KI / Lumo · optional", "AI / Lumo · optional"),
             Triple("personality", "Persönlichkeit", "Personality"),
             Triple("custom-actions", "Eigene Aktionen", "My actions"),
             Triple("alarms", "Wecker", "Alarms"), Triple("weather", "Wetter über Breezy Weather", "Weather via Breezy Weather"),
@@ -217,12 +230,14 @@ private fun SettingsMenu(onOpen: (String) -> Unit, onSetup: () -> Unit) {
 }
 
 @Composable
-private fun VoiceChat(vm: IrisViewModel) {
+private fun VoiceChat(vm: IrisViewModel, onLumo: () -> Unit) {
     val context = LocalContext.current
     val log by vm.evaluator.state.collectAsStateWithLifecycle()
     val mic by vm.input.uiState.collectAsStateWithLifecycle()
     val speech by vm.speech.phase.collectAsStateWithLifecycle()
     val music by org.stypox.dicio.iris.music.MusicRecognition.phase.collectAsStateWithLifecycle()
+    val lumo by LumoSession.phase.collectAsStateWithLifecycle()
+    val cloudEnabled by LumoPreferences.enabled.collectAsStateWithLifecycle()
     val rows = log.interactions.flatMap { it.questionsAnswers }
     val scroll = rememberLazyListState()
     var text by rememberSaveable { mutableStateOf("") }
@@ -248,11 +263,15 @@ private fun VoiceChat(vm: IrisViewModel) {
         onDispose { vm.evaluator.permissionRequester = { false }; replies.trySend(false) }
     }
     LaunchedEffect(rows.size, log.pendingQuestion?.userInput) {
-        val count = rows.size + (if (rows.isEmpty()) 1 else 0) + (if (log.pendingQuestion != null) 1 else 0)
+        val count = rows.size + (if (cloudEnabled) 1 else 0) + (if (rows.isEmpty()) 1 else 0) + (if (log.pendingQuestion != null) 1 else 0)
         if (count > 0) scroll.animateScrollToItem(count - 1)
     }
     Column(Modifier.fillMaxSize().imePadding()) {
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = scroll, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (cloudEnabled) item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Lumo · Cloud", style = MaterialTheme.typography.labelMedium)
+                TextButton(onClick = onLumo) { Text(label("Verbindung", "Connection")) }
+            } }
             if (rows.isEmpty()) item {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(label("Womit kann ich helfen?", "How can I help?"), style = MaterialTheme.typography.headlineSmall)
@@ -278,10 +297,12 @@ private fun VoiceChat(vm: IrisViewModel) {
         Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 FilledIconButton(onClick = {
+                    if (lumo != LumoPhase.IDLE) LumoSession.cancel()
                     if (musicActive) org.stypox.dicio.iris.music.MusicRecognition.cancel()
                     else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) { permissionMessage = ""; vm.input.onClick(vm.evaluator::processInputEvent) }
                     else microphone.launch(Manifest.permission.RECORD_AUDIO)
                 }, modifier = Modifier.size(72.dp)) { Icon(if (activeMic) Icons.Default.Stop else Icons.Default.Mic, if (activeMic) label("Aufnahme beenden", "Stop recording") else label("Mikrofon starten", "Start microphone"), Modifier.size(32.dp)) }
+                if (lumo != LumoPhase.IDLE) TextButton(onClick = { LumoSession.cancel() }) { Text(label("Anfrage stoppen", "Stop request")) }
                 if (speech != org.stypox.dicio.iris.speech.SpeechPhase.IDLE) TextButton(onClick = { vm.speech.stopSpeaking() }) { Text(label("Antwort stoppen", "Stop reply")) }
             }
             Text(when {
@@ -290,6 +311,8 @@ private fun VoiceChat(vm: IrisViewModel) {
                 music == org.stypox.dicio.iris.music.MusicPhase.RECORDING -> label("Hört Musik · tippen zum Abbrechen", "Listening to music · tap to cancel")
                 music == org.stypox.dicio.iris.music.MusicPhase.FINGERPRINT -> label("Berechnet den Musik-Fingerabdruck", "Computing music fingerprint")
                 music == org.stypox.dicio.iris.music.MusicPhase.NETWORK -> label("Fragt Shazam", "Requesting Shazam")
+                lumo == LumoPhase.PREPARING -> label("Verbindet mit Lumo", "Connecting to Lumo")
+                lumo == LumoPhase.WAITING -> label("Lumo antwortet", "Waiting for Lumo")
                 evaluating -> label("Anfrage wird verarbeitet", "Processing request")
                 speech == org.stypox.dicio.iris.speech.SpeechPhase.SPEAKING -> label("Iris spricht", "Iris is speaking")
                 speech == org.stypox.dicio.iris.speech.SpeechPhase.PREPARING -> label("Sprachausgabe wird vorbereitet", "Preparing speech output")

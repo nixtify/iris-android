@@ -1,3 +1,16 @@
+# Neu: Lumo direkt in Iris (03.11.2026)
+
+Optionaler Lumo-Cloudmodus über den normalen Webclient, mit nativen Iris-/Dicio-Tool-Aufrufen und
+lokaler Marmalade-STT/TTS. Kein zusätzlicher Server, keine Early-Access-API und kein API-Key nötig.
+Einstellungen → KI / Lumo, klassische Bedienung bleibt verfügbar. Nur aktivierte Funktionen,
+lokale Rechte/Bestätigungen, Wetter weiterhin Breezy. Keine privaten Kalender-/Kontakt-/Benach-
+richtigungsinhalte als Toolresultate an Lumo senden. Zehn Settings-Bereiche, Einrichtung unverändert.
+
+[Integration](docs/LUMO_INTEGRATION.md) · [Prüfbericht](reports/LUMO_VERIFICATION.md).
+713 JVM-Tests und23 Offline-Browser-Fixtures grün; drei echte Lumo-Webclient-Fragen gültig, davon
+zwei native Funktionsaufrufe. Kein Pixel-Gerätetest. Neuer APK-Gesamtbuild folgt; die unten verlinkte
+APK ist der Vorgänger ohne Lumo. Ältere „kein LLM“-Angaben unten gelten für diesen Vorgänger.
+
 ## Neuer Ausbau
 
 [Großer Plan](docs/roadmap/IRIS_EXPANSION.md) · [Befehle mit tatsächlichem Status](docs/CAPABILITIES.md).
