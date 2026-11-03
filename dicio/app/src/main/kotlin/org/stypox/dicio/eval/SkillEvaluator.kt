@@ -35,6 +35,9 @@ interface SkillEvaluator {
     var permissionRequester: suspend (List<Permission>) -> Boolean
 
     fun processInputEvent(event: InputEvent)
+
+    // Iris: expose actual enabled skills to the single foreground Lumo host.
+    fun lumoConfiguration(): LumoConfiguration
 }
 
 class SkillEvaluatorImpl(
@@ -392,7 +395,7 @@ class SkillEvaluatorImpl(
         irisReply(output.getSpeechOutput(skillContext))
     }
 
-    fun lumoConfiguration() = LumoConfiguration(skillContext.locale.language, lumoCapabilities())
+    override fun lumoConfiguration() = LumoConfiguration(skillContext.locale.language, lumoCapabilities())
 
     private fun lumoCapabilities(): List<LumoCapability> {
         val items = skillHandler.enabledSkillsInfo.value.orEmpty().filter { it.id !in setOf("listening", "text") }

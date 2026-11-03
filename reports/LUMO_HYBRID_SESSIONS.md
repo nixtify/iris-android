@@ -52,6 +52,10 @@
 
 ## Noch offen / Handy-Abnahme
 
+Erster vollständiger CI-Lauf41667755226 scheiterte vor den Tests an einer fehlenden Deklaration von
+lumoConfiguration in der SkillEvaluator-Schnittstelle. Die Implementierung war bereits vorhanden;
+Schnittstelle und Screenshot-Fake wurden ergänzt. Dieser fehlgeschlagene Lauf ist kein Testnachweis.
+
 Automatisches Cookie-/WebStorage-Löschen auf Vanadium, Unterbrechen/Fortsetzen, App-Neustart und
 Wiederanlauf am nächsten Tag, Modelleinstellung/Proton-Freigaben und voller Sprachpfad. Init/Folge-
 prompts können extern länger dauern; keine garantierten2Sekunden. Authentifizierter Neue-Unterhaltung-

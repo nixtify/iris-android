@@ -16,6 +16,9 @@ class FakeSkillEvaluator : SkillEvaluator {
 
     override var permissionRequester: suspend (List<Permission>) -> Boolean = { true }
 
+    // Iris: screenshot fixtures expose no real Android tools or cloud actions.
+    override fun lumoConfiguration() = org.stypox.dicio.iris.lumo.LumoConfiguration("en", emptyList())
+
     override fun processInputEvent(event: InputEvent) {
     }
 }
