@@ -8,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
@@ -16,6 +17,7 @@ import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Contacts
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Movie
@@ -105,6 +107,37 @@ fun ServicesScreen(
                     if (state.notificationAccess) Icon(Icons.Filled.CheckCircle, stringResource(R.string.onb_perm_granted), tint = MaterialTheme.colorScheme.primary)
                 },
             )
+        }
+
+        SettingsSectionLabel(stringResource(R.string.services_section_search))
+        SettingsGroup {
+            val prefs = context.getSharedPreferences("iris-search", android.content.Context.MODE_PRIVATE)
+            var engine by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(prefs.getString("engine", null)) }
+            var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+            SettingsItem(
+                icon = Icons.Outlined.Search,
+                title = stringResource(R.string.services_search_engine),
+                subtitle = org.stypox.dicio.iris.actions.SearchProvider.find(engine)?.label ?: stringResource(R.string.services_search_default),
+                onClick = { open = true },
+            )
+            if (open) {
+                @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class) androidx.compose.material3.ModalBottomSheet(onDismissRequest = { open = false }) {
+                    Column(Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
+                        SettingsItem(
+                            title = stringResource(R.string.services_search_default),
+                            onClick = { prefs.edit().remove("engine").apply(); engine = null; open = false },
+                            trailingContent = { if (engine == null) Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.primary) },
+                        )
+                        org.stypox.dicio.iris.actions.SearchProvider.entries.forEach { p ->
+                            SettingsItem(
+                                title = p.label,
+                                onClick = { prefs.edit().putString("engine", p.name).apply(); engine = p.name; open = false },
+                                trailingContent = { if (engine == p.name) Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.primary) },
+                            )
+                        }
+                    }
+                }
+            }
         }
 
         SettingsSectionLabel(stringResource(R.string.services_section_contacts))

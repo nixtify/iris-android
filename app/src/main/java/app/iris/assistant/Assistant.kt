@@ -103,6 +103,8 @@ class Assistant @Inject constructor(
         data class Draft(val draft: CalendarDraft) : Pending
         data class Choose(val draft: CalendarDraft, val calendars: List<DeviceCalendar>, val start: Instant) : Pending
         data class RunAction(val action: UserAction) : Pending
+        /** Asked once before the first online lookup (lyrics, translation); a yes is remembered. [rerun] is the original sentence. */
+        data class Online(val rerun: String) : Pending
         data class CallChoose(val entries: List<ChatCard.Contacts.Entry>) : Pending
         data class Confirm(val draft: CalendarDraft, val calendar: DeviceCalendar, val start: Instant, val zone: ZoneId) : Pending
     }
@@ -175,6 +177,18 @@ class Assistant @Inject constructor(
 
         // 2b. Daily overview ("what is on today").
         LocalChat.overviewRequest(text)?.let { req -> return Reply(overview.speak(req, locale)) }
+
+        // 3l. Lyrics and translation: looked up online, only after the user agreed once.
+        app.iris.skills.LyricsCommands.parse(text, lang)?.let { song ->
+            skill = "lyrics"
+            if (!onlineAllowed()) return askOnline(text, lang == "de", if (lang == "de") "den Titel an genius.com" else "the title to genius.com")
+            return lyricsReply(song, lang == "de")
+        }
+        app.iris.skills.TranslationCommands.parse(text, lang)?.let { req ->
+            skill = "translation"
+            if (!onlineAllowed()) return askOnline(text, lang == "de", if (lang == "de") "den Text an lingva.ml" else "the text to lingva.ml")
+            return translationReply(req, lang == "de")
+        }
 
         // 3c. "Call Anna": find the contact, show the numbers as a card, open the dialer.
         app.iris.skills.CallCommands.parse(text, lang)?.let { who ->
@@ -340,6 +354,11 @@ class Assistant @Inject constructor(
         }
         is Pending.Choose -> DialogReply.ordinal(input)?.takeIf { it in 1..open.calendars.size }
             ?.let { confirmation(open.draft, open.calendars[it - 1], open.start, open.zone(), locale, say) }
+        is Pending.Online -> when (DialogReply.confirmation(input)) {
+            true -> { setOnlineAllowed(true); respondInternal(open.rerun) }
+            false -> Reply(say(Situation.DIALOG_CANCELLED, emptyMap()))
+            null -> null
+        }
         is Pending.CallChoose -> {
             val n = DialogReply.ordinal(input)?.takeIf { it in 1..open.entries.size }
             val byName = if (n == null) open.entries.firstOrNull { e -> Normalizer.normalize(input).let { t -> t.isNotBlank() && Normalizer.normalize(e.label.orEmpty()).let { l -> l.isNotBlank() && t.contains(l) } } } else null
@@ -486,6 +505,33 @@ class Assistant @Inject constructor(
             IrisLog.w("Assistant", "provider error: ${e.javaClass.simpleName}")
             Reply(if (de) "Das hat nicht geklappt." else "That did not work.", ok = false)
         }
+    }
+
+    private fun onlineAllowed() = context.getSharedPreferences("iris-online", Context.MODE_PRIVATE).getBoolean("lookups", false)
+    private fun setOnlineAllowed(v: Boolean) { context.getSharedPreferences("iris-online", Context.MODE_PRIVATE).edit().putBoolean("lookups", v).apply() }
+
+    private fun askOnline(rerun: String, de: Boolean, what: String): Reply {
+        pending = Pending.Online(rerun)
+        return Reply(if (de) "Dafür schicke ich $what. Ist das okay? Ich merke mir deine Antwort." else "For that I send $what. Is that okay? I will remember your answer.")
+    }
+
+    private suspend fun lyricsReply(song: String, de: Boolean): Reply {
+        val l = app.iris.skills.OnlineLookup.lyrics(song)
+            ?: return Reply(listOf(
+                if (de) "Zu \"$song\" habe ich keinen Liedtext gefunden." else "I found no lyrics for \"$song\".",
+                if (de) "Den Text von \"$song\" finde ich gerade nicht." else "I cannot find the lyrics of \"$song\" right now.",
+            ).random(), ok = false)
+        val said = if (de) "Hier ist der Text von ${l.title} von ${l.artist}." else "Here are the lyrics of ${l.title} by ${l.artist}."
+        return Reply("${l.title} · ${l.artist}\n\n${l.text}".take(6000), spoken = said)
+    }
+
+    private suspend fun translationReply(req: app.iris.skills.TranslationCommands.Request, de: Boolean): Reply {
+        val target = req.target?.let { app.iris.skills.TranslationCommands.languageCode(it) } ?: if (de) "en" else "de"
+        val out = app.iris.skills.OnlineLookup.translate(req.text, "auto", target)
+            ?: return Reply(if (de) "Die Übersetzung hat gerade nicht geklappt." else "The translation did not work just now.", ok = false)
+        val name = app.iris.skills.TranslationCommands.nameOf(target, de)
+        val appLang = if (de) "de" else "en"
+        return Reply("$name: $out", spoken = if (target == appLang) out else (if (de) "Auf $name heißt das: $out" else "In $name that is: $out"))
     }
 
     private suspend fun callRequest(who: String, de: Boolean): Reply {

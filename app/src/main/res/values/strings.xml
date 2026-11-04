@@ -2373,4 +2373,7 @@
     <string name="services_section_contacts">Contacts</string>
     <string name="services_contacts">Read contacts</string>
     <string name="onb_perm_contacts_desc">To find the person when you say “call Anna”.</string>
+    <string name="services_section_search">Web search</string>
+    <string name="services_search_engine">Search engine</string>
+    <string name="services_search_default">Phone default</string>
 </resources>

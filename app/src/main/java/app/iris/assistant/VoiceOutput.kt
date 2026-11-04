@@ -30,6 +30,8 @@ class VoiceOutput @Inject constructor(
 ) {
     suspend fun speak(text: String): Boolean {
         if (text.isBlank()) return false
+        val t0 = android.os.SystemClock.elapsedRealtime()
+        IrisLog.d("Voice", "speak requested chars=${text.length}")
         val style = profiles.style() ?: return false
         val voice = voices.findById(style.voiceId) ?: return false
         if (installer.verify(voice.engine) !is InstallState.Installed) {
@@ -37,7 +39,8 @@ class VoiceOutput @Inject constructor(
             return false
         }
         // Through the engine's TextToSpeech service (the primary profile is applied by the service itself).
-        val ok = speakViaService(text)
+        val ok = speakViaService(text, t0)
+        IrisLog.d("Voice", "speak finished ok=$ok after ${android.os.SystemClock.elapsedRealtime() - t0} ms")
         if (ok != null) return ok
         val result = player.speak(
             text, style.voiceId, style.speed, style.effectBlocks, style.phonemizationLanguage, style.expressiveness, style.sentencePauseMs,
@@ -72,12 +75,16 @@ class VoiceOutput @Inject constructor(
     }
 
     /** True/false when the service handled it, null if the service is unavailable (then the player path is used). */
-    private suspend fun speakViaService(text: String): Boolean? {
+    private suspend fun speakViaService(text: String, t0: Long): Boolean? {
+        val wasReady = tts != null
         val t = engine() ?: return null
+        IrisLog.d("Voice", "speech service ready (was warm=$wasReady) after ${android.os.SystemClock.elapsedRealtime() - t0} ms")
         val id = "iris-${System.nanoTime()}"
         return suspendCancellableCoroutine { cont ->
             t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) = Unit
+                override fun onStart(utteranceId: String?) { IrisLog.d("Voice", "first audio started after ${android.os.SystemClock.elapsedRealtime() - t0} ms") }
+                override fun onBeginSynthesis(utteranceId: String?, sampleRateInHz: Int, audioFormat: Int, channelCount: Int) { IrisLog.d("Voice", "synthesis began after ${android.os.SystemClock.elapsedRealtime() - t0} ms rate=$sampleRateInHz") }
+                override fun onError(utteranceId: String?, errorCode: Int) { IrisLog.w("Voice", "speech error code=$errorCode after ${android.os.SystemClock.elapsedRealtime() - t0} ms"); if (utteranceId == id && cont.isActive) cont.resume(false) }
                 override fun onDone(utteranceId: String?) { if (utteranceId == id && cont.isActive) cont.resume(true) }
                 @Deprecated("Deprecated in Java")
                 override fun onError(utteranceId: String?) { if (utteranceId == id && cont.isActive) cont.resume(false) }

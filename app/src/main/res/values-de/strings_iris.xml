@@ -307,4 +307,7 @@
     <string name="services_section_contacts">Kontakte</string>
     <string name="services_contacts">Kontakte lesen</string>
     <string name="onb_perm_contacts_desc">Um die Person zu finden, wenn du „Ruf Anna an“ sagst.</string>
+    <string name="services_section_search">Websuche</string>
+    <string name="services_search_engine">Suchmaschine</string>
+    <string name="services_search_default">Standard des Telefons</string>
 </resources>

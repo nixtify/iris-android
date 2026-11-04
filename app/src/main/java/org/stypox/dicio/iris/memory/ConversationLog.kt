@@ -17,8 +17,8 @@ data class LogEntry(val atMs: Long, val language: String, val route: String, val
 
 /** Pure formatting and bounds for the opt-in conversation log. */
 object ConversationLogFormat {
-    const val MAX_ENTRIES = 500
-    const val MAX_TEXT = 300
+    const val MAX_ENTRIES = 5000
+    const val MAX_TEXT = 600
     fun entry(now: Long, language: String, route: String, reason: String, skill: String, user: String, reply: String) =
         LogEntry(now, language.take(8), route.take(16), reason.take(24), skill.take(40), user.filterNot { it.isISOControl() }.take(MAX_TEXT), reply.filterNot { it.isISOControl() }.take(MAX_TEXT))
 
@@ -50,15 +50,19 @@ object ConversationLogFormat {
 object ConversationLog {
     private fun file(context: Context) = File(context.applicationContext.filesDir, "iris-conversations.jsonl")
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences("iris-memory", Context.MODE_PRIVATE)
-    fun enabled(context: Context): Boolean = prefs(context).getBoolean("log-enabled", false)
+    /** Off by default; a full-logs test build (perf) starts with it on, so unanswered questions can be learned from. */
+    fun enabled(context: Context): Boolean = prefs(context).getBoolean("log-enabled", com.anisync.android.BuildConfig.FULL_LOGS)
     fun setEnabled(context: Context, value: Boolean) { prefs(context).edit().putBoolean("log-enabled", value).apply(); if (!value) clear(context) }
 
     @Synchronized fun append(context: Context, entry: LogEntry) {
         if (!enabled(context)) return
         try {
             val f = file(context)
-            val lines = (if (f.exists()) f.readLines() else emptyList()) + entry.json().toString()
-            f.writeText(lines.takeLast(ConversationLogFormat.MAX_ENTRIES).joinToString("\n") + "\n")
+            f.appendText(entry.json().toString() + "\n")
+            // Trim only now and then, so each line does not rewrite the whole file.
+            if (f.length() > ConversationLogFormat.MAX_ENTRIES * 400L) {
+                f.writeText(f.readLines().takeLast(ConversationLogFormat.MAX_ENTRIES).joinToString("\n") + "\n")
+            }
         } catch (_: Exception) { }
     }
     @Synchronized fun read(context: Context): List<LogEntry> = try { file(context).takeIf { it.exists() }?.readLines().orEmpty().mapNotNull { LogEntry.parse(it) } } catch (_: Exception) { emptyList() }

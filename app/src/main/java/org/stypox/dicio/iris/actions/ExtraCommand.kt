@@ -10,6 +10,11 @@ object ExtraCommandParser {
         val t=DialogReply.normalize(raw)
         if (t.length<=60 && org.stypox.dicio.iris.nlu.nluRegex("^(?:wie|wieviel|was|zeig|zeige|sag|how|what|show|tell)\\b.*\\b(?:akku|akkustand|akkuzustand|batterie|ladestand|ladezustand|battery)\\b").containsMatchIn(t) &&
             !org.stypox.dicio.iris.nlu.nluRegex("\\b(?:tausch|kaufen|spar|sparen|saver|replace|buy)\\b").containsMatchIn(t)) return ExtraCommand(ExtraKind.BATTERY)
+        // Battery asked round the corner: "how much percent is left", "what's the power at", "wie voll ist mein Handy".
+        if (t.length <= 60 && !t.any { it.isDigit() } &&
+            org.stypox.dicio.iris.nlu.nluRegex("\\b(?:how much|how full|what|whats|what s|wie viel|wieviel|wie voll|wie hoch|wie lange|was|wie)\\b").containsMatchIn(t) &&
+            org.stypox.dicio.iris.nlu.nluRegex("\\b(?:power|percent|charge|juice|prozent|strom|ladung|saft|energie|akku|batterie|battery|handy voll|phone left|left on my phone)\\b").containsMatchIn(t) &&
+            !org.stypox.dicio.iris.nlu.nluRegex("\\b(?:wetter|weather|temperatur|strompreis|steckdose|wecker|alarm|timer|von|of|rechne|calculate)\\b").containsMatchIn(t)) return ExtraCommand(ExtraKind.BATTERY)
         if (t in setOf("wie viel akku habe ich", "wie viel prozent akku hat mein handy noch", "wie viel akku hat mein handy", "akkustand", "akku", "battery", "battery level", "how much battery do i have", "what is my battery level")) return ExtraCommand(ExtraKind.BATTERY)
         val media = mapOf("pause" to "pause", "pausiere" to "pause", "musik pausieren" to "pause", "pausiere die musik" to "pause", "pause music" to "pause", "stop music" to "pause",
             "weiter" to "play", "musik fortsetzen" to "play", "resume music" to "play", "continue music" to "play",

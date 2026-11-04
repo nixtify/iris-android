@@ -81,7 +81,8 @@ class DeviceService(private val context: Context) {
     private fun search(c: ExtraCommand, en: Boolean): String {
         val query = c.text.trim()
         if (query.isEmpty()) return if (en) "What should I search for?" else "Wonach soll ich suchen?"
-        val ok = if (c.provider != null) start(Intent(Intent.ACTION_VIEW, Uri.parse(c.provider.url(query))))
+        val engine = c.provider ?: org.stypox.dicio.iris.actions.SearchProvider.find(context.getSharedPreferences("iris-search", Context.MODE_PRIVATE).getString("engine", null))
+        val ok = if (engine != null) start(Intent(Intent.ACTION_VIEW, Uri.parse(engine.url(query))))
         else start(Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, query))
         return when {
             !ok -> if (en) "No app could open that search." else "Keine App konnte diese Suche öffnen."
