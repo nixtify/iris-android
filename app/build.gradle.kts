@@ -64,7 +64,7 @@ android {
 
     defaultConfig {
         applicationId = "app.iris"
-        minSdk = 26
+        minSdk = 28
         targetSdk = 37
         versionCode = 22
         versionName = "3.3.0"
