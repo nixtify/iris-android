@@ -52,6 +52,18 @@ class WeatherService(private val context: Context) {
         return say(result.situation, result.slots)
     }
 
+    /** The forecast sentence, or null when there is no real forecast (not connected, no place, stale, missing period). */
+    fun forecastText(request: RoutedIntent, locale: Locale): String? {
+        if (!WeatherStore.enabled(context)) return null
+        val places = WeatherStore.places(context)
+        val city = request.place ?: fallbackCity() ?: return null
+        val place = BreezyData.match(places, city) ?: return null
+        val scale = if (locale.country in FAHRENHEIT_COUNTRIES) TemperatureScale.FAHRENHEIT else TemperatureScale.CELSIUS
+        val result = WeatherForecast.answer(place, request, ZonedDateTime.now(), ZoneId.systemDefault(), locale, scale)
+        if (result.situation != Situation.WEATHER_IMPORTED) return null
+        return PersonaDefaults.pack(if (locale.language == "de") "de" else "en").render(result.situation, result.slots)
+    }
+
     private companion object {
         val FAHRENHEIT_COUNTRIES = setOf("US", "LR", "MM", "BS", "BZ", "KY", "PW")
     }
