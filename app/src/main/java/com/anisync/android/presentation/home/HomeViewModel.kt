@@ -13,6 +13,7 @@ import androidx.lifecycle.viewModelScope
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -63,24 +64,38 @@ class HomeViewModel @Inject constructor(
      * again for the answer. Tapping again ends it. Typing and sending by hand stay untouched.
      */
     fun toggleListening(onProblem: (ListenProblem) -> Unit) {
-        if (listenJob?.isActive == true) {
-            // Tapping the microphone again ends the voice conversation, wherever it is (listening, thinking, speaking).
-            speech.stop(); voice.stop(); answerJob?.cancel(); listenJob?.cancel()
+        if (_listening.value) {
+            // Tapping while she listens ends the voice conversation.
+            stopVoice()
             return
         }
         if (!speech.isReady()) {
             onProblem(ListenProblem.NoModel)
             return
         }
+        // Tapping while she thinks or speaks: cut the answer off and listen right away (no second tap needed).
+        val previous = listenJob
+        answerJob?.cancel()
         voice.stop()
         // Voice mode has priority over typing: whatever was typed is dropped.
         draft = ""
         listenJob = viewModelScope.launch {
-            _voiceSession.value = true
-            try {
+            previous?.cancelAndJoin()
+            runVoice(onProblem)
+        }
+    }
+
+    private fun stopVoice() {
+        speech.stop(); voice.stop(); answerJob?.cancel(); listenJob?.cancel()
+        _voiceSession.value = false
+    }
+
+    private suspend fun runVoice(onProblem: (ListenProblem) -> Unit) {
+        try {
             var again = true
             while (again) {
                 again = false
+                _voiceSession.value = true
                 app.iris.log.IrisLog.d("Speech", "listen start")
                 var finalText: String? = null
                 try {
@@ -104,6 +119,7 @@ class HomeViewModel @Inject constructor(
                 } finally {
                     _listening.value = false
                     _heard.value = ""
+                    _voiceSession.value = false // the bar is free again while she thinks and speaks
                     app.iris.log.IrisLog.d("Speech", "listen end")
                 }
                 finalText?.let { text ->
@@ -112,9 +128,8 @@ class HomeViewModel @Inject constructor(
                     again = assistant.awaitingAnswer
                 }
             }
-            } finally {
-                _voiceSession.value = false
-            }
+        } finally {
+            _voiceSession.value = false
         }
     }
 
@@ -134,7 +149,11 @@ class HomeViewModel @Inject constructor(
     }
 
     /** The user pressed send: show the line, let the assistant answer, then speak the answer if a voice is set up. */
-    fun send(text: String) { answer(text) }
+    fun send(text: String) {
+        // Sending by hand takes over from a running voice conversation (she stops talking, no re-listen).
+        listenJob?.cancel()
+        answer(text)
+    }
 
     private fun answer(text: String): Job {
         val clean = text.trim()

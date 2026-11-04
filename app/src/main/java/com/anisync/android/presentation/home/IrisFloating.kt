@@ -30,6 +30,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -41,7 +45,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -122,6 +125,17 @@ fun FloatingComposer(
         NavBarStyle.FLOATING -> RoundedCornerShape(radius)
         NavBarStyle.ANCHORED -> RoundedCornerShape(radius)
     }
+    // The text cursor belongs to typing only: it goes away when the keyboard closes or voice mode starts.
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+    val imeVisible = androidx.compose.foundation.layout.WindowInsets.isImeVisible
+    var imeWasShown by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var focused by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(imeVisible, voiceActive) {
+        if (imeVisible) imeWasShown = true
+        else if (imeWasShown) { imeWasShown = false; focusManager.clearFocus() }
+        if (voiceActive) focusManager.clearFocus()
+    }
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = shape,
@@ -150,8 +164,8 @@ fun FloatingComposer(
                     textStyle = MaterialTheme.typography.bodyLarge.copy(
                         color = MaterialTheme.colorScheme.onSurface
                     ),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                                        modifier = Modifier.fillMaxWidth(),
+                    cursorBrush = SolidColor(if (focused && imeVisible) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent),
+                    modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
                 )
             }
             // Fixed slot so the field never jumps; the arrow has no background of its own.

@@ -65,6 +65,7 @@ enum class Situation(val key: String, val required: Set<String>, val allowed: Se
     MEMORY_EMPTY("memory_empty", emptySet(), emptySet()),
     SMALLTALK_COMPLIMENT("smalltalk_compliment", emptySet(), emptySet()),
     SMALLTALK_INSULT("smalltalk_insult", emptySet(), emptySet()),
+    SMALLTALK_RUDE("smalltalk_rude", emptySet(), emptySet()),
     SMALLTALK_LOVE("smalltalk_love", emptySet(), emptySet()),
     SMALLTALK_TIRED("smalltalk_tired", emptySet(), emptySet()),
     SMALLTALK_BORED("smalltalk_bored", emptySet(), emptySet()),
@@ -223,7 +224,8 @@ data class PersonaPack(
 object PersonaDefaults {
     fun pack(language: String): PersonaPack {
         val en = language == "en"
-        return PersonaPack("builtin-$language", "Iris", "", emptyMap(), mapOf(
+        val extra = SmallTalkExtras.extra(en)
+        val base = mapOf(
             Situation.WEATHER_IMPORTED to listOf(if (en) "For {city}, {period}: {temperature}. {condition} {advice}" else "Für {city}, {period}: {temperature}. {condition} {advice}"),
             Situation.WEATHER_CONNECTION to listOf(if (en) "No weather data received. Set up the Breezy Weather connection in Settings → Weather." else "Es liegen keine Wetterdaten vor. Bitte in Einstellungen → Wetter die Breezy-Weather-Verbindung einrichten."),
             Situation.WEATHER_CITY_MISSING to listOf(if (en) "No data for {city} was shared. Add that place in Breezy Weather and refresh it." else "Für {city} wurden keine Daten geteilt. Bitte den Ort in Breezy Weather hinzufügen und aktualisieren."),
@@ -301,6 +303,9 @@ object PersonaDefaults {
             Situation.OVERVIEW to listOf(if (en) "Overview for {date}. {body}" else "Übersicht für {date}. {body}"),
             Situation.UNKNOWN to if (en) listOf("What would you like me to do?", "Which action do you mean?", "What should I do with that?")
                 else listOf("Was möchtest du machen?", "Welche Aktion meinst du?", "Was soll ich damit machen?")
-        ))
+        )
+        val merged = base.toMutableMap()
+        for ((k, v) in extra) merged[k] = (merged[k].orEmpty() + v).distinct()
+        return PersonaPack("builtin-$language", "Iris", "", emptyMap(), merged)
     }
 }

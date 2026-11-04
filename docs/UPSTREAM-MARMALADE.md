@@ -35,3 +35,9 @@ the Japanese frontend (Open JTalk, `libopenjtalk-jni.so`), Vosk, TFLite (wake wo
 ## Not verified yet
 Kotlin of both modules compiles. The native libraries and the engines have not been run on a device in this
 rebuild; nothing is wired into the app yet.
+
+## Iris patch: StartPolicy (short replies)
+
+`marmalade-tts/.../playback/StartPolicy.kt`: replies up to 20 s of played audio are rendered completely before playback
+starts (avoids silent gaps / half words when a middle sentence renders slowly). Regenerate `iris-patches/` with
+`tools/marmalade-sync.sh diff tts <checkout>` after the next upstream pull. Not yet confirmed on a device.
