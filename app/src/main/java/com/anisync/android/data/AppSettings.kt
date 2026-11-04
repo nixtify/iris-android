@@ -10,18 +10,10 @@ import com.anisync.android.BuildConfig
 import com.anisync.android.R
 import com.anisync.android.data.AppSettings.Companion.MAX_GRID_COLUMNS
 import com.anisync.android.data.AppSettings.Companion.MIN_GRID_COLUMNS
-import com.anisync.android.domain.FeedFilter
-import com.anisync.android.domain.FeedMediaType
-import com.anisync.android.domain.FeedScope
-import com.anisync.android.domain.ScoreFormat
-import com.anisync.android.domain.media.MediaHost
-import com.anisync.android.type.MediaType
 import com.anisync.android.ui.theme.AppPaletteStyles
 import com.anisync.android.ui.theme.FontAxisOverrides
 import com.anisync.android.ui.theme.TypeCategory
 import com.anisync.android.ui.theme.TypographyOverrides
-import com.anisync.android.widget.UpNextWidgetProvider
-import com.anisync.android.widget.core.WidgetRefresh
 import com.materialkolor.PaletteStyle
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -63,30 +55,6 @@ fun ThemeMode.toNightMode(): Int = when (this) {
 }
 
 /**
- * Layout mode used by the discover search results overlay. Persisted so the
- * user's preferred density (rows vs grid of posters) survives app restarts.
- */
-enum class DiscoverViewMode {
-    LIST,
-    GRID
-}
-
-/**
- * Which tab a cold launch opens on.
- *
- * [LAST_VISITED] is the behaviour the app has always had and stays the default; the rest pin the
- * app to one tab however the user left it. The last visited tab keeps being recorded either way, so
- * switching back to [LAST_VISITED] resumes where the user actually was.
- */
-enum class StartScreen(val tabKey: String?) {
-    LAST_VISITED(null),
-    LIBRARY("library"),
-    DISCOVER("discover"),
-    FEED("feed"),
-    FORUM("forum")
-}
-
-/**
  * Visual style of the bottom navigation bar.
  *
  *  - [ANCHORED]: bar pinned to the bottom edge with rounded top corners.
@@ -98,63 +66,6 @@ enum class NavBarStyle {
 }
 
 /**
- * Cover-image quality picked from AniList's [CoverImage] sizes. Applied app-wide
- * via a Coil interceptor that rewrites AniList CDN cover URLs to the chosen size,
- * so every cover (cards, lists, detail screens) follows this preference.
- *
- * Order matches the picker (largest first). Persisted by name so reordering
- * doesn't shift saved values.
- */
-enum class CoverQuality {
-    EXTRA_LARGE,
-    LARGE,
-    MEDIUM
-}
-
-/**
- * Preferred streaming service for widget icons.
- * Icons are loaded from AniList CDN URLs (same as external links).
- * Note: Icon URLs are from AniList's external links API and may change over time.
- */
-enum class StreamingService(
-    val displayName: String,
-    val iconUrl: String?,
-    @DrawableRes val fallbackDrawable: Int,
-    val brandColor: String
-) {
-    NONE(
-        displayName = "None",
-        iconUrl = null,
-        fallbackDrawable = android.R.drawable.ic_media_play,
-        brandColor = "#FFFFFF"
-    ),
-    CRUNCHYROLL(
-        displayName = "Crunchyroll",
-        iconUrl = "https://s4.anilist.co/file/anilistcdn/link/icon/5-AWN2pVlluCOO.png",
-        fallbackDrawable = R.drawable.ic_streaming_fallback,
-        brandColor = "#F47521"
-    ),
-    NETFLIX(
-        displayName = "Netflix",
-        iconUrl = "https://s4.anilist.co/file/anilistcdn/link/icon/10-rVGPom8RCiwH.png",
-        fallbackDrawable = R.drawable.ic_streaming_fallback,
-        brandColor = "#E50914"
-    ),
-    AMAZON_PRIME(
-        displayName = "Amazon Prime Video",
-        iconUrl = "https://s4.anilist.co/file/anilistcdn/link/icon/21-bDoNIomehkOx.png",
-        fallbackDrawable = R.drawable.ic_streaming_fallback,
-        brandColor = "#00A8E1"
-    ),
-    BILIBILI(
-        displayName = "Bilibili TV",
-        iconUrl = "https://s4.anilist.co/file/anilistcdn/link/icon/119-NCwGvCjFADGQ.png",
-        fallbackDrawable = R.drawable.ic_streaming_fallback,
-        brandColor = "#00A1D6"
-    )
-}
-
-/**
  * Centralized app settings manager using SharedPreferences.
  * Provides reactive StateFlows for all settings to enable UI updates.
  */
@@ -163,10 +74,10 @@ class AppSettings @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
     private val prefs: SharedPreferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-    
+
     // Coroutine scope for widget updates
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    
+
     // Theme setting
     private val _themeMode = MutableStateFlow(
         ThemeMode.entries.getOrElse(prefs.getInt(KEY_THEME_MODE, ThemeMode.SYSTEM.ordinal)) { ThemeMode.SYSTEM }
@@ -200,30 +111,14 @@ class AppSettings @Inject constructor(
     // Avatar background enabled setting
     private val _avatarBackgroundEnabled = MutableStateFlow(prefs.getBoolean(KEY_AVATAR_BACKGROUND_ENABLED, true))
     val avatarBackgroundEnabled: StateFlow<Boolean> = _avatarBackgroundEnabled.asStateFlow()
-    
+
     // Disable avatar shape for own profile setting
     private val _disableAvatarShapeProfile = MutableStateFlow(prefs.getBoolean(KEY_DISABLE_AVATAR_SHAPE_PROFILE, false))
     val disableAvatarShapeProfile: StateFlow<Boolean> = _disableAvatarShapeProfile.asStateFlow()
 
-    // When on, visiting another user's profile retints the app (MaterialKolor seed) with their
-    // AniList profile color. Device-local appearance preference; default off (opt-in).
-    private val _respectUserProfileColors = MutableStateFlow(prefs.getBoolean(KEY_RESPECT_PROFILE_COLORS, false))
-    val respectUserProfileColors: StateFlow<Boolean> = _respectUserProfileColors.asStateFlow()
-
-    // When on, a media page retints itself (MaterialKolor seed) from the cover artwork's own color.
-    // Device-local appearance preference; default on, since a flat page for every title is what it
-    // exists to fix.
-    private val _mediaArtworkTheming = MutableStateFlow(prefs.getBoolean(KEY_MEDIA_ARTWORK_THEMING, true))
-    val mediaArtworkTheming: StateFlow<Boolean> = _mediaArtworkTheming.asStateFlow()
-    
     // Haptic feedback setting
     private val _hapticEnabled = MutableStateFlow(prefs.getBoolean(KEY_HAPTIC_ENABLED, true))
     val hapticEnabled: StateFlow<Boolean> = _hapticEnabled.asStateFlow()
-
-    // Offer the score sheet when a quick action finishes a title that has no score yet. Default on,
-    // since asking at the moment the title ends is the point of it.
-    private val _scoreOnComplete = MutableStateFlow(prefs.getBoolean(KEY_SCORE_ON_COMPLETE, true))
-    val scoreOnComplete: StateFlow<Boolean> = _scoreOnComplete.asStateFlow()
 
     // App lock: require the device screen lock (biometric or PIN/pattern/password) to open the app.
     // Device-local privacy toggle; default off.
@@ -244,50 +139,11 @@ class AppSettings @Inject constructor(
     )
     val navBarCornerRadius: StateFlow<Float> = _navBarCornerRadius.asStateFlow()
 
-    // Whether tapping the current tab twice opens that tab's search. The first tap always scrolls
-    // to the top; this only governs the second one, so turning it off costs nothing else.
-    private val _navBarDoubleTapSearch =
-        MutableStateFlow(prefs.getBoolean(KEY_NAV_BAR_DOUBLE_TAP_SEARCH, true))
-    val navBarDoubleTapSearch: StateFlow<Boolean> = _navBarDoubleTapSearch.asStateFlow()
-
-    // Whether holding a back arrow opens the trail of pages behind it. Off, a long press is a tap.
-    private val _backTrailEnabled = MutableStateFlow(prefs.getBoolean(KEY_BACK_TRAIL, true))
-    val backTrailEnabled: StateFlow<Boolean> = _backTrailEnabled.asStateFlow()
-
     private fun readNavBarStyle(): NavBarStyle {
         val name = runCatching { prefs.getString(KEY_NAV_BAR_STYLE, null) }.getOrNull()
         return runCatching { NavBarStyle.valueOf(name ?: NavBarStyle.ANCHORED.name) }
             .getOrDefault(NavBarStyle.ANCHORED)
     }
-    
-    // Notifications setting
-    private val _notificationsEnabled = MutableStateFlow(prefs.getBoolean(KEY_NOTIFICATIONS_ENABLED, false))
-    val notificationsEnabled: StateFlow<Boolean> = _notificationsEnabled.asStateFlow()
-
-    // Score Format setting
-    private val _userScoreFormat = MutableStateFlow(
-        ScoreFormat.entries.getOrElse(prefs.getInt(KEY_USER_SCORE_FORMAT, ScoreFormat.POINT_100.ordinal)) { ScoreFormat.POINT_100 }
-    )
-    val userScoreFormat: StateFlow<ScoreFormat> = _userScoreFormat.asStateFlow()
-    
-    // Title language setting
-    private val _titleLanguage = MutableStateFlow(
-        TitleLanguage.entries.getOrElse(prefs.getInt(KEY_TITLE_LANGUAGE, TitleLanguage.ROMAJI.ordinal)) { TitleLanguage.ROMAJI }
-    )
-    val titleLanguage: StateFlow<TitleLanguage> = _titleLanguage.asStateFlow()
-
-    // Staff & character name language. Mirrored from the AniList account option
-    // (UserOptions.staffNameLanguage); applied client-side when rendering staff/character names.
-    private val _staffNameLanguage = MutableStateFlow(
-        StaffNameLanguage.entries.getOrElse(
-            prefs.getInt(KEY_STAFF_NAME_LANGUAGE, StaffNameLanguage.ROMAJI_WESTERN.ordinal)
-        ) { StaffNameLanguage.ROMAJI_WESTERN }
-    )
-    val staffNameLanguage: StateFlow<StaffNameLanguage> = _staffNameLanguage.asStateFlow()
-
-    // Cover image quality setting
-    private val _coverQuality = MutableStateFlow(readCoverQuality())
-    val coverQuality: StateFlow<CoverQuality> = _coverQuality.asStateFlow()
 
     /**
      * Reads the cover quality preference, migrating older builds that stored it as an
@@ -312,30 +168,24 @@ class AppSettings @Inject constructor(
         prefs.edit().putString(KEY_COVER_QUALITY, migrated.name).apply()
         return migrated
     }
-    
-// Preferred streaming service setting
-    private val _preferredStreamingService = MutableStateFlow(
-        StreamingService.entries.getOrElse(prefs.getInt(KEY_PREFERRED_STREAMING_SERVICE, StreamingService.NONE.ordinal)) { StreamingService.NONE }
-    )
-    val preferredStreamingService: StateFlow<StreamingService> = _preferredStreamingService.asStateFlow()
-    
+
     // ==========================================================================
     // THEME PALETTE SETTINGS
     // ==========================================================================
-    
+
     // Selected palette ID (e.g., "dynamic", "pink", "blue", or "custom")
     private val _selectedPaletteId = MutableStateFlow(
         prefs.getString(KEY_SELECTED_PALETTE, "dynamic") ?: "dynamic"
     )
     val selectedPaletteId: StateFlow<String> = _selectedPaletteId.asStateFlow()
-    
+
     // Custom seed color (when user picks their own color)
     // Use prefs.contains() instead of sentinel value to avoid collision with Color(0x00000000)
     private val _customSeedColor = MutableStateFlow<Color?>(
         if (prefs.contains(KEY_CUSTOM_SEED_COLOR)) Color(prefs.getInt(KEY_CUSTOM_SEED_COLOR, 0)) else null
     )
     val customSeedColor: StateFlow<Color?> = _customSeedColor.asStateFlow()
-    
+
     // Palette style for color generation
     private val _paletteStyle = MutableStateFlow(
         AppPaletteStyles.getOrElse(prefs.getInt(KEY_PALETTE_STYLE, 0)) { PaletteStyle.TonalSpot }
@@ -351,20 +201,6 @@ class AppSettings @Inject constructor(
     // Updates settings
     private val _autoUpdateEnabled = MutableStateFlow(prefs.getBoolean(KEY_AUTO_UPDATE_ENABLED, false))
     val autoUpdateEnabled: StateFlow<Boolean> = _autoUpdateEnabled.asStateFlow()
-
-    private val _allowPrerelease = MutableStateFlow(prefs.getBoolean(KEY_ALLOW_PRERELEASE, false))
-    val allowPrerelease: StateFlow<Boolean> = _allowPrerelease.asStateFlow()
-
-    // Library Custom Lists settings separated by media type
-    private val _animeListOrder = MutableStateFlow(
-        prefs.getString(KEY_ANIME_LIST_ORDER, "")?.split(",")?.filter { it.isNotEmpty() } ?: emptyList()
-    )
-    val animeListOrder: StateFlow<List<String>> = _animeListOrder.asStateFlow()
-
-    private val _mangaListOrder = MutableStateFlow(
-        prefs.getString(KEY_MANGA_LIST_ORDER, "")?.split(",")?.filter { it.isNotEmpty() } ?: emptyList()
-    )
-    val mangaListOrder: StateFlow<List<String>> = _mangaListOrder.asStateFlow()
 
     /**
      * The viewer's advanced scoring categories, in AniList's order. The order is what the save
@@ -383,59 +219,6 @@ class AppSettings @Inject constructor(
     private val _mangaAdvancedScoringEnabled = MutableStateFlow(prefs.getBoolean(KEY_MANGA_ADVANCED_SCORING_ENABLED, false))
     val mangaAdvancedScoringEnabled: StateFlow<Boolean> = _mangaAdvancedScoringEnabled.asStateFlow()
 
-    private val _hiddenAnimeLists = MutableStateFlow(
-        prefs.getStringSet(KEY_HIDDEN_ANIME_LISTS, emptySet()) ?: emptySet()
-    )
-    val hiddenAnimeLists: StateFlow<Set<String>> = _hiddenAnimeLists.asStateFlow()
-
-    private val _hiddenMangaLists = MutableStateFlow(
-        prefs.getStringSet(KEY_HIDDEN_MANGA_LISTS, emptySet()) ?: emptySet()
-    )
-    val hiddenMangaLists: StateFlow<Set<String>> = _hiddenMangaLists.asStateFlow()
-
-    private val _showPrivateEntries = MutableStateFlow(
-        prefs.getBoolean(KEY_SHOW_PRIVATE_ENTRIES, true)
-    )
-    val showPrivateEntries: StateFlow<Boolean> = _showPrivateEntries.asStateFlow()
-
-    // Effective "show adult content" flag, followed by search + the activity feed. Mirrored from the
-    // local-first options state (UserOptions.displayAdultContent); see UserOptionsRepositoryImpl.
-    private val _showAdultContent = MutableStateFlow(
-        prefs.getBoolean(KEY_SHOW_ADULT_CONTENT, false)
-    )
-    val showAdultContent: StateFlow<Boolean> = _showAdultContent.asStateFlow()
-
-    // AniList's 18+ sub-options, mirrored the same way. They only count while adult content is on.
-    private val _adultInSearch = MutableStateFlow(prefs.getBoolean(KEY_ADULT_IN_SEARCH, true))
-    val adultInSearch: StateFlow<Boolean> = _adultInSearch.asStateFlow()
-
-    private val _adultInQuickSearch = MutableStateFlow(prefs.getBoolean(KEY_ADULT_IN_QUICK_SEARCH, true))
-    val adultInQuickSearch: StateFlow<Boolean> = _adultInQuickSearch.asStateFlow()
-
-    private val _othersAdultActivity = MutableStateFlow(prefs.getBoolean(KEY_OTHERS_ADULT_ACTIVITY, true))
-    val othersAdultActivity: StateFlow<Boolean> = _othersAdultActivity.asStateFlow()
-
-    /**
-     * Discover's rail order, per media type. The two tabs do not carry the same set (the airing
-     * timeline is anime only, Releasing now is manga only), so one shared order could not describe
-     * both. Stored as ids joined on a comma; [com.anisync.android.domain.DiscoverSection] repairs
-     * the list against the current build on read.
-     */
-    /** The Overview's section order and which of them are switched off. */
-    private val _forumSectionOrder = MutableStateFlow(readCsv(KEY_FORUM_SECTIONS))
-    val forumSectionOrder: StateFlow<List<String>> = _forumSectionOrder.asStateFlow()
-
-    private val _hiddenForumSections = MutableStateFlow(
-        prefs.getStringSet(KEY_FORUM_HIDDEN_SECTIONS, emptySet()) ?: emptySet()
-    )
-    val hiddenForumSections: StateFlow<Set<String>> = _hiddenForumSections.asStateFlow()
-
-    private val _discoverAnimeSectionOrder = MutableStateFlow(readCsv(KEY_DISCOVER_ANIME_SECTIONS))
-    val discoverAnimeSectionOrder: StateFlow<List<String>> = _discoverAnimeSectionOrder.asStateFlow()
-
-    private val _discoverMangaSectionOrder = MutableStateFlow(readCsv(KEY_DISCOVER_MANGA_SECTIONS))
-    val discoverMangaSectionOrder: StateFlow<List<String>> = _discoverMangaSectionOrder.asStateFlow()
-
     /** Rails the viewer switched off, per media type. */
     private val _hiddenDiscoverAnimeSections = MutableStateFlow(
         prefs.getStringSet(KEY_DISCOVER_ANIME_HIDDEN, emptySet()) ?: emptySet()
@@ -452,40 +235,11 @@ class AppSettings @Inject constructor(
     private fun readCsv(key: String): List<String> =
         prefs.getString(key, "")?.split(",")?.filter { it.isNotEmpty() } ?: emptyList()
 
-    private val _discoverSearchViewMode = MutableStateFlow(
-        DiscoverViewMode.entries.getOrElse(
-            prefs.getInt(KEY_DISCOVER_SEARCH_VIEW_MODE, DiscoverViewMode.LIST.ordinal)
-        ) { DiscoverViewMode.LIST }
-    )
-    val discoverSearchViewMode: StateFlow<DiscoverViewMode> = _discoverSearchViewMode.asStateFlow()
-
-    // Last selected library tab (per media type)
-    private val _lastSelectedAnimeTab = MutableStateFlow(
-        prefs.getString(KEY_LAST_SELECTED_ANIME_TAB, null)
-    )
-    val lastSelectedAnimeTab: StateFlow<String?> = _lastSelectedAnimeTab.asStateFlow()
-
-    private val _lastSelectedMangaTab = MutableStateFlow(
-        prefs.getString(KEY_LAST_SELECTED_MANGA_TAB, null)
-    )
-    val lastSelectedMangaTab: StateFlow<String?> = _lastSelectedMangaTab.asStateFlow()
-
-    // Last selected activity-feed scope (Global vs Following). Persisted so the feed
-    // opens on the tab the user actually reads instead of always resetting to Global.
-    private val _lastFeedScope = MutableStateFlow(readFeedScope())
-    val lastFeedScope: StateFlow<FeedScope> = _lastFeedScope.asStateFlow()
-
     private fun readFeedScope(): FeedScope {
         val name = runCatching { prefs.getString(KEY_FEED_SCOPE, null) }.getOrNull()
         return runCatching { FeedScope.valueOf(name ?: FeedScope.GLOBAL.name) }
             .getOrDefault(FeedScope.GLOBAL)
     }
-
-    // Library view density: grid of posters (true) vs single-column list (false). One choice for the
-    // whole screen — switching layout on any list switches every list. Persisted so it survives
-    // restarts instead of resetting to grid.
-    private val _libraryGridView = MutableStateFlow(prefs.getBoolean(KEY_LIBRARY_GRID_VIEW, true))
-    val libraryGridView: StateFlow<Boolean> = _libraryGridView.asStateFlow()
 
     // Poster-grid columns: automatic (adaptive to window width) vs a manual fixed count (2..8).
     // Surfaced via the Library view bottom sheet and applied app-wide via posterGridColumns().
@@ -498,106 +252,11 @@ class AppSettings @Inject constructor(
     )
     val gridColumnCount: StateFlow<Int> = _gridColumnCount.asStateFlow()
 
-    // Show the user's saved score on Library list/grid cards. Persisted like the other Library view
-    // options so the choice survives restarts.
-    private val _showScoreOnCards = MutableStateFlow(prefs.getBoolean(KEY_SHOW_SCORE_ON_CARDS, true))
-    val showScoreOnCards: StateFlow<Boolean> = _showScoreOnCards.asStateFlow()
-
-    // Two-pane list/detail split, stored as the list pane's width fraction so a resized split
-    // survives app restarts (M3 panes guidance). Only real split widths are written here; the
-    // fully-collapsed state is a transient per-session toggle, not a width preference.
-    private val _paneListFraction = MutableStateFlow(
-        prefs.getFloat(KEY_PANE_LIST_FRACTION, DEFAULT_PANE_LIST_FRACTION).coerceIn(0f, 1f)
-    )
-    val paneListFraction: StateFlow<Float> = _paneListFraction.asStateFlow()
-
-    // Two-pane editor/preview split, stored as the editor pane's width fraction so a resized split
-    // survives app restarts. Independent of [paneListFraction] (different context + default ratio).
-    private val _paneEditorFraction = MutableStateFlow(
-        prefs.getFloat(KEY_PANE_EDITOR_FRACTION, DEFAULT_PANE_EDITOR_FRACTION).coerceIn(0f, 1f)
-    )
-    val paneEditorFraction: StateFlow<Float> = _paneEditorFraction.asStateFlow()
-
-    // Two-pane calendar split, stored as the month-grid pane's width fraction. Independent of the
-    // other two splits (the grid + day panes are both permanent, so it has its own default ratio).
-    private val _paneCalendarFraction = MutableStateFlow(
-        prefs.getFloat(KEY_PANE_CALENDAR_FRACTION, DEFAULT_PANE_CALENDAR_FRACTION).coerceIn(0f, 1f)
-    )
-    val paneCalendarFraction: StateFlow<Float> = _paneCalendarFraction.asStateFlow()
-
-    // Two-pane profile split, stored as the identity pane's width fraction. Independent of the other
-    // splits (the identity + tabbed-content panes are both permanent, so it has its own ratio).
-    private val _paneProfileFraction = MutableStateFlow(
-        prefs.getFloat(KEY_PANE_PROFILE_FRACTION, DEFAULT_PANE_PROFILE_FRACTION).coerceIn(0f, 1f)
-    )
-    val paneProfileFraction: StateFlow<Float> = _paneProfileFraction.asStateFlow()
-
-    // Library sort option + direction, stored by LibrarySort enum name. Persisted so the chosen sort
-    // survives app restarts instead of resetting to the default (Airing Soon) on every launch.
-    private val _librarySortOption =
-        MutableStateFlow(prefs.getString(KEY_LIBRARY_SORT_OPTION, DEFAULT_LIBRARY_SORT) ?: DEFAULT_LIBRARY_SORT)
-    val librarySortOption: StateFlow<String> = _librarySortOption.asStateFlow()
-    private val _librarySortAscending = MutableStateFlow(prefs.getBoolean(KEY_LIBRARY_SORT_ASCENDING, true))
-    val librarySortAscending: StateFlow<Boolean> = _librarySortAscending.asStateFlow()
-
-    // Last selected feed content filter (All / Status / List).
-    private val _feedFilter = MutableStateFlow(readFeedFilter())
-    val feedFilter: StateFlow<FeedFilter> = _feedFilter.asStateFlow()
-
     private fun readFeedFilter(): FeedFilter {
         val name = runCatching { prefs.getString(KEY_FEED_FILTER, null) }.getOrNull()
         return runCatching { FeedFilter.valueOf(name ?: FeedFilter.ALL.name) }
             .getOrDefault(FeedFilter.ALL)
     }
-
-    // Last selected feed media type. Kept apart from the Library and Discover ones: the feed asks
-    // the question about other people's list activity, not about your own shelf.
-    private val _feedMediaType = MutableStateFlow(
-        if (prefs.getBoolean(KEY_FEED_MEDIA_TYPE_MANGA, false)) {
-            FeedMediaType.MANGA
-        } else {
-            FeedMediaType.ANIME
-        }
-    )
-    val feedMediaType: StateFlow<FeedMediaType> = _feedMediaType.asStateFlow()
-
-    // Collapse a run of list updates from one person into a single feed card.
-    private val _groupFeedListUpdates =
-        MutableStateFlow(prefs.getBoolean(KEY_FEED_GROUP_LIST_UPDATES, true))
-    val groupFeedListUpdates: StateFlow<Boolean> = _groupFeedListUpdates.asStateFlow()
-
-    // Last selected media type (Anime vs Manga), stored per surface so the Library
-    // and Discover screens each keep their own preference. Encoded as a boolean
-    // (true = Manga) to stay independent of the generated MediaType enum's encoding.
-    private val _libraryMediaType = MutableStateFlow(
-        if (prefs.getBoolean(KEY_LIBRARY_MEDIA_TYPE_MANGA, false)) MediaType.MANGA else MediaType.ANIME
-    )
-    val libraryMediaType: StateFlow<MediaType> = _libraryMediaType.asStateFlow()
-
-    private val _discoverMediaType = MutableStateFlow(
-        if (prefs.getBoolean(KEY_DISCOVER_MEDIA_TYPE_MANGA, false)) MediaType.MANGA else MediaType.ANIME
-    )
-    val discoverMediaType: StateFlow<MediaType> = _discoverMediaType.asStateFlow()
-
-    // Last selected forum feed (stored by enum name) and category filter
-    // (stored as the AniList category id, or absent when browsing all categories).
-    private val _forumFeed = MutableStateFlow(prefs.getString(KEY_FORUM_FEED, null))
-    val forumFeed: StateFlow<String?> = _forumFeed.asStateFlow()
-
-    // AniList merged Misc (17) into General (7), so a stored Misc would open an empty feed.
-    private val _forumCategoryId = MutableStateFlow(
-        prefs.getInt(KEY_FORUM_CATEGORY_ID, -1).takeIf { it >= 0 }?.let { if (it == 17) 7 else it }
-    )
-    val forumCategoryId: StateFlow<Int?> = _forumCategoryId.asStateFlow()
-
-    // Last visited main bottom-nav tab key ("library" / "discover" / "feed" / "forum").
-    // Restored as the nav-graph start destination on cold launch so the app reopens
-    // on the screen the user left. Profile and Settings are intentionally never stored.
-    private val _lastMainTab = MutableStateFlow(prefs.getString(KEY_LAST_MAIN_TAB, null))
-    val lastMainTab: StateFlow<String?> = _lastMainTab.asStateFlow()
-
-    private val _startScreen = MutableStateFlow(readStartScreen())
-    val startScreen: StateFlow<StartScreen> = _startScreen.asStateFlow()
 
     private fun readStartScreen(): StartScreen {
         val name = runCatching { prefs.getString(KEY_START_SCREEN, null) }.getOrNull()
@@ -614,37 +273,6 @@ class AppSettings @Inject constructor(
     // ==========================================================================
     // MEDIA UPLOAD SETTINGS — third-party host config for in-composer attach
     // ==========================================================================
-
-    private val _mediaHost = MutableStateFlow(readMediaHost())
-    val mediaHost: StateFlow<MediaHost> = _mediaHost.asStateFlow()
-
-    private val _litterboxDuration = MutableStateFlow(
-        prefs.getString(KEY_LITTERBOX_DURATION, "1h").orEmpty().ifBlank { "1h" }
-    )
-    val litterboxDuration: StateFlow<String> = _litterboxDuration.asStateFlow()
-
-    private val _customHostUrl = MutableStateFlow(prefs.getString(KEY_CUSTOM_HOST_URL, "").orEmpty())
-    val customHostUrl: StateFlow<String> = _customHostUrl.asStateFlow()
-
-    private val _customHostFileField = MutableStateFlow(
-        prefs.getString(KEY_CUSTOM_HOST_FIELD, "fileToUpload").orEmpty()
-    )
-    val customHostFileField: StateFlow<String> = _customHostFileField.asStateFlow()
-
-    private val _customHostAuthHeader = MutableStateFlow(
-        prefs.getString(KEY_CUSTOM_HOST_AUTH, "").orEmpty()
-    )
-    val customHostAuthHeader: StateFlow<String> = _customHostAuthHeader.asStateFlow()
-
-    private val _customHostResponseJsonPath = MutableStateFlow(
-        prefs.getString(KEY_CUSTOM_HOST_JSON_PATH, "").orEmpty()
-    )
-    val customHostResponseJsonPath: StateFlow<String> = _customHostResponseJsonPath.asStateFlow()
-
-    // Optional Catbox account userhash. When set, uploads are bound to the user's
-    // Catbox account so they can view/manage them at catbox.moe; blank = anonymous.
-    private val _catboxUserHash = MutableStateFlow(prefs.getString(KEY_CATBOX_USERHASH, "").orEmpty())
-    val catboxUserHash: StateFlow<String> = _catboxUserHash.asStateFlow()
 
     private fun readMediaHost(): MediaHost {
         val name = runCatching { prefs.getString(KEY_MEDIA_HOST, null) }.getOrNull()
@@ -776,14 +404,6 @@ class AppSettings @Inject constructor(
     // BACK TRAIL TIPS: three at most between them, and none once the trail is used
     // ==========================================================================
 
-    /** Whether a back arrow may still point at its long press. */
-    fun backTrailTipsAllowed(): Boolean =
-        prefs.getInt(KEY_BACK_TRAIL_TIPS_SHOWN, 0) < MAX_BACK_TRAIL_TIPS &&
-            !prefs.getBoolean(KEY_BACK_TRAIL_OPENED, false)
-
-    /** Whether the tip for the first long chain has had its one showing. */
-    fun backTrailFirstTipShown(): Boolean = prefs.getBoolean(KEY_BACK_TRAIL_FIRST_TIP, false)
-
     fun noteBackTrailTip(first: Boolean) {
         val editor = prefs.edit()
             .putInt(KEY_BACK_TRAIL_TIPS_SHOWN, prefs.getInt(KEY_BACK_TRAIL_TIPS_SHOWN, 0) + 1)
@@ -799,35 +419,6 @@ class AppSettings @Inject constructor(
     // ==========================================================================
     // SUPPORT CARD — the tip nudge shown once after an update
     // ==========================================================================
-
-    private val _supportPromptVisible = MutableStateFlow(false)
-    val supportPromptVisible: StateFlow<Boolean> = _supportPromptVisible.asStateFlow()
-
-    /**
-     * Raises the card when this launch is the first on a newer build. A fresh install records the
-     * running version and stays quiet: onboarding already asks enough of a first run.
-     */
-    fun noteAppVersion() {
-        val seen = prefs.getInt(KEY_LAST_SEEN_VERSION_CODE, 0)
-        if (seen == 0) {
-            prefs.edit().putInt(KEY_LAST_SEEN_VERSION_CODE, BuildConfig.VERSION_CODE).apply()
-            return
-        }
-        if (seen < BuildConfig.VERSION_CODE) _supportPromptVisible.value = true
-    }
-
-    /**
-     * Puts the card away and marks this build seen, so the next update raises it again. The version
-     * is written here rather than when the card goes up: a process death before the user answered
-     * should show it again, not spend the one chance this update gets.
-     */
-    fun dismissSupportPrompt() {
-        _supportPromptVisible.value = false
-        prefs.edit().putInt(KEY_LAST_SEEN_VERSION_CODE, BuildConfig.VERSION_CODE).apply()
-    }
-
-    /** The newest build the support prompt has recorded, or 0 if it never ran. */
-    fun lastSeenVersionCode(): Int = prefs.getInt(KEY_LAST_SEEN_VERSION_CODE, 0)
 
     /** Raises the card over the running app without an update behind it (Developer Tools). */
     fun showSupportPrompt() {
@@ -860,7 +451,7 @@ class AppSettings @Inject constructor(
         _avatarShape.value = shape
         prefs.edit().putString(KEY_AVATAR_SHAPE, shape.name).apply()
     }
-    
+
     fun setAvatarBackgroundEnabled(enabled: Boolean) {
         _avatarBackgroundEnabled.value = enabled
         prefs.edit().putBoolean(KEY_AVATAR_BACKGROUND_ENABLED, enabled).apply()
@@ -880,7 +471,7 @@ class AppSettings @Inject constructor(
         _mediaArtworkTheming.value = enabled
         prefs.edit().putBoolean(KEY_MEDIA_ARTWORK_THEMING, enabled).apply()
     }
-    
+
     /**
      * Enable or disable haptic feedback.
      */
@@ -925,7 +516,7 @@ class AppSettings @Inject constructor(
         _backTrailEnabled.value = enabled
         prefs.edit().putBoolean(KEY_BACK_TRAIL, enabled).apply()
     }
-    
+
     /**
      * Enable or disable notifications.
      */
@@ -933,7 +524,7 @@ class AppSettings @Inject constructor(
         _notificationsEnabled.value = enabled
         prefs.edit().putBoolean(KEY_NOTIFICATIONS_ENABLED, enabled).apply()
     }
-    
+
     /**
      * Set the preferred score format.
      */
@@ -941,7 +532,7 @@ class AppSettings @Inject constructor(
         _userScoreFormat.value = format
         prefs.edit().putInt(KEY_USER_SCORE_FORMAT, format.ordinal).apply()
     }
-    
+
     /**
      * Set the preferred title language.
      */
@@ -966,7 +557,6 @@ class AppSettings @Inject constructor(
         prefs.edit().putString(KEY_COVER_QUALITY, quality.name).apply()
     }
 
-
 /**
      * Set the preferred streaming service for widget icons.
      * Automatically refreshes the Up Next widget to reflect the change.
@@ -978,11 +568,11 @@ class AppSettings @Inject constructor(
         // Refresh Up Next widget to show the new icon
         refreshUpNextWidget()
     }
-    
+
     // ==========================================================================
     // THEME PALETTE SETTERS
     // ==========================================================================
-    
+
     /**
      * Set the selected theme palette by ID.
      */
@@ -990,7 +580,7 @@ class AppSettings @Inject constructor(
         _selectedPaletteId.value = paletteId
         prefs.edit().putString(KEY_SELECTED_PALETTE, paletteId).apply()
     }
-    
+
     /**
      * Set a custom seed color for theme generation.
      * Pass null to clear the custom color.
@@ -1010,7 +600,7 @@ class AppSettings @Inject constructor(
             setSelectedPalette("dynamic")
         }
     }
-    
+
     /**
      * Set the palette style for MaterialKolor color generation.
      */
@@ -1027,7 +617,7 @@ class AppSettings @Inject constructor(
         _appLocale.value = locale
         prefs.edit().putInt(KEY_APP_LOCALE, locale.ordinal).apply()
     }
-    
+
     fun setAutoUpdateEnabled(enabled: Boolean) {
         _autoUpdateEnabled.value = enabled
         prefs.edit().putBoolean(KEY_AUTO_UPDATE_ENABLED, enabled).apply()
@@ -1116,7 +706,7 @@ class AppSettings @Inject constructor(
         _hiddenMangaLists.value = hidden
         prefs.edit().putStringSet(KEY_HIDDEN_MANGA_LISTS, hidden).apply()
     }
-    
+
     fun setShowPrivateEntries(show: Boolean) {
         _showPrivateEntries.value = show
         prefs.edit().putBoolean(KEY_SHOW_PRIVATE_ENTRIES, show).apply()
@@ -1308,7 +898,7 @@ class AppSettings @Inject constructor(
         _lastMainTab.value = tabKey
         prefs.edit().putString(KEY_LAST_MAIN_TAB, tabKey).apply()
     }
-    
+
     /**
      * Set the media upload host. The new value applies to all subsequent attach
      * operations across every composer surface.
@@ -1347,59 +937,6 @@ class AppSettings @Inject constructor(
     fun setCatboxUserHash(value: String) {
         _catboxUserHash.value = value
         prefs.edit().putString(KEY_CATBOX_USERHASH, value).apply()
-    }
-
-    /**
-     * Get the preferred streaming service directly from SharedPreferences.
-     * Use this for widgets to ensure the latest value is always read.
-     */
-    fun getPreferredStreamingServiceDirect(): StreamingService {
-        return StreamingService.entries.getOrElse(
-            prefs.getInt(KEY_PREFERRED_STREAMING_SERVICE, StreamingService.NONE.ordinal)
-        ) { StreamingService.NONE }
-    }
-    
-    /** Repaints every placed Up Next widget, for settings it renders (the streaming service icon). */
-    private fun refreshUpNextWidget() {
-        runCatching { WidgetRefresh.refresh(context, UpNextWidgetProvider::class.java) }
-    }
-    
-    /**
-     * Resets the per-account view preferences on account switch so one account's custom-list
-     * layout / hidden lists / last-opened tabs don't bleed into another. Account-agnostic
-     * preferences (theme, locale, cover quality, nav bar, etc.) are left untouched.
-     *
-     * Score format is intentionally NOT reset here — it self-heals from the next library load,
-     * which reads the new account's MediaListOptions (see LibraryRepositoryImpl).
-     */
-    fun clearAccountScoped() {
-        _hiddenAnimeLists.value = emptySet()
-        _hiddenMangaLists.value = emptySet()
-        _animeListOrder.value = emptyList()
-        _mangaListOrder.value = emptyList()
-        _animeAdvancedScoring.value = emptyList()
-        _mangaAdvancedScoring.value = emptyList()
-        _animeAdvancedScoringEnabled.value = false
-        _mangaAdvancedScoringEnabled.value = false
-        _lastSelectedAnimeTab.value = null
-        _lastSelectedMangaTab.value = null
-        _showPrivateEntries.value = true
-        // Land on the default home tab after a switch instead of the other account's last tab.
-        _lastMainTab.value = null
-        prefs.edit()
-            .remove(KEY_LAST_MAIN_TAB)
-            .remove(KEY_HIDDEN_ANIME_LISTS)
-            .remove(KEY_HIDDEN_MANGA_LISTS)
-            .remove(KEY_ANIME_LIST_ORDER)
-            .remove(KEY_MANGA_LIST_ORDER)
-            .remove(KEY_ANIME_ADVANCED_SCORING)
-            .remove(KEY_MANGA_ADVANCED_SCORING)
-            .remove(KEY_ANIME_ADVANCED_SCORING_ENABLED)
-            .remove(KEY_MANGA_ADVANCED_SCORING_ENABLED)
-            .remove(KEY_LAST_SELECTED_ANIME_TAB)
-            .remove(KEY_LAST_SELECTED_MANGA_TAB)
-            .remove(KEY_SHOW_PRIVATE_ENTRIES)
-            .apply()
     }
 
 companion object {
@@ -1581,4 +1118,5 @@ enum class AppLocale(val tag: String, val displayName: String) {
     INDONESIAN("id", "Bahasa Indonesia"),
     POLISH("pl", "Polski"),
     CHINESE_TRADITIONAL("zh-TW", "繁體中文")
+
 }

@@ -43,6 +43,8 @@ import com.anisync.android.ui.theme.ProvideDisplaySize
 import com.anisync.android.ui.theme.applySystemBarAppearance
 import com.anisync.android.ui.theme.PresetPalettes
 import com.anisync.android.ui.theme.resolveDarkTheme
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 

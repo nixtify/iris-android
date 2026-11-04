@@ -63,7 +63,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.anisync.android.R
-import com.anisync.android.presentation.components.navigation.BackTrailButton
 import com.anisync.android.presentation.util.LocalAdaptiveInfo
 import com.anisync.android.presentation.util.LocalPaneIsRoot
 import kotlinx.coroutines.flow.collectLatest
@@ -344,17 +343,22 @@ fun CollapsibleCommonTopBar(
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             if (onBackClick != null && !paneIsRoot) {
-                BackTrailButton(
+                // AniSync's BackTrailButton (long-press history) belongs to its media screens and is
+                // not part of this app; the button itself looks the same.
+                IconButton(
                     onClick = onBackClick,
-                    icon = navigationIcon,
-                    contentDescription = stringResource(R.string.navigate_back),
                     colors = IconButtonDefaults.iconButtonColors(
                         contentColor = MaterialTheme.colorScheme.onSurface
                     ),
                     modifier = Modifier
                         .padding(top = statusBarHeight + 4.dp, start = 4.dp)
                         .align(Alignment.TopStart)
-                )
+                ) {
+                    Icon(
+                        imageVector = navigationIcon,
+                        contentDescription = stringResource(R.string.navigate_back)
+                    )
+                }
             }
 
             Row(
