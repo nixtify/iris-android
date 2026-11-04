@@ -34,6 +34,8 @@ data class SttEngineRow(
     val recommended: Boolean,
     /** 1..5 quality in the chosen language, or null when this engine was not measured. */
     val stars: Int?,
+    /** How fast this model runs on this phone (null = not measured yet). */
+    val speedTier: app.marmalade.stt.install.SpeedTier?,
 )
 
 data class SpeechRecognitionUiState(
@@ -41,6 +43,8 @@ data class SpeechRecognitionUiState(
     val language: String = SpeechRecognitionViewModel.AUTO,
     val languageChoices: List<String> = emptyList(),
     val engines: List<SttEngineRow> = emptyList(),
+    /** The language the quality ratings are for (the chosen one, or the phone's). */
+    val ratingLanguage: String = "en",
     val keepModelLoaded: Boolean = false,
     val endOfSpeech: EndOfDictation = EndOfDictation.SMART_TURN,
 )
@@ -91,12 +95,14 @@ class SpeechRecognitionViewModel @Inject constructor(
                     selected = e.id == active.id,
                     recommended = e.id == recommended,
                     stars = EngineQuality.rating(e, effective)?.stars,
+                    speedTier = prefs.speedTier(e),
                 )
             }.sortedWith(
                 compareByDescending<SttEngineRow> { it.selected }
                     .thenByDescending { it.install is InstallState.Installed }
                     .thenByDescending { it.recommended },
             ),
+            ratingLanguage = effective,
             keepModelLoaded = prefs.keepModelLoaded,
             endOfSpeech = prefs.appsEnd,
         )

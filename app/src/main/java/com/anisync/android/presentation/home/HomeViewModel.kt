@@ -37,6 +37,9 @@ class HomeViewModel @Inject constructor(
 ) : ViewModel() {
     private var answerJob: Job? = null
     private val _listening = MutableStateFlow(false)
+    /** True for the whole voice conversation: listening, thinking, speaking. The input bar is locked meanwhile. */
+    private val _voiceSession = MutableStateFlow(false)
+    val voiceSession: StateFlow<Boolean> = _voiceSession
     val listening: StateFlow<Boolean> = _listening
     private var listenJob: Job? = null
 
@@ -62,7 +65,8 @@ class HomeViewModel @Inject constructor(
      */
     fun toggleListening(onProblem: (ListenProblem) -> Unit) {
         if (listenJob?.isActive == true) {
-            speech.stop()
+            // Tapping the microphone again ends the voice conversation, wherever it is (listening, thinking, speaking).
+            speech.stop(); voice.stop(); answerJob?.cancel(); listenJob?.cancel()
             return
         }
         if (!speech.isReady()) {
@@ -70,7 +74,11 @@ class HomeViewModel @Inject constructor(
             return
         }
         voice.stop()
+        // Voice mode has priority over typing: whatever was typed is dropped.
+        draft = ""
         listenJob = viewModelScope.launch {
+            _voiceSession.value = true
+            try {
             var again = true
             while (again) {
                 again = false
@@ -104,6 +112,9 @@ class HomeViewModel @Inject constructor(
                     answer(text).join()
                     again = assistant.awaitingAnswer
                 }
+            }
+            } finally {
+                _voiceSession.value = false
             }
         }
     }

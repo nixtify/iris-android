@@ -2250,4 +2250,11 @@
     <string name="song_search_in">Search in a music app</string>
     <string name="song_no_app">No app accepted the link.</string>
     <string name="home_listening_hint">Listening…</string>
+    <string name="speech_language_explain">The language you speak to Iris. Models that are good in it are rated for it, and it can be handed to the model as a hint. Follow the phone uses your system language.</string>
+    <string name="ai_section_provider">Provider</string>
+    <string name="ai_provider">AI provider</string>
+    <string name="ai_provider_openrouter">OpenRouter</string>
+    <string name="ai_provider_lumo">Lumo (Proton)</string>
+    <string name="ai_provider_openrouter_desc">Your own key, free and paid models</string>
+    <string name="ai_provider_unavailable">Not available in this version yet</string>
 </resources>

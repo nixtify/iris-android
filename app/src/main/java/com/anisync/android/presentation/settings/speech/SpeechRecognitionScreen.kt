@@ -3,6 +3,8 @@ package com.anisync.android.presentation.settings.speech
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -78,17 +80,25 @@ fun SpeechRecognitionScreen(
                 subtitle = languageName(state.language),
                 onClick = { languageSheet = true },
             )
+            androidx.compose.material3.Text(
+                stringResource(R.string.speech_language_explain),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
         }
 
         SettingsSectionLabel(stringResource(R.string.speech_section_models))
-        SettingsGroup {
+        androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             state.engines.forEach { row ->
-                SettingsItem(
-                    icon = Icons.Outlined.GraphicEq,
-                    title = row.engine.displayName,
-                    subtitle = rowSubtitle(row),
-                    onClick = { openEngineId = row.engine.id },
-                    trailingContent = { RowStatus(row) },
+                SttEngineCard(
+                    row = row,
+                    ratingLanguage = state.ratingLanguage,
+                    onDownload = { viewModel.download(row.engine.id) },
+                    onCancel = { viewModel.cancelDownload(row.engine.id) },
+                    onUse = { viewModel.select(row.engine.id) },
+                    onRemove = { viewModel.remove(row.engine.id) },
+                    onDiscard = { viewModel.discard(row.engine.id) },
                 )
             }
         }
@@ -117,7 +127,10 @@ fun SpeechRecognitionScreen(
             onDismissRequest = { languageSheet = false },
             sheetState = rememberModalBottomSheetState(),
         ) {
-            Column(Modifier.padding(horizontal = 8.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
                 (listOf(SpeechRecognitionViewModel.AUTO) + state.languageChoices).forEach { code ->
                     SettingsItem(
                         title = languageName(code),
@@ -149,20 +162,6 @@ fun SpeechRecognitionScreen(
         }
     }
 
-    // --- engine details
-    val open = state.engines.firstOrNull { it.engine.id == openEngineId }
-    if (open != null) {
-        ModalBottomSheet(onDismissRequest = { openEngineId = null }, sheetState = rememberModalBottomSheetState()) {
-            EngineSheet(
-                row = open,
-                onSelect = { viewModel.select(open.engine.id); openEngineId = null },
-                onDownload = { viewModel.download(open.engine.id) },
-                onCancel = { viewModel.cancelDownload(open.engine.id) },
-                onRemove = { viewModel.remove(open.engine.id); openEngineId = null },
-                onDiscard = { viewModel.discard(open.engine.id) },
-            )
-        }
-    }
 }
 
 @Composable

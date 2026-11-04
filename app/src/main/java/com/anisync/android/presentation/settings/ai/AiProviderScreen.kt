@@ -35,6 +35,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anisync.android.R
+import org.stypox.dicio.iris.provider.CloudProviderId
+import androidx.compose.animation.togetherWith
 import com.anisync.android.presentation.settings.SettingsBlock
 import com.anisync.android.presentation.settings.SettingsGroup
 import com.anisync.android.presentation.settings.SettingsItem
@@ -55,6 +57,7 @@ fun AiProviderScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var modelSheet by rememberSaveable { mutableStateOf(false) }
+    var providerSheet by rememberSaveable { mutableStateOf(false) }
     var keyText by rememberSaveable { mutableStateOf("") }
 
     SettingsScreenScaffold(
@@ -80,57 +83,105 @@ fun AiProviderScreen(
             )
         }
 
-        SettingsSectionLabel(stringResource(R.string.ai_section_openrouter))
+        SettingsSectionLabel(stringResource(R.string.ai_section_provider))
         SettingsGroup {
-            SettingsBlock {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        if (state.hasKey) stringResource(R.string.ai_key_saved) else stringResource(R.string.ai_key_missing),
-                        style = MaterialTheme.typography.titleSmall,
-                    )
-                    OutlinedTextField(
-                        value = keyText,
-                        onValueChange = { keyText = it },
-                        label = { Text(stringResource(R.string.ai_key_label)) },
-                        singleLine = true,
-                        isError = state.keyError,
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    if (state.keyError) {
-                        Text(stringResource(R.string.ai_key_invalid), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                    }
-                    androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { viewModel.saveKey(keyText); keyText = "" }, enabled = keyText.isNotBlank()) {
-                            Text(stringResource(R.string.ai_key_save))
+            SettingsItem(
+                icon = Icons.Outlined.AutoAwesome,
+                title = stringResource(R.string.ai_provider),
+                subtitle = providerName(state.provider),
+                onClick = { providerSheet = true },
+            )
+        }
+
+        // Only the chosen provider's settings are shown; they change when another provider is picked.
+        androidx.compose.animation.AnimatedContent(
+            targetState = state.provider,
+            transitionSpec = {
+                (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220, delayMillis = 60)) +
+                    androidx.compose.animation.slideInVertically(androidx.compose.animation.core.spring(0.8f, 380f)) { it / 8 })
+                    .togetherWith(androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)))
+            },
+            label = "provider-settings",
+        ) { provider ->
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                when (provider) {
+                    CloudProviderId.OPENROUTER -> {
+            SettingsSectionLabel(stringResource(R.string.ai_section_openrouter))
+            SettingsGroup {
+                SettingsBlock {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            if (state.hasKey) stringResource(R.string.ai_key_saved) else stringResource(R.string.ai_key_missing),
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        OutlinedTextField(
+                            value = keyText,
+                            onValueChange = { keyText = it },
+                            label = { Text(stringResource(R.string.ai_key_label)) },
+                            singleLine = true,
+                            isError = state.keyError,
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        if (state.keyError) {
+                            Text(stringResource(R.string.ai_key_invalid), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                         }
-                        if (state.hasKey) OutlinedButton(onClick = viewModel::clearKey) { Text(stringResource(R.string.ai_key_remove)) }
+                        androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { viewModel.saveKey(keyText); keyText = "" }, enabled = keyText.isNotBlank()) {
+                                Text(stringResource(R.string.ai_key_save))
+                            }
+                            if (state.hasKey) OutlinedButton(onClick = viewModel::clearKey) { Text(stringResource(R.string.ai_key_remove)) }
+                        }
+                        Text(stringResource(R.string.ai_key_note), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Text(stringResource(R.string.ai_key_note), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                SettingsItem(
+                    icon = Icons.Outlined.Memory,
+                    title = stringResource(R.string.ai_model),
+                    subtitle = state.model.ifBlank { stringResource(R.string.ai_model_none) },
+                    onClick = { modelSheet = true; viewModel.loadModels() },
+                    enabled = state.hasKey,
+                )
+                SwitchSettingsItem(
+                    icon = Icons.Outlined.Payments,
+                    title = stringResource(R.string.ai_allow_paid),
+                    subtitle = stringResource(R.string.ai_allow_paid_desc),
+                    checked = state.allowPaid,
+                    onCheckedChange = viewModel::setAllowPaid,
+                )
+                SwitchSettingsItem(
+                    icon = Icons.Outlined.Key,
+                    title = stringResource(R.string.ai_deny_collection),
+                    subtitle = stringResource(R.string.ai_deny_collection_desc),
+                    checked = state.denyDataCollection,
+                    onCheckedChange = viewModel::setDenyDataCollection,
+                )
+            }
+                    }
+                    CloudProviderId.LUMO -> Unit
                 }
             }
-            SettingsItem(
-                icon = Icons.Outlined.Memory,
-                title = stringResource(R.string.ai_model),
-                subtitle = state.model.ifBlank { stringResource(R.string.ai_model_none) },
-                onClick = { modelSheet = true; viewModel.loadModels() },
-                enabled = state.hasKey,
-            )
-            SwitchSettingsItem(
-                icon = Icons.Outlined.Payments,
-                title = stringResource(R.string.ai_allow_paid),
-                subtitle = stringResource(R.string.ai_allow_paid_desc),
-                checked = state.allowPaid,
-                onCheckedChange = viewModel::setAllowPaid,
-            )
-            SwitchSettingsItem(
-                icon = Icons.Outlined.Key,
-                title = stringResource(R.string.ai_deny_collection),
-                subtitle = stringResource(R.string.ai_deny_collection_desc),
-                checked = state.denyDataCollection,
-                onCheckedChange = viewModel::setDenyDataCollection,
-            )
+        }
+    }
+
+    if (providerSheet) {
+        ModalBottomSheet(onDismissRequest = { providerSheet = false }, sheetState = rememberModalBottomSheetState()) {
+            Column(Modifier.padding(horizontal = 8.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                CloudProviderId.entries.forEach { p ->
+                    val available = p == CloudProviderId.OPENROUTER
+                    SettingsItem(
+                        icon = Icons.Outlined.AutoAwesome,
+                        title = providerName(p),
+                        subtitle = stringResource(if (available) R.string.ai_provider_openrouter_desc else R.string.ai_provider_unavailable),
+                        enabled = available,
+                        onClick = { viewModel.setProvider(p); providerSheet = false },
+                        trailingContent = {
+                            if (p == state.provider) Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
+                        },
+                    )
+                }
+            }
         }
     }
 
@@ -159,3 +210,11 @@ fun AiProviderScreen(
         }
     }
 }
+
+@Composable
+private fun providerName(p: CloudProviderId): String = stringResource(
+    when (p) {
+        CloudProviderId.OPENROUTER -> R.string.ai_provider_openrouter
+        CloudProviderId.LUMO -> R.string.ai_provider_lumo
+    }
+)

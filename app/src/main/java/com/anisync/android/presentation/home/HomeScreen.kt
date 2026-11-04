@@ -108,6 +108,7 @@ fun HomeScreen(
 
     val lines = viewModel.lines
     val heard by viewModel.heard.collectAsStateWithLifecycle()
+    val voiceSession by viewModel.voiceSession.collectAsStateWithLifecycle()
     val draft = viewModel.draft
     val greeting = remember {
         val lang = if (java.util.Locale.getDefault().language == "de") "de" else "en"
@@ -294,8 +295,8 @@ fun HomeScreen(
                 bottomInset = barInset,
                 composer = { m ->
                     FloatingComposer(
-                        text = if (listening) heard else draft,
-                        voiceActive = listening,
+                        text = if (voiceSession) heard else draft,
+                        voiceActive = voiceSession,
                         onTextChange = { viewModel.draft = it },
                         onSend = send,
                         style = navStyle,

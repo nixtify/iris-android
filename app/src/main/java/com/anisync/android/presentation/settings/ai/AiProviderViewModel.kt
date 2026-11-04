@@ -17,6 +17,7 @@ import org.stypox.dicio.iris.provider.IrisCloudPreferences
 import org.stypox.dicio.iris.provider.OpenRouterModel
 
 data class AiProviderUiState(
+    val provider: CloudProviderId = CloudProviderId.OPENROUTER,
     val enabled: Boolean = false,
     val consent: Boolean = false,
     val hasKey: Boolean = false,
@@ -42,6 +43,7 @@ class AiProviderViewModel @Inject constructor(
     val state: StateFlow<AiProviderUiState> = _state
 
     private fun read(old: AiProviderUiState? = null) = AiProviderUiState(
+        provider = IrisCloudPreferences.provider(context),
         enabled = LumoPreferences.isEnabled(context),
         consent = IrisCloudPreferences.openRouterConsent(context),
         hasKey = IrisCloudPreferences.hasKey(context),
@@ -56,8 +58,9 @@ class AiProviderViewModel @Inject constructor(
 
     private fun refresh() { _state.value = read(_state.value) }
 
+    fun setProvider(p: CloudProviderId) { IrisCloudPreferences.setProvider(context, p); refresh() }
+
     fun setEnabled(on: Boolean) {
-        IrisCloudPreferences.setProvider(context, CloudProviderId.OPENROUTER)
         LumoPreferences.setEnabled(context, on)
         refresh()
     }
