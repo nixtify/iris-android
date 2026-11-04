@@ -94,6 +94,7 @@ class Assistant @Inject constructor(
     private val system = SystemService(context)
     private val favorites = FavoritesService(context)
     private val overview = OverviewService(context, alarms, weather)
+    val contacts = app.iris.skills.ContactsService(context)
     suspend fun glance(): app.iris.skills.Glance = overview.glance(java.util.Locale.getDefault().let { if (it.language == "de") Locale.GERMAN else Locale.ENGLISH })
 
     /** What Iris asked the user back, until it is answered or the user says something else. */
@@ -102,6 +103,7 @@ class Assistant @Inject constructor(
         data class Draft(val draft: CalendarDraft) : Pending
         data class Choose(val draft: CalendarDraft, val calendars: List<DeviceCalendar>, val start: Instant) : Pending
         data class RunAction(val action: UserAction) : Pending
+        data class CallChoose(val entries: List<ChatCard.Contacts.Entry>) : Pending
         data class Confirm(val draft: CalendarDraft, val calendar: DeviceCalendar, val start: Instant, val zone: ZoneId) : Pending
     }
     private var pending: Pending? = null
@@ -173,6 +175,24 @@ class Assistant @Inject constructor(
 
         // 2b. Daily overview ("what is on today").
         LocalChat.overviewRequest(text)?.let { req -> return Reply(overview.speak(req, locale)) }
+
+        // 3c. "Call Anna": find the contact, show the numbers as a card, open the dialer.
+        app.iris.skills.CallCommands.parse(text, lang)?.let { who ->
+            skill = "call"
+            return callRequest(who, lang == "de")
+        }
+
+        // 3n. "Navigate to X": hand the destination to the maps / navigation app.
+        app.iris.skills.NavigationCommands.parse(text, lang)?.let { dest ->
+            skill = "navigation"
+            val de = lang == "de"
+            return try {
+                context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("geo:0,0?q=" + android.net.Uri.encode(dest))).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                Reply(listOf(if (de) "Ich suche $dest in deiner Karten-App." else "Looking up $dest in your maps app.", if (de) "Okay, $dest wird auf der Karte geöffnet." else "Okay, opening $dest on the map.").random())
+            } catch (e: Exception) {
+                Reply(if (de) "Ich habe keine Karten-App gefunden." else "I could not find a maps app.", ok = false)
+            }
+        }
 
         // 3t. Anime from the tracker app: what airs, what you are behind on, when a show comes out.
         TrackerCommands.parse(text, lang)?.takeUnless { it is TrackerRequest.Title && tracker.authority() == null }?.let { req ->
@@ -320,6 +340,13 @@ class Assistant @Inject constructor(
         }
         is Pending.Choose -> DialogReply.ordinal(input)?.takeIf { it in 1..open.calendars.size }
             ?.let { confirmation(open.draft, open.calendars[it - 1], open.start, open.zone(), locale, say) }
+        is Pending.CallChoose -> {
+            val n = DialogReply.ordinal(input)?.takeIf { it in 1..open.entries.size }
+            val byName = if (n == null) open.entries.firstOrNull { e -> Normalizer.normalize(input).let { t -> t.isNotBlank() && Normalizer.normalize(e.label.orEmpty()).let { l -> l.isNotBlank() && t.contains(l) } } } else null
+            val pick = n?.let { open.entries[it - 1] } ?: byName
+            if (pick != null) callEntry(pick, de = lang == "de")
+            else if (DialogReply.confirmation(input) == false) Reply(say(Situation.DIALOG_CANCELLED, emptyMap())) else null
+        }
         is Pending.RunAction -> when (DialogReply.confirmation(input)) {
             true -> runFavorite(open.action, say)
             false -> Reply(say(Situation.DIALOG_CANCELLED, emptyMap()))
@@ -459,6 +486,40 @@ class Assistant @Inject constructor(
             IrisLog.w("Assistant", "provider error: ${e.javaClass.simpleName}")
             Reply(if (de) "Das hat nicht geklappt." else "That did not work.", ok = false)
         }
+    }
+
+    private suspend fun callRequest(who: String, de: Boolean): Reply {
+        if (!contacts.permitted) {
+            return Reply(
+                if (de) "Zum Anrufen brauche ich Zugriff auf deine Kontakte. Du kannst ihn in den Einstellungen unter Dienste erlauben."
+                else "To call someone I need access to your contacts. You can allow it in Settings, Services.",
+                ok = false,
+            )
+        }
+        val found = contacts.find(who)
+        if (found.isEmpty()) {
+            return Reply(
+                listOf(
+                    if (de) "Ich habe niemanden gefunden, der wie \"$who\" heißt." else "I could not find anyone named \"$who\".",
+                    if (de) "Zu \"$who\" finde ich keinen Kontakt." else "There is no contact like \"$who\".",
+                ).random(),
+                ok = false,
+            )
+        }
+        if (found.size == 1) return callEntry(found.first(), de)
+        pending = Pending.CallChoose(found)
+        val names = found.mapIndexed { i, e -> "${i + 1}: ${e.name}" + (e.label?.let { " ($it)" } ?: "") }.joinToString(", ")
+        val ask = if (de) "Welche Nummer soll ich wählen? $names." else "Which number should I dial? $names."
+        return Reply(ask, card = ChatCard.Contacts(found), quiet = true, spoken = ask)
+    }
+
+    private fun callEntry(e: ChatCard.Contacts.Entry, de: Boolean): Reply {
+        pending = null
+        val ok = contacts.dial(e.number)
+        val say = if (!ok) (if (de) "Die Telefon-App hat sich nicht öffnen lassen." else "I could not open the phone app.")
+        else if (de) listOf("Ich öffne die Telefon-App mit ${e.name}.", "${e.name}, die Nummer ist eingetippt. Du musst nur noch auf Anrufen drücken.").random()
+        else listOf("Opening the phone app with ${e.name}.", "${e.name}, the number is ready. Just press call.").random()
+        return Reply(say, ok = ok, card = ChatCard.Contacts(listOf(e)), quiet = true, spoken = say)
     }
 
     private var lastHint = false

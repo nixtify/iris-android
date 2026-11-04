@@ -36,6 +36,7 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Contacts
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.RecordVoiceOver
@@ -106,6 +107,8 @@ fun OnboardingScreen(
     var tick by androidx.compose.runtime.mutableIntStateOf(0)
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { tick++ }
     val calendarLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { tick++ }
+    val contactsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { tick++ }
+    val contactsGranted = remember(tick) { granted(Manifest.permission.READ_CONTACTS) }
     val calendarGranted = remember(tick) { granted(Manifest.permission.READ_CALENDAR) && granted(Manifest.permission.WRITE_CALENDAR) }
     val listenerGranted = remember(tick) {
         androidx.core.app.NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
@@ -210,6 +213,13 @@ fun OnboardingScreen(
                         desc = stringResource(R.string.onb_perm_calendar_desc),
                         granted = calendarGranted,
                         onAllow = { calendarLauncher.launch(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)) },
+                    )
+                    PermissionCard(
+                        icon = Icons.Outlined.Contacts,
+                        title = stringResource(R.string.services_contacts),
+                        desc = stringResource(R.string.onb_perm_contacts_desc),
+                        granted = contactsGranted,
+                        onAllow = { contactsLauncher.launch(Manifest.permission.READ_CONTACTS) },
                     )
                     PermissionCard(
                         icon = Icons.Outlined.NotificationsActive,

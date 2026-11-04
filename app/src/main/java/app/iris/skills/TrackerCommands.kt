@@ -93,4 +93,20 @@ object FuzzyTitle {
     /** The best-matching title above a forgiving threshold, or null. */
     fun best(query: String, titles: List<String>, threshold: Double = 0.6): String? =
         titles.map { it to score(query, it) }.maxByOrNull { it.second }?.takeIf { it.second >= threshold }?.first
+
+    /**
+     * Titles (or names) that match [query] about as well as the best one, best first, at most [limit]. A name that contains
+     * every spoken word ("Anna" for "Anna Müller") counts as a very good match.
+     */
+    fun rank(query: String, titles: List<String>, limit: Int = 3, threshold: Double = 0.6): List<String> {
+        val q = norm(query)
+        if (q.isEmpty()) return emptyList()
+        val scored = titles.map { title ->
+            val words = norm(title)
+            val contains = q.all { w -> words.any { it == w || (w.length >= 3 && it.startsWith(w)) } }
+            title to (if (contains) maxOf(0.9, score(query, title)) else score(query, title))
+        }.filter { it.second >= threshold }.sortedByDescending { it.second }
+        val top = scored.firstOrNull()?.second ?: return emptyList()
+        return scored.filter { it.second >= top - 0.12 }.take(limit).map { it.first }
+    }
 }

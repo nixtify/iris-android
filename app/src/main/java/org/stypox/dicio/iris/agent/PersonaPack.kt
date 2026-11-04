@@ -66,6 +66,7 @@ enum class Situation(val key: String, val required: Set<String>, val allowed: Se
     SMALLTALK_COMPLIMENT("smalltalk_compliment", emptySet(), emptySet()),
     SMALLTALK_INSULT("smalltalk_insult", emptySet(), emptySet()),
     SMALLTALK_RUDE("smalltalk_rude", emptySet(), emptySet()),
+    SMALLTALK_JOKE("smalltalk_joke", emptySet(), emptySet()),
     SMALLTALK_LOVE("smalltalk_love", emptySet(), emptySet()),
     SMALLTALK_TIRED("smalltalk_tired", emptySet(), emptySet()),
     SMALLTALK_BORED("smalltalk_bored", emptySet(), emptySet()),

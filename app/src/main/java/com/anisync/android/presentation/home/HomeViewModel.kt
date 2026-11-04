@@ -50,6 +50,9 @@ class HomeViewModel @Inject constructor(
         data class Failed(val message: String) : ListenProblem
     }
 
+    /** Opens the dialer with a chosen contact's number. */
+    fun dial(number: String): Boolean = assistant.contacts.dial(number)
+
     /** Opens a music app's search for a recognised track. */
     fun openTrack(track: org.stypox.dicio.iris.music.RecognizedTrack, destination: org.stypox.dicio.iris.music.MusicDestination): Boolean =
         assistant.songs.openIn(track, destination)

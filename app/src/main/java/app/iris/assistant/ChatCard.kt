@@ -25,6 +25,11 @@ sealed interface ChatCard {
         val rainChance: Int?,
     ) : ChatCard
 
+    /** People (with one number each) to choose from for "call X". Tapping one opens the dialer with that number. */
+    data class Contacts(val entries: List<Entry>) : ChatCard {
+        data class Entry(val name: String, val number: String, val label: String?, val photo: String?)
+    }
+
     /** An app that was opened (or asked to open), with its own icon. */
     data class OpenedApp(val label: String, val packageName: String?, val detail: String?) : ChatCard
 }
