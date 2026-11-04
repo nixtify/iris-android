@@ -6,11 +6,12 @@ import org.stypox.dicio.iris.nlu.Period
 import org.stypox.dicio.iris.nlu.nluRegex
 import java.time.LocalDate
 
-enum class UntisView { TIMETABLE, CANCELLED, EXAMS, HOMEWORK }
+enum class UntisView { TIMETABLE, CANCELLED, EXAMS, HOMEWORK, MESSAGES }
 /** [explicit] = the user named a day or period; otherwise a sensible default range is used. */
 data class UntisRequest(val view: UntisView, val from: LocalDate, val to: LocalDate, val explicit: Boolean)
 
 object UntisCommands {
+    private val messages = nluRegex("\\b(?:schulnachricht|schulnachrichten|untis nachrichten|nachrichten von (?:der )?schule|school messages?|untis messages?|messages from (?:my )?school|last school message)\\b")
     private val homework = nluRegex("\\b(?:hausaufgabe|hausaufgaben|hausis|hausi|homework)\\b")
     private val exams = nluRegex("\\b(?:klausur|klausuren|klassenarbeit|klassenarbeiten|schulaufgabe|schulaufgaben|prüfung|prüfungen|exam|exams|examination|examinations)\\b|\\b(?:schreibe|schreiben|gibt es|habe ich).*\\b(?:test|tests|arbeit|arbeiten)\\b|\\b(?:tests|test) (?:diese|nächste|morgen|heute)")
     private val cancelled = nluRegex("\\b(?:ausfall|ausfälle|ausfaelle|entfall|entfällt|entfaellt|vertretung|vertretungen|schulfrei|unterrichtsfrei|substitution|substitutions|cancelled|canceled)\\b|\\bfällt.*aus\\b|\\bfallen.*aus\\b|\\bfaellt.*aus\\b|\\bis any lesson cancelled\\b|\\bschule (?:fällt|entfällt)\\b|\\b(?:habe ich|hab ich).*\\bfrei\\b.*\\b(?:schule|unterricht)\\b|\\b(?:schule|unterricht)\\b.*\\bfrei\\b")
@@ -20,12 +21,14 @@ object UntisCommands {
         if (input.length > 140) return null
         val t = Normalizer.normalize(input)
         val view = when {
+            messages.containsMatchIn(t) -> UntisView.MESSAGES
             homework.containsMatchIn(t) -> UntisView.HOMEWORK
             exams.containsMatchIn(t) -> UntisView.EXAMS
             cancelled.containsMatchIn(t) -> UntisView.CANCELLED
             timetable.containsMatchIn(t) -> UntisView.TIMETABLE
             else -> return null
         }
+        if (view == UntisView.MESSAGES) return UntisRequest(view, today, today, false)
         val date = DateExtractor.extract(t, today)
         if (date.invalid) return null
         val slot = date.slot
@@ -38,6 +41,7 @@ object UntisCommands {
             UntisView.CANCELLED -> UntisRequest(view, today, today.plusDays(4), false)
             UntisView.EXAMS -> UntisRequest(view, today, today.plusDays(30), false)
             UntisView.HOMEWORK -> UntisRequest(view, today, today.plusDays(14), false)
+            UntisView.MESSAGES -> UntisRequest(view, today, today, false)
         }
     }
 }

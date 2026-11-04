@@ -116,6 +116,21 @@ class UntisClient(private val http: OkHttpClient = OkHttpClient.Builder().connec
     suspend fun homework(s: Session, from: LocalDate, to: LocalDate) = UntisParse.homework(rest(s, "api/homeworks/lessons", mapOf("startDate" to from.format(ISO), "endDate" to to.format(ISO))))
     suspend fun exams(s: Session, from: LocalDate, to: LocalDate) = UntisParse.exams(rest(s, "api/exams", mapOf("startDate" to from.format(ISO), "endDate" to to.format(ISO), "klasseId" to (-1).toString(), "withGrades" to "false")))
 
+    /**
+     * The school's inbox. The WebUntis web client reads it from a REST endpoint that needs a bearer token; this is community
+     * documentation, not an official interface, so any surprise ends as a named failure, never as "no messages".
+     */
+    suspend fun messages(s: Session): List<UntisMessage> {
+        val (tc, token) = execute(Request.Builder().url(url(s.server, "api/token/new")).header("Cookie", cookie(s)).header("Accept", "text/plain").build())
+        if (tc == 401 || tc == 403) throw UntisException(UntisFailure.NO_RIGHT)
+        if (tc !in 200..299 || token.isBlank() || token.length > 4000) throw UntisException(UntisFailure.FAILED)
+        val (code, text) = execute(Request.Builder().url(url(s.server, "api/rest/view/v1/messages")).header("Cookie", cookie(s))
+            .header("Authorization", "Bearer " + token.trim().trim('"')).header("Accept", "application/json").build())
+        if (code == 401 || code == 403 || code == 404) throw UntisException(UntisFailure.NO_RIGHT)
+        if (code !in 200..299) throw UntisException(UntisFailure.FAILED)
+        return UntisParse.messages(text)
+    }
+
     /** Public school search of Untis (the same one the Untis apps use). Sends only the typed search text. */
     suspend fun searchSchools(query: String): List<UntisSchool> {
         val q = query.trim().take(80)

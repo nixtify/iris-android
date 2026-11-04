@@ -49,6 +49,30 @@ sealed interface ChatCard {
     /** A small status: flashlight, battery, time, alarm, timer, calculation. [value] 0..1 draws a ring (battery). */
     data class Status(val kind: StatusKind, val title: String, val detail: String? = null, val value: Float? = null) : ChatCard
 
+    /** School timetable as a table: time on the left, a block per lesson, gaps shown as breaks. */
+    data class Timetable(val days: List<Day>) : ChatCard {
+        data class Day(val label: String, val rows: List<Row>)
+        sealed interface Row {
+            data class Lesson(val start: String, val end: String, val subject: String, val room: String?, val state: LessonMark, val info: String?) : Row
+            data class Pause(val minutes: Int) : Row
+        }
+    }
+
+    /** Homework per subject. */
+    data class Homework(val items: List<Item>) : ChatCard {
+        data class Item(val subject: String, val text: String, val due: String?, val done: Boolean)
+    }
+
+    /** Exams with date, time and room. */
+    data class Exams(val items: List<Item>) : ChatCard {
+        data class Item(val date: String, val time: String?, val subject: String, val name: String?, val room: String?)
+    }
+
+    /** The school's own messages (WebUntis inbox). */
+    data class Messages(val items: List<Item>) : ChatCard {
+        data class Item(val subject: String, val sender: String?, val date: String?, val preview: String?, val unread: Boolean)
+    }
+
     /** An app that was opened (or asked to open), with its own icon. */
     data class OpenedApp(val label: String, val packageName: String?, val detail: String?) : ChatCard
 }
@@ -56,3 +80,5 @@ sealed interface ChatCard {
 enum class WeatherKind { SUN, CLOUD, RAIN, STORM, SNOW, FOG }
 
 enum class StatusKind { FLASHLIGHT_ON, FLASHLIGHT_OFF, BATTERY, TIME, ALARM, TIMER, CALCULATION }
+
+enum class LessonMark { REGULAR, CANCELLED, CHANGED, SPECIAL }

@@ -313,4 +313,8 @@
     <string name="song_lyrics">Liedtext</string>
     <string name="services_online_lookups">Online-Abfragen</string>
     <string name="services_online_lookups_desc">Liedtexte, Übersetzung, Song-Links</string>
+    <string name="services_time_format">Zeitformat</string>
+    <string name="time_auto">Automatisch (Handy-Einstellung)</string>
+    <string name="time_24">24 Stunden</string>
+    <string name="time_12">12 Stunden (AM/PM)</string>
 </resources>

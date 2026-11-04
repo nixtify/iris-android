@@ -17,6 +17,7 @@ import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Contacts
 import androidx.compose.material.icons.outlined.Place
@@ -244,6 +245,30 @@ fun ServicesScreen(
         UntisSection(state, viewModel)
 
         SettingsSectionLabel(stringResource(R.string.services_section_clock))
+        SettingsGroup {
+            var mode by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(app.iris.skills.ClockFormat.mode(context)) }
+            var sheet by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+            SettingsItem(
+                icon = Icons.Outlined.Schedule,
+                title = stringResource(R.string.services_time_format),
+                subtitle = stringResource(when (mode) { app.iris.skills.ClockFormat.H24 -> R.string.time_24; app.iris.skills.ClockFormat.H12 -> R.string.time_12; else -> R.string.time_auto }),
+                onClick = { sheet = true },
+            )
+            if (sheet) {
+                @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+                androidx.compose.material3.ModalBottomSheet(onDismissRequest = { sheet = false }) {
+                    Column(Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
+                        listOf(app.iris.skills.ClockFormat.AUTO to R.string.time_auto, app.iris.skills.ClockFormat.H24 to R.string.time_24, app.iris.skills.ClockFormat.H12 to R.string.time_12).forEach { (value, label) ->
+                            SettingsItem(
+                                title = stringResource(label),
+                                onClick = { app.iris.skills.ClockFormat.setMode(context, value); mode = value; sheet = false },
+                                trailingContent = { if (mode == value) Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.primary) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
         SettingsGroup {
             SettingsItem(
                 icon = Icons.Outlined.Alarm,

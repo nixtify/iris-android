@@ -60,7 +60,7 @@ class CalendarService(private val context: Context) {
             val date = day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale)) +
                 if (days > 1) (if (e) " and the following ${days - 1} day${if (days == 2) "" else "s"}" else " und die folgenden ${days - 1} Tage") else ""
             val zone = ZoneId.systemDefault()
-            val fmt = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale)
+            val fmt = ClockFormat.formatter(context, locale)
             val details = if (events.isEmpty()) {
                 if (e) "No appointments are reported in your visible calendars. This does not guarantee availability."
                 else "In deinen eingeblendeten Kalendern sind keine Termine gemeldet. Das ist keine Zusicherung, dass du Zeit hast."
@@ -70,7 +70,7 @@ class CalendarService(private val context: Context) {
                 else "$title: ${Instant.ofEpochMilli(ev.begin).atZone(zone).format(fmt)} – ${Instant.ofEpochMilli(ev.end).atZone(zone).format(fmt)}"
             } + if (events.size > 25) (if (e) ". More appointments are in your calendar." else ". Weitere Termine stehen in deinem Kalender.") else ""
             val text = pack(locale).render(Situation.CALENDAR_AGENDA, mapOf("date" to date, "events" to details)).orEmpty()
-            val short = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale)
+            val short = ClockFormat.formatter(context, locale)
             val card = app.iris.assistant.ChatCard.Agenda(
                 title = date,
                 entries = events.take(8).map { ev ->

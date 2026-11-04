@@ -200,7 +200,7 @@ class HomeViewModel @Inject constructor(
             watcher.cancel()
             lines.remove(thinking)
             add(Speaker.IRIS, if (reply.quiet) "" else reply.text, fresh = true, card = reply.card)
-            voice.speak(reply.spoken ?: reply.text)
+            voice.speak(reply.spoken ?: reply.text, reply.spokenLanguage)
         }
         return answerJob!!
     }

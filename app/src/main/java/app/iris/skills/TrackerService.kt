@@ -223,7 +223,7 @@ class TrackerService(private val context: Context) {
     private fun mediaList(title: String, items: List<Item>, more: Int = 0) = ChatCard.MediaList(title, items.map { it.card() }, more)
 
     private fun episodeLabel(n: Int, en: Boolean) = if (en) "Episode $n" else "Folge $n"
-    private fun timeOf(epoch: Long, locale: Locale) = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).format(Instant.ofEpochSecond(epoch).atZone(ZoneId.systemDefault()))
+    private fun timeOf(epoch: Long, locale: Locale) = ClockFormat.formatter(context, locale).format(Instant.ofEpochSecond(epoch).atZone(ZoneId.systemDefault()))
     private fun timeOfSpoken(epoch: Long, locale: Locale) = timeOf(epoch, locale)
     private fun dayTime(epoch: Long, locale: Locale): String {
         val z = Instant.ofEpochSecond(epoch).atZone(ZoneId.systemDefault())

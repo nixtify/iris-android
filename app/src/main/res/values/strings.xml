@@ -2379,4 +2379,8 @@
     <string name="song_lyrics">Lyrics</string>
     <string name="services_online_lookups">Online lookups</string>
     <string name="services_online_lookups_desc">Lyrics, translation, song links</string>
+    <string name="services_time_format">Time format</string>
+    <string name="time_auto">Automatic (phone setting)</string>
+    <string name="time_24">24-hour</string>
+    <string name="time_12">12-hour (AM/PM)</string>
 </resources>

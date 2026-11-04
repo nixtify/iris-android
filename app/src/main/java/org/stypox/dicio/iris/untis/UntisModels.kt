@@ -82,6 +82,21 @@ object UntisParse {
         return out.sortedWith(compareBy({ it.date }, { it.start ?: LocalTime.MIN }))
     }
 
+    /** Inbox answer: {"incomingMessages":[{"subject","sender":{"displayName"},"sentDateTime","contentPreview","isRead"}]}; unknown shapes give an empty list. */
+    fun messages(raw: String): List<UntisMessage> {
+        val root = try { JSONObject(raw) } catch (_: Exception) { return emptyList() }
+        val arr = root.optJSONArray("incomingMessages") ?: root.optJSONArray("messages") ?: root.optJSONObject("data")?.optJSONArray("messages") ?: return emptyList()
+        val out = ArrayList<UntisMessage>()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val subject = o.optString("subject").trim().take(160).ifBlank { continue }
+            val sender = (o.optJSONObject("sender")?.optString("displayName") ?: o.optString("sender")).trim().take(80)
+            val sent = o.optString("sentDateTime").takeIf { it.length >= 16 }?.let { try { java.time.LocalDateTime.parse(it.take(19)) } catch (_: Exception) { null } }
+            out += UntisMessage(subject, sender, sent, o.optString("contentPreview").trim().take(200), !o.optBoolean("isRead", true))
+        }
+        return out.sortedByDescending { it.sent }
+    }
+
 /** A lesson group per day for display. */
     fun byDay(lessons: List<UntisLesson>): Map<LocalDate, List<UntisLesson>> = lessons.groupBy { it.date }.toSortedMap()
 }
@@ -103,3 +118,6 @@ object UntisSchoolParse {
     }
 }
 
+
+/** One message from the school's inbox. */
+data class UntisMessage(val subject: String, val sender: String, val sent: java.time.LocalDateTime?, val preview: String, val unread: Boolean)

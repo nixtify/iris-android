@@ -16,6 +16,10 @@ fun ChatCardView(card: ChatCard, viewModel: HomeViewModel) {
         ChatCard.SongListening -> com.anisync.android.presentation.home.cards.SongListeningCard()
         is ChatCard.Lyrics -> com.anisync.android.presentation.home.cards.LyricsCard(card)
         is ChatCard.Status -> com.anisync.android.presentation.home.cards.StatusCard(card)
+        is ChatCard.Timetable -> com.anisync.android.presentation.home.cards.TimetableCard(card)
+        is ChatCard.Homework -> com.anisync.android.presentation.home.cards.HomeworkCard(card)
+        is ChatCard.Exams -> com.anisync.android.presentation.home.cards.ExamsCard(card)
+        is ChatCard.Messages -> com.anisync.android.presentation.home.cards.MessagesCard(card)
         is ChatCard.OpenedApp -> com.anisync.android.presentation.home.cards.OpenedAppCard(card)
     }
 }

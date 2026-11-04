@@ -28,7 +28,7 @@ class VoiceOutput @Inject constructor(
     private val profiles: VoiceProfiles,
     @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
 ) {
-    suspend fun speak(text: String): Boolean {
+    suspend fun speak(text: String, language: String? = null): Boolean {
         if (text.isBlank()) return false
         val t0 = android.os.SystemClock.elapsedRealtime()
         IrisLog.d("Voice", "speak requested chars=${text.length}")
@@ -39,7 +39,7 @@ class VoiceOutput @Inject constructor(
             return false
         }
         // Through the engine's TextToSpeech service (the primary profile is applied by the service itself).
-        val ok = speakViaService(text, t0)
+        val ok = speakViaService(text, t0, language)
         IrisLog.d("Voice", "speak finished ok=$ok after ${android.os.SystemClock.elapsedRealtime() - t0} ms")
         if (ok != null) return ok
         val result = player.speak(
@@ -75,10 +75,11 @@ class VoiceOutput @Inject constructor(
     }
 
     /** True/false when the service handled it, null if the service is unavailable (then the player path is used). */
-    private suspend fun speakViaService(text: String, t0: Long): Boolean? {
+    private suspend fun speakViaService(text: String, t0: Long, language: String?): Boolean? {
         val wasReady = tts != null
         val t = engine() ?: return null
         IrisLog.d("Voice", "speech service ready (was warm=$wasReady) after ${android.os.SystemClock.elapsedRealtime() - t0} ms")
+        language?.let { runCatching { t.setLanguage(java.util.Locale.forLanguageTag(it)) } }
         val id = "iris-${System.nanoTime()}"
         return suspendCancellableCoroutine { cont ->
             t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {

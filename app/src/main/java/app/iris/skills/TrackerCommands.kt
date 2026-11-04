@@ -27,6 +27,8 @@ object TrackerCommands {
 
     fun parse(raw: String, language: String, today: LocalDate = LocalDate.now()): TrackerRequest? {
         if (language !in setOf("de", "en") || raw.length > 160) return null
+        // Calendar, school and timetable questions are not about anime.
+        if (Regex("(?iu)\\b(?:calendar|kalender|timetable|stundenplan|schedule|termine?|appointments?|untis|school|schule|homework|hausaufgaben|wecker|alarm)\\b").containsMatchIn(raw)) return null
         val t = DialogReply.normalize(raw)
         if (!subject.containsMatchIn(t) && !watchable.containsMatchIn(t)) {
             // "When does Attack on Titan come out?" names no subject word; the title itself is the subject.
@@ -104,7 +106,9 @@ object FuzzyTitle {
         val scored = titles.map { title ->
             val words = norm(title)
             val contains = q.all { w -> words.any { it == w || (w.length >= 3 && it.startsWith(w)) } }
-            title to (if (contains) maxOf(0.9, score(query, title)) else score(query, title))
+            // One spoken word that sounds like one word of the name ("untest" for "Untis Mobile").
+            val near = if (q.size == 1 && q[0].length >= 4) words.filter { it.length >= 4 }.maxOfOrNull { sim(q[0], it) } ?: 0.0 else 0.0
+            title to (if (contains) maxOf(0.9, score(query, title)) else if (near >= 0.6) maxOf(score(query, title), 0.6 + 0.4 * near) else score(query, title))
         }.filter { it.second >= threshold }.sortedByDescending { it.second }
         val top = scored.firstOrNull()?.second ?: return emptyList()
         return scored.filter { it.second >= top - 0.12 }.take(limit).map { it.first }

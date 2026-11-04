@@ -68,6 +68,8 @@ data class Reply(
     val spoken: String? = null,
     /** The [card] says it all: no text bubble is shown (the spoken text still plays). */
     val quiet: Boolean = false,
+    /** The language to read [spoken] in when it is not the phone's (German subject names under an English phone). */
+    val spokenLanguage: String? = null,
 )
 
 /**
@@ -118,7 +120,19 @@ class Assistant @Inject constructor(
     /** The answer to one line, also noted in the short shared memory and (only if the user turned it on) the on-device log. */
     suspend fun respond(input: String): Reply {
         route = "local"; reason = ""; skill = ""
-        val reply = respondInternal(input)
+        val reply = try {
+            respondInternal(input)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            // Never leave the chat empty: say what failed (the class, not the content) and keep it in the log for debugging.
+            IrisLog.w("Assistant", "skill crashed: ${e.javaClass.name}: ${e.message?.take(120)}")
+            route = "error"; reason = e.javaClass.simpleName.take(24)
+            val de = Locale.getDefault().language == "de"
+            Reply(if (de) "Dabei ist etwas schiefgegangen (${e.javaClass.simpleName}). Versuch es bitte noch einmal." else "Something went wrong there (${e.javaClass.simpleName}). Please try again.", ok = false)
+        } finally {
+            progress.value = null
+        }
         val lang = Locale.getDefault().language
         SharedTurns.add(if (route == "ai") TurnRoute.CLOUD else TurnRoute.LOCAL, input, reply.text)
         ConversationLog.append(context, ConversationLogFormat.entry(System.currentTimeMillis(), lang, route, reason, skill, input, reply.text))
@@ -161,7 +175,7 @@ class Assistant @Inject constructor(
         }
 
         // 1c. "Tell me a joke in German": the language asked for, whatever the phone speaks.
-        Regex("(?iu)^(?:tell me|erzähl mir|erzähle mir|sag mir)\\s+(?:a|another|one more|einen|noch einen)\\s+(?:joke|witz)\\s+(?:in|auf)\\s+(\\p{L}+)$").find(text)?.let { m ->
+        Regex("(?iu)^(?:tell me|erzähl mir|erzähle mir|sag mir)\\s+(?:a|another|one more|einen|noch einen)\\s+(?:joke|witz)\\s+(?:in|auf)\\s+(\\p{L}+)$").find(text.trimEnd('.', '!', '?'))?.let { m ->
             val code = app.iris.skills.TranslationCommands.languageCode(m.groupValues[1])
             if (code == "de" || code == "en") {
                 skill = "joke"
@@ -245,7 +259,9 @@ class Assistant @Inject constructor(
         UntisCommands.parse(text)?.let { req ->
             skill = "untis"
             IrisLog.d("Assistant", "untis ${req.view}")
-            return Reply(untis.answer(req, locale))
+            val a = untis.answerStructured(req, locale)
+            return if (a.card != null) Reply(a.text, card = a.card, spoken = a.spoken, quiet = true, spokenLanguage = "de")
+            else Reply(a.text, ok = a.spoken != null, spoken = a.spoken, spokenLanguage = if (a.spoken != null) "de" else null)
         }
 
         // 3c. "What song is this?": records 8 seconds and asks the provider chosen in Settings.
@@ -332,8 +348,8 @@ class Assistant @Inject constructor(
         }
         return when (intent.kind) {
             IntentKind.TIME -> {
-                val now = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
-                val said = say(Situation.TIME, mapOf("time" to now))
+                val now = app.iris.skills.ClockFormat.format(context, LocalTime.now(), locale)
+                val said = say(Situation.TIME, mapOf("time" to now)).replace(Regex("(?<=[AP]M) Uhr"), "")
                 Reply(said, card = ChatCard.Status(StatusKind.TIME, now, LocalDate.now().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale))), spoken = said, quiet = true)
             }
             IntentKind.DATE -> Reply(
@@ -343,7 +359,7 @@ class Assistant @Inject constructor(
                 val time = intent.time ?: return ask(intent, say(Situation.ASK_TIME, emptyMap()))
                 val r = alarms.set(time.hour, time.minute, intent.date?.date?.takeIf { it != LocalDate.now() }, locale)
                 IrisLog.d("Assistant", "alarm set ok=${r.ok}")
-                if (r.ok) Reply(r.text, card = ChatCard.Status(StatusKind.ALARM, "%02d:%02d".format(time.hour, time.minute), intent.date?.date?.takeIf { it != LocalDate.now() }?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))))
+                if (r.ok) Reply(r.text, card = ChatCard.Status(StatusKind.ALARM, app.iris.skills.ClockFormat.format(context, java.time.LocalTime.of(time.hour, time.minute), locale), intent.date?.date?.takeIf { it != LocalDate.now() }?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))))
                 else Reply(r.text, false)
             }
             IntentKind.ALARM_NEXT -> alarms.describeNext().let { Reply(it.text, it.ok) }

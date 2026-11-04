@@ -10,6 +10,13 @@ object ExtraCommandParser {
         val t=DialogReply.normalize(raw)
         if (t.length<=60 && org.stypox.dicio.iris.nlu.nluRegex("^(?:wie|wieviel|was|zeig|zeige|sag|how|what|show|tell)\\b.*\\b(?:akku|akkustand|akkuzustand|batterie|ladestand|ladezustand|battery)\\b").containsMatchIn(t) &&
             !org.stypox.dicio.iris.nlu.nluRegex("\\b(?:tausch|kaufen|spar|sparen|saver|replace|buy)\\b").containsMatchIn(t)) return ExtraCommand(ExtraKind.BATTERY)
+        // Battery by its own word in a short question: "my battery percentage", "how many hours are left on my battery".
+        if (t.length <= 70 && !t.any { it.isDigit() } &&
+            org.stypox.dicio.iris.nlu.nluRegex("\\b(?:battery|batterie|akku|akkustand|ladestand)\\b").containsMatchIn(t) &&
+            !org.stypox.dicio.iris.nlu.nluRegex("\\b(?:tausch|kaufen|spar|sparen|saver|replace|buy|kapazität|capacity|health|zustand von)\\b").containsMatchIn(t)) return ExtraCommand(ExtraKind.BATTERY, t)
+        if (t.length <= 45 && !t.any { it.isDigit() } &&
+            org.stypox.dicio.iris.nlu.nluRegex("\\b(?:my|mein|meine|meinen|left|übrig|noch)\\b").containsMatchIn(t) &&
+            org.stypox.dicio.iris.nlu.nluRegex("\\b(?:percentage|percent|prozent|prozentzahl)\\b").containsMatchIn(t)) return ExtraCommand(ExtraKind.BATTERY, t)
         // Battery asked round the corner: "how much percent is left", "what's the power at", "wie voll ist mein Handy".
         if (t.length <= 60 && !t.any { it.isDigit() } &&
             org.stypox.dicio.iris.nlu.nluRegex("\\b(?:how much|how full|what|whats|what s|wie viel|wieviel|wie voll|wie hoch|wie lange|was|wie)\\b").containsMatchIn(t) &&

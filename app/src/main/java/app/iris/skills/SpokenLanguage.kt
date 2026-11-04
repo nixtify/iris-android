@@ -63,6 +63,7 @@ object Polite {
         t = tail.replace(t, "")
         // The recogniser hears "nein" for "neun" in a sum: only when the sentence is arithmetic.
         if (Regex("(?iu)\\b(?:plus|minus|mal|durch|geteilt|times|divided|multiplied)\\b").containsMatchIn(t)) t = Regex("(?iu)\\bnein\\b").replace(t, "neun")
+        t = Regex("(?iu)^(?:feather|beather|ther|leather|vether|wether)(?= (?:the )?(?:next|this|today|tomorrow|week|weekend|in |for ))").replace(t, "weather")
         t = Regex("(?iu)^whether\\b").replace(t, "weather")
         t = Regex("(?iu)\\b(?:the )?whether (today|tomorrow|in|for|forecast)").replace(t) { "weather ${it.groupValues[1]}" }
         return t.trim().ifBlank { raw.trim() }

@@ -25,7 +25,7 @@ class DeviceService(private val context: Context) {
     suspend fun run(command: ExtraCommand, locale: Locale): String {
         val en = locale.language != "de"
         return when (command.kind) {
-            ExtraKind.BATTERY -> battery(en)
+            ExtraKind.BATTERY -> battery(en) + (if (Regex("(?iu)\\b(?:hours?|stunden|how long|wie lange|time left|restlaufzeit)\\b").containsMatchIn(command.text)) (if (en) " Android does not tell me how many hours are left." else " Wie viele Stunden noch bleiben, sagt Android mir nicht.") else "")
             ExtraKind.CALCULATE -> calculate(command.text, locale, en)
             ExtraKind.SEARCH -> search(command, en)
             ExtraKind.WEBSITE -> website(command.text, en)

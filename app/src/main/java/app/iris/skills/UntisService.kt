@@ -16,12 +16,17 @@ import org.stypox.dicio.iris.untis.UntisPrefs
 import org.stypox.dicio.iris.untis.UntisRequest
 import org.stypox.dicio.iris.untis.UntisSchool
 import org.stypox.dicio.iris.untis.UntisView
+import app.iris.assistant.ChatCard
+import app.iris.assistant.LessonMark
 
 /**
  * School timetable, homework and exams from the user's own WebUntis account. One question is one short login, one
  * data call and a logout; nothing is cached or kept in the background. WebUntis publishes no official student API and a
  * school may switch access off, so every failure is named, never turned into "no lessons".
  */
+/** What a school question comes back with: the full [text], a short [spoken] form (subject names only) and a [card]. */
+data class UntisAnswer(val text: String, val spoken: String?, val card: ChatCard?)
+
 class UntisService(private val context: Context) {
     private val client = UntisClient()
 
@@ -46,25 +51,35 @@ class UntisService(private val context: Context) {
         } catch (e: UntisException) { e.failure }
     }
 
-    suspend fun answer(request: UntisRequest, locale: Locale): String {
+    suspend fun answer(request: UntisRequest, locale: Locale): String = answerStructured(request, locale).text
+
+    suspend fun answerStructured(request: UntisRequest, locale: Locale): UntisAnswer {
         val en = locale.language != "de"
-        if (!configured) return failureText(UntisFailure.SETUP, en)
+        if (!configured) return UntisAnswer(failureText(UntisFailure.SETUP, en), null, null)
         var session: UntisClient.Session? = null
         return try {
             val s = client.login(server, school, user, requireNotNull(UntisPrefs.password(context)))
             session = s
             when (request.view) {
-                UntisView.TIMETABLE, UntisView.CANCELLED -> timetableText(
-                    client.timetable(s, request.from, minOf(request.to, request.from.plusDays(13))), request.view, en, locale,
-                )
-                UntisView.HOMEWORK -> homeworkText(
-                    client.homework(s, request.from, request.to).filter { h -> !request.explicit || h.dueDate == null || h.dueDate in request.from..request.to },
-                    en, locale,
-                )
-                UntisView.EXAMS -> examsText(client.exams(s, request.from, request.to).filter { it.date in request.from..request.to }, en, locale)
+                UntisView.TIMETABLE, UntisView.CANCELLED -> {
+                    val lessons = client.timetable(s, request.from, minOf(request.to, request.from.plusDays(13)))
+                    UntisAnswer(timetableText(lessons, request.view, en, locale), timetableSpoken(lessons, request, locale), timetableCard(lessons, request.view, locale))
+                }
+                UntisView.HOMEWORK -> {
+                    val items = client.homework(s, request.from, request.to).filter { h -> !request.explicit || h.dueDate == null || h.dueDate in request.from..request.to }
+                    UntisAnswer(homeworkText(items, en, locale), homeworkSpoken(items, locale), homeworkCard(items, locale))
+                }
+                UntisView.EXAMS -> {
+                    val items = client.exams(s, request.from, request.to).filter { it.date in request.from..request.to }
+                    UntisAnswer(examsText(items, en, locale), examsSpoken(items, locale), examsCard(items, locale))
+                }
+                UntisView.MESSAGES -> {
+                    val items = client.messages(s)
+                    UntisAnswer(messagesText(items, en), messagesSpoken(items, en), messagesCard(items, locale))
+                }
             }
         } catch (e: UntisException) {
-            failureText(e.failure, en)
+            UntisAnswer(failureText(e.failure, en), null, null)
         } finally {
             session?.let { runCatching { client.logout(it) } }
         }
@@ -82,7 +97,7 @@ class UntisService(private val context: Context) {
     // --- text ------------------------------------------------------------------------------------
 
     private fun day(d: LocalDate, locale: Locale) = d.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale))
-    private fun hm(t: java.time.LocalTime) = "%02d:%02d".format(t.hour, t.minute)
+    private fun hm(t: java.time.LocalTime) = ClockFormat.format(context, t, Locale.getDefault())
 
     private fun timetableText(lessons: List<UntisLesson>, view: UntisView, en: Boolean, locale: Locale): String {
         val shown = if (view == UntisView.CANCELLED) lessons.filter { it.state != LessonState.REGULAR } else lessons
@@ -117,4 +132,101 @@ class UntisService(private val context: Context) {
             "• ${day(x.date, locale)}$time: ${x.subject}${if (x.name.isNotBlank()) " – ${x.name}" else ""}${if (x.rooms.isNotBlank()) " (${x.rooms})" else ""}"
         }
     }
+
+    // --- short spoken forms and cards ---------------------------------------------------------------
+
+    /** "Mathematik LK1" -> "Mathematik": course markers and numbers are not said. */
+    private fun spokenSubject(raw: String): String =
+        raw.replace(Regex("(?iu)\\s*\\b(?:LK|GK|Leistungskurs|Grundkurs|Kurs)\\s*\\d*\\b"), "").replace(Regex("\\s+\\d+$"), "").replace(Regex("\\s*[-/]\\s*\\d+$"), "").trim().ifBlank { raw }
+
+    private fun joinNames(names: List<String>) = when (names.size) {
+        0 -> ""; 1 -> names[0]; else -> names.dropLast(1).joinToString(", ") + " und " + names.last()
+    }
+
+    private fun dayWord(d: LocalDate): String {
+        val today = LocalDate.now()
+        return when (d) { today -> "Heute"; today.plusDays(1) -> "Morgen"; today.plusDays(2) -> "Übermorgen"; else -> d.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, Locale.GERMAN) }
+    }
+
+    /** Spoken in German (the school's language) with subject names only: no times, rooms or teachers. */
+    private fun timetableSpoken(lessons: List<UntisLesson>, r: UntisRequest, locale: Locale): String? {
+        val byDay = lessons.filter { it.state != LessonState.CANCELLED || r.view == UntisView.CANCELLED }.groupBy { it.date }.toSortedMap()
+        if (byDay.isEmpty()) return "Ich finde dafür keine Stunden."
+        if (r.view == UntisView.CANCELLED) {
+            val out = lessons.filter { it.state == LessonState.CANCELLED }.map { spokenSubject(it.subject) }.distinct()
+            return if (out.isEmpty()) "Es fällt nichts aus." else "Es fällt aus: " + joinNames(out) + "."
+        }
+        if (byDay.size > 3) return "Das sind ${byDay.size} Schultage, du siehst sie in der Karte."
+        return byDay.entries.joinToString(" ") { (d, list) ->
+            "${dayWord(d)} hast du " + joinNames(list.sortedBy { it.start }.map { spokenSubject(it.subject) }.fold(mutableListOf<String>()) { acc, n -> if (acc.lastOrNull() != n) acc += n; acc }) + "."
+        }
+    }
+
+    private fun homeworkSpoken(items: List<UntisHomework>, locale: Locale): String {
+        val open = items.filter { !it.completed }
+        if (open.isEmpty()) return "Du hast keine Hausaufgaben."
+        val subjects = open.map { spokenSubject(it.subject) }.filter { it.isNotBlank() }.distinct()
+        return if (subjects.isEmpty()) "Du hast ${open.size} Hausaufgaben." else "Du hast Hausaufgaben in " + joinNames(subjects) + "."
+    }
+
+    private fun examsSpoken(items: List<UntisExam>, locale: Locale): String {
+        if (items.isEmpty()) return "Es stehen keine Klausuren an."
+        val first = items.minByOrNull { it.date }!!
+        return if (items.size == 1) "Eine Klausur in ${spokenSubject(first.subject)} am ${dayWord(first.date)}."
+        else "${items.size} Klausuren: " + joinNames(items.sortedBy { it.date }.map { spokenSubject(it.subject) }.distinct()) + "."
+    }
+
+    private fun messagesText(items: List<org.stypox.dicio.iris.untis.UntisMessage>, en: Boolean): String {
+        if (items.isEmpty()) return if (en) "Untis shows no messages." else "Untis zeigt keine Nachrichten."
+        return items.take(10).joinToString("\n") { "• ${it.subject}" + (if (it.sender.isNotBlank()) " – ${it.sender}" else "") }
+    }
+
+    private fun messagesSpoken(items: List<org.stypox.dicio.iris.untis.UntisMessage>, en: Boolean): String {
+        val unread = items.count { it.unread }
+        return when {
+            items.isEmpty() -> "Du hast keine Nachrichten von der Schule."
+            unread == 0 -> "Keine neuen Nachrichten. Die letzte heißt: ${items.first().subject}."
+            unread == 1 -> "Du hast eine neue Nachricht: ${items.first { it.unread }.subject}."
+            else -> "Du hast $unread neue Nachrichten."
+        }
+    }
+
+    private fun timetableCard(lessons: List<UntisLesson>, view: UntisView, locale: Locale): ChatCard? {
+        val shown = if (view == UntisView.CANCELLED) lessons.filter { it.state != LessonState.REGULAR } else lessons
+        if (shown.isEmpty()) return null
+        val days = shown.groupBy { it.date }.toSortedMap().map { (d, list) ->
+            val sorted = list.sortedBy { it.start }
+            val rows = mutableListOf<ChatCard.Timetable.Row>()
+            sorted.forEachIndexed { i, l ->
+                if (i > 0) {
+                    val gap = java.time.Duration.between(sorted[i - 1].end, l.start).toMinutes().toInt()
+                    if (gap >= 20) rows += ChatCard.Timetable.Row.Pause(gap)
+                }
+                rows += ChatCard.Timetable.Row.Lesson(
+                    hm(l.start), hm(l.end), l.subject, l.room.takeIf { it.isNotBlank() },
+                    when (l.state) { LessonState.CANCELLED -> LessonMark.CANCELLED; LessonState.CHANGED -> LessonMark.CHANGED; LessonState.IRREGULAR -> LessonMark.SPECIAL; LessonState.REGULAR -> LessonMark.REGULAR },
+                    l.info.takeIf { it.isNotBlank() },
+                )
+            }
+            ChatCard.Timetable.Day(day(d, locale), rows)
+        }
+        return ChatCard.Timetable(days)
+    }
+
+    private fun homeworkCard(items: List<UntisHomework>, locale: Locale): ChatCard? =
+        items.takeIf { it.isNotEmpty() }?.let { list -> ChatCard.Homework(list.map { ChatCard.Homework.Item(it.subject, it.text, it.dueDate?.let { d -> day(d, locale) }, it.completed) }) }
+
+    private fun examsCard(items: List<UntisExam>, locale: Locale): ChatCard? =
+        items.takeIf { it.isNotEmpty() }?.let { list ->
+            ChatCard.Exams(list.sortedBy { it.date }.map { x ->
+                ChatCard.Exams.Item(day(x.date, locale), x.start?.let { hm(it) + (x.end?.let { e -> "–" + hm(e) } ?: "") }, x.subject, x.name.takeIf { it.isNotBlank() }, x.rooms.takeIf { it.isNotBlank() })
+            })
+        }
+
+    private fun messagesCard(items: List<org.stypox.dicio.iris.untis.UntisMessage>, locale: Locale): ChatCard? =
+        items.takeIf { it.isNotEmpty() }?.let { list ->
+            ChatCard.Messages(list.take(6).map { m ->
+                ChatCard.Messages.Item(m.subject, m.sender.takeIf { it.isNotBlank() }, m.sent?.toLocalDate()?.let { d -> d.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)) }, m.preview.takeIf { it.isNotBlank() }, m.unread)
+            })
+        }
 }

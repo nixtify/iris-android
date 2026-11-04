@@ -91,3 +91,20 @@ class SongDetailsTest : StringSpec({
         links shouldBe mapOf("Spotify" to "https://open.spotify.com/track/1", "Deezer" to "https://deezer.com/track/2")
     }
 })
+
+class FourthDeviceLogTest : StringSpec({
+    "calendar, school and battery sentences from the log" {
+        val today = java.time.LocalDate.of(2026, 11, 4)
+        app.iris.skills.TrackerCommands.parse("Show me my calendar for tomorrow.", "en", today) shouldBe null
+        app.iris.skills.TrackerCommands.parse("Show me my timetable for tomorrow.", "en", today) shouldBe null
+        org.stypox.dicio.iris.untis.UntisCommands.parse("Show me my timetable for tomorrow", today)?.view shouldBe org.stypox.dicio.iris.untis.UntisView.TIMETABLE
+        org.stypox.dicio.iris.untis.UntisCommands.parse("show me my last school messages", today)?.view shouldBe org.stypox.dicio.iris.untis.UntisView.MESSAGES
+        org.stypox.dicio.iris.untis.UntisCommands.parse("Homework for tomorrow.", today)?.view shouldBe org.stypox.dicio.iris.untis.UntisView.HOMEWORK
+        org.stypox.dicio.iris.actions.ExtraCommandParser.parse("my battery percentage.", "en")?.kind shouldBe org.stypox.dicio.iris.actions.ExtraKind.BATTERY
+        org.stypox.dicio.iris.actions.ExtraCommandParser.parse("Can you tell me my percentage?", "en")?.kind shouldBe org.stypox.dicio.iris.actions.ExtraKind.BATTERY
+        org.stypox.dicio.iris.actions.ExtraCommandParser.parse("How many hours have I left with my battery percentage?", "en")?.kind shouldBe org.stypox.dicio.iris.actions.ExtraKind.BATTERY
+        app.iris.skills.Polite.clean("Feather the next week.") shouldBe "weather the next week."
+        app.iris.skills.FuzzyTitle.rank("untest", listOf("Untis Mobile", "Kamera", "WhatsApp"), 1, 0.62) shouldBe listOf("Untis Mobile")
+        org.stypox.dicio.iris.chat.LocalChat.classify("Fak you.") shouldBe org.stypox.dicio.iris.chat.ChatKind.RUDE
+    }
+})

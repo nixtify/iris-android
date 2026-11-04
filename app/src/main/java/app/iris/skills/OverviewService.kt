@@ -63,7 +63,7 @@ class OverviewService(
         val events = (events(today, en, locale) as? Source.Data)?.value
         val alarm = try { alarms.nextAlarm() } catch (_: Exception) { null }
         val alarmText = alarm?.takeIf { it.toLocalDate() == today || it.toLocalDate() == today.plusDays(1) }?.let {
-            DateTimeFormatter.ofPattern("HH:mm", locale).format(it) + (if (en) "" else " Uhr")
+            ClockFormat.withSuffix(context, it.toLocalTime(), locale)
         }
         val card = try { weather.card(RoutedIntent(IntentKind.WEATHER, DateSlot(today, Period.DAY)), locale) } catch (_: Exception) { null }
         return Glance(DailyOverview.dateText(today, locale), card, events, alarmText)
@@ -79,11 +79,11 @@ class OverviewService(
                 val calendars = store.calendars()
                 if (calendars.isEmpty()) Source.Unavailable(if (en) "no readable calendar" else "kein lesbarer Kalender")
                 else {
-                    val fmt = DateTimeFormatter.ofPattern("HH:mm", locale)
+                    val fmt = ClockFormat.formatter(context, locale)
                     Source.Data(store.events(day, 1, calendars).map { e ->
                         OverviewEvent(
                             e.title,
-                            if (e.allDay) null else Instant.ofEpochMilli(e.begin).atZone(ZoneId.systemDefault()).format(fmt) + (if (en) "" else " Uhr"),
+                            if (e.allDay) null else Instant.ofEpochMilli(e.begin).atZone(ZoneId.systemDefault()).format(fmt) + (if (!en && ClockFormat.is24(context, locale)) " Uhr" else ""),
                             e.allDay,
                         )
                     })
