@@ -120,8 +120,25 @@ class AppSettings @Inject constructor(
     private val _hapticEnabled = MutableStateFlow(prefs.getBoolean(KEY_HAPTIC_ENABLED, true))
     val hapticEnabled: StateFlow<Boolean> = _hapticEnabled.asStateFlow()
 
-    // App lock: require the device screen lock (biometric or PIN/pattern/password) to open the app.
-    // Device-local privacy toggle; default off.
+    // Navigation bar style (anchored rounded top vs floating pill)
+    private val _navBarStyle = MutableStateFlow(readNavBarStyle())
+    val navBarStyle: StateFlow<NavBarStyle> = _navBarStyle.asStateFlow()
+
+    // Whether nav bar labels are shown
+    private val _navBarShowLabels = MutableStateFlow(prefs.getBoolean(KEY_NAV_BAR_LABELS, true))
+    val navBarShowLabels: StateFlow<Boolean> = _navBarShowLabels.asStateFlow()
+
+    // Nav bar corner radius (dp). Range constrained in UI; persisted as float.
+    private val _navBarCornerRadius = MutableStateFlow(
+        prefs.getFloat(KEY_NAV_BAR_CORNER_RADIUS, DEFAULT_NAV_BAR_CORNER_RADIUS)
+    )
+    val navBarCornerRadius: StateFlow<Float> = _navBarCornerRadius.asStateFlow()
+
+    private fun readNavBarStyle(): NavBarStyle {
+        val name = runCatching { prefs.getString(KEY_NAV_BAR_STYLE, null) }.getOrNull()
+        return runCatching { NavBarStyle.valueOf(name ?: NavBarStyle.ANCHORED.name) }
+            .getOrDefault(NavBarStyle.ANCHORED)
+    }
 
     // ==========================================================================
     // THEME PALETTE SETTINGS
