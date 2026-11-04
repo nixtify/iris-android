@@ -78,21 +78,5 @@ fun LanguageScreen(
                 )
             }
         }
-
-        SettingsGroup {
-            SettingsItem(
-                icon = Icons.Default.Translate,
-                title = stringResource(R.string.language_help_translate),
-                subtitle = stringResource(R.string.language_help_translate_desc),
-                onClick = { context.launchUrl(WEBLATE_URL) },
-                trailingContent = {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            )
-        }
     }
 }

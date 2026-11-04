@@ -46,13 +46,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.anisync.android.R
 import com.anisync.android.data.AppLocale
-import com.anisync.android.data.WhatsNewItem
-import com.anisync.android.presentation.components.LocalWhatsNew
-import com.anisync.android.presentation.components.WhatsNewPill
-import com.anisync.android.presentation.components.rememberActiveWhatsNew
 import com.anisync.android.presentation.settings.components.InfoNotice
-import com.anisync.android.data.StartScreen
-import com.anisync.android.data.StreamingService
 import com.anisync.android.presentation.components.AppModalBottomSheet
 import com.anisync.android.presentation.settings.components.SettingsPickerSheet
 import com.anisync.android.presentation.util.LocalAppSettings

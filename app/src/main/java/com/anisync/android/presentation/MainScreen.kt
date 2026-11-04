@@ -14,6 +14,6 @@ fun MainScreen(toastManager: ToastManager = hiltViewModel<ToastViewModel>().toas
     val navController = rememberNavController()
     ProvideToastManager(toastManager) {
         IrisNavHost(navController = navController)
-        TopToastHost()
+        TopToastHost(toastManager)
     }
 }
