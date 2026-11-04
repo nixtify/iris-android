@@ -41,7 +41,7 @@ sealed interface ChatCard {
     }
 
     /** Shown while Iris listens to a song: the chat draws a waving, turning shape that later turns into the cover. */
-    data object SongListening : ChatCard
+    data class SongListening(val phase: String? = null) : ChatCard
 
     /** Lyrics over the blurred cover of the song. */
     data class Lyrics(val title: String, val artist: String, val cover: String?, val text: String) : ChatCard

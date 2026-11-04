@@ -13,7 +13,7 @@ fun ChatCardView(card: ChatCard, viewModel: HomeViewModel) {
         is ChatCard.Contacts -> com.anisync.android.presentation.home.cards.ContactsCard(card, onCall = { viewModel.dial(it.number) })
         is ChatCard.Agenda -> com.anisync.android.presentation.home.cards.AgendaCard(card)
         is ChatCard.Apps -> com.anisync.android.presentation.home.cards.AppsCard(card, onOpen = { viewModel.launch(it.packageName, it.url) })
-        ChatCard.SongListening -> com.anisync.android.presentation.home.cards.SongListeningCard()
+        is ChatCard.SongListening -> com.anisync.android.presentation.home.cards.SongListeningCard(card.phase)
         is ChatCard.Lyrics -> com.anisync.android.presentation.home.cards.LyricsCard(card)
         is ChatCard.Status -> com.anisync.android.presentation.home.cards.StatusCard(card)
         is ChatCard.Timetable -> com.anisync.android.presentation.home.cards.TimetableCard(card)

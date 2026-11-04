@@ -136,44 +136,59 @@ class UntisService(private val context: Context) {
     // --- short spoken forms and cards ---------------------------------------------------------------
 
     /** "Mathematik LK1" -> "Mathematik": course markers and numbers are not said. */
-    private fun spokenSubject(raw: String): String =
-        raw.replace(Regex("(?iu)\\s*\\b(?:LK|GK|Leistungskurs|Grundkurs|Kurs)\\s*\\d*\\b"), "").replace(Regex("\\s+\\d+$"), "").replace(Regex("\\s*[-/]\\s*\\d+$"), "").trim().ifBlank { raw }
-
-    private fun joinNames(names: List<String>) = when (names.size) {
-        0 -> ""; 1 -> names[0]; else -> names.dropLast(1).joinToString(", ") + " und " + names.last()
+    private fun spokenSubject(raw: String): String {
+        // Untis often writes "D  G2 (Deutsch GK 2)": the long name in brackets is the one to say.
+        val long = Regex("\\(([^)]+)\\)").find(raw)?.groupValues?.get(1) ?: raw
+        return long.replace(Regex("(?iu)\\s*\\b(?:LK|GK|Leistungskurs|Grundkurs|Kurs)\\s*\\d*\\b"), "").replace(Regex("\\s+\\d+$"), "").replace(Regex("\\s*[-/]\\s*\\d+$"), "").replace(Regex("\\s+"), " ").trim().ifBlank { raw.trim() }
     }
 
-    private fun dayWord(d: LocalDate): String {
+    /** For cards: the long name from the brackets, with its course marker ("Deutsch GK 2"). */
+    private fun displaySubject(raw: String): String = (Regex("\\(([^)]+)\\)").find(raw)?.groupValues?.get(1) ?: raw).replace(Regex("\\s+"), " ").trim()
+
+    private fun joinNames(names: List<String>, en: Boolean = false) = when (names.size) {
+        0 -> ""; 1 -> names[0]; else -> names.dropLast(1).joinToString(", ") + (if (en) " and " else " und ") + names.last()
+    }
+
+    private fun dayWord(d: LocalDate, en: Boolean): String {
         val today = LocalDate.now()
-        return when (d) { today -> "Heute"; today.plusDays(1) -> "Morgen"; today.plusDays(2) -> "Übermorgen"; else -> d.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, Locale.GERMAN) }
+        return when (d) {
+            today -> if (en) "Today" else "Heute"
+            today.plusDays(1) -> if (en) "Tomorrow" else "Morgen"
+            today.plusDays(2) -> if (en) "The day after tomorrow" else "Übermorgen"
+            else -> d.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, if (en) Locale.ENGLISH else Locale.GERMAN)
+        }
     }
 
     /** Spoken in German (the school's language) with subject names only: no times, rooms or teachers. */
     private fun timetableSpoken(lessons: List<UntisLesson>, r: UntisRequest, locale: Locale): String? {
+        val en = locale.language != "de"
         val byDay = lessons.filter { it.state != LessonState.CANCELLED || r.view == UntisView.CANCELLED }.groupBy { it.date }.toSortedMap()
-        if (byDay.isEmpty()) return "Ich finde dafür keine Stunden."
+        if (byDay.isEmpty()) return if (en) "I find no lessons for that." else "Ich finde dafür keine Stunden."
         if (r.view == UntisView.CANCELLED) {
             val out = lessons.filter { it.state == LessonState.CANCELLED }.map { spokenSubject(it.subject) }.distinct()
-            return if (out.isEmpty()) "Es fällt nichts aus." else "Es fällt aus: " + joinNames(out) + "."
+            return if (out.isEmpty()) (if (en) "Nothing is cancelled." else "Es fällt nichts aus.") else (if (en) "Cancelled: " else "Es fällt aus: ") + joinNames(out, en) + "."
         }
-        if (byDay.size > 3) return "Das sind ${byDay.size} Schultage, du siehst sie in der Karte."
+        if (byDay.size > 3) return if (en) "That is ${byDay.size} school days, see the card." else "Das sind ${byDay.size} Schultage, du siehst sie in der Karte."
         return byDay.entries.joinToString(" ") { (d, list) ->
-            "${dayWord(d)} hast du " + joinNames(list.sortedBy { it.start }.map { spokenSubject(it.subject) }.fold(mutableListOf<String>()) { acc, n -> if (acc.lastOrNull() != n) acc += n; acc }) + "."
+            (if (en) "${dayWord(d, true)} you have " else "${dayWord(d, false)} hast du ") +
+                joinNames(list.sortedBy { it.start }.map { spokenSubject(it.subject) }.fold(mutableListOf<String>()) { acc, n -> if (acc.lastOrNull() != n) acc += n; acc }, en) + "."
         }
     }
 
     private fun homeworkSpoken(items: List<UntisHomework>, locale: Locale): String {
+        val en = locale.language != "de"
         val open = items.filter { !it.completed }
-        if (open.isEmpty()) return "Du hast keine Hausaufgaben."
+        if (open.isEmpty()) return if (en) "You have no homework." else "Du hast keine Hausaufgaben."
         val subjects = open.map { spokenSubject(it.subject) }.filter { it.isNotBlank() }.distinct()
-        return if (subjects.isEmpty()) "Du hast ${open.size} Hausaufgaben." else "Du hast Hausaufgaben in " + joinNames(subjects) + "."
+        return if (subjects.isEmpty()) (if (en) "You have ${open.size} homework tasks." else "Du hast ${open.size} Hausaufgaben.") else (if (en) "You have homework in " else "Du hast Hausaufgaben in ") + joinNames(subjects, en) + "."
     }
 
     private fun examsSpoken(items: List<UntisExam>, locale: Locale): String {
-        if (items.isEmpty()) return "Es stehen keine Klausuren an."
+        val en = locale.language != "de"
+        if (items.isEmpty()) return if (en) "No exams are coming up." else "Es stehen keine Klausuren an."
         val first = items.minByOrNull { it.date }!!
-        return if (items.size == 1) "Eine Klausur in ${spokenSubject(first.subject)} am ${dayWord(first.date)}."
-        else "${items.size} Klausuren: " + joinNames(items.sortedBy { it.date }.map { spokenSubject(it.subject) }.distinct()) + "."
+        return if (items.size == 1) (if (en) "One exam in ${spokenSubject(first.subject)} ${dayWord(first.date, true).lowercase()}." else "Eine Klausur in ${spokenSubject(first.subject)} am ${dayWord(first.date, false)}.")
+        else "${items.size} " + (if (en) "exams: " else "Klausuren: ") + joinNames(items.sortedBy { it.date }.map { spokenSubject(it.subject) }.distinct(), en) + "."
     }
 
     private fun messagesText(items: List<org.stypox.dicio.iris.untis.UntisMessage>, en: Boolean): String {
@@ -184,10 +199,10 @@ class UntisService(private val context: Context) {
     private fun messagesSpoken(items: List<org.stypox.dicio.iris.untis.UntisMessage>, en: Boolean): String {
         val unread = items.count { it.unread }
         return when {
-            items.isEmpty() -> "Du hast keine Nachrichten von der Schule."
-            unread == 0 -> "Keine neuen Nachrichten. Die letzte heißt: ${items.first().subject}."
-            unread == 1 -> "Du hast eine neue Nachricht: ${items.first { it.unread }.subject}."
-            else -> "Du hast $unread neue Nachrichten."
+            items.isEmpty() -> if (en) "You have no messages from school." else "Du hast keine Nachrichten von der Schule."
+            unread == 0 -> if (en) "No new messages. The last one is: ${items.first().subject}." else "Keine neuen Nachrichten. Die letzte heißt: ${items.first().subject}."
+            unread == 1 -> if (en) "You have one new message: ${items.first { it.unread }.subject}." else "Du hast eine neue Nachricht: ${items.first { it.unread }.subject}."
+            else -> if (en) "You have $unread new messages." else "Du hast $unread neue Nachrichten."
         }
     }
 
@@ -195,7 +210,15 @@ class UntisService(private val context: Context) {
         val shown = if (view == UntisView.CANCELLED) lessons.filter { it.state != LessonState.REGULAR } else lessons
         if (shown.isEmpty()) return null
         val days = shown.groupBy { it.date }.toSortedMap().map { (d, list) ->
-            val sorted = list.sortedBy { it.start }
+            // Lessons of the same subject and room with a break of up to ten minutes are one block (double lessons).
+            val sorted = mutableListOf<UntisLesson>().also { merged ->
+                list.sortedBy { it.start }.forEach { l ->
+                    val last = merged.lastOrNull()
+                    if (last != null && last.subject == l.subject && last.room == l.room && last.state == l.state &&
+                        java.time.Duration.between(last.end, l.start).toMinutes() in 0..10) merged[merged.lastIndex] = last.copy(end = l.end)
+                    else merged += l
+                }
+            }
             val rows = mutableListOf<ChatCard.Timetable.Row>()
             sorted.forEachIndexed { i, l ->
                 if (i > 0) {
@@ -203,7 +226,7 @@ class UntisService(private val context: Context) {
                     if (gap >= 20) rows += ChatCard.Timetable.Row.Pause(gap)
                 }
                 rows += ChatCard.Timetable.Row.Lesson(
-                    hm(l.start), hm(l.end), l.subject, l.room.takeIf { it.isNotBlank() },
+                    hm(l.start), hm(l.end), displaySubject(l.subject), l.room.takeIf { it.isNotBlank() },
                     when (l.state) { LessonState.CANCELLED -> LessonMark.CANCELLED; LessonState.CHANGED -> LessonMark.CHANGED; LessonState.IRREGULAR -> LessonMark.SPECIAL; LessonState.REGULAR -> LessonMark.REGULAR },
                     l.info.takeIf { it.isNotBlank() },
                 )
@@ -214,12 +237,12 @@ class UntisService(private val context: Context) {
     }
 
     private fun homeworkCard(items: List<UntisHomework>, locale: Locale): ChatCard? =
-        items.takeIf { it.isNotEmpty() }?.let { list -> ChatCard.Homework(list.map { ChatCard.Homework.Item(it.subject, it.text, it.dueDate?.let { d -> day(d, locale) }, it.completed) }) }
+        items.takeIf { it.isNotEmpty() }?.let { list -> ChatCard.Homework(list.map { ChatCard.Homework.Item(displaySubject(it.subject), it.text, it.dueDate?.let { d -> day(d, locale) }, it.completed) }) }
 
     private fun examsCard(items: List<UntisExam>, locale: Locale): ChatCard? =
         items.takeIf { it.isNotEmpty() }?.let { list ->
             ChatCard.Exams(list.sortedBy { it.date }.map { x ->
-                ChatCard.Exams.Item(day(x.date, locale), x.start?.let { hm(it) + (x.end?.let { e -> "–" + hm(e) } ?: "") }, x.subject, x.name.takeIf { it.isNotBlank() }, x.rooms.takeIf { it.isNotBlank() })
+                ChatCard.Exams.Item(day(x.date, locale), x.start?.let { hm(it) + (x.end?.let { e -> "–" + hm(e) } ?: "") }, displaySubject(x.subject), x.name.takeIf { it.isNotBlank() }, x.rooms.takeIf { it.isNotBlank() })
             })
         }
 

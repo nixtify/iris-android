@@ -317,4 +317,6 @@
     <string name="time_auto">Automatisch (Handy-Einstellung)</string>
     <string name="time_24">24 Stunden</string>
     <string name="time_12">12 Stunden (AM/PM)</string>
+    <string name="song_phase_fingerprint">Analysiere …</string>
+    <string name="song_phase_network">Frage den Anbieter …</string>
 </resources>

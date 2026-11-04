@@ -25,6 +25,7 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 import org.stypox.dicio.iris.agent.PersonaDefaults
@@ -260,15 +261,31 @@ class Assistant @Inject constructor(
             skill = "untis"
             IrisLog.d("Assistant", "untis ${req.view}")
             val a = untis.answerStructured(req, locale)
-            return if (a.card != null) Reply(a.text, card = a.card, spoken = a.spoken, quiet = true, spokenLanguage = "de")
-            else Reply(a.text, ok = a.spoken != null, spoken = a.spoken, spokenLanguage = if (a.spoken != null) "de" else null)
+            return if (a.card != null) Reply(a.text, card = a.card, spoken = a.spoken, quiet = true)
+            else Reply(a.text, ok = a.spoken != null, spoken = a.spoken)
         }
 
         // 3c. "What song is this?": records 8 seconds and asks the provider chosen in Settings.
         if (songs.matches(text, lang)) {
             skill = "song"
-            progress.value = ChatCard.SongListening
-            val r = try { songs.recognize(locale) } finally { progress.value = null }
+            progress.value = ChatCard.SongListening()
+            IrisLog.d("Song", "recognition requested")
+            val watcher = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main.immediate).let { sc -> sc.launch {
+                org.stypox.dicio.iris.music.MusicRecognition.phase.collect { ph ->
+                    IrisLog.d("Song", "phase $ph")
+                    progress.value = ChatCard.SongListening(ph.name)
+                }
+            } }
+            val r = try {
+                // A hard limit, so a stuck microphone or network can never leave the chat waiting for ever.
+                kotlinx.coroutines.withTimeoutOrNull(30_000) { songs.recognize(locale) }
+                    ?: app.iris.skills.SongOutcome(
+                        if (lang == "de") "Die Songerkennung hat nicht rechtzeitig geantwortet (Phase ${org.stypox.dicio.iris.music.MusicRecognition.phase.value}). Prüfe Mikrofon und Verbindung."
+                        else "Song recognition did not answer in time (phase ${org.stypox.dicio.iris.music.MusicRecognition.phase.value}). Check microphone and connection.",
+                        ok = false,
+                    )
+            } finally { watcher.cancel(); progress.value = null; org.stypox.dicio.iris.music.MusicRecognition.cancel() }
+            IrisLog.d("Song", "recognition done ok=${r.ok}")
             return Reply(r.text, r.ok, r.track?.let { ChatCard.Song(it, r.source) })
         }
 

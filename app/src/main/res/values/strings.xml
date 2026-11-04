@@ -2383,4 +2383,6 @@
     <string name="time_auto">Automatic (phone setting)</string>
     <string name="time_24">24-hour</string>
     <string name="time_12">12-hour (AM/PM)</string>
+    <string name="song_phase_fingerprint">Analysing…</string>
+    <string name="song_phase_network">Asking the provider…</string>
 </resources>

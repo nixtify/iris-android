@@ -36,7 +36,7 @@ import kotlin.math.sin
  * microphone button's pulse: it is rounder, slower and layered, so listening for a song looks like its own thing.
  */
 @Composable
-fun SongListeningCard(modifier: Modifier = Modifier) {
+fun SongListeningCard(phase: String? = null, modifier: Modifier = Modifier) {
     val transition = rememberInfiniteTransition(label = "songListening")
     val t by transition.animateFloat(0f, (2 * PI).toFloat(), infiniteRepeatable(tween(9000, easing = LinearEasing), RepeatMode.Restart), label = "t")
     val ripple by transition.animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing), RepeatMode.Restart), label = "ripple")
@@ -66,7 +66,10 @@ fun SongListeningCard(modifier: Modifier = Modifier) {
                     drawPath(path, Brush.sweepGradient(listOf(c1, c2, c3, c1), center))
                 }
             }
-            Text(stringResource(R.string.home_listening_hint), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                stringResource(when (phase) { "FINGERPRINT" -> R.string.song_phase_fingerprint; "NETWORK" -> R.string.song_phase_network; else -> R.string.home_listening_hint }),
+                style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
