@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebViewCompat
@@ -30,7 +31,7 @@ import org.stypox.dicio.iris.lumo.LumoSession
     DisposableEffect(container) { onDispose { container.dispose() } }
     var wasShown by remember { mutableStateOf(false) }
     LaunchedEffect(showPage) { if (showPage) wasShown = true else LumoSession.pageLoaded(container.main, captureSelection = wasShown) }
-    AndroidView(factory = { container }, modifier = modifier.clipToBounds(), update = { it.setInteractive(showPage) })
+    AndroidView(factory = { container }, modifier = modifier.clipToBounds().graphicsLayer { alpha = if (showPage) 1f else 0f }, update = { it.setInteractive(showPage) })
 }
 
 private class LumoWebContainer(context: Context) : FrameLayout(context) {

@@ -82,7 +82,7 @@ fun ServicesScreen(
             PermissionItem(
                 icon = Icons.Outlined.Mic,
                 title = stringResource(R.string.onb_perm_mic),
-                subtitle = stringResource(R.string.onb_perm_mic_desc),
+                subtitle = "",
                 granted = state.micGranted,
                 onAllow = { micLauncher.launch(Manifest.permission.RECORD_AUDIO) },
                 onSettings = openAppSettings,
@@ -157,7 +157,6 @@ fun ServicesScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Text(stringResource(R.string.services_weather_city_desc), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedButton(onClick = { viewModel.setDefaultCity(city) }, enabled = city.trim() != state.defaultCity) {
                         Text(stringResource(R.string.services_weather_city_save))
                     }
@@ -211,7 +210,7 @@ private fun PermissionItem(
     SettingsItem(
         icon = icon,
         title = title,
-        subtitle = subtitle,
+        subtitle = subtitle.ifBlank { null },
         onClick = if (granted) onSettings else onAllow,
         trailingContent = {
             if (granted) Icon(Icons.Filled.CheckCircle, stringResource(R.string.onb_perm_granted), tint = MaterialTheme.colorScheme.primary)
