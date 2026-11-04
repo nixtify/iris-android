@@ -86,6 +86,19 @@ fun HomeScreen(
     val controlsDp = with(density) { controlsPx.toDp() }
     val listState = rememberLazyListState()
 
+    // The list rides up with the keyboard only when the newest line is in view (index 0 at offset 0
+    // in the reversed list). Scrolled away, it keeps the padding it had, so opening or closing the
+    // keyboard no longer drags the conversation around.
+    val atNewest by remember {
+        androidx.compose.runtime.derivedStateOf {
+            listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
+        }
+    }
+    val imeVisible = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(density) > 0
+    var listPad by remember { mutableStateOf(0.dp) }
+    val follow = atNewest || !imeVisible
+    LaunchedEffect(follow, controlsDp) { if (follow) listPad = controlsDp }
+
     // Floating controls enter one after the other with a springy overshoot.
     // Plain graphicsLayer transforms (no AnimatedVisibility): nothing clips the overshoot or the
     // shadow, so the bar no longer slides "under an invisible edge" while it settles.
@@ -99,9 +112,9 @@ fun HomeScreen(
             try {
                 composerIn.snapTo(0f)
                 micIn.snapTo(0f)
-                launch { composerIn.animateTo(1f, spring(0.75f, Spring.StiffnessLow)) }
+                launch { composerIn.animateTo(1f, spring(0.5f, Spring.StiffnessMediumLow)) }
                 delay(110)
-                micIn.animateTo(1f, spring(0.6f, Spring.StiffnessLow))
+                micIn.animateTo(1f, spring(0.45f, Spring.StiffnessMediumLow))
                 // Stay here until the screen stops being started, so the reset below runs only then.
                 kotlinx.coroutines.awaitCancellation()
             } finally {
@@ -158,7 +171,7 @@ fun HomeScreen(
                     start = 16.dp,
                     end = 16.dp,
                     // Room for the floating controls, so the last line can scroll clear of them.
-                    bottom = controlsDp + 24.dp,
+                    bottom = listPad + 24.dp,
                 ),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {

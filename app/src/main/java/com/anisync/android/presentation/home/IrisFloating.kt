@@ -77,7 +77,15 @@ val FloatingControlsHeight = 88.dp
 fun floatingBottomInsetWithKeyboard(): Dp {
     val nav = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val ime = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
-    return if (ime > nav) ime else nav
+    val target = if (ime > nav) ime else nav
+    // The bar chases the keyboard with a bouncy spring: a small jump when it opens and closes.
+    val animated by androidx.compose.animation.core.animateDpAsState(
+        targetValue = target,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow),
+        label = "controls-inset",
+    )
+    // Overshoot may dip a little below the resting position, never off-screen.
+    return if (animated < nav - 10.dp) nav - 10.dp else animated
 }
 
 @Composable
