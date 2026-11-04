@@ -2345,4 +2345,8 @@
     <string name="tasks_failed_login">The server rejected the login.</string>
     <string name="tasks_failed_network">The server could not be reached.</string>
     <string name="tasks_failed_other">The server did not accept this. Is the address a to-do list?</string>
+    <string name="voice_sound_new">Create a sound</string>
+    <string name="voice_sound_new_desc">Stack existing effects into your own</string>
+    <string name="voice_sound_name">Name of the sound</string>
+    <string name="voice_sound_pick">Pick effects, in the order they are applied</string>
 </resources>

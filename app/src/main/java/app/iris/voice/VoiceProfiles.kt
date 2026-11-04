@@ -95,5 +95,22 @@ class VoiceProfiles @Inject constructor(
         return SpeechStyle(alias.voiceId, alias.speed, blocks, alias.phonemizationLanguage, alias.expressiveness, alias.sentencePauseMs)
     }
 
+    /** A new sound made by stacking the blocks of existing effects, in the order given. Null when [name] or the stack is unusable. */
+    suspend fun createSound(name: String, from: List<Effect>): Effect? {
+        val clean = name.trim()
+        if (clean.isEmpty() || clean.length > 40 || from.isEmpty()) return null
+        val blocks = from.flatMap { EffectBlockJson.decode(it.blocksJson) }
+        if (blocks.isEmpty()) return null
+        val fx = Effect("custom:" + java.util.UUID.randomUUID(), clean, isBuiltin = false, blocksJson = EffectBlockJson.encode(blocks), createdAt = System.currentTimeMillis())
+        effects.upsert(fx)
+        return fx
+    }
+
+    suspend fun deleteSound(id: String) {
+        effects.deleteCustom(id)
+        // A profile that used it goes back to no effect.
+        aliases.getAll().first().filter { it.effectId == id }.forEach { aliases.upsert(it.copy(effectId = null)) }
+    }
+
     suspend fun voice(id: String): VoiceMeta? = voices.findById(id)
 }

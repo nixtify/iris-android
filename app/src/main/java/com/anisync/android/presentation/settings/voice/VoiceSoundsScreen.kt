@@ -9,6 +9,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -28,6 +37,9 @@ fun VoiceSoundsScreen(
     viewModel: VoiceSettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    var dialog by rememberSaveable { mutableStateOf(false) }
+    var newName by rememberSaveable { mutableStateOf("") }
+    var picked by remember { mutableStateOf(emptyList<app.marmalade.tts.data.db.Effect>()) }
     val sample = stringResource(R.string.voice_sample_en)
     SettingsScreenScaffold(
         title = stringResource(R.string.voice_sounds_title),
@@ -56,12 +68,15 @@ fun VoiceSoundsScreen(
                     if (state.active?.effectId == null) Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
                 },
             )
-            state.effects.sortedBy { it.name }.forEach { fx ->
+            state.effects.sortedWith(compareBy({ it.isBuiltin }, { it.name })).forEach { fx ->
                 SettingsItem(
                     icon = Icons.Outlined.Equalizer,
                     title = fx.name,
                     onClick = { viewModel.setEffect(fx.id) },
                     trailingContent = {
+                        if (!fx.isBuiltin) IconButton(onClick = { viewModel.deleteSound(fx.id) }) {
+                            Icon(Icons.Outlined.Delete, stringResource(R.string.memory_delete))
+                        }
                         IconButton(onClick = { viewModel.preview(sample, fx.id) }) {
                             Icon(if (state.previewing) Icons.Filled.Stop else Icons.Filled.PlayArrow, stringResource(R.string.voice_preview))
                         }
@@ -69,6 +84,45 @@ fun VoiceSoundsScreen(
                     },
                 )
             }
+            SettingsItem(
+                icon = Icons.Outlined.Add,
+                title = stringResource(R.string.voice_sound_new),
+                subtitle = stringResource(R.string.voice_sound_new_desc),
+                onClick = { newName = ""; picked = emptyList(); dialog = true },
+            )
         }
+    }
+
+    if (dialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { dialog = false },
+            title = { androidx.compose.material3.Text(stringResource(R.string.voice_sound_new)) },
+            text = {
+                androidx.compose.foundation.layout.Column(
+                    Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                ) {
+                    androidx.compose.material3.OutlinedTextField(
+                        value = newName, onValueChange = { newName = it.take(40) }, singleLine = true,
+                        label = { androidx.compose.material3.Text(stringResource(R.string.voice_sound_name)) }, isError = state.nameError,
+                    )
+                    androidx.compose.material3.Text(stringResource(R.string.voice_sound_pick), style = MaterialTheme.typography.labelLarge)
+                    state.effects.sortedBy { it.name }.forEach { fx ->
+                        androidx.compose.material3.FilterChip(
+                            selected = fx in picked,
+                            onClick = { picked = if (fx in picked) picked - fx else picked + fx },
+                            label = { androidx.compose.material3.Text(fx.name + (picked.indexOf(fx).takeIf { it >= 0 }?.let { " · ${it + 1}" } ?: "")) },
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(
+                    enabled = newName.isNotBlank() && picked.isNotEmpty(),
+                    onClick = { viewModel.createSound(newName, picked); dialog = false },
+                ) { androidx.compose.material3.Text(stringResource(R.string.voice_profile_save)) }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { dialog = false }) { androidx.compose.material3.Text(stringResource(android.R.string.cancel)) } },
+        )
     }
 }

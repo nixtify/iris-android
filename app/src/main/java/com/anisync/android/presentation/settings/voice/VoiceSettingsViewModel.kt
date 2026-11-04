@@ -113,6 +113,12 @@ class VoiceSettingsViewModel @Inject constructor(
     fun setTone(value: Float) = edit { it.copy(expressiveness = value.coerceIn(Expressiveness.MIN, Expressiveness.MAX)) }
     fun setPause(pause: SentencePause) = edit { it.copy(sentencePauseMs = pause.sentenceMs) }
     fun setEffect(id: String?) = edit { it.copy(effectId = id) }
+    fun createSound(name: String, from: List<Effect>) = viewModelScope.launch {
+        val fx = profiles.createSound(name, from)
+        nameError.value = fx == null
+    }
+    fun deleteSound(id: String) = viewModelScope.launch { profiles.deleteSound(id) }
+
     fun setKeepLoaded(on: Boolean) = viewModelScope.launch { settings.setKeepEngineLoaded(on) }
 
     fun activate(id: String) = viewModelScope.launch { profiles.activate(id) }
