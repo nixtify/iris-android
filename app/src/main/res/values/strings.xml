@@ -2363,4 +2363,8 @@
     <string name="onb_perm_listener_desc">To read out notifications when you ask.</string>
     <string name="onb_perm_more">Weather, tasks, school and songs are set up in Settings, Services.</string>
     <string name="onb_ai_setup">Set up</string>
+    <string name="ai_provider_custom">Own server (OpenAI-compatible)</string>
+    <string name="ai_provider_custom_desc">OpenAI, Groq, Mistral or a server of your own</string>
+    <string name="ai_custom_setup">Set up server</string>
+    <string name="ai_custom_url">Address (https://…/v1)</string>
 </resources>

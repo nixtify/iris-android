@@ -30,6 +30,7 @@ object CloudBrain {
         when (IrisCloudPreferences.provider(context)) {
             CloudProviderId.LUMO -> LumoSession.plan(input, language, capabilities, receipt, persona, currentInfo)
             CloudProviderId.OPENROUTER -> planOpenRouter(context, input, language, capabilities, receipt, persona, currentInfo)
+            CloudProviderId.CUSTOM -> planCustom(context, input, language, capabilities, receipt, persona, currentInfo)
         }
 
     private suspend fun planOpenRouter(context: Context, input: String, language: String, capabilities: List<LumoCapability>, receipt: String?, persona: String, currentInfo: Boolean): LumoReply {
@@ -47,6 +48,22 @@ object CloudBrain {
             val (system, user) = OpenRouterProtocol.split(prompt)
             val body = OpenRouterProtocol.requestBody(model, system, snapshot(), user, skillIds, useTools, deny)
             OpenRouterProtocol.toProtocol(client.complete(key, body), request)
+        }
+    }
+
+    private suspend fun planCustom(context: Context, input: String, language: String, capabilities: List<LumoCapability>, receipt: String?, persona: String, currentInfo: Boolean): LumoReply {
+        if (!LumoPreferences.isEnabled(context)) throw LumoUnavailable("disabled")
+        val url = IrisCloudPreferences.customUrl(context)
+        val model = IrisCloudPreferences.customModel(context)
+        if (!IrisCloudPreferences.validCustomUrl(url) || !IrisCloudPreferences.openRouterConsent(context)) throw CloudException(CloudFailure.SETUP)
+        if (model.isBlank()) throw CloudException(CloudFailure.NO_MODEL)
+        if (currentInfo) throw LumoUnavailable("no_search")
+        val key = IrisCloudPreferences.customKey(context)
+        val skillIds = capabilities.take(40).map { it.id }
+        return LumoPlanner.plan(input, language, capabilities, receipt, nativeTools = false, compact = false, persona = persona, currentInfo = false) { prompt, request ->
+            val (system, user) = OpenRouterProtocol.split(prompt)
+            val body = OpenRouterProtocol.requestBody(model, system, snapshot(), user, skillIds, false, false)
+            OpenRouterProtocol.toProtocol(client.complete(key, body, "$url/chat/completions"), request)
         }
     }
 

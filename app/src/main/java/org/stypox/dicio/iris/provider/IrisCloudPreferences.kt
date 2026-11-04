@@ -4,8 +4,9 @@ import android.content.Context
 import android.content.SharedPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
-enum class CloudProviderId { LUMO, OPENROUTER }
+enum class CloudProviderId { LUMO, OPENROUTER, CUSTOM }
 
 /**
  * Which online AI answers questions Iris cannot solve locally, and its settings. The cloud switch itself
@@ -45,6 +46,25 @@ object IrisCloudPreferences {
     /** The user confirmed that questions and short local results go to OpenRouter and the model provider behind it. */
     fun openRouterConsent(context: Context): Boolean = prefs(context).getBoolean("or-consent", false)
     fun setOpenRouterConsent(context: Context, value: Boolean) { prefs(context).edit().putBoolean("or-consent", value).apply() }
+
+    /** Any OpenAI-compatible server (OpenAI, Groq, Mistral, a server of your own ...): address, model and optional key. */
+    fun customUrl(context: Context): String = prefs(context).getString("custom-url", "").orEmpty()
+    fun customModel(context: Context): String = prefs(context).getString("custom-model", "").orEmpty()
+    fun customKey(context: Context): String? = prefs(context).getString("custom-key", null)?.let { secrets.decrypt(it) }?.takeIf { it.isNotBlank() }
+    /** True for https addresses, and for plain http only on this phone or a private network (a local server). */
+    fun validCustomUrl(url: String): Boolean {
+        val u = url.trim().toHttpUrlOrNull() ?: return false
+        if (u.isHttps) return true
+        val h = u.host
+        return h == "localhost" || h == "127.0.0.1" || h.startsWith("192.168.") || h.startsWith("10.") || Regex("172\\.(1[6-9]|2\\d|3[01])\\..*").matches(h)
+    }
+    fun setCustom(context: Context, url: String, model: String, key: String?) {
+        require(validCustomUrl(url) && model.isNotBlank() && model.length <= 200) { "invalid" }
+        prefs(context).edit().putString("custom-url", url.trim().trimEnd('/')).putString("custom-model", model.trim())
+            .apply { if (!key.isNullOrBlank()) putString("custom-key", secrets.encrypt(key.trim())) }.apply()
+        CloudBrain.forgetConversation()
+    }
+    fun clearCustomKey(context: Context) { prefs(context).edit().remove("custom-key").apply() }
 
     fun hasKey(context: Context): Boolean = apiKey(context) != null
     fun apiKey(context: Context): String? = prefs(context).getString("or-key", null)?.let { secrets.decrypt(it) }?.takeIf { it.isNotBlank() }

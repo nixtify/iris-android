@@ -297,4 +297,8 @@
     <string name="onb_perm_listener_desc">Um Benachrichtigungen vorzulesen, wenn du fragst.</string>
     <string name="onb_perm_more">Wetter, Aufgaben, Schule und Lieder richtest du unter Einstellungen, Dienste ein.</string>
     <string name="onb_ai_setup">Einrichten</string>
+    <string name="ai_provider_custom">Eigener Server (OpenAI-kompatibel)</string>
+    <string name="ai_provider_custom_desc">OpenAI, Groq, Mistral oder ein eigener Server</string>
+    <string name="ai_custom_setup">Server einrichten</string>
+    <string name="ai_custom_url">Adresse (https://…/v1)</string>
 </resources>

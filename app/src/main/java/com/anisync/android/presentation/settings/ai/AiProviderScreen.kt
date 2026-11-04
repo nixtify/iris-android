@@ -9,6 +9,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Key
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material.icons.outlined.Payments
@@ -60,6 +61,11 @@ fun AiProviderScreen(
     var modelSheet by rememberSaveable { mutableStateOf(false) }
     var providerSheet by rememberSaveable { mutableStateOf(false) }
     var keyText by rememberSaveable { mutableStateOf("") }
+    var keyDialog by rememberSaveable { mutableStateOf(false) }
+    var customDialog by rememberSaveable { mutableStateOf(false) }
+    var cUrl by rememberSaveable { mutableStateOf("") }
+    var cModel by rememberSaveable { mutableStateOf("") }
+    var cKey by rememberSaveable { mutableStateOf("") }
 
     SettingsScreenScaffold(
         title = stringResource(R.string.ai_title),
@@ -109,34 +115,15 @@ fun AiProviderScreen(
                     CloudProviderId.OPENROUTER -> {
             SettingsSectionLabel(stringResource(R.string.ai_section_openrouter))
             SettingsGroup {
-                SettingsBlock {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            if (state.hasKey) stringResource(R.string.ai_key_saved) else stringResource(R.string.ai_key_missing),
-                            style = MaterialTheme.typography.titleSmall,
-                        )
-                        OutlinedTextField(
-                            value = keyText,
-                            onValueChange = { keyText = it },
-                            label = { Text(stringResource(R.string.ai_key_label)) },
-                            singleLine = true,
-                            isError = state.keyError,
-                            visualTransformation = PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        if (state.keyError) {
-                            Text(stringResource(R.string.ai_key_invalid), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                        }
-                        androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { viewModel.saveKey(keyText); keyText = "" }, enabled = keyText.isNotBlank()) {
-                                Text(stringResource(R.string.ai_key_save))
-                            }
-                            if (state.hasKey) OutlinedButton(onClick = viewModel::clearKey) { Text(stringResource(R.string.ai_key_remove)) }
-                        }
-                        Text(stringResource(R.string.ai_key_note), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
+                SettingsItem(
+                    icon = Icons.Outlined.Key,
+                    title = stringResource(R.string.ai_key_label),
+                    subtitle = stringResource(if (state.hasKey) R.string.ai_key_saved else R.string.ai_key_missing),
+                    onClick = { keyDialog = true },
+                    trailingContent = {
+                        if (state.hasKey) androidx.compose.material3.IconButton(onClick = viewModel::clearKey) { Icon(Icons.Outlined.Delete, stringResource(R.string.ai_key_remove)) }
+                    },
+                )
                 SettingsItem(
                     icon = Icons.Outlined.Memory,
                     title = stringResource(R.string.ai_model),
@@ -160,9 +147,46 @@ fun AiProviderScreen(
                 )
             }
                     }
+                    CloudProviderId.CUSTOM -> {
+                        SettingsSectionLabel(stringResource(R.string.ai_provider_custom))
+                        SettingsGroup {
+                            SettingsItem(
+                                icon = Icons.Outlined.Memory,
+                                title = state.customModel.ifBlank { stringResource(R.string.ai_custom_setup) },
+                                subtitle = state.customUrl.ifBlank { null },
+                                onClick = { customDialog = true },
+                            )
+                        }
+                    }
                     CloudProviderId.LUMO -> LumoSettings(state, viewModel, onOpenLumoSignIn)
                 }
             }
+        }
+    }
+
+    if (keyDialog) {
+        com.anisync.android.presentation.settings.components.IrisDialog(
+            title = stringResource(R.string.ai_key_label),
+            confirmLabel = stringResource(R.string.ai_key_save), cancelLabel = stringResource(android.R.string.cancel),
+            confirmEnabled = keyText.isNotBlank(),
+            onConfirm = { viewModel.saveKey(keyText); keyText = ""; keyDialog = false },
+            onDismiss = { keyDialog = false },
+        ) {
+            com.anisync.android.presentation.settings.components.IrisTextField(keyText, { keyText = it }, stringResource(R.string.ai_key_label), secret = true, isError = state.keyError)
+            if (state.keyError) Text(stringResource(R.string.ai_key_invalid), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+    if (customDialog) {
+        com.anisync.android.presentation.settings.components.IrisDialog(
+            title = stringResource(R.string.ai_provider_custom),
+            confirmLabel = stringResource(R.string.ai_key_save), cancelLabel = stringResource(android.R.string.cancel),
+            confirmEnabled = cUrl.isNotBlank() && cModel.isNotBlank(),
+            onConfirm = { viewModel.saveCustom(cUrl, cModel, cKey); cKey = ""; customDialog = false },
+            onDismiss = { customDialog = false },
+        ) {
+            com.anisync.android.presentation.settings.components.IrisTextField(cUrl, { cUrl = it }, stringResource(R.string.ai_custom_url), isError = state.customError)
+            com.anisync.android.presentation.settings.components.IrisTextField(cModel, { cModel = it }, stringResource(R.string.ai_model))
+            com.anisync.android.presentation.settings.components.IrisTextField(cKey, { cKey = it }, stringResource(R.string.ai_key_label), secret = true)
         }
     }
 
@@ -174,7 +198,7 @@ fun AiProviderScreen(
                     SettingsItem(
                         icon = Icons.Outlined.AutoAwesome,
                         title = providerName(p),
-                        subtitle = stringResource(if (p == CloudProviderId.OPENROUTER) R.string.ai_provider_openrouter_desc else R.string.ai_provider_lumo_desc),
+                        subtitle = stringResource(when (p) { CloudProviderId.OPENROUTER -> R.string.ai_provider_openrouter_desc; CloudProviderId.CUSTOM -> R.string.ai_provider_custom_desc; else -> R.string.ai_provider_lumo_desc }),
                         enabled = available,
                         onClick = { viewModel.setProvider(p); providerSheet = false },
                         trailingContent = {
@@ -217,5 +241,6 @@ private fun providerName(p: CloudProviderId): String = stringResource(
     when (p) {
         CloudProviderId.OPENROUTER -> R.string.ai_provider_openrouter
         CloudProviderId.LUMO -> R.string.ai_provider_lumo
+        CloudProviderId.CUSTOM -> R.string.ai_provider_custom
     }
 )

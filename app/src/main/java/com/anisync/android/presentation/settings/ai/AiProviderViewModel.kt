@@ -28,6 +28,10 @@ data class AiProviderUiState(
     val models: List<OpenRouterModel> = emptyList(),
     val modelsLoading: Boolean = false,
     val modelsFailed: Boolean = false,
+    val customUrl: String = "",
+    val customModel: String = "",
+    val customKeySet: Boolean = false,
+    val customError: Boolean = false,
 )
 
 /**
@@ -51,6 +55,9 @@ class AiProviderViewModel @Inject constructor(
         allowPaid = IrisCloudPreferences.allowPaid(context),
         denyDataCollection = IrisCloudPreferences.denyDataCollection(context),
         keyError = false,
+        customUrl = IrisCloudPreferences.customUrl(context),
+        customModel = IrisCloudPreferences.customModel(context),
+        customKeySet = IrisCloudPreferences.customKey(context) != null,
         models = old?.models.orEmpty(),
         modelsLoading = old?.modelsLoading ?: false,
         modelsFailed = old?.modelsFailed ?: false,
@@ -75,6 +82,12 @@ class AiProviderViewModel @Inject constructor(
             _state.value = _state.value.copy(keyError = true)
         }
     }
+
+    fun saveCustom(url: String, model: String, key: String) {
+        try { IrisCloudPreferences.setCustom(context, url, model, key); refresh() }
+        catch (_: IllegalArgumentException) { _state.value = _state.value.copy(customError = true) }
+    }
+    fun clearCustomKey() { IrisCloudPreferences.clearCustomKey(context); refresh() }
 
     fun clearKey() { IrisCloudPreferences.clearApiKey(context); refresh() }
     fun setAllowPaid(on: Boolean) { IrisCloudPreferences.setAllowPaid(context, on); refresh() }
