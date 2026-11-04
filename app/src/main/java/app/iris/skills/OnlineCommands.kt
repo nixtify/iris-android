@@ -7,11 +7,13 @@ object LyricsCommands {
     private val de = listOf(
         Regex("(?iu)^(?:zeig(?:e)? mir |gib mir |such(?:e)? |finde |lies mir )?(?:bitte )?(?:den |die )?(?:liedtext|songtext|lyrics)\\s+(?:von|zu|für|vom)\\s+(.+)$"),
         Regex("(?iu)^(?:wie (?:geht|lautet) )?(?:der )?(?:text|liedtext) (?:von|zu|vom) (.+)$"),
+        Regex("(?iu)^(?:mir )?(?:die |den )?(?:songtexte?|liedtexte?|lyrics|texte?)\\s+(?:von|zu|vom|für)\\s+(?:dem )?(?:lied |song )?(.+?)(?:\\s+(?:geben|zeigen|anzeigen|sagen|vorlesen|finden))?$"),
         Regex("(?iu)^(?:liedtext|songtext|lyrics)\\s+(.+)$"),
     )
     private val en = listOf(
         Regex("(?iu)^(?:show me |get me |find |give me |what are )?(?:the )?lyrics\\s+(?:of|for|to|from)\\s+(.+)$"),
         Regex("(?iu)^lyrics\\s+(.+)$"),
+        Regex("(?iu)^(?:show me|give me|get me|find|tell me)\\s+(?:the )+(?:text|words|lyrics)\\s+(?:of|to|for|from)\\s+(?:the )?(?:song |track )?(.+)$"),
         Regex("(?iu)^(?:what are the words|how does) (?:to )?(.+?) (?:go|lyrics)$"),
     )
 
@@ -33,8 +35,8 @@ object TranslationCommands {
         Regex("(?iu)^(?:übersetze|uebersetze|übersetz)(?: mir)?(?: bitte)?\\s+(.+)$"),
     )
     private val en = listOf(
-        Regex("(?iu)^(?:please )?translate\\s+(.+?)\\s+(?:to|into)\\s+(\\p{L}+)$"),
-        Regex("(?iu)^(?:how (?:do you|do i|can i) say|how to say|what is)\\s+(.+?)\\s+in\\s+(\\p{L}+)$"),
+        Regex("(?iu)^(?:please )?translate\\s+(.+?)\\s+(?:to|into|in)\\s+(\\p{L}+)$"),
+        Regex("(?iu)^(?:how (?:do you|do i|can i) say|how to say|what is|what's|whats|what)\\s+(.+?)\\s+in\\s+(\\p{L}+)$"),
         Regex("(?iu)^(?:please )?translate\\s+(.+)$"),
     )
 

@@ -129,9 +129,9 @@ class Assistant @Inject constructor(
     private var skill = ""
 
     private suspend fun respondInternal(input: String): Reply {
-        val text = input.trim()
+        val text = app.iris.skills.Polite.clean(input)
         // The phone may be set to English while you speak German: judge each sentence by its words.
-        val lang = app.iris.skills.SpokenLanguage.detect(text, Locale.getDefault().language.let { if (it == "de") "de" else "en" })
+        val lang = app.iris.skills.SpokenLanguage.detect(input, Locale.getDefault().language.let { if (it == "de") "de" else "en" })
         val locale = if (lang == "de") Locale.GERMAN else Locale.ENGLISH
         val persona = PersonaDefaults.pack(lang)
         fun say(situation: Situation, slots: Map<String, String> = emptyMap()): String =
@@ -155,6 +155,16 @@ class Assistant @Inject constructor(
                     val facts = MemoryDoc.bullets(MemoryStore.read(context))
                     Reply(if (facts.isEmpty()) say(Situation.MEMORY_EMPTY) else say(Situation.MEMORY_RECALL, mapOf("facts" to facts.joinToString("; "))))
                 }
+            }
+        }
+
+        // 1c. "Tell me a joke in German": the language asked for, whatever the phone speaks.
+        Regex("(?iu)^(?:tell me|erzähl mir|erzähle mir|sag mir)\\s+(?:a|another|one more|einen|noch einen)\\s+(?:joke|witz)\\s+(?:in|auf)\\s+(\\p{L}+)$").find(text)?.let { m ->
+            val code = app.iris.skills.TranslationCommands.languageCode(m.groupValues[1])
+            if (code == "de" || code == "en") {
+                skill = "joke"
+                val l = code
+                PersonaDefaults.pack(l).render(Situation.SMALLTALK_JOKE, emptyMap())?.let { return Reply(it) }
             }
         }
 

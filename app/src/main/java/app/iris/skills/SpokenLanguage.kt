@@ -45,3 +45,24 @@ object AppOpenCommands {
         return name
     }
 }
+
+
+/**
+ * Takes the politeness and the stumbling out of a spoken sentence before it is understood: "Please show me the um the
+ * text ..." becomes "show me the the text ...". Also fixes the recogniser's most common slip, "whether" for "weather".
+ */
+object Polite {
+    private val lead = Regex("(?iu)^(?:(?:hey |hi |ok |okay |and |und |also |dann )?(?:iris[, ]+)?)(?:(?:please|bitte|could you|can you|would you|will you|kannst du|könntest du|koenntest du|würdest du|magst du|i want you to|i would like you to|ich möchte dass du|ich will dass du|ich möchte|ich will)\\s+)+")
+    private val fillers = Regex("(?iu)\\b(?:um|uh|uhm|er|äh|ähm|ehm|also|mal eben)\\b[,]?\\s*")
+    private val tail = Regex("(?iu)[\\s,]+(?:please|bitte|mal|doch|eben)$")
+
+    fun clean(raw: String): String {
+        var t = raw.trim()
+        t = fillers.replace(t, "")
+        t = lead.replace(t, "")
+        t = tail.replace(t, "")
+        t = Regex("(?iu)^whether\\b").replace(t, "weather")
+        t = Regex("(?iu)\\b(?:the )?whether (today|tomorrow|in|for|forecast)").replace(t) { "weather ${it.groupValues[1]}" }
+        return t.trim().ifBlank { raw.trim() }
+    }
+}

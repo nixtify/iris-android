@@ -42,3 +42,20 @@ class DeviceLogTest : StringSpec({
         org.stypox.dicio.iris.chat.LocalChat.classify("Okay, cool.") shouldBe org.stypox.dicio.iris.chat.ChatKind.ACK
     }
 })
+
+class SecondDeviceLogTest : StringSpec({
+    "more sentences from the real device log" {
+        val c = { s: String -> app.iris.skills.Polite.clean(s) }
+        c("Please tell me a joke.") shouldBe "tell me a joke."
+        c("Can you translate poverty in German?") shouldBe "translate poverty in German?"
+        c("Whether tomorrow.") shouldBe "weather tomorrow."
+        app.iris.skills.TranslationCommands.parse(c("Can you translate poverty in German?"), "en")?.text shouldBe "poverty"
+        app.iris.skills.TranslationCommands.parse(c("What Pfifferlinge in German."), "en")?.text shouldBe "Pfifferlinge"
+        app.iris.skills.LyricsCommands.parse(c("Please show me the um the text of the song Helene Fischer atemlos."), "en") shouldBe "Helene Fischer atemlos"
+        app.iris.skills.LyricsCommands.parse(c("Kannst du mir die Songtexte von Helene Fischer geben?"), "de") shouldBe "Helene Fischer"
+        org.stypox.dicio.iris.actions.ExtraCommandParser.parse(c("Can you search up a donor in Paris?"), "en")?.kind shouldBe org.stypox.dicio.iris.actions.ExtraKind.SEARCH
+        org.stypox.dicio.iris.chat.LocalChat.classify(c("Show me all your skills.")) shouldBe org.stypox.dicio.iris.chat.ChatKind.HELP
+        org.stypox.dicio.iris.chat.LocalChat.classify(c("which services or features do you have?")) shouldBe org.stypox.dicio.iris.chat.ChatKind.HELP
+        org.stypox.dicio.iris.chat.LocalChat.classify(c("Can you anyth do anything?")) shouldBe null
+    }
+})
