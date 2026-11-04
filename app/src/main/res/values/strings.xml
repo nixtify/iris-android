@@ -2063,4 +2063,5 @@
     <string name="assistant_speech_recognition">Speech recognition</string>
     <string name="assistant_voice_output">Voice output</string>
     <string name="assistant_song_recognition">Song recognition</string>
+    <string name="settings_section_security">Security</string>
 </resources>

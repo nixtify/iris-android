@@ -14,7 +14,6 @@ import coil3.request.allowHardware
 import coil3.request.bitmapConfig
 import coil3.request.crossfade
 import coil3.svg.SvgDecoder
-import com.anisync.android.data.media.MediaHttp
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -51,7 +50,7 @@ object ImageLoaderModule {
             // default OkHttp UA (catbox, imgur, …) are the main reason embedded images
             // "sometimes don't load". See [MediaHttp].
             .components {
-                add(OkHttpNetworkFetcherFactory(callFactory = { MediaHttp.imageClient }))
+                add(OkHttpNetworkFetcherFactory())
                 if (Build.VERSION.SDK_INT >= 28) {
                     add(AnimatedImageDecoder.Factory())
                 } else {

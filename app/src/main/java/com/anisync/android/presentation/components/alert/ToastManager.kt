@@ -4,10 +4,8 @@ import android.content.Context
 import android.os.SystemClock
 import androidx.annotation.StringRes
 import com.anisync.android.R
-import com.anisync.android.data.network.findApiError
 import com.anisync.android.data.util.ApiError
 import com.anisync.android.data.util.AppLocale
-import com.anisync.android.domain.Result
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -114,31 +112,6 @@ class ToastManager @Inject constructor(
         if (_toast.value?.key != null) clearToast()
     }
 
-    /**
-     * Shows a toast for a [Result.Error].
-     *
-     * The typed [ApiError] is already sitting on [Result.Error.exception], put there by
-     * `safeApiCall`, so reading it costs nothing and tells the toast far more than the HTTP status
-     * did: which of AniList's failures this is, every field message a rejected mutation came back
-     * with, and whether there is anything to wait for. The status code is the fallback for a failure
-     * that never reached the classifier.
-     */
-    fun showResultError(error: Result.Error, action: ToastAction? = null) {
-        val api = error.exception?.findApiError()
-        val type = api?.let { ToastType.of(it) } ?: ToastType.fromCode(error.code)
-        val strings = AppLocale.wrap(context)
-
-        val details = (api as? ApiError.Validation)?.messages.orEmpty()
-        showToast(
-            type = type,
-            title = titleFor(type),
-            message = bodyFor(type, error, strings),
-            details = details.take(MAX_FIELD_MESSAGES),
-            overflow = (details.size - MAX_FIELD_MESSAGES).coerceAtLeast(0),
-            countdown = (api as? ApiError.RateLimited)?.let { countdownOf(it.retryAfterSeconds) },
-            action = action,
-        )
-    }
 
     /**
      * A "Retry" button for [showResultError].
@@ -204,21 +177,6 @@ class ToastManager @Inject constructor(
         return res?.let { AppLocale.wrap(context).getString(it) }
     }
 
-    /**
-     * The sentence under the title.
-     *
-     * Kinds AniList writes itself (a validation message, a permission reason, the API notice) keep
-     * the server's words. The rest read better as a short line that does not repeat the title, which
-     * `ApiErrorMessages` cannot do because it has to work as a standalone sentence elsewhere.
-     */
-    private fun bodyFor(type: ToastType, error: Result.Error, strings: Context): String =
-        when (type) {
-            ToastType.RATE_LIMITED -> strings.getString(R.string.alert_rate_limited_body)
-            ToastType.DEFERRED -> strings.getString(R.string.alert_deferred_notice)
-            ToastType.OFFLINE -> strings.getString(R.string.alert_offline_body)
-            ToastType.TIMEOUT -> strings.getString(R.string.alert_timeout_body)
-            else -> error.message
-        }
 
     private fun countdownOf(seconds: Long): ToastCountdown? {
         if (seconds <= 0L) return null

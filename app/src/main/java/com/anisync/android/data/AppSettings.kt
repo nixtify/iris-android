@@ -145,30 +145,6 @@ class AppSettings @Inject constructor(
             .getOrDefault(NavBarStyle.ANCHORED)
     }
 
-    /**
-     * Reads the cover quality preference, migrating older builds that stored it as an
-     * ordinal Int. The dev branch shipped both encodings during development; without
-     * this fallback, an upgrade from the Int-encoded build crashes on launch with a
-     * ClassCastException inside [SharedPreferences.getString].
-     */
-    private fun readCoverQuality(): CoverQuality {
-        val nameValue = runCatching { prefs.getString(KEY_COVER_QUALITY, null) }.getOrNull()
-        if (nameValue != null) {
-            return runCatching { CoverQuality.valueOf(nameValue) }.getOrDefault(CoverQuality.LARGE)
-        }
-        // Legacy ordinal-encoded value, or never-set. The original ordering was
-        // [MEDIUM, LARGE, EXTRA_LARGE]; the new [CoverQuality] reorders these.
-        // Map by the original ordinal so saved values keep their meaning.
-        val legacyOrdinal = runCatching { prefs.getInt(KEY_COVER_QUALITY, 1) }.getOrDefault(1)
-        val migrated = when (legacyOrdinal) {
-            0 -> CoverQuality.MEDIUM
-            2 -> CoverQuality.EXTRA_LARGE
-            else -> CoverQuality.LARGE
-        }
-        prefs.edit().putString(KEY_COVER_QUALITY, migrated.name).apply()
-        return migrated
-    }
-
     // ==========================================================================
     // THEME PALETTE SETTINGS
     // ==========================================================================
@@ -198,48 +174,8 @@ class AppSettings @Inject constructor(
     )
     val appLocale: StateFlow<AppLocale> = _appLocale.asStateFlow()
 
-    // Updates settings
-    private val _autoUpdateEnabled = MutableStateFlow(prefs.getBoolean(KEY_AUTO_UPDATE_ENABLED, false))
-    val autoUpdateEnabled: StateFlow<Boolean> = _autoUpdateEnabled.asStateFlow()
-
-    /**
-     * The viewer's advanced scoring categories, in AniList's order. The order is what the save
-     * mutation sends scores in, so it is persisted as JSON rather than joined on a separator a
-     * category name could contain.
-     */
-    private val _animeAdvancedScoring = MutableStateFlow(readStringList(KEY_ANIME_ADVANCED_SCORING))
-    val animeAdvancedScoring: StateFlow<List<String>> = _animeAdvancedScoring.asStateFlow()
-
-    private val _mangaAdvancedScoring = MutableStateFlow(readStringList(KEY_MANGA_ADVANCED_SCORING))
-    val mangaAdvancedScoring: StateFlow<List<String>> = _mangaAdvancedScoring.asStateFlow()
-
-    private val _animeAdvancedScoringEnabled = MutableStateFlow(prefs.getBoolean(KEY_ANIME_ADVANCED_SCORING_ENABLED, false))
-    val animeAdvancedScoringEnabled: StateFlow<Boolean> = _animeAdvancedScoringEnabled.asStateFlow()
-
-    private val _mangaAdvancedScoringEnabled = MutableStateFlow(prefs.getBoolean(KEY_MANGA_ADVANCED_SCORING_ENABLED, false))
-    val mangaAdvancedScoringEnabled: StateFlow<Boolean> = _mangaAdvancedScoringEnabled.asStateFlow()
-
-    /** Rails the viewer switched off, per media type. */
-    private val _hiddenDiscoverAnimeSections = MutableStateFlow(
-        prefs.getStringSet(KEY_DISCOVER_ANIME_HIDDEN, emptySet()) ?: emptySet()
-    )
-    val hiddenDiscoverAnimeSections: StateFlow<Set<String>> =
-        _hiddenDiscoverAnimeSections.asStateFlow()
-
-    private val _hiddenDiscoverMangaSections = MutableStateFlow(
-        prefs.getStringSet(KEY_DISCOVER_MANGA_HIDDEN, emptySet()) ?: emptySet()
-    )
-    val hiddenDiscoverMangaSections: StateFlow<Set<String>> =
-        _hiddenDiscoverMangaSections.asStateFlow()
-
     private fun readCsv(key: String): List<String> =
         prefs.getString(key, "")?.split(",")?.filter { it.isNotEmpty() } ?: emptyList()
-
-    private fun readFeedScope(): FeedScope {
-        val name = runCatching { prefs.getString(KEY_FEED_SCOPE, null) }.getOrNull()
-        return runCatching { FeedScope.valueOf(name ?: FeedScope.GLOBAL.name) }
-            .getOrDefault(FeedScope.GLOBAL)
-    }
 
     // Poster-grid columns: automatic (adaptive to window width) vs a manual fixed count (2..8).
     // Surfaced via the Library view bottom sheet and applied app-wide via posterGridColumns().
@@ -252,33 +188,9 @@ class AppSettings @Inject constructor(
     )
     val gridColumnCount: StateFlow<Int> = _gridColumnCount.asStateFlow()
 
-    private fun readFeedFilter(): FeedFilter {
-        val name = runCatching { prefs.getString(KEY_FEED_FILTER, null) }.getOrNull()
-        return runCatching { FeedFilter.valueOf(name ?: FeedFilter.ALL.name) }
-            .getOrDefault(FeedFilter.ALL)
-    }
-
-    private fun readStartScreen(): StartScreen {
-        val name = runCatching { prefs.getString(KEY_START_SCREEN, null) }.getOrNull()
-            ?: return StartScreen.LAST_VISITED
-        return runCatching { StartScreen.valueOf(name) }.getOrDefault(StartScreen.LAST_VISITED)
-    }
-
-    /** Pins cold launches to one tab, or hands them back to the last visited one. */
-    fun setStartScreen(screen: StartScreen) {
-        _startScreen.value = screen
-        prefs.edit().putString(KEY_START_SCREEN, screen.name).apply()
-    }
-
     // ==========================================================================
     // MEDIA UPLOAD SETTINGS — third-party host config for in-composer attach
     // ==========================================================================
-
-    private fun readMediaHost(): MediaHost {
-        val name = runCatching { prefs.getString(KEY_MEDIA_HOST, null) }.getOrNull()
-        return runCatching { MediaHost.valueOf(name ?: MediaHost.CATBOX.name) }
-            .getOrDefault(MediaHost.CATBOX)
-    }
 
     // ==========================================================================
     // FONT PLAYGROUND — live per-category variable-font axis overrides (developer screen)
@@ -404,25 +316,21 @@ class AppSettings @Inject constructor(
     // BACK TRAIL TIPS: three at most between them, and none once the trail is used
     // ==========================================================================
 
-    fun noteBackTrailTip(first: Boolean) {
-        val editor = prefs.edit()
-            .putInt(KEY_BACK_TRAIL_TIPS_SHOWN, prefs.getInt(KEY_BACK_TRAIL_TIPS_SHOWN, 0) + 1)
-        if (first) editor.putBoolean(KEY_BACK_TRAIL_FIRST_TIP, true)
-        editor.apply()
-    }
-
-    fun noteBackTrailOpened() {
-        if (prefs.getBoolean(KEY_BACK_TRAIL_OPENED, false)) return
-        prefs.edit().putBoolean(KEY_BACK_TRAIL_OPENED, true).apply()
-    }
-
     // ==========================================================================
     // SUPPORT CARD — the tip nudge shown once after an update
     // ==========================================================================
 
-    /** Raises the card over the running app without an update behind it (Developer Tools). */
-    fun showSupportPrompt() {
-        _supportPromptVisible.value = true
+
+    // Width share of the list pane in two-pane layouts, kept across launches.
+    private val _paneListFraction = MutableStateFlow(
+        prefs.getFloat(KEY_PANE_LIST_FRACTION, DEFAULT_PANE_LIST_FRACTION).coerceIn(0f, 1f)
+    )
+    val paneListFraction: StateFlow<Float> = _paneListFraction.asStateFlow()
+
+    fun setPaneListFraction(fraction: Float) {
+        val coerced = fraction.coerceIn(0f, 1f)
+        _paneListFraction.value = coerced
+        prefs.edit().putFloat(KEY_PANE_LIST_FRACTION, coerced).apply()
     }
 
     /**
@@ -462,27 +370,12 @@ class AppSettings @Inject constructor(
         prefs.edit().putBoolean(KEY_DISABLE_AVATAR_SHAPE_PROFILE, disabled).apply()
     }
 
-    fun setRespectUserProfileColors(enabled: Boolean) {
-        _respectUserProfileColors.value = enabled
-        prefs.edit().putBoolean(KEY_RESPECT_PROFILE_COLORS, enabled).apply()
-    }
-
-    fun setMediaArtworkTheming(enabled: Boolean) {
-        _mediaArtworkTheming.value = enabled
-        prefs.edit().putBoolean(KEY_MEDIA_ARTWORK_THEMING, enabled).apply()
-    }
-
     /**
      * Enable or disable haptic feedback.
      */
     fun setHapticEnabled(enabled: Boolean) {
         _hapticEnabled.value = enabled
         prefs.edit().putBoolean(KEY_HAPTIC_ENABLED, enabled).apply()
-    }
-
-    fun setScoreOnComplete(enabled: Boolean) {
-        _scoreOnComplete.value = enabled
-        prefs.edit().putBoolean(KEY_SCORE_ON_COMPLETE, enabled).apply()
     }
 
     /** Enable or disable the app lock (device screen-lock gate). */
@@ -505,68 +398,6 @@ class AppSettings @Inject constructor(
         val coerced = radius.coerceIn(MIN_NAV_BAR_CORNER_RADIUS, MAX_NAV_BAR_CORNER_RADIUS)
         _navBarCornerRadius.value = coerced
         prefs.edit().putFloat(KEY_NAV_BAR_CORNER_RADIUS, coerced).apply()
-    }
-
-    fun setNavBarDoubleTapSearch(enabled: Boolean) {
-        _navBarDoubleTapSearch.value = enabled
-        prefs.edit().putBoolean(KEY_NAV_BAR_DOUBLE_TAP_SEARCH, enabled).apply()
-    }
-
-    fun setBackTrailEnabled(enabled: Boolean) {
-        _backTrailEnabled.value = enabled
-        prefs.edit().putBoolean(KEY_BACK_TRAIL, enabled).apply()
-    }
-
-    /**
-     * Enable or disable notifications.
-     */
-    fun setNotificationsEnabled(enabled: Boolean) {
-        _notificationsEnabled.value = enabled
-        prefs.edit().putBoolean(KEY_NOTIFICATIONS_ENABLED, enabled).apply()
-    }
-
-    /**
-     * Set the preferred score format.
-     */
-    fun setUserScoreFormat(format: ScoreFormat) {
-        _userScoreFormat.value = format
-        prefs.edit().putInt(KEY_USER_SCORE_FORMAT, format.ordinal).apply()
-    }
-
-    /**
-     * Set the preferred title language.
-     */
-    fun setTitleLanguage(language: TitleLanguage) {
-        _titleLanguage.value = language
-        prefs.edit().putInt(KEY_TITLE_LANGUAGE, language.ordinal).apply()
-    }
-
-    /**
-     * Set the staff/character name language. Normally mirrored from the AniList account option.
-     */
-    fun setStaffNameLanguage(language: StaffNameLanguage) {
-        _staffNameLanguage.value = language
-        prefs.edit().putInt(KEY_STAFF_NAME_LANGUAGE, language.ordinal).apply()
-    }
-
-    /**
-     * Set the preferred media cover image quality.
-     */
-    fun setCoverQuality(quality: CoverQuality) {
-        _coverQuality.value = quality
-        prefs.edit().putString(KEY_COVER_QUALITY, quality.name).apply()
-    }
-
-/**
-     * Set the preferred streaming service for widget icons.
-     * Automatically refreshes the Up Next widget to reflect the change.
-     */
-    fun setPreferredStreamingService(service: StreamingService) {
-        _preferredStreamingService.value = service
-        prefs.edit().putInt(KEY_PREFERRED_STREAMING_SERVICE, service.ordinal).apply()
-        
-        // Refresh Up Next widget to show the new icon
-        refreshUpNextWidget()
     }
 
     // ==========================================================================
@@ -618,38 +449,6 @@ class AppSettings @Inject constructor(
         prefs.edit().putInt(KEY_APP_LOCALE, locale.ordinal).apply()
     }
 
-    fun setAutoUpdateEnabled(enabled: Boolean) {
-        _autoUpdateEnabled.value = enabled
-        prefs.edit().putBoolean(KEY_AUTO_UPDATE_ENABLED, enabled).apply()
-    }
-
-    fun setAllowPrerelease(allowed: Boolean) {
-        _allowPrerelease.value = allowed
-        prefs.edit().putBoolean(KEY_ALLOW_PRERELEASE, allowed).apply()
-    }
-
-    fun setAnimeListOrder(order: List<String>) {
-        _animeListOrder.value = order
-        prefs.edit().putString(KEY_ANIME_LIST_ORDER, order.joinToString(",")).apply()
-    }
-
-    fun setMangaListOrder(order: List<String>) {
-        _mangaListOrder.value = order
-        prefs.edit().putString(KEY_MANGA_LIST_ORDER, order.joinToString(",")).apply()
-    }
-
-    fun setAdvancedScoring(type: MediaType, categories: List<String>, enabled: Boolean) {
-        val isAnime = type == MediaType.ANIME
-        val categoryFlow = if (isAnime) _animeAdvancedScoring else _mangaAdvancedScoring
-        val enabledFlow = if (isAnime) _animeAdvancedScoringEnabled else _mangaAdvancedScoringEnabled
-        categoryFlow.value = categories
-        enabledFlow.value = enabled
-        prefs.edit()
-            .putString(if (isAnime) KEY_ANIME_ADVANCED_SCORING else KEY_MANGA_ADVANCED_SCORING, Json.encodeToString(categories))
-            .putBoolean(if (isAnime) KEY_ANIME_ADVANCED_SCORING_ENABLED else KEY_MANGA_ADVANCED_SCORING_ENABLED, enabled)
-            .apply()
-    }
-
     private fun readStringList(key: String): List<String> {
         val raw = prefs.getString(key, null) ?: return emptyList()
         return try {
@@ -657,118 +456,6 @@ class AppSettings @Inject constructor(
         } catch (e: Exception) {
             emptyList()
         }
-    }
-
-    /** Persist the Overview's section order. */
-    fun setForumSectionOrder(order: List<String>) {
-        _forumSectionOrder.value = order
-        prefs.edit().putString(KEY_FORUM_SECTIONS, order.joinToString(",")).apply()
-    }
-
-    /** Persist which Overview sections are switched off. */
-    fun setHiddenForumSections(hidden: Set<String>) {
-        _hiddenForumSections.value = hidden
-        prefs.edit().putStringSet(KEY_FORUM_HIDDEN_SECTIONS, hidden).apply()
-    }
-
-    /** Persist Discover's rail order for one tab. */
-    fun setDiscoverSectionOrder(type: MediaType, order: List<String>) {
-        val isAnime = type == MediaType.ANIME
-        val flow = if (isAnime) _discoverAnimeSectionOrder else _discoverMangaSectionOrder
-        flow.value = order
-        prefs.edit()
-            .putString(
-                if (isAnime) KEY_DISCOVER_ANIME_SECTIONS else KEY_DISCOVER_MANGA_SECTIONS,
-                order.joinToString(",")
-            )
-            .apply()
-    }
-
-    /** Persist which Discover rails are switched off for one tab. */
-    fun setHiddenDiscoverSections(type: MediaType, hidden: Set<String>) {
-        val isAnime = type == MediaType.ANIME
-        val flow = if (isAnime) _hiddenDiscoverAnimeSections else _hiddenDiscoverMangaSections
-        flow.value = hidden
-        prefs.edit()
-            .putStringSet(
-                if (isAnime) KEY_DISCOVER_ANIME_HIDDEN else KEY_DISCOVER_MANGA_HIDDEN,
-                hidden
-            )
-            .apply()
-    }
-
-    fun setHiddenAnimeLists(hidden: Set<String>) {
-        _hiddenAnimeLists.value = hidden
-        prefs.edit().putStringSet(KEY_HIDDEN_ANIME_LISTS, hidden).apply()
-    }
-
-    fun setHiddenMangaLists(hidden: Set<String>) {
-        _hiddenMangaLists.value = hidden
-        prefs.edit().putStringSet(KEY_HIDDEN_MANGA_LISTS, hidden).apply()
-    }
-
-    fun setShowPrivateEntries(show: Boolean) {
-        _showPrivateEntries.value = show
-        prefs.edit().putBoolean(KEY_SHOW_PRIVATE_ENTRIES, show).apply()
-    }
-
-    fun setShowAdultContent(show: Boolean) {
-        _showAdultContent.value = show
-        prefs.edit().putBoolean(KEY_SHOW_ADULT_CONTENT, show).apply()
-    }
-
-    fun setAdultSubOptions(inSearch: Boolean, inQuickSearch: Boolean, othersActivity: Boolean) {
-        _adultInSearch.value = inSearch
-        _adultInQuickSearch.value = inQuickSearch
-        _othersAdultActivity.value = othersActivity
-        prefs.edit()
-            .putBoolean(KEY_ADULT_IN_SEARCH, inSearch)
-            .putBoolean(KEY_ADULT_IN_QUICK_SEARCH, inQuickSearch)
-            .putBoolean(KEY_OTHERS_ADULT_ACTIVITY, othersActivity)
-            .apply()
-    }
-
-    fun setDiscoverSearchViewMode(mode: DiscoverViewMode) {
-        _discoverSearchViewMode.value = mode
-        prefs.edit().putInt(KEY_DISCOVER_SEARCH_VIEW_MODE, mode.ordinal).apply()
-    }
-
-    /**
-     * Persist the last selected library tab for anime.
-     */
-    fun setLastSelectedAnimeTab(tabId: String?) {
-        _lastSelectedAnimeTab.value = tabId
-        prefs.edit().apply {
-            if (tabId != null) putString(KEY_LAST_SELECTED_ANIME_TAB, tabId)
-            else remove(KEY_LAST_SELECTED_ANIME_TAB)
-        }.apply()
-    }
-
-    /**
-     * Persist the last selected library tab for manga.
-     */
-    fun setLastSelectedMangaTab(tabId: String?) {
-        _lastSelectedMangaTab.value = tabId
-        prefs.edit().apply {
-            if (tabId != null) putString(KEY_LAST_SELECTED_MANGA_TAB, tabId)
-            else remove(KEY_LAST_SELECTED_MANGA_TAB)
-        }.apply()
-    }
-
-    /**
-     * Persist the last selected activity-feed scope so the feed reopens on it.
-     */
-    fun setLastFeedScope(scope: FeedScope) {
-        _lastFeedScope.value = scope
-        prefs.edit().putString(KEY_FEED_SCOPE, scope.name).apply()
-    }
-
-    /**
-     * Persist the library view density (grid vs list).
-     */
-    fun setLibraryGridView(isGrid: Boolean) {
-        _libraryGridView.value = isGrid
-        prefs.edit().putBoolean(KEY_LIBRARY_GRID_VIEW, isGrid).apply()
     }
 
     /** Toggle automatic (width-adaptive) poster-grid columns. */
@@ -782,161 +469,6 @@ class AppSettings @Inject constructor(
         val coerced = count.coerceIn(MIN_GRID_COLUMNS, MAX_GRID_COLUMNS)
         _gridColumnCount.value = coerced
         prefs.edit().putInt(KEY_GRID_COLUMN_COUNT, coerced).apply()
-    }
-
-    /** Toggle the saved-score badge on Library list/grid cards. */
-    fun setShowScoreOnCards(show: Boolean) {
-        _showScoreOnCards.value = show
-        prefs.edit().putBoolean(KEY_SHOW_SCORE_ON_CARDS, show).apply()
-    }
-
-    /** Persist the two-pane list/detail split as the list pane's width fraction (coerced to 0..1). */
-    fun setPaneListFraction(fraction: Float) {
-        val coerced = fraction.coerceIn(0f, 1f)
-        _paneListFraction.value = coerced
-        prefs.edit().putFloat(KEY_PANE_LIST_FRACTION, coerced).apply()
-    }
-
-    /** Persist the two-pane editor/preview split as the editor pane's width fraction (coerced to 0..1). */
-    fun setPaneEditorFraction(fraction: Float) {
-        val coerced = fraction.coerceIn(0f, 1f)
-        _paneEditorFraction.value = coerced
-        prefs.edit().putFloat(KEY_PANE_EDITOR_FRACTION, coerced).apply()
-    }
-
-    /** Persist the two-pane calendar split as the month-grid pane's width fraction (coerced to 0..1). */
-    fun setPaneCalendarFraction(fraction: Float) {
-        val coerced = fraction.coerceIn(0f, 1f)
-        _paneCalendarFraction.value = coerced
-        prefs.edit().putFloat(KEY_PANE_CALENDAR_FRACTION, coerced).apply()
-    }
-
-    /** Persist the two-pane profile split as the identity pane's width fraction (coerced to 0..1). */
-    fun setPaneProfileFraction(fraction: Float) {
-        val coerced = fraction.coerceIn(0f, 1f)
-        _paneProfileFraction.value = coerced
-        prefs.edit().putFloat(KEY_PANE_PROFILE_FRACTION, coerced).apply()
-    }
-
-    /**
-     * Persist the library sort option (by [LibrarySort] enum name) and direction.
-     */
-    fun setLibrarySort(optionName: String, ascending: Boolean) {
-        _librarySortOption.value = optionName
-        _librarySortAscending.value = ascending
-        prefs.edit()
-            .putString(KEY_LIBRARY_SORT_OPTION, optionName)
-            .putBoolean(KEY_LIBRARY_SORT_ASCENDING, ascending)
-            .apply()
-    }
-
-    /**
-     * Persist the last selected feed content filter.
-     */
-    fun setFeedFilter(filter: FeedFilter) {
-        _feedFilter.value = filter
-        prefs.edit().putString(KEY_FEED_FILTER, filter.name).apply()
-    }
-
-    /**
-     * Persist the last selected feed media type (Anime vs Manga).
-     */
-    fun setFeedMediaType(type: FeedMediaType) {
-        _feedMediaType.value = type
-        prefs.edit().putBoolean(KEY_FEED_MEDIA_TYPE_MANGA, type == FeedMediaType.MANGA).apply()
-    }
-
-    /**
-     * Persist whether a run of list updates from one person collapses into one feed card.
-     */
-    fun setGroupFeedListUpdates(enabled: Boolean) {
-        _groupFeedListUpdates.value = enabled
-        prefs.edit().putBoolean(KEY_FEED_GROUP_LIST_UPDATES, enabled).apply()
-    }
-
-    /**
-     * Persist the last selected Library media type (Anime vs Manga).
-     */
-    fun setLibraryMediaType(type: MediaType) {
-        _libraryMediaType.value = type
-        prefs.edit().putBoolean(KEY_LIBRARY_MEDIA_TYPE_MANGA, type == MediaType.MANGA).apply()
-    }
-
-    /**
-     * Persist the last selected Discover media type (Anime vs Manga).
-     */
-    fun setDiscoverMediaType(type: MediaType) {
-        _discoverMediaType.value = type
-        prefs.edit().putBoolean(KEY_DISCOVER_MEDIA_TYPE_MANGA, type == MediaType.MANGA).apply()
-    }
-
-    /**
-     * Persist the last selected forum feed (by `ForumFeed` enum name).
-     */
-    fun setForumFeed(feedName: String) {
-        _forumFeed.value = feedName
-        prefs.edit().putString(KEY_FORUM_FEED, feedName).apply()
-    }
-
-    /**
-     * Persist the last selected forum category filter. Pass null to clear it
-     * (browsing all categories).
-     */
-    fun setForumCategoryId(categoryId: Int?) {
-        _forumCategoryId.value = categoryId
-        prefs.edit().apply {
-            if (categoryId != null) putInt(KEY_FORUM_CATEGORY_ID, categoryId)
-            else remove(KEY_FORUM_CATEGORY_ID)
-        }.apply()
-    }
-
-    /**
-     * Persist the last visited main bottom-nav tab so the app reopens on it.
-     * Only Library/Discover/Feed/Forum are ever stored.
-     */
-    fun setLastMainTab(tabKey: String) {
-        _lastMainTab.value = tabKey
-        prefs.edit().putString(KEY_LAST_MAIN_TAB, tabKey).apply()
-    }
-
-    /**
-     * Set the media upload host. The new value applies to all subsequent attach
-     * operations across every composer surface.
-     */
-    fun setMediaHost(host: MediaHost) {
-        _mediaHost.value = host
-        prefs.edit().putString(KEY_MEDIA_HOST, host.name).apply()
-    }
-
-    /** [duration] must be `"1h"`, `"24h"`, or `"72h"` to match Litterbox's API. */
-    fun setLitterboxDuration(duration: String) {
-        _litterboxDuration.value = duration
-        prefs.edit().putString(KEY_LITTERBOX_DURATION, duration).apply()
-    }
-
-    fun setCustomHostUrl(value: String) {
-        _customHostUrl.value = value
-        prefs.edit().putString(KEY_CUSTOM_HOST_URL, value).apply()
-    }
-
-    fun setCustomHostFileField(value: String) {
-        _customHostFileField.value = value
-        prefs.edit().putString(KEY_CUSTOM_HOST_FIELD, value).apply()
-    }
-
-    fun setCustomHostAuthHeader(value: String) {
-        _customHostAuthHeader.value = value
-        prefs.edit().putString(KEY_CUSTOM_HOST_AUTH, value).apply()
-    }
-
-    fun setCustomHostResponseJsonPath(value: String) {
-        _customHostResponseJsonPath.value = value
-        prefs.edit().putString(KEY_CUSTOM_HOST_JSON_PATH, value).apply()
-    }
-
-    fun setCatboxUserHash(value: String) {
-        _catboxUserHash.value = value
-        prefs.edit().putString(KEY_CATBOX_USERHASH, value).apply()
     }
 
 companion object {
@@ -1075,6 +607,7 @@ companion object {
         private const val KEY_CUSTOM_HOST_JSON_PATH = "custom_host_json_path"
         private const val KEY_CATBOX_USERHASH = "catbox_userhash"
     }
+
 }
 
 /**

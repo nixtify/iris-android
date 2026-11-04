@@ -5,7 +5,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -15,37 +22,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.anisync.android.domain.LibraryEntry
-import com.anisync.android.domain.LibraryStatus
-import com.anisync.android.presentation.library.LibraryTab
-import com.anisync.android.presentation.library.components.LibraryQueueRow
-import com.anisync.android.presentation.library.components.LibraryRail
-import com.anisync.android.type.MediaFormat
-import com.anisync.android.type.MediaType
-
-private val PreviewTabs = listOf(
-    LibraryTab.Standard(LibraryStatus.CURRENT),
-    LibraryTab.Standard(LibraryStatus.REPEATING),
-    LibraryTab.Standard(LibraryStatus.PLANNING),
-    LibraryTab.Standard(LibraryStatus.COMPLETED),
-)
-
-private val PreviewCounts = mapOf(PreviewTabs.first().toId() to PreviewEntriesCount)
-
-private const val PreviewEntriesCount = 2
 
 /**
- * A slice of the Library drawn with its real rail and list rows, in whatever theme the app is in.
+ * A slice of the assistant drawn with real Material components, in whatever theme the app is in.
  * Theme choices apply app-wide as they are made, so this is always the result, not a guess at it.
+ * (AniSync draws its Library here; the card and surface-step logic are unchanged.)
  */
 @Composable
 fun LookAndFeelPreview(modifier: Modifier = Modifier) {
-    var selectedTab by remember { mutableIntStateOf(0) }
-    var mediaType by remember { mutableStateOf(MediaType.ANIME) }
+    var selected by remember { mutableIntStateOf(0) }
+    val filters = listOf("Today", "Calendar", "Timetable")
 
-    // The Library sits on the page background. This card sits two surface steps higher, so every
-    // surface role inside moves up by the same steps and each layer keeps the contrast it has
-    // against the real page, in light and dark alike.
     val scheme = MaterialTheme.colorScheme
     val cardScheme = remember(scheme) {
         scheme.copy(
@@ -63,64 +50,45 @@ fun LookAndFeelPreview(modifier: Modifier = Modifier) {
     ) {
         MaterialTheme(colorScheme = cardScheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
             Column(
-                modifier = Modifier.padding(vertical = 16.dp),
+                modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                LibraryRail(
-                    tabs = PreviewTabs,
-                    selectedIndex = selectedTab,
-                    mediaType = mediaType,
-                    counts = PreviewCounts,
-                    onTabClick = { selectedTab = it },
-                    onMediaTypeChange = { mediaType = it }
-                )
-                PreviewEntries.forEach { entry ->
-                    LibraryQueueRow(
-                        entry = entry,
-                        mediaType = MediaType.ANIME,
-                        onClick = {},
-                        onIncrement = {},
-                        modifier = Modifier.padding(horizontal = 16.dp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    filters.forEachIndexed { index, label ->
+                        FilterChip(
+                            selected = selected == index,
+                            onClick = { selected = index },
+                            label = { Text(label) }
+                        )
+                    }
+                }
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        "What is on my calendar tomorrow?",
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.padding(16.dp)
                     )
+                }
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        "Two appointments. The first starts at nine.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.padding(16.dp)
+                    )
+                }
+                FloatingActionButton(onClick = {}) {
+                    Icon(Icons.Outlined.Mic, contentDescription = null)
                 }
             }
         }
     }
 }
-
-private val PreviewEntries = listOf(
-    LibraryEntry(
-        id = 1,
-        mediaId = 1,
-        titleRomaji = "Frieren: Beyond Journey's End",
-        titleEnglish = "Frieren: Beyond Journey's End",
-        titleNative = "葬送のフリーレン",
-        titleUserPreferred = "Frieren: Beyond Journey's End",
-        coverUrl = null,
-        progress = 12,
-        totalEpisodes = 28,
-        totalChapters = null,
-        totalVolumes = null,
-        type = MediaType.ANIME,
-        format = MediaFormat.TV,
-        status = LibraryStatus.CURRENT,
-        nextAiringEpisode = 17,
-    ),
-    LibraryEntry(
-        id = 2,
-        mediaId = 2,
-        titleRomaji = "Dandadan",
-        titleEnglish = "Dandadan",
-        titleNative = "ダンダダン",
-        titleUserPreferred = "Dandadan",
-        coverUrl = null,
-        progress = 4,
-        totalEpisodes = 12,
-        totalChapters = null,
-        totalVolumes = null,
-        type = MediaType.ANIME,
-        format = MediaFormat.TV,
-        status = LibraryStatus.CURRENT,
-        nextAiringEpisode = 9,
-    ),
-)

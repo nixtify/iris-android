@@ -4,11 +4,8 @@ import androidx.compose.ui.graphics.Color
 import com.anisync.android.data.AppIcon
 import com.anisync.android.data.AppLocale
 import com.anisync.android.data.AvatarShape
-import com.anisync.android.data.CoverQuality
 import com.anisync.android.data.DisplaySize
 import com.anisync.android.data.NavBarStyle
-import com.anisync.android.data.StartScreen
-import com.anisync.android.data.StreamingService
 import com.anisync.android.data.ThemeMode
 import com.anisync.android.data.TitleLanguage
 import com.anisync.android.ui.theme.TypeCategory
@@ -24,7 +21,6 @@ sealed interface SettingsAction {
     data class SetNavBarStyle(val style: NavBarStyle) : SettingsAction
     data class SetAppIcon(val icon: AppIcon) : SettingsAction
     data class SetNavBarShowLabels(val show: Boolean) : SettingsAction
-    data class SetNavBarDoubleTapSearch(val enabled: Boolean) : SettingsAction
     data class SetNavBarCornerRadius(val radius: Float) : SettingsAction
     data class SetAvatarShape(val shape: AvatarShape) : SettingsAction
     data class SetAvatarBackgroundEnabled(val enabled: Boolean) : SettingsAction
@@ -80,13 +76,11 @@ data class SettingsUiState(
     val amoledEnabled: Boolean = false,
     val displaySize: DisplaySize = DisplaySize.DEFAULT,
     val titleLanguage: TitleLanguage = TitleLanguage.ROMAJI,
-    val coverQuality: CoverQuality = CoverQuality.LARGE,
     val hapticEnabled: Boolean = true,
     val scoreOnComplete: Boolean = true,
     val appLockEnabled: Boolean = false,
     val navBarStyle: NavBarStyle = NavBarStyle.ANCHORED,
     val navBarShowLabels: Boolean = true,
-    val navBarDoubleTapSearch: Boolean = true,
     val navBarCornerRadius: Float = 28f,
     val avatarShape: AvatarShape = AvatarShape.CLOVER_8_LEAF,
     val avatarBackgroundEnabled: Boolean = true,
@@ -94,7 +88,6 @@ data class SettingsUiState(
     val respectUserProfileColors: Boolean = false,
     val mediaArtworkTheming: Boolean = true,
     val showAdultContent: Boolean = false,
-    val preferredStreamingService: StreamingService = StreamingService.CRUNCHYROLL,
     
     // Language
     val appLocale: AppLocale = AppLocale.SYSTEM,

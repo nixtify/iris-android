@@ -79,8 +79,6 @@ import com.anisync.android.data.AvatarShape
 import com.anisync.android.data.DisplaySize
 import com.anisync.android.data.NavBarStyle
 import com.anisync.android.data.ThemeMode
-import com.anisync.android.data.WhatsNewItem
-import com.anisync.android.presentation.components.LocalWhatsNew
 import com.anisync.android.presentation.components.CollapsingTopBarScaffold
 import com.anisync.android.presentation.components.rememberControlledSliderState
 import com.anisync.android.presentation.settings.components.CUSTOM_PALETTE_ID
@@ -118,8 +116,6 @@ fun LookAndFeelScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val appIcon by viewModel.appIcon.collectAsStateWithLifecycle()
     val isDarkMode = uiState.themeMode.resolveDarkTheme()
-    val whatsNewStore = LocalWhatsNew.current
-    LaunchedEffect(Unit) { whatsNewStore.markSeen(WhatsNewItem.SETTINGS_LOOK_AND_FEEL) }
 
     val supportsDynamicColor = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val palettes = remember(supportsDynamicColor) {
@@ -281,20 +277,6 @@ fun LookAndFeelScreen(
                 trailingContent = {
                     if (seedColor != null) StyleSwatches(seedColor, isDarkMode, uiState.paletteStyle)
                 }
-            )
-        }
-        SettingsGroup {
-            SwitchSettingsItem(
-                title = stringResource(R.string.setting_respect_profile_colors),
-                subtitle = stringResource(R.string.setting_respect_profile_colors_short_desc),
-                checked = uiState.respectUserProfileColors,
-                onCheckedChange = { viewModel.onAction(SettingsAction.SetRespectUserProfileColors(it)) }
-            )
-            SwitchSettingsItem(
-                title = stringResource(R.string.setting_media_artwork_theming),
-                subtitle = stringResource(R.string.setting_media_artwork_theming_short_desc),
-                checked = uiState.mediaArtworkTheming,
-                onCheckedChange = { viewModel.onAction(SettingsAction.SetMediaArtworkTheming(it)) }
             )
         }
 

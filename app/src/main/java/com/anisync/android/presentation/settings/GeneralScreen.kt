@@ -69,67 +69,14 @@ fun GeneralScreen(
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    // Read straight off AppSettings: the ViewModel's uiState is assembled from combines that
-    // are already at their arity ceiling, and this is a single value with a single writer.
-    val startScreen by LocalAppSettings.current.startScreen.collectAsStateWithLifecycle()
-    val backTrailEnabled by LocalAppSettings.current.backTrailEnabled.collectAsStateWithLifecycle()
-
-    var showStartScreenSheet by rememberSaveable { mutableStateOf(false) }
-    var showStreamingServiceSheet by rememberSaveable { mutableStateOf(false) }
-
-    if (showStartScreenSheet) {
-        SettingsPickerSheet(
-            title = stringResource(R.string.setting_start_screen),
-            items = StartScreen.entries,
-            selected = startScreen,
-            itemLabel = { startScreenLabel(it) },
-            onSelect = {
-                viewModel.onAction(SettingsAction.SetStartScreen(it))
-                showStartScreenSheet = false
-            },
-            onDismiss = { showStartScreenSheet = false }
-        )
-    }
-
-    if (showStreamingServiceSheet) {
-        StreamingServiceSheet(
-            currentService = uiState.preferredStreamingService,
-            onServiceSelected = {
-                viewModel.onAction(SettingsAction.SetPreferredStreamingService(it))
-                showStreamingServiceSheet = false
-            },
-            onDismiss = { showStreamingServiceSheet = false }
-        )
-    }
-
-    val whatsNewStore = LocalWhatsNew.current
-    val whatsNew = rememberActiveWhatsNew()
-    // Read once on entry so the pill stays up for the visit that clears it.
-    val showBackTrailNew = remember { WhatsNewItem.GENERAL_BACK_TRAIL in whatsNewStore.active.value }
-    LaunchedEffect(Unit) {
-        whatsNewStore.markSeen(WhatsNewItem.SETTINGS_GENERAL)
-        whatsNewStore.markSeen(WhatsNewItem.GENERAL_BACK_TRAIL)
-    }
 
     SettingsScreenScaffold(
         title = stringResource(R.string.settings_general),
         onBackClick = onBackClick,
         modifier = modifier
     ) {
-        if (WhatsNewItem.GENERAL_MOVED_NOTICE in whatsNew) {
-            InfoNotice(
-                text = stringResource(R.string.whats_new_general_notice),
-                onDismiss = { whatsNewStore.markSeen(WhatsNewItem.GENERAL_MOVED_NOTICE) }
-            )
-        }
-        SettingsSectionLabel(stringResource(R.string.settings_section_opening))
+        SettingsSectionLabel(stringResource(R.string.settings_section_security))
         SettingsGroup {
-            SelectionSettingsItem(
-                icon = Icons.Outlined.Home,
-                title = stringResource(R.string.setting_start_screen),
-                currentValue = startScreenLabel(startScreen),
-                onClick = { showStartScreenSheet = true }
-            )
             // The toggle is refused in the ViewModel when no screen lock is set up.
             SwitchSettingsItem(
                 icon = Icons.Default.Lock,
@@ -142,25 +89,6 @@ fun GeneralScreen(
 
         SettingsSectionLabel(stringResource(R.string.settings_section_tabs_touch))
         SettingsGroup {
-            SwitchSettingsItem(
-                icon = Icons.Default.Search,
-                title = stringResource(R.string.settings_nav_double_tap_search),
-                subtitle = stringResource(R.string.settings_nav_double_tap_search_desc),
-                checked = uiState.navBarDoubleTapSearch,
-                onCheckedChange = { viewModel.onAction(SettingsAction.SetNavBarDoubleTapSearch(it)) }
-            )
-            SwitchSettingsItem(
-                icon = Icons.Default.History,
-                title = stringResource(R.string.settings_back_trail),
-                subtitle = stringResource(R.string.settings_back_trail_desc),
-                checked = backTrailEnabled,
-                onCheckedChange = { viewModel.onAction(SettingsAction.SetBackTrailEnabled(it)) },
-                titleBadge = if (showBackTrailNew) {
-                    { WhatsNewPill(WhatsNewItem.Kind.NEW) }
-                } else {
-                    null
-                }
-            )
             SwitchSettingsItem(
                 icon = Icons.Default.Vibration,
                 title = stringResource(R.string.setting_haptic_feedback),
@@ -184,118 +112,6 @@ fun GeneralScreen(
             )
         }
 
-        SettingsSectionLabel(stringResource(R.string.settings_section_watching))
-        SettingsGroup {
-            SelectionSettingsItem(
-                icon = Icons.Default.PlayCircle,
-                title = stringResource(R.string.setting_streaming_service),
-                currentValue = uiState.preferredStreamingService.displayName,
-                onClick = { showStreamingServiceSheet = true }
-            )
-            SwitchSettingsItem(
-                icon = Icons.Default.Star,
-                title = stringResource(R.string.setting_score_on_complete),
-                subtitle = stringResource(R.string.setting_score_on_complete_desc),
-                checked = uiState.scoreOnComplete,
-                onCheckedChange = { viewModel.onAction(SettingsAction.SetScoreOnComplete(it)) }
-            )
-        }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun StreamingServiceSheet(
-    currentService: StreamingService,
-    onServiceSelected: (StreamingService) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val sheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
-    )
-
-    AppModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 32.dp)
-        ) {
-            Text(
-                text = stringResource(R.string.setting_streaming_service),
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
-            )
-            Text(
-                text = stringResource(R.string.setting_streaming_service_sheet_desc),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 24.dp)
-            )
-            Spacer(Modifier.height(16.dp))
-            SettingsGroup(
-                modifier = Modifier
-                    .padding(horizontal = 16.dp)
-                    .selectableGroup()
-            ) {
-                StreamingService.entries.forEach { service ->
-                    RadioSettingsItem(
-                        title = service.displayName,
-                        subtitle = if (service == StreamingService.NONE) {
-                            stringResource(R.string.streaming_service_none_desc)
-                        } else null,
-                        selected = service == currentService,
-                        onClick = { onServiceSelected(service) },
-                        leadingContent = { StreamingServiceLogo(service) }
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun StreamingServiceLogo(service: StreamingService) {
-    val brandColor = runCatching { Color(android.graphics.Color.parseColor(service.brandColor)) }.getOrNull()
-    Box(
-        modifier = Modifier
-            .size(40.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-        contentAlignment = Alignment.Center
-    ) {
-        if (service.iconUrl != null) {
-            AsyncImage(
-                model = service.iconUrl,
-                contentDescription = null,
-                modifier = Modifier.size(24.dp),
-                contentScale = ContentScale.Fit,
-                colorFilter = brandColor?.let { ColorFilter.tint(it) },
-            )
-        } else {
-            Icon(
-                imageVector = Icons.Default.PlayCircle,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-/** Human label for a [StartScreen] option, shared by the row subtitle and the picker. */
-@Composable
-private fun startScreenLabel(screen: StartScreen): String = stringResource(
-    when (screen) {
-        StartScreen.LAST_VISITED -> R.string.start_screen_last_visited
-        StartScreen.LIBRARY -> R.string.nav_library
-        StartScreen.DISCOVER -> R.string.nav_discover
-        StartScreen.FEED -> R.string.nav_feed
-        StartScreen.FORUM -> R.string.nav_forum
-    }
-)
