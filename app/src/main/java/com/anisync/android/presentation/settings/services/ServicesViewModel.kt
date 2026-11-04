@@ -62,8 +62,12 @@ class ServicesViewModel @Inject constructor(
     private val weather = WeatherService(context)
     private val untis = UntisService(context)
     private val tasks = CalDavTasks(context)
-    private val _state = MutableStateFlow(read())
+    // Not initialised with read(): read() looks at the previous state (search results, last test result), which does not
+    // exist yet while this field is being created.
+    private val _state = MutableStateFlow(ServicesUiState())
     val state: StateFlow<ServicesUiState> = _state
+
+    init { _state.value = read() }
 
     private fun granted(p: String) = ContextCompat.checkSelfPermission(context, p) == PackageManager.PERMISSION_GRANTED
 

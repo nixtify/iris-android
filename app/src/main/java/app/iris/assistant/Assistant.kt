@@ -7,6 +7,9 @@ import app.iris.log.IrisLog
 import app.iris.skills.CalendarService
 import app.iris.skills.DeviceService
 import app.iris.skills.SongService
+import app.iris.skills.TrackerCommands
+import app.iris.skills.TrackerRequest
+import app.iris.skills.TrackerService
 import app.iris.skills.SystemService
 import app.iris.skills.FavoritesService
 import org.stypox.dicio.iris.device.SystemCommands
@@ -57,7 +60,13 @@ import org.stypox.dicio.iris.provider.CloudException
 import org.stypox.dicio.iris.provider.CloudFailure
 
 /** What Iris says back. [text] is shown in the chat and spoken. */
-data class Reply(val text: String, val ok: Boolean = true, val track: org.stypox.dicio.iris.music.RecognizedTrack? = null, val trackSource: String? = null)
+data class Reply(
+    val text: String,
+    val ok: Boolean = true,
+    val card: ChatCard? = null,
+    /** What is read aloud when it should differ from [text] (shorter, or only what sounds right). Null: read [text]. */
+    val spoken: String? = null,
+)
 
 /**
  * The assistant: turns one line of text into one reply. Small talk, time and date, alarms and timers are
@@ -79,6 +88,7 @@ class Assistant @Inject constructor(
     private val untis = UntisService(context)
     private val device = DeviceService(context)
     val songs = SongService(context)
+    private val tracker = TrackerService(context)
     private val system = SystemService(context)
     private val favorites = FavoritesService(context)
     private val overview = OverviewService(context, alarms, weather)
@@ -161,6 +171,21 @@ class Assistant @Inject constructor(
         // 2b. Daily overview ("what is on today").
         LocalChat.overviewRequest(text)?.let { req -> return Reply(overview.speak(req, locale)) }
 
+        // 3t. Anime from the tracker app: what airs, what you are behind on, when a show comes out.
+        TrackerCommands.parse(text, lang)?.let { req ->
+            skill = "tracker"
+            val zone = java.time.ZoneId.systemDefault()
+            val a = when (req) {
+                is TrackerRequest.Airing -> tracker.airingAnswer(
+                    req.date.atStartOfDay(zone).toInstant(), req.date.plusDays(1).atStartOfDay(zone).toInstant(), req.label, locale,
+                )
+                TrackerRequest.Next -> tracker.nextAnswer(locale)
+                TrackerRequest.Behind -> tracker.behindAnswer(locale)
+                is TrackerRequest.Title -> tracker.titleAnswer(req.query, locale)
+            }
+            return Reply(a.text, a.ok, a.card, a.spoken)
+        }
+
         // 3a. School: timetable, homework, exams (only when the user asks about school things).
         UntisCommands.parse(text)?.let { req ->
             skill = "untis"
@@ -172,7 +197,7 @@ class Assistant @Inject constructor(
         if (songs.matches(text, lang)) {
             skill = "song"
             val r = songs.recognize(locale)
-            return Reply(r.text, r.ok, r.track, r.source)
+            return Reply(r.text, r.ok, r.track?.let { ChatCard.Song(it, r.source) })
         }
 
         // 3e. "Which tasks do I have?" reads the open to-dos from the user's CalDAV server.

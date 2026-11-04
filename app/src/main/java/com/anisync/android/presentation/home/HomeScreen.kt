@@ -250,9 +250,7 @@ fun HomeScreen(
                             text = line.text,
                             reveal = animate && line.speaker != Speaker.USER,
                         )
-                        line.track?.let { track ->
-                            SongCard(track = track, source = line.trackSource, onOpen = { viewModel.openTrack(track, it) })
-                        }
+                        line.card?.let { card -> ChatCardView(card, viewModel) }
                     }
                 }
             }

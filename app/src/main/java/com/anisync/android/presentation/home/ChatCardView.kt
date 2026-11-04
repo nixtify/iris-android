@@ -1,0 +1,15 @@
+package com.anisync.android.presentation.home
+
+import androidx.compose.runtime.Composable
+import app.iris.assistant.ChatCard
+
+/** Draws whichever card an answer carries. Each kind has its own file and look. */
+@Composable
+fun ChatCardView(card: ChatCard, viewModel: HomeViewModel) {
+    when (card) {
+        is ChatCard.Song -> SongCard(track = card.track, source = card.source, onOpen = { viewModel.openTrack(card.track, it) })
+        is ChatCard.MediaList -> com.anisync.android.presentation.home.cards.MediaListCard(card)
+        is ChatCard.Weather -> com.anisync.android.presentation.home.cards.WeatherCard(card)
+        is ChatCard.OpenedApp -> com.anisync.android.presentation.home.cards.OpenedAppCard(card)
+    }
+}

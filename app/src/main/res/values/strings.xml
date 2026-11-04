@@ -2349,4 +2349,6 @@
     <string name="voice_sound_new_desc">Stack existing effects into your own</string>
     <string name="voice_sound_name">Name of the sound</string>
     <string name="voice_sound_pick">Pick effects, in the order they are applied</string>
+    <string name="card_more">and %1$d more</string>
+    <string name="weather_rain_chance">Rain %1$d %%</string>
 </resources>

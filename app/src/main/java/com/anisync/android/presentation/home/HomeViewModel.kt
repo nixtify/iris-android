@@ -20,9 +20,8 @@ import kotlinx.coroutines.launch
 /** One line of the conversation. [fresh] is true only until its entrance animation has played. */
 class Line(
     val id: Long, val speaker: Speaker, val text: String, var fresh: Boolean = false,
-    /** A recognised song, shown as a result card under the bubble. */
-    val track: org.stypox.dicio.iris.music.RecognizedTrack? = null,
-    val trackSource: String? = null,
+    /** A result card shown under the bubble (song, shows, weather, opened app). */
+    val card: app.iris.assistant.ChatCard? = null,
 )
 
 /**
@@ -156,13 +155,13 @@ class HomeViewModel @Inject constructor(
                 app.iris.assistant.Reply("…", ok = false)
             }
             lines.remove(thinking)
-            add(Speaker.IRIS, reply.text, fresh = true, track = reply.track, trackSource = reply.trackSource)
-            voice.speak(reply.text)
+            add(Speaker.IRIS, reply.text, fresh = true, card = reply.card)
+            voice.speak(reply.spoken ?: reply.text)
         }
         return answerJob!!
     }
 
-    fun add(speaker: Speaker, text: String, fresh: Boolean = true, track: org.stypox.dicio.iris.music.RecognizedTrack? = null, trackSource: String? = null) {
-        lines += Line(nextId++, speaker, text, fresh, track, trackSource)
+    fun add(speaker: Speaker, text: String, fresh: Boolean = true, card: app.iris.assistant.ChatCard? = null) {
+        lines += Line(nextId++, speaker, text, fresh, card)
     }
 }

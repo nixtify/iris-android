@@ -1,0 +1,32 @@
+package app.iris.assistant
+
+import org.stypox.dicio.iris.music.RecognizedTrack
+
+/**
+ * What an answer can show besides its sentence. Cards carry only data (never UI), so the assistant stays free of screens
+ * and the chat decides how to draw each one. What is shown need not be what is said: [Reply.spoken] may be shorter.
+ */
+sealed interface ChatCard {
+    data class Song(val track: RecognizedTrack, val source: String?) : ChatCard
+
+    /** A short list of shows (airing today, still to watch ...). Opening an item goes to [Item.url]. */
+    data class MediaList(val title: String, val items: List<Item>, val more: Int = 0) : ChatCard {
+        data class Item(val title: String, val subtitle: String, val cover: String?, val url: String?)
+    }
+
+    /** One place's weather as the chat draws it: a moving backdrop for [kind] with the numbers on top. */
+    data class Weather(
+        val city: String,
+        val period: String,
+        val kind: WeatherKind,
+        val condition: String,
+        val temperature: String,
+        val range: String?,
+        val rainChance: Int?,
+    ) : ChatCard
+
+    /** An app that was opened (or asked to open), with its own icon. */
+    data class OpenedApp(val label: String, val packageName: String?, val detail: String?) : ChatCard
+}
+
+enum class WeatherKind { SUN, CLOUD, RAIN, STORM, SNOW, FOG }
