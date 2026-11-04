@@ -9,7 +9,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -26,6 +35,8 @@ fun ChatBubble(
     speaker: Speaker,
     text: String,
     modifier: Modifier = Modifier,
+    /** Types the text in quickly, like a streaming reply. The bubble keeps its final size. */
+    reveal: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     val (container, content, shape, alignment) = when (speaker) {
@@ -52,7 +63,26 @@ fun ChatBubble(
     ) {
         Surface(color = container, contentColor = content, shape = shape) {
             Box(modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp)) {
-                Text(text = text, style = MaterialTheme.typography.bodyLarge)
+                if (reveal) {
+                    val shown = remember(text) { Animatable(0f) }
+                    LaunchedEffect(text) {
+                        shown.animateTo(
+                            text.length.toFloat(),
+                            tween((text.length * 14).coerceIn(250, 1400), easing = LinearEasing),
+                        )
+                    }
+                    val n = shown.value.toInt().coerceIn(0, text.length)
+                    // The unrevealed rest is transparent, so the bubble never changes size.
+                    Text(
+                        text = buildAnnotatedString {
+                            append(text.substring(0, n))
+                            withStyle(SpanStyle(color = Color.Transparent)) { append(text.substring(n)) }
+                        },
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                } else {
+                    Text(text = text, style = MaterialTheme.typography.bodyLarge)
+                }
             }
         }
     }

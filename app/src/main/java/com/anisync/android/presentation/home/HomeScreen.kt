@@ -6,6 +6,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import kotlinx.coroutines.delay
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -90,16 +91,30 @@ fun HomeScreen(
     // shadow, so the bar no longer slides "under an invisible edge" while it settles.
     val composerIn = remember { Animatable(0f) }
     val micIn = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        launch { composerIn.animateTo(1f, spring(0.75f, Spring.StiffnessLow)) }
-        delay(110)
-        micIn.animateTo(1f, spring(0.6f, Spring.StiffnessLow))
+    // Plays every time the screen becomes visible (first start, back from Settings, app reopened):
+    // hidden again whenever it stops being started, replayed on the next start.
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            try {
+                composerIn.snapTo(0f)
+                micIn.snapTo(0f)
+                launch { composerIn.animateTo(1f, spring(0.75f, Spring.StiffnessLow)) }
+                delay(110)
+                micIn.animateTo(1f, spring(0.6f, Spring.StiffnessLow))
+            } finally {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                    composerIn.snapTo(0f)
+                    micIn.snapTo(0f)
+                }
+            }
+        }
     }
 
-    // Keep the newest line visible: on new lines and whenever the controls grow (keyboard,
-    // multi-line text).
-    LaunchedEffect(lines.size, controlsPx) {
-        if (lines.isNotEmpty()) listState.animateScrollToItem(lines.lastIndex)
+    // Newest line sits at index 0 (reverse layout), so the list rides up with the keyboard frame by
+    // frame instead of jumping; only a new line needs a scroll.
+    LaunchedEffect(lines.size) {
+        if (lines.isNotEmpty()) listState.animateScrollToItem(0)
     }
 
     val send = {
@@ -116,7 +131,9 @@ fun HomeScreen(
     CollapsingTopBarScaffold(
         title = stringResource(R.string.app_name),
         onBackClick = null,
-        modifier = modifier,
+        modifier = modifier.background(MaterialTheme.colorScheme.background),
+        containerColor = Color.Transparent,
+        scrolledContainerColor = Color.Transparent,
         scrollableState = listState,
         pinnedTitle = true,
         actions = {
@@ -132,6 +149,7 @@ fun HomeScreen(
         Box(modifier = Modifier.fillMaxSize()) {
             LazyColumn(
                 state = listState,
+                reverseLayout = true,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
                     top = topContentPadding + 8.dp,
@@ -142,29 +160,28 @@ fun HomeScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(lines, key = { it.id }) { line ->
+                items(lines.asReversed(), key = { it.id }) { line ->
                     // A freshly sent line slides up out of the input bar and settles in place.
                     // Plays once per line; scrolling it out and back in must not replay it.
-                    val rise = remember { Animatable(if (line.fresh) 0f else 1f) }
+                    val animate = remember { val f = line.fresh; line.fresh = false; f }
+                    val rise = remember { Animatable(if (animate) 0f else 1f) }
                     LaunchedEffect(Unit) {
-                        if (line.fresh) {
-                            line.fresh = false
-                            rise.animateTo(1f, spring(0.8f, Spring.StiffnessMediumLow))
-                        }
+                        if (animate) rise.animateTo(1f, spring(0.8f, Spring.StiffnessMediumLow))
                     }
                     ChatBubble(
                         speaker = line.speaker,
                         text = line.text,
-                        modifier = Modifier
-                            .animateItem()
-                            .graphicsLayer {
+                        reveal = animate && line.speaker != Speaker.USER,
+                        modifier = Modifier.animateItem().then(
+                            if (animate) Modifier.graphicsLayer {
                                 val p = rise.value
                                 translationY = (1f - p) * 160.dp.toPx()
                                 translationX = (1f - p) * -40.dp.toPx()
                                 scaleX = 0.85f + 0.15f * p
                                 scaleY = 0.85f + 0.15f * p
                                 alpha = (p * 1.6f).coerceIn(0f, 1f)
-                            },
+                            } else Modifier
+                        ),
                     )
                 }
             }
@@ -182,16 +199,18 @@ fun HomeScreen(
                     )
             )
 
-            // Soft fade under the pinned title, mirroring the one above the controls.
+            // Fade that starts behind the title and settings icon (both are drawn above it), so
+            // the text dissolves before it reaches them instead of ending at a hard edge.
             Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = topContentPadding)
                     .fillMaxWidth()
-                    .height(28.dp)
+                    .height(topContentPadding + 32.dp)
                     .background(
                         Brush.verticalGradient(
-                            listOf(MaterialTheme.colorScheme.background, Color.Transparent)
+                            0f to MaterialTheme.colorScheme.background,
+                            0.45f to MaterialTheme.colorScheme.background.copy(alpha = 0.92f),
+                            1f to Color.Transparent,
                         )
                     )
             )

@@ -25,7 +25,7 @@ class HomeViewModel @Inject constructor() : ViewModel() {
     fun ensureWelcome(text: String) {
         if (welcomed) return
         welcomed = true
-        lines += Line(nextId++, Speaker.SYSTEM, text)
+        lines += Line(nextId++, Speaker.SYSTEM, text, fresh = true)
     }
 
     fun add(speaker: Speaker, text: String, fresh: Boolean = false) {
