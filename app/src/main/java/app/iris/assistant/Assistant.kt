@@ -5,6 +5,8 @@ import android.content.Intent
 import android.provider.AlarmClock
 import app.iris.log.IrisLog
 import app.iris.skills.CalendarService
+import app.iris.skills.DeviceService
+import org.stypox.dicio.iris.actions.ExtraCommandParser
 import app.iris.skills.OverviewService
 import app.iris.skills.UntisService
 import org.stypox.dicio.iris.untis.UntisCommands
@@ -69,6 +71,7 @@ class Assistant @Inject constructor(
     private val weather = WeatherService(context)
     private val calendar = CalendarService(context)
     private val untis = UntisService(context)
+    private val device = DeviceService(context)
     private val overview = OverviewService(context, alarms, weather)
 
     /** What Iris asked the user back, until it is answered or the user says something else. */
@@ -137,6 +140,12 @@ class Assistant @Inject constructor(
             skill = "untis"
             IrisLog.d("Assistant", "untis ${req.view}")
             return Reply(untis.answer(req, locale))
+        }
+
+        // 3b. Small device actions: battery, calculator, search, websites, media, music, tasks.
+        ExtraCommandParser.parse(text, lang)?.let { cmd ->
+            skill = cmd.kind.name.lowercase()
+            return Reply(device.run(cmd, locale))
         }
 
         // 3. Things the phone can do or answer by itself.
