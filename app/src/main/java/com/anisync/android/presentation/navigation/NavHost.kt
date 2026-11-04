@@ -153,6 +153,14 @@ fun IrisNavHost(
         predictivePopEnterTransition = { sharedAxisZPopEnter() },
         predictivePopExitTransition = { swipeEdge -> predictivePopExit(swipeEdge) },
     ) {
+            composable<LumoSignIn>(
+                enterTransition = { sharedAxisZEnter() },
+                exitTransition = { sharedAxisZExit() },
+                popEnterTransition = { sharedAxisZPopEnter() },
+                popExitTransition = { sharedAxisZPopExit() }
+            ) {
+                com.anisync.android.presentation.settings.ai.LumoSignInScreen(onBackClick = { navController.popBackStack() })
+            }
             composable<Onboarding>(
                 enterTransition = { sharedAxisZEnter() },
                 exitTransition = { sharedAxisZExit() },
@@ -246,7 +254,8 @@ fun IrisNavHost(
                 popExitTransition = { sharedAxisZPopExit() }
             ) {
                 com.anisync.android.presentation.settings.ai.AiProviderScreen(
-                    onBackClick = { navController.popBackStack() }
+                    onBackClick = { navController.popBackStack() },
+                    onOpenLumoSignIn = { navController.navigate(LumoSignIn) },
                 )
             }
             composable<SettingsServices>(

@@ -352,6 +352,11 @@ class Assistant @Inject constructor(
     ): Reply {
         val de = lang == "de"
         route = "ai"; reason = "no_local_match"
+        // One consent covers whichever provider is chosen: nothing leaves the phone without it.
+        if (!org.stypox.dicio.iris.provider.IrisCloudPreferences.openRouterConsent(context)) {
+            route = "ai_failed"
+            return Reply(notConfigured(de), ok = false)
+        }
         return try {
             when (val r = CloudBrain.plan(context, text, lang, emptyList(), SharedTurns.withReceipt(null), persona = "", currentInfo = false)) {
                 is LumoReply.Text -> Reply(r.text).also { CloudBrain.remember(text, r.text) }

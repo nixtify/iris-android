@@ -2141,7 +2141,7 @@
     <string name="ai_enable">Use an online AI</string>
     <string name="ai_enable_desc">When Iris cannot answer something on the phone, the text of your question is sent to the AI you set up here. Off by default.</string>
     <string name="ai_consent">I agree that my questions are sent</string>
-    <string name="ai_consent_desc">Questions and short results go to OpenRouter and the model company behind it. Needed before anything is sent.</string>
+    <string name="ai_consent_desc">Questions and short results go to the provider you choose below (OpenRouter and the model company behind it, or Proton for Lumo). Needed before anything is sent.</string>
     <string name="ai_key_saved">API key saved (stored encrypted on this phone)</string>
     <string name="ai_key_missing">No API key yet</string>
     <string name="ai_key_label">OpenRouter API key</string>
@@ -2303,4 +2303,21 @@
     <string name="song_audd_token">AudD token</string>
     <string name="song_audd_token_saved">Token saved (encrypted on this phone)</string>
     <string name="song_audd_token_missing">No token yet</string>
+    <string name="ai_section_lumo">Lumo</string>
+    <string name="ai_provider_lumo_desc">Your own Proton Lumo session, no key</string>
+    <string name="lumo_status">Connection</string>
+    <string name="lumo_status_off">Online AI is off</string>
+    <string name="lumo_status_waiting">Not connected. Sign in to Proton.</string>
+    <string name="lumo_status_ready">Connected</string>
+    <string name="lumo_status_error">Problem: %1$s</string>
+    <string name="lumo_note">Iris keeps one hidden Lumo web page open. You sign in once on Proton\'s own page, and your questions are sent through it. Iris stores no password. Proton\'s terms and limits for Lumo apply, and Lumo may answer slower than a key-based provider.</string>
+    <string name="lumo_sign_in">Sign in to Proton</string>
+    <string name="lumo_test">Test connection</string>
+    <string name="lumo_new_chat">Start a new conversation</string>
+    <string name="lumo_reload">Reload Lumo page</string>
+    <string name="lumo_clear">Delete local web data</string>
+    <string name="lumo_test_ok">Lumo answered.</string>
+    <string name="lumo_test_failed">Lumo did not answer. Sign in and try again.</string>
+    <string name="lumo_sign_in_title">Sign in to Proton</string>
+    <string name="lumo_sign_in_done">Done</string>
 </resources>

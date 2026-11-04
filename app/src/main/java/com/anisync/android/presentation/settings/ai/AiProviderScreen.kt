@@ -52,6 +52,7 @@ import com.anisync.android.presentation.settings.SwitchSettingsItem
 @Composable
 fun AiProviderScreen(
     onBackClick: () -> Unit,
+    onOpenLumoSignIn: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: AiProviderViewModel = hiltViewModel(),
 ) {
@@ -159,7 +160,7 @@ fun AiProviderScreen(
                 )
             }
                     }
-                    CloudProviderId.LUMO -> Unit
+                    CloudProviderId.LUMO -> LumoSettings(state, viewModel, onOpenLumoSignIn)
                 }
             }
         }
@@ -169,11 +170,11 @@ fun AiProviderScreen(
         ModalBottomSheet(onDismissRequest = { providerSheet = false }, sheetState = rememberModalBottomSheetState()) {
             Column(Modifier.padding(horizontal = 8.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 CloudProviderId.entries.forEach { p ->
-                    val available = p == CloudProviderId.OPENROUTER
+                    val available = true
                     SettingsItem(
                         icon = Icons.Outlined.AutoAwesome,
                         title = providerName(p),
-                        subtitle = stringResource(if (available) R.string.ai_provider_openrouter_desc else R.string.ai_provider_unavailable),
+                        subtitle = stringResource(if (p == CloudProviderId.OPENROUTER) R.string.ai_provider_openrouter_desc else R.string.ai_provider_lumo_desc),
                         enabled = available,
                         onClick = { viewModel.setProvider(p); providerSheet = false },
                         trailingContent = {

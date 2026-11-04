@@ -4,6 +4,11 @@ import androidx.compose.runtime.Composable
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.anisync.android.presentation.components.alert.ToastManager
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.zIndex
+import androidx.compose.runtime.getValue
 import com.anisync.android.presentation.components.alert.ProvideToastManager
 import com.anisync.android.presentation.components.alert.TopToastHost
 import com.anisync.android.presentation.navigation.IrisNavHost
@@ -26,7 +31,23 @@ fun MainScreen(toastManager: ToastManager = hiltViewModel<ToastViewModel>().toas
             if (settings.onboardingDone.value) com.anisync.android.presentation.navigation.Home
             else com.anisync.android.presentation.navigation.Onboarding
         }
-        IrisNavHost(navController = navController, startDestination = start)
+        // The Lumo provider needs one live web page. It sits behind the app (every screen is opaque) and is only brought
+        // to the front on the Proton sign-in screen. It exists only while Lumo is the chosen, enabled provider.
+        val lumoOn by org.stypox.dicio.iris.lumo.LumoPreferences.enabled.collectAsStateWithLifecycle()
+        val provider by org.stypox.dicio.iris.provider.IrisCloudPreferences.provider.collectAsStateWithLifecycle()
+        val route by navController.currentBackStackEntryAsState()
+        val onSignIn = route?.destination?.route?.contains("LumoSignIn") == true
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            org.stypox.dicio.iris.lumo.LumoSession.configure {
+                org.stypox.dicio.iris.lumo.LumoConfiguration(if (java.util.Locale.getDefault().language == "de") "de" else "en", emptyList())
+            }
+        }
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+            if (lumoOn && provider == org.stypox.dicio.iris.provider.CloudProviderId.LUMO) {
+                app.iris.lumo.LumoHost(showPage = onSignIn, modifier = androidx.compose.ui.Modifier.fillMaxSize().zIndex(0f))
+            }
+            IrisNavHost(navController = navController, startDestination = start, modifier = androidx.compose.ui.Modifier.zIndex(1f))
+        }
         TopToastHost(toastManager)
     }
 }

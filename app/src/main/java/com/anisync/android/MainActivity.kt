@@ -54,6 +54,16 @@ class MainActivity : AppCompatActivity() {
     @Inject
     lateinit var appSettings: AppSettings
 
+    override fun onStart() {
+        super.onStart()
+        org.stypox.dicio.iris.lumo.LumoSession.onForeground()
+    }
+
+    override fun onStop() {
+        org.stypox.dicio.iris.lumo.LumoSession.onBackground()
+        super.onStop()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // Splash hand-off and edge-to-edge setup are unchanged from AniSync (GPL-3.0).
         val splashScreen = installSplashScreen()

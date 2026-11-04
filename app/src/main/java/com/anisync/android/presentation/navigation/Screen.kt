@@ -2,6 +2,10 @@ package com.anisync.android.presentation.navigation
 
 import kotlinx.serialization.Serializable
 
+/** Proton sign-in page of the Lumo provider: the hidden Lumo web view is brought to the front. */
+@Serializable
+object LumoSignIn
+
 /** First-run setup. */
 @Serializable
 object Onboarding

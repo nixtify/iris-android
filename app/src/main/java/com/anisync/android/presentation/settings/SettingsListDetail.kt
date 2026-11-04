@@ -196,7 +196,10 @@ private fun SettingsDetailPane(
         composable<SettingsVoiceSounds> { com.anisync.android.presentation.settings.voice.VoiceSoundsScreen(onBackClick = popOrClose) }
         composable<SettingsVoiceEngines> { com.anisync.android.presentation.settings.voice.VoiceEnginesScreen(onBackClick = popOrClose) }
         composable<SettingsAiProvider> {
-            com.anisync.android.presentation.settings.ai.AiProviderScreen(onBackClick = popOrClose)
+            com.anisync.android.presentation.settings.ai.AiProviderScreen(
+                onBackClick = popOrClose,
+                onOpenLumoSignIn = { navController.navigate(com.anisync.android.presentation.navigation.LumoSignIn) },
+            )
         }
         composable<SettingsServices> {
             com.anisync.android.presentation.settings.services.ServicesScreen(onBackClick = popOrClose)
