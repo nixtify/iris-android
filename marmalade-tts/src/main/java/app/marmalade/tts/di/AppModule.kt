@@ -1,5 +1,6 @@
 package app.marmalade.tts.di
 
+import javax.inject.Named
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -119,6 +120,7 @@ object AppModule {
 
     @Provides
     @Singleton
+    @Named("marmaladeTts") // Iris: qualified so both Marmalade modules can live in one Hilt graph
     fun provideDataStore(@ApplicationContext context: Context): DataStore<Preferences> {
         return context.dataStore
     }

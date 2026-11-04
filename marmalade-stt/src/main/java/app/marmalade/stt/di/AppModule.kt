@@ -1,5 +1,6 @@
 package app.marmalade.stt.di
 
+import javax.inject.Named
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -31,6 +32,7 @@ object AppModule {
 
     @Provides
     @Singleton
+    @Named("marmaladeStt") // Iris: qualified, see below
     fun provideDataStore(
         @ApplicationContext context: Context,
     ): DataStore<Preferences> = context.dataStore

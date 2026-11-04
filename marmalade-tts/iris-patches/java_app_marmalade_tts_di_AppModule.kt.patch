@@ -1,6 +1,13 @@
 --- a/java/app/marmalade/tts/di/AppModule.kt
 +++ b/java/app/marmalade/tts/di/AppModule.kt
-@@ -44,8 +44,6 @@
+@@ -1,5 +1,6 @@
+ package app.marmalade.tts.di
+ 
++import javax.inject.Named
+ import android.content.Context
+ import androidx.datastore.core.DataStore
+ import androidx.datastore.preferences.core.Preferences
+@@ -44,8 +45,6 @@
  import app.marmalade.tts.install.SeedAssets
  import app.marmalade.tts.install.UrlHttpFetcher
  import app.marmalade.tts.perf.DeviceCapability
@@ -9,7 +16,15 @@
  import app.marmalade.tts.perf.DeviceProbeSource
  import app.marmalade.tts.preprocessing.Preprocessor
  import app.marmalade.tts.preprocessing.PreprocessingRules
-@@ -137,27 +135,8 @@
+@@ -121,6 +120,7 @@
+ 
+     @Provides
+     @Singleton
++    @Named("marmaladeTts") // Iris: qualified so both Marmalade modules can live in one Hilt graph
+     fun provideDataStore(@ApplicationContext context: Context): DataStore<Preferences> {
+         return context.dataStore
+     }
+@@ -137,27 +137,8 @@
      @Singleton
      fun provideSpeechPlayer(impl: Synthesizer): SpeechPlayer = impl
  

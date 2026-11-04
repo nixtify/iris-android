@@ -1,6 +1,13 @@
 --- a/java/app/marmalade/tts/data/SettingsRepository.kt
 +++ b/java/app/marmalade/tts/data/SettingsRepository.kt
-@@ -14,7 +14,6 @@
+@@ -1,5 +1,6 @@
+ package app.marmalade.tts.data
+ 
++import javax.inject.Named
+ import androidx.datastore.core.DataStore
+ import androidx.datastore.preferences.core.Preferences
+ import androidx.datastore.preferences.core.booleanPreferencesKey
+@@ -14,7 +15,6 @@
  import app.marmalade.tts.perf.RollingRtf
  import app.marmalade.tts.preprocessing.EngineProfiles
  import app.marmalade.tts.service.KeepaliveMode
@@ -8,7 +15,21 @@
  import javax.inject.Inject
  import javax.inject.Singleton
  import kotlinx.coroutines.flow.Flow
-@@ -184,7 +183,7 @@
+@@ -55,11 +55,11 @@
+  */
+ @Singleton
+ open class SettingsRepository internal constructor(
+-    private val dataStore: DataStore<Preferences>,
++    @Named("marmaladeTts") private val dataStore: DataStore<Preferences>,
+     /** This build's versionCode; stamps the measured RTFs ([engineRtf]). */
+     private val appVersionCode: Int,
+ ) {
+-    @Inject constructor(dataStore: DataStore<Preferences>) : this(dataStore, BuildConfig.VERSION_CODE)
++    @Inject constructor(@Named("marmaladeTts") dataStore: DataStore<Preferences>) : this(dataStore, BuildConfig.VERSION_CODE)
+ 
+     /**
+      * Emits the persisted default voice ID, falling back to
+@@ -184,7 +184,7 @@
       * the default for new installs.
       */
      open val themePreset: Flow<String> = dataStore.data.map { prefs ->

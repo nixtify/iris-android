@@ -1,5 +1,6 @@
 package app.marmalade.stt.data
 
+import javax.inject.Named
 import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -20,7 +21,7 @@ import kotlinx.coroutines.flow.map
  */
 @Singleton
 class OnboardingSettings @Inject constructor(
-    private val dataStore: DataStore<Preferences>,
+    @Named("marmaladeStt") private val dataStore: DataStore<Preferences>,
 ) {
     /**
      * False until [setDone]. An unreadable settings file reads as false, so

@@ -1,5 +1,6 @@
 package app.marmalade.tts.data
 
+import javax.inject.Named
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -54,11 +55,11 @@ import kotlinx.coroutines.flow.map
  */
 @Singleton
 open class SettingsRepository internal constructor(
-    private val dataStore: DataStore<Preferences>,
+    @Named("marmaladeTts") private val dataStore: DataStore<Preferences>,
     /** This build's versionCode; stamps the measured RTFs ([engineRtf]). */
     private val appVersionCode: Int,
 ) {
-    @Inject constructor(dataStore: DataStore<Preferences>) : this(dataStore, BuildConfig.VERSION_CODE)
+    @Inject constructor(@Named("marmaladeTts") dataStore: DataStore<Preferences>) : this(dataStore, BuildConfig.VERSION_CODE)
 
     /**
      * Emits the persisted default voice ID, falling back to

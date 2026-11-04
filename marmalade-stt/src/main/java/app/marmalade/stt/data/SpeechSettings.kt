@@ -1,5 +1,6 @@
 package app.marmalade.stt.data
 
+import javax.inject.Named
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -356,7 +357,7 @@ data class SpeechPrefs(
 /** [SpeechPrefs] in the app's Preferences DataStore. */
 @Singleton
 class SpeechSettings @Inject constructor(
-    private val dataStore: DataStore<Preferences>,
+    @Named("marmaladeStt") private val dataStore: DataStore<Preferences>,
 ) {
     val prefs: Flow<SpeechPrefs> = dataStore.data.map { p ->
         SpeechPrefs(
