@@ -1,6 +1,11 @@
 package com.anisync.android.presentation.home
 
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
@@ -44,7 +49,7 @@ import com.anisync.android.presentation.components.alert.ToastType
 import com.anisync.android.presentation.util.LocalAppSettings
 import com.anisync.android.presentation.util.rememberHapticFeedback
 
-private data class Line(val speaker: Speaker, val text: String)
+private data class Line(val speaker: Speaker, val text: String, val fresh: Boolean = false)
 
 /**
  * Home: the voice assistant.
@@ -62,8 +67,8 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
 ) {
     val settings = LocalAppSettings.current
-    val navStyle by settings.navBarStyle.collectAsStateWithLifecycle()
-    val cornerRadius by settings.navBarCornerRadius.collectAsStateWithLifecycle()
+    val navStyle = com.anisync.android.data.NavBarStyle.FLOATING
+    val cornerRadius = 28f
     val toasts = LocalToastManager.current
     val haptic = rememberHapticFeedback()
     val notConnected = stringResource(R.string.home_not_connected_reply)
@@ -75,12 +80,14 @@ fun HomeScreen(
     val listState = rememberLazyListState()
 
     // Floating controls enter one after the other with a springy overshoot.
-    var composerIn by remember { mutableStateOf(false) }
-    var micIn by remember { mutableStateOf(false) }
+    // Plain graphicsLayer transforms (no AnimatedVisibility): nothing clips the overshoot or the
+    // shadow, so the bar no longer slides "under an invisible edge" while it settles.
+    val composerIn = remember { Animatable(0f) }
+    val micIn = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        composerIn = true
-        kotlinx.coroutines.delay(110)
-        micIn = true
+        launch { composerIn.animateTo(1f, spring(0.75f, Spring.StiffnessLow)) }
+        delay(110)
+        micIn.animateTo(1f, spring(0.6f, Spring.StiffnessLow))
     }
 
     LaunchedEffect(lines.size) {
@@ -92,7 +99,7 @@ fun HomeScreen(
         if (text.isNotEmpty()) {
             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
             app.iris.log.IrisLog.d("Home", "send chars=${text.length}")
-            lines += Line(Speaker.USER, text)
+            lines += Line(Speaker.USER, text, fresh = true)
             lines += Line(Speaker.SYSTEM, notConnected)
             draft = ""
         }
@@ -103,12 +110,15 @@ fun HomeScreen(
         onBackClick = null,
         modifier = modifier,
         scrollableState = listState,
+        pinnedTitle = true,
         actions = {
-            RoundedIconButton(
-                icon = Icons.Outlined.Settings,
-                contentDescription = stringResource(R.string.settings),
-                onClick = onOpenSettings,
-            )
+            IconButton(onClick = onOpenSettings) {
+                Icon(
+                    imageVector = Icons.Outlined.Settings,
+                    contentDescription = stringResource(R.string.settings),
+                    tint = MaterialTheme.colorScheme.onSurface,
+                )
+            }
         },
     ) { topContentPadding ->
         Box(modifier = Modifier.fillMaxSize()) {
@@ -124,8 +134,26 @@ fun HomeScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(lines) { line ->
-                    ChatBubble(speaker = line.speaker, text = line.text)
+                items(lines, key = { System.identityHashCode(it) }) { line ->
+                    // A freshly sent line slides up out of the input bar and settles in place.
+                    val rise = remember { Animatable(if (line.fresh) 0f else 1f) }
+                    LaunchedEffect(Unit) {
+                        if (line.fresh) rise.animateTo(1f, spring(0.8f, Spring.StiffnessMediumLow))
+                    }
+                    ChatBubble(
+                        speaker = line.speaker,
+                        text = line.text,
+                        modifier = Modifier
+                            .animateItem()
+                            .graphicsLayer {
+                                val p = rise.value
+                                translationY = (1f - p) * 160.dp.toPx()
+                                translationX = (1f - p) * -40.dp.toPx()
+                                scaleX = 0.85f + 0.15f * p
+                                scaleY = 0.85f + 0.15f * p
+                                alpha = (p * 1.6f).coerceIn(0f, 1f)
+                            },
+                    )
                 }
             }
 
@@ -147,35 +175,30 @@ fun HomeScreen(
                 cornerRadius = cornerRadius,
                 modifier = Modifier.align(Alignment.BottomCenter),
                 composer = { m ->
-                    AnimatedVisibility(
-                        visible = composerIn,
-                        enter = slideInVertically(spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow)) { it * 2 } + fadeIn(),
-                        modifier = m,
-                    ) {
-                        FloatingComposer(
-                            text = draft,
-                            onTextChange = { draft = it },
-                            onSend = send,
-                            style = navStyle,
-                            cornerRadius = cornerRadius,
-                        )
-                    }
+                    FloatingComposer(
+                        text = draft,
+                        onTextChange = { draft = it },
+                        onSend = send,
+                        style = navStyle,
+                        cornerRadius = cornerRadius,
+                        modifier = m.graphicsLayer {
+                            translationY = (1f - composerIn.value) * 140.dp.toPx()
+                        },
+                    )
                 },
                 mic = { m ->
-                    AnimatedVisibility(
-                        visible = micIn,
-                        enter = scaleIn(spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow)) + fadeIn(),
-                        modifier = m,
-                    ) {
-                        FloatingMicButton(
-                            listening = false,
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                app.iris.log.IrisLog.d("Home", "mic tapped (not connected)")
-                                toasts.showToast(ToastType.INFO, message = micNotConnected)
-                            },
-                        )
-                    }
+                    FloatingMicButton(
+                        listening = false,
+                        modifier = m.graphicsLayer {
+                            val p = micIn.value
+                            scaleX = p; scaleY = p
+                        },
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                            app.iris.log.IrisLog.d("Home", "mic tapped (not connected)")
+                            toasts.showToast(ToastType.INFO, message = micNotConnected)
+                        },
+                    )
                 },
             )
         }

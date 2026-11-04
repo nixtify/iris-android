@@ -34,8 +34,8 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun LookAndFeelPreview(modifier: Modifier = Modifier) {
     val settings = LocalAppSettings.current
-    val navStyle by settings.navBarStyle.collectAsStateWithLifecycle()
-    val cornerRadius by settings.navBarCornerRadius.collectAsStateWithLifecycle()
+    val navStyle by kotlinx.coroutines.flow.MutableStateFlow(com.anisync.android.data.NavBarStyle.FLOATING).collectAsStateWithLifecycle()
+    val cornerRadius by kotlinx.coroutines.flow.MutableStateFlow(28f).collectAsStateWithLifecycle()
     var listening by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
 

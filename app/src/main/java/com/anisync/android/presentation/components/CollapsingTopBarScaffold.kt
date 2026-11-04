@@ -116,6 +116,8 @@ fun CollapsingTopBarScaffold(
      * the real one has scrolled underneath without the two ever showing at the same time.
      */
     heroTitle: Boolean = true,
+    /** Iris: the title keeps its large size and never moves; the bar does not collapse. */
+    pinnedTitle: Boolean = false,
     content: @Composable (topContentPadding: Dp) -> Unit,
 ) {
     val density = LocalDensity.current
@@ -123,7 +125,7 @@ fun CollapsingTopBarScaffold(
     // The bar protects the status bar: it reserves the height and fills it with its own colour.
     val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val minTopBarHeight = 64.dp + statusBarHeight
-    val maxTopBarHeight = if (heroTitle) {
+    val maxTopBarHeight = if (heroTitle && !pinnedTitle) {
         (if (title.length > 18) 200.dp else 170.dp) + statusBarHeight
     } else {
         minTopBarHeight
@@ -270,7 +272,7 @@ fun CollapsingTopBarScaffold(
 
             CollapsibleCommonTopBar(
                 title = title,
-                collapseFraction = collapseFraction,
+                collapseFraction = if (pinnedTitle) 0f else collapseFraction,
                 headerHeight = topBarHeightDp,
                 onBackClick = onBackClick,
                 modifier = topBarModifier,

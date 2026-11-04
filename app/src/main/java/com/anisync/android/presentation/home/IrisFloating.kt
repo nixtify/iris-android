@@ -24,13 +24,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -51,7 +50,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.anisync.android.R
@@ -73,6 +71,14 @@ val FloatingEdge = 16.dp
 
 /** Height the content must leave free at its bottom end so nothing is hidden behind the controls. */
 val FloatingControlsHeight = 88.dp
+
+/** Bottom inset that also follows the on-screen keyboard, so only the controls ride up with it. */
+@Composable
+fun floatingBottomInsetWithKeyboard(): Dp {
+    val nav = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val ime = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+    return if (ime > nav) ime else nav
+}
 
 @Composable
 fun floatingBottomInset(): Dp =
@@ -121,33 +127,28 @@ fun FloatingComposer(
                     value = text,
                     onValueChange = onTextChange,
                     enabled = enabled,
-                    singleLine = true,
+                    maxLines = 4,
                     textStyle = MaterialTheme.typography.bodyLarge.copy(
                         color = MaterialTheme.colorScheme.onSurface
                     ),
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                    keyboardActions = KeyboardActions(onSend = { onSend() }),
-                    modifier = Modifier.fillMaxWidth(),
+                                        modifier = Modifier.fillMaxWidth(),
                 )
             }
-            // The send button grows in only once there is something to send.
-            AnimatedContent(
-                targetState = text.isNotBlank(),
-                transitionSpec = {
-                    (scaleIn(spring(Spring.DampingRatioMediumBouncy)) + fadeIn()) togetherWith
-                        (scaleOut() + fadeOut())
-                },
-                label = "composer-send",
-            ) { canSend ->
-                if (canSend) {
-                    RoundedIconButton(
-                        icon = Icons.AutoMirrored.Filled.Send,
-                        contentDescription = stringResource(R.string.home_send),
-                        onClick = onSend,
-                    )
-                } else {
-                    Box(Modifier.size(40.dp))
+            // Fixed slot so the field never jumps; the arrow has no background of its own.
+            Box(modifier = Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = text.isNotBlank(),
+                    enter = scaleIn(spring(Spring.DampingRatioMediumBouncy)) + fadeIn(),
+                    exit = scaleOut() + fadeOut(),
+                ) {
+                    androidx.compose.material3.IconButton(onClick = onSend) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Send,
+                            contentDescription = stringResource(R.string.home_send),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                 }
             }
         }
@@ -263,7 +264,7 @@ fun FloatingControls(
     style: NavBarStyle,
     cornerRadius: Float,
     modifier: Modifier = Modifier,
-    bottomInset: Dp = floatingBottomInset(),
+    bottomInset: Dp = floatingBottomInsetWithKeyboard(),
 ) {
     when (style) {
         NavBarStyle.FLOATING -> Row(

@@ -280,32 +280,6 @@ fun LookAndFeelScreen(
             )
         }
 
-        SettingsSectionLabel(stringResource(R.string.settings_section_bottom_bar))
-        SettingsGroup {
-            SettingsBlock(modifier = Modifier.selectableGroup()) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NavBarStyle.entries.forEach { style ->
-                        NavBarStyleTile(
-                            style = style,
-                            selected = uiState.navBarStyle == style,
-                            onClick = { viewModel.onAction(SettingsAction.SetNavBarStyle(style)) }
-                        )
-                    }
-                }
-            }
-            SwitchSettingsItem(
-                icon = Icons.AutoMirrored.Filled.Label,
-                title = stringResource(R.string.setting_nav_bar_show_labels),
-                subtitle = stringResource(R.string.setting_nav_bar_show_labels_desc),
-                checked = uiState.navBarShowLabels,
-                onCheckedChange = { viewModel.onAction(SettingsAction.SetNavBarShowLabels(it)) }
-            )
-            NavBarCornerRadiusItem(
-                value = uiState.navBarCornerRadius,
-                onValueChange = { viewModel.onAction(SettingsAction.SetNavBarCornerRadius(it)) }
-            )
-        }
-
         SettingsSectionLabel(stringResource(R.string.settings_section_avatars))
         SettingsGroup {
             SettingsBlock(modifier = Modifier.selectableGroup()) {
