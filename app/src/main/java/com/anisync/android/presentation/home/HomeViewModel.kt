@@ -27,7 +27,10 @@ class Line(val id: Long, val speaker: Speaker, val text: String, var fresh: Bool
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val speech: SpeechEngineManager,
+    private val assistant: app.iris.assistant.Assistant,
+    private val voice: app.iris.assistant.VoiceOutput,
 ) : ViewModel() {
+    private var answerJob: Job? = null
     private val _listening = MutableStateFlow(false)
     val listening: StateFlow<Boolean> = _listening
     private var listenJob: Job? = null
@@ -94,6 +97,31 @@ class HomeViewModel @Inject constructor(
         if (welcomed) return
         welcomed = true
         lines += Line(nextId++, Speaker.SYSTEM, text, fresh = true)
+    }
+
+    /** The user pressed send: show the line, let the assistant answer, then speak the answer if a voice is set up. */
+    fun send(text: String) {
+        val clean = text.trim()
+        if (clean.isEmpty()) return
+        voice.stop()
+        answerJob?.cancel()
+        add(Speaker.USER, clean, fresh = true)
+        val thinking = Line(nextId++, Speaker.IRIS, "…")
+        lines += thinking
+        draft = ""
+        answerJob = viewModelScope.launch {
+            val reply = try {
+                assistant.respond(clean)
+            } catch (e: CancellationException) {
+                lines.remove(thinking); throw e
+            } catch (e: Exception) {
+                app.iris.log.IrisLog.w("Assistant", "respond failed: ${e.javaClass.simpleName}")
+                app.iris.assistant.Reply("…", ok = false)
+            }
+            lines.remove(thinking)
+            add(Speaker.IRIS, reply.text, fresh = true)
+            voice.speak(reply.text)
+        }
     }
 
     fun add(speaker: Speaker, text: String, fresh: Boolean = true) {

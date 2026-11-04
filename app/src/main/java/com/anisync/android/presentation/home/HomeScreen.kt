@@ -79,7 +79,6 @@ fun HomeScreen(
     val cornerRadius = 28f
     val toasts = LocalToastManager.current
     val haptic = rememberHapticFeedback()
-    val notConnected = stringResource(R.string.home_not_connected_reply)
     val noModelMsg = stringResource(R.string.home_mic_no_model)
     val noSpeechMsg = stringResource(R.string.home_mic_no_speech)
     val noPermissionMsg = stringResource(R.string.home_mic_no_permission)
@@ -105,11 +104,16 @@ fun HomeScreen(
         if (granted) viewModel.toggleListening(onProblem)
         else toasts.showToast(ToastType.ERROR, message = noPermissionMsg)
     }
-    val welcome = stringResource(R.string.home_not_ported)
 
     val lines = viewModel.lines
     val draft = viewModel.draft
-    LaunchedEffect(Unit) { viewModel.ensureWelcome(welcome) }
+    val greeting = remember {
+        val lang = if (java.util.Locale.getDefault().language == "de") "de" else "en"
+        org.stypox.dicio.iris.agent.PersonaDefaults.pack(lang)
+            .render(org.stypox.dicio.iris.agent.Situation.SMALLTALK_GREETING, emptyMap())
+            ?: if (lang == "de") "Hallo, ich bin Iris." else "Hello, I am Iris."
+    }
+    LaunchedEffect(Unit) { viewModel.ensureWelcome(greeting) }
     val density = androidx.compose.ui.platform.LocalDensity.current
     // Measured height of the floating controls (incl. keyboard): the list keeps its end clear of it.
     var controlsPx by remember { mutableStateOf(0) }
@@ -178,13 +182,11 @@ fun HomeScreen(
     }
 
     val send = {
-        val text = draft.trim()
+        val text = viewModel.draft.trim()
         if (text.isNotEmpty()) {
             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
             app.iris.log.IrisLog.d("Home", "send chars=${text.length}")
-            viewModel.add(Speaker.USER, text, fresh = true)
-            viewModel.add(Speaker.SYSTEM, notConnected, fresh = true)
-            viewModel.draft = ""
+            viewModel.send(text)
         }
     }
 
