@@ -181,7 +181,7 @@ class HomeViewModel @Inject constructor(
                 app.iris.assistant.Reply("…", ok = false)
             }
             lines.remove(thinking)
-            add(Speaker.IRIS, reply.text, fresh = true, card = reply.card)
+            add(Speaker.IRIS, if (reply.quiet) "" else reply.text, fresh = true, card = reply.card)
             voice.speak(reply.spoken ?: reply.text)
         }
         return answerJob!!

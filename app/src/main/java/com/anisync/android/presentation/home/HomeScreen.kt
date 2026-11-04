@@ -248,7 +248,7 @@ fun HomeScreen(
                         ),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        ChatBubble(
+                        if (line.text.isNotBlank()) ChatBubble(
                             speaker = line.speaker,
                             text = line.text,
                             reveal = animate && line.speaker != Speaker.USER,

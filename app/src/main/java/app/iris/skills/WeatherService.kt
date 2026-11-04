@@ -105,6 +105,28 @@ class WeatherService(private val context: Context) {
         )
     }
 
+    /** The weather as a spoken sentence, worded freshly each time; the card shows the numbers. */
+    fun spoken(c: ChatCard.Weather, en: Boolean): String {
+        val cond = c.condition.replaceFirstChar { it.lowercase() }
+        val now = c.period == "Now" || c.period == "Jetzt"
+        val temp = c.temperature.removeSuffix("°") + (if (en) " degrees" else " Grad")
+        val rain = c.rainChance
+        val rainText = when {
+            rain == null -> ""
+            rain < 20 -> if (en) listOf(" No rain expected.", " It should stay dry.").random() else listOf(" Regen wird nicht erwartet.", " Es bleibt voraussichtlich trocken.").random()
+            rain < 60 -> if (en) " There is a chance of rain." else " Es kann zwischendurch regnen."
+            else -> if (en) " Rain is likely." else " Es wird wahrscheinlich regnen."
+        }
+        val main = if (en) {
+            if (now) listOf("Right now it is $cond at about $temp.", "It is $cond, around $temp.").random()
+            else listOf("${c.period} it will be $cond at about $temp.", "${c.period}: $cond, around $temp.").random()
+        } else {
+            if (now) listOf("Gerade ist es $cond bei etwa $temp.", "Aktuell $cond, ungefähr $temp.").random()
+            else listOf("${c.period} wird es $cond bei etwa $temp.", "${c.period} $cond, um die $temp.").random()
+        }
+        return main + rainText
+    }
+
     private fun kindOf(code: Int?): WeatherKind = when (code) {
         in 200..299 -> WeatherKind.STORM
         in 300..599 -> WeatherKind.RAIN

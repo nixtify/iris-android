@@ -66,6 +66,8 @@ data class Reply(
     val card: ChatCard? = null,
     /** What is read aloud when it should differ from [text] (shorter, or only what sounds right). Null: read [text]. */
     val spoken: String? = null,
+    /** The [card] says it all: no text bubble is shown (the spoken text still plays). */
+    val quiet: Boolean = false,
 )
 
 /**
@@ -269,7 +271,11 @@ class Assistant @Inject constructor(
                 else "Android does not let me read or cancel running timers. Please open the clock app.",
                 ok = false,
             )
-            IntentKind.WEATHER -> Reply(weather.answer(intent, locale), card = weather.card(intent, locale))
+            IntentKind.WEATHER -> {
+                val card = weather.card(intent, locale)
+                if (card != null) { val say = weather.spoken(card, locale.language != "de"); Reply(say, card = card, spoken = say, quiet = true) }
+                else Reply(weather.answer(intent, locale))
+            }
             IntentKind.CALENDAR_QUERY -> when (val r = calendar.agenda(intent, locale)) {
                 is CalendarService.Result.Text -> Reply(r.text)
                 is CalendarService.Result.NeedsPermission -> Reply(r.text, ok = false)
@@ -281,7 +287,7 @@ class Assistant @Inject constructor(
     private fun runFavorite(action: UserAction, say: (Situation, Map<String, String>) -> String): Reply {
         val ok = favorites.run(action)
         IrisLog.d("Assistant", "favorite run ok=$ok")
-        return if (ok) Reply(say(Situation.ACTION_SENT, mapOf("action" to action.name)), card = ChatCard.OpenedApp(action.name, action.target.takeIf { action.type == org.stypox.dicio.iris.shortcuts.UserActionType.OPEN_APP }, if (action.type == org.stypox.dicio.iris.shortcuts.UserActionType.OPEN_URL) action.target else null))
+        return if (ok) Reply(say(Situation.ACTION_SENT, mapOf("action" to action.name)), quiet = true, card = ChatCard.OpenedApp(action.name, action.target.takeIf { action.type == org.stypox.dicio.iris.shortcuts.UserActionType.OPEN_APP }, if (action.type == org.stypox.dicio.iris.shortcuts.UserActionType.OPEN_URL) action.target else null))
         else Reply(say(Situation.ERROR, mapOf("reason" to action.name)), ok = false)
     }
 
@@ -455,7 +461,49 @@ class Assistant @Inject constructor(
         }
     }
 
-    private fun notConfigured(de: Boolean) =
-        if (de) "Dafür brauche ich einen KI-Anbieter, den du in den Einstellungen einrichten kannst. Lokal kann ich nur einfache Dinge wie Uhrzeit, Wecker und Timer."
-        else "For that I need an AI provider, which you can set up in Settings. On my own I only handle simple things like time, alarms and timers."
+    private var lastHint = false
+    private var lastDeny = -1
+
+    /**
+     * Friendly "I cannot do that" without an AI set up. Many variants so it never sounds like an error; only now and
+     * then (never twice in a row) does it mention that an AI model in Settings would be able to answer.
+     */
+    private fun notConfigured(de: Boolean): String {
+        val plain = if (de) DENY_DE else DENY_EN
+        var i = kotlin.random.Random.nextInt(plain.size)
+        if (i == lastDeny) i = (i + 1) % plain.size
+        lastDeny = i
+        val hint = !lastHint && kotlin.random.Random.nextInt(5) == 0
+        lastHint = hint
+        return if (hint) (if (de) HINT_DE else HINT_EN).random() else plain[i]
+    }
+
+    private companion object {
+        val DENY_DE = listOf(
+            "Dabei kann ich dir leider nicht helfen.", "Hm, da muss ich passen.", "Das ist nicht mein Gebiet, tut mir leid.",
+            "Da bin ich überfragt.", "Das weiß ich leider nicht.", "Dafür fehlt mir gerade das Wissen.", "Puh, da kann ich dir nichts zu sagen.",
+            "Tut mir leid, damit kann ich nicht dienen.", "Das liegt außerhalb dessen, was ich gerade kann.", "Da komme ich nicht weiter, sorry.",
+            "Keine Ahnung, ehrlich gesagt.", "Oh, das kann ich nicht beantworten.", "Hier muss ich leider aussteigen.", "Dazu fällt mir nichts ein.",
+            "Das übersteigt mich gerade. Frag mich gern etwas anderes.", "Schade, da kann ich dir nicht weiterhelfen.", "Das habe ich leider nicht drauf.",
+            "Damit kenne ich mich nicht aus.", "Sorry, das ist mir ein Rätsel.", "Da muss ich dich enttäuschen.",
+        )
+        val DENY_EN = listOf(
+            "I am afraid I cannot help with that.", "Hm, I have to pass on that one.", "That is not my area, sorry.",
+            "You have got me there.", "I do not know that, sorry.", "I do not have the knowledge for that right now.", "Phew, I cannot tell you anything about that.",
+            "Sorry, I cannot help with this one.", "That is outside what I can do at the moment.", "I am stuck there, sorry.",
+            "No idea, honestly.", "Oh, I cannot answer that.", "This is where I have to get off.", "Nothing comes to mind.",
+            "That is beyond me right now. Ask me something else.", "Too bad, I cannot help you with that.", "That is not something I know.",
+            "I am not familiar with that.", "Sorry, that is a mystery to me.", "I have to disappoint you there.",
+        )
+        val HINT_DE = listOf(
+            "Dafür bräuchte ich ein KI-Modell. Du kannst eins in den Einstellungen aktivieren.",
+            "Das könnte ein KI-Modell beantworten. Aktivieren kannst du es in den Einstellungen.",
+            "Mit einem KI-Modell wüsste ich mehr. Schau in den Einstellungen unter KI-Assistent.",
+        )
+        val HINT_EN = listOf(
+            "I would need an AI model for that. You can turn one on in Settings.",
+            "An AI model could answer that. You can enable one in Settings.",
+            "I would know more with an AI model. Have a look at AI assistant in Settings.",
+        )
+    }
 }
