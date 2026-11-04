@@ -44,7 +44,7 @@ object LocalChat {
         ChatKind.SORRY to nluRegex("^(?:entschuldigung|entschuldige|tut mir leid|verzeihung|sorry|mein fehler|ups|sorry|i am sorry|i'?m sorry|my bad|excuse me|oops|apologies)$"),
         ChatKind.HELP to nluRegex("^(?:hilfe|hilf mir|ich brauche hilfe|kannst du mir helfen|was kann ich sagen|was kann ich dich fragen|was kann ich dir sagen|help|help me|i need help|can you help me|what can i say|what can i ask you)$"),
         ChatKind.SUGGEST to nluRegex("^(?:erzähl mir was|sag was|sag irgendwas|überrasch mich|unterhalte mich|unterhalt mich|tell me something|say something|surprise me|entertain me)$"),
-        ChatKind.ACK to nluRegex("^(?:okay|ok|alles klar|verstanden|gut|na gut|in ordnung|passt|alles gut|schon gut|jo|jup|okay|ok|alright|all right|got it|understood|fine|cool|sounds good)$"),
+        ChatKind.ACK to nluRegex("^(?:(?:okay|ok|alright|alles klar|na gut|gut|super|prima|nice|great) (?:cool|great|nice|super|gut|danke|thanks|perfect|prima|alles klar)|okay|ok|alles klar|verstanden|gut|na gut|in ordnung|passt|alles gut|schon gut|jo|jup|okay|ok|alright|all right|got it|understood|fine|cool|sounds good)$"),
         ChatKind.GREETING to nluRegex("^(?:hallo|hi|hey|moin|servus|huhu|guten (?:morgen|tag|abend)|grüß dich|hello|good (?:morning|afternoon|evening))$"),
     )
     private val moods: List<Pair<ChatKind, Regex>> = listOf(

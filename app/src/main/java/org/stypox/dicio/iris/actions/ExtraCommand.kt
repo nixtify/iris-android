@@ -36,7 +36,7 @@ object ExtraCommandParser {
         Regex("(?i)^(?:add|create|new)\\s+(?:a\\s+|an\\s+)?(?:new\\s+)?task\\s+(?:called\\s+|named\\s+|to\\s+)?(.{2,120})$").matchEntire(raw.trim().trimEnd('.','!'))?.let { return ExtraCommand(ExtraKind.TASK,it.groupValues[1].trim()) }
         Regex("(?i)^add\\s+(.{2,120}?)\\s+to\\s+my\\s+(?:tasks|to-?do list|task list|todo list)$").matchEntire(raw.trim().trimEnd('.','!'))?.let { return ExtraCommand(ExtraKind.TASK,it.groupValues[1].trim()) }
         val engines=SearchProvider.entries.joinToString("|") { Regex.escape(it.label) }
-        Regex("(?i)^(?:suche|such|search)(?:\\s+(?:mit|bei|with|on)\\s+($engines))?(?:\\s+(?:nach|for))?\\s+(.+)$").matchEntire(raw.trim().trimEnd('?'))?.let { m ->
+        Regex("(?iu)^(?:(?:please|bitte|uh|um|äh|ähm)\\s+)*(?:suche|such|search|look for|look up|find|google)(?:\\s+(?:mit|bei|with|on)\\s+($engines))?(?:\\s+(?:nach|for))?\\s+(?:(?:uh|um|äh|ähm)\\s+)*(.+)$").matchEntire(raw.trim().trimEnd('?'))?.let { m ->
             var query=m.groupValues[2];var engine=SearchProvider.find(m.groupValues[1])
             Regex("(?i)^(.+?)\\s+(?:mit|bei|with|on)\\s+($engines)$").matchEntire(query)?.let { end -> query=end.groupValues[1];engine=SearchProvider.find(end.groupValues[2]) }
             return ExtraCommand(ExtraKind.SEARCH,query,engine)

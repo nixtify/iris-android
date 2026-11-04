@@ -50,6 +50,9 @@ class HomeViewModel @Inject constructor(
         data class Failed(val message: String) : ListenProblem
     }
 
+    /** Opens an app or website from a card. */
+    fun launch(pkg: String?, url: String?): Boolean = assistant.launch(pkg, url)
+
     /** Opens the dialer with a chosen contact's number. */
     fun dial(number: String): Boolean = assistant.contacts.dial(number)
 

@@ -22,3 +22,23 @@ class OnlineLogicTest : StringSpec({
         TranslationCommands.parse("wie sagt man das in der Schule", "de") shouldBe null
     }
 })
+
+class DeviceLogTest : StringSpec({
+    "sentences from the real device log" {
+        app.iris.skills.AppOpenCommands.parse("Open WhatsApp.") shouldBe "WhatsApp"
+        app.iris.skills.AppOpenCommands.parse("Open Untis mobile") shouldBe "Untis mobile"
+        app.iris.skills.AppOpenCommands.parse("Öffne die Kamera") shouldBe "Kamera"
+        app.iris.skills.AppOpenCommands.parse("mach Untis auf") shouldBe "Untis"
+        app.iris.skills.AppOpenCommands.parse("open timer") shouldBe null
+        app.iris.skills.SpokenLanguage.detect("Wie viel kosten aktuell Döner?", "en") shouldBe "de"
+        app.iris.skills.SpokenLanguage.detect("Open WhatsApp", "de") shouldBe "en"
+        app.iris.skills.SpokenLanguage.detect("Okay", "de") shouldBe "de"
+        app.iris.skills.FuzzyTitle.rank("untis mobile", listOf("Untis Mobile", "Kamera", "WhatsApp"), 1, 0.62) shouldBe listOf("Untis Mobile")
+        app.iris.skills.FuzzyTitle.rank("whatsapp", listOf("Untis Mobile", "Kamera", "WhatsApp"), 1, 0.62) shouldBe listOf("WhatsApp")
+        app.iris.skills.SongCommands.matches("And you recognize the song?", "en") shouldBe true
+        app.iris.skills.SongCommands.matches("Please start song recognition.", "en") shouldBe true
+        org.stypox.dicio.iris.actions.ExtraCommandParser.parse("Please search for Berlin", "en")?.kind shouldBe org.stypox.dicio.iris.actions.ExtraKind.SEARCH
+        org.stypox.dicio.iris.actions.ExtraCommandParser.parse("Look for donor in Berlin", "en")?.kind shouldBe org.stypox.dicio.iris.actions.ExtraKind.SEARCH
+        org.stypox.dicio.iris.chat.LocalChat.classify("Okay, cool.") shouldBe org.stypox.dicio.iris.chat.ChatKind.ACK
+    }
+})

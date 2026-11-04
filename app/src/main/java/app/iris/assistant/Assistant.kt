@@ -130,7 +130,8 @@ class Assistant @Inject constructor(
 
     private suspend fun respondInternal(input: String): Reply {
         val text = input.trim()
-        val lang = Locale.getDefault().language.let { if (it == "de") "de" else "en" }
+        // The phone may be set to English while you speak German: judge each sentence by its words.
+        val lang = app.iris.skills.SpokenLanguage.detect(text, Locale.getDefault().language.let { if (it == "de") "de" else "en" })
         val locale = if (lang == "de") Locale.GERMAN else Locale.ENGLISH
         val persona = PersonaDefaults.pack(lang)
         fun say(situation: Situation, slots: Map<String, String> = emptyMap()): String =
@@ -165,8 +166,13 @@ class Assistant @Inject constructor(
         // 2a. Favorites: list them, or run one of the user's own phrases.
         if (LocalChat.favoritesRequest(text)) {
             skill = "favorites"
-            val names = favorites.all().map { it.name }
-            return Reply(if (names.isEmpty()) say(Situation.FAVORITES_EMPTY) else say(Situation.FAVORITES_LIST, mapOf("items" to names.joinToString(", "))))
+            val all = favorites.all()
+            if (all.isEmpty()) return Reply(say(Situation.FAVORITES_EMPTY))
+            val items = all.map { a ->
+                ChatCard.Apps.Item(a.name, a.aliases.firstOrNull(), a.target.takeIf { a.type == org.stypox.dicio.iris.shortcuts.UserActionType.OPEN_APP }, a.target.takeIf { a.type == org.stypox.dicio.iris.shortcuts.UserActionType.OPEN_URL })
+            }
+            val spoken = say(Situation.FAVORITES_LIST, mapOf("items" to all.joinToString(", ") { it.name }))
+            return Reply(spoken, card = ChatCard.Apps(items), spoken = spoken, quiet = true)
         }
         favorites.match(text)?.let { m ->
             skill = "favorite"
@@ -254,6 +260,12 @@ class Assistant @Inject constructor(
         }
 
         // 3. Things the phone can do or answer by itself.
+        // 3o. "Open WhatsApp": any installed app, found by name even when the speech recogniser garbles it.
+        app.iris.skills.AppOpenCommands.parse(text)?.let { name ->
+            skill = "open_app"
+            return openApp(name, lang == "de")
+        }
+
         IntentRouter.route(text, lang)?.let { return handle(it, text, lang, locale, ::say) }
 
         // 4. Everything else: the AI provider, if the user set one up.
@@ -312,6 +324,7 @@ class Assistant @Inject constructor(
             }
             IntentKind.CALENDAR_QUERY -> when (val r = calendar.agenda(intent, locale)) {
                 is CalendarService.Result.Text -> Reply(r.text)
+                is CalendarService.Result.Agenda -> Reply(r.text, card = r.card, spoken = r.text, quiet = true)
                 is CalendarService.Result.NeedsPermission -> Reply(r.text, ok = false)
             }
             IntentKind.CALENDAR_CREATE -> advance(CalendarDraft.parse(raw, LocalDate.now()), locale, say)
@@ -505,6 +518,29 @@ class Assistant @Inject constructor(
             IrisLog.w("Assistant", "provider error: ${e.javaClass.simpleName}")
             Reply(if (de) "Das hat nicht geklappt." else "That did not work.", ok = false)
         }
+    }
+
+    fun launch(pkg: String?, url: String?): Boolean = when {
+        pkg != null -> try { context.packageManager.getLaunchIntentForPackage(pkg)?.let { context.startActivity(it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); true } ?: false } catch (_: Exception) { false }
+        url != null -> try { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); true } catch (_: Exception) { false }
+        else -> false
+    }
+
+    private fun openApp(name: String, de: Boolean): Reply {
+        val apps = favorites.launchableApps()
+        val best = app.iris.skills.FuzzyTitle.rank(name, apps.map { it.first }, limit = 1, threshold = 0.62).firstOrNull()
+            ?: return Reply(
+                listOf(
+                    if (de) "Eine App wie \"$name\" finde ich nicht." else "I cannot find an app like \"$name\".",
+                    if (de) "Zu \"$name\" habe ich keine App gefunden." else "No app called \"$name\" here.",
+                ).random(), ok = false,
+            )
+        val pkg = apps.first { it.first == best }.second
+        val ok = launch(pkg, null)
+        IrisLog.d("Assistant", "open app ok=$ok")
+        val say = if (!ok) (if (de) "$best ließ sich nicht öffnen." else "$best would not open.")
+        else if (de) listOf("Ich öffne $best.", "Okay, $best.", "Klar, $best kommt.").random() else listOf("Opening $best.", "Okay, $best.", "Sure, $best coming up.").random()
+        return Reply(say, ok = ok, card = ChatCard.OpenedApp(best, pkg, null), quiet = true, spoken = say)
     }
 
     private fun onlineAllowed() = context.getSharedPreferences("iris-online", Context.MODE_PRIVATE).getBoolean("lookups", false)

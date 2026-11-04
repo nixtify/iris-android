@@ -30,6 +30,16 @@ sealed interface ChatCard {
         data class Entry(val name: String, val number: String, val label: String?, val photo: String?)
     }
 
+    /** Appointments of a day (or days) as a calendar card. [entries] empty means a free day. */
+    data class Agenda(val title: String, val entries: List<Entry>, val more: Int = 0) : ChatCard {
+        data class Entry(val title: String, val time: String?, val allDay: Boolean)
+    }
+
+    /** The user's favorite apps and websites; tapping one opens it. */
+    data class Apps(val items: List<Item>) : ChatCard {
+        data class Item(val name: String, val phrase: String?, val packageName: String?, val url: String?)
+    }
+
     /** An app that was opened (or asked to open), with its own icon. */
     data class OpenedApp(val label: String, val packageName: String?, val detail: String?) : ChatCard
 }

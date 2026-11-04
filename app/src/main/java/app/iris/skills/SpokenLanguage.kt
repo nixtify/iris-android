@@ -1,0 +1,47 @@
+package app.iris.skills
+
+/** Which language a sentence is in, by its words, when it differs from the phone's language. Pure. */
+object SpokenLanguage {
+    private val german = setOf(
+        "wie", "viel", "kosten", "ich", "mir", "mich", "mein", "meine", "meinen", "der", "die", "das", "nicht", "ist", "was", "wo", "wann", "bitte",
+        "öffne", "suche", "zeig", "zeige", "spiel", "spiele", "ruf", "an", "und", "ein", "eine", "kein", "welche", "welcher", "heute", "morgen",
+        "wetter", "wecker", "kalender", "liedtext", "übersetze", "nach", "für", "von", "auf", "mit", "wird", "gibt", "habe", "hast", "kannst", "erzähl",
+        "erkenne", "lied", "starte", "aktuell", "wieviel", "warum", "wer", "wieso", "noch", "mal",
+    )
+    private val english = setOf(
+        "the", "what", "whats", "is", "my", "open", "please", "how", "weather", "search", "for", "to", "me", "you", "do", "and", "of", "in", "on",
+        "song", "start", "play", "call", "set", "alarm", "timer", "tell", "joke", "translate", "lyrics", "much", "many", "are", "this", "that", "why", "who",
+    )
+
+    fun detect(text: String, default: String): String {
+        val words = text.lowercase().replace(Regex("[^\\p{L}' ]"), " ").split(' ').filter { it.isNotBlank() }
+        if (words.isEmpty()) return default
+        val de = words.count { it in german } + (if (text.any { it in "äöüß" }) 2 else 0)
+        val en = words.count { it in english }
+        return when {
+            de >= 2 && de > en -> "de"
+            en >= 2 && en > de -> "en"
+            // A short command with a single telling word and nothing of the other language ("Open WhatsApp", "Öffne Kamera").
+            de == 1 && en == 0 && words.size <= 4 -> "de"
+            en == 1 && de == 0 && words.size <= 4 -> "en"
+            else -> default
+        }
+    }
+}
+
+/** "Open WhatsApp", "öffne die Kamera", "mach Untis auf". Pure: the app name, or null. */
+object AppOpenCommands {
+    private val patterns = listOf(
+        Regex("(?iu)^(?:(?:please|bitte|uh|um|äh|ähm|hey)\\s+)*(?:open|launch|start|run|öffne|öffnen|starte|starten)\\s+(?:the |die |den |das |mal |meine |my )?(.+?)(?:\\s+app)?$"),
+        Regex("(?iu)^(?:(?:bitte|mal)\\s+)*mach(?:e)?\\s+(?:die |den |das |mal )?(.+?)\\s+auf$"),
+    )
+    private val notApps = Regex("(?iu)\\b(?:timer|wecker|alarm|shazam|song|lied|lieder|musik|music|erkennung|recognition|taschenlampe|flashlight|wlan|wifi|bluetooth|einstellungen|settings|kalender|aufgabe|task)\\b")
+
+    fun parse(raw: String): String? {
+        val t = raw.trim().trimEnd('.', '?', '!')
+        if (t.length > 80) return null
+        val name = patterns.firstNotNullOfOrNull { it.find(t)?.groupValues?.get(1) }?.trim() ?: return null
+        if (name.length < 2 || notApps.containsMatchIn(name)) return null
+        return name
+    }
+}
