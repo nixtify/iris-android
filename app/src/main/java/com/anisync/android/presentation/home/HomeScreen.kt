@@ -191,7 +191,9 @@ fun HomeScreen(
                         listening = false,
                         modifier = m.graphicsLayer {
                             val p = micIn.value
-                            scaleX = p; scaleY = p
+                            val sc = 0.5f + 0.5f * p
+                            scaleX = sc; scaleY = sc
+                            alpha = (p * 4f).coerceIn(0f, 1f)
                         },
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.Confirm)

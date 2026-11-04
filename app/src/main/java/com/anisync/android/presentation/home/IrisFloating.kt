@@ -227,7 +227,8 @@ fun FloatingMicButton(
             color = container,
             contentColor = content,
             shape = decorativeAvatarShape(),
-            shadowElevation = 6.dp,
+            // No hardware shadow: the avatar shapes are concave and Skia's concave shadow
+            // tessellator hung the RenderThread (ANR) while the shape scaled/rotated.
             tonalElevation = 3.dp,
             modifier = Modifier
                 .size(size)
