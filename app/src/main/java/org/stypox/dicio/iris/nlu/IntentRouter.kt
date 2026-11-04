@@ -71,7 +71,7 @@ object IntentRouter {
             val create = has("\\b(trag|trage|erstell|erstelle|add|create|schedule an|book)\\b")
             return RoutedIntent(if (create) IntentKind.CALENDAR_CREATE else IntentKind.CALENDAR_QUERY, date.slot ?: DateSlot(today), time = time.time, clarification = if (date.invalid) Clarification.INVALID_DATE else null)
         }
-        if (has("\\b(wie spät|wie viel uhr|what time)\\b")) return RoutedIntent(IntentKind.TIME)
+        if (has("\\b(wie spät|wie viel uhr|what time|the time|current time|uhrzeit|tell me the time|time is it|time now)\\b")) return RoutedIntent(IntentKind.TIME)
         if (has("\\b(welcher tag|welches datum|what day|what's the date|what is the date)\\b")) return RoutedIntent(IntentKind.DATE, DateSlot(today))
         return null
     }

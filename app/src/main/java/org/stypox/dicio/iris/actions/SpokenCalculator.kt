@@ -20,7 +20,7 @@ object SpokenCalculator {
         if (percent != null) t = "(${percent.groupValues[1]}/100)*${percent.groupValues[2]}"
         val words = listOf("klammer auf" to "(", "klammer zu" to ")", "open parenthesis" to "(", "close parenthesis" to ")",
             "quadratwurzel aus" to "sqrt", "wurzel aus" to "sqrt", "square root of" to "sqrt", "geteilt durch" to "/", "divided by" to "/",
-            "multipliziert mit" to "*", "multiplied by" to "*", "plus" to "+", "minus" to "-", "times" to "*", "mal" to "*", "hoch" to "^", "to the power of" to "^")
+            "multipliziert mit" to "*", "multiplied by" to "*", "dividiert durch" to "/", "geteilt" to "/", "durch" to "/", "dividiert" to "/", "plus" to "+", "minus" to "-", "times" to "*", "mal" to "*", "hoch" to "^", "to the power of" to "^")
         words.forEach { (from,to) -> t=t.replace(Regex("(?<![\\p{L}])"+Regex.escape(from)+"(?![\\p{L}])"),to) }
         t = t.replace(Regex("sqrt\\s+(\\d+(?:\\.\\d+)?)"), "sqrt($1)").replace(Regex("\\s+"), "")
         if (t.isBlank() || t.length > 256 || !t.contains(Regex("[+*/^()-]|sqrt"))) return null

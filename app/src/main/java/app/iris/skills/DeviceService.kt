@@ -71,7 +71,7 @@ class DeviceService(private val context: Context) {
     private fun calculate(text: String, locale: Locale, en: Boolean): String {
         val r = SpokenCalculator.calculate(text, locale)
             ?: return if (en) "I could not work that out." else "Das konnte ich nicht ausrechnen."
-        return "${r.expression} = ${r.number}" + if (r.rounded) (if (en) " (rounded)" else " (gerundet)") else ""
+        return "${r.expression.trimEnd('.', ' ')} = ${r.number}" + if (r.rounded) (if (en) " (rounded)" else " (gerundet)") else ""
     }
 
     private fun start(intent: Intent): Boolean = try {

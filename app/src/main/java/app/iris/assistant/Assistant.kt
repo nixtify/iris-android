@@ -263,9 +263,13 @@ class Assistant @Inject constructor(
         system.parseFlashlight(text, lang)?.let { skill = "flashlight"; return Reply(system.flashlight(it, locale)) }
         SystemCommands.parse(text, lang)?.let { skill = "system"; return Reply(system.run(it, locale)) }
 
+        // 3m. Music follow-ups: "again", "a different one" (the music app has no memory, Iris has).
+        musicFollowUp(text, locale)?.let { skill = "music"; return Reply(it) }
+
         // 3b. Small device actions: battery, calculator, search, websites, media, music, tasks.
         ExtraCommandParser.parse(text, lang)?.let { cmd ->
             skill = cmd.kind.name.lowercase()
+            if (cmd.kind == org.stypox.dicio.iris.actions.ExtraKind.MUSIC && cmd.text.isNotBlank()) lastMusic = cmd.text
             return Reply(device.run(cmd, locale))
         }
 
@@ -553,6 +557,20 @@ class Assistant @Inject constructor(
         return Reply(say, ok = ok, card = ChatCard.OpenedApp(best, pkg, null), quiet = true, spoken = say)
     }
 
+    private var lastMusic: String? = null
+
+    private suspend fun musicFollowUp(text: String, locale: Locale): String? {
+        val t = org.stypox.dicio.iris.dialogue.DialogReply.normalize(text)
+        val again = Regex("^(?:(?:play |spiel |spiele )?(?:it |that |the song |the music |the track |das lied |den song |es |das )?(?:again|nochmal|noch mal|wieder)|repeat(?: that| it)?|replay|wiederhole(?: das| es)?|von vorn|noch einmal|once more)$").matches(t)
+        val different = Regex("^(?:(?:play |spiel |spiele |i want |gib mir |ich will |ich möchte )?(?:a |an |the |einen |ein |noch ein |noch einen )?(?:different|another|other|anderen|anderes|nächsten|next|neuen)\\s*(?:one|song|lied|track|titel)?(?: (?:from|by|for|von|vom|mit) .+)?)$").matches(t)
+        val en = locale.language != "de"
+        return when {
+            again -> lastMusic?.let { device.run(org.stypox.dicio.iris.actions.ExtraCommand(org.stypox.dicio.iris.actions.ExtraKind.MUSIC, it), locale) }
+            different && lastMusic != null -> device.run(org.stypox.dicio.iris.actions.ExtraCommand(org.stypox.dicio.iris.actions.ExtraKind.MEDIA, "next"), locale)
+            else -> null
+        }
+    }
+
     private fun onlineAllowed() = context.getSharedPreferences("iris-online", Context.MODE_PRIVATE).getBoolean("lookups", false)
     private fun setOnlineAllowed(v: Boolean) { context.getSharedPreferences("iris-online", Context.MODE_PRIVATE).edit().putBoolean("lookups", v).apply() }
 
@@ -626,9 +644,7 @@ class Assistant @Inject constructor(
         var i = kotlin.random.Random.nextInt(plain.size)
         if (i == lastDeny) i = (i + 1) % plain.size
         lastDeny = i
-        val hint = !lastHint && kotlin.random.Random.nextInt(5) == 0
-        lastHint = hint
-        return if (hint) (if (de) HINT_DE else HINT_EN).random() else plain[i]
+        return plain[i]
     }
 
     private companion object {

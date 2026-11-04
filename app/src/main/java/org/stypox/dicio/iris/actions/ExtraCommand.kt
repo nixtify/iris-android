@@ -47,7 +47,7 @@ object ExtraCommandParser {
         }
         Regex("(?i)^(?:spiele?|play)\\s+(.+)$").matchEntire(raw.trim())?.let { m ->
             if (t.contains("erkenn") || t.contains("recogniz")) return null
-            return ExtraCommand(ExtraKind.MUSIC,m.groupValues[1].replace(Regex("(?i)\\s+ab$"),"").takeUnless { DialogReply.normalize(it) in setOf("musik","music","the music","meine musik","my music") }.orEmpty())
+            return ExtraCommand(ExtraKind.MUSIC,m.groupValues[1].trim().trimEnd('.','!','?').replace(Regex("(?i)\\s+ab$"),"").takeUnless { DialogReply.normalize(it) in setOf("musik","music","the music","meine musik","my music") }.orEmpty())
         }
         if (Regex("(?i)^(?:berechne|rechne|calculate)\\b").containsMatchIn(raw) ||
             Regex("[0-9]").containsMatchIn(org.stypox.dicio.iris.nlu.Normalizer.normalize(raw)) &&

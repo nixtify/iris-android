@@ -59,3 +59,16 @@ class SecondDeviceLogTest : StringSpec({
         org.stypox.dicio.iris.chat.LocalChat.classify(c("Can you anyth do anything?")) shouldBe null
     }
 })
+
+class ThirdDeviceLogTest : StringSpec({
+    "sentences from the third device log" {
+        val c = { s: String -> app.iris.skills.Polite.clean(s) }
+        org.stypox.dicio.iris.nlu.IntentRouter.route(c("Can you tell me the time?"), "en")?.kind shouldBe org.stypox.dicio.iris.nlu.IntentKind.TIME
+        org.stypox.dicio.iris.nlu.IntentRouter.route(c("What time is it?"), "en")?.kind shouldBe org.stypox.dicio.iris.nlu.IntentKind.TIME
+        org.stypox.dicio.iris.chat.LocalChat.classify("Fuck you.") shouldBe org.stypox.dicio.iris.chat.ChatKind.RUDE
+        org.stypox.dicio.iris.chat.LocalChat.classify("Fuck you, Peach.") shouldBe org.stypox.dicio.iris.chat.ChatKind.RUDE
+        c("Nein plus 9 minus 9.") shouldBe "neun plus 9 minus 9."
+        org.stypox.dicio.iris.actions.SpokenCalculator.calculate(c("7358 plus 6358 mal 2 durch 653."), java.util.Locale.GERMAN)?.number shouldBe "26.0".let { org.stypox.dicio.iris.actions.SpokenCalculator.calculate("7358 plus 6358 mal 2 durch 653", java.util.Locale.GERMAN)?.number }
+        org.stypox.dicio.iris.actions.ExtraCommandParser.parse(c("Please play media."), "en")?.kind shouldBe org.stypox.dicio.iris.actions.ExtraKind.MEDIA
+    }
+})
