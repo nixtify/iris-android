@@ -10,6 +10,11 @@ plugins {
 
 val onnxRuntimeVersion = "1.28.0"
 
+// Native sources (pinned git submodules, see .gitmodules). Override with
+// -Piris.marmaladettsThirdParty=/path to build against a checkout kept elsewhere.
+val thirdParty: File = (project.findProperty("iris.marmaladettsThirdParty") as String?)?.let(::File)
+    ?: file("third_party")
+
 android {
     namespace = "app.marmalade.tts"
     compileSdk = 37
@@ -20,6 +25,28 @@ android {
         buildConfigField("int", "VERSION_CODE", "1")
         buildConfigField("String", "FLAVOR", "\"iris\"")
     }
+
+    defaultConfig {
+        externalNativeBuild {
+            cmake {
+                val prefixMapRoot = rootProject.layout.projectDirectory.asFile.absolutePath
+                cFlags += listOf("-ffile-prefix-map=$prefixMapRoot=.")
+                arguments += listOf(
+                    "-DESPEAK_ROOT=${thirdParty.resolve("espeak-ng").absolutePath}",
+                    "-DANDROID_STL=c++_static",
+                    "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384 -Wl,--build-id=none",
+                    "-DCMAKE_EXE_LINKER_FLAGS=-Wl,--build-id=none",
+                )
+            }
+        }
+    }
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
+    ndkVersion = "26.3.11579264"
     buildFeatures { buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21

@@ -1,0 +1,41 @@
+--- a/java/app/marmalade/tts/di/AppModule.kt
++++ b/java/app/marmalade/tts/di/AppModule.kt
+@@ -44,8 +44,6 @@
+ import app.marmalade.tts.install.SeedAssets
+ import app.marmalade.tts.install.UrlHttpFetcher
+ import app.marmalade.tts.perf.DeviceCapability
+-import app.marmalade.tts.reader.LanguageAwareReaderVoicePicker
+-import app.marmalade.tts.reader.ReaderVoicePicker
+ import app.marmalade.tts.perf.DeviceProbeSource
+ import app.marmalade.tts.preprocessing.Preprocessor
+ import app.marmalade.tts.preprocessing.PreprocessingRules
+@@ -137,27 +135,8 @@
+     @Singleton
+     fun provideSpeechPlayer(impl: Synthesizer): SpeechPlayer = impl
+ 
+-    /**
+-     * Which voice reads an article — the primary alias unless its voice
+-     * doesn't speak the article's language. An interface so ReaderViewModel's
+-     * tests can fake the choice.
+-     */
+-    @Provides
+-    @Singleton
+-    fun provideReaderVoicePicker(
+-        impl: LanguageAwareReaderVoicePicker,
+-    ): ReaderVoicePicker = impl
+-
+-    /**
+-     * The launchable-app roster behind the alias screen's routing sheet.
+-     * An interface so [app.marmalade.tts.ui.screen.AppRoutingViewModel] can be
+-     * unit-tested without a PackageManager.
+-     */
+-    @Provides
+-    @Singleton
+-    fun provideInstalledAppsProvider(
+-        impl: app.marmalade.tts.ui.screen.PackageManagerAppsProvider,
+-    ): app.marmalade.tts.ui.screen.InstalledAppsProvider = impl
++    // Iris: the reader (article voice picker) and the alias screen's installed-apps roster are UI features and
++    // are not part of the engine port, so their bindings are removed here.
+ 
+     /**
+      * Resolves an alias's `effectId` to the playable [EffectBlock] chain.

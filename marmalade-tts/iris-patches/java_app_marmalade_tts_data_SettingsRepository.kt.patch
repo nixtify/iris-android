@@ -1,0 +1,19 @@
+--- a/java/app/marmalade/tts/data/SettingsRepository.kt
++++ b/java/app/marmalade/tts/data/SettingsRepository.kt
+@@ -14,7 +14,6 @@
+ import app.marmalade.tts.perf.RollingRtf
+ import app.marmalade.tts.preprocessing.EngineProfiles
+ import app.marmalade.tts.service.KeepaliveMode
+-import app.marmalade.tts.ui.theme.ThemePreset
+ import javax.inject.Inject
+ import javax.inject.Singleton
+ import kotlinx.coroutines.flow.Flow
+@@ -184,7 +183,7 @@
+      * the default for new installs.
+      */
+     open val themePreset: Flow<String> = dataStore.data.map { prefs ->
+-        prefs[KEY_THEME_PRESET] ?: ThemePreset.MARMALADE.name
++        prefs[KEY_THEME_PRESET] ?: "MARMALADE" // Iris: ThemePreset (UI) not ported
+     }
+ 
+     /** Persists [value] (a [ThemePreset.name]) as the new theme preset. */
