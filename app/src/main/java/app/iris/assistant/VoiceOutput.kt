@@ -9,7 +9,11 @@ import app.marmalade.tts.install.InstallState
 import app.iris.voice.VoiceProfiles
 import javax.inject.Inject
 import javax.inject.Singleton
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 
 /**
  * Speaks Iris's replies with the voice chosen in Settings, Voice output. If no voice is installed it does
@@ -22,6 +26,7 @@ class VoiceOutput @Inject constructor(
     private val voices: VoiceMetaDao,
     private val installer: EngineInstaller,
     private val profiles: VoiceProfiles,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
 ) {
     suspend fun speak(text: String): Boolean {
         if (text.isBlank()) return false
@@ -31,6 +36,9 @@ class VoiceOutput @Inject constructor(
             IrisLog.d("Voice", "no installed voice for ${style.voiceId}")
             return false
         }
+        // Through the engine's TextToSpeech service (the primary profile is applied by the service itself).
+        val ok = speakViaService(text)
+        if (ok != null) return ok
         val result = player.speak(
             text, style.voiceId, style.speed, style.effectBlocks, style.phonemizationLanguage, style.expressiveness, style.sentencePauseMs,
         )
@@ -38,5 +46,39 @@ class VoiceOutput @Inject constructor(
         return result.isSuccess
     }
 
-    fun stop() = player.cancel()
+    @Volatile private var tts: TextToSpeech? = null
+
+    private suspend fun engine(): TextToSpeech? {
+        tts?.let { return it }
+        return suspendCancellableCoroutine { cont ->
+            var created: TextToSpeech? = null
+            created = TextToSpeech(context, { status ->
+                val t = created
+                if (status == TextToSpeech.SUCCESS && t != null) { tts = t; if (cont.isActive) cont.resume(t) }
+                else { runCatching { t?.shutdown() }; if (cont.isActive) cont.resume(null) }
+            }, context.packageName)
+        }
+    }
+
+    /** True/false when the service handled it, null if the service is unavailable (then the player path is used). */
+    private suspend fun speakViaService(text: String): Boolean? {
+        val t = engine() ?: return null
+        val id = "iris-${System.nanoTime()}"
+        return suspendCancellableCoroutine { cont ->
+            t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) = Unit
+                override fun onDone(utteranceId: String?) { if (utteranceId == id && cont.isActive) cont.resume(true) }
+                @Deprecated("Deprecated in Java")
+                override fun onError(utteranceId: String?) { if (utteranceId == id && cont.isActive) cont.resume(false) }
+                override fun onStop(utteranceId: String?, interrupted: Boolean) { if (utteranceId == id && cont.isActive) cont.resume(true) }
+            })
+            if (t.speak(text, TextToSpeech.QUEUE_FLUSH, null, id) != TextToSpeech.SUCCESS) {
+                IrisLog.w("Voice", "TextToSpeech.speak refused")
+                cont.resume(null)
+            }
+            cont.invokeOnCancellation { runCatching { t.stop() } }
+        }
+    }
+
+    fun stop() { runCatching { tts?.stop() }; player.cancel() }
 }
