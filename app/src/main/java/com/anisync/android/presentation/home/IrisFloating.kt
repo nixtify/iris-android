@@ -114,6 +114,8 @@ fun FloatingComposer(
     cornerRadius: Float,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    /** Voice mode: the bar shows what was heard and cannot be typed into or sent by hand. */
+    voiceActive: Boolean = false,
 ) {
     val radius = cornerRadius.dp
     val shape = when (style) {
@@ -135,7 +137,7 @@ fun FloatingComposer(
             Box(modifier = Modifier.weight(1f).padding(vertical = 8.dp)) {
                 if (text.isEmpty()) {
                     Text(
-                        text = stringResource(R.string.home_input_hint),
+                        text = stringResource(if (voiceActive) R.string.home_listening_hint else R.string.home_input_hint),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -143,7 +145,7 @@ fun FloatingComposer(
                 BasicTextField(
                     value = text,
                     onValueChange = onTextChange,
-                    enabled = enabled,
+                    enabled = enabled && !voiceActive,
                     maxLines = 4,
                     textStyle = MaterialTheme.typography.bodyLarge.copy(
                         color = MaterialTheme.colorScheme.onSurface
@@ -155,7 +157,7 @@ fun FloatingComposer(
             // Fixed slot so the field never jumps; the arrow has no background of its own.
             Box(modifier = Modifier.size(44.dp), contentAlignment = Alignment.Center) {
                 androidx.compose.animation.AnimatedVisibility(
-                    visible = text.isNotBlank(),
+                    visible = text.isNotBlank() && !voiceActive,
                     enter = scaleIn(spring(bounceDamping(0.6f))) + fadeIn(),
                     exit = scaleOut() + fadeOut(),
                 ) {

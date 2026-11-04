@@ -47,14 +47,19 @@ class HomeViewModel @Inject constructor(
         data class Failed(val message: String) : ListenProblem
     }
 
-    /**
-     * Tap on the microphone. Starts listening, or stops if it already is. What is heard goes into the
-     * input bar ([draft]) as it arrives; nothing is sent until the user presses send.
-     */
     /** Opens a music app's search for a recognised track. */
     fun openTrack(track: org.stypox.dicio.iris.music.RecognizedTrack, destination: org.stypox.dicio.iris.music.MusicDestination): Boolean =
         assistant.songs.openIn(track, destination)
 
+    /** What the recogniser has understood so far in voice mode; shown in the input bar, not editable. */
+    private val _heard = MutableStateFlow("")
+    val heard: StateFlow<String> = _heard
+
+    /**
+     * Tap on the microphone = voice mode, separate from typing. Iris listens, shows what she understands in the
+     * bar, sends it by herself when you stop talking, answers out loud, and, if she asked something back, listens
+     * again for the answer. Tapping again ends it. Typing and sending by hand stay untouched.
+     */
     fun toggleListening(onProblem: (ListenProblem) -> Unit) {
         if (listenJob?.isActive == true) {
             speech.stop()
@@ -64,31 +69,41 @@ class HomeViewModel @Inject constructor(
             onProblem(ListenProblem.NoModel)
             return
         }
-        val before = draft.trim()
-        fun merged(heard: String) = if (before.isEmpty()) heard else "$before $heard"
+        voice.stop()
         listenJob = viewModelScope.launch {
-            app.iris.log.IrisLog.d("Speech", "listen start")
-            try {
-                speech.listen(ListenSurface.APPS, language = null, shortCommand = true).collect { event ->
-                    when (event) {
-                        SttEvent.Listening -> _listening.value = true
-                        is SttEvent.Partial -> draft = merged(event.text)
-                        is SttEvent.Final -> {
-                            if (event.text.isNotBlank()) draft = merged(event.text)
-                            speech.stop()
+            var again = true
+            while (again) {
+                again = false
+                app.iris.log.IrisLog.d("Speech", "listen start")
+                var finalText: String? = null
+                try {
+                    speech.listen(ListenSurface.APPS, language = null, shortCommand = true).collect { event ->
+                        when (event) {
+                            SttEvent.Listening -> _listening.value = true
+                            is SttEvent.Partial -> _heard.value = event.text
+                            is SttEvent.Final -> {
+                                if (event.text.isNotBlank()) finalText = event.text
+                                speech.stop()
+                            }
+                            SttEvent.NoSpeech -> onProblem(ListenProblem.NoSpeech)
+                            is SttEvent.Error -> onProblem(ListenProblem.Failed(event.message))
+                            else -> Unit
                         }
-                        SttEvent.NoSpeech -> onProblem(ListenProblem.NoSpeech)
-                        is SttEvent.Error -> onProblem(ListenProblem.Failed(event.message))
-                        else -> Unit
                     }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    onProblem(ListenProblem.Failed(e.message ?: e.javaClass.simpleName))
+                } finally {
+                    _listening.value = false
+                    _heard.value = ""
+                    app.iris.log.IrisLog.d("Speech", "listen end")
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                onProblem(ListenProblem.Failed(e.message ?: e.javaClass.simpleName))
-            } finally {
-                _listening.value = false
-                app.iris.log.IrisLog.d("Speech", "listen end")
+                finalText?.let { text ->
+                    // Send by itself and wait for the whole answer (and its spoken form) before deciding what next.
+                    answer(text).join()
+                    again = assistant.awaitingAnswer
+                }
             }
         }
     }
@@ -109,9 +124,11 @@ class HomeViewModel @Inject constructor(
     }
 
     /** The user pressed send: show the line, let the assistant answer, then speak the answer if a voice is set up. */
-    fun send(text: String) {
+    fun send(text: String) { answer(text) }
+
+    private fun answer(text: String): Job {
         val clean = text.trim()
-        if (clean.isEmpty()) return
+        if (clean.isEmpty()) return Job().also { it.complete() }
         voice.stop()
         answerJob?.cancel()
         add(Speaker.USER, clean, fresh = true)
@@ -131,6 +148,7 @@ class HomeViewModel @Inject constructor(
             add(Speaker.IRIS, reply.text, fresh = true, track = reply.track, trackSource = reply.trackSource)
             voice.speak(reply.text)
         }
+        return answerJob!!
     }
 
     fun add(speaker: Speaker, text: String, fresh: Boolean = true, track: org.stypox.dicio.iris.music.RecognizedTrack? = null, trackSource: String? = null) {

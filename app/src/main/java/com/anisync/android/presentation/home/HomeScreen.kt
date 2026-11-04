@@ -19,6 +19,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -106,6 +107,7 @@ fun HomeScreen(
     }
 
     val lines = viewModel.lines
+    val heard by viewModel.heard.collectAsStateWithLifecycle()
     val draft = viewModel.draft
     val greeting = remember {
         val lang = if (java.util.Locale.getDefault().language == "de") "de" else "en"
@@ -292,7 +294,8 @@ fun HomeScreen(
                 bottomInset = barInset,
                 composer = { m ->
                     FloatingComposer(
-                        text = draft,
+                        text = if (listening) heard else draft,
+                        voiceActive = listening,
                         onTextChange = { viewModel.draft = it },
                         onSend = send,
                         style = navStyle,

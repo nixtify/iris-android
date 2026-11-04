@@ -85,6 +85,9 @@ class Assistant @Inject constructor(
     }
     private var pending: Pending? = null
 
+    /** True while Iris has asked something back and waits for the answer (so voice mode can reopen the microphone). */
+    val awaitingAnswer: Boolean get() = pending != null
+
     /** The answer to one line, also noted in the short shared memory and (only if the user turned it on) the on-device log. */
     suspend fun respond(input: String): Reply {
         route = "local"; reason = ""; skill = ""
