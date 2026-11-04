@@ -70,6 +70,7 @@ import com.anisync.android.presentation.util.rememberHapticFeedback
 @Composable
 fun HomeScreen(
     onOpenSettings: () -> Unit,
+    onOpenSpeechSettings: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel(),
 ) {
@@ -79,7 +80,31 @@ fun HomeScreen(
     val toasts = LocalToastManager.current
     val haptic = rememberHapticFeedback()
     val notConnected = stringResource(R.string.home_not_connected_reply)
-    val micNotConnected = stringResource(R.string.home_mic_not_connected)
+    val noModelMsg = stringResource(R.string.home_mic_no_model)
+    val noSpeechMsg = stringResource(R.string.home_mic_no_speech)
+    val noPermissionMsg = stringResource(R.string.home_mic_no_permission)
+    val failedMsg = stringResource(R.string.home_mic_failed)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val listening by viewModel.listening.collectAsStateWithLifecycle()
+    val onProblem: (HomeViewModel.ListenProblem) -> Unit = { problem ->
+        when (problem) {
+            HomeViewModel.ListenProblem.NoModel -> {
+                toasts.showToast(ToastType.INFO, message = noModelMsg)
+                onOpenSpeechSettings()
+            }
+            HomeViewModel.ListenProblem.NoSpeech -> toasts.showToast(ToastType.INFO, message = noSpeechMsg)
+            is HomeViewModel.ListenProblem.Failed -> {
+                app.iris.log.IrisLog.w("Speech", "listen failed: ${problem.message}")
+                toasts.showToast(ToastType.ERROR, message = failedMsg)
+            }
+        }
+    }
+    val micPermission = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) viewModel.toggleListening(onProblem)
+        else toasts.showToast(ToastType.ERROR, message = noPermissionMsg)
+    }
     val welcome = stringResource(R.string.home_not_ported)
 
     val lines = viewModel.lines
@@ -270,7 +295,7 @@ fun HomeScreen(
                 },
                 mic = { m ->
                     FloatingMicButton(
-                        listening = false,
+                        listening = listening,
                         modifier = m.graphicsLayer {
                             val p = micIn.value
                             val sc = 0.5f + 0.5f * p
@@ -279,8 +304,11 @@ fun HomeScreen(
                         },
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                            app.iris.log.IrisLog.d("Home", "mic tapped (not connected)")
-                            toasts.showToast(ToastType.INFO, message = micNotConnected)
+                            val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+                                context, android.Manifest.permission.RECORD_AUDIO
+                            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                            if (granted) viewModel.toggleListening(onProblem)
+                            else micPermission.launch(android.Manifest.permission.RECORD_AUDIO)
                         },
                     )
                 },

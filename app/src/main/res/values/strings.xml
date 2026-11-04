@@ -2109,4 +2109,8 @@
     <string name="speech_many_languages">many languages</string>
     <string name="speech_license">License: %1$s. The model is downloaded from its publisher and runs on this phone.</string>
     <string name="speech_download_note">Models are not part of the app. Download needs a connection; recognition then works offline.</string>
+    <string name="home_mic_no_model">Download a speech model first.</string>
+    <string name="home_mic_no_speech">I did not hear anything.</string>
+    <string name="home_mic_no_permission">Microphone access is needed to listen.</string>
+    <string name="home_mic_failed">Listening failed. Check the speech model in Settings.</string>
 </resources>

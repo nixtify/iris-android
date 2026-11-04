@@ -159,7 +159,10 @@ fun IrisNavHost(
                 popEnterTransition = { sharedAxisZPopEnter() },
                 popExitTransition = { sharedAxisZPopExit() }
             ) {
-                HomeScreen(onOpenSettings = { navController.navigate(Settings) })
+                HomeScreen(
+                    onOpenSettings = { navController.navigate(Settings) },
+                    onOpenSpeechSettings = { navController.navigate(SettingsSpeechRecognition) },
+                )
             }
             composable<Settings>(
                 enterTransition = { sharedAxisZEnter() },
