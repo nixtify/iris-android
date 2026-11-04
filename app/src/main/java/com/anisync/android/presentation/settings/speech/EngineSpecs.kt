@@ -165,7 +165,7 @@ private fun bandColor(fill: Int, segments: Int, dark: Boolean): Color = when {
 }
 
 @StringRes
-private fun qualityWord(stars: Int): Int = when (stars) {
+internal fun qualityWord(stars: Int): Int = when (stars) {
     5 -> Stt.string.engine_quality_best
     4 -> Stt.string.engine_quality_great
     3 -> Stt.string.engine_quality_good
@@ -190,7 +190,7 @@ private fun speedMeterRes(tier: SpeedTier): Int = when (tier) {
 }
 
 @StringRes
-private fun speedWordRes(tier: SpeedTier): Int = when (tier) {
+internal fun speedWordRes(tier: SpeedTier): Int = when (tier) {
     SpeedTier.FASTEST -> Stt.string.engine_speed_word_fastest
     SpeedTier.VERY_FAST -> Stt.string.engine_speed_word_very_fast
     SpeedTier.FAST -> Stt.string.engine_speed_word_fast

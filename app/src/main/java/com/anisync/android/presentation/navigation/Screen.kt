@@ -38,6 +38,9 @@ object SettingsVoiceSounds
 @Serializable
 object SettingsVoiceEngines
 
+@Serializable
+object SettingsSpeechModels
+
 /** AI assistant: optional online AI provider. */
 @Serializable
 object SettingsAiProvider

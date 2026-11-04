@@ -59,6 +59,7 @@ import java.util.Locale
 @Composable
 fun SpeechRecognitionScreen(
     onBackClick: () -> Unit,
+    onOpenModels: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SpeechRecognitionViewModel = hiltViewModel(),
 ) {
@@ -80,27 +81,15 @@ fun SpeechRecognitionScreen(
                 subtitle = languageName(state.language),
                 onClick = { languageSheet = true },
             )
-            androidx.compose.material3.Text(
-                stringResource(R.string.speech_language_explain),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            )
         }
 
-        SettingsSectionLabel(stringResource(R.string.speech_section_models))
-        androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            state.engines.forEach { row ->
-                SttEngineCard(
-                    row = row,
-                    ratingLanguage = state.ratingLanguage,
-                    onDownload = { viewModel.download(row.engine.id) },
-                    onCancel = { viewModel.cancelDownload(row.engine.id) },
-                    onUse = { viewModel.select(row.engine.id) },
-                    onRemove = { viewModel.remove(row.engine.id) },
-                    onDiscard = { viewModel.discard(row.engine.id) },
-                )
-            }
+        SettingsGroup {
+            SettingsItem(
+                icon = Icons.Outlined.GraphicEq,
+                title = stringResource(R.string.speech_section_models),
+                subtitle = state.engines.firstOrNull { it.selected }?.engine?.displayName,
+                onClick = onOpenModels,
+            )
         }
 
         SettingsSectionLabel(stringResource(R.string.speech_section_behavior))
