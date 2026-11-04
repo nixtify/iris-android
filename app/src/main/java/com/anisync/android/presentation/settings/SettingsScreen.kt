@@ -39,6 +39,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,18 +58,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.platform.LocalContext
 import com.anisync.android.BuildConfig
 import com.anisync.android.R
-import com.anisync.android.data.WhatsNewItem
-import com.anisync.android.presentation.components.WhatsNewDot
-import com.anisync.android.presentation.components.WhatsNewPill
-import com.anisync.android.presentation.components.rememberActiveWhatsNew
-import com.anisync.android.util.launchUrl
-import com.anisync.android.presentation.components.AppLinksPromptDialog
 import com.anisync.android.presentation.util.LocalAppSettings
 import com.anisync.android.ui.theme.decorativeAvatarShape
 import com.anisync.android.ui.theme.resolveDarkTheme
-
-/** AniSync's Weblate project — community translation. Opened from the Settings top bar. */
-internal const val WEBLATE_URL = "https://hosted.weblate.org/engage/anisync/"
 
 private data class CategoryData(
     val key: String,
@@ -94,14 +86,7 @@ fun SettingsScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     // Developer Tools is visible in debug builds, or once unlocked via the hidden tap gesture
     // on the About screen's version label (see AboutScreen).
-    val devToolsUnlocked by LocalAppSettings.current.devToolsUnlocked
-        .collectAsStateWithLifecycle(initialValue = false)
-    var showAppLinksDialog by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
-
-    if (showAppLinksDialog) {
-        AppLinksPromptDialog(onDismissRequest = { showAppLinksDialog = false })
-    }
 
     LaunchedEffect(Unit) {
         viewModel.onAction(SettingsAction.RefreshCacheSize)
@@ -111,24 +96,8 @@ fun SettingsScreen(
         title = stringResource(R.string.settings),
         onBackClick = onBackClick,
         modifier = modifier,
-        actions = {
-            val context = LocalContext.current
-            IconButton(onClick = { onCategorySelected(SettingsCategory.Sponsors) }) {
-                Icon(
-                    imageVector = Icons.Rounded.VolunteerActivism,
-                    contentDescription = stringResource(R.string.settings_sponsors)
-                )
-            }
-            IconButton(onClick = { context.launchUrl(WEBLATE_URL) }) {
-                Icon(
-                    imageVector = Icons.Outlined.Translate,
-                    contentDescription = stringResource(R.string.translate)
-                )
-            }
-        }
     ) {
         val isDark = uiState.themeMode.resolveDarkTheme()
-        val whatsNew = rememberActiveWhatsNew()
 
         OutlinedTextField(
             value = searchQuery,
@@ -165,7 +134,14 @@ fun SettingsScreen(
             singleLine = true
         )
 
-        val allCategories = listOfNotNull(
+        val allCategories = listOf(
+            CategoryData(
+                key = "assistant",
+                title = stringResource(R.string.settings_assistant),
+                subtitle = stringResource(R.string.settings_assistant_desc),
+                icon = Icons.Outlined.Mic,
+                onClick = { onCategorySelected(SettingsCategory.Assistant) }
+            ),
             CategoryData(
                 key = "general",
                 title = stringResource(R.string.settings_general),
@@ -181,53 +157,11 @@ fun SettingsScreen(
                 onClick = { onCategorySelected(SettingsCategory.LookAndFeel) }
             ),
             CategoryData(
-                key = "anilist",
-                title = stringResource(R.string.settings_anilist_account),
-                subtitle = stringResource(R.string.settings_anilist_account_desc),
-                icon = Icons.Outlined.Tune,
-                onClick = { onCategorySelected(SettingsCategory.AniList) }
-            ),
-            CategoryData(
-                key = "notifications",
-                title = stringResource(R.string.settings_notifications),
-                subtitle = stringResource(R.string.settings_notifications_desc),
-                icon = Icons.Outlined.Notifications,
-                onClick = { onCategorySelected(SettingsCategory.Notifications) }
-            ),
-            CategoryData(
                 key = "storage",
                 title = stringResource(R.string.settings_storage),
                 subtitle = stringResource(R.string.settings_storage_subtitle, uiState.cacheSize),
                 icon = Icons.Outlined.Storage,
                 onClick = { onCategorySelected(SettingsCategory.Storage) }
-            ),
-            CategoryData(
-                key = "media_upload",
-                title = stringResource(R.string.settings_media_upload),
-                subtitle = stringResource(R.string.settings_media_upload_desc),
-                icon = Icons.Outlined.CloudUpload,
-                onClick = { onCategorySelected(SettingsCategory.MediaUpload) }
-            ),
-            CategoryData(
-                key = "links",
-                title = stringResource(R.string.settings_app_links),
-                subtitle = stringResource(R.string.settings_app_links_desc),
-                icon = Icons.Rounded.Link,
-                onClick = { showAppLinksDialog = true }
-            ),
-            CategoryData(
-                key = "updates",
-                title = stringResource(R.string.settings_updates),
-                subtitle = stringResource(R.string.settings_updates_desc),
-                icon = Icons.Outlined.Update,
-                onClick = { onCategorySelected(SettingsCategory.Updates) }
-            ),
-            CategoryData(
-                key = "sponsors",
-                title = stringResource(R.string.settings_sponsors),
-                subtitle = stringResource(R.string.settings_sponsors_desc),
-                icon = Icons.Rounded.VolunteerActivism,
-                onClick = { onCategorySelected(SettingsCategory.Sponsors) }
             ),
             CategoryData(
                 key = "about",
@@ -236,15 +170,6 @@ fun SettingsScreen(
                 icon = Icons.Outlined.Info,
                 onClick = { onCategorySelected(SettingsCategory.About) }
             ),
-            if (BuildConfig.DEBUG || devToolsUnlocked) {
-                CategoryData(
-                    key = "dev_tools",
-                    title = stringResource(R.string.settings_developer_tools),
-                    subtitle = stringResource(R.string.settings_developer_tools_desc),
-                    icon = Icons.Outlined.Build,
-                    onClick = { onCategorySelected(SettingsCategory.DeveloperTools) }
-                )
-            } else null
         )
 
         val filteredCategories = if (searchQuery.isBlank()) {
@@ -297,8 +222,7 @@ fun SettingsScreen(
                         onClick = category.onClick,
                         selected = selectedCategory != null && category.key == selectedCategory.cardKey(),
                         shape = shape,
-                        badge = categoryBadge(category.key, whatsNew)
-                    )
+                                    )
                 }
             }
         }
@@ -391,41 +315,17 @@ fun ExpressiveCategoryItem(
  *  show the selected state in the two-pane list-detail layout. (App Links has no category — never
  *  selected.) */
 private fun SettingsCategory.cardKey(): String = when (this) {
+    SettingsCategory.Assistant -> "assistant"
     SettingsCategory.General -> "general"
     SettingsCategory.LookAndFeel -> "lookandfeel"
-    SettingsCategory.AniList -> "anilist"
-    SettingsCategory.Notifications -> "notifications"
     SettingsCategory.Storage -> "storage"
-    SettingsCategory.MediaUpload -> "media_upload"
-    SettingsCategory.Updates -> "updates"
-    SettingsCategory.Sponsors -> "sponsors"
     SettingsCategory.About -> "about"
-    SettingsCategory.DeveloperTools -> "dev_tools"
-}
-
-/**
- * A category that is itself new wears the pill. One that only holds something new or moved gets the
- * dot, which clears once everything inside has been seen.
- */
-private fun categoryBadge(key: String, active: Set<WhatsNewItem>): (@Composable () -> Unit)? {
-    val leaf = when (key) {
-        "general" -> WhatsNewItem.SETTINGS_GENERAL
-        "lookandfeel" -> WhatsNewItem.SETTINGS_LOOK_AND_FEEL
-        else -> null
-    }
-    if (leaf != null && leaf in active) return { WhatsNewPill(leaf.kind) }
-    val inside = when (key) {
-        "general" -> listOf(WhatsNewItem.GENERAL_MOVED_NOTICE, WhatsNewItem.GENERAL_BACK_TRAIL)
-        "storage" -> listOf(WhatsNewItem.STORAGE_COVER_QUALITY)
-        "anilist" -> listOf(WhatsNewItem.ANILIST_ADULT_OPTIONS)
-        else -> emptyList()
-    }
-    return if (inside.any { it in active }) ({ WhatsNewDot() }) else null
 }
 
 private fun getCategoryColors(key: String, isDark: Boolean): Pair<Color, Color> {
     return if (isDark) {
         when (key) {
+            "assistant" -> Color(0xFF2E4B5F) to Color(0xFFB8E6FF)
             "general" -> Color(0xFF5F4100) to Color(0xFFFFDDB3)
             "lookandfeel" -> Color(0xFF7D5260) to Color(0xFFFFD8E4)
             "anilist" -> Color(0xFF2E4B5F) to Color(0xFFB8E6FF)
@@ -441,6 +341,7 @@ private fun getCategoryColors(key: String, isDark: Boolean): Pair<Color, Color> 
         }
     } else {
         when (key) {
+            "assistant" -> Color(0xFFB8E6FF) to Color(0xFF0E3346)
             "general" -> Color(0xFFFFDDB3) to Color(0xFF2A1800)
             "lookandfeel" -> Color(0xFFFFD8E4) to Color(0xFF631835)
             "anilist" -> Color(0xFFB8E6FF) to Color(0xFF0E3346)

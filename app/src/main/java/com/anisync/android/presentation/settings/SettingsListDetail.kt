@@ -25,22 +25,15 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.anisync.android.R
 import com.anisync.android.presentation.navigation.DetailPanePlaceholder
-import com.anisync.android.presentation.navigation.Login
 import com.anisync.android.presentation.navigation.SettingsAbout
+import com.anisync.android.presentation.navigation.SettingsAssistant
 import com.anisync.android.presentation.navigation.SettingsAcknowledgments
-import com.anisync.android.presentation.navigation.SettingsAniList
-import com.anisync.android.presentation.navigation.SettingsDeveloperTools
-import com.anisync.android.presentation.navigation.SettingsFontPlayground
 import com.anisync.android.presentation.navigation.SettingsGeneral
 import com.anisync.android.presentation.navigation.SettingsLanguage
 import com.anisync.android.presentation.navigation.SettingsLinks
 import com.anisync.android.presentation.navigation.SettingsLookAndFeel
-import com.anisync.android.presentation.navigation.SettingsMediaUpload
-import com.anisync.android.presentation.navigation.SettingsNotifications
 import com.anisync.android.presentation.navigation.SettingsOpenSourceLicenses
-import com.anisync.android.presentation.navigation.SettingsSponsors
 import com.anisync.android.presentation.navigation.SettingsStorage
-import com.anisync.android.presentation.navigation.SettingsUpdates
 import com.anisync.android.presentation.navigation.TwoPaneListDetailScaffold
 import com.anisync.android.presentation.util.LocalAdaptiveInfo
 import com.anisync.android.presentation.util.LocalPaneIsRoot
@@ -100,29 +93,19 @@ fun SettingsListDetail(
 
 /** A Settings category that opens its own subscreen in the detail pane (App Links stays a dialog). */
 enum class SettingsCategory {
+    Assistant,
     General,
     LookAndFeel,
-    AniList,
-    Notifications,
     Storage,
-    MediaUpload,
-    Updates,
-    Sponsors,
     About,
-    DeveloperTools,
 }
 
 private fun SettingsCategory.toPaneRoute(): Any = when (this) {
+    SettingsCategory.Assistant -> SettingsAssistant
     SettingsCategory.General -> SettingsGeneral
     SettingsCategory.LookAndFeel -> SettingsLookAndFeel
-    SettingsCategory.AniList -> SettingsAniList
-    SettingsCategory.Notifications -> SettingsNotifications
     SettingsCategory.Storage -> SettingsStorage
-    SettingsCategory.MediaUpload -> SettingsMediaUpload
-    SettingsCategory.Updates -> SettingsUpdates
-    SettingsCategory.Sponsors -> SettingsSponsors
     SettingsCategory.About -> SettingsAbout
-    SettingsCategory.DeveloperTools -> SettingsDeveloperTools
 }
 
 // Persists the open category across configuration changes (stored by enum name).
@@ -180,6 +163,7 @@ private fun SettingsDetailPane(
             slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.End) + fadeOut()
         },
     ) {
+        composable<SettingsAssistant> { AssistantSettingsScreen(onBackClick = popOrClose) }
         composable<SettingsGeneral> {
             GeneralScreen(
                 onBackClick = popOrClose,
@@ -192,17 +176,7 @@ private fun SettingsDetailPane(
             )
         }
         composable<SettingsLanguage> { LanguageScreen(onBackClick = popOrClose) }
-        composable<SettingsAniList> {
-            AniListSettingsScreen(
-                onLogout = { navController.navigate(Login) { popUpTo(0) { inclusive = true } } },
-                onBackClick = popOrClose,
-            )
-        }
-        composable<SettingsNotifications> { NotificationsScreen(onBackClick = popOrClose) }
         composable<SettingsStorage> { StorageScreen(onBackClick = popOrClose) }
-        composable<SettingsMediaUpload> { MediaUploadSettingsScreen(onBackClick = popOrClose) }
-        composable<SettingsUpdates> { UpdatesScreen(onBackClick = popOrClose) }
-        composable<SettingsSponsors> { SponsorsScreen(onBackClick = popOrClose) }
         composable<SettingsAbout> {
             AboutScreen(
                 onBackClick = popOrClose,
@@ -214,13 +188,6 @@ private fun SettingsDetailPane(
         composable<SettingsOpenSourceLicenses> { OpenSourceLicensesScreen(onBackClick = popOrClose) }
         composable<SettingsAcknowledgments> { AcknowledgmentsScreen(onBackClick = popOrClose) }
         composable<SettingsLinks> { LinksScreen(onBackClick = popOrClose) }
-        composable<SettingsDeveloperTools> {
-            DeveloperToolsScreen(
-                onBackClick = popOrClose,
-                onFontPlaygroundClick = { paneNav.navigate(SettingsFontPlayground) },
-            )
-        }
-        composable<SettingsFontPlayground> { FontSettingsScreen(onBackClick = popOrClose) }
     }
     }
 }

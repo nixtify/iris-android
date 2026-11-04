@@ -1,0 +1,90 @@
+package com.anisync.android
+
+import android.app.Application
+import android.content.ComponentCallbacks2
+import android.os.Process
+import android.util.Log
+import androidx.appcompat.app.AppCompatDelegate
+import com.anisync.android.data.AppSettings
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import dagger.hilt.android.HiltAndroidApp
+import javax.inject.Inject
+import kotlin.system.exitProcess
+
+/**
+ * Application entry. Derived from AniSync's application class (GPL-3.0): the same theme, crash
+ * handler and app-lock / icon wiring, minus everything that only served AniList (workers, widgets,
+ * option sync). Nothing is scheduled in the background here.
+ */
+@HiltAndroidApp
+class IrisApplication : Application(), SingletonImageLoader.Factory {
+
+    @Inject
+    lateinit var imageLoader: ImageLoader
+
+    @Inject
+    lateinit var appLockManager: com.anisync.android.data.security.AppLockManager
+
+    @Inject
+    lateinit var appIconManager: com.anisync.android.data.AppIconManager
+
+    override fun newImageLoader(context: PlatformContext): ImageLoader = imageLoader
+
+    override fun onCreate() {
+        super.onCreate()
+
+        if (currentProcessName().endsWith(":crash")) return
+
+        // Apply the saved light/dark choice before any window is drawn so the splash follows the
+        // in-app theme (same approach as upstream).
+        AppCompatDelegate.setDefaultNightMode(AppSettings.persistedNightMode(this))
+
+        installCrashHandler()
+
+        appLockManager.bindTo(androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle)
+        appIconManager.bindTo(androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle)
+    }
+
+    private fun currentProcessName(): String = try {
+        java.io.File("/proc/self/cmdline").readText().trim('\u0000').trim()
+    } catch (_: Throwable) {
+        ""
+    }
+
+    private fun installCrashHandler() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            if (throwable is OutOfMemoryError) {
+                Log.e("IrisCrash", "Out of memory — skipping crash report UI")
+                previous?.uncaughtException(thread, throwable)
+                Process.killProcess(Process.myPid())
+                exitProcess(10)
+                return@setDefaultUncaughtExceptionHandler
+            }
+            try {
+                Log.e("IrisCrash", "Uncaught exception on ${thread.name}", throwable)
+                startActivity(CrashReportActivity.newIntent(this, throwable))
+            } catch (t: Throwable) {
+                Log.e("IrisCrash", "Failed to launch CrashReportActivity", t)
+                previous?.uncaughtException(thread, throwable)
+            } finally {
+                Process.killProcess(Process.myPid())
+                exitProcess(10)
+            }
+        }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        when (level) {
+            ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW,
+            ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL,
+            ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN,
+            ComponentCallbacks2.TRIM_MEMORY_BACKGROUND,
+            ComponentCallbacks2.TRIM_MEMORY_MODERATE,
+            ComponentCallbacks2.TRIM_MEMORY_COMPLETE -> imageLoader.memoryCache?.clear()
+        }
+    }
+}

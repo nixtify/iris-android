@@ -2051,4 +2051,16 @@
     <string name="dev_tools_reset_whats_new">Reset what’s new</string>
     <string name="dev_tools_reset_whats_new_subtitle">Shows every New and Moved badge again, as if the update just landed</string>
     <string name="dismiss">Dismiss</string>
+
+    <!-- Iris -->
+    <string name="home_not_ported">The assistant itself is not ported into this base yet. This build only shows the app shell and settings.</string>
+    <string name="not_ported_yet">Not connected in this build yet</string>
+    <string name="settings_assistant">Assistant</string>
+    <string name="settings_assistant_desc">AI providers, speech and song recognition</string>
+    <string name="assistant_section_ai">AI</string>
+    <string name="assistant_section_voice">Voice</string>
+    <string name="assistant_providers">Providers</string>
+    <string name="assistant_speech_recognition">Speech recognition</string>
+    <string name="assistant_voice_output">Voice output</string>
+    <string name="assistant_song_recognition">Song recognition</string>
 </resources>

@@ -5,8 +5,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-
+    
     <!-- Onboarding offers the Doze exemption that keeps the 15-minute notification poll on
          time. Requested through the system dialog, never assumed. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
@@ -30,7 +29,7 @@
     </queries>
 
     <application
-        android:name=".AniSyncApplication"
+        android:name=".IrisApplication"
         android:allowBackup="true"
         android:enableOnBackInvokedCallback="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -52,95 +51,7 @@
             android:configChanges="uiMode"
             android:theme="@style/Theme.AniSync.Starting"
             android:windowSoftInputMode="adjustResize">
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data
-                    android:scheme="anisync"
-                    android:host="auth" />
-            </intent-filter>
-             <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data
-                    android:scheme="anisync"
-                    android:host="details" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data
-                    android:scheme="anisync"
-                    android:host="forum" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data
-                    android:scheme="anisync"
-                    android:host="user" />
-                <data
-                    android:scheme="anisync"
-                    android:host="review" />
-                <data
-                    android:scheme="anisync"
-                    android:host="activity" />
-                <data
-                    android:scheme="anisync"
-                    android:host="notifications" />
-                <data
-                    android:scheme="anisync"
-                    android:host="discover" />
-                <data
-                    android:scheme="anisync"
-                    android:host="calendar" />
-            </intent-filter>
             <!-- AniList URL deep links for sharing -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data
-                    android:scheme="https"
-                    android:host="anilist.co"
-                    android:pathPrefix="/anime/" />
-                <data
-                    android:scheme="https"
-                    android:host="anilist.co"
-                    android:pathPrefix="/manga/" />
-                <data
-                    android:scheme="https"
-                    android:host="anilist.co"
-                    android:pathPrefix="/forum/thread/" />
-                <data
-                    android:scheme="https"
-                    android:host="anilist.co"
-                    android:pathPrefix="/character/" />
-                <data
-                    android:scheme="https"
-                    android:host="anilist.co"
-                    android:pathPrefix="/staff/" />
-                <data
-                    android:scheme="https"
-                    android:host="anilist.co"
-                    android:pathPrefix="/studio/" />
-                <data
-                    android:scheme="https"
-                    android:host="anilist.co"
-                    android:pathPrefix="/user/" />
-                <data
-                    android:scheme="https"
-                    android:host="anilist.co"
-                    android:pathPrefix="/review/" />
-                <data
-                    android:scheme="https"
-                    android:host="anilist.co"
-                    android:pathPrefix="/activity/" />
-            </intent-filter>
         </activity>
 
         <!-- The launcher entry, one alias per app icon. Exactly one is enabled at a time, which
@@ -194,14 +105,6 @@
             </intent-filter>
         </activity-alias>
 
-        <!-- Immersive, rotatable fullscreen video player. Handles its own config changes so the
-             forced orientation flip doesn't recreate it (and drop the playing surface). -->
-        <activity
-            android:name=".presentation.components.FullscreenPlayerActivity"
-            android:exported="false"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
-            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
-
         <activity
             android:name=".CrashReportActivity"
             android:exported="false"
@@ -232,88 +135,6 @@
                 android:resource="@xml/filepaths" />
         </provider>
 
-        <!--
-          Serves widget list rows to the launcher on API 26 to 30. BIND_REMOTEVIEWS is what stops
-          any app other than the system from binding to it. From API 31 the rows travel inside the
-          RemoteViews and nothing binds here at all.
-        -->
-        <service
-            android:name=".widget.core.WidgetCollectionService"
-            android:exported="false"
-            android:permission="android.permission.BIND_REMOTEVIEWS" />
-
-        <!--
-          Home-screen widgets.
-
-          Each provider handles both APPWIDGET_UPDATE and its own tap broadcasts. The tap actions
-          are deliberately absent from the intent filters: those PendingIntents name the component
-          explicitly, so they reach the receiver without the filter, and leaving them out means no
-          other app can drive a widget's state.
-        -->
-        <receiver
-            android:name=".widget.UpNextWidgetProvider"
-            android:exported="true"
-            android:label="@string/widget_up_next_title">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/up_next_widget_info" />
-        </receiver>
-
-        <receiver
-            android:name=".widget.AiringTodayWidgetProvider"
-            android:exported="true"
-            android:label="@string/widget_airing_today_title">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/airing_today_widget_info" />
-        </receiver>
-
-        <receiver
-            android:name=".widget.WeeklyCalendarWidgetProvider"
-            android:exported="true"
-            android:label="@string/widget_calendar_title">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/weekly_calendar_widget_info" />
-        </receiver>
-
-        <receiver
-            android:name=".widget.TrendingWidgetProvider"
-            android:exported="true"
-            android:label="@string/widget_trending_title">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/trending_widget_info" />
-        </receiver>
-
-        <receiver
-            android:name=".widget.WatchProgressWidgetProvider"
-            android:exported="true"
-            android:label="@string/widget_watch_progress_title">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/watch_progress_widget_info" />
-        </receiver>
-
-
-        <receiver
-            android:name=".worker.AddToWatchingReceiver"
-            android:exported="false" />
-    </application>
+        </application>
 
 </manifest>

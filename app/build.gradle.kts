@@ -11,7 +11,6 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.dagger.hilt)
-    alias(libs.plugins.apollo)
     alias(libs.plugins.ksp)
     alias(libs.plugins.kotlin.serialization)
 }
@@ -64,7 +63,7 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.anisync.android"
+        applicationId = "app.iris.assistant"
         minSdk = 26
         targetSdk = 37
         versionCode = 22
@@ -75,7 +74,7 @@ android {
             useSupportLibrary = true
         }
 
-        resValue("string", "app_name", "AniSync")
+        resValue("string", "app_name", "Iris")
     }
 
     // Strip AGP-injected dependency-metadata signing block so F-Droid's
@@ -228,7 +227,6 @@ android {
     // tests have never actually guarded anything. They matter here more than in most projects,
     // because DatabaseModule still builds with fallbackToDestructiveMigration, so a missing
     // migration wipes user data instead of crashing.
-    sourceSets.getByName("androidTest").assets.directories.add("$projectDir/schemas")
 }
 
 kotlin {
@@ -237,9 +235,6 @@ kotlin {
     }
 }
 
-ksp {
-    arg("room.schemaLocation", "$projectDir/schemas")
-}
 
 
 dependencies {
@@ -259,10 +254,7 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.hilt.android)
     implementation(libs.androidx.compose.animation)
-    implementation(libs.androidx.room.runtime)
-    implementation(libs.androidx.room.ktx)
     implementation(libs.androidx.compose.runtime)
-    ksp(libs.androidx.room.compiler)
     implementation(libs.androidx.compose.material3)
     ksp(libs.hilt.compiler)
     implementation(libs.androidx.hilt.navigation.compose)
@@ -270,9 +262,6 @@ dependencies {
     implementation(libs.androidx.material3.adaptive)
     implementation(libs.androidx.material3.adaptive.layout)
     implementation(libs.androidx.material3.adaptive.navigation)
-    implementation(libs.apollo.runtime)
-    implementation(libs.apollo.cache)
-    implementation(libs.apollo.cache.sqlite)
     implementation(libs.coil.compose)
     implementation(libs.coil.gif)
     implementation(libs.coil.svg)
@@ -284,7 +273,6 @@ dependencies {
     implementation(libs.media3.datasource.okhttp)
     implementation(libs.security.crypto)
     implementation(libs.androidx.work.runtime.ktx)
-    implementation(libs.androidx.work.analytics)
     implementation(libs.androidx.hilt.work)
     ksp(libs.androidx.hilt.compiler)
     implementation(libs.androidx.core.remoteviews)
@@ -296,34 +284,12 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
-    testImplementation(libs.apollo.mockserver)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.ui.test.junit4)
-    androidTestImplementation(libs.androidx.room.testing)
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)
     debugImplementation(libs.leakcanary)
 }
 
-apollo {
-    service("service") {
-        packageName.set("com.anisync.android")
-        introspection {
-            endpointUrl.set("https://graphql.anilist.co")
-            schemaFile.set(file("src/main/graphql/schema.graphqls"))
-        }
-        generateKotlinModels.set(true)
-        // Generates the type policies, max ages and the cache() builder extension the normalized
-        // cache reads.
-        plugin(
-            "com.apollographql.cache:normalized-cache-apollo-compiler-plugin:" +
-                libs.versions.apolloCache.get()
-        )
-        pluginArgument("com.apollographql.cache.packageName", packageName.get())
-        mapScalar("Json", "kotlin.Any", "com.apollographql.apollo.api.AnyAdapter")
-        mapScalar("CountryCode", "kotlin.String", "com.apollographql.apollo.api.StringAdapter")
-        mapScalar("FuzzyDateInt", "kotlin.Int", "com.apollographql.apollo.api.IntAdapter")
-    }
-}
