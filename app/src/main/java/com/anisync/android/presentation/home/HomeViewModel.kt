@@ -18,7 +18,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 /** One line of the conversation. [fresh] is true only until its entrance animation has played. */
-class Line(val id: Long, val speaker: Speaker, val text: String, var fresh: Boolean = false)
+class Line(
+    val id: Long, val speaker: Speaker, val text: String, var fresh: Boolean = false,
+    /** A recognised song, shown as a result card under the bubble. */
+    val track: org.stypox.dicio.iris.music.RecognizedTrack? = null,
+    val trackSource: String? = null,
+)
 
 /**
  * Holds the conversation and the unsent draft, so opening Settings and coming back no longer
@@ -46,6 +51,10 @@ class HomeViewModel @Inject constructor(
      * Tap on the microphone. Starts listening, or stops if it already is. What is heard goes into the
      * input bar ([draft]) as it arrives; nothing is sent until the user presses send.
      */
+    /** Opens a music app's search for a recognised track. */
+    fun openTrack(track: org.stypox.dicio.iris.music.RecognizedTrack, destination: org.stypox.dicio.iris.music.MusicDestination): Boolean =
+        assistant.songs.openIn(track, destination)
+
     fun toggleListening(onProblem: (ListenProblem) -> Unit) {
         if (listenJob?.isActive == true) {
             speech.stop()
@@ -119,12 +128,12 @@ class HomeViewModel @Inject constructor(
                 app.iris.assistant.Reply("…", ok = false)
             }
             lines.remove(thinking)
-            add(Speaker.IRIS, reply.text, fresh = true)
+            add(Speaker.IRIS, reply.text, fresh = true, track = reply.track, trackSource = reply.trackSource)
             voice.speak(reply.text)
         }
     }
 
-    fun add(speaker: Speaker, text: String, fresh: Boolean = true) {
-        lines += Line(nextId++, speaker, text, fresh)
+    fun add(speaker: Speaker, text: String, fresh: Boolean = true, track: org.stypox.dicio.iris.music.RecognizedTrack? = null, trackSource: String? = null) {
+        lines += Line(nextId++, speaker, text, fresh, track, trackSource)
     }
 }

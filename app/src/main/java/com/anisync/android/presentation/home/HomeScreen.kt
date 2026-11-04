@@ -229,10 +229,7 @@ fun HomeScreen(
                     LaunchedEffect(Unit) {
                         if (animate) rise.animateTo(1f, spring(0.8f, Spring.StiffnessMediumLow))
                     }
-                    ChatBubble(
-                        speaker = line.speaker,
-                        text = line.text,
-                        reveal = animate && line.speaker != Speaker.USER,
+                    Column(
                         modifier = Modifier.animateItem().then(
                             if (animate) Modifier.graphicsLayer {
                                 val p = rise.value
@@ -243,7 +240,17 @@ fun HomeScreen(
                                 alpha = (p * 1.6f).coerceIn(0f, 1f)
                             } else Modifier
                         ),
-                    )
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        ChatBubble(
+                            speaker = line.speaker,
+                            text = line.text,
+                            reveal = animate && line.speaker != Speaker.USER,
+                        )
+                        line.track?.let { track ->
+                            SongCard(track = track, source = line.trackSource, onOpen = { viewModel.openTrack(track, it) })
+                        }
+                    }
                 }
             }
 

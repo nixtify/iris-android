@@ -2245,4 +2245,8 @@
     <string name="memory_log_count">%1$d entries</string>
     <string name="memory_log_export">Export</string>
     <string name="memory_log_clear">Delete log</string>
+    <string name="song_cover">Album cover as reported by the provider</string>
+    <string name="song_reported_by">Reported by %1$s</string>
+    <string name="song_search_in">Search in a music app</string>
+    <string name="song_no_app">No app accepted the link.</string>
 </resources>

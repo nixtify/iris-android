@@ -6,6 +6,7 @@ import android.provider.AlarmClock
 import app.iris.log.IrisLog
 import app.iris.skills.CalendarService
 import app.iris.skills.DeviceService
+import app.iris.skills.SongService
 import org.stypox.dicio.iris.actions.ExtraCommandParser
 import app.iris.skills.OverviewService
 import app.iris.skills.UntisService
@@ -51,7 +52,7 @@ import org.stypox.dicio.iris.provider.CloudException
 import org.stypox.dicio.iris.provider.CloudFailure
 
 /** What Iris says back. [text] is shown in the chat and spoken. */
-data class Reply(val text: String, val ok: Boolean = true)
+data class Reply(val text: String, val ok: Boolean = true, val track: org.stypox.dicio.iris.music.RecognizedTrack? = null, val trackSource: String? = null)
 
 /**
  * The assistant: turns one line of text into one reply. Small talk, time and date, alarms and timers are
@@ -72,6 +73,7 @@ class Assistant @Inject constructor(
     private val calendar = CalendarService(context)
     private val untis = UntisService(context)
     private val device = DeviceService(context)
+    val songs = SongService(context)
     private val overview = OverviewService(context, alarms, weather)
 
     /** What Iris asked the user back, until it is answered or the user says something else. */
@@ -140,6 +142,13 @@ class Assistant @Inject constructor(
             skill = "untis"
             IrisLog.d("Assistant", "untis ${req.view}")
             return Reply(untis.answer(req, locale))
+        }
+
+        // 3c. "What song is this?": records 8 seconds and asks the provider chosen in Settings.
+        if (songs.matches(text, lang)) {
+            skill = "song"
+            val r = songs.recognize(locale)
+            return Reply(r.text, r.ok, r.track, r.source)
         }
 
         // 3b. Small device actions: battery, calculator, search, websites, media, music, tasks.
