@@ -30,8 +30,27 @@ class DeviceService(private val context: Context) {
             ExtraKind.MEDIA -> media(command.text, en)
             ExtraKind.MUSIC -> music(command.text, en)
             ExtraKind.TASK -> task(command.text, en)
-            ExtraKind.NOTIFICATIONS -> if (en) "Reading notifications needs a notification access that Iris does not have in this version."
-                else "Zum Vorlesen von Benachrichtigungen braucht Iris einen Benachrichtigungszugriff, den es in dieser Version nicht gibt."
+            ExtraKind.NOTIFICATIONS -> notifications(command.text, en)
+        }
+    }
+
+    /** Reads aloud the notifications of the app [app] (matched by its name), if Notification access is on. */
+    private fun notifications(app: String, en: Boolean): String {
+        val list = IrisNotificationListener.current()
+            ?: return if (en) "I need Notification access for that. Switch it on for Iris in Settings, Services."
+            else "Dafür brauche ich den Benachrichtigungszugriff. Schalte ihn für Iris unter Einstellungen, Dienste ein."
+        val pm = context.packageManager
+        val wanted = app.trim().lowercase(Locale.ROOT)
+        val matching = list.filter { n ->
+            val label = runCatching { pm.getApplicationLabel(pm.getApplicationInfo(n.packageName, 0)).toString() }.getOrDefault(n.packageName)
+            label.lowercase(Locale.ROOT).contains(wanted) && !n.isOngoing
+        }
+        if (matching.isEmpty()) return if (en) "There are no notifications from $app right now." else "Von $app liegen gerade keine Benachrichtigungen vor."
+        return matching.take(5).joinToString("\n") { n ->
+            val e = n.notification.extras
+            val title = e.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString().orEmpty()
+            val text = e.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString().orEmpty()
+            "• " + listOf(title, text).filter { it.isNotBlank() }.joinToString(": ").take(240)
         }
     }
 

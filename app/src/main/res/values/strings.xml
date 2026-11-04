@@ -2334,4 +2334,8 @@
     <string name="fav_pick_app">Choose the app</string>
     <string name="fav_confirm">Ask before opening</string>
     <string name="fav_error">That could not be saved. The phrase may already exist, or the target is not valid.</string>
+    <string name="services_section_notifications">Notifications</string>
+    <string name="services_notifications_title">Notification access</string>
+    <string name="services_notifications_desc">Lets Iris read out the notifications that are on screen when you ask, for example "read my notifications from Signal". Android asks you to switch it on in its own settings. Iris stores nothing.</string>
+    <string name="services_notifications_on">On. Iris reads notifications only when you ask.</string>
 </resources>

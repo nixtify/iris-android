@@ -162,6 +162,17 @@
                 <action android:name="nodomain.freeyourgadget.gadgetbridge.ACTION_GENERIC_WEATHER" />
             </intent-filter>
         </receiver>
+
+        <!-- Reads on-screen notifications only if you grant Notification access to Iris in Android's settings. -->
+        <service
+            android:name="app.iris.skills.IrisNotificationListener"
+            android:exported="true"
+            android:label="Iris"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
     </application>
 
 </manifest>

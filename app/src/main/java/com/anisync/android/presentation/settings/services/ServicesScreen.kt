@@ -16,6 +16,7 @@ import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.LocationCity
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -84,6 +85,21 @@ fun ServicesScreen(
                 granted = state.micGranted,
                 onAllow = { micLauncher.launch(Manifest.permission.RECORD_AUDIO) },
                 onSettings = openAppSettings,
+            )
+        }
+
+        SettingsSectionLabel(stringResource(R.string.services_section_notifications))
+        SettingsGroup {
+            SettingsItem(
+                icon = Icons.Outlined.Notifications,
+                title = stringResource(R.string.services_notifications_title),
+                subtitle = stringResource(if (state.notificationAccess) R.string.services_notifications_on else R.string.services_notifications_desc),
+                onClick = {
+                    context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                },
+                trailingContent = {
+                    if (state.notificationAccess) Icon(Icons.Filled.CheckCircle, stringResource(R.string.onb_perm_granted), tint = MaterialTheme.colorScheme.primary)
+                },
             )
         }
 
