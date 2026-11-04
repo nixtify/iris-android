@@ -65,7 +65,7 @@ fun MemoryScreen(
                 )
             } else {
                 state.facts.forEach { fact ->
-                    SettingsItem(
+                    com.anisync.android.presentation.settings.components.SwipeToDelete(onDelete = { viewModel.remove(fact) }) { SettingsItem(
                         icon = Icons.Outlined.Psychology,
                         title = fact,
                         onClick = {},
@@ -74,7 +74,7 @@ fun MemoryScreen(
                                 Icon(Icons.Outlined.Delete, stringResource(R.string.memory_delete))
                             }
                         },
-                    )
+                    ) }
                 }
             }
             SettingsBlock {

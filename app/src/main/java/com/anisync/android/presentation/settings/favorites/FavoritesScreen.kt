@@ -67,13 +67,13 @@ fun FavoritesScreen(
                 )
             }
             state.actions.forEach { a ->
-                SettingsItem(
+                com.anisync.android.presentation.settings.components.SwipeToDelete(onDelete = { viewModel.remove(a.id) }) { SettingsItem(
                     icon = if (a.type == UserActionType.OPEN_URL) Icons.Outlined.Language else Icons.Outlined.Apps,
                     title = a.name,
                     subtitle = "“" + a.aliases.first() + "” · " + a.target,
                     onClick = {},
                     trailingContent = { IconButton(onClick = { viewModel.remove(a.id) }) { Icon(Icons.Outlined.Delete, stringResource(R.string.memory_delete)) } },
-                )
+                ) }
             }
             SettingsItem(
                 icon = Icons.Outlined.Add,
