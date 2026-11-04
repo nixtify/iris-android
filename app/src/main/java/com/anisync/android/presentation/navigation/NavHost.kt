@@ -153,6 +153,16 @@ fun IrisNavHost(
         predictivePopEnterTransition = { sharedAxisZPopEnter() },
         predictivePopExitTransition = { swipeEdge -> predictivePopExit(swipeEdge) },
     ) {
+            composable<Onboarding>(
+                enterTransition = { sharedAxisZEnter() },
+                exitTransition = { sharedAxisZExit() },
+            ) {
+                com.anisync.android.presentation.onboarding.OnboardingScreen(
+                    onFinished = {
+                        navController.navigate(Home) { popUpTo<Onboarding> { inclusive = true } }
+                    },
+                )
+            }
             composable<Home>(
                 enterTransition = { sharedAxisZEnter() },
                 exitTransition = { sharedAxisZExit() },

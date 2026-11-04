@@ -20,7 +20,13 @@ fun MainScreen(toastManager: ToastManager = hiltViewModel<ToastViewModel>().toas
         onDispose { navController.removeOnDestinationChangedListener(listener) }
     }
     ProvideToastManager(toastManager) {
-        IrisNavHost(navController = navController)
+        // First start goes through setup; after that the app opens on Home.
+        val settings = com.anisync.android.presentation.util.LocalAppSettings.current
+        val start: Any = androidx.compose.runtime.remember {
+            if (settings.onboardingDone.value) com.anisync.android.presentation.navigation.Home
+            else com.anisync.android.presentation.navigation.Onboarding
+        }
+        IrisNavHost(navController = navController, startDestination = start)
         TopToastHost(toastManager)
     }
 }

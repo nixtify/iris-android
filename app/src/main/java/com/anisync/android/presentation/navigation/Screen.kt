@@ -2,6 +2,10 @@ package com.anisync.android.presentation.navigation
 
 import kotlinx.serialization.Serializable
 
+/** First-run setup. */
+@Serializable
+object Onboarding
+
 /** Home: the voice assistant. */
 @Serializable
 object Home

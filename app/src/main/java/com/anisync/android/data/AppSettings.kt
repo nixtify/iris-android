@@ -125,6 +125,15 @@ class AppSettings @Inject constructor(
     val navBarStyle: StateFlow<NavBarStyle> = _navBarStyle.asStateFlow()
 
     // Whether nav bar labels are shown
+    /** Set once the first-run setup was finished or skipped to the end. */
+    private val _onboardingDone = MutableStateFlow(prefs.getBoolean(KEY_ONBOARDING_DONE, false))
+    val onboardingDone: StateFlow<Boolean> = _onboardingDone.asStateFlow()
+
+    fun setOnboardingDone(done: Boolean) {
+        _onboardingDone.value = done
+        prefs.edit().putBoolean(KEY_ONBOARDING_DONE, done).apply()
+    }
+
     private val _bouncyAnimations = MutableStateFlow(prefs.getBoolean(KEY_BOUNCY, true))
     val bouncyAnimations: StateFlow<Boolean> = _bouncyAnimations.asStateFlow()
 
@@ -496,6 +505,7 @@ companion object {
         private const val KEY_NAV_BAR_STYLE = "nav_bar_style"
         private const val KEY_NAV_BAR_LABELS = "nav_bar_show_labels"
         private const val KEY_BOUNCY = "bouncy_animations"
+        private const val KEY_ONBOARDING_DONE = "iris_onboarding_done"
         private const val KEY_NAV_BAR_CORNER_RADIUS = "nav_bar_corner_radius"
         private const val KEY_NAV_BAR_DOUBLE_TAP_SEARCH = "nav_bar_double_tap_search"
         private const val KEY_BACK_TRAIL = "back_trail"
