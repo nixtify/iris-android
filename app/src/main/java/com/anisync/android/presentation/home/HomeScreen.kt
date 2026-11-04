@@ -120,6 +120,8 @@ fun HomeScreen(
     // Floating controls enter one after the other with a springy overshoot.
     // Plain graphicsLayer transforms (no AnimatedVisibility): nothing clips the overshoot or the
     // shadow, so the bar no longer slides "under an invisible edge" while it settles.
+    val bounceOn by LocalAppSettings.current.bouncyAnimations.collectAsStateWithLifecycle()
+    val bounce = { d: Float -> if (bounceOn) d else 1f }
     val composerIn = remember { Animatable(0f) }
     val micIn = remember { Animatable(0f) }
     // Plays every time the screen becomes visible (first start, back from Settings, app reopened):
@@ -130,9 +132,9 @@ fun HomeScreen(
             try {
                 composerIn.snapTo(0f)
                 micIn.snapTo(0f)
-                launch { composerIn.animateTo(1f, spring(0.5f, Spring.StiffnessMediumLow)) }
+                launch { composerIn.animateTo(1f, spring(bounce(0.62f), Spring.StiffnessMedium)) }
                 delay(110)
-                micIn.animateTo(1f, spring(0.45f, Spring.StiffnessMediumLow))
+                micIn.animateTo(1f, spring(bounce(0.58f), Spring.StiffnessMedium))
                 // Stay here until the screen stops being started, so the reset below runs only then.
                 kotlinx.coroutines.awaitCancellation()
             } finally {
@@ -156,7 +158,7 @@ fun HomeScreen(
             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
             app.iris.log.IrisLog.d("Home", "send chars=${text.length}")
             viewModel.add(Speaker.USER, text, fresh = true)
-            viewModel.add(Speaker.SYSTEM, notConnected)
+            viewModel.add(Speaker.SYSTEM, notConnected, fresh = true)
             viewModel.draft = ""
         }
     }

@@ -2027,6 +2027,9 @@
     <string name="settings_section_bottom_bar">Bottom bar</string>
     <string name="setting_nav_bar_style_floating_short">Floating</string>
     <string name="settings_section_avatars">Avatars</string>
+    <string name="settings_section_animations">Animations</string>
+    <string name="setting_bouncy">Bouncy motion</string>
+    <string name="setting_bouncy_desc">The input bar, the microphone and the send arrow spring and overshoot. Off: they glide in without bouncing.</string>
     <string name="avatar_shape_short_clover">8-leaf</string>
     <string name="avatar_shape_short_clover_4_leaf">4-leaf</string>
     <string name="avatar_shape_short_ghostish">Ghost</string>

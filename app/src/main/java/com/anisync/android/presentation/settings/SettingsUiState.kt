@@ -20,6 +20,7 @@ sealed interface SettingsAction {
     data class SetNavBarStyle(val style: NavBarStyle) : SettingsAction
     data class SetAppIcon(val icon: AppIcon) : SettingsAction
     data class SetNavBarShowLabels(val show: Boolean) : SettingsAction
+    data class SetBouncyAnimations(val enabled: Boolean) : SettingsAction
     data class SetNavBarCornerRadius(val radius: Float) : SettingsAction
     data class SetAvatarShape(val shape: AvatarShape) : SettingsAction
     data class SetAvatarBackgroundEnabled(val enabled: Boolean) : SettingsAction
@@ -79,6 +80,7 @@ data class SettingsUiState(
     val scoreOnComplete: Boolean = true,
     val navBarStyle: NavBarStyle = NavBarStyle.ANCHORED,
     val navBarShowLabels: Boolean = true,
+    val bouncyAnimations: Boolean = true,
     val navBarCornerRadius: Float = 28f,
     val avatarShape: AvatarShape = AvatarShape.CLOVER_8_LEAF,
     val avatarBackgroundEnabled: Boolean = true,

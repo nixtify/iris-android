@@ -83,8 +83,9 @@ class SettingsViewModel @Inject constructor(
         combine(
             appSettings.navBarStyle,
             appSettings.navBarShowLabels,
-            appSettings.navBarCornerRadius
-        ) { navStyle, navLabels, navRadius -> Triple(navStyle, navLabels, navRadius) },
+            appSettings.navBarCornerRadius,
+            appSettings.bouncyAnimations
+        ) { navStyle, navLabels, navRadius, bouncy -> NavTuple(navStyle, navLabels, navRadius, bouncy) },
         combine(
             _cacheSize,
             _isCacheCleared,
@@ -97,9 +98,10 @@ class SettingsViewModel @Inject constructor(
             customSeedColor = themePalette.customColor,
             paletteStyle = themePalette.style,
             disableAvatarShapeProfile = themePalette.disableAvatarShapeProfile,
-            navBarStyle = nav.first,
-            navBarShowLabels = nav.second,
-            navBarCornerRadius = nav.third,
+            navBarStyle = nav.style,
+            navBarShowLabels = nav.labels,
+            bouncyAnimations = nav.bouncy,
+            navBarCornerRadius = nav.radius,
             cacheSize = storage[0] as String,
             isCacheCleared = storage[1] as Boolean,
             isCacheLoading = storage[2] as Boolean,
@@ -135,6 +137,7 @@ class SettingsViewModel @Inject constructor(
             displaySize = appSettings.displaySize.value,
             navBarStyle = appSettings.navBarStyle.value,
             navBarShowLabels = appSettings.navBarShowLabels.value,
+            bouncyAnimations = appSettings.bouncyAnimations.value,
             navBarCornerRadius = appSettings.navBarCornerRadius.value,
             avatarShape = appSettings.avatarShape.value,
             avatarBackgroundEnabled = appSettings.avatarBackgroundEnabled.value,
@@ -152,6 +155,7 @@ class SettingsViewModel @Inject constructor(
             is SettingsAction.SetHapticEnabled -> appSettings.setHapticEnabled(action.enabled)
             is SettingsAction.SetNavBarStyle -> appSettings.setNavBarStyle(action.style)
             is SettingsAction.SetAppIcon -> appIconManager.setIcon(action.icon)
+            is SettingsAction.SetBouncyAnimations -> appSettings.setBouncyAnimations(action.enabled)
             is SettingsAction.SetNavBarShowLabels -> appSettings.setNavBarShowLabels(action.show)
             is SettingsAction.SetNavBarCornerRadius -> appSettings.setNavBarCornerRadius(action.radius)
             is SettingsAction.SetAvatarShape -> appSettings.setAvatarShape(action.shape)
@@ -237,3 +241,11 @@ private fun FontAxisOverrides.withAxis(axis: FontPlaygroundAxis, value: Float): 
         FontPlaygroundAxis.SLANT -> copy(slant = value)
         FontPlaygroundAxis.ROUNDNESS -> copy(roundness = value)
     }
+
+
+private data class NavTuple(
+    val style: com.anisync.android.data.NavBarStyle,
+    val labels: Boolean,
+    val radius: Float,
+    val bouncy: Boolean,
+)

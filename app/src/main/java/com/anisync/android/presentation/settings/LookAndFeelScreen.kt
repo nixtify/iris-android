@@ -280,6 +280,16 @@ fun LookAndFeelScreen(
             )
         }
 
+        SettingsSectionLabel(stringResource(R.string.settings_section_animations))
+        SettingsGroup {
+            SwitchSettingsItem(
+                title = stringResource(R.string.setting_bouncy),
+                subtitle = stringResource(R.string.setting_bouncy_desc),
+                checked = uiState.bouncyAnimations,
+                onCheckedChange = { viewModel.onAction(SettingsAction.SetBouncyAnimations(it)) }
+            )
+        }
+
         SettingsSectionLabel(stringResource(R.string.settings_section_avatars))
         SettingsGroup {
             SettingsBlock(modifier = Modifier.selectableGroup()) {

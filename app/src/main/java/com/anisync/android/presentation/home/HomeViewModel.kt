@@ -28,7 +28,7 @@ class HomeViewModel @Inject constructor() : ViewModel() {
         lines += Line(nextId++, Speaker.SYSTEM, text, fresh = true)
     }
 
-    fun add(speaker: Speaker, text: String, fresh: Boolean = false) {
+    fun add(speaker: Speaker, text: String, fresh: Boolean = true) {
         lines += Line(nextId++, speaker, text, fresh)
     }
 }

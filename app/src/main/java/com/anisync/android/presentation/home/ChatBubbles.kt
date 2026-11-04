@@ -52,8 +52,8 @@ fun ChatBubble(
         )
         Speaker.SYSTEM -> BubbleStyle(
             scheme.secondaryContainer.copy(alpha = 0.5f), scheme.onSecondaryContainer,
-            RoundedCornerShape(24.dp),
-            Alignment.CenterHorizontally,
+            RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 6.dp, bottomEnd = 24.dp),
+            Alignment.Start,
         )
     }
     Column(

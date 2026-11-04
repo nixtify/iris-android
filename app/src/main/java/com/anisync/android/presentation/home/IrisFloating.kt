@@ -40,6 +40,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -72,6 +73,14 @@ val FloatingEdge = 16.dp
 /** Height the content must leave free at its bottom end so nothing is hidden behind the controls. */
 val FloatingControlsHeight = 88.dp
 
+/** Damping for a spring: [bouncy] when "Bouncy motion" is on, critically damped (no overshoot) when off. */
+@Composable
+fun bounceDamping(bouncy: Float): Float {
+    val on by com.anisync.android.presentation.util.LocalAppSettings.current.bouncyAnimations
+        .collectAsStateWithLifecycle()
+    return if (on) bouncy else 1f
+}
+
 /** Bottom inset that also follows the on-screen keyboard, so only the controls ride up with it. */
 @Composable
 fun floatingBottomInsetWithKeyboard(): Dp {
@@ -81,7 +90,7 @@ fun floatingBottomInsetWithKeyboard(): Dp {
     // The bar chases the keyboard with a bouncy spring: a small jump when it opens and closes.
     val animated by androidx.compose.animation.core.animateDpAsState(
         targetValue = target,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow),
+        animationSpec = spring(dampingRatio = bounceDamping(0.72f), stiffness = Spring.StiffnessMedium),
         label = "controls-inset",
     )
     // Overshoot may dip a little below the resting position, never off-screen.
@@ -147,7 +156,7 @@ fun FloatingComposer(
             Box(modifier = Modifier.size(44.dp), contentAlignment = Alignment.Center) {
                 androidx.compose.animation.AnimatedVisibility(
                     visible = text.isNotBlank(),
-                    enter = scaleIn(spring(Spring.DampingRatioMediumBouncy)) + fadeIn(),
+                    enter = scaleIn(spring(bounceDamping(0.6f))) + fadeIn(),
                     exit = scaleOut() + fadeOut(),
                 ) {
                     androidx.compose.material3.IconButton(onClick = onSend) {
@@ -184,20 +193,28 @@ fun FloatingMicButton(
             listening -> 1.06f
             else -> 1f
         },
-        animationSpec = spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow),
+        animationSpec = spring(bounceDamping(0.6f), Spring.StiffnessMediumLow),
         label = "mic-scale",
     )
     val container by animateColorAsState(
         targetValue = if (listening) MaterialTheme.colorScheme.tertiaryContainer
         else MaterialTheme.colorScheme.primaryContainer,
+        animationSpec = tween(600),
         label = "mic-container",
     )
     val content by animateColorAsState(
         targetValue = if (listening) MaterialTheme.colorScheme.onTertiaryContainer
         else MaterialTheme.colorScheme.onPrimaryContainer,
+        animationSpec = tween(600),
         label = "mic-content",
     )
     val ringColor = MaterialTheme.colorScheme.tertiary
+    // Spin and rings ease in and out instead of switching on and off.
+    val spin by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (listening) 1f else 0f,
+        animationSpec = tween(900),
+        label = "mic-spin",
+    )
 
     val transition = rememberInfiniteTransition(label = "mic-loop")
     val turn by transition.animateFloat(
@@ -219,12 +236,12 @@ fun FloatingMicButton(
             .size(size)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .drawBehind {
-                if (!listening) return@drawBehind
+                if (spin <= 0.001f) return@drawBehind
                 // Three rings, a third of a cycle apart, growing and fading.
                 repeat(3) { i ->
                     val phase = (pulse + i / 3f) % 1f
                     drawCircle(
-                        color = ringColor.copy(alpha = (1f - phase) * 0.35f),
+                        color = ringColor.copy(alpha = (1f - phase) * 0.35f * spin),
                         radius = this.size.minDimension / 2f * (1f + phase * 0.65f),
                         center = Offset(this.size.width / 2f, this.size.height / 2f),
                     )
@@ -240,7 +257,7 @@ fun FloatingMicButton(
             tonalElevation = 3.dp,
             modifier = Modifier
                 .size(size)
-                .graphicsLayer { rotationZ = if (listening) turn else 0f }
+                .graphicsLayer { rotationZ = turn * spin }
                 .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         ) {}
         // The icon sits above the turning shape so it stays upright.

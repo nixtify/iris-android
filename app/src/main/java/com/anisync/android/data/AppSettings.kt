@@ -125,6 +125,9 @@ class AppSettings @Inject constructor(
     val navBarStyle: StateFlow<NavBarStyle> = _navBarStyle.asStateFlow()
 
     // Whether nav bar labels are shown
+    private val _bouncyAnimations = MutableStateFlow(prefs.getBoolean(KEY_BOUNCY, true))
+    val bouncyAnimations: StateFlow<Boolean> = _bouncyAnimations.asStateFlow()
+
     private val _navBarShowLabels = MutableStateFlow(prefs.getBoolean(KEY_NAV_BAR_LABELS, true))
     val navBarShowLabels: StateFlow<Boolean> = _navBarShowLabels.asStateFlow()
 
@@ -379,6 +382,11 @@ class AppSettings @Inject constructor(
         prefs.edit().putString(KEY_NAV_BAR_STYLE, style.name).apply()
     }
 
+    fun setBouncyAnimations(enabled: Boolean) {
+        _bouncyAnimations.value = enabled
+        prefs.edit().putBoolean(KEY_BOUNCY, enabled).apply()
+    }
+
     fun setNavBarShowLabels(show: Boolean) {
         _navBarShowLabels.value = show
         prefs.edit().putBoolean(KEY_NAV_BAR_LABELS, show).apply()
@@ -487,6 +495,7 @@ companion object {
         private const val KEY_APP_LOCK_ENABLED = "app_lock_enabled"
         private const val KEY_NAV_BAR_STYLE = "nav_bar_style"
         private const val KEY_NAV_BAR_LABELS = "nav_bar_show_labels"
+        private const val KEY_BOUNCY = "bouncy_animations"
         private const val KEY_NAV_BAR_CORNER_RADIUS = "nav_bar_corner_radius"
         private const val KEY_NAV_BAR_DOUBLE_TAP_SEARCH = "nav_bar_double_tap_search"
         private const val KEY_BACK_TRAIL = "back_trail"
