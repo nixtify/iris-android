@@ -17,7 +17,6 @@ sealed interface SettingsAction {
     data class SetAmoledEnabled(val enabled: Boolean) : SettingsAction
     data class SetDisplaySize(val size: DisplaySize) : SettingsAction
     data class SetHapticEnabled(val enabled: Boolean) : SettingsAction
-    data class SetAppLockEnabled(val enabled: Boolean) : SettingsAction
     data class SetNavBarStyle(val style: NavBarStyle) : SettingsAction
     data class SetAppIcon(val icon: AppIcon) : SettingsAction
     data class SetNavBarShowLabels(val show: Boolean) : SettingsAction
@@ -78,7 +77,6 @@ data class SettingsUiState(
     val titleLanguage: TitleLanguage = TitleLanguage.ROMAJI,
     val hapticEnabled: Boolean = true,
     val scoreOnComplete: Boolean = true,
-    val appLockEnabled: Boolean = false,
     val navBarStyle: NavBarStyle = NavBarStyle.ANCHORED,
     val navBarShowLabels: Boolean = true,
     val navBarCornerRadius: Float = 28f,

@@ -14,3 +14,9 @@
 # Jsoup optional re2j regex support (not included as a dependency)
 -dontwarn com.google.re2j.Matcher
 -dontwarn com.google.re2j.Pattern
+
+# Iris: the Lumo WebView bridge is called from JavaScript by name.
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+-keep class org.stypox.dicio.iris.lumo.** { *; }

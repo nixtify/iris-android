@@ -2053,7 +2053,7 @@
     <string name="dismiss">Dismiss</string>
 
     <!-- Iris -->
-    <string name="home_not_ported">The assistant itself is not ported into this base yet. This build only shows the app shell and settings.</string>
+    <string name="home_not_ported">The assistant is not connected in this build yet. This build shows the app design and settings.</string>
     <string name="not_ported_yet">Not connected in this build yet</string>
     <string name="settings_assistant">Assistant</string>
     <string name="settings_assistant_desc">AI providers, speech and song recognition</string>
@@ -2064,4 +2064,11 @@
     <string name="assistant_voice_output">Voice output</string>
     <string name="assistant_song_recognition">Song recognition</string>
     <string name="settings_section_security">Security</string>
+    <string name="home_input_hint">Ask Iris</string>
+    <string name="home_send">Send</string>
+    <string name="home_mic">Microphone</string>
+    <string name="home_not_connected_reply">Not connected in this build yet, so nothing was sent anywhere.</string>
+    <string name="home_mic_not_connected">Speech recognition is not connected in this build yet.</string>
+    <string name="preview_sample_question">Sample question</string>
+    <string name="preview_sample_answer">Sample answer</string>
 </resources>

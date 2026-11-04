@@ -69,18 +69,6 @@ fun GeneralScreen(
         onBackClick = onBackClick,
         modifier = modifier
     ) {
-        SettingsSectionLabel(stringResource(R.string.settings_section_security))
-        SettingsGroup {
-            // The toggle is refused in the ViewModel when no screen lock is set up.
-            SwitchSettingsItem(
-                icon = Icons.Default.Lock,
-                title = stringResource(R.string.settings_app_lock),
-                subtitle = stringResource(R.string.settings_app_lock_desc),
-                checked = uiState.appLockEnabled,
-                onCheckedChange = { viewModel.onAction(SettingsAction.SetAppLockEnabled(it)) }
-            )
-        }
-
         SettingsSectionLabel(stringResource(R.string.settings_section_tabs_touch))
         SettingsGroup {
             SwitchSettingsItem(

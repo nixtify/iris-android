@@ -69,7 +69,7 @@ object DatedAlarms {
             setSound(Settings.System.DEFAULT_ALARM_ALERT_URI, attributes); enableVibration(true); lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         })
         val notification = NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(org.stypox.dicio.R.drawable.ic_hearing_white)
+            .setSmallIcon(com.anisync.android.R.drawable.ic_notification)
             .setContentTitle("Iris · Wecker").setContentText("Tippen zum Beenden / Tap to stop")
             .setCategory(NotificationCompat.CATEGORY_ALARM).setPriority(NotificationCompat.PRIORITY_MAX)
             .setContentIntent(show(context, id)).setFullScreenIntent(show(context, id), true)

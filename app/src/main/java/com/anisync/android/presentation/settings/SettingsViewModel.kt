@@ -15,7 +15,6 @@ import com.anisync.android.data.NavBarStyle
 import android.os.SystemClock
 import com.anisync.android.presentation.components.alert.ToastManager
 import com.anisync.android.presentation.components.alert.ToastType
-import com.anisync.android.presentation.security.AppLockAuthenticator.isAppLockSupported
 import com.anisync.android.ui.theme.FontAxisOverrides
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -118,13 +117,11 @@ class SettingsViewModel @Inject constructor(
         coreUiState,
         fontPlaygroundFlow,
         appSettings.amoledEnabled,
-        appSettings.appLockEnabled,
         appSettings.displaySize,
-    ) { core, fontPlayground, amoled, appLock, displaySize ->
+    ) { core, fontPlayground, amoled, displaySize ->
         core.copy(
             fontPlayground = fontPlayground,
             amoledEnabled = amoled,
-            appLockEnabled = appLock,
             displaySize = displaySize
         )
     }.stateIn(
@@ -153,7 +150,6 @@ class SettingsViewModel @Inject constructor(
             is SettingsAction.SetAmoledEnabled -> appSettings.setAmoledEnabled(action.enabled)
             is SettingsAction.SetDisplaySize -> appSettings.setDisplaySize(action.size)
             is SettingsAction.SetHapticEnabled -> appSettings.setHapticEnabled(action.enabled)
-            is SettingsAction.SetAppLockEnabled -> setAppLockEnabled(action.enabled)
             is SettingsAction.SetNavBarStyle -> appSettings.setNavBarStyle(action.style)
             is SettingsAction.SetAppIcon -> appIconManager.setIcon(action.icon)
             is SettingsAction.SetNavBarShowLabels -> appSettings.setNavBarShowLabels(action.show)
@@ -191,18 +187,6 @@ class SettingsViewModel @Inject constructor(
             LocaleListCompat.forLanguageTags(locale.tag)
         }
         AppCompatDelegate.setApplicationLocales(localeList)
-    }
-
-    /**
-     * Turns the app lock on/off. Refuses to enable it when the device has no usable screen lock —
-     * without one there'd be no way to authenticate, which would lock the user out of their own app.
-     */
-    private fun setAppLockEnabled(enabled: Boolean) {
-        if (enabled && !context.isAppLockSupported()) {
-            Toast.makeText(context, R.string.app_lock_unavailable, Toast.LENGTH_LONG).show()
-            return
-        }
-        appSettings.setAppLockEnabled(enabled)
     }
 
 

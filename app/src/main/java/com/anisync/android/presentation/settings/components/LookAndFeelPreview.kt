@@ -5,14 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.layout.Row
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Mic
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -21,18 +14,33 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.anisync.android.R
+import com.anisync.android.presentation.home.ChatBubble
+import com.anisync.android.presentation.home.FloatingComposer
+import com.anisync.android.presentation.home.FloatingControls
+import com.anisync.android.presentation.home.FloatingMicButton
+import com.anisync.android.presentation.home.Speaker
+import com.anisync.android.presentation.util.LocalAppSettings
 import androidx.compose.ui.unit.dp
 
 /**
- * A slice of the assistant drawn with real Material components, in whatever theme the app is in.
- * Theme choices apply app-wide as they are made, so this is always the result, not a guess at it.
- * (AniSync draws its Library here; the card and surface-step logic are unchanged.)
+ * A slice of the assistant drawn with the app's own components (the same bubbles, floating field
+ * and microphone as Home), in whatever theme and bottom bar the app is in. Theme choices apply
+ * app-wide as they are made, so this is always the result, not a guess at it. The microphone can
+ * be tapped to show the listening animation; nothing is recorded.
  */
 @Composable
 fun LookAndFeelPreview(modifier: Modifier = Modifier) {
-    var selected by remember { mutableIntStateOf(0) }
-    val filters = listOf("Today", "Calendar", "Timetable")
+    val settings = LocalAppSettings.current
+    val navStyle by settings.navBarStyle.collectAsStateWithLifecycle()
+    val cornerRadius by settings.navBarCornerRadius.collectAsStateWithLifecycle()
+    var listening by remember { mutableStateOf(false) }
+    var draft by remember { mutableStateOf("") }
 
+    // The preview card sits two surface steps higher than the page, so every surface role inside
+    // moves up by the same steps and each layer keeps the contrast it has against the real page.
     val scheme = MaterialTheme.colorScheme
     val cardScheme = remember(scheme) {
         scheme.copy(
@@ -50,44 +58,38 @@ fun LookAndFeelPreview(modifier: Modifier = Modifier) {
     ) {
         MaterialTheme(colorScheme = cardScheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
             Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                modifier = Modifier.padding(top = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    filters.forEachIndexed { index, label ->
-                        FilterChip(
-                            selected = selected == index,
-                            onClick = { selected = index },
-                            label = { Text(label) }
+                Column(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ChatBubble(Speaker.USER, stringResource(R.string.preview_sample_question))
+                    ChatBubble(Speaker.IRIS, stringResource(R.string.preview_sample_answer))
+                }
+                FloatingControls(
+                    style = navStyle,
+                    cornerRadius = cornerRadius,
+                    bottomInset = 0.dp,
+                    composer = { m ->
+                        FloatingComposer(
+                            text = draft,
+                            onTextChange = { draft = it },
+                            onSend = { draft = "" },
+                            style = navStyle,
+                            cornerRadius = cornerRadius,
+                            modifier = m,
                         )
-                    }
-                }
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        "What is on my calendar tomorrow?",
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.padding(16.dp)
-                    )
-                }
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        "Two appointments. The first starts at nine.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.padding(16.dp)
-                    )
-                }
-                FloatingActionButton(onClick = {}) {
-                    Icon(Icons.Outlined.Mic, contentDescription = null)
-                }
+                    },
+                    mic = { m ->
+                        FloatingMicButton(
+                            listening = listening,
+                            onClick = { listening = !listening },
+                            modifier = m,
+                        )
+                    },
+                )
             }
         }
     }

@@ -63,7 +63,7 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "app.iris.assistant"
+        applicationId = "app.iris"
         minSdk = 26
         targetSdk = 37
         versionCode = 22
@@ -120,7 +120,7 @@ android {
                 variant.name.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
 
             val renameApksTask = tasks.register<RenameApksTask>("rename${variantNameTitle}Apks") {
-                appName.set("AniSync")
+                appName.set("Iris")
                 flavorSuffix.set(flavorSuffixValue)
                 buildTypeName.set(variant.buildType)
                 fallbackVersionName.set(versionNameFallback)
@@ -168,14 +168,28 @@ android {
                 "proguard-rules.pro"
             )
             buildConfigField("Boolean", "IS_DEBUG_BUILD", "false")
+            buildConfigField("Boolean", "FULL_LOGS", "false")
             signingConfig = signingConfigs.getByName("release")
             vcsInfo { include = false }
         }
+        // "Performance + full logs": optimised like a release build (R8, resource shrinking, not
+        // debuggable, so Compose runs at release speed) but signed with the debug key and with
+        // every Iris log line switched on. This is the build for testing on a device.
+        create("perf") {
+            initWith(getByName("release"))
+            matchingFallbacks += listOf("release")
+            isDebuggable = false
+            signingConfig = signingConfigs.getByName("debug")
+            buildConfigField("Boolean", "IS_DEBUG_BUILD", "true")
+            buildConfigField("Boolean", "FULL_LOGS", "true")
+            versionNameSuffix = "-perf"
+            resValue("string", "app_name", "Iris")
+        }
         debug {
-            applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
             isDebuggable = true
-            resValue("string", "app_name", "AniSync Debug")
+            buildConfigField("Boolean", "FULL_LOGS", "true")
+            resValue("string", "app_name", "Iris Debug")
             buildConfigField("Boolean", "IS_DEBUG_BUILD", "true")
         }
     }
@@ -194,7 +208,7 @@ android {
             applicationIdSuffix = ".preview"
             versionNameSuffix = "-preview"
             // This renames the app on the phone's home screen so you can tell them apart!
-            resValue("string", "app_name", "AniSync Preview")
+            resValue("string", "app_name", "Iris Preview")
         }
     }
 

@@ -25,9 +25,6 @@ class IrisApplication : Application(), SingletonImageLoader.Factory {
     lateinit var imageLoader: ImageLoader
 
     @Inject
-    lateinit var appLockManager: com.anisync.android.data.security.AppLockManager
-
-    @Inject
     lateinit var appIconManager: com.anisync.android.data.AppIconManager
 
     override fun newImageLoader(context: PlatformContext): ImageLoader = imageLoader
@@ -42,8 +39,13 @@ class IrisApplication : Application(), SingletonImageLoader.Factory {
         AppCompatDelegate.setDefaultNightMode(AppSettings.persistedNightMode(this))
 
         installCrashHandler()
+        app.iris.log.IrisLog.i(
+            "App",
+            "start v${BuildConfig.VERSION_NAME} sdk=${android.os.Build.VERSION.SDK_INT} " +
+                "device=${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} " +
+                "fullLogs=${BuildConfig.FULL_LOGS}"
+        )
 
-        appLockManager.bindTo(androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle)
         appIconManager.bindTo(androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle)
     }
 
@@ -57,17 +59,17 @@ class IrisApplication : Application(), SingletonImageLoader.Factory {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             if (throwable is OutOfMemoryError) {
-                Log.e("IrisCrash", "Out of memory — skipping crash report UI")
+                app.iris.log.IrisLog.e("Crash", "Out of memory — skipping crash report UI")
                 previous?.uncaughtException(thread, throwable)
                 Process.killProcess(Process.myPid())
                 exitProcess(10)
                 return@setDefaultUncaughtExceptionHandler
             }
             try {
-                Log.e("IrisCrash", "Uncaught exception on ${thread.name}", throwable)
+                app.iris.log.IrisLog.e("Crash", "Uncaught exception on ${thread.name}", throwable)
                 startActivity(CrashReportActivity.newIntent(this, throwable))
             } catch (t: Throwable) {
-                Log.e("IrisCrash", "Failed to launch CrashReportActivity", t)
+                app.iris.log.IrisLog.e("Crash", "Failed to launch CrashReportActivity", t)
                 previous?.uncaughtException(thread, throwable)
             } finally {
                 Process.killProcess(Process.myPid())

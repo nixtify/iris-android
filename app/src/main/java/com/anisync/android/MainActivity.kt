@@ -54,9 +54,6 @@ class MainActivity : AppCompatActivity() {
     @Inject
     lateinit var appSettings: AppSettings
 
-    @Inject
-    lateinit var appLockManager: com.anisync.android.data.security.AppLockManager
-
     override fun onCreate(savedInstanceState: Bundle?) {
         // Splash hand-off and edge-to-edge setup are unchanged from AniSync (GPL-3.0).
         val splashScreen = installSplashScreen()
@@ -92,14 +89,6 @@ class MainActivity : AppCompatActivity() {
             AppCompatDelegate.setApplicationLocales(
                 LocaleListCompat.forLanguageTags(savedLocale.tag)
             )
-        }
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            lifecycleScope.launch {
-                appLockManager.enabled.collect { lockEnabled ->
-                    setRecentsScreenshotEnabled(!lockEnabled)
-                }
-            }
         }
 
         setContent {
@@ -152,7 +141,6 @@ class MainActivity : AppCompatActivity() {
                         ) {
                             Box(modifier = Modifier.fillMaxSize()) {
                                 MainScreen()
-                                com.anisync.android.presentation.security.AppLockGate(appLockManager)
                             }
                         }
                     }

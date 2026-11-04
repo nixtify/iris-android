@@ -12,6 +12,13 @@ import com.anisync.android.presentation.navigation.IrisNavHost
 @Composable
 fun MainScreen(toastManager: ToastManager = hiltViewModel<ToastViewModel>().toastManager) {
     val navController = rememberNavController()
+    androidx.compose.runtime.DisposableEffect(navController) {
+        val listener = androidx.navigation.NavController.OnDestinationChangedListener { _, destination, _ ->
+            app.iris.log.IrisLog.d("Nav", "-> ${destination.route}")
+        }
+        navController.addOnDestinationChangedListener(listener)
+        onDispose { navController.removeOnDestinationChangedListener(listener) }
+    }
     ProvideToastManager(toastManager) {
         IrisNavHost(navController = navController)
         TopToastHost(toastManager)

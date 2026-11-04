@@ -1,6 +1,10 @@
 package com.anisync.android.presentation.navigation
 
+import androidx.activity.BackEventCompat
 import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -32,6 +36,7 @@ import com.anisync.android.presentation.settings.StorageScreen
  * Navigation graph. The screen transitions (shared-axis push/pop, parallax and scale) are the ones
  * AniSync uses (GPL-3.0); only the destinations are Iris's own.
  */
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun IrisNavHost(
     navController: NavHostController,
@@ -120,10 +125,33 @@ fun IrisNavHost(
         )
     }
 
+    // ---- Predictive back on a detail (identical to AniSync) -------------------
+    // The gesture scrubs this transition, so the page shrinks and drifts away from the edge the
+    // swipe started on. It stays opaque for most of the drag and only fades once the pop commits.
+    fun predictivePopExit(swipeEdge: Int): ExitTransition {
+        val direction = if (swipeEdge == BackEventCompat.EDGE_RIGHT) -1 else 1
+        return scaleOut(
+            animationSpec = scaleSpec,
+            targetScale = 0.9f
+        ) + slideOutHorizontally(
+            animationSpec = spatialSpec,
+            targetOffsetX = { it * direction / 8 }
+        ) + fadeOut(
+            animationSpec = keyframes {
+                durationMillis = 350
+                1f at 250
+            }
+        )
+    }
+
+    SharedTransitionLayout(modifier = modifier) {
     NavHost(
         navController = navController,
         startDestination = startDestination,
-        modifier = modifier,
+        modifier = Modifier,
+        // A back gesture never reads a destination's own pop transitions, only these.
+        predictivePopEnterTransition = { sharedAxisZPopEnter() },
+        predictivePopExitTransition = { swipeEdge -> predictivePopExit(swipeEdge) },
     ) {
             composable<Home>(
                 enterTransition = { sharedAxisZEnter() },
@@ -224,5 +252,6 @@ fun IrisNavHost(
             ) {
                 LinksScreen(onBackClick = { navController.popBackStack() })
             }
+    }
     }
 }
