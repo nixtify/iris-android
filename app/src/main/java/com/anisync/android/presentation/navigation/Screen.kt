@@ -30,6 +30,10 @@ object SettingsAiProvider
 @Serializable
 object SettingsServices
 
+/** Memory: remembered facts and the optional conversation log. */
+@Serializable
+object SettingsMemory
+
 @Serializable
 object SettingsGeneral
 

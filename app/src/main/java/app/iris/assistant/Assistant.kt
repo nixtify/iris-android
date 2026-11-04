@@ -22,6 +22,14 @@ import org.stypox.dicio.iris.agent.Situation
 import org.stypox.dicio.iris.calendar.CalendarDraft
 import org.stypox.dicio.iris.calendar.DeviceCalendar
 import org.stypox.dicio.iris.chat.LocalChat
+import org.stypox.dicio.iris.memory.ConversationLog
+import org.stypox.dicio.iris.memory.ConversationLogFormat
+import org.stypox.dicio.iris.memory.MemoryCommand
+import org.stypox.dicio.iris.memory.MemoryCommands
+import org.stypox.dicio.iris.memory.MemoryDoc
+import org.stypox.dicio.iris.memory.MemoryStore
+import org.stypox.dicio.iris.memory.SharedTurns
+import org.stypox.dicio.iris.memory.TurnRoute
 import org.stypox.dicio.iris.dialogue.DialogReply
 import org.stypox.dicio.iris.nlu.DateExtractor
 import org.stypox.dicio.iris.nlu.Normalizer
@@ -72,7 +80,22 @@ class Assistant @Inject constructor(
     }
     private var pending: Pending? = null
 
+    /** The answer to one line, also noted in the short shared memory and (only if the user turned it on) the on-device log. */
     suspend fun respond(input: String): Reply {
+        route = "local"; reason = ""; skill = ""
+        val reply = respondInternal(input)
+        val lang = Locale.getDefault().language
+        SharedTurns.add(if (route == "ai") TurnRoute.CLOUD else TurnRoute.LOCAL, input, reply.text)
+        ConversationLog.append(context, ConversationLogFormat.entry(System.currentTimeMillis(), lang, route, reason, skill, input, reply.text))
+        return reply
+    }
+
+    // What answered the current line, for the optional log: local, ai or ai_failed.
+    private var route = "local"
+    private var reason = ""
+    private var skill = ""
+
+    private suspend fun respondInternal(input: String): Reply {
         val text = input.trim()
         val lang = Locale.getDefault().language.let { if (it == "de") "de" else "en" }
         val locale = if (lang == "de") Locale.GERMAN else Locale.ENGLISH
@@ -86,9 +109,24 @@ class Assistant @Inject constructor(
             continueDialog(open, text, lang, locale, ::say)?.let { return it }
         }
 
+        // 1b. Memory: "remember that ..." / "what do you know about me".
+        MemoryCommands.parse(text)?.let { cmd ->
+            skill = "memory"
+            return when (cmd) {
+                is MemoryCommand.Remember -> {
+                    MemoryStore.add(context, cmd.fact)
+                    Reply(say(Situation.MEMORY_SAVED, mapOf("fact" to cmd.fact)))
+                }
+                MemoryCommand.Recall -> {
+                    val facts = MemoryDoc.bullets(MemoryStore.read(context))
+                    Reply(if (facts.isEmpty()) say(Situation.MEMORY_EMPTY) else say(Situation.MEMORY_RECALL, mapOf("facts" to facts.joinToString("; "))))
+                }
+            }
+        }
+
         // 2. Small talk.
         LocalChat.classify(text)?.let { kind ->
-            say(kind.situation).takeIf { it.isNotBlank() }?.let { return Reply(it) }
+            say(kind.situation).takeIf { it.isNotBlank() }?.let { skill = "smalltalk"; return Reply(it) }
         }
 
         // 2b. Daily overview ("what is on today").
@@ -96,6 +134,7 @@ class Assistant @Inject constructor(
 
         // 3a. School: timetable, homework, exams (only when the user asks about school things).
         UntisCommands.parse(text)?.let { req ->
+            skill = "untis"
             IrisLog.d("Assistant", "untis ${req.view}")
             return Reply(untis.answer(req, locale))
         }
@@ -114,6 +153,7 @@ class Assistant @Inject constructor(
         locale: Locale,
         say: (Situation, Map<String, String>) -> String,
     ): Reply {
+        skill = intent.kind.name.lowercase()
         IrisLog.d("Assistant", "route ${intent.kind} clarification=${intent.clarification}")
         // A weather question without a place uses the saved default (or the only place Breezy shared).
         @Suppress("NAME_SHADOWING")
@@ -290,8 +330,9 @@ class Assistant @Inject constructor(
         say: (Situation, Map<String, String>) -> String,
     ): Reply {
         val de = lang == "de"
+        route = "ai"; reason = "no_local_match"
         return try {
-            when (val r = CloudBrain.plan(context, text, lang, emptyList(), null, persona = "", currentInfo = false)) {
+            when (val r = CloudBrain.plan(context, text, lang, emptyList(), SharedTurns.withReceipt(null), persona = "", currentInfo = false)) {
                 is LumoReply.Text -> Reply(r.text).also { CloudBrain.remember(text, r.text) }
                 is LumoReply.Ask -> Reply(if (de) "Dazu fehlt mir noch eine Angabe." else "I need one more detail for that.")
                 is LumoReply.Tool -> Reply(
@@ -299,9 +340,11 @@ class Assistant @Inject constructor(
                 )
             }
         } catch (e: LumoUnavailable) {
+            route = "ai_failed"
             IrisLog.d("Assistant", "provider unavailable: ${e.message}")
             Reply(notConfigured(de), ok = false)
         } catch (e: CloudException) {
+            route = "ai_failed"
             IrisLog.w("Assistant", "provider failure: ${e.failure}")
             Reply(
                 when (e.failure) {

@@ -2229,4 +2229,20 @@
     <string name="untis_failed_blocked">This school does not allow this access.</string>
     <string name="untis_failed_other">Untis answered in a way I could not use.</string>
     <string name="untis_note">The password is stored encrypted with an Android Keystore key on this phone and sent only to your school\'s Untis server.</string>
+    <string name="memory_title">Memory</string>
+    <string name="memory_desc">What Iris remembers, conversation log</string>
+    <string name="memory_section_facts">What Iris remembers about you</string>
+    <string name="memory_empty_title">Nothing yet</string>
+    <string name="memory_empty_desc">Say "remember that …" to Iris, or add a fact below.</string>
+    <string name="memory_add_label">A short fact (max 140 characters)</string>
+    <string name="memory_add">Add</string>
+    <string name="memory_clear">Forget everything</string>
+    <string name="memory_delete">Delete</string>
+    <string name="memory_note">Kept only on this phone. If you turn on the online AI, these facts are sent with your questions as context.</string>
+    <string name="memory_section_log">Conversation log</string>
+    <string name="memory_log_enable">Keep a conversation log</string>
+    <string name="memory_log_enable_desc">Off by default. Stores your last 500 exchanges on this phone so you can see where Iris needs to get better. Turning it off deletes it.</string>
+    <string name="memory_log_count">%1$d entries</string>
+    <string name="memory_log_export">Export</string>
+    <string name="memory_log_clear">Delete log</string>
 </resources>

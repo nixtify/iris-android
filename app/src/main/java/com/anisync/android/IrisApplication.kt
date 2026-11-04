@@ -53,6 +53,7 @@ class IrisApplication : Application(), SingletonImageLoader.Factory {
         )
 
         // Speech engines warm up in the background (model load only if one is installed).
+        org.stypox.dicio.iris.memory.MemoryStore.install(this)
         marmaladeStt.initialize()
         marmaladeTts.initialize()
 
