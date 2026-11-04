@@ -6,6 +6,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import kotlinx.coroutines.delay
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
 import androidx.compose.animation.core.Spring
@@ -87,18 +91,31 @@ fun HomeScreen(
     val controlsDp = with(density) { controlsPx.toDp() }
     val listState = rememberLazyListState()
 
-    // The list rides up with the keyboard only when the newest line is in view (index 0 at offset 0
-    // in the reversed list). Scrolled away, it keeps the padding it had, so opening or closing the
-    // keyboard no longer drags the conversation around.
-    val atNewest by remember {
-        androidx.compose.runtime.derivedStateOf {
-            listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
+    // The bar's bottom inset (navigation bar or, with the keyboard, the keyboard), spring-animated.
+    val navInset = androidx.compose.foundation.layout.WindowInsets.Companion.navigationBars
+        .asPaddingValues().calculateBottomPadding()
+    val barInset = floatingBottomInsetWithKeyboard()
+    val extraDp = (barInset - navInset).coerceAtLeast(0.dp)
+    val extraPx = with(density) { extraDp.toPx() }
+    val imeVisible = androidx.compose.foundation.layout.WindowInsets.Companion.ime.getBottom(density) > 0
+
+    // The conversation only follows the keyboard when it was scrolled to its end when the keyboard
+    // opened. Otherwise (top, middle, short content) nothing about the list changes: the keyboard
+    // simply covers part of it, like in any chat app.
+    var following by remember { mutableStateOf(true) }
+    LaunchedEffect(imeVisible) {
+        following = if (imeVisible) !listState.canScrollForward else true
+    }
+    // Extra end padding only while following, and a matching scroll so the newest line rides up.
+    val listPad = if (following) controlsDp else controlsDp - extraDp
+    LaunchedEffect(Unit) {
+        var last = 0f
+        snapshotFlow { extraPx }.collect { now ->
+            val d = now - last
+            last = now
+            if (following && d != 0f) listState.scrollBy(d)
         }
     }
-    val imeVisible = androidx.compose.foundation.layout.WindowInsets.Companion.ime.getBottom(density) > 0
-    var listPad by remember { mutableStateOf(0.dp) }
-    val follow = atNewest || !imeVisible
-    LaunchedEffect(follow, controlsDp) { if (follow) listPad = controlsDp }
 
     // Floating controls enter one after the other with a springy overshoot.
     // Plain graphicsLayer transforms (no AnimatedVisibility): nothing clips the overshoot or the
@@ -130,7 +147,7 @@ fun HomeScreen(
     // Newest line sits at index 0 (reverse layout), so the list rides up with the keyboard frame by
     // frame instead of jumping; only a new line needs a scroll.
     LaunchedEffect(lines.size) {
-        if (lines.isNotEmpty()) listState.animateScrollToItem(0)
+        if (lines.isNotEmpty()) listState.animateScrollToItem(lines.lastIndex)
     }
 
     val send = {
@@ -165,7 +182,6 @@ fun HomeScreen(
         Box(modifier = Modifier.fillMaxSize()) {
             LazyColumn(
                 state = listState,
-                reverseLayout = true,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
                     top = topContentPadding + 8.dp,
@@ -176,7 +192,7 @@ fun HomeScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(lines.asReversed(), key = { it.id }) { line ->
+                items(lines, key = { it.id }) { line ->
                     // A freshly sent line slides up out of the input bar and settles in place.
                     // Plays once per line; scrolling it out and back in must not replay it.
                     val animate = remember { val f = line.fresh; line.fresh = false; f }
@@ -237,6 +253,7 @@ fun HomeScreen(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .onSizeChanged { controlsPx = it.height },
+                bottomInset = barInset,
                 composer = { m ->
                     FloatingComposer(
                         text = draft,
