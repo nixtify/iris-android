@@ -68,7 +68,7 @@ fun ChatBubble(
                     LaunchedEffect(text) {
                         shown.animateTo(
                             text.length.toFloat(),
-                            tween((text.length * 14).coerceIn(250, 1400), easing = LinearEasing),
+                            tween((text.length * 7).coerceIn(150, 800), easing = LinearEasing),
                         )
                     }
                     val n = shown.value.toInt().coerceIn(0, text.length)

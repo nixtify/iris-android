@@ -102,6 +102,8 @@ fun HomeScreen(
                 launch { composerIn.animateTo(1f, spring(0.75f, Spring.StiffnessLow)) }
                 delay(110)
                 micIn.animateTo(1f, spring(0.6f, Spring.StiffnessLow))
+                // Stay here until the screen stops being started, so the reset below runs only then.
+                kotlinx.coroutines.awaitCancellation()
             } finally {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
                     composerIn.snapTo(0f)
