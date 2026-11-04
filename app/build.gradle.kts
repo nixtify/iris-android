@@ -229,6 +229,10 @@ android {
     // migration wipes user data instead of crashing.
 }
 
+tasks.withType<Test>().configureEach {
+    useJUnitPlatform()
+}
+
 kotlin {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_17)
@@ -276,6 +280,10 @@ dependencies {
     implementation(libs.androidx.biometric.compose)
 
     testImplementation(libs.junit)
+    testImplementation("org.json:json:20240303") // JVM unit tests need a real org.json
+    testImplementation("io.kotest:kotest-runner-junit5:6.0.3")
+    testImplementation("io.kotest:kotest-assertions-core:6.0.3")
+    testImplementation("io.kotest:kotest-property:6.0.3")
     testImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
