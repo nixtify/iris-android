@@ -1,0 +1,45 @@
+{
+ "result": {
+  "size": 0,
+  "schools": [
+   {
+    "server": "gym-koeln-pesch.webuntis.com",
+    "useMobileServiceUrlAndroid": false,
+    "address": "50767, Köln, Schulstr. 18",
+    "displayName": "Gymnasium Köln-Pesch",
+    "loginName": "gym-koeln-pesch",
+    "schoolId": 6524200,
+    "useMobileServiceUrlIos": false,
+    "serverUrl": "https://gym-koeln-pesch.webuntis.com/WebUntis/?school=gym-koeln-pesch",
+    "tenantId": "6524200",
+    "mobileServiceUrl": null
+   },
+   {
+    "server": "gym-zusestrasse-koeln.webuntis.com",
+    "useMobileServiceUrlAndroid": false,
+    "address": "50859, Köln, Zusestr. 47",
+    "displayName": "Gymnasium Zusestraße",
+    "loginName": "gym-zusestrasse-koeln",
+    "schoolId": 7804300,
+    "useMobileServiceUrlIos": false,
+    "serverUrl": "https://gym-zusestrasse-koeln.webuntis.com/WebUntis/?school=gym-zusestrasse-koeln",
+    "tenantId": "7804300",
+    "mobileServiceUrl": null
+   },
+   {
+    "server": "gym-kreuzgasse.webuntis.com",
+    "useMobileServiceUrlAndroid": false,
+    "address": "50672, Köln, Vogelsanger Str. 1",
+    "displayName": "Gymnasium Kreuzgasse",
+    "loginName": "gym-kreuzgasse",
+    "schoolId": 5190600,
+    "useMobileServiceUrlIos": false,
+    "serverUrl": "https://gym-kreuzgasse.webuntis.com/WebUntis/?school=gym-kreuzgasse",
+    "tenantId": "5190600",
+    "mobileServiceUrl": null
+   }
+  ]
+ },
+ "id": "iris",
+ "jsonrpc": "2.0"
+}

@@ -40,7 +40,7 @@ class AndroidRegexCompatibilityTest : StringSpec({
         for (id in listOf("alarm", "timer", "open", "media", "weather")) org.stypox.dicio.iris.lumo.LumoRouting.needsConfirmation(org.stypox.dicio.iris.lumo.LumoReply.Tool(id, "Wann ist mein nächster Wecker?"))
         val patterns=NluRegex.patterns()
         patterns.any { it.contains("(?U)") } shouldBe false
-        val file=File(System.getProperty("iris.regex.report"))
+        val file=File(System.getProperty("iris.regex.report") ?: File(System.getProperty("java.io.tmpdir"), "iris-regex-report.json").path)
         file.parentFile.mkdirs()
         file.writeText(JSONObject().put("patterns",JSONArray(patterns)).put("cases",cases).toString())
     }

@@ -25,7 +25,7 @@ is private, you must provide the source to recipients on request.
 | **Dicio** (Stypox, DicioTeam) https://github.com/DicioTeam/dicio-android, commit `3d1c1543` | Assistant/skill logic ported into `org.stypox.dicio.iris.*` (chat, NLU helpers, alarm/clock plans and related), Dicio's skill framework concepts | GPL-3.0 | `app/src/main/java/org/stypox/dicio/iris/` |
 | **Marmalade STT** (maxwhipw) https://github.com/maxwhipw/marmalade-stt-android, commit `c51648c0` | Speech-recognition engine code | MIT | `marmalade-stt/` (see `docs/UPSTREAM-MARMALADE.md`) |
 | **Marmalade TTS** (maxwhipw) https://github.com/maxwhipw/marmalade-tts-android, commit `cac6fc73` | Text-to-speech engine code | MIT (binary GPL-3.0-or-later because of espeak-ng) | `marmalade-tts/` |
-| Audile / SongRec fingerprint core https://github.com/AudileTeam/Audile (from SongRec) | Song-recognition fingerprinting (`libsongrecfp`). **Not yet part of this rebuild**; listed because the planned feature depends on it. | GPL-3.0-or-later | planned |
+| Audile / SongRec fingerprint core https://github.com/AudileTeam/Audile commit `ad381a12` (from SongRec https://github.com/marin-m/SongRec tag 0.7.3) | Song-recognition fingerprinting (`libsongrecfp`), Rust source in `third_party/audile-songrecfp/`, prebuilt arm64 library in `app/src/main/jniLibs/` (rebuild with `tools/build-songrecfp.sh`). Only the fingerprint core, no Audile app code. The Shazam network protocol is unofficial and may be refused. | GPL-3.0-or-later | `third_party/audile-songrecfp/` |
 
 Modifications to Marmalade code are kept small and marked `Iris:`; they are stored as patch files in
 `marmalade-*/iris-patches/`. Original copyright notices and license files are retained

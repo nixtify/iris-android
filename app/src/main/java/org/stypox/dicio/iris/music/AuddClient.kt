@@ -76,3 +76,9 @@ internal object AuddClient {
         })
     }
 }
+
+/** Test access to the AudD pure parts (the client itself is internal). */
+object AuddClientForTest {
+    fun parse(raw: String): MusicResult = AuddClient.parse(raw)
+    fun wav(samples: ShortArray): ByteArray = AuddClient.wav(samples)
+}
