@@ -5,6 +5,8 @@ import android.content.Intent
 import android.provider.AlarmClock
 import app.iris.log.IrisLog
 import app.iris.skills.CalendarService
+import app.iris.skills.UntisService
+import org.stypox.dicio.iris.untis.UntisCommands
 import app.iris.skills.WeatherService
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalDate
@@ -57,6 +59,7 @@ class Assistant @Inject constructor(
 
     private val weather = WeatherService(context)
     private val calendar = CalendarService(context)
+    private val untis = UntisService(context)
 
     /** What Iris asked the user back, until it is answered or the user says something else. */
     private sealed interface Pending {
@@ -84,6 +87,12 @@ class Assistant @Inject constructor(
         // 2. Small talk.
         LocalChat.classify(text)?.let { kind ->
             say(kind.situation).takeIf { it.isNotBlank() }?.let { return Reply(it) }
+        }
+
+        // 3a. School: timetable, homework, exams (only when the user asks about school things).
+        UntisCommands.parse(text)?.let { req ->
+            IrisLog.d("Assistant", "untis ${req.view}")
+            return Reply(untis.answer(req, locale))
         }
 
         // 3. Things the phone can do or answer by itself.

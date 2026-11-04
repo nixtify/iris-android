@@ -5,7 +5,12 @@ import android.content.Context
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import app.iris.skills.UntisService
 import app.iris.skills.WeatherService
+import kotlinx.coroutines.launch
+import org.stypox.dicio.iris.untis.UntisFailure
+import org.stypox.dicio.iris.untis.UntisSchool
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -20,7 +25,19 @@ data class ServicesUiState(
     val weatherPlaces: List<String> = emptyList(),
     val weatherReceivedAt: Long? = null,
     val defaultCity: String = "",
+    val untisConfigured: Boolean = false,
+    val untisSummary: String = "",
+    val untisSchools: List<UntisSchool> = emptyList(),
+    val untisBusy: Boolean = false,
+    /** Result of the last test or save: null = nothing yet, [UntisResult.Ok] or the failure. */
+    val untisResult: UntisResult? = null,
 )
+
+sealed interface UntisResult {
+    data object Ok : UntisResult
+    data object InvalidInput : UntisResult
+    data class Failed(val failure: UntisFailure) : UntisResult
+}
 
 /** Backs Settings, Services: each service the assistant can use, with the permission it needs and its state. */
 @HiltViewModel
@@ -28,6 +45,7 @@ class ServicesViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
     private val weather = WeatherService(context)
+    private val untis = UntisService(context)
     private val _state = MutableStateFlow(read())
     val state: StateFlow<ServicesUiState> = _state
 
@@ -43,11 +61,50 @@ class ServicesViewModel @Inject constructor(
             weatherPlaces = w.places,
             weatherReceivedAt = w.receivedAtMillis,
             defaultCity = weather.defaultCity(),
+            untisConfigured = untis.configured,
+            untisSummary = if (untis.configured) "${untis.user} · ${untis.school} · ${untis.server}" else "",
+            untisSchools = _state.value.untisSchools,
+            untisResult = _state.value.untisResult,
         )
     }
 
     /** Call when the screen comes back to the foreground: permissions change on system screens. */
     fun refresh() { _state.value = read() }
+
+    fun searchSchools(query: String) {
+        if (query.isBlank()) return
+        _state.value = _state.value.copy(untisBusy = true)
+        viewModelScope.launch {
+            val found = untis.searchSchools(query.trim())
+            _state.value = _state.value.copy(untisSchools = found, untisBusy = false)
+        }
+    }
+
+    fun saveUntis(server: String, school: String, user: String, password: String) {
+        _state.value = _state.value.copy(untisBusy = true, untisResult = null)
+        viewModelScope.launch {
+            try {
+                untis.save(server, school, user, password)
+            } catch (_: IllegalArgumentException) {
+                _state.value = _state.value.copy(untisBusy = false, untisResult = UntisResult.InvalidInput)
+                return@launch
+            }
+            // Save only counts once a real login worked; otherwise the stored data is removed again.
+            val failure = untis.check()
+            if (failure != null) untis.clear()
+            _state.value = read().copy(untisBusy = false, untisResult = failure?.let { UntisResult.Failed(it) } ?: UntisResult.Ok, untisSchools = emptyList())
+        }
+    }
+
+    fun testUntis() {
+        _state.value = _state.value.copy(untisBusy = true, untisResult = null)
+        viewModelScope.launch {
+            val failure = untis.check()
+            _state.value = _state.value.copy(untisBusy = false, untisResult = failure?.let { UntisResult.Failed(it) } ?: UntisResult.Ok)
+        }
+    }
+
+    fun clearUntis() { untis.clear(); _state.value = read().copy(untisResult = null, untisSchools = emptyList()) }
 
     fun setWeatherEnabled(on: Boolean) { weather.setEnabled(on); refresh() }
     fun setDefaultCity(city: String) { weather.setDefaultCity(city); refresh() }

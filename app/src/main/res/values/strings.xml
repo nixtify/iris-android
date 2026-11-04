@@ -2210,4 +2210,23 @@
     <string name="services_section_clock">Alarms and timers</string>
     <string name="services_clock_title">Handled by your clock app</string>
     <string name="services_clock_desc">Iris hands alarms and timers to the clock app on this phone. No permission is needed, and Android does not always confirm them, so Iris says so.</string>
+    <string name="services_section_school">School (Untis)</string>
+    <string name="untis_signed_in">Signed in to Untis</string>
+    <string name="untis_intro">Sign in with your own WebUntis account to ask about your timetable, homework and exams. Iris logs in only when you ask, and logs out right after. Your school may not allow this kind of access.</string>
+    <string name="untis_search">Search your school</string>
+    <string name="untis_search_button">Search</string>
+    <string name="untis_server">Server (for example school.webuntis.com)</string>
+    <string name="untis_school">School name as Untis knows it</string>
+    <string name="untis_user">User name</string>
+    <string name="untis_password">Password</string>
+    <string name="untis_save">Sign in and save</string>
+    <string name="untis_test">Test login</string>
+    <string name="untis_remove">Remove account</string>
+    <string name="untis_ok">The login worked.</string>
+    <string name="untis_invalid">Please check the server, school, user and password.</string>
+    <string name="untis_failed_login">Untis rejected the login.</string>
+    <string name="untis_failed_network">The Untis server could not be reached.</string>
+    <string name="untis_failed_blocked">This school does not allow this access.</string>
+    <string name="untis_failed_other">Untis answered in a way I could not use.</string>
+    <string name="untis_note">The password is stored encrypted with an Android Keystore key on this phone and sent only to your school\'s Untis server.</string>
 </resources>

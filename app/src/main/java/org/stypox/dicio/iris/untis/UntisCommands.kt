@@ -1,0 +1,43 @@
+package org.stypox.dicio.iris.untis
+
+import org.stypox.dicio.iris.nlu.DateExtractor
+import org.stypox.dicio.iris.nlu.Normalizer
+import org.stypox.dicio.iris.nlu.Period
+import org.stypox.dicio.iris.nlu.nluRegex
+import java.time.LocalDate
+
+enum class UntisView { TIMETABLE, CANCELLED, EXAMS, HOMEWORK }
+/** [explicit] = the user named a day or period; otherwise a sensible default range is used. */
+data class UntisRequest(val view: UntisView, val from: LocalDate, val to: LocalDate, val explicit: Boolean)
+
+object UntisCommands {
+    private val homework = nluRegex("\\b(?:hausaufgabe|hausaufgaben|hausis|hausi|homework)\\b")
+    private val exams = nluRegex("\\b(?:klausur|klausuren|klassenarbeit|klassenarbeiten|schulaufgabe|schulaufgaben|prüfung|prüfungen|exam|exams|examination|examinations)\\b|\\b(?:schreibe|schreiben|gibt es|habe ich).*\\b(?:test|tests|arbeit|arbeiten)\\b|\\b(?:tests|test) (?:diese|nächste|morgen|heute)")
+    private val cancelled = nluRegex("\\b(?:ausfall|ausfälle|ausfaelle|entfall|entfällt|entfaellt|vertretung|vertretungen|schulfrei|unterrichtsfrei|substitution|substitutions|cancelled|canceled)\\b|\\bfällt.*aus\\b|\\bfallen.*aus\\b|\\bfaellt.*aus\\b|\\bis any lesson cancelled\\b|\\bschule (?:fällt|entfällt)\\b|\\b(?:habe ich|hab ich).*\\bfrei\\b.*\\b(?:schule|unterricht)\\b|\\b(?:schule|unterricht)\\b.*\\bfrei\\b")
+    private val timetable = nluRegex("\\b(?:stundenplan|unterricht|schultag|schulstunde|schulstunden|timetable|lessons|school schedule)\\b|\\bschule\\b.*\\b(?:morgen|heute|übermorgen|montag|dienstag|mittwoch|donnerstag|freitag|woche)\\b|\\b(?:habe ich|hab ich|wann habe ich|what|when|do i have)\\b.*\\b(?:schule|school)\\b|\\bschool\\b.*\\b(?:tomorrow|today|monday|tuesday|wednesday|thursday|friday|week)\\b")
+
+    fun parse(input: String, today: LocalDate = LocalDate.now()): UntisRequest? {
+        if (input.length > 140) return null
+        val t = Normalizer.normalize(input)
+        val view = when {
+            homework.containsMatchIn(t) -> UntisView.HOMEWORK
+            exams.containsMatchIn(t) -> UntisView.EXAMS
+            cancelled.containsMatchIn(t) -> UntisView.CANCELLED
+            timetable.containsMatchIn(t) -> UntisView.TIMETABLE
+            else -> return null
+        }
+        val date = DateExtractor.extract(t, today)
+        if (date.invalid) return null
+        val slot = date.slot
+        if (slot != null) {
+            val span = if (slot.period == Period.WEEK) 7 else slot.days
+            return UntisRequest(view, slot.date, slot.date.plusDays((span - 1).toLong().coerceIn(0, 13)), true)
+        }
+        return when (view) {
+            UntisView.TIMETABLE -> UntisRequest(view, today, today, false)
+            UntisView.CANCELLED -> UntisRequest(view, today, today.plusDays(4), false)
+            UntisView.EXAMS -> UntisRequest(view, today, today.plusDays(30), false)
+            UntisView.HOMEWORK -> UntisRequest(view, today, today.plusDays(14), false)
+        }
+    }
+}
