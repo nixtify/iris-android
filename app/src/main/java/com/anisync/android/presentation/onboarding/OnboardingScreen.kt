@@ -35,6 +35,8 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.RecordVoiceOver
 import androidx.compose.material3.Icon
@@ -46,6 +48,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -83,7 +86,7 @@ private const val TOTAL_STEPS = 4
  */
 @Composable
 fun OnboardingScreen(
-    onFinished: () -> Unit,
+    onFinished: (OnboardingTarget?) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: OnboardingViewModel = hiltViewModel(),
 ) {
@@ -100,9 +103,18 @@ fun OnboardingScreen(
     val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { refresh() }
     val notificationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { refresh() }
 
+    var tick by androidx.compose.runtime.mutableIntStateOf(0)
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { tick++ }
+    val calendarLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { tick++ }
+    val calendarGranted = remember(tick) { granted(Manifest.permission.READ_CALENDAR) && granted(Manifest.permission.WRITE_CALENDAR) }
+    val listenerGranted = remember(tick) {
+        androidx.core.app.NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
+    }
+
     BackHandler(enabled = state.step != OnboardingStep.WELCOME) { viewModel.back() }
 
-    val finish = { viewModel.finish(); onFinished() }
+    val finish = { viewModel.finish(); onFinished(null) }
+    val finishTo = { t: OnboardingTarget -> viewModel.finish(); onFinished(t) }
 
     Box(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         val motion = AppMotion.rememberOffsetSpatialSpec()
@@ -139,6 +151,7 @@ fun OnboardingScreen(
                             onDownload = viewModel::downloadListen,
                         )
                     }
+                    androidx.compose.material3.TextButton(onClick = { finishTo(OnboardingTarget.SPEECH_MODELS) }) { Text(stringResource(R.string.onb_other_models)) }
                     OnboardingNote(stringResource(R.string.onb_models_note))
                 }
                 OnboardingStep.SPEAK -> StepScaffold(
@@ -163,6 +176,7 @@ fun OnboardingScreen(
                             onDownload = viewModel::downloadSpeak,
                         )
                     }
+                    androidx.compose.material3.TextButton(onClick = { finishTo(OnboardingTarget.VOICE_ENGINES) }) { Text(stringResource(R.string.onb_other_models)) }
                     OnboardingNote(stringResource(R.string.onb_voice_note))
                 }
                 OnboardingStep.PERMISSIONS -> StepScaffold(
@@ -190,6 +204,21 @@ fun OnboardingScreen(
                             onAllow = { notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
                         )
                     }
+                    PermissionCard(
+                        icon = Icons.Outlined.CalendarMonth,
+                        title = stringResource(R.string.onb_perm_calendar),
+                        desc = stringResource(R.string.onb_perm_calendar_desc),
+                        granted = calendarGranted,
+                        onAllow = { calendarLauncher.launch(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)) },
+                    )
+                    PermissionCard(
+                        icon = Icons.Outlined.NotificationsActive,
+                        title = stringResource(R.string.onb_perm_listener),
+                        desc = stringResource(R.string.onb_perm_listener_desc),
+                        granted = listenerGranted,
+                        onAllow = { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) },
+                    )
+                    OnboardingNote(stringResource(R.string.onb_perm_more))
                 }
                 OnboardingStep.AI -> StepScaffold(
                     index = 4,
@@ -200,7 +229,8 @@ fun OnboardingScreen(
                     primaryText = stringResource(R.string.onb_ai_later),
                     onPrimary = viewModel::next,
                 ) {
-                    InfoCard(Icons.Outlined.AutoAwesome, stringResource(R.string.onb_ai_card_title), stringResource(R.string.onb_ai_card_body))
+                    InfoCard(Icons.Outlined.AutoAwesome, stringResource(R.string.ai_provider_openrouter), stringResource(R.string.ai_provider_openrouter_desc), stringResource(R.string.onb_ai_setup)) { finishTo(OnboardingTarget.AI) }
+                    InfoCard(Icons.Outlined.AutoAwesome, stringResource(R.string.ai_provider_lumo), stringResource(R.string.ai_provider_lumo_desc), stringResource(R.string.onb_ai_setup)) { finishTo(OnboardingTarget.AI) }
                     OnboardingNote(stringResource(R.string.onb_ai_note))
                 }
                 OnboardingStep.DONE -> DoneStep(
@@ -418,7 +448,7 @@ private fun PermissionCard(icon: ImageVector, title: String, desc: String, grant
 }
 
 @Composable
-private fun InfoCard(icon: ImageVector, title: String, body: String) {
+private fun InfoCard(icon: ImageVector, title: String, body: String, action: String? = null, onAction: () -> Unit = {}) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(20.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
@@ -426,6 +456,10 @@ private fun InfoCard(icon: ImageVector, title: String, body: String) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            if (action != null) OutlinedButton(onClick = onAction) { Text(action) }
         }
     }
 }
+
+/** Where first-run setup hands over to: a settings page that finishes what the step only started. */
+enum class OnboardingTarget { SPEECH_MODELS, VOICE_ENGINES, AI }

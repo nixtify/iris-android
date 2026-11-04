@@ -2356,4 +2356,11 @@
     <string name="tracker_none_desc">Install a tracker app that shares your list.</string>
     <string name="tracker_needs_permission">Found. Tap to allow.</string>
     <string name="tracker_ready">Connected</string>
+    <string name="onb_other_models">Choose another</string>
+    <string name="onb_perm_calendar">Calendar</string>
+    <string name="onb_perm_calendar_desc">To read and add appointments.</string>
+    <string name="onb_perm_listener">Notification access</string>
+    <string name="onb_perm_listener_desc">To read out notifications when you ask.</string>
+    <string name="onb_perm_more">Weather, tasks, school and songs are set up in Settings, Services.</string>
+    <string name="onb_ai_setup">Set up</string>
 </resources>
