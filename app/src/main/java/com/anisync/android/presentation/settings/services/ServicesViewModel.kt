@@ -6,6 +6,9 @@ import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.iris.skills.CalDavTasks
+import app.iris.skills.TaskFailure
+import app.iris.skills.TaskResult
 import app.iris.skills.UntisService
 import app.iris.skills.WeatherService
 import kotlinx.coroutines.launch
@@ -31,6 +34,12 @@ data class ServicesUiState(
     val songProvider: SongProvider = SongProvider.OFF,
     val auddTokenSet: Boolean = false,
     val auddTokenInvalid: Boolean = false,
+    val tasksConfigured: Boolean = false,
+    val tasksSummary: String = "",
+    val tasksBusy: Boolean = false,
+    /** null = nothing yet; Ok(true) worked; otherwise the failure. */
+    val tasksResult: TaskFailure? = null,
+    val tasksOk: Boolean = false,
     val untisConfigured: Boolean = false,
     val untisSummary: String = "",
     val untisSchools: List<UntisSchool> = emptyList(),
@@ -52,6 +61,7 @@ class ServicesViewModel @Inject constructor(
 ) : ViewModel() {
     private val weather = WeatherService(context)
     private val untis = UntisService(context)
+    private val tasks = CalDavTasks(context)
     private val _state = MutableStateFlow(read())
     val state: StateFlow<ServicesUiState> = _state
 
@@ -70,6 +80,10 @@ class ServicesViewModel @Inject constructor(
             defaultCity = weather.defaultCity(),
             songProvider = MusicPrefs.provider(context),
             auddTokenSet = MusicPrefs.auddToken(context) != null,
+            tasksConfigured = tasks.configured,
+            tasksSummary = if (tasks.configured) "${tasks.user} · ${tasks.url}" else "",
+            tasksResult = _state.value.tasksResult,
+            tasksOk = _state.value.tasksOk,
             untisConfigured = untis.configured,
             untisSummary = if (untis.configured) "${untis.user} · ${untis.school} · ${untis.server}" else "",
             untisSchools = _state.value.untisSchools,
@@ -79,6 +93,29 @@ class ServicesViewModel @Inject constructor(
 
     /** Call when the screen comes back to the foreground: permissions change on system screens. */
     fun refresh() { _state.value = read() }
+
+    fun saveTasks(url: String, user: String, password: String) {
+        _state.value = _state.value.copy(tasksBusy = true, tasksResult = null, tasksOk = false)
+        viewModelScope.launch {
+            try { tasks.save(url, user, password) } catch (_: IllegalArgumentException) {
+                _state.value = _state.value.copy(tasksBusy = false, tasksResult = TaskFailure.SETUP); return@launch
+            }
+            // Only kept after the server really answered as CalDAV and accepted the login.
+            val r = tasks.check()
+            if (r is TaskResult.Failed) tasks.clear()
+            _state.value = read().copy(tasksBusy = false, tasksOk = r is TaskResult.Ok, tasksResult = (r as? TaskResult.Failed)?.failure)
+        }
+    }
+
+    fun testTasks() {
+        _state.value = _state.value.copy(tasksBusy = true, tasksResult = null, tasksOk = false)
+        viewModelScope.launch {
+            val r = tasks.check()
+            _state.value = _state.value.copy(tasksBusy = false, tasksOk = r is TaskResult.Ok, tasksResult = (r as? TaskResult.Failed)?.failure)
+        }
+    }
+
+    fun clearTasks() { tasks.clear(); _state.value = read().copy(tasksResult = null, tasksOk = false) }
 
     fun searchSchools(query: String) {
         if (query.isBlank()) return

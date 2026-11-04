@@ -2338,4 +2338,11 @@
     <string name="services_notifications_title">Notification access</string>
     <string name="services_notifications_desc">Lets Iris read out the notifications that are on screen when you ask, for example "read my notifications from Signal". Android asks you to switch it on in its own settings. Iris stores nothing.</string>
     <string name="services_notifications_on">On. Iris reads notifications only when you ask.</string>
+    <string name="services_section_tasks">Tasks (CalDAV)</string>
+    <string name="tasks_connected">Task server connected</string>
+    <string name="tasks_intro">Tasks.org has no interface for other apps, but it syncs with CalDAV servers (Nextcloud, Radicale and others). Enter the address of one of your to-do lists on that server and Iris adds and lists tasks there. The address must start with https.</string>
+    <string name="tasks_url">Address of the to-do list (https://…)</string>
+    <string name="tasks_failed_login">The server rejected the login.</string>
+    <string name="tasks_failed_network">The server could not be reached.</string>
+    <string name="tasks_failed_other">The server did not accept this. Is the address a to-do list?</string>
 </resources>

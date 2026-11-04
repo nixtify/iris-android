@@ -20,7 +20,9 @@ import org.stypox.dicio.iris.actions.SpokenCalculator
  * no receipt, the reply says "handed over", not "done".
  */
 class DeviceService(private val context: Context) {
-    fun run(command: ExtraCommand, locale: Locale): String {
+    private val tasks = CalDavTasks(context)
+
+    suspend fun run(command: ExtraCommand, locale: Locale): String {
         val en = locale.language != "de"
         return when (command.kind) {
             ExtraKind.BATTERY -> battery(en)
@@ -117,10 +119,34 @@ class DeviceService(private val context: Context) {
         else (if (en) "No music app answered that request." else "Keine Musik-App hat diese Anfrage angenommen.")
     }
 
-    private fun task(text: String, en: Boolean): String {
+    /** Adds the task on the user's CalDAV server if one is set up (and says so only on a real 201); otherwise hands it to Tasks.org. */
+    private suspend fun task(text: String, en: Boolean): String {
+        if (tasks.configured) {
+            return when (val r = tasks.add(text)) {
+                is TaskResult.Ok -> if (en) "Added \"$text\" to your task list on the server." else "\"$text\" steht jetzt auf deiner Aufgabenliste auf dem Server."
+                is TaskResult.Failed -> taskFailure(r.failure, en)
+            }
+        }
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text).setPackage("org.tasks")
         val ok = start(send) || start(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
-        return if (ok) (if (en) "Handed \"$text\" to your task app. I cannot see whether it was saved." else "\"$text\" an deine Aufgaben-App übergeben. Ob es gespeichert wurde, kann ich nicht sehen.")
+        return if (ok) (if (en) "Handed \"$text\" to your task app. I cannot see whether it was saved. Set up a CalDAV server in Settings, Services to have Iris save it for real." else "\"$text\" an deine Aufgaben-App übergeben. Ob es gespeichert wurde, kann ich nicht sehen. Mit einem CalDAV-Server unter Einstellungen, Dienste speichert Iris es wirklich.")
         else (if (en) "No task app was found." else "Es wurde keine Aufgaben-App gefunden.")
+    }
+
+    suspend fun openTasks(en: Boolean): String {
+        if (!tasks.configured) return if (en) "No task server is set up. Add one in Settings, Services." else "Es ist kein Aufgabenserver eingerichtet. Richte einen unter Einstellungen, Dienste ein."
+        return when (val r = tasks.open()) {
+            is TaskResult.Ok -> if (r.value.isEmpty()) (if (en) "No open tasks on the server." else "Keine offenen Aufgaben auf dem Server.")
+                else r.value.joinToString("\n") { "• $it" }
+            is TaskResult.Failed -> taskFailure(r.failure, en)
+        }
+    }
+
+    private fun taskFailure(f: TaskFailure, en: Boolean) = when (f) {
+        TaskFailure.SETUP -> if (en) "The task server is not set up." else "Der Aufgabenserver ist nicht eingerichtet."
+        TaskFailure.LOGIN -> if (en) "The task server rejected the login." else "Der Aufgabenserver hat die Anmeldung abgelehnt."
+        TaskFailure.NETWORK -> if (en) "I could not reach the task server." else "Ich habe den Aufgabenserver nicht erreicht."
+        TaskFailure.REFUSED -> if (en) "The task server refused this. Is the address a to-do list?" else "Der Aufgabenserver hat das abgelehnt. Ist die Adresse eine Aufgabenliste?"
+        TaskFailure.RESPONSE -> if (en) "The task server answered in a way I could not use." else "Der Aufgabenserver hat in einer Form geantwortet, die ich nicht nutzen kann."
     }
 }

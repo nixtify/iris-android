@@ -164,6 +164,8 @@ fun ServicesScreen(
             }
         }
 
+        TasksSection(state, viewModel)
+
         SongSection(state, viewModel)
 
         UntisSection(state, viewModel)

@@ -40,6 +40,7 @@ import org.stypox.dicio.iris.memory.TurnRoute
 import org.stypox.dicio.iris.dialogue.DialogReply
 import org.stypox.dicio.iris.nlu.DateExtractor
 import org.stypox.dicio.iris.nlu.Normalizer
+import org.stypox.dicio.iris.nlu.nluRegex
 import org.stypox.dicio.iris.nlu.TimeExtractor
 import java.time.Instant
 import java.time.ZoneId
@@ -172,6 +173,12 @@ class Assistant @Inject constructor(
             skill = "song"
             val r = songs.recognize(locale)
             return Reply(r.text, r.ok, r.track, r.source)
+        }
+
+        // 3e. "Which tasks do I have?" reads the open to-dos from the user's CalDAV server.
+        if (nluRegex("^(?:welche|was sind|zeig|zeige|lies|what are|show|read|list)\\b.*\\b(?:aufgaben|tasks|to ?dos?)\\b").containsMatchIn(org.stypox.dicio.iris.dialogue.DialogReply.normalize(text)) && text.length < 90) {
+            skill = "tasks"
+            return Reply(device.openTasks(locale.language != "de"))
         }
 
         // 3d. Flashlight and phone switches (Wi-Fi, Bluetooth, ...).
