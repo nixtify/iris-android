@@ -6,6 +6,8 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.Equalizer
 import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -65,7 +67,15 @@ fun VoiceSoundsScreen(
                 subtitle = stringResource(R.string.voice_sounds_none_desc),
                 onClick = { viewModel.setEffect(null) },
                 trailingContent = {
-                    if (state.active?.effectId == null) Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
+                    androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Box(Modifier.size(40.dp))
+                        IconButton(onClick = { viewModel.preview(sample, null) }) {
+                            Icon(if (state.previewKey == "") Icons.Filled.Stop else Icons.Filled.PlayArrow, stringResource(R.string.voice_preview))
+                        }
+                        Box(Modifier.size(28.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                            if (state.active?.effectId == null) Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
+                        }
+                    }
                 },
             )
             state.effects.sortedWith(compareBy({ it.isBuiltin }, { it.name })).forEach { fx ->
@@ -74,13 +84,20 @@ fun VoiceSoundsScreen(
                     title = fx.name,
                     onClick = { viewModel.setEffect(fx.id) },
                     trailingContent = {
-                        if (!fx.isBuiltin) IconButton(onClick = { viewModel.deleteSound(fx.id) }) {
-                            Icon(Icons.Outlined.Delete, stringResource(R.string.memory_delete))
+                        androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            // Fixed slots, so every row lines up: trash (own sounds), play, selected.
+                            Box(Modifier.size(40.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                if (!fx.isBuiltin) IconButton(onClick = { viewModel.deleteSound(fx.id) }) {
+                                    Icon(Icons.Outlined.Delete, stringResource(R.string.memory_delete))
+                                }
+                            }
+                            IconButton(onClick = { viewModel.preview(sample, fx.id) }) {
+                                Icon(if (state.previewKey == fx.id) Icons.Filled.Stop else Icons.Filled.PlayArrow, stringResource(R.string.voice_preview))
+                            }
+                            Box(Modifier.size(28.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                if (state.active?.effectId == fx.id) Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
+                            }
                         }
-                        IconButton(onClick = { viewModel.preview(sample, fx.id) }) {
-                            Icon(if (state.previewing) Icons.Filled.Stop else Icons.Filled.PlayArrow, stringResource(R.string.voice_preview))
-                        }
-                        if (state.active?.effectId == fx.id) Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
                     },
                 )
             }

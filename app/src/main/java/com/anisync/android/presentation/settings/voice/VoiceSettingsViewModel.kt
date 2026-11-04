@@ -33,6 +33,8 @@ data class VoiceSettingsUiState(
     val effects: List<Effect> = emptyList(),
     val keepLoaded: Boolean = false,
     val previewing: Boolean = false,
+    /** Which sound is being tried ("" = the active profile as it is). */
+    val previewKey: String? = null,
     val nameError: Boolean = false,
 ) {
     val activeVoice: VoiceMeta? get() = voices.firstOrNull { it.id == active?.voiceId }
@@ -55,7 +57,7 @@ class VoiceSettingsViewModel @Inject constructor(
     private val player: SpeechPlayer,
 ) : ViewModel() {
 
-    private val previewing = MutableStateFlow(false)
+    private val previewing = MutableStateFlow<String?>(null)
     private val nameError = MutableStateFlow(false)
     private var previewJob: Job? = null
 
@@ -80,7 +82,7 @@ class VoiceSettingsViewModel @Inject constructor(
             voices = c.voices.filter { it.engine in c.installed && (it.languageCode.startsWith("en", true) || it.languageCode.startsWith("de", true)) },
             effects = c.effects,
             keepLoaded = keep,
-            previewing = prev,
+            previewing = prev != null, previewKey = prev,
             nameError = err,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), VoiceSettingsUiState())
@@ -143,13 +145,18 @@ class VoiceSettingsViewModel @Inject constructor(
 
     /** Plays [sample] with the active profile (or, for a sound preview, with [effectId]). */
     fun preview(sample: String, effectId: String? = state.value.active?.effectId) {
-        if (previewing.value) { player.cancel(); previewJob?.cancel(); previewing.value = false; return }
+        val key = effectId ?: ""
+        if (previewing.value != null) {
+            val same = previewing.value == key
+            player.cancel(); previewJob?.cancel(); previewing.value = null
+            if (same) return
+        }
         val profile = state.value.active ?: return
-        previewing.value = true
+        previewing.value = key
         previewJob = viewModelScope.launch {
             val style = profiles.styleOf(profile.copy(effectId = effectId))
             player.speak(sample, style.voiceId, style.speed, style.effectBlocks, style.phonemizationLanguage, style.expressiveness, style.sentencePauseMs)
-            previewing.value = false
+            if (previewing.value == key) previewing.value = null
         }
     }
 
