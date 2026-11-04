@@ -40,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.RecordVoiceOver
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -141,6 +142,13 @@ fun SettingsScreen(
                 subtitle = stringResource(R.string.speech_desc),
                 icon = Icons.Outlined.Mic,
                 onClick = { onCategorySelected(SettingsCategory.SpeechRecognition) }
+            ),
+            CategoryData(
+                key = "voice",
+                title = stringResource(R.string.voice_title),
+                subtitle = stringResource(R.string.voice_desc),
+                icon = Icons.Outlined.RecordVoiceOver,
+                onClick = { onCategorySelected(SettingsCategory.VoiceOutput) }
             ),
             CategoryData(
                 key = "general",
@@ -316,6 +324,7 @@ fun ExpressiveCategoryItem(
  *  selected.) */
 private fun SettingsCategory.cardKey(): String = when (this) {
     SettingsCategory.SpeechRecognition -> "speech"
+    SettingsCategory.VoiceOutput -> "voice"
     SettingsCategory.General -> "general"
     SettingsCategory.LookAndFeel -> "lookandfeel"
     SettingsCategory.Storage -> "storage"
@@ -326,6 +335,7 @@ private fun getCategoryColors(key: String, isDark: Boolean): Pair<Color, Color> 
     return if (isDark) {
         when (key) {
             "speech" -> Color(0xFF2E4B5F) to Color(0xFFB8E6FF)
+            "voice" -> Color(0xFF3B4A2F) to Color(0xFFD3EBBE)
             "general" -> Color(0xFF5F4100) to Color(0xFFFFDDB3)
             "lookandfeel" -> Color(0xFF7D5260) to Color(0xFFFFD8E4)
             "anilist" -> Color(0xFF2E4B5F) to Color(0xFFB8E6FF)
@@ -342,6 +352,7 @@ private fun getCategoryColors(key: String, isDark: Boolean): Pair<Color, Color> 
     } else {
         when (key) {
             "speech" -> Color(0xFFB8E6FF) to Color(0xFF0E3346)
+            "voice" -> Color(0xFFD3EBBE) to Color(0xFF1B2D0F)
             "general" -> Color(0xFFFFDDB3) to Color(0xFF2A1800)
             "lookandfeel" -> Color(0xFFFFD8E4) to Color(0xFF631835)
             "anilist" -> Color(0xFFB8E6FF) to Color(0xFF0E3346)

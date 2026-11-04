@@ -27,6 +27,7 @@ import com.anisync.android.R
 import com.anisync.android.presentation.navigation.DetailPanePlaceholder
 import com.anisync.android.presentation.navigation.SettingsAbout
 import com.anisync.android.presentation.navigation.SettingsSpeechRecognition
+import com.anisync.android.presentation.navigation.SettingsVoiceOutput
 import com.anisync.android.presentation.navigation.SettingsAcknowledgments
 import com.anisync.android.presentation.navigation.SettingsGeneral
 import com.anisync.android.presentation.navigation.SettingsLanguage
@@ -94,6 +95,7 @@ fun SettingsListDetail(
 /** A Settings category that opens its own subscreen in the detail pane (App Links stays a dialog). */
 enum class SettingsCategory {
     SpeechRecognition,
+    VoiceOutput,
     General,
     LookAndFeel,
     Storage,
@@ -102,6 +104,7 @@ enum class SettingsCategory {
 
 private fun SettingsCategory.toPaneRoute(): Any = when (this) {
     SettingsCategory.SpeechRecognition -> SettingsSpeechRecognition
+    SettingsCategory.VoiceOutput -> SettingsVoiceOutput
     SettingsCategory.General -> SettingsGeneral
     SettingsCategory.LookAndFeel -> SettingsLookAndFeel
     SettingsCategory.Storage -> SettingsStorage
@@ -165,6 +168,9 @@ private fun SettingsDetailPane(
     ) {
         composable<SettingsSpeechRecognition> {
             com.anisync.android.presentation.settings.speech.SpeechRecognitionScreen(onBackClick = popOrClose)
+        }
+        composable<SettingsVoiceOutput> {
+            com.anisync.android.presentation.settings.voice.VoiceOutputScreen(onBackClick = popOrClose)
         }
         composable<SettingsGeneral> {
             GeneralScreen(

@@ -183,6 +183,16 @@ fun IrisNavHost(
             ) {
                 SpeechRecognitionScreen(onBackClick = { navController.popBackStack() })
             }
+            composable<SettingsVoiceOutput>(
+                enterTransition = { sharedAxisZEnter() },
+                exitTransition = { sharedAxisZExit() },
+                popEnterTransition = { sharedAxisZPopEnter() },
+                popExitTransition = { sharedAxisZPopExit() }
+            ) {
+                com.anisync.android.presentation.settings.voice.VoiceOutputScreen(
+                    onBackClick = { navController.popBackStack() }
+                )
+            }
             composable<SettingsGeneral>(
                 enterTransition = { sharedAxisZEnter() },
                 exitTransition = { sharedAxisZExit() },
