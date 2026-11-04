@@ -28,7 +28,10 @@ object TrackerCommands {
     fun parse(raw: String, language: String, today: LocalDate = LocalDate.now()): TrackerRequest? {
         if (language !in setOf("de", "en") || raw.length > 160) return null
         val t = DialogReply.normalize(raw)
-        if (!subject.containsMatchIn(t) && !watchable.containsMatchIn(t)) return null
+        if (!subject.containsMatchIn(t) && !watchable.containsMatchIn(t)) {
+            // "When does Attack on Titan come out?" names no subject word; the title itself is the subject.
+            return specific(raw)?.let { TrackerRequest.Title(it) }
+        }
         if (behind.containsMatchIn(t)) return TrackerRequest.Behind
         specific(raw)?.let { return TrackerRequest.Title(it) }
         if (next.containsMatchIn(t) && (airing.containsMatchIn(t) || subject.containsMatchIn(t))) return TrackerRequest.Next

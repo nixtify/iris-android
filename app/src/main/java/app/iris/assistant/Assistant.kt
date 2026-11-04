@@ -172,7 +172,7 @@ class Assistant @Inject constructor(
         LocalChat.overviewRequest(text)?.let { req -> return Reply(overview.speak(req, locale)) }
 
         // 3t. Anime from the tracker app: what airs, what you are behind on, when a show comes out.
-        TrackerCommands.parse(text, lang)?.let { req ->
+        TrackerCommands.parse(text, lang)?.takeUnless { it is TrackerRequest.Title && tracker.authority() == null }?.let { req ->
             skill = "tracker"
             val zone = java.time.ZoneId.systemDefault()
             val a = when (req) {
