@@ -8,6 +8,11 @@
     
     <!-- Alarms and timers are handed to the installed clock app (AlarmClock intents). -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+
+    <!-- Anime tracker interface (see docs/TRACKER_CONTRACT.md): lets a tracker app share your watching list and airing schedule
+         with Iris. Declared by the tracker app; asked for in Settings, Services. -->
+    <uses-permission android:name="com.axiel7.anihyou.permission.READ_TRACKER_DATA" />
+    <uses-permission android:name="com.axiel7.anihyou.debug.permission.READ_TRACKER_DATA" />
     <!-- Reads whether Wi-Fi is on, for "is Wi-Fi on?". Cannot change anything. -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
 
@@ -23,6 +28,8 @@
     <queries>
         <package android:name="com.google.android.deskclock" />
         <package android:name="org.breezyweather" />
+        <package android:name="com.axiel7.anihyou" />
+        <package android:name="com.axiel7.anihyou.debug" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />

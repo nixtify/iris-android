@@ -1,0 +1,49 @@
+# Anime tracker interface (read-only)
+
+A tracker app (an AniList client such as Kiyori/AniHyou) can share the signed-in user's anime data with other apps on the
+same phone through a **read-only Android content provider**. The interface is generic: it names no client app, and the
+tracker needs no knowledge of Iris. Any app that holds the read permission can use it.
+
+## Provider
+- Authority: `<applicationId>.tracker`
+- Read permission (declared by the tracker, runtime, `dangerous`): `<applicationId>.permission.READ_TRACKER_DATA`
+- Nothing can be written. No network access is implied for the reader; the tracker serves what it already has.
+
+## `content://<authority>/watching`
+The user's list entries with status "currently watching".
+
+| column | type | meaning |
+|---|---|---|
+| `media_id` | long | AniList media id |
+| `title_romaji`, `title_english` | text | titles (`title_english` may be null) |
+| `cover_url` | text | https cover image |
+| `progress` | int | episodes the user has watched |
+| `episodes_total` | int? | total episodes if known |
+| `latest_episode` | int? | latest episode that has aired |
+| `next_episode` | int? | next episode to air |
+| `next_airing_at` | long? | epoch seconds of that airing |
+| `site_url` | text | https page of the show (the tracker app opens its own page for it) |
+
+## `content://<authority>/airing?from=<epoch s>&to=<epoch s>&mine=1`
+Episodes airing in the range. With `mine=1` only shows on the user's list.
+
+| column | type | meaning |
+|---|---|---|
+| `media_id`, `title_romaji`, `title_english`, `cover_url`, `site_url` | | as above |
+| `episode` | int | episode number |
+| `airing_at` | long | epoch seconds |
+| `in_my_list` | int | 1 if on the user's list |
+| `list_status` | text? | `CURRENT`, `PLANNING`, ... |
+
+## How Iris uses it
+- Iris finds an installed tracker by the authority `<package>.tracker` (known packages are listed in `TrackerService.KNOWN_PACKAGES`)
+  and asks for the read permission in Settings, Services, Anime tracker.
+- "Which anime comes out today?" reads `airing`, "what am I behind on?" reads `watching` (`latest_episode - progress`),
+  "when does X air?" matches the spoken title against both lists with a forgiving fuzzy match.
+- Answers are drawn as a list with covers; tapping a row opens `site_url`, which the tracker app handles itself.
+- Only English titles are read aloud (the voice garbles Japanese ones); the list shows everything.
+
+## Tracker side
+`docs/tracker/TrackerProvider.kt` and `docs/tracker/AndroidManifest.snippet.xml` are a draft implementation for the
+Kiyori/AniHyou code base (Koin, `MediaListRepository`). It has **not** been compiled against that project, and nothing in
+the Kiyori repository was changed by this work. Apply it there deliberately and build it before relying on it.

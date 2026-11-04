@@ -268,7 +268,7 @@ class Assistant @Inject constructor(
                 else "Android does not let me read or cancel running timers. Please open the clock app.",
                 ok = false,
             )
-            IntentKind.WEATHER -> Reply(weather.answer(intent, locale))
+            IntentKind.WEATHER -> Reply(weather.answer(intent, locale), card = weather.card(intent, locale))
             IntentKind.CALENDAR_QUERY -> when (val r = calendar.agenda(intent, locale)) {
                 is CalendarService.Result.Text -> Reply(r.text)
                 is CalendarService.Result.NeedsPermission -> Reply(r.text, ok = false)
@@ -280,7 +280,7 @@ class Assistant @Inject constructor(
     private fun runFavorite(action: UserAction, say: (Situation, Map<String, String>) -> String): Reply {
         val ok = favorites.run(action)
         IrisLog.d("Assistant", "favorite run ok=$ok")
-        return if (ok) Reply(say(Situation.ACTION_SENT, mapOf("action" to action.name)))
+        return if (ok) Reply(say(Situation.ACTION_SENT, mapOf("action" to action.name)), card = ChatCard.OpenedApp(action.name, action.target.takeIf { action.type == org.stypox.dicio.iris.shortcuts.UserActionType.OPEN_APP }, if (action.type == org.stypox.dicio.iris.shortcuts.UserActionType.OPEN_URL) action.target else null))
         else Reply(say(Situation.ERROR, mapOf("reason" to action.name)), ok = false)
     }
 

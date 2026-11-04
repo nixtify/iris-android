@@ -2351,4 +2351,9 @@
     <string name="voice_sound_pick">Pick effects, in the order they are applied</string>
     <string name="card_more">and %1$d more</string>
     <string name="weather_rain_chance">Rain %1$d %%</string>
+    <string name="services_section_tracker">Anime tracker</string>
+    <string name="tracker_none">No tracker app found</string>
+    <string name="tracker_none_desc">Iris reads your watching list and airing schedule from a tracker app that shares them through a small read-only interface. Install or update such an app to use "which anime airs today" and "what am I behind on".</string>
+    <string name="tracker_needs_permission">Found. Allow it to share your anime data with Iris.</string>
+    <string name="tracker_ready">Connected. Ask for airing shows, what you are behind on, or when a show comes out.</string>
 </resources>

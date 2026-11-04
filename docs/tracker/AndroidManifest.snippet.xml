@@ -1,0 +1,14 @@
+<!-- Add to app/src/main/AndroidManifest.xml (inside <manifest>/<application>) -->
+<permission
+    android:name="${applicationId}.permission.READ_TRACKER_DATA"
+    android:description="@string/tracker_permission_desc"
+    android:label="@string/tracker_permission_label"
+    android:protectionLevel="dangerous" />
+
+<application>
+    <provider
+        android:name=".TrackerProvider"
+        android:authorities="${applicationId}.tracker"
+        android:exported="true"
+        android:readPermission="${applicationId}.permission.READ_TRACKER_DATA" />
+</application>

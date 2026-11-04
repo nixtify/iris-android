@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.iris.skills.CalDavTasks
 import app.iris.skills.TaskFailure
+import app.iris.skills.TrackerService
 import app.iris.skills.TaskResult
 import app.iris.skills.UntisService
 import app.iris.skills.WeatherService
@@ -34,6 +35,9 @@ data class ServicesUiState(
     val songProvider: SongProvider = SongProvider.OFF,
     val auddTokenSet: Boolean = false,
     val auddTokenInvalid: Boolean = false,
+    val trackerApp: String? = null,
+    val trackerPermission: String? = null,
+    val trackerPermitted: Boolean = false,
     val tasksConfigured: Boolean = false,
     val tasksSummary: String = "",
     val tasksBusy: Boolean = false,
@@ -62,6 +66,7 @@ class ServicesViewModel @Inject constructor(
     private val weather = WeatherService(context)
     private val untis = UntisService(context)
     private val tasks = CalDavTasks(context)
+    private val tracker = TrackerService(context)
     // Not initialised with read(): read() looks at the previous state (search results, last test result), which does not
     // exist yet while this field is being created.
     private val _state = MutableStateFlow(ServicesUiState())
@@ -84,6 +89,9 @@ class ServicesViewModel @Inject constructor(
             defaultCity = weather.defaultCity(),
             songProvider = MusicPrefs.provider(context),
             auddTokenSet = MusicPrefs.auddToken(context) != null,
+            trackerApp = tracker.appLabel(),
+            trackerPermission = tracker.permission(),
+            trackerPermitted = tracker.permitted,
             tasksConfigured = tasks.configured,
             tasksSummary = if (tasks.configured) "${tasks.user} · ${tasks.url}" else "",
             tasksResult = _state.value.tasksResult,

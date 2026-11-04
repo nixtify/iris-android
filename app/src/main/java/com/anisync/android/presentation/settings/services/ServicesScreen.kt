@@ -16,6 +16,7 @@ import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.LocationCity
 import androidx.compose.material3.Button
@@ -162,6 +163,21 @@ fun ServicesScreen(
                     }
                 }
             }
+        }
+
+        SettingsSectionLabel(stringResource(R.string.services_section_tracker))
+        SettingsGroup {
+            val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { viewModel.refresh() }
+            SettingsItem(
+                icon = Icons.Outlined.Movie,
+                title = state.trackerApp ?: stringResource(R.string.tracker_none),
+                subtitle = stringResource(if (state.trackerApp == null) R.string.tracker_none_desc else if (state.trackerPermitted) R.string.tracker_ready else R.string.tracker_needs_permission),
+                onClick = { state.trackerPermission?.let { if (!state.trackerPermitted) permLauncher.launch(it) } },
+                trailingContent = {
+                    if (state.trackerApp != null && state.trackerPermitted) Icon(Icons.Filled.CheckCircle, stringResource(R.string.onb_perm_granted), tint = MaterialTheme.colorScheme.primary)
+                    else if (state.trackerApp != null) Button(onClick = { state.trackerPermission?.let { permLauncher.launch(it) } }) { Text(stringResource(R.string.onb_perm_allow)) }
+                },
+            )
         }
 
         TasksSection(state, viewModel)

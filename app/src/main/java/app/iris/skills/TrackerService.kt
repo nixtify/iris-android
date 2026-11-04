@@ -58,6 +58,20 @@ class TrackerService(private val context: Context) {
 
     val available: Boolean get() = authority() != null
 
+    /** The permission the tracker declares for reading its data, for the package behind [authority]. */
+    fun permission(): String? = authority()?.removeSuffix(".tracker")?.let { "$it.permission.READ_TRACKER_DATA" }
+
+    val permitted: Boolean get() = permission()?.let {
+        androidx.core.content.ContextCompat.checkSelfPermission(context, it) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    } == true
+
+    /** The tracker app's name, as its launcher shows it, or null. */
+    fun appLabel(): String? {
+        val pkg = authority()?.removeSuffix(".tracker") ?: return null
+        val pm = context.packageManager
+        return runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrNull()
+    }
+
     suspend fun watching(): TrackerData<List<WatchingItem>> = query("watching", emptyMap()) { c ->
         WatchingItem(
             id = c.long("media_id") ?: return@query null,
