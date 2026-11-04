@@ -148,6 +148,8 @@ fun ServicesScreen(
             }
         }
 
+        SongSection(state, viewModel)
+
         UntisSection(state, viewModel)
 
         SettingsSectionLabel(stringResource(R.string.services_section_clock))

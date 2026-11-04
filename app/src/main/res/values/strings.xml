@@ -2293,4 +2293,14 @@
     <string name="voice_style_note">Changes apply to the profile \"%1$s\" and to the next thing Iris says.</string>
     <string name="voice_keep_loaded">Keep voice ready</string>
     <string name="voice_keep_loaded_desc">Faster first words, uses memory while the app runs.</string>
+    <string name="services_section_songs">Song recognition</string>
+    <string name="song_provider_off">Off</string>
+    <string name="song_provider_off_desc">Iris never records music.</string>
+    <string name="song_provider_shazam">Shazam</string>
+    <string name="song_provider_shazam_desc">Records 8 seconds when you ask, turns them into a fingerprint on the phone and sends only the fingerprint, not the audio. Shazam\'s servers are not an official interface for this and may refuse it.</string>
+    <string name="song_provider_audd">AudD</string>
+    <string name="song_provider_audd_desc">Sends the 8 seconds of audio itself to api.audd.io. Needs your own AudD token.</string>
+    <string name="song_audd_token">AudD token</string>
+    <string name="song_audd_token_saved">Token saved (encrypted on this phone)</string>
+    <string name="song_audd_token_missing">No token yet</string>
 </resources>
