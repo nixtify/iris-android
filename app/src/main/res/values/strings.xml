@@ -2320,4 +2320,18 @@
     <string name="lumo_test_failed">Lumo did not answer. Sign in and try again.</string>
     <string name="lumo_sign_in_title">Sign in to Proton</string>
     <string name="lumo_sign_in_done">Done</string>
+    <string name="fav_title">Favorites</string>
+    <string name="fav_desc">Your phrases that open apps and websites</string>
+    <string name="fav_section">Your favorites</string>
+    <string name="fav_empty">No favorites yet</string>
+    <string name="fav_empty_desc">Add a phrase, then say it to open the app or website.</string>
+    <string name="fav_add">Add favorite</string>
+    <string name="fav_name">Name</string>
+    <string name="fav_phrase">Phrase you will say (for example: anime)</string>
+    <string name="fav_type_app">App</string>
+    <string name="fav_type_url">Website</string>
+    <string name="fav_url">Web address</string>
+    <string name="fav_pick_app">Choose the app</string>
+    <string name="fav_confirm">Ask before opening</string>
+    <string name="fav_error">That could not be saved. The phrase may already exist, or the target is not valid.</string>
 </resources>

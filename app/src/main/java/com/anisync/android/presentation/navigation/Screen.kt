@@ -50,6 +50,10 @@ object SettingsServices
 @Serializable
 object SettingsMemory
 
+/** Favorites: your own phrases that open apps and websites. */
+@Serializable
+object SettingsFavorites
+
 @Serializable
 object SettingsGeneral
 

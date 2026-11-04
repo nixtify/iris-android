@@ -44,6 +44,7 @@ import androidx.compose.material.icons.outlined.RecordVoiceOver
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Psychology
+import androidx.compose.material.icons.outlined.Star
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -173,6 +174,13 @@ fun SettingsScreen(
                 subtitle = stringResource(R.string.memory_desc),
                 icon = Icons.Outlined.Psychology,
                 onClick = { onCategorySelected(SettingsCategory.Memory) }
+            ),
+            CategoryData(
+                key = "favorites",
+                title = stringResource(R.string.fav_title),
+                subtitle = stringResource(R.string.fav_desc),
+                icon = Icons.Outlined.Star,
+                onClick = { onCategorySelected(SettingsCategory.Favorites) }
             ),
             CategoryData(
                 key = "general",
@@ -352,6 +360,7 @@ private fun SettingsCategory.cardKey(): String = when (this) {
     SettingsCategory.AiProvider -> "ai"
     SettingsCategory.Services -> "services"
     SettingsCategory.Memory -> "memory"
+    SettingsCategory.Favorites -> "favorites"
     SettingsCategory.General -> "general"
     SettingsCategory.LookAndFeel -> "lookandfeel"
     SettingsCategory.Storage -> "storage"
@@ -366,6 +375,7 @@ private fun getCategoryColors(key: String, isDark: Boolean): Pair<Color, Color> 
             "ai" -> Color(0xFF4A3B5F) to Color(0xFFE6D3FF)
             "services" -> Color(0xFF5F3B3B) to Color(0xFFFFD3D3)
             "memory" -> Color(0xFF3B5F5A) to Color(0xFFD3FFF7)
+            "favorites" -> Color(0xFF5F5A3B) to Color(0xFFFFF7D3)
             "general" -> Color(0xFF5F4100) to Color(0xFFFFDDB3)
             "lookandfeel" -> Color(0xFF7D5260) to Color(0xFFFFD8E4)
             "anilist" -> Color(0xFF2E4B5F) to Color(0xFFB8E6FF)
@@ -386,6 +396,7 @@ private fun getCategoryColors(key: String, isDark: Boolean): Pair<Color, Color> 
             "ai" -> Color(0xFFE6D3FF) to Color(0xFF2B1B3F)
             "services" -> Color(0xFFFFD3D3) to Color(0xFF3F1B1B)
             "memory" -> Color(0xFFD3FFF7) to Color(0xFF0F332E)
+            "favorites" -> Color(0xFFFFF7D3) to Color(0xFF332E0F)
             "general" -> Color(0xFFFFDDB3) to Color(0xFF2A1800)
             "lookandfeel" -> Color(0xFFFFD8E4) to Color(0xFF631835)
             "anilist" -> Color(0xFFB8E6FF) to Color(0xFF0E3346)

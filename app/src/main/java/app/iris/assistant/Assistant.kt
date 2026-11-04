@@ -7,6 +7,10 @@ import app.iris.log.IrisLog
 import app.iris.skills.CalendarService
 import app.iris.skills.DeviceService
 import app.iris.skills.SongService
+import app.iris.skills.SystemService
+import app.iris.skills.FavoritesService
+import org.stypox.dicio.iris.device.SystemCommands
+import org.stypox.dicio.iris.shortcuts.UserAction
 import org.stypox.dicio.iris.actions.ExtraCommandParser
 import app.iris.skills.OverviewService
 import app.iris.skills.UntisService
@@ -74,6 +78,8 @@ class Assistant @Inject constructor(
     private val untis = UntisService(context)
     private val device = DeviceService(context)
     val songs = SongService(context)
+    private val system = SystemService(context)
+    private val favorites = FavoritesService(context)
     private val overview = OverviewService(context, alarms, weather)
 
     /** What Iris asked the user back, until it is answered or the user says something else. */
@@ -81,6 +87,7 @@ class Assistant @Inject constructor(
         data class Slot(val intent: RoutedIntent) : Pending
         data class Draft(val draft: CalendarDraft) : Pending
         data class Choose(val draft: CalendarDraft, val calendars: List<DeviceCalendar>, val start: Instant) : Pending
+        data class RunAction(val action: UserAction) : Pending
         data class Confirm(val draft: CalendarDraft, val calendar: DeviceCalendar, val start: Instant, val zone: ZoneId) : Pending
     }
     private var pending: Pending? = null
@@ -137,6 +144,19 @@ class Assistant @Inject constructor(
             say(kind.situation).takeIf { it.isNotBlank() }?.let { skill = "smalltalk"; return Reply(it) }
         }
 
+        // 2a. Favorites: list them, or run one of the user's own phrases.
+        if (LocalChat.favoritesRequest(text)) {
+            skill = "favorites"
+            val names = favorites.all().map { it.name }
+            return Reply(if (names.isEmpty()) say(Situation.FAVORITES_EMPTY) else say(Situation.FAVORITES_LIST, mapOf("items" to names.joinToString(", "))))
+        }
+        favorites.match(text)?.let { m ->
+            skill = "favorite"
+            if (!m.action.confirm) return runFavorite(m.action, ::say)
+            pending = Pending.RunAction(m.action)
+            return Reply(say(Situation.USER_ACTION_CONFIRM, mapOf("action" to m.action.name)))
+        }
+
         // 2b. Daily overview ("what is on today").
         LocalChat.overviewRequest(text)?.let { req -> return Reply(overview.speak(req, locale)) }
 
@@ -153,6 +173,10 @@ class Assistant @Inject constructor(
             val r = songs.recognize(locale)
             return Reply(r.text, r.ok, r.track, r.source)
         }
+
+        // 3d. Flashlight and phone switches (Wi-Fi, Bluetooth, ...).
+        system.parseFlashlight(text, lang)?.let { skill = "flashlight"; return Reply(system.flashlight(it, locale)) }
+        SystemCommands.parse(text, lang)?.let { skill = "system"; return Reply(system.run(it, locale)) }
 
         // 3b. Small device actions: battery, calculator, search, websites, media, music, tasks.
         ExtraCommandParser.parse(text, lang)?.let { cmd ->
@@ -221,6 +245,13 @@ class Assistant @Inject constructor(
         }
     }
 
+    private fun runFavorite(action: UserAction, say: (Situation, Map<String, String>) -> String): Reply {
+        val ok = favorites.run(action)
+        IrisLog.d("Assistant", "favorite run ok=$ok")
+        return if (ok) Reply(say(Situation.ACTION_SENT, mapOf("action" to action.name)))
+        else Reply(say(Situation.ERROR, mapOf("reason" to action.name)), ok = false)
+    }
+
     private fun ask(intent: RoutedIntent, question: String): Reply {
         pending = Pending.Slot(intent)
         return Reply(question)
@@ -250,6 +281,11 @@ class Assistant @Inject constructor(
         }
         is Pending.Choose -> DialogReply.ordinal(input)?.takeIf { it in 1..open.calendars.size }
             ?.let { confirmation(open.draft, open.calendars[it - 1], open.start, open.zone(), locale, say) }
+        is Pending.RunAction -> when (DialogReply.confirmation(input)) {
+            true -> runFavorite(open.action, say)
+            false -> Reply(say(Situation.DIALOG_CANCELLED, emptyMap()))
+            null -> null
+        }
         is Pending.Confirm -> when (DialogReply.confirmation(input)) {
             true -> save(open, locale, say)
             false -> Reply(say(Situation.DIALOG_CANCELLED, emptyMap()))

@@ -35,6 +35,7 @@ import com.anisync.android.presentation.navigation.SettingsVoiceEngines
 import com.anisync.android.presentation.navigation.SettingsAiProvider
 import com.anisync.android.presentation.navigation.SettingsServices
 import com.anisync.android.presentation.navigation.SettingsMemory
+import com.anisync.android.presentation.navigation.SettingsFavorites
 import com.anisync.android.presentation.navigation.SettingsAcknowledgments
 import com.anisync.android.presentation.navigation.SettingsGeneral
 import com.anisync.android.presentation.navigation.SettingsLanguage
@@ -106,6 +107,7 @@ enum class SettingsCategory {
     AiProvider,
     Services,
     Memory,
+    Favorites,
     General,
     LookAndFeel,
     Storage,
@@ -118,6 +120,7 @@ private fun SettingsCategory.toPaneRoute(): Any = when (this) {
     SettingsCategory.AiProvider -> SettingsAiProvider
     SettingsCategory.Services -> SettingsServices
     SettingsCategory.Memory -> SettingsMemory
+    SettingsCategory.Favorites -> SettingsFavorites
     SettingsCategory.General -> SettingsGeneral
     SettingsCategory.LookAndFeel -> SettingsLookAndFeel
     SettingsCategory.Storage -> SettingsStorage
@@ -206,6 +209,9 @@ private fun SettingsDetailPane(
         }
         composable<SettingsMemory> {
             com.anisync.android.presentation.settings.memory.MemoryScreen(onBackClick = popOrClose)
+        }
+        composable<SettingsFavorites> {
+            com.anisync.android.presentation.settings.favorites.FavoritesScreen(onBackClick = popOrClose)
         }
         composable<SettingsGeneral> {
             GeneralScreen(

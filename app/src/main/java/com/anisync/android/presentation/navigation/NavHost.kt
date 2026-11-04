@@ -278,6 +278,16 @@ fun IrisNavHost(
                     onBackClick = { navController.popBackStack() }
                 )
             }
+            composable<SettingsFavorites>(
+                enterTransition = { sharedAxisZEnter() },
+                exitTransition = { sharedAxisZExit() },
+                popEnterTransition = { sharedAxisZPopEnter() },
+                popExitTransition = { sharedAxisZPopExit() }
+            ) {
+                com.anisync.android.presentation.settings.favorites.FavoritesScreen(
+                    onBackClick = { navController.popBackStack() }
+                )
+            }
             composable<SettingsGeneral>(
                 enterTransition = { sharedAxisZEnter() },
                 exitTransition = { sharedAxisZExit() },

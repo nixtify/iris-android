@@ -8,6 +8,8 @@
     
     <!-- Alarms and timers are handed to the installed clock app (AlarmClock intents). -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <!-- Reads whether Wi-Fi is on, for "is Wi-Fi on?". Cannot change anything. -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
 
     <!-- Calendar skill: read for "what is on tomorrow", write only after you confirm an appointment. Asked for in Settings, Services. -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
@@ -21,6 +23,10 @@
     <queries>
         <package android:name="com.google.android.deskclock" />
         <package android:name="org.breezyweather" />
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.SET_ALARM" />
         </intent>
