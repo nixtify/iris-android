@@ -138,7 +138,9 @@ fun CollapsingTopBarScaffold(
     var topBarHeightPx by remember(minTopBarHeightPx, maxTopBarHeightPx) {
         mutableFloatStateOf(maxTopBarHeightPx)
     }
-    val collapseFraction by remember {
+    // Keyed on the measured range: a display-size change rescales it, and a stale range made the bar
+    // draw the wrong colour, title size and position until the next scroll.
+    val collapseFraction by remember(minTopBarHeightPx, maxTopBarHeightPx) {
         derivedStateOf {
             val range = maxTopBarHeightPx - minTopBarHeightPx
             // Without a hero there is nothing to collapse, and the ratio would be 0/0.
