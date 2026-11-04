@@ -1,0 +1,31 @@
+query GetViewer {
+  Viewer {
+    id
+    name
+    avatar {
+      large
+    }
+    unreadNotificationCount
+    options {
+      titleLanguage
+      displayAdultContent
+      includeAdultContentInSearch
+      includeAdultContentInQuickSearch
+      displayAdultActivities
+      airingNotifications
+      profileColor
+      timezone
+      activityMergeTime
+      staffNameLanguage
+      restrictMessagesToFollowing
+      disabledListActivity {
+        disabled
+        type
+      }
+    }
+    mediaListOptions {
+      scoreFormat
+      rowOrder
+    }
+  }
+}
