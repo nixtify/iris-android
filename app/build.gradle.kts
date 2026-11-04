@@ -225,6 +225,8 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
+        // The speech modules and the ONNX Runtime AAR each carry libonnxruntime.so (same version).
+        jniLibs.pickFirsts += "lib/*/libonnxruntime.so"
     }
 
     lint {
@@ -286,6 +288,8 @@ dependencies {
     implementation(libs.coil.network.okhttp)
     implementation(libs.materialkolor)
     implementation(libs.jsoup)
+    implementation(project(":marmalade-stt"))
+    implementation(project(":marmalade-tts"))
     implementation("androidx.webkit:webkit:1.14.0")
     implementation("net.objecthunter:exp4j:0.4.8")
     implementation(libs.security.crypto)
