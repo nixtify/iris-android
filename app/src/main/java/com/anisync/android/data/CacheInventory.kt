@@ -3,8 +3,6 @@ package com.anisync.android.data
 import android.content.Context
 import coil3.ImageLoader
 import coil3.annotation.ExperimentalCoilApi
-import com.apollographql.apollo.ApolloClient
-import com.apollographql.cache.normalized.apolloStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -23,13 +21,12 @@ import javax.inject.Singleton
 @Singleton
 class CacheInventory @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val imageLoader: ImageLoader,
-    private val apolloClient: ApolloClient
+    private val imageLoader: ImageLoader
 ) {
 
     /** Every cache, measured. */
     suspend fun totalBytes(): Long = withContext(Dispatchers.IO) {
-        imageBytes() + apolloBytes() + updateApkBytes() + otherBytes()
+        imageBytes() + updateApkBytes() + otherBytes()
     }
 
     /**
@@ -43,7 +40,6 @@ class CacheInventory @Inject constructor(
     suspend fun clearAll() = withContext(Dispatchers.IO) {
         imageLoader.diskCache?.clear()
         imageLoader.memoryCache?.clear()
-        runCatching { apolloClient.apolloStore.clearAll() }
         updateApkDirs().forEach { it.deleteRecursively() }
         otherCacheFiles().forEach { it.deleteRecursively() }
     }
@@ -51,21 +47,9 @@ class CacheInventory @Inject constructor(
     @OptIn(ExperimentalCoilApi::class)
     private fun imageBytes(): Long = imageLoader.diskCache?.size ?: 0L
 
-    private fun apolloBytes(): Long = apolloCacheFiles().sumOf { it.length() }
-
     private fun updateApkBytes(): Long = updateApkDirs().sumOf { it.sizeRecursive() }
 
     private fun otherBytes(): Long = otherCacheFiles().sumOf { it.sizeRecursive() }
-
-    /**
-     * The normalized cache and its write-ahead companions. Named explicitly because the file moved
-     * from `databases/` into the cache directory when the cache library changed, and both spellings
-     * need to keep resolving.
-     */
-    private fun apolloCacheFiles(): List<File> =
-        listOf(context.getDatabasePath(APOLLO_CACHE_DB), File(context.cacheDir, APOLLO_CACHE_DB))
-            .flatMap { db -> APOLLO_SUFFIXES.map { File(db.parentFile, db.name + it) } }
-            .filter { it.isFile }
 
     /**
      * Both homes of the downloaded update APK. It moved out of the external *files* directory,
@@ -88,18 +72,14 @@ class CacheInventory @Inject constructor(
 
     @OptIn(ExperimentalCoilApi::class)
     private fun alreadyCounted(): Set<String> =
-        setOf(imageLoader.diskCache?.directory?.name ?: IMAGE_CACHE_DIR, APK_DIR) +
-            APOLLO_SUFFIXES.map { APOLLO_CACHE_DB + it }
+        setOf(imageLoader.diskCache?.directory?.name ?: IMAGE_CACHE_DIR, APK_DIR)
 
     private fun File?.sizeRecursive(): Long =
         this?.walkTopDown()?.filter { it.isFile }?.sumOf { it.length() } ?: 0L
 
     private companion object {
-        const val APOLLO_CACHE_DB = "apollo_cache.db"
         const val APK_DIR = "apk"
         const val IMAGE_CACHE_DIR = "image_cache"
 
-        /** SQLite keeps its journal and shared-memory files alongside the database. */
-        val APOLLO_SUFFIXES = listOf("", "-journal", "-wal", "-shm")
     }
 }

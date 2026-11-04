@@ -33,7 +33,6 @@ import androidx.lifecycle.lifecycleScope
 import com.anisync.android.data.AppLocale
 import com.anisync.android.data.AppSettings
 import com.anisync.android.presentation.MainScreen
-import com.anisync.android.presentation.onboarding.OnboardingScreen
 import com.anisync.android.presentation.util.LocalAdaptiveInfo
 import com.anisync.android.presentation.util.LocalAppSettings
 import com.anisync.android.presentation.util.LocalGridColumnCount
@@ -150,15 +149,7 @@ class MainActivity : AppCompatActivity() {
                             color = MaterialTheme.colorScheme.background
                         ) {
                             Box(modifier = Modifier.fillMaxSize()) {
-                                val onboardingCompleted by appSettings.onboardingCompleted
-                                    .collectAsStateWithLifecycle()
-                                val onboardingReplay by appSettings.onboardingReplay
-                                    .collectAsStateWithLifecycle()
-                                if (!onboardingCompleted || onboardingReplay) {
-                                    OnboardingScreen()
-                                } else {
-                                    MainScreen()
-                                }
+                                MainScreen()
                                 com.anisync.android.presentation.security.AppLockGate(appLockManager)
                             }
                         }
