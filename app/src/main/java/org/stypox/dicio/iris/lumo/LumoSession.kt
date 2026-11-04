@@ -255,7 +255,7 @@ object LumoSession {
     private val _elapsedSeconds = MutableStateFlow(0)
     val elapsedSeconds: StateFlow<Int> = _elapsedSeconds
     var closePopup: (() -> Boolean)? = null
-    private fun diagnostic(event: String) { if (org.stypox.dicio.BuildConfig.DEBUG) android.util.Log.i("IrisLumo", event) }
+    private fun diagnostic(event: String) { if (com.anisync.android.BuildConfig.DEBUG) android.util.Log.i("IrisLumo", event) }
     private fun updateStatus(value: JSONObject) {
         val controls = LumoWebState.from(value)
         if (controls.ready && LumoPreferences.selection() == ("" to "")) LumoPreferences.rememberSelection(controls.model, controls.responseMode)

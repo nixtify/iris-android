@@ -272,6 +272,8 @@ dependencies {
     implementation(libs.coil.network.okhttp)
     implementation(libs.materialkolor)
     implementation(libs.jsoup)
+    implementation("androidx.webkit:webkit:1.14.0")
+    implementation("net.objecthunter:exp4j:0.4.8")
     implementation(libs.security.crypto)
     implementation(libs.kotlinx.collections.immutable)
     implementation(libs.reorderable)
