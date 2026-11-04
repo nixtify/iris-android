@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.animation.core.Spring
@@ -49,7 +50,6 @@ import com.anisync.android.presentation.components.alert.ToastType
 import com.anisync.android.presentation.util.LocalAppSettings
 import com.anisync.android.presentation.util.rememberHapticFeedback
 
-private data class Line(val speaker: Speaker, val text: String, val fresh: Boolean = false)
 
 /**
  * Home: the voice assistant.
@@ -65,6 +65,7 @@ private data class Line(val speaker: Speaker, val text: String, val fresh: Boole
 fun HomeScreen(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    viewModel: HomeViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel(),
 ) {
     val settings = LocalAppSettings.current
     val navStyle = com.anisync.android.data.NavBarStyle.FLOATING
@@ -75,8 +76,13 @@ fun HomeScreen(
     val micNotConnected = stringResource(R.string.home_mic_not_connected)
     val welcome = stringResource(R.string.home_not_ported)
 
-    val lines = remember { mutableStateListOf(Line(Speaker.SYSTEM, welcome)) }
-    var draft by rememberSaveable { mutableStateOf("") }
+    val lines = viewModel.lines
+    val draft = viewModel.draft
+    LaunchedEffect(Unit) { viewModel.ensureWelcome(welcome) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    // Measured height of the floating controls (incl. keyboard): the list keeps its end clear of it.
+    var controlsPx by remember { mutableStateOf(0) }
+    val controlsDp = with(density) { controlsPx.toDp() }
     val listState = rememberLazyListState()
 
     // Floating controls enter one after the other with a springy overshoot.
@@ -90,7 +96,9 @@ fun HomeScreen(
         micIn.animateTo(1f, spring(0.6f, Spring.StiffnessLow))
     }
 
-    LaunchedEffect(lines.size) {
+    // Keep the newest line visible: on new lines and whenever the controls grow (keyboard,
+    // multi-line text).
+    LaunchedEffect(lines.size, controlsPx) {
         if (lines.isNotEmpty()) listState.animateScrollToItem(lines.lastIndex)
     }
 
@@ -99,9 +107,9 @@ fun HomeScreen(
         if (text.isNotEmpty()) {
             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
             app.iris.log.IrisLog.d("Home", "send chars=${text.length}")
-            lines += Line(Speaker.USER, text, fresh = true)
-            lines += Line(Speaker.SYSTEM, notConnected)
-            draft = ""
+            viewModel.add(Speaker.USER, text, fresh = true)
+            viewModel.add(Speaker.SYSTEM, notConnected)
+            viewModel.draft = ""
         }
     }
 
@@ -130,15 +138,19 @@ fun HomeScreen(
                     start = 16.dp,
                     end = 16.dp,
                     // Room for the floating controls, so the last line can scroll clear of them.
-                    bottom = FloatingControlsHeight + floatingBottomInset() + 24.dp,
+                    bottom = controlsDp + 24.dp,
                 ),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(lines, key = { System.identityHashCode(it) }) { line ->
+                items(lines, key = { it.id }) { line ->
                     // A freshly sent line slides up out of the input bar and settles in place.
+                    // Plays once per line; scrolling it out and back in must not replay it.
                     val rise = remember { Animatable(if (line.fresh) 0f else 1f) }
                     LaunchedEffect(Unit) {
-                        if (line.fresh) rise.animateTo(1f, spring(0.8f, Spring.StiffnessMediumLow))
+                        if (line.fresh) {
+                            line.fresh = false
+                            rise.animateTo(1f, spring(0.8f, Spring.StiffnessMediumLow))
+                        }
                     }
                     ChatBubble(
                         speaker = line.speaker,
@@ -162,7 +174,7 @@ fun HomeScreen(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .height(FloatingControlsHeight + floatingBottomInset() + 40.dp)
+                    .height(controlsDp + 40.dp)
                     .background(
                         Brush.verticalGradient(
                             listOf(Color.Transparent, MaterialTheme.colorScheme.background)
@@ -170,14 +182,30 @@ fun HomeScreen(
                     )
             )
 
+            // Soft fade under the pinned title, mirroring the one above the controls.
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = topContentPadding)
+                    .fillMaxWidth()
+                    .height(28.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(MaterialTheme.colorScheme.background, Color.Transparent)
+                        )
+                    )
+            )
+
             FloatingControls(
                 style = navStyle,
                 cornerRadius = cornerRadius,
-                modifier = Modifier.align(Alignment.BottomCenter),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .onSizeChanged { controlsPx = it.height },
                 composer = { m ->
                     FloatingComposer(
                         text = draft,
-                        onTextChange = { draft = it },
+                        onTextChange = { viewModel.draft = it },
                         onSend = send,
                         style = navStyle,
                         cornerRadius = cornerRadius,
