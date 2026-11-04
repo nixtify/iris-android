@@ -60,6 +60,7 @@ abstract class RenameApksTask : DefaultTask() {
 
 android {
     namespace = "com.anisync.android"
+    ndkVersion = "26.3.11579264" // same NDK as the speech modules, so native libs get stripped
     compileSdk = 37
 
     defaultConfig {
