@@ -109,6 +109,8 @@ fun HomeScreen(
     val lines = viewModel.lines
     val heard by viewModel.heard.collectAsStateWithLifecycle()
     val voiceSession by viewModel.voiceSession.collectAsStateWithLifecycle()
+    val glance by viewModel.glance.collectAsStateWithLifecycle()
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { viewModel.refreshGlance() }
     val draft = viewModel.draft
     val greeting = remember {
         val lang = if (java.util.Locale.getDefault().language == "de") "de" else "en"
@@ -224,6 +226,7 @@ fun HomeScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                glance?.takeIf { it.weather != null || it.events != null || it.nextAlarm != null }?.let { g -> item(key = "glance") { com.anisync.android.presentation.home.cards.GlanceCard(g, Modifier.animateItem()) } }
                 items(lines, key = { it.id }) { line ->
                     // A freshly sent line slides up out of the input bar and settles in place.
                     // Plays once per line; scrolling it out and back in must not replay it.

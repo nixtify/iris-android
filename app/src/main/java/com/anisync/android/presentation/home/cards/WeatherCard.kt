@@ -65,7 +65,7 @@ fun WeatherCard(card: ChatCard.Weather, modifier: Modifier = Modifier) {
     }
 }
 
-private fun skyColors(kind: WeatherKind): List<Color> = when (kind) {
+internal fun skyColors(kind: WeatherKind): List<Color> = when (kind) {
     WeatherKind.SUN -> listOf(Color(0xFF2E86DE), Color(0xFF74B9FF))
     WeatherKind.CLOUD -> listOf(Color(0xFF576574), Color(0xFF8395A7))
     WeatherKind.RAIN -> listOf(Color(0xFF2C3E50), Color(0xFF4A6278))
@@ -75,7 +75,7 @@ private fun skyColors(kind: WeatherKind): List<Color> = when (kind) {
 }
 
 @Composable
-private fun WeatherBackdrop(kind: WeatherKind, modifier: Modifier) {
+internal fun WeatherBackdrop(kind: WeatherKind, modifier: Modifier) {
     val t = rememberInfiniteTransition(label = "weather")
     val phase by t.animateFloat(0f, 1f, infiniteRepeatable(tween(if (kind == WeatherKind.SUN) 12000 else 1600, easing = LinearEasing), RepeatMode.Restart), label = "phase")
     val slow by t.animateFloat(0f, 1f, infiniteRepeatable(tween(18000, easing = LinearEasing), RepeatMode.Restart), label = "slow")

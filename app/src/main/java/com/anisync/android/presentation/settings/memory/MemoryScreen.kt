@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material3.Icon
@@ -47,6 +48,7 @@ fun MemoryScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
     var newFact by rememberSaveable { mutableStateOf("") }
+    var factDialog by rememberSaveable { mutableStateOf(false) }
 
     SettingsScreenScaffold(
         title = stringResource(R.string.memory_title),
@@ -77,21 +79,25 @@ fun MemoryScreen(
                     ) }
                 }
             }
-            SettingsBlock {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = newFact, onValueChange = { newFact = it.take(140) }, singleLine = true,
-                        label = { Text(stringResource(R.string.memory_add_label)) }, modifier = Modifier.fillMaxWidth(),
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { viewModel.add(newFact); newFact = "" }, enabled = newFact.isNotBlank()) {
-                            Text(stringResource(R.string.memory_add))
-                        }
-                        if (state.facts.isNotEmpty()) OutlinedButton(onClick = viewModel::clearMemory) { Text(stringResource(R.string.memory_clear)) }
-                    }
-                    Text(stringResource(R.string.memory_note), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
+            SettingsItem(
+                icon = Icons.Outlined.Add,
+                title = stringResource(R.string.memory_add),
+                onClick = { newFact = ""; factDialog = true },
+            )
+            if (state.facts.isNotEmpty()) SettingsItem(
+                icon = Icons.Outlined.Delete,
+                title = stringResource(R.string.memory_clear),
+                onClick = viewModel::clearMemory,
+            )
+        }
+        if (factDialog) {
+            com.anisync.android.presentation.settings.components.IrisDialog(
+                title = stringResource(R.string.memory_add),
+                confirmLabel = stringResource(R.string.memory_add), cancelLabel = stringResource(android.R.string.cancel),
+                confirmEnabled = newFact.isNotBlank(),
+                onConfirm = { viewModel.add(newFact); newFact = ""; factDialog = false },
+                onDismiss = { factDialog = false },
+            ) { com.anisync.android.presentation.settings.components.IrisTextField(newFact, { newFact = it.take(140) }, stringResource(R.string.memory_add_label)) }
         }
 
         SettingsSectionLabel(stringResource(R.string.memory_section_log))

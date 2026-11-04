@@ -28,6 +28,15 @@ import org.stypox.dicio.iris.overview.Source
  * The daily overview: appointments, next alarm and weather for today or tomorrow, read once when asked. Each source
  * is real data or an honest "not available"; a source that cannot be read is never reported as empty.
  */
+/** Today at a glance for the card at the top of Home: weather card, appointments, next alarm. Each part may be missing. */
+data class Glance(
+    val date: String,
+    val weather: app.iris.assistant.ChatCard.Weather?,
+    /** null when the calendar cannot be read; empty when there is simply nothing today. */
+    val events: List<OverviewEvent>?,
+    val nextAlarm: String?,
+)
+
 class OverviewService(
     private val context: Context,
     private val alarms: AlarmActions,
@@ -46,6 +55,18 @@ class OverviewService(
         )
         val slots = mapOf("date" to DailyOverview.dateText(day, locale), "body" to body)
         return PersonaDefaults.pack(if (en) "en" else "de").render(Situation.OVERVIEW, slots) ?: body
+    }
+
+    suspend fun glance(locale: Locale): Glance {
+        val en = locale.language != "de"
+        val today = LocalDate.now()
+        val events = (events(today, en, locale) as? Source.Data)?.value
+        val alarm = try { alarms.nextAlarm() } catch (_: Exception) { null }
+        val alarmText = alarm?.takeIf { it.toLocalDate() == today || it.toLocalDate() == today.plusDays(1) }?.let {
+            DateTimeFormatter.ofPattern("HH:mm", locale).format(it) + (if (en) "" else " Uhr")
+        }
+        val card = try { weather.card(RoutedIntent(IntentKind.WEATHER, DateSlot(today, Period.DAY)), locale) } catch (_: Exception) { null }
+        return Glance(DailyOverview.dateText(today, locale), card, events, alarmText)
     }
 
     private suspend fun events(day: LocalDate, en: Boolean, locale: Locale): Source<List<OverviewEvent>> {

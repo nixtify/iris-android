@@ -301,4 +301,7 @@
     <string name="ai_provider_custom_desc">OpenAI, Groq, Mistral oder ein eigener Server</string>
     <string name="ai_custom_setup">Server einrichten</string>
     <string name="ai_custom_url">Adresse (https://…/v1)</string>
+    <string name="glance_no_events">Heute keine Termine</string>
+    <string name="glance_all_day">Ganztägig</string>
+    <string name="glance_alarm">Nächster Wecker %1$s</string>
 </resources>

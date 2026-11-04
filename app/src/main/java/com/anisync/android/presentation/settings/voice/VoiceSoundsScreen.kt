@@ -111,35 +111,24 @@ fun VoiceSoundsScreen(
     }
 
     if (dialog) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { dialog = false },
-            title = { androidx.compose.material3.Text(stringResource(R.string.voice_sound_new)) },
-            text = {
-                androidx.compose.foundation.layout.Column(
-                    Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
-                ) {
-                    androidx.compose.material3.OutlinedTextField(
-                        value = newName, onValueChange = { newName = it.take(40) }, singleLine = true,
-                        label = { androidx.compose.material3.Text(stringResource(R.string.voice_sound_name)) }, isError = state.nameError,
+        com.anisync.android.presentation.settings.components.IrisDialog(
+            title = stringResource(R.string.voice_sound_new),
+            confirmLabel = stringResource(R.string.voice_profile_save), cancelLabel = stringResource(android.R.string.cancel),
+            confirmEnabled = newName.isNotBlank() && picked.isNotEmpty(),
+            onConfirm = { viewModel.createSound(newName, picked); dialog = false },
+            onDismiss = { dialog = false },
+        ) {
+            com.anisync.android.presentation.settings.components.IrisTextField(newName, { newName = it.take(40) }, stringResource(R.string.voice_sound_name), isError = state.nameError)
+            androidx.compose.material3.Text(stringResource(R.string.voice_sound_pick), style = MaterialTheme.typography.labelLarge)
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                state.effects.sortedBy { it.name }.forEach { fx ->
+                    androidx.compose.material3.FilterChip(
+                        selected = fx in picked,
+                        onClick = { picked = if (fx in picked) picked - fx else picked + fx },
+                        label = { androidx.compose.material3.Text(fx.name + (picked.indexOf(fx).takeIf { it >= 0 }?.let { " · ${it + 1}" } ?: "")) },
                     )
-                    androidx.compose.material3.Text(stringResource(R.string.voice_sound_pick), style = MaterialTheme.typography.labelLarge)
-                    state.effects.sortedBy { it.name }.forEach { fx ->
-                        androidx.compose.material3.FilterChip(
-                            selected = fx in picked,
-                            onClick = { picked = if (fx in picked) picked - fx else picked + fx },
-                            label = { androidx.compose.material3.Text(fx.name + (picked.indexOf(fx).takeIf { it >= 0 }?.let { " · ${it + 1}" } ?: "")) },
-                        )
-                    }
                 }
-            },
-            confirmButton = {
-                androidx.compose.material3.TextButton(
-                    enabled = newName.isNotBlank() && picked.isNotEmpty(),
-                    onClick = { viewModel.createSound(newName, picked); dialog = false },
-                ) { androidx.compose.material3.Text(stringResource(R.string.voice_profile_save)) }
-            },
-            dismissButton = { androidx.compose.material3.TextButton(onClick = { dialog = false }) { androidx.compose.material3.Text(stringResource(android.R.string.cancel)) } },
-        )
+            }
+        }
     }
 }

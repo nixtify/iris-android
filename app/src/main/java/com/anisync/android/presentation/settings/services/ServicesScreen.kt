@@ -16,6 +16,7 @@ import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.LocationCity
@@ -70,6 +71,7 @@ fun ServicesScreen(
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
     }
+    var cityDialog by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     var city by rememberSaveable(state.defaultCity) { mutableStateOf(state.defaultCity) }
 
     SettingsScreenScaffold(
@@ -148,20 +150,21 @@ fun ServicesScreen(
                 onClick = {},
                 enabled = false,
             )
-            SettingsBlock {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = city,
-                        onValueChange = { city = it },
-                        label = { Text(stringResource(R.string.services_weather_city)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    OutlinedButton(onClick = { viewModel.setDefaultCity(city) }, enabled = city.trim() != state.defaultCity) {
-                        Text(stringResource(R.string.services_weather_city_save))
-                    }
-                }
-            }
+            SettingsItem(
+                icon = Icons.Outlined.Place,
+                title = stringResource(R.string.services_weather_city),
+                subtitle = state.defaultCity.ifBlank { null },
+                onClick = { cityDialog = true },
+            )
+        }
+        if (cityDialog) {
+            com.anisync.android.presentation.settings.components.IrisDialog(
+                title = stringResource(R.string.services_weather_city),
+                confirmLabel = stringResource(R.string.services_weather_city_save), cancelLabel = stringResource(android.R.string.cancel),
+                confirmEnabled = city.trim() != state.defaultCity,
+                onConfirm = { viewModel.setDefaultCity(city); cityDialog = false },
+                onDismiss = { cityDialog = false },
+            ) { com.anisync.android.presentation.settings.components.IrisTextField(city, { city = it }, stringResource(R.string.services_weather_city)) }
         }
 
         SettingsSectionLabel(stringResource(R.string.services_section_tracker))

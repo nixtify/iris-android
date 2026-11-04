@@ -92,6 +92,7 @@ class Assistant @Inject constructor(
     private val system = SystemService(context)
     private val favorites = FavoritesService(context)
     private val overview = OverviewService(context, alarms, weather)
+    suspend fun glance(): app.iris.skills.Glance = overview.glance(java.util.Locale.getDefault().let { if (it.language == "de") Locale.GERMAN else Locale.ENGLISH })
 
     /** What Iris asked the user back, until it is answered or the user says something else. */
     private sealed interface Pending {

@@ -91,27 +91,20 @@ fun VoiceProfilesScreen(
     }
 
     if (newDialog || renameId != null) {
-        AlertDialog(
-            onDismissRequest = { newDialog = false; renameId = null },
-            title = { Text(stringResource(if (renameId != null) R.string.voice_profile_rename else R.string.voice_profile_new)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = text, onValueChange = { text = it.take(50) }, singleLine = true,
-                        label = { Text(stringResource(R.string.voice_profile_name)) }, isError = state.nameError,
-                    )
-                    if (state.nameError) Text(stringResource(R.string.voice_profile_name_error), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
+        com.anisync.android.presentation.settings.components.IrisDialog(
+            title = stringResource(if (renameId != null) R.string.voice_profile_rename else R.string.voice_profile_new),
+            confirmLabel = stringResource(R.string.voice_profile_save), cancelLabel = stringResource(android.R.string.cancel),
+            confirmEnabled = text.isNotBlank(),
+            onConfirm = {
+                val id = renameId
+                if (id != null) viewModel.rename(id, text) else viewModel.createProfile(text)
+                // The dialog closes unless the name was refused; the screen shows the error and keeps it open.
+                if (text.isNotBlank()) { newDialog = false; renameId = null }
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    val id = renameId
-                    if (id != null) viewModel.rename(id, text) else viewModel.createProfile(text)
-                    // The dialog closes unless the name was refused; the screen shows the error and keeps it open.
-                    if (text.isNotBlank()) { newDialog = false; renameId = null }
-                }) { Text(stringResource(R.string.voice_profile_save)) }
-            },
-            dismissButton = { TextButton(onClick = { newDialog = false; renameId = null }) { Text(stringResource(android.R.string.cancel)) } },
-        )
+            onDismiss = { newDialog = false; renameId = null },
+        ) {
+            com.anisync.android.presentation.settings.components.IrisTextField(text, { text = it.take(50) }, stringResource(R.string.voice_profile_name), isError = state.nameError)
+            if (state.nameError) Text(stringResource(R.string.voice_profile_name_error), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
     }
 }

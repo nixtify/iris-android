@@ -2367,4 +2367,7 @@
     <string name="ai_provider_custom_desc">OpenAI, Groq, Mistral or a server of your own</string>
     <string name="ai_custom_setup">Set up server</string>
     <string name="ai_custom_url">Address (https://…/v1)</string>
+    <string name="glance_no_events">Nothing in your calendar today</string>
+    <string name="glance_all_day">All day</string>
+    <string name="glance_alarm">Next alarm %1$s</string>
 </resources>

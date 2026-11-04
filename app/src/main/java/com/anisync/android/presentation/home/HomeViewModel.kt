@@ -137,7 +137,12 @@ class HomeViewModel @Inject constructor(
         speech.stop()
     }
 
-    init { viewModelScope.launch { runCatching { voice.warmUp() } } }
+    private val _glance = MutableStateFlow<app.iris.skills.Glance?>(null)
+    /** Today at a glance, shown as the big card above the conversation. */
+    val glance: StateFlow<app.iris.skills.Glance?> = _glance
+    fun refreshGlance() { viewModelScope.launch { _glance.value = runCatching { assistant.glance() }.getOrNull() } }
+
+    init { viewModelScope.launch { runCatching { voice.warmUp() } }; refreshGlance() }
 
     val lines = mutableStateListOf<Line>()
     var draft by mutableStateOf("")
