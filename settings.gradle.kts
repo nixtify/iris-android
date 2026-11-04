@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 rootProject.name = "AniSync"
 include(":app")
 include(":marmalade-stt")
+include(":marmalade-tts")
