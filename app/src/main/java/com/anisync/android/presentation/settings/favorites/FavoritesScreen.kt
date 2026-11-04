@@ -36,6 +36,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anisync.android.R
+import com.anisync.android.presentation.settings.components.IrisDialog
+import com.anisync.android.presentation.settings.components.IrisTextField
 import com.anisync.android.presentation.settings.SettingsGroup
 import com.anisync.android.presentation.settings.SettingsItem
 import com.anisync.android.presentation.settings.SettingsScreenScaffold
@@ -88,36 +90,30 @@ fun FavoritesScreen(
         var url by rememberSaveable { mutableStateOf("") }
         var pkg by rememberSaveable { mutableStateOf("") }
         var confirm by rememberSaveable { mutableStateOf(true) }
-        ModalBottomSheet(onDismissRequest = { sheet = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(stringResource(R.string.fav_add), style = MaterialTheme.typography.titleLarge)
-                OutlinedTextField(name, { name = it.take(80) }, label = { Text(stringResource(R.string.fav_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(phrase, { phrase = it.take(120) }, label = { Text(stringResource(R.string.fav_phrase)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = !isUrl, onClick = { isUrl = false }, label = { Text(stringResource(R.string.fav_type_app)) })
-                    FilterChip(selected = isUrl, onClick = { isUrl = true }, label = { Text(stringResource(R.string.fav_type_url)) })
-                }
-                if (isUrl) {
-                    OutlinedTextField(url, { url = it }, label = { Text(stringResource(R.string.fav_url)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                } else {
-                    Text(stringResource(R.string.fav_pick_app), style = MaterialTheme.typography.labelLarge)
-                    state.apps.forEach { (label, p) ->
-                        FilterChip(selected = pkg == p, onClick = { pkg = p; if (name.isBlank()) name = label }, label = { Text(label) })
-                    }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.fav_confirm), modifier = Modifier.weight(1f))
-                    Switch(checked = confirm, onCheckedChange = { confirm = it })
-                }
-                if (state.saveFailed) Text(stringResource(R.string.fav_error), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                Button(
-                    onClick = {
-                        val ok = if (isUrl) viewModel.addUrl(name, phrase, url, confirm) else viewModel.addApp(name, phrase, pkg, confirm)
-                        if (ok) sheet = false
-                    },
-                    enabled = name.isNotBlank() && phrase.isNotBlank() && (if (isUrl) url.isNotBlank() else pkg.isNotBlank()),
-                ) { Text(stringResource(R.string.voice_profile_save)) }
+        IrisDialog(
+            title = stringResource(R.string.fav_add),
+            confirmLabel = stringResource(R.string.voice_profile_save),
+            cancelLabel = stringResource(android.R.string.cancel),
+            confirmEnabled = name.isNotBlank() && phrase.isNotBlank() && (if (isUrl) url.isNotBlank() else pkg.isNotBlank()),
+            onConfirm = {
+                val ok = if (isUrl) viewModel.addUrl(name, phrase, url, confirm) else viewModel.addApp(name, phrase, pkg, confirm)
+                if (ok) sheet = false
+            },
+            onDismiss = { sheet = false },
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = !isUrl, onClick = { isUrl = false }, label = { Text(stringResource(R.string.fav_type_app)) })
+                FilterChip(selected = isUrl, onClick = { isUrl = true }, label = { Text(stringResource(R.string.fav_type_url)) })
             }
+            if (isUrl) IrisTextField(url, { url = it }, stringResource(R.string.fav_url))
+            else AppPickerField(state.apps, pkg, stringResource(R.string.fav_pick_app), { label, p -> pkg = p; if (name.isBlank()) name = label })
+            IrisTextField(name, { name = it.take(80) }, stringResource(R.string.fav_name))
+            IrisTextField(phrase, { phrase = it.take(120) }, stringResource(R.string.fav_phrase))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.fav_confirm), modifier = Modifier.weight(1f))
+                Switch(checked = confirm, onCheckedChange = { confirm = it })
+            }
+            if (state.saveFailed) Text(stringResource(R.string.fav_error), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
     }
 }

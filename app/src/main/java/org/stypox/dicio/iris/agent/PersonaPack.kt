@@ -226,7 +226,7 @@ object PersonaDefaults {
         val en = language == "en"
         val extra = SmallTalkExtras.extra(en)
         val base = mapOf(
-            Situation.WEATHER_IMPORTED to listOf(if (en) "For {city}, {period}: {temperature}. {condition} {advice}" else "Für {city}, {period}: {temperature}. {condition} {advice}"),
+            Situation.WEATHER_IMPORTED to if (en) listOf("{period} in {city}: {temperature}. {condition} {advice}", "{period} in {city} it is {temperature}. {condition} {advice}") else listOf("{period} in {city}: {temperature}. {condition} {advice}", "{period} sind es in {city} {temperature}. {condition} {advice}"),
             Situation.WEATHER_CONNECTION to listOf(if (en) "No weather data received. Set up the Breezy Weather connection in Settings → Weather." else "Es liegen keine Wetterdaten vor. Bitte in Einstellungen → Wetter die Breezy-Weather-Verbindung einrichten."),
             Situation.WEATHER_CITY_MISSING to listOf(if (en) "No data for {city} was shared. Add that place in Breezy Weather and refresh it." else "Für {city} wurden keine Daten geteilt. Bitte den Ort in Breezy Weather hinzufügen und aktualisieren."),
             Situation.WEATHER_PERIOD_MISSING to listOf(if (en) "The received data has no usable forecast for {city}, {period}. Please check Breezy Weather and its timezone setting." else "Die empfangenen Daten enthalten keine nutzbare Vorhersage für {city}, {period}. Bitte Breezy Weather und die eingestellte Zeitzone prüfen."),
@@ -264,7 +264,7 @@ object PersonaDefaults {
             Situation.CALENDAR_CONFIRM to listOf(if(en) "Save {title} on {date} at {time}, until {end}, in {calendar}?" else "Soll ich {title} am {date} um {time} Uhr bis {end} in {calendar} speichern?"),
             Situation.CALENDAR_CREATED to listOf(if(en) "Saved {title} in {calendar}, on {date} at {time}." else "{title} ist in {calendar} gespeichert, am {date} um {time} Uhr."),
             Situation.CALENDAR_UNCONFIRMED to listOf(if(en) "I could not verify whether {title} was saved. Please check the calendar before trying again." else "Ob {title} gespeichert wurde, konnte ich nicht bestätigen. Bitte prüfe den Kalender vor einem neuen Versuch."),
-            Situation.ACTION_SENT to listOf(if (en) "Request sent: {action}." else "Anfrage übergeben: {action}."),
+            Situation.ACTION_SENT to if (en) listOf("Opening {action}.", "Okay, {action} is opening.", "Sure, opening {action}.") else listOf("Ich öffne {action}.", "Okay, {action} wird geöffnet.", "Klar, {action} kommt."),
             Situation.BATTERY_STATUS to listOf(if (en) "Your battery is at {level} percent. {state}" else "Dein Akku hat {level} Prozent. {state}"),
             Situation.MEDIA_STATUS to listOf("{details}"),
             Situation.CALCULATION to if(en) listOf("The result is {result}.", "That gives {result}.") else listOf("Das ergibt {result}.", "Das Ergebnis ist {result}."),
