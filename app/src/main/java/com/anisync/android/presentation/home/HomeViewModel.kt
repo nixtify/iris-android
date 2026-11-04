@@ -137,6 +137,8 @@ class HomeViewModel @Inject constructor(
         speech.stop()
     }
 
+    init { viewModelScope.launch { runCatching { voice.warmUp() } } }
+
     val lines = mutableStateListOf<Line>()
     var draft by mutableStateOf("")
     private var nextId = 0L

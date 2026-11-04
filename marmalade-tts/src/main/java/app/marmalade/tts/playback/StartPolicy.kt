@@ -27,9 +27,6 @@ object StartPolicy {
     /** PrerollGate.MAX_PREROLL_CHUNKS: start within about one extra sentence at most. */
     const val MAX_HOLD_CHUNKS = 2
 
-    /** Iris patch: replies up to this length (played ms) are rendered in full before playback starts. */
-    const val IRIS_SHORT_REPLY_MS = 20_000.0
-
     data class Input(
         /** Played ms of contiguous audio buffered from the listener's position. */
         val bankedPlayedMs: Double,
@@ -48,9 +45,6 @@ object StartPolicy {
     fun shouldStart(input: Input): Boolean {
         if (input.bankedChunks == 0) return input.renderComplete && input.bankedPlayedMs > 0.0
         if (input.renderComplete) return true
-        // Iris patch: a short reply (an assistant answer, not an article) is rendered completely before it starts,
-        // so a slow sentence in the middle cannot leave a silent gap or a half word. It costs about a second.
-        if (input.bankedPlayedMs + input.remainingPlayedMs <= IRIS_SHORT_REPLY_MS) return false
         if (input.bankedChunks >= input.maxHoldChunks) return true
         val rtf = input.rtf ?: return false
         val deficit = max(0.0, rtf * input.speed - REALTIME_MARGIN)

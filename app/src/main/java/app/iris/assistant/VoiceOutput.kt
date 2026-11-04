@@ -46,6 +46,17 @@ class VoiceOutput @Inject constructor(
         return result.isSuccess
     }
 
+    /**
+     * Binds the speech service and loads the voice before the first reply, so the first answer is not spoken
+     * seconds late. setLanguage makes the service warm its engine (its own load-language hook).
+     */
+    suspend fun warmUp() {
+        val style = profiles.style() ?: return
+        val voice = voices.findById(style.voiceId) ?: return
+        if (installer.verify(voice.engine) !is InstallState.Installed) return
+        engine()?.let { runCatching { it.setLanguage(java.util.Locale.getDefault()) } }
+    }
+
     @Volatile private var tts: TextToSpeech? = null
 
     private suspend fun engine(): TextToSpeech? {
