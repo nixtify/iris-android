@@ -2060,6 +2060,7 @@
     <string name="not_ported_yet">Not connected in this build yet</string>
     <string name="settings_assistant">Assistant</string>
     <string name="settings_assistant_desc">AI providers, speech and song recognition</string>
+    <string name="speech_desc">Language, speech models, end of speech</string>
     <string name="assistant_section_ai">AI</string>
     <string name="assistant_section_voice">Voice</string>
     <string name="assistant_providers">Providers</string>
@@ -2074,4 +2075,38 @@
     <string name="home_mic_not_connected">Speech recognition is not connected in this build yet.</string>
     <string name="preview_sample_question">Sample question</string>
     <string name="preview_sample_answer">Sample answer</string>
+
+    <!-- Speech recognition settings -->
+    <string name="speech_title">Speech recognition</string>
+    <string name="speech_section_language">Language</string>
+    <string name="speech_language">Recognition language</string>
+    <string name="speech_language_auto">Follow the phone</string>
+    <string name="speech_section_models">Speech models</string>
+    <string name="speech_section_behavior">Listening</string>
+    <string name="speech_end_of_speech">End of speech</string>
+    <string name="speech_end_smart">Smart (recommended)</string>
+    <string name="speech_end_smart_desc">A small model decides whether you finished a sentence or only paused.</string>
+    <string name="speech_end_pause">After a pause</string>
+    <string name="speech_end_pause_desc">Stops listening as soon as you are silent for a moment.</string>
+    <string name="speech_keep_loaded">Keep model loaded</string>
+    <string name="speech_keep_loaded_desc">Faster start, uses memory while the app runs.</string>
+    <string name="speech_recommended">Recommended</string>
+    <string name="speech_quality_stars">Quality %1$d/5</string>
+    <string name="speech_state_installed">Installed</string>
+    <string name="speech_state_downloading">Downloading</string>
+    <string name="speech_state_paused">Paused</string>
+    <string name="speech_state_failed">Download failed</string>
+    <string name="speech_state_corrupt">Needs re-download</string>
+    <string name="speech_state_not_installed">Not downloaded</string>
+    <string name="speech_selected">In use</string>
+    <string name="speech_download">Download</string>
+    <string name="speech_resume">Resume</string>
+    <string name="speech_cancel">Pause download</string>
+    <string name="speech_discard">Discard download</string>
+    <string name="speech_use">Use this model</string>
+    <string name="speech_remove">Remove</string>
+    <string name="speech_languages">Languages: %1$s</string>
+    <string name="speech_many_languages">many languages</string>
+    <string name="speech_license">License: %1$s. The model is downloaded from its publisher and runs on this phone.</string>
+    <string name="speech_download_note">Models are not part of the app. Download needs a connection; recognition then works offline.</string>
 </resources>

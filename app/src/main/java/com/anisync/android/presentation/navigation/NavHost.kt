@@ -23,7 +23,7 @@ import androidx.navigation.compose.composable
 import com.anisync.android.presentation.home.HomeScreen
 import com.anisync.android.presentation.settings.AboutScreen
 import com.anisync.android.presentation.settings.AcknowledgmentsScreen
-import com.anisync.android.presentation.settings.AssistantSettingsScreen
+import com.anisync.android.presentation.settings.speech.SpeechRecognitionScreen
 import com.anisync.android.presentation.settings.GeneralScreen
 import com.anisync.android.presentation.settings.LanguageScreen
 import com.anisync.android.presentation.settings.LinksScreen
@@ -172,13 +172,13 @@ fun IrisNavHost(
                     onBackClick = { navController.popBackStack() }
                 )
             }
-            composable<SettingsAssistant>(
+            composable<SettingsSpeechRecognition>(
                 enterTransition = { sharedAxisZEnter() },
                 exitTransition = { sharedAxisZExit() },
                 popEnterTransition = { sharedAxisZPopEnter() },
                 popExitTransition = { sharedAxisZPopExit() }
             ) {
-                AssistantSettingsScreen(onBackClick = { navController.popBackStack() })
+                SpeechRecognitionScreen(onBackClick = { navController.popBackStack() })
             }
             composable<SettingsGeneral>(
                 enterTransition = { sharedAxisZEnter() },

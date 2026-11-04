@@ -136,11 +136,11 @@ fun SettingsScreen(
 
         val allCategories = listOf(
             CategoryData(
-                key = "assistant",
-                title = stringResource(R.string.settings_assistant),
-                subtitle = stringResource(R.string.settings_assistant_desc),
+                key = "speech",
+                title = stringResource(R.string.speech_title),
+                subtitle = stringResource(R.string.speech_desc),
                 icon = Icons.Outlined.Mic,
-                onClick = { onCategorySelected(SettingsCategory.Assistant) }
+                onClick = { onCategorySelected(SettingsCategory.SpeechRecognition) }
             ),
             CategoryData(
                 key = "general",
@@ -315,7 +315,7 @@ fun ExpressiveCategoryItem(
  *  show the selected state in the two-pane list-detail layout. (App Links has no category — never
  *  selected.) */
 private fun SettingsCategory.cardKey(): String = when (this) {
-    SettingsCategory.Assistant -> "assistant"
+    SettingsCategory.SpeechRecognition -> "speech"
     SettingsCategory.General -> "general"
     SettingsCategory.LookAndFeel -> "lookandfeel"
     SettingsCategory.Storage -> "storage"
@@ -325,7 +325,7 @@ private fun SettingsCategory.cardKey(): String = when (this) {
 private fun getCategoryColors(key: String, isDark: Boolean): Pair<Color, Color> {
     return if (isDark) {
         when (key) {
-            "assistant" -> Color(0xFF2E4B5F) to Color(0xFFB8E6FF)
+            "speech" -> Color(0xFF2E4B5F) to Color(0xFFB8E6FF)
             "general" -> Color(0xFF5F4100) to Color(0xFFFFDDB3)
             "lookandfeel" -> Color(0xFF7D5260) to Color(0xFFFFD8E4)
             "anilist" -> Color(0xFF2E4B5F) to Color(0xFFB8E6FF)
@@ -341,7 +341,7 @@ private fun getCategoryColors(key: String, isDark: Boolean): Pair<Color, Color> 
         }
     } else {
         when (key) {
-            "assistant" -> Color(0xFFB8E6FF) to Color(0xFF0E3346)
+            "speech" -> Color(0xFFB8E6FF) to Color(0xFF0E3346)
             "general" -> Color(0xFFFFDDB3) to Color(0xFF2A1800)
             "lookandfeel" -> Color(0xFFFFD8E4) to Color(0xFF631835)
             "anilist" -> Color(0xFFB8E6FF) to Color(0xFF0E3346)

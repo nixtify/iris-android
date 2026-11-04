@@ -10,9 +10,9 @@ object Home
 @Serializable
 object Settings
 
-/** Assistant: providers, voice, speech recognition and skills. */
+/** Speech recognition: language, models, listening behaviour. */
 @Serializable
-object SettingsAssistant
+object SettingsSpeechRecognition
 
 @Serializable
 object SettingsGeneral

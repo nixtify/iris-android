@@ -26,7 +26,7 @@ import androidx.navigation.compose.rememberNavController
 import com.anisync.android.R
 import com.anisync.android.presentation.navigation.DetailPanePlaceholder
 import com.anisync.android.presentation.navigation.SettingsAbout
-import com.anisync.android.presentation.navigation.SettingsAssistant
+import com.anisync.android.presentation.navigation.SettingsSpeechRecognition
 import com.anisync.android.presentation.navigation.SettingsAcknowledgments
 import com.anisync.android.presentation.navigation.SettingsGeneral
 import com.anisync.android.presentation.navigation.SettingsLanguage
@@ -93,7 +93,7 @@ fun SettingsListDetail(
 
 /** A Settings category that opens its own subscreen in the detail pane (App Links stays a dialog). */
 enum class SettingsCategory {
-    Assistant,
+    SpeechRecognition,
     General,
     LookAndFeel,
     Storage,
@@ -101,7 +101,7 @@ enum class SettingsCategory {
 }
 
 private fun SettingsCategory.toPaneRoute(): Any = when (this) {
-    SettingsCategory.Assistant -> SettingsAssistant
+    SettingsCategory.SpeechRecognition -> SettingsSpeechRecognition
     SettingsCategory.General -> SettingsGeneral
     SettingsCategory.LookAndFeel -> SettingsLookAndFeel
     SettingsCategory.Storage -> SettingsStorage
@@ -163,7 +163,9 @@ private fun SettingsDetailPane(
             slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.End) + fadeOut()
         },
     ) {
-        composable<SettingsAssistant> { AssistantSettingsScreen(onBackClick = popOrClose) }
+        composable<SettingsSpeechRecognition> {
+            com.anisync.android.presentation.settings.speech.SpeechRecognitionScreen(onBackClick = popOrClose)
+        }
         composable<SettingsGeneral> {
             GeneralScreen(
                 onBackClick = popOrClose,
