@@ -2189,4 +2189,25 @@
     <string name="onb_done_later">Not set up yet, finish it in Settings</string>
     <string name="onb_done_note">Iris never listens in the background. She only hears you after you tap the microphone.</string>
     <string name="onb_done_cta">Start using Iris</string>
+    <string name="services_title">Services</string>
+    <string name="services_desc">Calendar, weather, alarms and their permissions</string>
+    <string name="services_section_voice">Listening</string>
+    <string name="services_section_calendar">Calendar</string>
+    <string name="services_calendar_read">Read calendar</string>
+    <string name="services_calendar_read_desc">To tell you what is on a day. Iris only reads the dates you ask about.</string>
+    <string name="services_calendar_write">Add appointments</string>
+    <string name="services_calendar_write_desc">Only used after you confirm an appointment Iris read back to you.</string>
+    <string name="services_section_weather">Weather</string>
+    <string name="services_weather_enable">Weather from Breezy Weather</string>
+    <string name="services_weather_enable_desc">Iris has no weather source of its own. Breezy Weather (a separate app) shares its forecast with Iris on this phone. Turn this on, then in Breezy Weather share weather data with Iris.</string>
+    <string name="services_weather_status">Received data</string>
+    <string name="services_weather_off">Off</string>
+    <string name="services_weather_none">Nothing received yet. Refresh Breezy Weather.</string>
+    <string name="services_weather_received">%1$s, last update %2$s</string>
+    <string name="services_weather_city">Default place</string>
+    <string name="services_weather_city_desc">Used when you ask about the weather without a place. It must match a place in Breezy Weather.</string>
+    <string name="services_weather_city_save">Save place</string>
+    <string name="services_section_clock">Alarms and timers</string>
+    <string name="services_clock_title">Handled by your clock app</string>
+    <string name="services_clock_desc">Iris hands alarms and timers to the clock app on this phone. No permission is needed, and Android does not always confirm them, so Iris says so.</string>
 </resources>

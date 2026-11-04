@@ -9,6 +9,10 @@
     <!-- Alarms and timers are handed to the installed clock app (AlarmClock intents). -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
 
+    <!-- Calendar skill: read for "what is on tomorrow", write only after you confirm an appointment. Asked for in Settings, Services. -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
+
     <!--
       Package visibility (Android 11+): declare that we interact with web browsers so the app can
       resolve and explicitly target one when opening links externally (see AppLinksUtil.openInBrowser).
@@ -16,6 +20,7 @@
     -->
     <queries>
         <package android:name="com.google.android.deskclock" />
+        <package android:name="org.breezyweather" />
         <intent>
             <action android:name="android.intent.action.SET_ALARM" />
         </intent>
@@ -139,6 +144,18 @@
                 android:resource="@xml/filepaths" />
         </provider>
 
-        </application>
+    
+        <!-- Passive weather import from Breezy Weather (Gadgetbridge broadcast). Disabled until you
+             switch it on in Settings, Services; no service, polling, network or location access. -->
+        <receiver
+            android:name="org.stypox.dicio.iris.weather.BreezyReceiver"
+            android:exported="true"
+            android:enabled="false"
+            android:label="Iris">
+            <intent-filter>
+                <action android:name="nodomain.freeyourgadget.gadgetbridge.ACTION_GENERIC_WEATHER" />
+            </intent-filter>
+        </receiver>
+    </application>
 
 </manifest>

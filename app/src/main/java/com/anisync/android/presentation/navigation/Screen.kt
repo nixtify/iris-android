@@ -26,6 +26,10 @@ object SettingsVoiceOutput
 @Serializable
 object SettingsAiProvider
 
+/** Services: calendar, weather, clock and the permissions they need. */
+@Serializable
+object SettingsServices
+
 @Serializable
 object SettingsGeneral
 

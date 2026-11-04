@@ -1,0 +1,183 @@
+package com.anisync.android.presentation.settings.services
+
+import android.Manifest
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.LocationCity
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.anisync.android.R
+import com.anisync.android.presentation.settings.SettingsBlock
+import com.anisync.android.presentation.settings.SettingsGroup
+import com.anisync.android.presentation.settings.SettingsItem
+import com.anisync.android.presentation.settings.SettingsScreenScaffold
+import com.anisync.android.presentation.settings.SettingsSectionLabel
+import com.anisync.android.presentation.settings.SwitchSettingsItem
+import java.text.DateFormat
+import java.util.Date
+
+/**
+ * Services: what the assistant can do with other apps and data, and the permission each one needs, on one page.
+ * Nothing is requested before you tap Allow here (or in setup).
+ */
+@Composable
+fun ServicesScreen(
+    onBackClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: ServicesViewModel = hiltViewModel(),
+) {
+    val context = LocalContext.current
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
+
+    val calendarLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { viewModel.refresh() }
+    val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { viewModel.refresh() }
+    val openAppSettings = {
+        context.startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    }
+    var city by rememberSaveable(state.defaultCity) { mutableStateOf(state.defaultCity) }
+
+    SettingsScreenScaffold(
+        title = stringResource(R.string.services_title),
+        onBackClick = onBackClick,
+        modifier = modifier,
+    ) {
+        SettingsSectionLabel(stringResource(R.string.services_section_voice))
+        SettingsGroup {
+            PermissionItem(
+                icon = Icons.Outlined.Mic,
+                title = stringResource(R.string.onb_perm_mic),
+                subtitle = stringResource(R.string.onb_perm_mic_desc),
+                granted = state.micGranted,
+                onAllow = { micLauncher.launch(Manifest.permission.RECORD_AUDIO) },
+                onSettings = openAppSettings,
+            )
+        }
+
+        SettingsSectionLabel(stringResource(R.string.services_section_calendar))
+        SettingsGroup {
+            PermissionItem(
+                icon = Icons.Outlined.CalendarMonth,
+                title = stringResource(R.string.services_calendar_read),
+                subtitle = stringResource(R.string.services_calendar_read_desc),
+                granted = state.calendarRead,
+                onAllow = { calendarLauncher.launch(arrayOf(Manifest.permission.READ_CALENDAR)) },
+                onSettings = openAppSettings,
+            )
+            PermissionItem(
+                icon = Icons.Outlined.CalendarMonth,
+                title = stringResource(R.string.services_calendar_write),
+                subtitle = stringResource(R.string.services_calendar_write_desc),
+                granted = state.calendarWrite,
+                onAllow = { calendarLauncher.launch(arrayOf(Manifest.permission.WRITE_CALENDAR)) },
+                onSettings = openAppSettings,
+            )
+        }
+
+        SettingsSectionLabel(stringResource(R.string.services_section_weather))
+        SettingsGroup {
+            SwitchSettingsItem(
+                icon = Icons.Outlined.Cloud,
+                title = stringResource(R.string.services_weather_enable),
+                subtitle = stringResource(R.string.services_weather_enable_desc),
+                checked = state.weatherEnabled,
+                onCheckedChange = viewModel::setWeatherEnabled,
+            )
+            SettingsItem(
+                icon = Icons.Outlined.LocationCity,
+                title = stringResource(R.string.services_weather_status),
+                subtitle = when {
+                    !state.weatherEnabled -> stringResource(R.string.services_weather_off)
+                    state.weatherPlaces.isEmpty() -> stringResource(R.string.services_weather_none)
+                    else -> stringResource(
+                        R.string.services_weather_received,
+                        state.weatherPlaces.joinToString(", "),
+                        state.weatherReceivedAt?.let { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it)) } ?: "?",
+                    )
+                },
+                onClick = {},
+                enabled = false,
+            )
+            SettingsBlock {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = city,
+                        onValueChange = { city = it },
+                        label = { Text(stringResource(R.string.services_weather_city)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(stringResource(R.string.services_weather_city_desc), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedButton(onClick = { viewModel.setDefaultCity(city) }, enabled = city.trim() != state.defaultCity) {
+                        Text(stringResource(R.string.services_weather_city_save))
+                    }
+                }
+            }
+        }
+
+        SettingsSectionLabel(stringResource(R.string.services_section_clock))
+        SettingsGroup {
+            SettingsItem(
+                icon = Icons.Outlined.Alarm,
+                title = stringResource(R.string.services_clock_title),
+                subtitle = stringResource(R.string.services_clock_desc),
+                onClick = {},
+                enabled = false,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PermissionItem(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    subtitle: String,
+    granted: Boolean,
+    onAllow: () -> Unit,
+    onSettings: () -> Unit,
+) {
+    SettingsItem(
+        icon = icon,
+        title = title,
+        subtitle = subtitle,
+        onClick = if (granted) onSettings else onAllow,
+        trailingContent = {
+            if (granted) Icon(Icons.Filled.CheckCircle, stringResource(R.string.onb_perm_granted), tint = MaterialTheme.colorScheme.primary)
+            else Button(onClick = onAllow) { Text(stringResource(R.string.onb_perm_allow)) }
+        },
+    )
+}

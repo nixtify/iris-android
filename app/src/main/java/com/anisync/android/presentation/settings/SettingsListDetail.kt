@@ -29,6 +29,7 @@ import com.anisync.android.presentation.navigation.SettingsAbout
 import com.anisync.android.presentation.navigation.SettingsSpeechRecognition
 import com.anisync.android.presentation.navigation.SettingsVoiceOutput
 import com.anisync.android.presentation.navigation.SettingsAiProvider
+import com.anisync.android.presentation.navigation.SettingsServices
 import com.anisync.android.presentation.navigation.SettingsAcknowledgments
 import com.anisync.android.presentation.navigation.SettingsGeneral
 import com.anisync.android.presentation.navigation.SettingsLanguage
@@ -98,6 +99,7 @@ enum class SettingsCategory {
     SpeechRecognition,
     VoiceOutput,
     AiProvider,
+    Services,
     General,
     LookAndFeel,
     Storage,
@@ -108,6 +110,7 @@ private fun SettingsCategory.toPaneRoute(): Any = when (this) {
     SettingsCategory.SpeechRecognition -> SettingsSpeechRecognition
     SettingsCategory.VoiceOutput -> SettingsVoiceOutput
     SettingsCategory.AiProvider -> SettingsAiProvider
+    SettingsCategory.Services -> SettingsServices
     SettingsCategory.General -> SettingsGeneral
     SettingsCategory.LookAndFeel -> SettingsLookAndFeel
     SettingsCategory.Storage -> SettingsStorage
@@ -177,6 +180,9 @@ private fun SettingsDetailPane(
         }
         composable<SettingsAiProvider> {
             com.anisync.android.presentation.settings.ai.AiProviderScreen(onBackClick = popOrClose)
+        }
+        composable<SettingsServices> {
+            com.anisync.android.presentation.settings.services.ServicesScreen(onBackClick = popOrClose)
         }
         composable<SettingsGeneral> {
             GeneralScreen(

@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.provider.AlarmClock
 import app.iris.log.IrisLog
+import app.iris.skills.CalendarService
+import app.iris.skills.WeatherService
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalDate
 import java.time.LocalTime
@@ -14,7 +16,16 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import org.stypox.dicio.iris.agent.PersonaDefaults
 import org.stypox.dicio.iris.agent.Situation
+import org.stypox.dicio.iris.calendar.CalendarDraft
+import org.stypox.dicio.iris.calendar.DeviceCalendar
 import org.stypox.dicio.iris.chat.LocalChat
+import org.stypox.dicio.iris.dialogue.DialogReply
+import org.stypox.dicio.iris.nlu.DateExtractor
+import org.stypox.dicio.iris.nlu.Normalizer
+import org.stypox.dicio.iris.nlu.TimeExtractor
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import org.stypox.dicio.iris.classic.AlarmActions
 import org.stypox.dicio.iris.lumo.LumoReply
 import org.stypox.dicio.iris.lumo.LumoUnavailable
@@ -44,8 +55,17 @@ class Assistant @Inject constructor(
 ) {
     private val alarms = AlarmActions(context)
 
-    /** The intent that asked a question back (which place? which time?), until it is answered. */
-    private var pending: RoutedIntent? = null
+    private val weather = WeatherService(context)
+    private val calendar = CalendarService(context)
+
+    /** What Iris asked the user back, until it is answered or the user says something else. */
+    private sealed interface Pending {
+        data class Slot(val intent: RoutedIntent) : Pending
+        data class Draft(val draft: CalendarDraft) : Pending
+        data class Choose(val draft: CalendarDraft, val calendars: List<DeviceCalendar>, val start: Instant) : Pending
+        data class Confirm(val draft: CalendarDraft, val calendar: DeviceCalendar, val start: Instant, val zone: ZoneId) : Pending
+    }
+    private var pending: Pending? = null
 
     suspend fun respond(input: String): Reply {
         val text = input.trim()
@@ -56,9 +76,9 @@ class Assistant @Inject constructor(
             persona.render(situation, slots) ?: ""
 
         // 1. An open question from the last turn gets first refusal on this input.
-        pending?.let { previous ->
+        pending?.let { open ->
             pending = null
-            IntentRouter.followUp(previous, text, lang)?.let { return handle(it, lang, locale, ::say) }
+            continueDialog(open, text, lang, locale, ::say)?.let { return it }
         }
 
         // 2. Small talk.
@@ -67,7 +87,7 @@ class Assistant @Inject constructor(
         }
 
         // 3. Things the phone can do or answer by itself.
-        IntentRouter.route(text, lang)?.let { return handle(it, lang, locale, ::say) }
+        IntentRouter.route(text, lang)?.let { return handle(it, text, lang, locale, ::say) }
 
         // 4. Everything else: the AI provider, if the user set one up.
         return askProvider(text, lang, ::say)
@@ -75,11 +95,17 @@ class Assistant @Inject constructor(
 
     private suspend fun handle(
         intent: RoutedIntent,
+        raw: String,
         lang: String,
         locale: Locale,
         say: (Situation, Map<String, String>) -> String,
     ): Reply {
         IrisLog.d("Assistant", "route ${intent.kind} clarification=${intent.clarification}")
+        // A weather question without a place uses the saved default (or the only place Breezy shared).
+        @Suppress("NAME_SHADOWING")
+        val intent = if (intent.kind == IntentKind.WEATHER && intent.clarification == Clarification.PLACE) {
+            weather.fallbackCity()?.let { intent.copy(place = it, clarification = null) } ?: intent
+        } else intent
         intent.clarification?.let { c ->
             return when (c) {
                 Clarification.TIME -> ask(intent, say(Situation.ASK_TIME, emptyMap()))
@@ -111,17 +137,108 @@ class Assistant @Inject constructor(
                 else "Android does not let me read or cancel running timers. Please open the clock app.",
                 ok = false,
             )
-            IntentKind.WEATHER, IntentKind.CALENDAR_QUERY, IntentKind.CALENDAR_CREATE -> Reply(
-                if (lang == "de") "Diese Funktion ist in der neuen Version noch nicht eingerichtet."
-                else "That feature is not set up in this version yet.",
-                ok = false,
-            )
+            IntentKind.WEATHER -> Reply(weather.answer(intent, locale))
+            IntentKind.CALENDAR_QUERY -> when (val r = calendar.agenda(intent, locale)) {
+                is CalendarService.Result.Text -> Reply(r.text)
+                is CalendarService.Result.NeedsPermission -> Reply(r.text, ok = false)
+            }
+            IntentKind.CALENDAR_CREATE -> advance(CalendarDraft.parse(raw, LocalDate.now()), locale, say)
         }
     }
 
     private fun ask(intent: RoutedIntent, question: String): Reply {
-        pending = intent
+        pending = Pending.Slot(intent)
         return Reply(question)
+    }
+
+    // --- dialogs ---------------------------------------------------------------------------------
+
+    private suspend fun continueDialog(
+        open: Pending, input: String, lang: String, locale: Locale,
+        say: (Situation, Map<String, String>) -> String,
+    ): Reply? = when (open) {
+        is Pending.Slot -> IntentRouter.followUp(open.intent, input, lang)?.let { handle(it, input, lang, locale, say) }
+        is Pending.Draft -> {
+            val d = open.draft
+            val n = Normalizer.normalize(input)
+            val parsed = CalendarDraft.parse(input, LocalDate.now())
+            val updated = when {
+                d.date == null -> DateExtractor.extract(n, LocalDate.now()).takeUnless { it.invalid }?.slot?.date
+                    ?.let { d.copy(date = it, time = d.time ?: parsed.time, title = d.title ?: parsed.title) }
+                d.time == null -> TimeExtractor.extract(n).takeUnless { it.invalid || it.ambiguous }?.time
+                    ?.let { d.copy(time = it, title = d.title ?: parsed.title) }
+                else -> (parsed.title ?: input.trim())
+                    .takeIf { it.isNotBlank() && it.length <= 120 && DialogReply.confirmation(it) == null }
+                    ?.let { d.copy(title = it) }
+            }
+            updated?.let { advance(it, locale, say) }
+        }
+        is Pending.Choose -> DialogReply.ordinal(input)?.takeIf { it in 1..open.calendars.size }
+            ?.let { confirmation(open.draft, open.calendars[it - 1], open.start, open.zone(), locale, say) }
+        is Pending.Confirm -> when (DialogReply.confirmation(input)) {
+            true -> save(open, locale, say)
+            false -> Reply(say(Situation.DIALOG_CANCELLED, emptyMap()))
+            null -> null
+        }
+    }
+
+    private fun Pending.Choose.zone(): ZoneId = ZoneId.systemDefault()
+
+    private suspend fun advance(draft: CalendarDraft, locale: Locale, say: (Situation, Map<String, String>) -> String): Reply {
+        val en = locale.language != "de"
+        if (draft.invalid) return Reply(
+            if (en) "The date, time or duration is not clearly valid. The appointment was not saved."
+            else "Datum, Uhrzeit oder Dauer sind nicht eindeutig gültig. Der Termin wurde nicht gespeichert.", ok = false,
+        )
+        val missing = when {
+            draft.date == null -> Situation.CALENDAR_ASK_DATE
+            draft.time == null -> Situation.ASK_TIME
+            draft.title == null -> Situation.CALENDAR_ASK_TITLE
+            else -> null
+        }
+        if (missing != null) { pending = Pending.Draft(draft); return Reply(say(missing, emptyMap())) }
+
+        if (!calendar.canWrite) return Reply(
+            if (en) "I need permission to write to your calendar. Allow it in Settings, Services."
+            else "Ich brauche die Erlaubnis, in deinen Kalender zu schreiben. Erlaube sie unter Einstellungen, Dienste.", ok = false,
+        )
+        val zone = ZoneId.systemDefault()
+        val start = org.stypox.dicio.iris.alarm.AlarmPlan.resolve(draft.date!!, draft.time!!, ZonedDateTime.now(zone))
+            ?: return Reply(
+                if (en) "That start time is in the past or unclear because of a clock change."
+                else "Diese Startzeit liegt in der Vergangenheit oder ist durch die Zeitumstellung nicht eindeutig.", ok = false,
+            )
+        val calendars = try { calendar.writableCalendars() } catch (_: Exception) {
+            return Reply(if (en) "Calendars could not be read." else "Die Kalender konnten nicht gelesen werden.", ok = false)
+        }
+        if (calendars.isEmpty()) return Reply(
+            if (en) "There is no writable visible calendar." else "Es ist kein beschreibbarer, eingeblendeter Kalender vorhanden.", ok = false,
+        )
+        if (calendars.size == 1) return confirmation(draft, calendars.single(), start, zone, locale, say)
+        pending = Pending.Choose(draft, calendars, start)
+        return Reply(say(Situation.CALENDAR_CHOOSE, mapOf("choices" to calendars.mapIndexed { i, c -> "${i + 1}: ${c.name}" }.joinToString(". "))))
+    }
+
+    private fun confirmation(
+        draft: CalendarDraft, cal: DeviceCalendar, start: Instant, zone: ZoneId, locale: Locale,
+        say: (Situation, Map<String, String>) -> String,
+    ): Reply {
+        pending = Pending.Confirm(draft, cal, start, zone)
+        val date = draft.date!!.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale))
+        val end = start.plusSeconds(draft.minutes * 60).atZone(zone).format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).withLocale(locale))
+        return Reply(say(Situation.CALENDAR_CONFIRM, mapOf("title" to draft.title!!, "date" to date, "time" to draft.time.toString(), "end" to end, "calendar" to cal.name)))
+    }
+
+    private suspend fun save(c: Pending.Confirm, locale: Locale, say: (Situation, Map<String, String>) -> String): Reply {
+        val en = locale.language != "de"
+        if (ZoneId.systemDefault() != c.zone || !c.start.isAfter(Instant.now())) return Reply(
+            if (en) "The start time changed or has passed. Please ask again." else "Die Startzeit hat sich geändert oder ist vergangen. Bitte frage noch einmal.", ok = false,
+        )
+        val saved = calendar.create(c.draft, c.calendar, c.start)
+        IrisLog.d("Assistant", "calendar create verified=$saved")
+        val date = c.draft.date!!.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale))
+        return if (saved) Reply(say(Situation.CALENDAR_CREATED, mapOf("title" to c.draft.title!!, "date" to date, "time" to c.draft.time.toString(), "calendar" to c.calendar.name)))
+        else Reply(say(Situation.CALENDAR_UNCONFIRMED, mapOf("title" to c.draft.title!!)), ok = false)
     }
 
     private fun setTimer(seconds: Int, name: String?, lang: String): Reply {
