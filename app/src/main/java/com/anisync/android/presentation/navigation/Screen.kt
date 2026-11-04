@@ -18,9 +18,21 @@ object Settings
 @Serializable
 object SettingsSpeechRecognition
 
-/** Voice output: voice engines and the voice Iris speaks with. */
+/** Voice output menu. */
 @Serializable
 object SettingsVoiceOutput
+
+@Serializable
+object SettingsVoiceStyle
+
+@Serializable
+object SettingsVoiceProfiles
+
+@Serializable
+object SettingsVoiceSounds
+
+@Serializable
+object SettingsVoiceEngines
 
 /** AI assistant: optional online AI provider. */
 @Serializable

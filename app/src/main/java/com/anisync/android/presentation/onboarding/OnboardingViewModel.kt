@@ -69,6 +69,7 @@ class OnboardingViewModel @Inject constructor(
     private val ttsDownloads: VoiceDownloads,
     private val ttsSettings: TtsSettings,
     private val voices: VoiceMetaDao,
+    private val profiles: app.iris.voice.VoiceProfiles,
 ) : ViewModel() {
 
     private val step = MutableStateFlow(OnboardingStep.WELCOME)
@@ -129,7 +130,7 @@ class OnboardingViewModel @Inject constructor(
                     if (current == null || current.engine != ttsEngine.name) {
                         voices.getByEngine(ttsEngine.name).first()
                             .firstOrNull { it.languageCode.startsWith(phoneLanguage, true) }
-                            ?.let { ttsSettings.setDefaultVoiceId(it.id) }
+                            ?.let { v -> ttsSettings.setDefaultVoiceId(v.id); profiles.ensureActive(v) }
                     }
                 }
             }

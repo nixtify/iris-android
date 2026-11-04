@@ -6,6 +6,7 @@ import app.marmalade.tts.data.SettingsRepository
 import app.marmalade.tts.data.db.VoiceMetaDao
 import app.marmalade.tts.install.EngineInstaller
 import app.marmalade.tts.install.InstallState
+import app.iris.voice.VoiceProfiles
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.first
@@ -20,16 +21,19 @@ class VoiceOutput @Inject constructor(
     private val settings: SettingsRepository,
     private val voices: VoiceMetaDao,
     private val installer: EngineInstaller,
+    private val profiles: VoiceProfiles,
 ) {
     suspend fun speak(text: String): Boolean {
         if (text.isBlank()) return false
-        val id = settings.defaultVoiceId.first()
-        val voice = voices.findById(id) ?: return false
+        val style = profiles.style() ?: return false
+        val voice = voices.findById(style.voiceId) ?: return false
         if (installer.verify(voice.engine) !is InstallState.Installed) {
-            IrisLog.d("Voice", "no installed voice for $id")
+            IrisLog.d("Voice", "no installed voice for ${style.voiceId}")
             return false
         }
-        val result = player.speak(text, id)
+        val result = player.speak(
+            text, style.voiceId, style.speed, style.effectBlocks, style.phonemizationLanguage, style.expressiveness, style.sentencePauseMs,
+        )
         result.exceptionOrNull()?.let { IrisLog.w("Voice", "speak failed: ${it.message}") }
         return result.isSuccess
     }

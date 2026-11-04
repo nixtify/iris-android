@@ -140,7 +140,7 @@ private fun LanguagesValue(codes: Set<String>) {
 
 /** Five segments, lit ones in the traffic-light colour of how full the meter is, the rest outlined. */
 @Composable
-private fun Meter(fill: Int, segments: Int, modifier: Modifier = Modifier) {
+internal fun Meter(fill: Int, segments: Int, modifier: Modifier = Modifier) {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val on = bandColor(fill, segments, dark)
     val off = if (dark) Color(0xFFA8A29E) else Color(0xFF78716C)

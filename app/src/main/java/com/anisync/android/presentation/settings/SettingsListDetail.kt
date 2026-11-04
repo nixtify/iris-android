@@ -28,6 +28,10 @@ import com.anisync.android.presentation.navigation.DetailPanePlaceholder
 import com.anisync.android.presentation.navigation.SettingsAbout
 import com.anisync.android.presentation.navigation.SettingsSpeechRecognition
 import com.anisync.android.presentation.navigation.SettingsVoiceOutput
+import com.anisync.android.presentation.navigation.SettingsVoiceStyle
+import com.anisync.android.presentation.navigation.SettingsVoiceProfiles
+import com.anisync.android.presentation.navigation.SettingsVoiceSounds
+import com.anisync.android.presentation.navigation.SettingsVoiceEngines
 import com.anisync.android.presentation.navigation.SettingsAiProvider
 import com.anisync.android.presentation.navigation.SettingsServices
 import com.anisync.android.presentation.navigation.SettingsMemory
@@ -179,8 +183,18 @@ private fun SettingsDetailPane(
             com.anisync.android.presentation.settings.speech.SpeechRecognitionScreen(onBackClick = popOrClose)
         }
         composable<SettingsVoiceOutput> {
-            com.anisync.android.presentation.settings.voice.VoiceOutputScreen(onBackClick = popOrClose)
+            com.anisync.android.presentation.settings.voice.VoiceOutputScreen(
+                onBackClick = popOrClose,
+                onOpenStyle = { paneNav.navigate(SettingsVoiceStyle) },
+                onOpenProfiles = { paneNav.navigate(SettingsVoiceProfiles) },
+                onOpenSounds = { paneNav.navigate(SettingsVoiceSounds) },
+                onOpenEngines = { paneNav.navigate(SettingsVoiceEngines) },
+            )
         }
+        composable<SettingsVoiceStyle> { com.anisync.android.presentation.settings.voice.VoiceStyleScreen(onBackClick = popOrClose) }
+        composable<SettingsVoiceProfiles> { com.anisync.android.presentation.settings.voice.VoiceProfilesScreen(onBackClick = popOrClose) }
+        composable<SettingsVoiceSounds> { com.anisync.android.presentation.settings.voice.VoiceSoundsScreen(onBackClick = popOrClose) }
+        composable<SettingsVoiceEngines> { com.anisync.android.presentation.settings.voice.VoiceEnginesScreen(onBackClick = popOrClose) }
         composable<SettingsAiProvider> {
             com.anisync.android.presentation.settings.ai.AiProviderScreen(onBackClick = popOrClose)
         }

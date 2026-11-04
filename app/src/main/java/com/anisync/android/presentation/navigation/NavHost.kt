@@ -200,8 +200,44 @@ fun IrisNavHost(
                 popExitTransition = { sharedAxisZPopExit() }
             ) {
                 com.anisync.android.presentation.settings.voice.VoiceOutputScreen(
-                    onBackClick = { navController.popBackStack() }
+                    onBackClick = { navController.popBackStack() },
+                    onOpenStyle = { navController.navigate(SettingsVoiceStyle) },
+                    onOpenProfiles = { navController.navigate(SettingsVoiceProfiles) },
+                    onOpenSounds = { navController.navigate(SettingsVoiceSounds) },
+                    onOpenEngines = { navController.navigate(SettingsVoiceEngines) },
                 )
+            }
+            composable<SettingsVoiceStyle>(
+                enterTransition = { sharedAxisZEnter() },
+                exitTransition = { sharedAxisZExit() },
+                popEnterTransition = { sharedAxisZPopEnter() },
+                popExitTransition = { sharedAxisZPopExit() }
+            ) {
+                com.anisync.android.presentation.settings.voice.VoiceStyleScreen(onBackClick = { navController.popBackStack() })
+            }
+            composable<SettingsVoiceProfiles>(
+                enterTransition = { sharedAxisZEnter() },
+                exitTransition = { sharedAxisZExit() },
+                popEnterTransition = { sharedAxisZPopEnter() },
+                popExitTransition = { sharedAxisZPopExit() }
+            ) {
+                com.anisync.android.presentation.settings.voice.VoiceProfilesScreen(onBackClick = { navController.popBackStack() })
+            }
+            composable<SettingsVoiceSounds>(
+                enterTransition = { sharedAxisZEnter() },
+                exitTransition = { sharedAxisZExit() },
+                popEnterTransition = { sharedAxisZPopEnter() },
+                popExitTransition = { sharedAxisZPopExit() }
+            ) {
+                com.anisync.android.presentation.settings.voice.VoiceSoundsScreen(onBackClick = { navController.popBackStack() })
+            }
+            composable<SettingsVoiceEngines>(
+                enterTransition = { sharedAxisZEnter() },
+                exitTransition = { sharedAxisZExit() },
+                popEnterTransition = { sharedAxisZPopEnter() },
+                popExitTransition = { sharedAxisZPopExit() }
+            ) {
+                com.anisync.android.presentation.settings.voice.VoiceEnginesScreen(onBackClick = { navController.popBackStack() })
             }
             composable<SettingsAiProvider>(
                 enterTransition = { sharedAxisZEnter() },
