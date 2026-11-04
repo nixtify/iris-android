@@ -95,6 +95,8 @@ class Assistant @Inject constructor(
     private val favorites = FavoritesService(context)
     private val overview = OverviewService(context, alarms, weather)
     val contacts = app.iris.skills.ContactsService(context)
+    /** A card shown while a long task runs (listening to a song). */
+    val progress = kotlinx.coroutines.flow.MutableStateFlow<ChatCard?>(null)
     suspend fun glance(): app.iris.skills.Glance = overview.glance(java.util.Locale.getDefault().let { if (it.language == "de") Locale.GERMAN else Locale.ENGLISH })
 
     /** What Iris asked the user back, until it is answered or the user says something else. */
@@ -249,7 +251,8 @@ class Assistant @Inject constructor(
         // 3c. "What song is this?": records 8 seconds and asks the provider chosen in Settings.
         if (songs.matches(text, lang)) {
             skill = "song"
-            val r = songs.recognize(locale)
+            progress.value = ChatCard.SongListening
+            val r = try { songs.recognize(locale) } finally { progress.value = null }
             return Reply(r.text, r.ok, r.track?.let { ChatCard.Song(it, r.source) })
         }
 
@@ -260,7 +263,14 @@ class Assistant @Inject constructor(
         }
 
         // 3d. Flashlight and phone switches (Wi-Fi, Bluetooth, ...).
-        system.parseFlashlight(text, lang)?.let { skill = "flashlight"; return Reply(system.flashlight(it, locale)) }
+        system.parseFlashlight(text, lang)?.let { f ->
+            skill = "flashlight"
+            val said = system.flashlight(f, locale)
+            val pack = PersonaDefaults.pack(lang)
+            val onOk = pack.responses[Situation.FLASHLIGHT_ON]?.contains(said) == true
+            val offOk = pack.responses[Situation.FLASHLIGHT_OFF]?.contains(said) == true
+            return if (onOk || offOk) Reply(said, card = ChatCard.Status(if (onOk) StatusKind.FLASHLIGHT_ON else StatusKind.FLASHLIGHT_OFF, said), spoken = said, quiet = true) else Reply(said)
+        }
         SystemCommands.parse(text, lang)?.let { skill = "system"; return Reply(system.run(it, locale)) }
 
         // 3m. Music follow-ups: "again", "a different one" (the music app has no memory, Iris has).
@@ -270,7 +280,18 @@ class Assistant @Inject constructor(
         ExtraCommandParser.parse(text, lang)?.let { cmd ->
             skill = cmd.kind.name.lowercase()
             if (cmd.kind == org.stypox.dicio.iris.actions.ExtraKind.MUSIC && cmd.text.isNotBlank()) lastMusic = cmd.text
-            return Reply(device.run(cmd, locale))
+            val text = device.run(cmd, locale)
+            val de = locale.language == "de"
+            val card: ChatCard? = when (cmd.kind) {
+                org.stypox.dicio.iris.actions.ExtraKind.BATTERY -> device.batteryStatus()?.let { (pct, charging) ->
+                    ChatCard.Status(StatusKind.BATTERY, "$pct %", if (charging) (if (de) "lädt" else "charging") else null, pct / 100f)
+                }
+                org.stypox.dicio.iris.actions.ExtraKind.CALCULATE -> device.calculation(cmd.text, locale)?.let { (expr, res) ->
+                    ChatCard.Status(StatusKind.CALCULATION, res, expr)
+                }
+                else -> null
+            }
+            return if (card != null) Reply(text, card = card, spoken = text, quiet = true) else Reply(text)
         }
 
         // 3. Things the phone can do or answer by itself.
@@ -310,7 +331,11 @@ class Assistant @Inject constructor(
             }
         }
         return when (intent.kind) {
-            IntentKind.TIME -> Reply(say(Situation.TIME, mapOf("time" to LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")))))
+            IntentKind.TIME -> {
+                val now = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
+                val said = say(Situation.TIME, mapOf("time" to now))
+                Reply(said, card = ChatCard.Status(StatusKind.TIME, now, LocalDate.now().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale))), spoken = said, quiet = true)
+            }
             IntentKind.DATE -> Reply(
                 say(Situation.DATE, mapOf("date" to LocalDate.now().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale)))),
             )
@@ -318,7 +343,8 @@ class Assistant @Inject constructor(
                 val time = intent.time ?: return ask(intent, say(Situation.ASK_TIME, emptyMap()))
                 val r = alarms.set(time.hour, time.minute, intent.date?.date?.takeIf { it != LocalDate.now() }, locale)
                 IrisLog.d("Assistant", "alarm set ok=${r.ok}")
-                Reply(r.text, r.ok)
+                if (r.ok) Reply(r.text, card = ChatCard.Status(StatusKind.ALARM, "%02d:%02d".format(time.hour, time.minute), intent.date?.date?.takeIf { it != LocalDate.now() }?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))))
+                else Reply(r.text, false)
             }
             IntentKind.ALARM_NEXT -> alarms.describeNext().let { Reply(it.text, it.ok) }
             IntentKind.ALARM_LIST -> alarms.showAll(locale).let { Reply(it.text, it.ok) }
@@ -476,6 +502,7 @@ class Assistant @Inject constructor(
             Reply(
                 if (lang == "de") "Timer für ${durationText(seconds, lang)} an die Uhr-App übergeben. Eine Bestätigung gibt Android nicht zurück."
                 else "Timer for ${durationText(seconds, lang)} sent to the clock app. Android gives no confirmation.",
+                card = ChatCard.Status(StatusKind.TIMER, durationText(seconds, lang), if (lang == "de") "an die Uhr-App übergeben" else "handed to the clock app"),
             )
         } catch (e: Exception) {
             IrisLog.w("Assistant", "timer request failed: ${e.javaClass.simpleName}")
@@ -586,7 +613,7 @@ class Assistant @Inject constructor(
                 if (de) "Den Text von \"$song\" finde ich gerade nicht." else "I cannot find the lyrics of \"$song\" right now.",
             ).random(), ok = false)
         val said = if (de) "Hier ist der Text von ${l.title} von ${l.artist}." else "Here are the lyrics of ${l.title} by ${l.artist}."
-        return Reply("${l.title} · ${l.artist}\n\n${l.text}".take(6000), spoken = said)
+        return Reply(said, card = ChatCard.Lyrics(l.title, l.artist, l.cover, l.text.take(8000)), spoken = said, quiet = true)
     }
 
     private suspend fun translationReply(req: app.iris.skills.TranslationCommands.Request, de: Boolean): Reply {

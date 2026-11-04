@@ -6,7 +6,12 @@ import java.net.URLEncoder
 import java.util.Locale
 
 /** Metadata comes from an actual provider response; missing values stay missing. */
-data class RecognizedTrack(val title: String,val artist: String?,val cover: String?,val sourceUrl: String?)
+data class RecognizedTrack(
+    val title: String, val artist: String?, val cover: String?, val sourceUrl: String?,
+    /** What Audile shows too, when the provider reports it: album, release year, ISRC, the provider's lyrics, links per service. */
+    val album: String? = null, val year: Int? = null, val isrc: String? = null, val lyrics: String? = null,
+    val links: Map<String, String> = emptyMap(),
+)
 sealed interface MusicResult {
     data class Found(val track: RecognizedTrack): MusicResult
     data object NoMatch: MusicResult
@@ -28,8 +33,24 @@ object ShazamProtocol {
         val response=JSONObject(raw);val track=response.optJSONObject("track")
         // Android org.json may stringify JSON null/numbers differently from JVM org.json.
         val title=(track?.opt("title") as? String)?.trim()?.takeIf { it.isNotBlank() && it.length<=300 }
-        if(title!=null && track!=null) MusicResult.Found(RecognizedTrack(title,(track.opt("subtitle") as? String)?.trim()?.takeIf { it.isNotBlank() }?.take(300),
-            https(track.optJSONObject("images")?.optString("coverarthq")) ?: https(track.optJSONObject("images")?.optString("coverart")),https(track.optString("url"))))
+        if(title!=null && track!=null) {
+            val song=(0 until (track.optJSONArray("sections")?.length() ?: 0)).mapNotNull { track.optJSONArray("sections")?.optJSONObject(it) }
+            fun meta(name: String)=song.firstOrNull { it.optString("type").uppercase()=="SONG" }?.optJSONArray("metadata")?.let { arr ->
+                (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }.firstOrNull { it.optString("title").uppercase()==name }?.optString("text")?.takeIf { it.isNotBlank() }
+            }
+            val lyricLines=song.firstOrNull { it.optString("type").uppercase()=="LYRICS" }?.optJSONArray("text")?.let { a2 -> (0 until a2.length()).map { a2.optString(it) } }
+            val images=track.optJSONObject("images")
+            val coverRaw=listOf("coverarthq","background","coverart").firstNotNullOfOrNull { images?.optString(it)?.takeIf { u -> u.isNotBlank() } }
+            val apple=track.optJSONObject("hub")?.optJSONArray("options")?.let { opts ->
+                (0 until opts.length()).mapNotNull { opts.optJSONObject(it) }.firstOrNull { it.optString("providername").uppercase()=="APPLEMUSIC" && it.optString("type").uppercase()=="OPEN" }
+                    ?.optJSONArray("actions")?.let { acts -> (0 until acts.length()).mapNotNull { acts.optJSONObject(it) }.firstOrNull { it.optString("name")=="hub:applemusic:deeplink" }?.optString("uri") }
+            }?.takeIf { it.contains("music.apple.com") }?.let { "https://" + it.substringAfter("music.apple.com").let { rest -> "music.apple.com" + rest.substringBefore("&") } }
+            MusicResult.Found(RecognizedTrack(title,(track.opt("subtitle") as? String)?.trim()?.takeIf { it.isNotBlank() }?.take(300),
+                https(coverRaw?.let { Regex("\\d+x\\d+(?:cc|bb)").replace(it, "1000x1000cc") }) ?: https(coverRaw),https(track.optString("url")),
+                album=meta("ALBUM")?.take(200), year=meta("RELEASED")?.take(4)?.toIntOrNull(), isrc=track.optString("isrc").takeIf { it.length in 10..16 },
+                lyrics=lyricLines?.joinToString("\n")?.takeIf { it.isNotBlank() }?.take(8000),
+                links=listOfNotNull(https(apple)?.let { "Apple Music" to it }).toMap()))
+        }
         else if(response.optJSONArray("matches")?.length()==0) MusicResult.NoMatch
         else MusicResult.Failed(MusicFailure.RESPONSE)
     } catch (_: Exception) { MusicResult.Failed(MusicFailure.RESPONSE) }

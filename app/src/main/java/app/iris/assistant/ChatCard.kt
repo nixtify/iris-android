@@ -40,8 +40,19 @@ sealed interface ChatCard {
         data class Item(val name: String, val phrase: String?, val packageName: String?, val url: String?)
     }
 
+    /** Shown while Iris listens to a song: the chat draws a waving, turning shape that later turns into the cover. */
+    data object SongListening : ChatCard
+
+    /** Lyrics over the blurred cover of the song. */
+    data class Lyrics(val title: String, val artist: String, val cover: String?, val text: String) : ChatCard
+
+    /** A small status: flashlight, battery, time, alarm, timer, calculation. [value] 0..1 draws a ring (battery). */
+    data class Status(val kind: StatusKind, val title: String, val detail: String? = null, val value: Float? = null) : ChatCard
+
     /** An app that was opened (or asked to open), with its own icon. */
     data class OpenedApp(val label: String, val packageName: String?, val detail: String?) : ChatCard
 }
 
 enum class WeatherKind { SUN, CLOUD, RAIN, STORM, SNOW, FOG }
+
+enum class StatusKind { FLASHLIGHT_ON, FLASHLIGHT_OFF, BATTERY, TIME, ALARM, TIMER, CALCULATION }

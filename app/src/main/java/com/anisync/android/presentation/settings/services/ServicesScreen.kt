@@ -120,6 +120,15 @@ fun ServicesScreen(
                 subtitle = org.stypox.dicio.iris.actions.SearchProvider.find(engine)?.label ?: stringResource(R.string.services_search_default),
                 onClick = { open = true },
             )
+            val online = context.getSharedPreferences("iris-online", android.content.Context.MODE_PRIVATE)
+            var lookups by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(online.getBoolean("lookups", false)) }
+            SwitchSettingsItem(
+                icon = Icons.Outlined.Search,
+                title = stringResource(R.string.services_online_lookups),
+                subtitle = stringResource(R.string.services_online_lookups_desc),
+                checked = lookups,
+                onCheckedChange = { lookups = it; online.edit().putBoolean("lookups", it).apply() },
+            )
             if (open) {
                 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class) androidx.compose.material3.ModalBottomSheet(onDismissRequest = { open = false }) {
                     Column(Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {

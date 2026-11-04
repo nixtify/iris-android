@@ -2376,4 +2376,7 @@
     <string name="services_section_search">Web search</string>
     <string name="services_search_engine">Search engine</string>
     <string name="services_search_default">Phone default</string>
+    <string name="song_lyrics">Lyrics</string>
+    <string name="services_online_lookups">Online lookups</string>
+    <string name="services_online_lookups_desc">Lyrics, translation, song links</string>
 </resources>

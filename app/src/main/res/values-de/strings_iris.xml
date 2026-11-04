@@ -310,4 +310,7 @@
     <string name="services_section_search">Websuche</string>
     <string name="services_search_engine">Suchmaschine</string>
     <string name="services_search_default">Standard des Telefons</string>
+    <string name="song_lyrics">Liedtext</string>
+    <string name="services_online_lookups">Online-Abfragen</string>
+    <string name="services_online_lookups_desc">Liedtexte, Übersetzung, Song-Links</string>
 </resources>

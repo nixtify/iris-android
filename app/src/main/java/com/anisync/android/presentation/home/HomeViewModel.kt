@@ -20,10 +20,13 @@ import kotlinx.coroutines.launch
 
 /** One line of the conversation. [fresh] is true only until its entrance animation has played. */
 class Line(
-    val id: Long, val speaker: Speaker, val text: String, var fresh: Boolean = false,
+    val id: Long, val speaker: Speaker, text: String, var fresh: Boolean = false,
     /** A result card shown under the bubble (song, shows, weather, opened app). */
-    val card: app.iris.assistant.ChatCard? = null,
-)
+    card: app.iris.assistant.ChatCard? = null,
+) {
+    var text by mutableStateOf(text)
+    var card by mutableStateOf(card)
+}
 
 /**
  * Holds the conversation and the unsent draft, so opening Settings and coming back no longer
@@ -52,6 +55,12 @@ class HomeViewModel @Inject constructor(
 
     /** Opens an app or website from a card. */
     fun launch(pkg: String?, url: String?): Boolean = assistant.launch(pkg, url)
+
+    /** Shows the lyrics the provider sent with a recognised song, as a card. */
+    fun showLyrics(track: org.stypox.dicio.iris.music.RecognizedTrack) {
+        val text = track.lyrics ?: return
+        add(Speaker.IRIS, "", fresh = true, card = app.iris.assistant.ChatCard.Lyrics(track.title, track.artist.orEmpty(), track.cover, text))
+    }
 
     /** Opens the dialer with a chosen contact's number. */
     fun dial(number: String): Boolean = assistant.contacts.dial(number)
@@ -178,6 +187,8 @@ class HomeViewModel @Inject constructor(
         lines += thinking
         draft = ""
         answerJob = viewModelScope.launch {
+            // A long task (listening to a song) shows its own card while the answer is being made.
+            val watcher = launch { assistant.progress.collect { c -> thinking.card = c; thinking.text = if (c == null) "…" else "" } }
             val reply = try {
                 assistant.respond(clean)
             } catch (e: CancellationException) {
@@ -186,6 +197,7 @@ class HomeViewModel @Inject constructor(
                 app.iris.log.IrisLog.w("Assistant", "respond failed: ${e.javaClass.simpleName}")
                 app.iris.assistant.Reply("…", ok = false)
             }
+            watcher.cancel()
             lines.remove(thinking)
             add(Speaker.IRIS, if (reply.quiet) "" else reply.text, fresh = true, card = reply.card)
             voice.speak(reply.spoken ?: reply.text)

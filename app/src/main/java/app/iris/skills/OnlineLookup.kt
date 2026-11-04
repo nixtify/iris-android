@@ -15,7 +15,7 @@ import org.json.JSONObject
  * (a front end for Google Translate). Only the song name or the text to translate is sent, only after the user agreed once.
  */
 object OnlineLookup {
-    data class Lyrics(val title: String, val artist: String, val text: String)
+    data class Lyrics(val title: String, val artist: String, val text: String, val cover: String? = null)
 
     private val http by lazy { OkHttpClient.Builder().callTimeout(20, TimeUnit.SECONDS).build() }
 
@@ -35,7 +35,7 @@ object OnlineLookup {
             val result = hits.getJSONObject(0).getJSONObject("result")
             val embed = get("https://genius.com/songs/${result.getInt("id")}/embed.js") ?: return@withContext null
             val text = parseEmbed(embed) ?: return@withContext null
-            Lyrics(result.getString("title"), result.getJSONObject("primary_artist").getString("name"), text)
+            Lyrics(result.getString("title"), result.getJSONObject("primary_artist").getString("name"), text, result.optString("song_art_image_url").takeIf { it.startsWith("https://") })
         } catch (e: Exception) { IrisLog.w("Online", "lyrics failed: ${e.javaClass.simpleName}"); null }
     }
 

@@ -39,7 +39,14 @@ class SongService(private val context: Context) {
             if (en) "AudD needs your token. Add it in Settings, Services, Song recognition." else "AudD braucht deinen Token. Trage ihn unter Einstellungen, Dienste, Songerkennung ein.", ok = false,
         )
         val name = if (provider == SongProvider.AUDD) "AudD" else "Shazam"
-        return when (val r = MusicRecognition.recognize(provider, token)) {
+        val result = MusicRecognition.recognize(provider, token)
+        // More links per music service, if the user agreed to online lookups (only the track's link goes to song.link).
+        val enriched = if (result is MusicResult.Found && context.getSharedPreferences("iris-online", Context.MODE_PRIVATE).getBoolean("lookups", false)) {
+            val seed = result.track.links["Apple Music"] ?: result.track.sourceUrl
+            val more = seed?.let { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { org.stypox.dicio.iris.music.TrackLinks.fetch(it, locale.country) } }.orEmpty()
+            MusicResult.Found(result.track.copy(links = more + result.track.links))
+        } else result
+        return when (val r = enriched) {
             is MusicResult.Found -> SongOutcome(
                 listOfNotNull(r.track.title, r.track.artist).joinToString(if (en) " by " else " von ") + if (en) " (reported by $name)." else " (gemeldet von $name).",
                 r.track, name,

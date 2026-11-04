@@ -56,6 +56,20 @@ class DeviceService(private val context: Context) {
         }
     }
 
+    /** Battery percent and whether it charges, or null if Android did not say. */
+    fun batteryStatus(): Pair<Int, Boolean>? {
+        val i = context.registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val level = i?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale = i?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+        if (level < 0 || scale <= 0) return null
+        val status = i?.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+        return level * 100 / scale to (status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL)
+    }
+
+    /** The calculation as a pair (expression, result), or null. */
+    fun calculation(text: String, locale: Locale): Pair<String, String>? =
+        SpokenCalculator.calculate(text, locale)?.let { it.expression.trimEnd('.', ' ') to it.number.toString() }
+
     private fun battery(en: Boolean): String {
         val i = context.registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         val level = i?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
