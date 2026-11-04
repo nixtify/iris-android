@@ -273,6 +273,7 @@ fun CollapsingTopBarScaffold(
             CollapsibleCommonTopBar(
                 title = title,
                 collapseFraction = if (pinnedTitle) 0f else collapseFraction,
+                expandedTitleBottomPadding = if (pinnedTitle) 20.dp else 16.dp,
                 headerHeight = topBarHeightDp,
                 onBackClick = onBackClick,
                 modifier = topBarModifier,
@@ -319,6 +320,8 @@ fun CollapsibleCommonTopBar(
     maxLines: Int = 2,
     expandedTitleStartPadding: Dp = 16.dp,
     collapsedTitleStartPadding: Dp = 68.dp,
+    /** Bottom inset of the expanded title; the pinned Iris bar raises it to centre on the icons. */
+    expandedTitleBottomPadding: Dp = 16.dp,
 ) {
     val density = LocalDensity.current
     // Every control in the bar starts below the status bar.
@@ -404,7 +407,7 @@ fun CollapsibleCommonTopBar(
             // statusBar + 28dp; with a ~24dp tall collapsed title in a 64dp+statusBar bar that
             // means a 24dp bottom inset).
             val titleBottomPadding =
-                androidx.compose.ui.unit.lerp(16.dp, 24.dp, collapseFraction)
+                androidx.compose.ui.unit.lerp(expandedTitleBottomPadding, 24.dp, collapseFraction)
 
             // A screen that owns its own title hands it over mid-scroll, so the swap fades
             // rather than popping. Screens whose title is always set never leave 1f.
