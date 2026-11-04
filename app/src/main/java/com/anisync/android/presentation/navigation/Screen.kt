@@ -18,6 +18,10 @@ object SettingsSpeechRecognition
 @Serializable
 object SettingsVoiceOutput
 
+/** AI assistant: optional online AI provider. */
+@Serializable
+object SettingsAiProvider
+
 @Serializable
 object SettingsGeneral
 

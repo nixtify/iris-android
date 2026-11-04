@@ -15,13 +15,13 @@ enum class CloudProviderId { LUMO, OPENROUTER }
 object IrisCloudPreferences {
     private var store: SharedPreferences? = null
     private val secrets by lazy { SecretStore.keystore() }
-    private val _provider = MutableStateFlow(CloudProviderId.LUMO)
+    private val _provider = MutableStateFlow(CloudProviderId.OPENROUTER)
     val provider: StateFlow<CloudProviderId> = _provider
 
     @Synchronized fun initialize(context: Context) {
         if (store == null) {
             store = context.applicationContext.getSharedPreferences("iris-cloud", Context.MODE_PRIVATE)
-            _provider.value = runCatching { CloudProviderId.valueOf(store!!.getString("provider", "LUMO").orEmpty()) }.getOrDefault(CloudProviderId.LUMO)
+            _provider.value = runCatching { CloudProviderId.valueOf(store!!.getString("provider", "OPENROUTER").orEmpty()) }.getOrDefault(CloudProviderId.OPENROUTER)
         }
     }
     private fun prefs(context: Context): SharedPreferences { initialize(context); return store!! }

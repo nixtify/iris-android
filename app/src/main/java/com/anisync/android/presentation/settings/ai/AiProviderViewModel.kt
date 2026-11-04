@@ -1,0 +1,98 @@
+package com.anisync.android.presentation.settings.ai
+
+import android.content.Context
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import org.stypox.dicio.iris.lumo.LumoPreferences
+import org.stypox.dicio.iris.provider.CloudBrain
+import org.stypox.dicio.iris.provider.CloudException
+import org.stypox.dicio.iris.provider.CloudProviderId
+import org.stypox.dicio.iris.provider.IrisCloudPreferences
+import org.stypox.dicio.iris.provider.OpenRouterModel
+
+data class AiProviderUiState(
+    val enabled: Boolean = false,
+    val consent: Boolean = false,
+    val hasKey: Boolean = false,
+    val model: String = "",
+    val allowPaid: Boolean = false,
+    val denyDataCollection: Boolean = true,
+    val keyError: Boolean = false,
+    val models: List<OpenRouterModel> = emptyList(),
+    val modelsLoading: Boolean = false,
+    val modelsFailed: Boolean = false,
+)
+
+/**
+ * Backs the AI assistant screen: the optional online AI that answers what Iris cannot do on the phone.
+ * Everything is off until the user turns it on and confirms where questions go. The key is stored encrypted
+ * with an Android Keystore key ([IrisCloudPreferences]).
+ */
+@HiltViewModel
+class AiProviderViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
+) : ViewModel() {
+    private val _state = MutableStateFlow(read())
+    val state: StateFlow<AiProviderUiState> = _state
+
+    private fun read(old: AiProviderUiState? = null) = AiProviderUiState(
+        enabled = LumoPreferences.isEnabled(context),
+        consent = IrisCloudPreferences.openRouterConsent(context),
+        hasKey = IrisCloudPreferences.hasKey(context),
+        model = IrisCloudPreferences.model(context),
+        allowPaid = IrisCloudPreferences.allowPaid(context),
+        denyDataCollection = IrisCloudPreferences.denyDataCollection(context),
+        keyError = false,
+        models = old?.models.orEmpty(),
+        modelsLoading = old?.modelsLoading ?: false,
+        modelsFailed = old?.modelsFailed ?: false,
+    )
+
+    private fun refresh() { _state.value = read(_state.value) }
+
+    fun setEnabled(on: Boolean) {
+        IrisCloudPreferences.setProvider(context, CloudProviderId.OPENROUTER)
+        LumoPreferences.setEnabled(context, on)
+        refresh()
+    }
+
+    fun setConsent(on: Boolean) { IrisCloudPreferences.setOpenRouterConsent(context, on); refresh() }
+
+    fun saveKey(key: String) {
+        try {
+            IrisCloudPreferences.setApiKey(context, key)
+            refresh()
+        } catch (_: IllegalArgumentException) {
+            _state.value = _state.value.copy(keyError = true)
+        }
+    }
+
+    fun clearKey() { IrisCloudPreferences.clearApiKey(context); refresh() }
+    fun setAllowPaid(on: Boolean) { IrisCloudPreferences.setAllowPaid(context, on); refresh() }
+    fun setDenyDataCollection(on: Boolean) { IrisCloudPreferences.setDenyDataCollection(context, on); refresh() }
+
+    fun loadModels() {
+        _state.value = _state.value.copy(modelsLoading = true, modelsFailed = false)
+        viewModelScope.launch {
+            try {
+                val models = CloudBrain.listModels(context)
+                _state.value = _state.value.copy(models = models, modelsLoading = false)
+            } catch (e: CloudException) {
+                _state.value = _state.value.copy(modelsLoading = false, modelsFailed = true)
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(modelsLoading = false, modelsFailed = true)
+            }
+        }
+    }
+
+    fun selectModel(model: OpenRouterModel) {
+        IrisCloudPreferences.setModel(context, model.id, model.tools)
+        refresh()
+    }
+}

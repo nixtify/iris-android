@@ -2134,4 +2134,27 @@
     <string name="voice_download_note">Voices are not part of the app. Download needs a connection; speaking then works offline.</string>
     <string name="voice_state_extracting">Unpacking</string>
     <string name="voice_state_outdated">Update available</string>
+    <string name="ai_title">AI assistant</string>
+    <string name="ai_desc">Optional online AI for harder questions</string>
+    <string name="ai_section_online">Online AI</string>
+    <string name="ai_section_openrouter">OpenRouter</string>
+    <string name="ai_enable">Use an online AI</string>
+    <string name="ai_enable_desc">When Iris cannot answer something on the phone, the text of your question is sent to the AI you set up here. Off by default.</string>
+    <string name="ai_consent">I agree that my questions are sent</string>
+    <string name="ai_consent_desc">Questions and short results go to OpenRouter and the model company behind it. Needed before anything is sent.</string>
+    <string name="ai_key_saved">API key saved (stored encrypted on this phone)</string>
+    <string name="ai_key_missing">No API key yet</string>
+    <string name="ai_key_label">OpenRouter API key</string>
+    <string name="ai_key_invalid">That does not look like a key.</string>
+    <string name="ai_key_save">Save key</string>
+    <string name="ai_key_remove">Remove key</string>
+    <string name="ai_key_note">Create a key at openrouter.ai. The key is never shown again, never logged and never leaves this phone except to OpenRouter.</string>
+    <string name="ai_model">Model</string>
+    <string name="ai_model_none">None chosen yet</string>
+    <string name="ai_allow_paid">Allow paid models</string>
+    <string name="ai_allow_paid_desc">Off: only free models are offered. Paid models are billed to your OpenRouter account.</string>
+    <string name="ai_deny_collection">Avoid providers that collect prompts</string>
+    <string name="ai_deny_collection_desc">Asks OpenRouter to use only providers that do not store or train on your text. This can hide some free models.</string>
+    <string name="ai_models_failed">The model list could not be loaded.</string>
+    <string name="ai_models_empty">No models to show. Allow paid models or try again.</string>
 </resources>

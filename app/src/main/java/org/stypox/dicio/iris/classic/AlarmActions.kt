@@ -30,7 +30,7 @@ class AlarmActions(private val context: Context, private val clock: () -> ZonedD
         if(!org.stypox.dicio.iris.alarm.ClockPlan.supported(date,time,clock())) return ActionResult(false,
             if(en) "Google Clock cannot receive that one-shot date through Android. Please set the date in Google Clock. No alarm was requested."
             else "Dieses einmalige Datum kann ich nicht korrekt an Google Uhr übergeben. Bitte stelle es dort ein. Es wurde kein Wecker angefordert.")
-        val intent = Intent(AlarmClock.ACTION_SET_ALARM).setPackage(GOOGLE_CLOCK)
+        val intent = Intent(AlarmClock.ACTION_SET_ALARM).also { clockPackage()?.let { pkg -> it.setPackage(pkg) } }
             .putExtra(AlarmClock.EXTRA_HOUR, hour).putExtra(AlarmClock.EXTRA_MINUTES, minute)
             .putExtra(AlarmClock.EXTRA_SKIP_UI, true).putExtra(AlarmClock.EXTRA_MESSAGE, "Iris")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -46,7 +46,7 @@ class AlarmActions(private val context: Context, private val clock: () -> ZonedD
         delay(1200)
         val next = nextAlarm()
         val confirmed = next != null && next.toEpochSecond() == expected?.toEpochSecond() &&
-            context.getSystemService(AlarmManager::class.java)?.nextAlarmClock?.showIntent?.creatorPackage == GOOGLE_CLOCK
+            context.getSystemService(AlarmManager::class.java)?.nextAlarmClock?.showIntent?.creatorPackage == (clockPackage() ?: GOOGLE_CLOCK)
         val hhmm = "%02d:%02d".format(hour, minute)
         return if (confirmed) ActionResult(true, if(en) "Android reports the requested next alarm at $hhmm." else "Android meldet den angefragten nächsten Wecker um $hhmm Uhr.", hhmm, if(en) "next alarm confirmed by Android" else "nächster Wecker von Android bestätigt")
         else ActionResult(true, if(en) "Alarm request sent to Google Clock for $hhmm. Android has not confirmed it."
@@ -54,11 +54,16 @@ class AlarmActions(private val context: Context, private val clock: () -> ZonedD
     }
 
     suspend fun showAll(locale: Locale): ActionResult = try {
-        withContext(Dispatchers.Main) { context.startActivity(Intent(AlarmClock.ACTION_SHOW_ALARMS).setPackage(GOOGLE_CLOCK).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        withContext(Dispatchers.Main) { context.startActivity(Intent(AlarmClock.ACTION_SHOW_ALARMS).also { clockPackage()?.let { pkg -> it.setPackage(pkg) } }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         ActionResult(true,if(locale.language=="en") "The alarm list was requested in Google Clock. Android only exposes the next system alarm to Iris."
             else "Die Weckerliste wurde in Google Uhr angefordert. Android gibt Iris nur den nächsten Systemwecker frei.")
     } catch (_: ActivityNotFoundException) { ActionResult(false,if(locale.language=="en")"Google Clock is not available." else "Google Uhr ist nicht verfügbar.") }
       catch (_: SecurityException) { ActionResult(false,if(locale.language=="en")"Android refused the clock request." else "Android hat die Übergabe an Google Uhr verweigert.") }
+
+    /** Iris: Google Clock if installed, else whichever clock app answers the alarm intent (GrapheneOS has no Google Clock). */
+    private fun clockPackage(): String? = try {
+        context.packageManager.getPackageInfo(GOOGLE_CLOCK, 0); GOOGLE_CLOCK
+    } catch (_: Exception) { null }
 
     companion object { const val GOOGLE_CLOCK="com.google.android.deskclock" }
 

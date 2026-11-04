@@ -193,6 +193,16 @@ fun IrisNavHost(
                     onBackClick = { navController.popBackStack() }
                 )
             }
+            composable<SettingsAiProvider>(
+                enterTransition = { sharedAxisZEnter() },
+                exitTransition = { sharedAxisZExit() },
+                popEnterTransition = { sharedAxisZPopEnter() },
+                popExitTransition = { sharedAxisZPopExit() }
+            ) {
+                com.anisync.android.presentation.settings.ai.AiProviderScreen(
+                    onBackClick = { navController.popBackStack() }
+                )
+            }
             composable<SettingsGeneral>(
                 enterTransition = { sharedAxisZEnter() },
                 exitTransition = { sharedAxisZExit() },

@@ -6,14 +6,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
     
-    <!-- Onboarding offers the Doze exemption that keeps the 15-minute notification poll on
-         time. Requested through the system dialog, never assumed. -->
-    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
-
-    <!-- Saving a share card to the gallery below Android 10. Asked for on the first save. -->
-    <uses-permission
-        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
-        android:maxSdkVersion="28" />
+    <!-- Alarms and timers are handed to the installed clock app (AlarmClock intents). -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
 
     <!--
       Package visibility (Android 11+): declare that we interact with web browsers so the app can
@@ -21,6 +15,16 @@
       Without this, queryIntentActivities returns nothing and anilist.co links loop back into the app.
     -->
     <queries>
+        <package android:name="com.google.android.deskclock" />
+        <intent>
+            <action android:name="android.intent.action.SET_ALARM" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SET_TIMER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SHOW_ALARMS" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <category android:name="android.intent.category.BROWSABLE" />
