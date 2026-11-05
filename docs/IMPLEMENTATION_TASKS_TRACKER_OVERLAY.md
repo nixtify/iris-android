@@ -24,7 +24,15 @@ The legacy branch is not changed.
 
 ## Verification
 
-Pending. The existing README test count is historical, not a result of this work.
+Local pure checks:18 passed against the production school projection, date parser and assistant
+invocation logic (Kotlin CLI, domain record declarations extracted unchanged from UntisModels;
+no WebUntis parser/network/Android execution). Kiyori snapshot/range tests:9 passed with actual
+JUnit4 and Kotlin serialization; the provider also type-checks against a separately compiled domain.
+
+First Iris CI42002430764 compiled app Kotlin but failed before full testing/assembly because the
+import had no native gitlinks. First Kiyori focused CI42002290924 failed at a cross-module nullable
+smart cast, now reproduced and corrected. Neither failed run is an APK/device success.
+Full CI results remain pending. The existing README test count is historical.
 
 ## Device checklist
 

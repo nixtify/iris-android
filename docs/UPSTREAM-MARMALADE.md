@@ -36,3 +36,12 @@ the Japanese frontend (Open JTalk, `libopenjtalk-jni.so`), Vosk, TFLite (wake wo
 Kotlin of both modules compiles. The native libraries and the engines have not been run on a device in this
 rebuild; nothing is wired into the app yet.
 
+
+## Reproducible checkout repair (2026-11-05)
+
+The AniSync import retained `.gitmodules` but omitted the actual gitlink entries. A clean build
+therefore failed at `configureCMakeRelease` despite `git submodule update --init` reporting no error.
+The ten required STT/TTS gitlinks are now restored from the exact upstream snapshot commits above;
+Marmalade UI is deliberately excluded. `git submodule update --init --recursive` now has real pins
+and checkout inputs. The Gradle9.7.1 wrapper is committed as well. CI runs JVM tests before the
+native optimized APK build so a native setup error is not mistaken for a passed test suite.
