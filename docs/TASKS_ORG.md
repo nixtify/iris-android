@@ -14,3 +14,7 @@ Reading requires the user's Android permission, not a CalDAV login. No network i
 adapter. New tasks are handed to Tasks.org's public text-share action; Iris cannot confirm saving.
 The existing explicitly configured CalDAV integration remains available when Tasks.org is absent.
 Real Tasks.org permission/query/open/create acceptance is still a device test.
+
+## Routing note
+
+If Tasks.org is installed, task questions are answered from Tasks.org only; CalDAV tasks are used when Tasks.org is not installed.

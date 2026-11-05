@@ -13,8 +13,13 @@ data class SchoolBlock(val lesson: UntisLesson, val replaced: List<UntisLesson> 
 /** Pure shared projection for timetable cards, text, speech and room selection. */
 object SchoolSchedule {
     private val tripWords = Regex("(?iu)\\b(?:ausflug|exkursion|klassenfahrt|studienfahrt|wandertag|fahrt|praktikum|projekt|besuch|museum|unterrichtsgang)\\b")
-    fun isTrip(lesson: UntisLesson) = lesson.state != LessonState.CANCELLED &&
-        (tripWords.containsMatchIn(lesson.subject + " " + lesson.info) || (lesson.state == LessonState.IRREGULAR && lesson.room.isBlank()))
+    /**
+     * An event, not a lesson. An ordinary lesson never becomes an event because of a word in its info text;
+     * the info text only counts for special (irregular) entries.
+     */
+    fun isTrip(lesson: UntisLesson) = lesson.state != LessonState.CANCELLED && lesson.state != LessonState.EXAM &&
+        (tripWords.containsMatchIn(lesson.subject) ||
+            (lesson.state == LessonState.IRREGULAR && (tripWords.containsMatchIn(lesson.info) || lesson.room.isBlank())))
     fun blocks(lesson: UntisLesson) = lesson.state != LessonState.CANCELLED &&
         (lesson.state == LessonState.EXAM || lesson.state == LessonState.IRREGULAR || isTrip(lesson))
 
@@ -52,7 +57,7 @@ object SchoolSchedule {
             current?.let { merged += it }
         }
         val ordinary = source.filterNot(::blocks).distinct()
-        val hidden = ordinary.filter { l -> merged.any { b -> overlaps(l, b) } }
+        val hidden = ordinary.filter { l -> merged.any { b -> covers(l, b) } }
         val normal = ordinary.filterNot { it in hidden }.sortedBy { it.start }
         val doubleLessons = mutableListOf<UntisLesson>()
         normal.forEach { l ->
@@ -62,11 +67,18 @@ object SchoolSchedule {
             else doubleLessons += l
         }
         return (doubleLessons.map { SchoolBlock(it) } + merged.map { b ->
-            SchoolBlock(b, hidden.filter { overlaps(it, b) }.sortedBy { it.start })
+            SchoolBlock(b, hidden.filter { covers(it, b) }.sortedBy { it.start })
         }).sortedBy { it.lesson.start }
     }
 
     private fun overlaps(a: UntisLesson, b: UntisLesson) = a.date == b.date && a.start < b.end && b.start < a.end
+
+    /** An event hides an ordinary lesson only if it covers at least half of it; a short overlap leaves it visible. */
+    private fun covers(l: UntisLesson, b: UntisLesson): Boolean {
+        if (!overlaps(l, b)) return false
+        val common = Duration.between(maxOf(l.start, b.start), minOf(l.end, b.end)).toMinutes()
+        return common * 2 >= durationMinutes(l)
+    }
     private fun subjectKey(raw: String) = (Regex("\\(([^)]+)\\)").find(raw)?.groupValues?.get(1) ?: raw)
         .lowercase(Locale.ROOT).replace(Regex("\\b(?:lk|gk|kurs)\\s*\\d*\\b"), "").replace(Regex("\\s+"), " ").trim()
 }

@@ -1,6 +1,7 @@
 package app.iris
 
 import app.iris.skills.NextSchoolLesson
+import app.iris.skills.SchoolSchedule
 import app.iris.skills.TrackerCommands
 import app.iris.skills.TrackerRequest
 import io.kotest.core.spec.style.StringSpec
@@ -74,10 +75,25 @@ class UntisNextLessonTest : StringSpec({
         NextSchoolLesson.select(listOf(friday,monday),emptyList(),today.atTime(18,0),false)?.lesson shouldBe friday
         NextSchoolLesson.select(listOf(friday,monday),emptyList(),today.plusDays(1).atTime(18,0),false)?.lesson shouldBe monday
     }
-    "cancelled lessons are not directions to a room" {
+    "a cancelled next lesson is reported as cancelled and never replaced by a later one" {
         val cancelled=l("Example cancelled","09:00","09:45",state=LessonState.CANCELLED)
         val actual=l("Example actual","10:00","10:45")
-        NextSchoolLesson.select(listOf(cancelled,actual),emptyList(),today.atTime(8,0),false)?.lesson shouldBe actual
+        NextSchoolLesson.select(listOf(cancelled,actual),emptyList(),today.atTime(8,0),false)?.lesson shouldBe cancelled
+    }
+    "a lesson that is mostly over is no longer now" {
+        val a=l("Example A","09:00","09:45");val b=l("Example B","09:50","10:35")
+        NextSchoolLesson.select(listOf(a,b),emptyList(),today.atTime(9,40),true)?.lesson shouldBe b
+        NextSchoolLesson.select(listOf(a,b),emptyList(),today.atTime(9,20),true)?.lesson shouldBe a
+    }
+    "a trip word in the info of an ordinary lesson does not hide the overlapping lesson" {
+        val bio=l("Biologie","09:00","09:45").copy(info="Besuch im Labor")
+        val chem=l("Chemie","09:00","09:45")
+        SchoolSchedule.day(listOf(bio,chem),emptyList(),today).map { it.lesson.subject }.toSet() shouldBe setOf("Biologie","Chemie")
+    }
+    "a short overlap with an event leaves the ordinary lesson visible" {
+        val trip=l("Ausflug","09:00","09:15",state=LessonState.IRREGULAR,room="")
+        val math=l("Mathe","09:00","09:45")
+        SchoolSchedule.day(listOf(trip,math),emptyList(),today).map { it.lesson.subject }.toSet() shouldBe setOf("Ausflug","Mathe")
     }
     "an exam is the next lesson and its room is said once" {
         val exam=UntisExam(today,LocalTime.parse("09:00"),LocalTime.parse("11:00"),"Example exam","Example","R301,R301,R301,R301,R301")
