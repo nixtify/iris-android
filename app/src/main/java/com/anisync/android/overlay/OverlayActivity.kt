@@ -166,7 +166,7 @@ private fun OverlayScreen(listenOnOpen: Boolean, invocationId: Long, onClose: ()
         if (listenOnOpen && !voiceSession) toggleMic()
     }
     val listState = rememberLazyListState()
-    LaunchedEffect(viewModel.lines.size) { if (viewModel.lines.isNotEmpty()) listState.animateScrollToItem(viewModel.lines.lastIndex) }
+    LaunchedEffect(viewModel.lines.size, viewModel.lines.lastOrNull()?.id) { if (viewModel.lines.isNotEmpty()) listState.animateScrollToItem(viewModel.lines.lastIndex) }
 
     BoxWithConstraints(
         Modifier.fillMaxSize().drawWithCache {

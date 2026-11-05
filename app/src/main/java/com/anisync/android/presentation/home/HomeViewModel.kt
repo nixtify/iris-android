@@ -190,7 +190,7 @@ class HomeViewModel @Inject constructor(
         voice.stop()
         answerJob?.cancel()
         add(Speaker.USER, clean, fresh = true)
-        val thinking = Line(nextId++, Speaker.IRIS, "…")
+        val thinking = Line(nextId++, Speaker.IRIS, "…", fresh = true)
         lines += thinking
         draft = ""
         answerJob = viewModelScope.launch {

@@ -183,7 +183,7 @@ fun HomeScreen(
 
     // Newest line sits at index 0 (reverse layout), so the list rides up with the keyboard frame by
     // frame instead of jumping; only a new line needs a scroll.
-    LaunchedEffect(lines.size) {
+    LaunchedEffect(lines.size, lines.lastOrNull()?.id) {
         if (lines.isNotEmpty()) listState.animateScrollToItem((listState.layoutInfo.totalItemsCount - 1).coerceAtLeast(lines.lastIndex))
     }
 
