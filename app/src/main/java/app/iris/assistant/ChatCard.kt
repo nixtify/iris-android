@@ -65,6 +65,8 @@ sealed interface ChatCard {
 
     /** Where to go: the room big in the middle, the subject on top, teacher and time below; a cancelled lesson shows that instead. */
     data class Room(val label: String, val subject: String, val room: String?, val teacher: String?, val time: String, val mark: LessonMark, val note: String?) : ChatCard
+    data class Lesson(val label: String, val date: String, val subject: String, val start: String, val end: String,
+        val room: String?, val teacher: String?, val mark: LessonMark, val note: String?) : ChatCard
 
     /** Homework per subject. */
     data class Homework(val items: List<Item>) : ChatCard {

@@ -2404,4 +2404,18 @@
     <string name="untis_no_replaced">No lessons were replaced in this period.</string>
     <string name="tracker_cache_missing">Open your tracker app and refresh the watching list. The complete cached data or episode count is not available yet.</string>
     <string name="tasks_org_range">Tasks from %1$s to %2$s</string>
+    <string name="school_next">Next lesson</string>
+    <string name="school_current">Current lesson</string>
+    <string name="school_today">today</string>
+    <string name="school_tomorrow">tomorrow</string>
+    <string name="school_no_next">I found no upcoming lesson in the requested period.</string>
+    <string name="school_cancelled">Cancelled</string>
+    <string name="school_trip_no_room">No room is listed for this trip</string>
+    <string name="school_room_unknown">No room is listed</string>
+    <string name="school_room_number">Room %1$s</string>
+    <string name="school_exam_subject">an exam in %1$s</string>
+    <string name="school_next_summary">Your next lesson is %1$s, %2$s at %3$s. %4$s.</string>
+    <string name="school_current_summary">You currently have %1$s, %2$s from %3$s. %4$s.</string>
+    <string name="school_cancelled_summary">The lesson %1$s is cancelled. There is no room to go to.</string>
+    <string name="school_exam_time_unknown">An exam is also listed for that day without a confirmed time.</string>
 </resources>

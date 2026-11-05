@@ -114,6 +114,7 @@ class Assistant @Inject constructor(
         data class Confirm(val draft: CalendarDraft, val calendar: DeviceCalendar, val start: Instant, val zone: ZoneId) : Pending
     }
     private var pending: Pending? = null
+    private val schoolConversation = org.stypox.dicio.iris.dialogue.DialogMemory<Boolean>()
 
     /** True while Iris has asked something back and waits for the answer (so voice mode can reopen the microphone). */
     val awaitingAnswer: Boolean get() = pending != null
@@ -122,7 +123,7 @@ class Assistant @Inject constructor(
     suspend fun respond(input: String): Reply {
         route = "local"; reason = ""; skill = ""
         val reply = try {
-            respondInternal(input)
+            respondInternal(input, schoolConversation.current() == true)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Throwable) {
@@ -134,6 +135,7 @@ class Assistant @Inject constructor(
         } finally {
             progress.value = null
         }
+        if (skill == "untis") schoolConversation.remember(true) else if (skill.isNotBlank()) schoolConversation.clear()
         val lang = Locale.getDefault().language
         SharedTurns.add(if (route == "ai") TurnRoute.CLOUD else TurnRoute.LOCAL, input, reply.text)
         ConversationLog.append(context, ConversationLogFormat.entry(System.currentTimeMillis(), lang, route, reason, skill, input, reply.text))
@@ -145,7 +147,7 @@ class Assistant @Inject constructor(
     private var reason = ""
     private var skill = ""
 
-    private suspend fun respondInternal(input: String): Reply {
+    private suspend fun respondInternal(input: String, schoolContext: Boolean = false): Reply {
         val text = app.iris.skills.Polite.clean(input)
         // The phone may be set to English while you speak German: judge each sentence by its words.
         val lang = app.iris.skills.SpokenLanguage.detect(input, Locale.getDefault().language.let { if (it == "de") "de" else "en" })
@@ -241,6 +243,15 @@ class Assistant @Inject constructor(
             }
         }
 
+        // 3a. School: timetable, homework, exams (only when the user asks about school things).
+        UntisCommands.parse(text, schoolContext = schoolContext)?.let { req ->
+            skill = "untis"
+            IrisLog.d("Assistant", "untis ${req.view}")
+            val a = untis.answerStructured(req, locale)
+            return if (a.card != null) Reply(a.text, card = a.card, spoken = a.spoken, quiet = true)
+            else Reply(a.text, ok = a.spoken != null, spoken = a.spoken)
+        }
+
         // 3t. Anime from the tracker app: what airs, what you are behind on, when a show comes out.
         TrackerCommands.parse(text, lang)?.takeUnless { it is TrackerRequest.Title && tracker.authority() == null }?.let { req ->
             skill = "tracker"
@@ -254,15 +265,6 @@ class Assistant @Inject constructor(
                 is TrackerRequest.Title -> tracker.titleAnswer(req.query, locale)
             }
             return Reply(a.text, a.ok, a.card, a.spoken)
-        }
-
-        // 3a. School: timetable, homework, exams (only when the user asks about school things).
-        UntisCommands.parse(text)?.let { req ->
-            skill = "untis"
-            IrisLog.d("Assistant", "untis ${req.view}")
-            val a = untis.answerStructured(req, locale)
-            return if (a.card != null) Reply(a.text, card = a.card, spoken = a.spoken, quiet = true)
-            else Reply(a.text, ok = a.spoken != null, spoken = a.spoken)
         }
 
         // 3c. "What song is this?": records 8 seconds and asks the provider chosen in Settings.

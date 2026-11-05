@@ -81,6 +81,9 @@ class OverlayActivity : ComponentActivity() {
     @Inject lateinit var appSettings: AppSettings
     private val invocation = MutableStateFlow(0L to false)
 
+    override fun onStart() { super.onStart(); app.iris.lumo.IrisCloudForeground.start(this) }
+    override fun onStop() { app.iris.lumo.IrisCloudForeground.stop(this); super.onStop() }
+
     private fun acceptIntent(intent: Intent) {
         val requested = if (intent.hasExtra(EXTRA_LISTEN)) intent.getBooleanExtra(EXTRA_LISTEN, false) else null
         invocation.value = (invocation.value.first + 1) to AssistantInvocation.listen(intent.action, requested)
@@ -94,6 +97,7 @@ class OverlayActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        (application as com.anisync.android.IrisApplication).initializeVisibleSpeech()
         enableEdgeToEdge()
         acceptIntent(intent)
         setContent {
@@ -125,6 +129,18 @@ class OverlayActivity : ComponentActivity() {
 @Composable
 private fun OverlayScreen(listenOnOpen: Boolean, invocationId: Long, onClose: () -> Unit, viewModel: HomeViewModel = hiltViewModel()) {
     val context = LocalContext.current
+    com.anisync.android.presentation.home.PauseAssistantWhenHidden(viewModel)
+    remember(context) {
+        org.stypox.dicio.iris.lumo.LumoPreferences.initialize(context)
+        org.stypox.dicio.iris.provider.IrisCloudPreferences.provider(context)
+    }
+    val cloudEnabled by org.stypox.dicio.iris.lumo.LumoPreferences.enabled.collectAsStateWithLifecycle()
+    val provider by org.stypox.dicio.iris.provider.IrisCloudPreferences.provider.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) {
+        org.stypox.dicio.iris.lumo.LumoSession.configure {
+            org.stypox.dicio.iris.lumo.LumoConfiguration(if (java.util.Locale.getDefault().language == "de") "de" else "en", emptyList())
+        }
+    }
     val listening by viewModel.listening.collectAsStateWithLifecycle()
     val voiceSession by viewModel.voiceSession.collectAsStateWithLifecycle()
     val heard by viewModel.heard.collectAsStateWithLifecycle()
@@ -159,9 +175,13 @@ private fun OverlayScreen(listenOnOpen: Boolean, invocationId: Long, onClose: ()
                 startY = size.height * 0.5f, endY = size.height,
             )
             onDrawBehind { drawRect(shadow) }
-        }.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onClose() }
-            .navigationBarsPadding().imePadding(),
+        }.navigationBarsPadding().imePadding(),
     ) {
+        if (cloudEnabled && provider == org.stypox.dicio.iris.provider.CloudProviderId.LUMO) {
+            app.iris.lumo.LumoHost(showPage = false, modifier = Modifier.fillMaxSize())
+        }
+        // Native outside-tap layer covers the non-interactive website; only the bottom conversation takes input.
+        Box(Modifier.matchParentSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onClose() })
         val historyHeight = (maxHeight - 96.dp).coerceAtLeast(0.dp)
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp)

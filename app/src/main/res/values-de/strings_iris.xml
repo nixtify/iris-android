@@ -338,4 +338,18 @@
     <string name="untis_no_replaced">In diesem Zeitraum wurden keine Stunden ersetzt.</string>
     <string name="tracker_cache_missing">Öffne deine Tracker-App und aktualisiere die Schau-Liste. Der vollständige gespeicherte Stand oder die Folgenzahl ist noch nicht verfügbar.</string>
     <string name="tasks_org_range">Aufgaben vom %1$s bis %2$s</string>
+    <string name="school_next">Nächste Stunde</string>
+    <string name="school_current">Aktuelle Stunde</string>
+    <string name="school_today">heute</string>
+    <string name="school_tomorrow">morgen</string>
+    <string name="school_no_next">Im abgefragten Zeitraum habe ich keine anstehende Stunde gefunden.</string>
+    <string name="school_cancelled">Ausfall</string>
+    <string name="school_trip_no_room">Für diesen Ausflug ist kein Raum eingetragen</string>
+    <string name="school_room_unknown">Es ist kein Raum eingetragen</string>
+    <string name="school_room_number">Raum %1$s</string>
+    <string name="school_exam_subject">eine Klausur in %1$s</string>
+    <string name="school_next_summary">Als Nächstes hast du %1$s, %2$s um %3$s. %4$s.</string>
+    <string name="school_current_summary">Gerade hast du %1$s, %2$s seit %3$s. %4$s.</string>
+    <string name="school_cancelled_summary">Die Stunde %1$s fällt aus. Du musst dafür in keinen Raum.</string>
+    <string name="school_exam_time_unknown">Für diesen Tag ist außerdem eine Klausur ohne bestätigte Uhrzeit eingetragen.</string>
 </resources>

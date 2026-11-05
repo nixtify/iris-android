@@ -20,12 +20,19 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import org.stypox.dicio.iris.lumo.LumoSession
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /** Keep a normally rendered page underneath the opaque native chat, with no hidden input/focus.
  * Alpha=0 can suppress WebView rendering work; the native composer also needs live React handlers.
  * Both the Android container and Compose clip the website/popups to the Scaffold content rectangle.
  */
 @Composable fun LumoHost(showPage: Boolean, modifier: Modifier = Modifier) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val state by lifecycle.currentStateFlow.collectAsStateWithLifecycle(minActiveState = Lifecycle.State.CREATED)
+    // A translucent overlay leaves Main STARTED underneath: it must not keep a competing live web host.
+    if (!state.isAtLeast(Lifecycle.State.RESUMED)) return
     val context = LocalContext.current
     val container = remember { LumoWebContainer(context) }
     DisposableEffect(container) { onDispose { container.dispose() } }

@@ -75,6 +75,7 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel(),
 ) {
+    PauseAssistantWhenHidden(viewModel)
     val settings = LocalAppSettings.current
     val navStyle = com.anisync.android.data.NavBarStyle.FLOATING
     val cornerRadius = 28f

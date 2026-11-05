@@ -79,13 +79,15 @@ class UntisService(private val context: Context) {
                     UntisAnswer(homeworkText(items, en, locale), homeworkSpoken(items, locale), homeworkCard(items, locale))
                 }
                 UntisView.EXAMS -> {
-                    val items = client.exams(s, request.from, request.to).filter { it.date in request.from..request.to }
+                    val all = client.exams(s, request.from, request.to).filter { it.date in request.from..request.to }
+                        .sortedWith(compareBy<UntisExam> { it.date }.thenBy { it.start ?: java.time.LocalTime.MIN })
+                    val items = if (request.single) all.filter { it.date != LocalDate.now() || it.end == null || it.end.isAfter(java.time.LocalTime.now()) }.take(1) else all
                     UntisAnswer(examsText(items, en, locale), examsSpoken(items, locale), examsCard(items, locale))
                 }
-                UntisView.ROOM -> roomAnswer(
-                    client.timetable(s, LocalDate.now(), LocalDate.now()),
-                    try { client.exams(s, LocalDate.now(), LocalDate.now()) } catch (_: UntisException) { emptyList() },
-                    request.current, en,
+                UntisView.ROOM, UntisView.NEXT_LESSON -> singleLessonAnswer(
+                    client.timetable(s, request.from, minOf(request.to, request.from.plusDays(13))),
+                    try { client.exams(s, request.from, minOf(request.to, request.from.plusDays(13))) } catch (_: UntisException) { emptyList() },
+                    request, locale,
                 )
                 UntisView.MESSAGES -> {
                     val items = client.messages(s)
@@ -148,55 +150,41 @@ class UntisService(private val context: Context) {
         }
     }
 
-    /**
-     * Which room to go to: the next lesson, or (when asked "now") the running one unless it is mostly over. Exams beat the
-     * lessons they overlap; a trip or an exam without a room says so and never falls back to another lesson; a cancelled
-     * lesson says that. Always fresh data.
-     */
-    private fun roomAnswer(all: List<UntisLesson>, exams: List<UntisExam>, current: Boolean, en: Boolean): UntisAnswer {
-        val now = java.time.LocalTime.now()
-        val slots = slotsOf(all, exams)
-        val allDayExams = exams.filter { it.date == LocalDate.now() && (it.start == null || it.end == null) }
-        val examNote = allDayExams.takeIf { it.isNotEmpty() }?.let { list ->
-            (if (en) "Today there is also an exam in " else "Heute steht außerdem eine Klausur an in ") + joinNames(list.map { spokenSubject(it.subject) }.distinct(), en) + "."
+    /** One actual upcoming/running lesson, with its own room. Never substitute a whole timetable. */
+    private fun singleLessonAnswer(lessons: List<UntisLesson>, exams: List<UntisExam>, request: UntisRequest, locale: Locale): UntisAnswer {
+        val strings = context.createConfigurationContext(android.content.res.Configuration(context.resources.configuration).apply { setLocale(locale) })
+        val now = java.time.LocalDateTime.now()
+        val block = NextSchoolLesson.select(lessons, exams, now, request.current)
+            ?: return strings.getString(com.anisync.android.R.string.school_no_next).let { UntisAnswer(it, it, null) }
+        val l = block.lesson
+        val mark = lessonMark(l)
+        val current = l.date == now.toLocalDate() && !now.toLocalTime().isBefore(l.start) && now.toLocalTime().isBefore(l.end)
+        val label = strings.getString(if (current) com.anisync.android.R.string.school_current else com.anisync.android.R.string.school_next)
+        val date = when (l.date) {
+            now.toLocalDate() -> strings.getString(com.anisync.android.R.string.school_today)
+            now.toLocalDate().plusDays(1) -> strings.getString(com.anisync.android.R.string.school_tomorrow)
+            else -> day(l.date, locale)
         }
-        if (slots.isEmpty() || now.isAfter(slots.last().end)) {
-            val say = (if (en) "You have no more lessons today." else "Du hast heute keinen Unterricht mehr.") + (examNote?.let { " $it" } ?: "")
-            return UntisAnswer(say, say, null)
+        val room = SchoolSchedule.rooms(l.room).takeIf { it.isNotBlank() && mark != LessonMark.CANCELLED }
+        val where = when {
+            mark == LessonMark.CANCELLED -> strings.getString(com.anisync.android.R.string.school_cancelled)
+            room != null -> strings.getString(com.anisync.android.R.string.school_room_number, room)
+            mark == LessonMark.TRIP -> strings.getString(com.anisync.android.R.string.school_trip_no_room)
+            else -> strings.getString(com.anisync.android.R.string.school_room_unknown)
         }
-        val running = slots.firstOrNull { !now.isBefore(it.start) && now.isBefore(it.end) }
-        val firstOfDay = now.isBefore(slots.first().start)
-        val pick: Slot?
-        val label: String
-        val nextWord = if (en) "Next lesson" else "Nächste Stunde"
-        if (current) {
-            if (running == null && firstOfDay) { pick = slots.first(); label = if (en) "First lesson" else "Erste Stunde" }
-            else if (running != null) {
-                val total = java.time.Duration.between(running.start, running.end).seconds.coerceAtLeast(1)
-                val done = java.time.Duration.between(running.start, now).seconds
-                if (done * 2 > total) { pick = slots.firstOrNull { it.start.isAfter(now) }; label = nextWord } else { pick = running; label = if (en) "Now" else "Jetzt" }
-            } else { pick = slots.firstOrNull { it.start.isAfter(now) }; label = nextWord }
-        } else {
-            pick = if (firstOfDay) slots.first() else slots.firstOrNull { it.start.isAfter(now) }
-            label = if (firstOfDay) (if (en) "First lesson" else "Erste Stunde") else nextWord
-        }
-        if (pick == null) {
-            val say = (if (en) "You have no further lesson today." else "Du hast heute keine weitere Stunde.") + (examNote?.let { " $it" } ?: "")
-            return UntisAnswer(say, say, null)
-        }
-        val name = spokenSubject(pick.subject)
-        val time = hm(pick.start) + "–" + hm(pick.end)
-        val tail = examNote?.let { " $it" }.orEmpty()
-        val say = when (pick.mark) {
-            LessonMark.CANCELLED -> if (en) "$name is cancelled. There is no room." else "$name fällt aus. Es gibt keinen Raum."
-            LessonMark.TRIP -> if (en) "$name takes place away from school, there is no room." else "$name findet außerhalb der Schule statt, es gibt keinen Raum."
-            LessonMark.EXAM -> if (pick.room != null) (if (en) "Exam in $name, room ${pick.room}." else "Klausur in $name, Raum ${pick.room}.")
-                else (if (en) "Exam in $name, but no room is entered yet." else "Klausur in $name, aber es ist noch kein Raum eingetragen.")
-            else -> if (pick.room == null) (if (en) "I find no room for $name." else "Für $name finde ich keinen Raum.")
-                else if (en) "Room ${pick.room}, $name." else "Raum ${pick.room}, $name."
-        } + tail
-        val cardLabel = when (pick.mark) { LessonMark.EXAM -> if (en) "Exam" else "Klausur"; LessonMark.TRIP -> if (en) "Trip" else "Ausflug"; else -> label }
-        return UntisAnswer(say, say, ChatCard.Room(cardLabel, displaySubject(pick.subject), pick.room.takeIf { pick.mark != LessonMark.CANCELLED && pick.mark != LessonMark.TRIP }, pick.teacher, time, pick.mark, pick.info))
+        val name = spokenSubject(l.subject).let { if (mark == LessonMark.EXAM) strings.getString(com.anisync.android.R.string.school_exam_subject, it) else it }
+        val say = if (mark == LessonMark.CANCELLED) strings.getString(com.anisync.android.R.string.school_cancelled_summary, name)
+            else strings.getString(if (current) com.anisync.android.R.string.school_current_summary else com.anisync.android.R.string.school_next_summary,
+                name, date, ClockFormat.format(context, l.start, locale), where)
+        val unknownExam = exams.any { it.date == l.date && (it.start == null || it.end == null) }
+        val note = listOfNotNull(l.info.takeIf { it.isNotBlank() }, if (unknownExam) strings.getString(com.anisync.android.R.string.school_exam_time_unknown) else null).joinToString(" · ").takeIf { it.isNotBlank() }
+        val spoken = say + if (unknownExam) " " + strings.getString(com.anisync.android.R.string.school_exam_time_unknown) else ""
+        val time = ClockFormat.format(context, l.start, locale) + "–" + ClockFormat.format(context, l.end, locale)
+        val card = if (request.view == UntisView.ROOM) ChatCard.Room(label, displaySubject(l.subject), room,
+            l.teacher.takeIf { it.isNotBlank() }, "$date · $time", mark, note)
+        else ChatCard.Lesson(label, date, displaySubject(l.subject), ClockFormat.format(context, l.start, locale),
+            ClockFormat.format(context, l.end, locale), room, l.teacher.takeIf { it.isNotBlank() }, mark, note)
+        return UntisAnswer(spoken, spoken, card)
     }
 
     // --- short spoken forms and cards ---------------------------------------------------------------

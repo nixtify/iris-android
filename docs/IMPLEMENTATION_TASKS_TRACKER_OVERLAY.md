@@ -45,3 +45,30 @@ Full CI results remain pending. The existing README test count is historical.
   ask for releases and backlog; revoke permission, sign out and switch accounts.
 - Ask for the normal timetable, then the lessons replaced by an exam/trip. Compare dates,
   lengths, side-by-side alternatives and room speech with actual Untis data.
+
+## Conversation-feedback extension
+
+The owner supplied a conversation log. It is not committed; only non-personal command phrases are
+used in tests, with invented lesson names/teachers/rooms. NEXT_LESSON selects a single upcoming
+lesson across the requested days; current/now may select the running lesson. Room queries share
+that selection. Cancelled future lessons are skipped; an exam/event replaces ordinary lessons.
+A large single-lesson card shows subject, date, time, room and teacher. "Show" as an imperative
+no longer makes a room/class question an anime query. School routing precedes tracker routing.
+"Time table", "my next lesson/hour", "next room", "my room", German equivalents and "class test"
+are covered. Ambiguous "We have to go" needs the short school context; unknown inputs do not
+silently erase it. "Next class test" narrows to one exam. No live timetable values are invented.
+
+Foreground changes: main/overlay visibility is reference-counted; only a resumed UI owns a Lumo
+web host. The overlay mounts it only after cloud consent and provider selection. Pausing a
+conversation cancels microphone, answer and speech. Passive system assistant binding does not
+start speech warm-up; initialization is deferred to a visible activity.
+
+Earlier source27e91135 passed697 JVM tests and built/verified the optimized APK in CI42004146083.
+The job then failed only because the account's Actions artifact storage quota was exhausted;
+no release was published. Distribution now goes directly to GitHub Release assets, including
+raw JVM XML reports, without deleting any user's artifacts. This earlier build does not verify
+these newer conversation/foreground changes; a new full run is required.
+
+Local probes:36 production helper checks (tasks/date/school/invocation),35 additional next-lesson/
+routing/selection checks, and9 Kiyori snapshot JUnit tests passed. These overlap JVM cases; they
+are not extra device tests. Full source-context notes and final build links follow after CI.

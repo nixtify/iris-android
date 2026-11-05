@@ -56,11 +56,11 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
-        org.stypox.dicio.iris.lumo.LumoSession.onForeground()
+        app.iris.lumo.IrisCloudForeground.start(this)
     }
 
     override fun onStop() {
-        org.stypox.dicio.iris.lumo.LumoSession.onBackground()
+        app.iris.lumo.IrisCloudForeground.stop(this)
         super.onStop()
     }
 
@@ -92,6 +92,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         super.onCreate(savedInstanceState)
+        (application as IrisApplication).initializeVisibleSpeech()
         enableEdgeToEdge()
 
         val savedLocale = appSettings.appLocale.value

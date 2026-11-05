@@ -31,6 +31,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import com.anisync.android.R
 import app.iris.assistant.ChatCard
 import app.iris.assistant.LessonMark
 
@@ -178,7 +180,7 @@ fun RoomCard(card: ChatCard.Room, modifier: Modifier = Modifier) {
             Text(card.label, style = MaterialTheme.typography.labelLarge, color = onContainer.copy(alpha = 0.8f))
             Text(card.subject, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
-                if (cancelled) "Ausfall" else if (trip) "Kein Raum" else card.room ?: "–",
+                if (cancelled) stringResource(R.string.school_cancelled) else card.room ?: stringResource(if (trip) R.string.school_trip_no_room else R.string.school_room_unknown),
                 style = MaterialTheme.typography.displayLarge, fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(vertical = 8.dp),
             )

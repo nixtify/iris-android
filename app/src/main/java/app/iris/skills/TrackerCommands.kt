@@ -29,7 +29,8 @@ object TrackerCommands {
         if (language !in setOf("de", "en") || raw.length > 160) return null
         // Calendar, school and timetable questions are not about anime.
         if (Regex("(?iu)\\b(?:calendar|kalender|timetable|stundenplan|schedule|termine?|appointments?|untis|school|schule|homework|hausaufgaben|wecker|alarm)\\b").containsMatchIn(raw)) return null
-        val t = DialogReply.normalize(raw)
+        // "Show me my next room" contains a verb, not a television show.
+        val t = DialogReply.normalize(raw).replace(nluRegex("^show(?: me)?\\s+"), "")
         if (!subject.containsMatchIn(t) && !watchable.containsMatchIn(t)) {
             // "When does Attack on Titan come out?" names no subject word; the title itself is the subject.
             return specific(raw)?.let { TrackerRequest.Title(it) }

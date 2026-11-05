@@ -148,9 +148,16 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    override fun onCleared() {
+    fun pauseInteraction() {
+        listenJob?.cancel()
+        answerJob?.cancel()
         speech.stop()
+        voice.stop()
+        _listening.value = false
+        _voiceSession.value = false
     }
+
+    override fun onCleared() { pauseInteraction() }
 
     private val _glance = MutableStateFlow<app.iris.skills.Glance?>(null)
     /** Today at a glance, shown as the big card above the conversation. */

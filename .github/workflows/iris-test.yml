@@ -65,29 +65,28 @@ jobs:
           set -euo pipefail
           mkdir -p dist
           python3 - <<'PY'
-          import glob,json,shutil,xml.etree.ElementTree as E
+          import glob,json,shutil,zipfile,xml.etree.ElementTree as E
           from pathlib import Path
           totals={k:0 for k in ('tests','failures','errors','skipped')}
+          classes=set()
           for p in glob.glob('app/build/test-results/testStableDebugUnitTest/TEST-*.xml'):
               root=E.parse(p).getroot()
+              classes.add(root.get('name',''))
               for k in totals: totals[k]+=int(root.get(k,0))
-          assert totals['tests']>=650 and not any(totals[k] for k in ('failures','errors','skipped')),totals
+          assert totals['tests']>=697 and not any(totals[k] for k in ('failures','errors','skipped')),totals
+          required={'app.iris.TasksOrgTest','app.iris.SchoolScheduleTest','app.iris.AssistantInvocationTest','app.iris.ForegroundHostsTest','app.iris.UntisNextLessonTest'}
+          assert required <= classes, (required-classes)
           apks=list(Path('app/build/outputs/apk/stable/perf').glob('*arm64-v8a*.apk'))
           assert len(apks)==1,apks
           shutil.copyfile(apks[0],'dist/Iris-Pixel-arm64.apk')
           Path('dist/TEST_RESULTS.json').write_text(json.dumps(dict(totals,device_tests=False),indent=2)+'\n')
+          with zipfile.ZipFile('dist/UNIT_TEST_REPORTS.zip','w',zipfile.ZIP_DEFLATED) as z:
+              for p in glob.glob('app/build/test-results/testStableDebugUnitTest/TEST-*.xml'): z.write(p,Path(p).name)
           print(totals)
           PY
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs dist/Iris-Pixel-arm64.apk > dist/APK_VERIFICATION.txt
           (cd dist && sha256sum Iris-Pixel-arm64.apk > SHA256SUMS)
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
-        with:
-          name: iris-pixel-apk-and-tests
-          path: |
-            dist/
-            app/build/test-results/testStableDebugUnitTest/
-          if-no-files-found: warn
+      # Release assets are the distribution channel; an exhausted Actions artifact quota must not block the APK.
       - name: Publish test APK
         env:
           GH_TOKEN: ${{ github.token }}
@@ -99,7 +98,7 @@ jobs:
           cat > dist/NOTES.md <<'TEXT'
           Iris auf der neuen AniSync-Basis. Unter Assets `Iris-Pixel-arm64.apk` herunterladen.
 
-          Neu: lokale Tasks.org-Aufgaben mit Leseerlaubnis und Karten; Assistentengeste/erneuter Overlay-Aufruf; Schatten nur in der unteren Hälfte und größerer Verlauf; Untis ersetzt überlappende Stunden durch Klausur/Event und zeigt Alternativen auf Nachfrage nebeneinander; Raumnamen dedupliziert. Kiyori-Anbindung über eine berechtigte lokale Tracker-Schnittstelle, benötigt auch die passende neue Kiyori-Version.
+          Neu: lokale Tasks.org-Aufgaben mit Leseerlaubnis und Karten; Assistentengeste/erneuter Overlay-Aufruf; Schatten nur in der unteren Hälfte und größerer Verlauf; Untis ersetzt überlappende Stunden durch Klausur/Event und zeigt Alternativen auf Nachfrage nebeneinander; Raumnamen dedupliziert. Neu nach dem Gesprächsprotokoll: nächste/aktuelle einzelne Stunde mit großer Karte, Raumfragen und „class test“ lokal vor Anime-Routing; auch „time table“ mit Leerzeichen. Lumo im Overlay mit begrenztem Vordergrund-Lebenszyklus. Kiyori-Anbindung über eine berechtigte lokale Tracker-Schnittstelle, benötigt auch die passende neue Kiyori-Version.
 
           Testbericht und Prüfsumme unter Assets. Optimierte, temporär debug-signierte Testfassung. Kein eigener Pixel-, Gesten-, Provider- oder Audiogerätetest. Bei Signaturkonflikt vor einer nötigen Neuinstallation Daten/Modelle sichern.
 
@@ -109,5 +108,5 @@ jobs:
           if ! gh release view "$iris_tag" --repo "$IRIS_REPOSITORY" >/dev/null 2>&1; then
             gh release create "$iris_tag" --repo "$IRIS_REPOSITORY" --target "$IRIS_COMMIT" --prerelease \
               --title "Iris Pixel-Test ${IRIS_COMMIT:0:8}" --notes-file dist/NOTES.md \
-              dist/Iris-Pixel-arm64.apk dist/SHA256SUMS dist/TEST_RESULTS.json dist/APK_VERIFICATION.txt
+              dist/Iris-Pixel-arm64.apk dist/SHA256SUMS dist/TEST_RESULTS.json dist/APK_VERIFICATION.txt dist/UNIT_TEST_REPORTS.zip
           fi

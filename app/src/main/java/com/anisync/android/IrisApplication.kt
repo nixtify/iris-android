@@ -52,12 +52,19 @@ class IrisApplication : Application(), SingletonImageLoader.Factory {
                 "fullLogs=${BuildConfig.FULL_LOGS}"
         )
 
-        // Speech engines warm up in the background (model load only if one is installed).
+        // A system assistant-service bind can start this process without a visible activity.
+        // Speech initialisation is explicitly deferred until Main or the overlay is opened.
         org.stypox.dicio.iris.memory.MemoryStore.install(this)
-        marmaladeStt.initialize()
-        marmaladeTts.initialize()
 
         appIconManager.bindTo(androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle)
+    }
+
+    private var speechInitialized = false
+    @Synchronized fun initializeVisibleSpeech() {
+        if (speechInitialized) return
+        speechInitialized = true
+        marmaladeStt.initialize()
+        marmaladeTts.initialize()
     }
 
     private fun currentProcessName(): String = try {
