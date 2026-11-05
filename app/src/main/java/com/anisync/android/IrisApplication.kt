@@ -52,6 +52,8 @@ class IrisApplication : Application(), SingletonImageLoader.Factory {
                 "fullLogs=${BuildConfig.FULL_LOGS}"
         )
 
+        app.iris.log.IrisLog.i("App", "assistant status: " + com.anisync.android.overlay.AssistantStatus.describe(this))
+
         // A system assistant-service bind can start this process without a visible activity.
         // Speech initialisation is explicitly deferred until Main or the overlay is opened.
         org.stypox.dicio.iris.memory.MemoryStore.install(this)
