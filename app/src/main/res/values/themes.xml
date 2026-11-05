@@ -19,6 +19,16 @@
 
     <style name="Theme.AniSync" parent="Base.Theme.AniSync" />
 
+    <!-- The assistant overlay: see-through window, no dimming of its own (the screen draws its scrim). -->
+    <style name="Theme.Iris.Overlay" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
     <!--
       Cold-start splash theme (androidx core-splashscreen). The launcher activity boots into this; it
       draws the app surface + centered brand icon, then installSplashScreen() hands off to Theme.AniSync.

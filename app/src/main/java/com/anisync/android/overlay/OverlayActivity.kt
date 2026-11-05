@@ -1,0 +1,180 @@
+package com.anisync.android.overlay
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.anisync.android.R
+import com.anisync.android.data.AppSettings
+import com.anisync.android.data.NavBarStyle
+import com.anisync.android.presentation.home.ChatBubble
+import com.anisync.android.presentation.home.ChatCardView
+import com.anisync.android.presentation.home.FloatingComposer
+import com.anisync.android.presentation.home.FloatingMicButton
+import com.anisync.android.presentation.home.HomeViewModel
+import com.anisync.android.presentation.home.Speaker
+import com.anisync.android.presentation.util.LocalAppSettings
+import com.anisync.android.ui.theme.AppTheme
+import com.anisync.android.ui.theme.PresetPalettes
+import com.anisync.android.ui.theme.ProvideDisplaySize
+import com.anisync.android.ui.theme.resolveDarkTheme
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
+
+/**
+ * The Iris overlay: slides up over the app you are in. A wide card with the conversation on top, below it the input pill
+ * and the microphone button, both floating without a bar behind them. Tapping outside, or back, closes it. Opened by the
+ * assistant gesture (see [IrisSession]) or from Settings.
+ */
+@AndroidEntryPoint
+class OverlayActivity : ComponentActivity() {
+    @Inject lateinit var appSettings: AppSettings
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        val listenOnOpen = intent.getBooleanExtra(EXTRA_LISTEN, false)
+        setContent {
+            val themeMode by appSettings.themeMode.collectAsStateWithLifecycle()
+            val amoled by appSettings.amoledEnabled.collectAsStateWithLifecycle()
+            val paletteId by appSettings.selectedPaletteId.collectAsStateWithLifecycle()
+            val customSeed by appSettings.customSeedColor.collectAsStateWithLifecycle()
+            val paletteStyle by appSettings.paletteStyle.collectAsStateWithLifecycle()
+            val typography by appSettings.typographyOverrides.collectAsStateWithLifecycle()
+            val displaySize by appSettings.displaySize.collectAsStateWithLifecycle()
+            val seed = remember(paletteId, customSeed) {
+                when (paletteId) { "dynamic" -> null; "custom" -> customSeed; else -> PresetPalettes.findById(paletteId)?.seedColor }
+            }
+            ProvideDisplaySize(displaySize) {
+                CompositionLocalProvider(LocalAppSettings provides appSettings) {
+                    AppTheme(
+                        darkTheme = themeMode.resolveDarkTheme(), dynamicColor = paletteId == "dynamic", amoled = amoled,
+                        seedColor = seed, paletteStyle = paletteStyle, typographyOverrides = typography,
+                    ) { OverlayScreen(listenOnOpen = listenOnOpen, onClose = { finish() }) }
+                }
+            }
+        }
+    }
+
+    companion object { const val EXTRA_LISTEN = "listen" }
+}
+
+@Composable
+private fun OverlayScreen(listenOnOpen: Boolean, onClose: () -> Unit, viewModel: HomeViewModel = hiltViewModel()) {
+    val context = LocalContext.current
+    val listening by viewModel.listening.collectAsStateWithLifecycle()
+    val voiceSession by viewModel.voiceSession.collectAsStateWithLifecycle()
+    val heard by viewModel.heard.collectAsStateWithLifecycle()
+    val noModel = stringResource(R.string.home_mic_no_model)
+    val noSpeech = stringResource(R.string.home_mic_no_speech)
+    val failed = stringResource(R.string.home_mic_failed)
+    val onProblem: (HomeViewModel.ListenProblem) -> Unit = { p ->
+        Toast.makeText(
+            context,
+            when (p) { HomeViewModel.ListenProblem.NoModel -> noModel; HomeViewModel.ListenProblem.NoSpeech -> noSpeech; is HomeViewModel.ListenProblem.Failed -> failed },
+            Toast.LENGTH_SHORT,
+        ).show()
+    }
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) viewModel.toggleListening(onProblem) }
+    fun toggleMic() {
+        if (androidx.core.content.ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) viewModel.toggleListening(onProblem)
+        else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+    }
+
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        shown = true
+        if (listenOnOpen) toggleMic()
+    }
+    val listState = rememberLazyListState()
+    LaunchedEffect(viewModel.lines.size) { if (viewModel.lines.isNotEmpty()) listState.animateScrollToItem(viewModel.lines.lastIndex) }
+
+    val scrim = Color.Black.copy(alpha = 0.32f)
+    Box(
+        Modifier.fillMaxSize().background(scrim).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onClose() },
+    ) {
+        Column(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 12.dp, vertical = 12.dp)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { },
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            AnimatedVisibility(
+                visible = shown && viewModel.lines.isNotEmpty(),
+                enter = slideInVertically(spring(0.8f, Spring.StiffnessMediumLow)) { it / 2 } + fadeIn(),
+                exit = slideOutVertically { it / 2 } + fadeOut(),
+            ) {
+                Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.97f), modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
+                    LazyColumn(state = listState, contentPadding = androidx.compose.foundation.layout.PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(viewModel.lines.size) { i ->
+                            val line = viewModel.lines[i]
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (line.text.isNotBlank()) ChatBubble(speaker = line.speaker, text = line.text)
+                                line.card?.let { ChatCardView(it, viewModel) }
+                            }
+                        }
+                    }
+                }
+            }
+            AnimatedVisibility(
+                visible = shown,
+                enter = slideInVertically(spring(0.75f, Spring.StiffnessMediumLow)) { it } + fadeIn(),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FloatingComposer(
+                        text = if (voiceSession) heard else viewModel.draft,
+                        voiceActive = voiceSession,
+                        onTextChange = { viewModel.draft = it },
+                        onSend = { viewModel.send(viewModel.draft) },
+                        style = NavBarStyle.FLOATING, cornerRadius = 28f,
+                        modifier = Modifier.weight(1f),
+                    )
+                    FloatingMicButton(listening = listening, onClick = ::toggleMic)
+                }
+            }
+        }
+    }
+}

@@ -128,6 +128,36 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- The assistant overlay: a translucent activity that slides up over the current app. -->
+        <activity
+            android:name=".overlay.OverlayActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity=""
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.Iris.Overlay">
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- Lets Iris be chosen as the digital assistant (Settings, Default apps). It only waits to be invoked. -->
+        <service
+            android:name=".overlay.IrisVoiceInteractionService"
+            android:exported="true"
+            android:permission="android.permission.BIND_VOICE_INTERACTION">
+            <meta-data android:name="android.voice_interaction" android:resource="@xml/voice_interaction_service" />
+            <intent-filter>
+                <action android:name="android.service.voice.VoiceInteractionService" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".overlay.IrisSessionService"
+            android:exported="true"
+            android:permission="android.permission.BIND_VOICE_INTERACTION" />
+
         <activity
             android:name=".CrashReportActivity"
             android:exported="false"

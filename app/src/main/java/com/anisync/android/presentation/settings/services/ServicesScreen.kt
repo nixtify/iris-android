@@ -150,6 +150,24 @@ fun ServicesScreen(
             }
         }
 
+        SettingsSectionLabel(stringResource(R.string.services_section_overlay))
+        SettingsGroup {
+            SettingsItem(
+                icon = Icons.Outlined.Search,
+                title = stringResource(R.string.services_overlay_assistant),
+                subtitle = stringResource(R.string.services_overlay_assistant_desc),
+                onClick = {
+                    val intents = listOf(android.content.Intent(Settings.ACTION_VOICE_INPUT_SETTINGS), android.content.Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS), android.content.Intent(Settings.ACTION_SETTINGS))
+                    for (i in intents) { try { context.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); break } catch (_: Exception) { } }
+                },
+            )
+            SettingsItem(
+                icon = Icons.Outlined.Mic,
+                title = stringResource(R.string.services_overlay_open),
+                onClick = { context.startActivity(android.content.Intent(context, com.anisync.android.overlay.OverlayActivity::class.java)) },
+            )
+        }
+
         SettingsSectionLabel(stringResource(R.string.services_section_contacts))
         SettingsGroup {
             PermissionItem(

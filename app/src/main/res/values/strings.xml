@@ -2385,4 +2385,8 @@
     <string name="time_12">12-hour (AM/PM)</string>
     <string name="song_phase_fingerprint">Analysing…</string>
     <string name="song_phase_network">Asking the provider…</string>
+    <string name="services_section_overlay">Assistant overlay</string>
+    <string name="services_overlay_assistant">Use Iris as digital assistant</string>
+    <string name="services_overlay_assistant_desc">Opens over any app from the assistant gesture</string>
+    <string name="services_overlay_open">Open the overlay now</string>
 </resources>

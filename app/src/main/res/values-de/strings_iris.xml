@@ -319,4 +319,8 @@
     <string name="time_12">12 Stunden (AM/PM)</string>
     <string name="song_phase_fingerprint">Analysiere …</string>
     <string name="song_phase_network">Frage den Anbieter …</string>
+    <string name="services_section_overlay">Assistenten-Fenster</string>
+    <string name="services_overlay_assistant">Iris als digitalen Assistenten nutzen</string>
+    <string name="services_overlay_assistant_desc">Öffnet sich per Assistenten-Geste über jeder App</string>
+    <string name="services_overlay_open">Fenster jetzt öffnen</string>
 </resources>
