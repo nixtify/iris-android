@@ -18,9 +18,10 @@ internal object ShazamClient {
         val call=client.newCall(request)
         continuation.invokeOnCancellation { call.cancel() }
         call.enqueue(object : Callback {
-            override fun onFailure(call: Call,e: IOException) { if(continuation.isActive)continuation.resume(MusicResult.Failed(MusicFailure.NETWORK)) }
+            override fun onFailure(call: Call,e: IOException) { app.iris.log.IrisLog.w("Song", "shazam: request failed ${e.javaClass.simpleName}"); if(continuation.isActive)continuation.resume(MusicResult.Failed(MusicFailure.NETWORK)) }
             override fun onResponse(call: Call,response: Response) {
                 val result=response.use { r ->
+                    app.iris.log.IrisLog.d("Song", "shazam: http ${r.code}")
                     if(r.code==429) MusicResult.Failed(MusicFailure.RATE_LIMIT)
                     else if(!r.isSuccessful) MusicResult.Failed(MusicFailure.NETWORK)
                     else try {

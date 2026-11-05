@@ -9,6 +9,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
@@ -47,6 +52,22 @@ fun SongSection(state: ServicesUiState, viewModel: ServicesViewModel) {
                 title = stringResource(R.string.song_audd_token),
                 subtitle = stringResource(if (state.auddTokenSet) R.string.song_audd_token_saved else R.string.song_audd_token_missing),
                 onClick = { dialog = true },
+            )
+        }
+    }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var hidden by remember { mutableStateOf(org.stypox.dicio.iris.music.MusicPrefs.hiddenServices(context)) }
+    SettingsSectionLabel(stringResource(R.string.song_services_shown))
+    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+    androidx.compose.foundation.layout.FlowRow(
+        Modifier.padding(horizontal = 16.dp),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+    ) {
+        org.stypox.dicio.iris.music.TrackLinks.serviceNames.forEach { name ->
+            androidx.compose.material3.FilterChip(
+                selected = name !in hidden,
+                onClick = { val h = name !in hidden; org.stypox.dicio.iris.music.MusicPrefs.setServiceHidden(context, name, h); hidden = org.stypox.dicio.iris.music.MusicPrefs.hiddenServices(context) },
+                label = { Text(name) },
             )
         }
     }

@@ -16,6 +16,8 @@ object TrackLinks {
         "deezer" to "Deezer", "tidal" to "Tidal", "amazonMusic" to "Amazon Music", "soundcloud" to "SoundCloud",
         "napster" to "Napster", "pandora" to "Pandora", "yandex" to "Yandex Music", "audiomack" to "Audiomack", "boomplay" to "Boomplay",
     )
+    /** Every service a recognised song can link to, for the list of shown services in Settings. */
+    val serviceNames: List<String> get() = names.values.toList()
     private val http by lazy { OkHttpClient.Builder().callTimeout(8, TimeUnit.SECONDS).build() }
 
     /** Service name to link, or empty if nothing came back. */

@@ -29,6 +29,7 @@ class SongService(private val context: Context) {
     suspend fun recognize(locale: Locale): SongOutcome {
         val en = locale.language != "de"
         val provider = MusicPrefs.provider(context)
+        app.iris.log.IrisLog.d("Song", "provider=$provider")
         if (provider == SongProvider.OFF) return SongOutcome(
             if (en) "Song recognition is off. Choose a provider in Settings, Services, Song recognition. Each one sends something off the phone, so it is your call."
             else "Die Songerkennung ist aus. Wähle unter Einstellungen, Dienste, Songerkennung einen Anbieter. Jeder sendet etwas vom Handy weg, deshalb entscheidest du.",
@@ -39,7 +40,7 @@ class SongService(private val context: Context) {
             if (en) "AudD needs your token. Add it in Settings, Services, Song recognition." else "AudD braucht deinen Token. Trage ihn unter Einstellungen, Dienste, Songerkennung ein.", ok = false,
         )
         val name = if (provider == SongProvider.AUDD) "AudD" else "Shazam"
-        val result = MusicRecognition.recognize(provider, token)
+        val result = MusicRecognition.recognize(context, provider, token)
         // More links per music service, if the user agreed to online lookups (only the track's link goes to song.link).
         val enriched = if (result is MusicResult.Found && context.getSharedPreferences("iris-online", Context.MODE_PRIVATE).getBoolean("lookups", false)) {
             val seed = result.track.links["Apple Music"] ?: result.track.sourceUrl

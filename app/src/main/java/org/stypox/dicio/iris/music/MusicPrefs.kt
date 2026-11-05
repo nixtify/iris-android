@@ -21,5 +21,11 @@ object MusicPrefs {
         require(clean.length in 8..200 && clean.none { it.isWhitespace() || it.isISOControl() }) { "token" }
         prefs(c).edit().putString("audd-token", secrets.encrypt(clean)).apply()
     }
+    /** Streaming services whose button is hidden on a recognised song (like Audile's list of shown services). */
+    fun hiddenServices(c: Context): Set<String> = prefs(c).getStringSet("hidden-services", emptySet()).orEmpty().toSet()
+    fun setServiceHidden(c: Context, name: String, hidden: Boolean) {
+        val now = hiddenServices(c).toMutableSet().apply { if (hidden) add(name) else remove(name) }
+        prefs(c).edit().putStringSet("hidden-services", now).apply()
+    }
     fun clearAuddToken(c: Context) { prefs(c).edit().remove("audd-token").apply() }
 }

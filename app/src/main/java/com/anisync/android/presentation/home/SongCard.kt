@@ -60,6 +60,7 @@ fun SongCard(
     modifier: Modifier = Modifier,
 ) {
     var failed by remember { mutableStateOf(false) }
+    val hiddenServices = androidx.compose.ui.platform.LocalContext.current.let { c -> remember { org.stypox.dicio.iris.music.MusicPrefs.hiddenServices(c) } }
     val morph = remember { Animatable(0f) }
     LaunchedEffect(Unit) { morph.animateTo(1f, spring(0.62f, Spring.StiffnessLow)) }
     val corner = (48f + (18f - 48f) * morph.value).coerceAtLeast(18f).dp
@@ -90,8 +91,9 @@ fun SongCard(
                 }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                val shown = track.links.filterKeys { it !in hiddenServices }
                 if (track.links.isNotEmpty()) {
-                    track.links.forEach { (name, url) -> AssistChip(onClick = { failed = !onLink(url) }, label = { Text(name) }, colors = chipColors()) }
+                    shown.forEach { (name, url) -> AssistChip(onClick = { failed = !onLink(url) }, label = { Text(name) }, colors = chipColors()) }
                 } else {
                     MusicDestination.entries.forEach { d -> AssistChip(onClick = { failed = !onOpen(d) }, label = { Text(d.label) }, colors = chipColors()) }
                 }

@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,6 +66,16 @@ fun SongListeningCard(phase: String? = null, modifier: Modifier = Modifier) {
                     path.close()
                     drawPath(path, Brush.sweepGradient(listOf(c1, c2, c3, c1), center))
                 }
+            }
+            if (phase == "RECORDING") {
+                // Live wave that follows the loudness of what is being recorded, as in Audile.
+                val level by org.stypox.dicio.iris.music.MusicRecognition.level.collectAsState()
+                val levelState = androidx.compose.runtime.rememberUpdatedState(level)
+                WaveAnimated(
+                    activated = level > 0.15f, soundLevelState = levelState,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp).height(56.dp),
+                    properties = WaveAnimatedProperties(baseColor = c1.copy(alpha = 0.6f), activatedColor = c1),
+                )
             }
             Text(
                 stringResource(when (phase) { "FINGERPRINT" -> R.string.song_phase_fingerprint; "NETWORK" -> R.string.song_phase_network; else -> R.string.home_listening_hint }),

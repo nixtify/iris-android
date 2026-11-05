@@ -1409,4 +1409,5 @@
     <string name="alert_retrying_in">Erneuter Versuch in %1$ds</string>
     <!-- AniList link card -->
     <string name="link_card_view_activity">Aktivität ansehen</string>
+    <string name="song_services_shown">Angezeigte Streamingdienste</string>
 </resources>
