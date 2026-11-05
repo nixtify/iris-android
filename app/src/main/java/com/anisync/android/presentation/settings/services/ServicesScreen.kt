@@ -260,6 +260,15 @@ fun ServicesScreen(
                     else if (state.trackerApp != null) Button(onClick = { state.trackerPermission?.let { permLauncher.launch(it) } }) { Text(stringResource(R.string.onb_perm_allow)) }
                 },
             )
+            val coverPrefs = context.getSharedPreferences(app.iris.skills.TrackerCoverPolicy.PREFERENCES, android.content.Context.MODE_PRIVATE)
+            var remoteCovers by rememberSaveable { mutableStateOf(coverPrefs.getBoolean(app.iris.skills.TrackerCoverPolicy.REMOTE_COVERS, false)) }
+            SwitchSettingsItem(
+                icon = Icons.Outlined.Movie,
+                title = stringResource(R.string.tracker_remote_covers),
+                subtitle = stringResource(R.string.tracker_remote_covers_desc),
+                checked = remoteCovers,
+                onCheckedChange = { remoteCovers = it; coverPrefs.edit().putBoolean(app.iris.skills.TrackerCoverPolicy.REMOTE_COVERS, it).apply() },
+            )
         }
 
         TasksSection(state, viewModel)

@@ -352,4 +352,8 @@
     <string name="school_current_summary">Gerade hast du %1$s, %2$s seit %3$s. %4$s.</string>
     <string name="school_cancelled_summary">Die Stunde %1$s fällt aus. Du musst dafür in keinen Raum.</string>
     <string name="school_exam_time_unknown">Für diesen Tag ist außerdem eine Klausur ohne bestätigte Uhrzeit eingetragen.</string>
+    <string name="tracker_remote_covers">Anime-Cover herunterladen</string>
+    <string name="tracker_remote_covers_desc">Standardmäßig aus. HTTPS-Bildabrufe bei den Cover-Anbietern deines Trackers erlauben. Das Lesen der Liste bleibt lokal.</string>
+    <string name="tracker_no_known_airing">Für %1$s ist im gespeicherten Stand keine nächste Folge deiner Liste bekannt.</string>
+    <string name="tracker_no_known_next">Im gespeicherten Stand ist keine nächste Folge deiner Liste für die kommenden zwei Wochen bekannt.</string>
 </resources>

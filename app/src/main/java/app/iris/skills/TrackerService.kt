@@ -127,7 +127,7 @@ class TrackerService(private val context: Context) {
             is TrackerData.Ok -> {
                 val shown = r.value.filter { !onlyMine || it.inMyList && (it.listStatus == null || it.listStatus in setOf("CURRENT", "REPEATING")) }
                 if (shown.isEmpty()) Answer(
-                    if (en) "Nothing from your watching list airs $label." else "Nichts aus deiner Schau-Liste erscheint $label.", null, null,
+                    trackerString(locale, com.anisync.android.R.string.tracker_no_known_airing, label), null, null,
                 ) else {
                     val items = shown.take(MAX_ITEMS).map { Item(it.title, "${episodeLabel(it.episode, en)} · ${timeOf(it.airingAt, locale)}", it.cover, it.url) }
                     val spoken = spokenList(shown.map { it.english to "${timeOfSpoken(it.airingAt, locale)}" }, en)
@@ -173,7 +173,7 @@ class TrackerService(private val context: Context) {
         return when (val r = airing(now, now.plusSeconds(14 * 86_400L), true)) {
             is TrackerData.Ok -> {
                 val next = r.value.firstOrNull { it.inMyList && (it.listStatus == null || it.listStatus in setOf("CURRENT", "REPEATING")) }
-                if (next == null) Answer(if (en) "Nothing from your list airs in the next two weeks." else "In den nächsten zwei Wochen erscheint nichts aus deiner Liste.", null, null)
+                if (next == null) Answer(trackerString(locale, com.anisync.android.R.string.tracker_no_known_next), null, null)
                 else Answer(
                     if (en) "Next up:" else "Als Nächstes:",
                     mediaList(if (en) "Next episode" else "Nächste Folge", listOf(Item(next.title, "${episodeLabel(next.episode, en)} · ${dayTime(next.airingAt, locale)}", next.cover, next.url))),
@@ -231,6 +231,10 @@ class TrackerService(private val context: Context) {
     }
 
     class Answer(val text: String, val card: ChatCard?, val spoken: String?, val ok: Boolean = true)
+
+    private fun trackerString(locale: Locale, id: Int, vararg args: Any): String = context.createConfigurationContext(
+        android.content.res.Configuration(context.resources.configuration).apply { setLocale(locale) },
+    ).getString(id, *args)
 
     private fun mediaList(title: String, items: List<Item>, more: Int = 0) = ChatCard.MediaList(title, items.map { it.card() }, more)
 

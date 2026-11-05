@@ -18,6 +18,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import app.iris.skills.TrackerCoverPolicy
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,6 +43,16 @@ import com.anisync.android.R
 @Composable
 fun MediaListCard(card: ChatCard.MediaList, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val preferences = remember(context) { context.getSharedPreferences(TrackerCoverPolicy.PREFERENCES, android.content.Context.MODE_PRIVATE) }
+    var remoteCovers by remember(preferences) { mutableStateOf(preferences.getBoolean(TrackerCoverPolicy.REMOTE_COVERS, false)) }
+    DisposableEffect(preferences) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+            if (key == TrackerCoverPolicy.REMOTE_COVERS || key == null) remoteCovers = prefs.getBoolean(TrackerCoverPolicy.REMOTE_COVERS, false)
+        }
+        preferences.registerOnSharedPreferenceChangeListener(listener)
+        remoteCovers = preferences.getBoolean(TrackerCoverPolicy.REMOTE_COVERS, false)
+        onDispose { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
     Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = RoundedCornerShape(24.dp), modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(card.title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
@@ -54,7 +70,8 @@ fun MediaListCard(card: ChatCard.MediaList, modifier: Modifier = Modifier) {
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Box(Modifier.size(width = 44.dp, height = 62.dp).clip(RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
-                        if (item.cover != null) AsyncImage(item.cover, null, contentScale = ContentScale.Crop, modifier = Modifier.size(width = 44.dp, height = 62.dp))
+                        val cover = TrackerCoverPolicy.model(item.cover, remoteCovers)
+                        if (cover != null) AsyncImage(cover, null, contentScale = ContentScale.Crop, modifier = Modifier.size(width = 44.dp, height = 62.dp))
                         else Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.size(width = 44.dp, height = 62.dp)) {
                             Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Movie, null, tint = MaterialTheme.colorScheme.onSecondaryContainer) }
                         }

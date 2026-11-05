@@ -77,3 +77,11 @@ CI42008259689 compiled the new app and ran715 JVM tests; one existing room-inten
 failed (a directions question had started selecting the running lesson). That distinction is
 restored: directions/next select the upcoming lesson; explicit now/current or bare my-room
 may select the running one. A regression test covers both. No APK was built by that failed run.
+
+Final privacy audit found that the pre-existing MediaListCard fetched HTTPS cover URLs without
+separate consent when a local tracker list became available. Remote covers now require a new,
+default-off Anime-tracker switch; existing lyrics/translation consent is not broadened. The card
+observes revocation and stops rendering remote models. Six pure policy tests cover local/remote,
+malformed URLs, unsafe schemes and revocation. Empty tracker answers explicitly describe only
+the saved next-known-episode scope. Source e6181a4a passed its JVM step but is superseded by this
+additional correction; final verification must use the newer source.

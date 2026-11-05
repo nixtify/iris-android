@@ -2418,4 +2418,8 @@
     <string name="school_current_summary">You currently have %1$s, %2$s from %3$s. %4$s.</string>
     <string name="school_cancelled_summary">The lesson %1$s is cancelled. There is no room to go to.</string>
     <string name="school_exam_time_unknown">An exam is also listed for that day without a confirmed time.</string>
+    <string name="tracker_remote_covers">Download anime covers</string>
+    <string name="tracker_remote_covers_desc">Off by default. Allow HTTPS image requests to the cover hosts from your tracker. List reading stays local.</string>
+    <string name="tracker_no_known_airing">No upcoming episode from your saved list is known for %1$s.</string>
+    <string name="tracker_no_known_next">No upcoming episode is known in your saved list for the next two weeks.</string>
 </resources>
