@@ -72,3 +72,8 @@ these newer conversation/foreground changes; a new full run is required.
 Local probes:36 production helper checks (tasks/date/school/invocation),35 additional next-lesson/
 routing/selection checks, and9 Kiyori snapshot JUnit tests passed. These overlap JVM cases; they
 are not extra device tests. Full source-context notes and final build links follow after CI.
+
+CI42008259689 compiled the new app and ran715 JVM tests; one existing room-intent regression
+failed (a directions question had started selecting the running lesson). That distinction is
+restored: directions/next select the upcoming lesson; explicit now/current or bare my-room
+may select the running one. A regression test covers both. No APK was built by that failed run.

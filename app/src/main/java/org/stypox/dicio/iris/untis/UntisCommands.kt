@@ -48,7 +48,9 @@ object UntisCommands {
         }
         if (view == UntisView.MESSAGES) return UntisRequest(view, today, today, false)
         if (date.invalid) return null
-        val current = nowWord.containsMatchIn(core) || (view == UntisView.ROOM && !nextWord.containsMatchIn(core))
+        // Iris: a direction question means the next lesson; bare "my room" may refer to the running one.
+        val current = nowWord.containsMatchIn(core) || (view == UntisView.ROOM && !nextWord.containsMatchIn(core) &&
+            (bareRoom.matches(core) || germanRoom.containsMatchIn(core)))
         val single = view == UntisView.EXAMS && nextWord.containsMatchIn(core)
         val slot = date.slot
         if (slot != null) {

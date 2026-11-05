@@ -25,6 +25,13 @@ class UntisNextLessonTest : StringSpec({
             UntisCommands.parse(it,today)?.view shouldBe UntisView.ROOM
         }
     }
+    "room directions preserve next while explicit now and my room allow running lessons" {
+        UntisCommands.parse("Which room do I have to go to?",today)?.current shouldBe false
+        UntisCommands.parse("Where do I have to go?",today)?.current shouldBe false
+        UntisCommands.parse("In welchen Raum muss ich aktuell?",today)?.current shouldBe true
+        UntisCommands.parse("My room",today)?.current shouldBe true
+        UntisCommands.parse("My next room",today)?.current shouldBe false
+    }
     "German single-lesson questions are supported independently of phone language" {
         listOf("Was ist meine nächste Stunde?", "Zeige meine nächste Unterrichtsstunde", "Meine nächste Stunde", "Nächste Stunde").forEach {
             UntisCommands.parse(it,today)?.view shouldBe UntisView.NEXT_LESSON
