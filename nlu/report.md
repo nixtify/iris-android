@@ -1,7 +1,7 @@
 # Intent model report
 
-Training rows: 5631 (older templates 1819 at weight 0.5, curated 3720: good en 936, bad en 919, good de 946, bad de 919 (bad at weight 0.5), real spoken 92 at weight 4), labels: 46, features kept: 15237, model file: 5.78 MB
-Hand-written test set: 150 sentences, accuracy 99.3% (pruned model as shipped: 99.3%)
+Training rows: 23966 (older templates 1819 at weight 0.5, curated incl. 5 rounds 22055: good en 5493, bad en 5516, good de 5526, bad de 5520 (bad at weight 0.5), real spoken 92 at weight 4), labels: 46, features kept: 24329, model file: 9.21 MB
+Hand-written test set: 150 sentences, accuracy 100.0% (pruned model as shipped: 100.0%)
 
 ## Per intent (right / total)
 
@@ -45,7 +45,7 @@ Hand-written test set: 150 sentences, accuracy 99.3% (pruned model as shipped: 9
 - system_settings: 4/4
 - tasks_create: no test sentences
 - tasks_list: 4/4
-- time: 4/5
+- time: 5/5
 - timer_cancel: 3/3
 - timer_query: 3/3
 - timer_set: 4/4
@@ -54,4 +54,3 @@ Hand-written test set: 150 sentences, accuracy 99.3% (pruned model as shipped: 9
 
 ## Wrong answers
 
-- expected time, got school_timetable (0.37): what time do we have

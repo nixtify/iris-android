@@ -164,7 +164,7 @@ class HomeViewModel @Inject constructor(
     val glance: StateFlow<app.iris.skills.Glance?> = _glance
     fun refreshGlance() { viewModelScope.launch { _glance.value = runCatching { assistant.glance() }.getOrNull() } }
 
-    init { viewModelScope.launch { runCatching { voice.warmUp() } }; refreshGlance() }
+    init { viewModelScope.launch { runCatching { voice.warmUp() } }; assistant.warmUpNlu(); refreshGlance() }
 
     val lines = mutableStateListOf<Line>()
     var draft by mutableStateOf("")

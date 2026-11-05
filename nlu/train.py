@@ -47,28 +47,16 @@ def noisy(text):
 
 
 def main():
-    train = read(os.path.join(ROOT, "nlu/data/train.tsv"))
-    test = read(os.path.join(ROOT, "nlu/data/test.tsv"))
-    blind = read(os.path.join(ROOT, "nlu/data/blind.tsv"))
-    real_path = os.path.join(ROOT, "nlu/data/real.tsv")
-    real = read(real_path) if os.path.exists(real_path) else []
-    held = {normalize(t) for _, t in test + blind}   # curated sentences identical to a test sentence are dropped, so the tests stay clean
-
-    # Curated sentences: per function 20 good English + 20 good German (plus extras), and the same number of damaged ones
-    # (what speech recognition produces). Damaged ones count half in training.
-    curated, kinds = [], collections.Counter()
-    for label, langs in GOOD.items():
-        for lang, good in langs.items():
-            good = list(good) + list(EXTRA.get(label, {}).get(lang, []))
-            good = [g for g in good if normalize(g) not in held]
-            bad = [b for b in bad_variants(good, 20, seed=hash((label, lang, 5)) & 0xFFFF) if normalize(b) not in held]
-            curated += [(label, g, 1.0) for g in good] + [(label, b, 0.5) for b in bad]
-            kinds[("good", lang)] += len(good); kinds[("bad", lang)] += len(bad)
-    rows = [(l, t, 0.5) for l, t in train]            # the older template data: useful variety, lower trust
-    rows += curated
-    rows += [(l, t, 4.0) for l, t in real]             # the user's own spoken sentences count most
-    aug = [(l, t) for l, t, _ in rows]
-    weights = [w for _, _, w in rows]
+    from dataset import build_training, read as dread, load_rounds
+    test, blind, real = dread("test.tsv"), dread("blind.tsv"), dread("real.tsv")
+    train = dread("train.tsv")
+    # test.tsv, blind.tsv and blind2.tsv are never trained on: a training sentence identical to one of them is dropped.
+    held = {normalize(t) for n in ("test.tsv", "blind.tsv", "blind2.tsv") for _, t in dread(n)}
+    rows = build_training(None, held)
+    curated = [r for r in rows if r[3] in ("good", "bad")]
+    kinds = collections.Counter((r[3], r[4]) for r in curated)
+    aug = [(l, t) for l, t, *_ in rows]
+    weights = [r[2] for r in rows]
     labels = sorted({l for l, _ in aug})
     lab_idx = {l: i for i, l in enumerate(labels)}
 
@@ -137,7 +125,29 @@ def main():
     W = clf.coef_            # classes x features
     b = clf.intercept_
     # prune features whose weights are all tiny
-    keep = [i for i in range(len(vocab)) if np.abs(W[:, i]).max() > 0.02]
+    def pruned_predictor(keep_idx):
+        fp = {vocab[i]: (idf[i], W[:, i]) for i in keep_idx}
+        def fn(text):
+            cnt = collections.Counter(f for f in features(text) if f in fp)
+            if not cnt: return ("none", 0.0)
+            v = {f: (1.0 + math.log(c)) * fp[f][0] for f, c in cnt.items()}
+            nm = math.sqrt(sum(x * x for x in v.values())); z = b.copy()
+            for f, x in v.items(): z += fp[f][1] * (x / nm)
+            e = np.exp(z - z.max()); p = e / e.sum(); k = int(p.argmax())
+            return (labels[k], float(p[k]))
+        return fn
+    # Smaller file: drop features whose largest weight is tiny. Chosen on the tuning sets (never on blind2): the smallest file whose
+    # accuracy there is within half a point of the best.
+    dev = test + blind
+    cand = []
+    for th in (0.02, 0.05, 0.08, 0.12, 0.18, 0.25, 0.35):
+        kp = [i for i in range(len(vocab)) if np.abs(W[:, i]).max() > th]
+        fn = pruned_predictor(kp)
+        cand.append((th, len(kp), sum(1 for l, t in dev if fn(t)[0] == l) / len(dev)))
+    best_dev = max(a for _, _, a in cand)
+    chosen = max(th for th, n, a in cand if a >= best_dev - 0.005)
+    print("prune candidates (threshold, features, tuning-set accuracy):", [(th, n, round(a, 3)) for th, n, a in cand], "-> chosen", chosen)
+    keep = [i for i in range(len(vocab)) if np.abs(W[:, i]).max() > chosen]
     out = os.path.join(ROOT, "app/src/main/assets/nlu/intent-model.txt")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     kept_idx = {i: k for k, i in enumerate(keep)}
@@ -174,7 +184,7 @@ def main():
             if r:
                 f.write(f"{t}\t{r[0]}\t{r[1]:.4f}\n")
 
-    rep = [f"# Intent model report", "", f"Training rows: {len(rows)} (older templates {len(train)} at weight 0.5, curated {len(curated)}: good en {kinds[('good','en')]}, bad en {kinds[('bad','en')]}, good de {kinds[('good','de')]}, bad de {kinds[('bad','de')]} (bad at weight 0.5), real spoken {len(real)} at weight 4), labels: {len(labels)}, features kept: {len(keep)}, model file: {size/1e6:.2f} MB",
+    rep = [f"# Intent model report", "", f"Training rows: {len(rows)} (older templates {len(train)} at weight 0.5, curated incl. {len(load_rounds())} rounds {len(curated)}: good en {kinds[('good','en')]}, bad en {kinds[('bad','en')]}, good de {kinds[('good','de')]}, bad de {kinds[('bad','de')]} (bad at weight 0.5), real spoken {len(real)} at weight 4), labels: {len(labels)}, features kept: {len(keep)}, model file: {size/1e6:.2f} MB",
            f"Hand-written test set: {len(test)} sentences, accuracy {acc:.1%} (pruned model as shipped: {ok2/len(test):.1%})", "", "## Per intent (right / total)", ""]
     for l in labels:
         a, t = per[l]

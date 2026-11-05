@@ -4,6 +4,11 @@ A small model that guesses what a sentence is about ("weather", "school_next_les
 generate text. Iris first tries its exact rules; this model is the second stage and, for now, only runs in **shadow mode**:
 it guesses along and the guess is written to the conversation log as `nlu=<intent>@<percent>` next to what really answered.
 
+## Rounds
+`rounds/round1.py` .. `round5.py`: per function 20 good English + 20 good German sentences per round, damaged copies made by `degrade.py`.
+`python nlu/rounds.py` trains on everything BEFORE a round and tests on that round (unseen), then the round joins the training set: see `rounds_report.md`.
+`blind2.tsv` is never trained on and never tuned on.
+
 ## Beta switch
 Settings, Services, "Only the network understands (beta)": the keyword rules are bypassed; the network picks the function (`NetCommands.kt` turns its choice into a sentence the existing functions run). Under each answer a line shows `[Net: <intent> <percent> %]`. Below 30 % or for `none` the online AI answers as before. Default off.
 

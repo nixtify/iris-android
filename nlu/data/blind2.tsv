@@ -1,0 +1,183 @@
+weather	muss ich heute Gummistiefel anziehen
+weather	is it muggy out there
+weather	Regenwahrscheinlichkeit für Samstag
+weather	any frost expected tonight
+weather	scheint morgen was von der Sonne in Bremen
+weather	whats it doing outside
+time	hey wie weit ist die Uhr
+time	could you read me the clock
+time	wat is de tijd right now
+time	sag mal kurz wie spät
+date	ist heute schon der Fünfzehnte
+date	what weekday does today fall on
+date	datum von heute bitte
+alarm_set	ich muss morgen früh raus um fünf also weck mich
+alarm_set	need a wake up call at 6 sharp
+alarm_set	Wecker auf sieben dreißig Uhr morgens
+alarm_set	wake me up tmrw at eight
+alarm_next	klingelt morgen früh was
+alarm_next	am I woken early tomorrow
+alarm_next	wann ruft mich der Wecker
+alarm_list	zeig mal die Weckzeiten
+alarm_list	what wake times do I have programmed
+alarm_list	hab ich mehrere Wecker laufen
+timer_set	Eieruhr zehn Minuten
+timer_set	ping me after 15 minutes
+timer_set	lass in 3 Minuten was klingeln
+timer_set	set an egg timer for 8 minutes
+timer_query	ist die Eieruhr schon bald durch
+timer_query	any time remaining on that countdown
+timer_query	wie viel noch auf der Stoppuhr
+timer_cancel	lass den Timer sein
+timer_cancel	drop the countdown
+timer_cancel	Eieruhr aus
+calendar_query	hab ich Freitag noch Luft im Kalender
+calendar_query	is Wednesday afternoon blocked
+calendar_query	bin ich nächste Woche Dienstag verplant
+calendar_query	do I have a call tomorrow
+calendar_query	morgen ab drei frei
+calendar_query	what meetings do I have lined up
+calendar_create	schreib morgen um halb vier Zahnarzt in den Kalender
+calendar_create	block Thursday evening for the movie
+calendar_create	setz mir Montag zehn Uhr Teamrunde in den Plan
+calendar_create	book me a slot on the calendar for lunch with Max
+school_timetable	was steht morgen alles an in der Schule
+school_timetable	whats my class lineup for thursday
+school_timetable	welche Fächer sind übermorgen dran
+school_timetable	tomorrows classes please
+school_next_lesson	was ist als nächstes dran
+school_next_lesson	which subject comes up now
+school_next_lesson	welche Stunde folgt gleich
+school_next_lesson	whats my following lesson
+school_room	wo wird die nächste Stunde abgehalten
+school_room	which classroom do I head to
+school_room	wo find ich gleich den Raum
+school_room	what's the room number of my next class
+school_exams	muss ich bald eine Arbeit schreiben
+school_exams	any written tests incoming
+school_exams	wann sind die nächsten Prüfungen
+school_exams	exam dates please
+school_cancelled	kann ich morgen länger schlafen weil was ausfällt
+school_cancelled	is a teacher absent tomorrow
+school_cancelled	gibt es Entfall heute
+school_cancelled	any lesson dropped this week
+school_homework	was muss ich bis morgen erledigen für die Schule
+school_homework	whats due for physics
+school_homework	gibts Hausis
+school_homework	do we have any assignments to hand in
+school_messages	hat die Schule mir was geschrieben
+school_messages	any news in Untis
+school_messages	gibt es Neuigkeiten im Postfach der Schule
+school_messages	read me what school sent
+day_overview	was ist heute so geplant
+day_overview	give me the rundown for today
+day_overview	wie sieht mein heutiger Tag aus
+day_overview	brief me for the day
+flashlight_on	kannst du mal leuchten
+flashlight_on	I need a light, its dark
+flashlight_on	Lampe vom Handy an
+flashlight_on	light up my way
+flashlight_off	das Licht kann wieder aus
+flashlight_off	you can turn the torch off now
+flashlight_off	Taschenlampe wieder ausmachen
+flashlight_off	switch that light off
+battery	wie lange macht mein Handy es noch
+battery	how much is left in the tank
+battery	muss ich bald laden
+battery	am I low on power
+call	kannst du bei Anna durchklingeln
+call	get Dad on the line
+call	ich möchte mit Oma sprechen
+call	buzz Max
+navigation	wie lange fahre ich bis nach München
+navigation	lead the way to the nearest gas station
+navigation	zeig mir den Weg zur Uni
+navigation	I'm lost take me to the station
+song_recognize	hör mal was dudelt da
+song_recognize	whats that tune playing
+song_recognize	Shazam mal bitte
+song_recognize	who is singing this
+lyrics	was heißt es im Refrain
+lyrics	show me the words to this song
+lyrics	Songtext anzeigen
+lyrics	I'd like to read along with the lyrics
+translate	sag mal Brot auf Italienisch
+translate	whats thanks in Japanese
+translate	übertrage guten Appetit ins Englische
+translate	how would I put see you soon in Spanish
+music_play	lass die Musik weiterlaufen
+music_play	keep the tunes going
+music_play	spiel mal was
+music_play	hit play
+music_pause	leg die Musik kurz auf Eis
+music_pause	hold the song for a second
+music_pause	Stille bitte
+music_pause	music stop
+music_next	nächsten Track bitte
+music_next	switch to another song
+music_next	das Lied nervt weiter
+music_next	skip this track
+music_previous	das Lied davor nochmal
+music_previous	go to what played before
+music_previous	zurück zum letzten Stück
+music_previous	play the last one again
+open_app	Mach mal den Browser auf
+open_app	I want Netflix
+open_app	bring die Notiz App hoch
+open_app	fire up the camera
+search_web	was gibt es neues zum Thema Raumfahrt im Netz
+search_web	look into the best hiking boots
+search_web	stöber mal nach Backrezepten
+search_web	find me reviews for that phone online
+calculator	wieviel macht 17 mal 3
+calculator	whats 250 minus 75
+calculator	was ergibt 81 durch 9
+calculator	percent calculation 30 percent of 120
+system_settings	WLAN mal ausschalten
+system_settings	is my bluetooth running
+system_settings	mach den Flugmodus an
+system_settings	adjust the screen brightness settings
+tasks_list	was liegt noch an auf meiner Liste
+tasks_list	whats still open to do
+tasks_list	lies meine offenen Aufgaben vor
+tasks_list	my chores for today
+tasks_create	neue Aufgabe Auto waschen
+tasks_create	remind me to call the plumber
+tasks_create	setz Blumen kaufen auf die Liste
+tasks_create	add pick up dry cleaning to my to do
+anime_airing	was gibt es heute neues im Anime
+anime_airing	new anime episodes dropping today
+anime_airing	welche Folgen laufen morgen
+anime_airing	which shows premiere this weekend
+anime_next	was gucke ich als nächstes
+anime_next	whats the next episode in line for me
+anime_next	welche Serie ist als nächstes dran
+anime_next	next up on my anime queue
+anime_behind	wo hänge ich bei meinen Serien nach
+anime_behind	which shows have I skipped episodes of
+anime_behind	was habe ich noch nicht gesehen
+anime_behind	how many unwatched episodes are waiting
+anime_title	wie weit bin ich bei Sample Anime
+anime_title	whats going on with Demo Show on my list
+anime_title	hab ich Beispielanime schon durch
+anime_title	status of Beispielanime
+joke	bring mich mal zum Schmunzeln
+joke	got any dad jokes
+joke	lach mal mit mir
+joke	make me chuckle
+memory_remember	notier dir dass ich Sonntag Besuch habe
+memory_remember	keep a note that my password hint is blue
+memory_remember	vergiss nicht dass Max Vegetarier ist
+memory_remember	take note I prefer window seats
+memory_recall	was hast du dir alles von mir gemerkt
+memory_recall	read me my saved notes
+memory_recall	welche Infos von mir hast du gesichert
+memory_recall	what do you have on file about me
+smalltalk	na wie läufts
+smalltalk	cheers mate
+smalltalk	wie war dein Tag
+smalltalk	hey buddy
+none	wann wurde die Berliner Mauer gebaut
+none	how do I train for a marathon
+none	erklär mir den Unterschied zwischen Wetter und Klima
+none	what is the tallest building in the world

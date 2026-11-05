@@ -165,11 +165,9 @@ class Assistant @Inject constructor(
     private val NET_MIN_CONFIDENCE = 0.30f
     private suspend fun respondViaNet(input: String, text: String, lang: String, schoolContext: Boolean, say: (Situation, Map<String, String>) -> String): Reply {
         val de = lang == "de"
-        val model = nluModel ?: kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching { org.stypox.dicio.iris.nlu.IntentClassifier.fromAsset(context) }.getOrNull()
-        }?.also { nluModel = it }
+        val model = org.stypox.dicio.iris.nlu.NluRuntime.ready(context)
             ?: return Reply(if (de) "Das Netz konnte nicht geladen werden." else "The network could not be loaded.", ok = false)
-        val guess = model.predict(text)
+        val guess = org.stypox.dicio.iris.nlu.NluRuntime.predict(model, text)
         fun tag(g: org.stypox.dicio.iris.nlu.IntentClassifier.Prediction?) = if (g == null) "\n[Netz: ?]" else "\n[Netz: ${g.label} ${(g.probability * 100).toInt()} %]"
         if (guess == null || guess.probability < NET_MIN_CONFIDENCE || guess.label == "none") {
             IrisLog.d("Nlu", "net-only: no function (label=${guess?.label} p=${guess?.probability})")
@@ -188,19 +186,16 @@ class Assistant @Inject constructor(
         return inner.copy(text = if (inner.text.isBlank()) inner.text else inner.text + tag(guess), spoken = inner.spoken ?: inner.text.takeIf { it.isNotBlank() })
     }
 
-    @Volatile private var nluModel: org.stypox.dicio.iris.nlu.IntentClassifier? = null
-    @Volatile private var nluLoading = false
+    /** Loads the intent model ahead of the first sentence when the network-only beta is on (the overlay and chat call this when they open). */
+    fun warmUpNlu() { if (org.stypox.dicio.iris.nlu.NluPrefs.netOnly(context)) org.stypox.dicio.iris.nlu.NluRuntime.preload(context) }
     /**
      * Shadow mode of the small intent model: it only guesses along, it never acts. The guess goes to the log as
      * "nlu=<intent>@<percent>" next to what really answered, so real sentences show how good it is. No text is logged.
      */
     private fun nluShadow(input: String): String {
-        val model = nluModel
-        if (model == null) {
-            if (!nluLoading) { nluLoading = true; Thread { nluModel = runCatching { org.stypox.dicio.iris.nlu.IntentClassifier.fromAsset(context) }.getOrNull() }.start() }
-            return ""
-        }
-        val g = runCatching { model.predict(input) }.getOrNull() ?: return " nlu=?"
+        val model = org.stypox.dicio.iris.nlu.NluRuntime.current()
+        if (model == null) { org.stypox.dicio.iris.nlu.NluRuntime.preload(context); return "" }
+        val g = org.stypox.dicio.iris.nlu.NluRuntime.predict(model, input) ?: return " nlu=?"
         IrisLog.d("Nlu", "shadow label=${g.label} p=${"%.2f".format(g.probability)} margin=${"%.2f".format(g.margin)} answeredBy=${skill.ifBlank { route }}")
         return " nlu=${g.label}@${(g.probability * 100).toInt()}"
     }
