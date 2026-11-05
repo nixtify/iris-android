@@ -1,0 +1,74 @@
+weather	wird es heute abend noch nass
+weather	how's the weather going to be for the weekend in paris
+time	kannst du mir bitte sagen wie spät es ist
+time	got the time
+date	welches datum ist heute
+date	what's today's date again
+alarm_set	stell mir bitte einen wecker für morgen früh um fünf
+alarm_set	i need an alarm for 6 am
+alarm_next	wann klingelt der wecker das nächste mal
+alarm_next	when will my alarm go off next
+alarm_list	zeig mir alle eingestellten wecker
+alarm_list	show me all the alarms i've set
+timer_set	setz einen timer auf vier minuten
+timer_set	timer please for 12 minutes
+timer_query	wie viel zeit ist beim timer noch übrig
+timer_query	how much longer on my timer
+timer_cancel	den timer bitte stoppen
+timer_cancel	please cancel the countdown
+calendar_query	welche termine habe ich nächste woche
+calendar_query	what's scheduled for friday
+calendar_create	lege einen termin am freitag um zehn an
+calendar_create	create a new event next tuesday at noon
+school_timetable	was für stunden habe ich übermorgen
+school_timetable	display my timetable for tomorrow
+school_next_lesson	in welcher stunde bin ich als nächstes
+school_next_lesson	tell me my next lesson
+school_room	in welchem raum ist meine nächste stunde
+school_room	where do i have to be for my next lesson
+school_exams	sind bald klassenarbeiten geplant
+school_exams	when is the next exam
+school_cancelled	gibt es heute vertretungsunterricht
+school_cancelled	is there any lesson cancelled today
+school_homework	was ist bis morgen aufzugeben
+school_homework	any homework for tomorrow
+school_messages	zeig mir die neuesten nachrichten von untis
+school_messages	read me the latest school messages
+flashlight	kannst du die taschenlampe anmachen
+flashlight	switch the torch off
+battery	wie viel batterie ist noch übrig
+battery	what percentage is my phone at
+call	ruf bitte papa an
+call	call mom
+navigation	bring mich zum nächsten supermarkt
+navigation	navigate me to the train station
+song_recognize	welcher song wird gerade gespielt
+song_recognize	what's the name of this song
+lyrics	zeig mir den text von dem lied das läuft
+lyrics	i want to see the lyrics
+translate	was heißt danke auf spanisch
+translate	translate where is the library into french
+music_control	überspringe das lied
+music_control	pause the song
+open_app	mach whatsapp auf
+open_app	open the camera app
+search_web	suche nach dem besten pizzarezept
+search_web	search the internet for hiking trails
+calculator	wie viel ist 8 mal 13
+calculator	what's 144 divided by 12
+system_settings	mach bluetooth an
+system_settings	turn the wifi off
+tasks	welche aufgaben habe ich morgen
+tasks	what's on my to do list today
+anime	welche animes laufen heute neu
+anime	which anime episodes air today
+joke	sag mir einen witz
+joke	i want to hear a joke
+memory_remember	merk dir dass ich vegetarier bin
+memory_remember	remember that i am allergic to peanuts
+memory_recall	was weißt du alles über mich
+memory_recall	what do you remember about me
+smalltalk	guten tag
+smalltalk	good evening
+none	wie viele planeten hat unser sonnensystem
+none	who painted the mona lisa

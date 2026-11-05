@@ -1,0 +1,26 @@
+# Intent model (small neural network for understanding wording)
+
+A small model that guesses what a sentence is about ("weather", "school_next_lesson", ...). It does not answer and it does not
+generate text. Iris first tries its exact rules; this model is the second stage and, for now, only runs in **shadow mode**:
+it guesses along and the guess is written to the conversation log as `nlu=<intent>@<percent>` next to what really answered.
+
+## Files
+- `gen_data.py` builds `data/train.tsv` from hand-written sentences and slot pools (invented text only).
+- `data/test.tsv` hand-written test sentences. Used while tuning, so its score is optimistic.
+- `data/blind.tsv` sentences written afterwards and never tuned on: the honest score. Add real sentences here.
+- `featurize.py` the feature definition; the app has the same in `IntentClassifier.kt` (a parity test keeps them equal).
+- `train.py` trains, writes `app/src/main/assets/nlu/intent-model.txt`, the parity cases and `report.md`.
+- `eval.py` scores the shipped model on any tsv (`label<TAB>sentence`).
+
+## Run (NixOS)
+```bash
+nix-shell nlu/shell.nix
+python nlu/gen_data.py        # only if you changed the sentence lists
+python nlu/train.py
+python nlu/eval.py nlu/data/blind.tsv
+```
+Then `./gradlew :app:testStableDebugUnitTest` checks that the app computes the same numbers as the trainer.
+
+## Rules for the data
+- No real personal data (lessons, teachers, rooms, places of the user, names, numbers, accounts). Invent examples.
+- Add new sentences to the right label; add a few phrasings that are NOT in the templates to `blind.tsv` before looking at the score.

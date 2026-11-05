@@ -20,7 +20,7 @@ object ConversationLogFormat {
     const val MAX_ENTRIES = 5000
     const val MAX_TEXT = 600
     fun entry(now: Long, language: String, route: String, reason: String, skill: String, user: String, reply: String) =
-        LogEntry(now, language.take(8), route.take(16), reason.take(24), skill.take(40), user.filterNot { it.isISOControl() }.take(MAX_TEXT), reply.filterNot { it.isISOControl() }.take(MAX_TEXT))
+        LogEntry(now, language.take(8), route.take(16), reason.take(64), skill.take(40), user.filterNot { it.isISOControl() }.take(MAX_TEXT), reply.filterNot { it.isISOControl() }.take(MAX_TEXT))
 
     /** Short statistics that show where Iris should get better: how often local functions answered, how often the AI had to. */
     fun summary(entries: List<LogEntry>): String {

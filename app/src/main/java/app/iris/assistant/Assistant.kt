@@ -140,10 +140,11 @@ class Assistant @Inject constructor(
         if (skill == "untis") schoolConversation.remember(true) else if (skill.isNotBlank()) schoolConversation.clear()
         val lang = Locale.getDefault().language
         // Personal answers (school, places, calendar, ...) reach neither the on-device log nor the online AI's recent-turns context.
+        val nluNote = nluShadow(input)
         val loggedInput = Privacy.question(skill, input, inDialog, places)
         val loggedReply = Privacy.answer(skill, reply.text, inDialog)
         SharedTurns.add(if (route == "ai") TurnRoute.CLOUD else TurnRoute.LOCAL, loggedInput, loggedReply)
-        ConversationLog.append(context, ConversationLogFormat.entry(System.currentTimeMillis(), lang, route, reason, skill, loggedInput, loggedReply))
+        ConversationLog.append(context, ConversationLogFormat.entry(System.currentTimeMillis(), lang, route, (reason + nluNote).trim(), skill, loggedInput, loggedReply))
         return reply
     }
 
@@ -156,6 +157,23 @@ class Assistant @Inject constructor(
     /** Typed things shown earlier and carried values (place), 7 days; and which topic the last turn was about (10 minutes). */
     val workingMemory = app.iris.memory.WorkingMemory()
     private val lastTopic = org.stypox.dicio.iris.dialogue.DialogMemory<String>(ttlMillis = 600_000)
+
+    @Volatile private var nluModel: org.stypox.dicio.iris.nlu.IntentClassifier? = null
+    @Volatile private var nluLoading = false
+    /**
+     * Shadow mode of the small intent model: it only guesses along, it never acts. The guess goes to the log as
+     * "nlu=<intent>@<percent>" next to what really answered, so real sentences show how good it is. No text is logged.
+     */
+    private fun nluShadow(input: String): String {
+        val model = nluModel
+        if (model == null) {
+            if (!nluLoading) { nluLoading = true; Thread { nluModel = runCatching { org.stypox.dicio.iris.nlu.IntentClassifier.fromAsset(context) }.getOrNull() }.start() }
+            return ""
+        }
+        val g = runCatching { model.predict(input) }.getOrNull() ?: return " nlu=?"
+        IrisLog.d("Nlu", "shadow label=${g.label} p=${"%.2f".format(g.probability)} margin=${"%.2f".format(g.margin)} answeredBy=${skill.ifBlank { route }}")
+        return " nlu=${g.label}@${(g.probability * 100).toInt()}"
+    }
 
     private suspend fun respondInternal(input: String, schoolContext: Boolean = false): Reply {
         val text = app.iris.skills.Polite.clean(input)
