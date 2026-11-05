@@ -10,7 +10,7 @@ tracker needs no knowledge of Iris. Any app that holds the read permission can u
 - Nothing can be written. No network access is implied for the reader; the tracker serves what it already has.
 
 ## `content://<authority>/watching`
-The user's list entries with status "currently watching".
+The user's list entries with status CURRENT or REPEATING.
 
 | column | type | meaning |
 |---|---|---|
@@ -25,7 +25,7 @@ The user's list entries with status "currently watching".
 | `site_url` | text | https page of the show (the tracker app opens its own page for it) |
 
 ## `content://<authority>/airing?from=<epoch s>&to=<epoch s>&mine=1`
-Episodes airing in the range. With `mine=1` only shows on the user's list.
+Next known episodes in the half-open range `[from,to)`, at most31 days. `mine=1` uses the watching list. The Kiyori implementation explicitly rejects `mine=0`; it does not pretend to supply a global or complete future schedule.
 
 | column | type | meaning |
 |---|---|---|
@@ -43,7 +43,22 @@ Episodes airing in the range. With `mine=1` only shows on the user's list.
 - Answers are drawn as a list with covers; tapping a row opens `site_url`, which the tracker app handles itself.
 - Only English titles are read aloud (the voice garbles Japanese ones); the list shows everything.
 
-## Tracker side
+## Result metadata
+
+Kiyori returns cursor extras `tracker_status=ok|cache_missing|signed_out|unsupported`,
+`contract_version=1`, `scope=watching` and `cached_at_millis` (publication time, not live freshness).
+Iris checks status before treating an empty list as data. No network refresh is triggered.
+All cached pages must be complete. Unknown latest episode counts do not mean caught up.
+
+## Tracker side (implemented 2026-11-05; device acceptance pending)
+
+The provider is implemented in `animine-ai/Anihyou` as `TrackerProvider`, with a separate
+`:tracker` process and credential-free account-bound snapshots. Actual package IDs are
+`app.kiyori` and `app.kiyori.debug`; Iris declares both read permissions and package visibility.
+The main app publishes existing list results; the provider process skips networking and schedulers.
+Refresh the watching list in the matching new Kiyori build before granting Iris access.
+
+### Historical draft
 `docs/tracker/TrackerProvider.kt` and `docs/tracker/AndroidManifest.snippet.xml` are a draft implementation for the
 Kiyori/AniHyou code base (Koin, `MediaListRepository`). It has **not** been compiled against that project, and nothing in
 the Kiyori repository was changed by this work. Apply it there deliberately and build it before relying on it.

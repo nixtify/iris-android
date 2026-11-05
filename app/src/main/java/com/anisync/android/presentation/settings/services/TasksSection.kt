@@ -1,5 +1,9 @@
 package com.anisync.android.presentation.settings.services
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.Text
+
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Delete
@@ -39,7 +43,16 @@ fun TasksSection(state: ServicesUiState, viewModel: ServicesViewModel) {
         )
         else -> null
     }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { viewModel.refresh() }
     SettingsSectionLabel(stringResource(R.string.services_section_tasks))
+    SettingsGroup {
+        SettingsItem(
+            icon = Icons.Outlined.Checklist,
+            title = stringResource(R.string.tasks_org_title),
+            subtitle = stringResource(if (!state.tasksOrgInstalled) R.string.tasks_org_missing else if (state.tasksOrgPermitted) R.string.tasks_org_ready else R.string.tasks_org_permission_needed),
+            onClick = { if (state.tasksOrgInstalled && !state.tasksOrgPermitted) permission.launch(app.iris.skills.TasksOrg.PERMISSION) },
+        )
+    }
     SettingsGroup {
         if (state.tasksConfigured) {
             SettingsItem(

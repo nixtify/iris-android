@@ -31,6 +31,8 @@ Modifications to Marmalade code are kept small and marked `Iris:`; they are stor
 `marmalade-*/iris-patches/`. Original copyright notices and license files are retained
 (`licenses/MIT-marmalade-stt.txt`, `licenses/MIT-marmalade-tts.txt`).
 
+Tasks.org provider integration follows the public interface used by [Kvaesitso](https://github.com/MM2-0/Kvaesitso), GPL-3.0; reference commit `c4805f3f18d5bcf071c5287f81466efd79169b20`. Iris uses its own adapter, not the launcher UI. See `docs/TASKS_ORG.md`.
+
 ## Native libraries built from source (pinned git submodules)
 
 | Component | License |

@@ -1,0 +1,107 @@
+name: Iris tests and Pixel test APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - 'marmalade-stt/**'
+      - 'marmalade-tts/**'
+      - 'gradle/**'
+      - 'gradlew'
+      - '*.gradle.kts'
+      - '.github/workflows/iris-test.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: iris-pixel-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      CMAKE_BUILD_PARALLEL_LEVEL: '2'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+      - name: Install SDK and native toolchains
+        shell: bash
+        run: |
+          set -euo pipefail
+          if command -v android >/dev/null; then
+            android sdk install platforms/android-37.0
+          else
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37'
+          fi
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;26.3.11579264' 'cmake;3.22.1'
+          printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+      - name: JVM tests and optimized ARM64 APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew :app:testStableDebugUnitTest :app:assembleStablePerf --console=plain --no-daemon --max-workers=2 \
+            -Dorg.gradle.jvmargs=-Xmx4g -Pkotlin.compiler.execution.strategy=in-process
+      - name: Verify test results and package
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          python3 - <<'PY'
+          import glob,json,shutil,xml.etree.ElementTree as E
+          from pathlib import Path
+          totals={k:0 for k in ('tests','failures','errors','skipped')}
+          for p in glob.glob('app/build/test-results/testStableDebugUnitTest/TEST-*.xml'):
+              root=E.parse(p).getroot()
+              for k in totals: totals[k]+=int(root.get(k,0))
+          assert totals['tests']>=650 and not any(totals[k] for k in ('failures','errors','skipped')),totals
+          apks=list(Path('app/build/outputs/apk/stable/perf').glob('*arm64-v8a*.apk'))
+          assert len(apks)==1,apks
+          shutil.copyfile(apks[0],'dist/Iris-Pixel-arm64.apk')
+          Path('dist/TEST_RESULTS.json').write_text(json.dumps(dict(totals,device_tests=False),indent=2)+'\n')
+          print(totals)
+          PY
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs dist/Iris-Pixel-arm64.apk > dist/APK_VERIFICATION.txt
+          (cd dist && sha256sum Iris-Pixel-arm64.apk > SHA256SUMS)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: iris-pixel-apk-and-tests
+          path: |
+            dist/
+            app/build/test-results/testStableDebugUnitTest/
+          if-no-files-found: warn
+      - name: Publish test APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IRIS_REPOSITORY: ${{ github.repository }}
+          IRIS_COMMIT: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > dist/NOTES.md <<'TEXT'
+          Iris auf der neuen AniSync-Basis. Unter Assets `Iris-Pixel-arm64.apk` herunterladen.
+
+          Neu: lokale Tasks.org-Aufgaben mit Leseerlaubnis und Karten; Assistentengeste/erneuter Overlay-Aufruf; Schatten nur in der unteren Hälfte und größerer Verlauf; Untis ersetzt überlappende Stunden durch Klausur/Event und zeigt Alternativen auf Nachfrage nebeneinander; Raumnamen dedupliziert. Kiyori-Anbindung über eine berechtigte lokale Tracker-Schnittstelle, benötigt auch die passende neue Kiyori-Version.
+
+          Testbericht und Prüfsumme unter Assets. Optimierte, temporär debug-signierte Testfassung. Kein eigener Pixel-, Gesten-, Provider- oder Audiogerätetest. Bei Signaturkonflikt vor einer nötigen Neuinstallation Daten/Modelle sichern.
+
+          Einrichtung und Geräteabnahme: docs/IMPLEMENTATION_TASKS_TRACKER_OVERLAY.md, docs/TASKS_ORG.md und docs/TRACKER_CONTRACT.md im Quellstand dieses Tags. Keine Zugangsdaten, Sitzung oder Modelle im Git.
+          TEXT
+          iris_tag="iris-anisync-${IRIS_COMMIT:0:8}"
+          if ! gh release view "$iris_tag" --repo "$IRIS_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$iris_tag" --repo "$IRIS_REPOSITORY" --target "$IRIS_COMMIT" --prerelease \
+              --title "Iris Pixel-Test ${IRIS_COMMIT:0:8}" --notes-file dist/NOTES.md \
+              dist/Iris-Pixel-arm64.apk dist/SHA256SUMS dist/TEST_RESULTS.json dist/APK_VERIFICATION.txt
+          fi

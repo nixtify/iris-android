@@ -7,6 +7,9 @@ import org.stypox.dicio.iris.music.RecognizedTrack
  * and the chat decides how to draw each one. What is shown need not be what is said: [Reply.spoken] may be shorter.
  */
 sealed interface ChatCard {
+    data class Tasks(val title: String, val items: List<Item>, val more: Int = 0) : ChatCard {
+        data class Item(val id: Long, val title: String, val list: String?, val due: String?)
+    }
     data class Song(val track: RecognizedTrack, val source: String?) : ChatCard
 
     /** A short list of shows (airing today, still to watch ...). Opening an item goes to [Item.url]. */
@@ -53,7 +56,7 @@ sealed interface ChatCard {
     data class Timetable(val days: List<Day>) : ChatCard {
         data class Day(val label: String, val rows: List<Row>)
         sealed interface Row {
-            data class Lesson(val start: String, val end: String, val subject: String, val room: String?, val state: LessonMark, val info: String?, val dim: Boolean = false) : Row
+            data class Lesson(val start: String, val end: String, val subject: String, val room: String?, val state: LessonMark, val info: String?, val dim: Boolean = false, val durationMinutes: Int = 0) : Row
             data class Pause(val minutes: Int) : Row
             /** An event or exam with the lessons it replaced shown beside it (asked for: "what would I have had otherwise"). */
             data class Parallel(val main: Lesson, val others: List<Lesson>) : Row

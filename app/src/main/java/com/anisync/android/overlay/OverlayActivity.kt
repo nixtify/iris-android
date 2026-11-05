@@ -1,6 +1,7 @@
 package com.anisync.android.overlay
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.widget.Toast
@@ -21,6 +22,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -43,6 +45,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -64,6 +68,8 @@ import com.anisync.android.ui.theme.ProvideDisplaySize
 import com.anisync.android.ui.theme.resolveDarkTheme
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
+import app.iris.assistant.AssistantInvocation
 
 /**
  * The Iris overlay: slides up over the app you are in. A wide card with the conversation on top, below it the input pill
@@ -73,12 +79,25 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class OverlayActivity : ComponentActivity() {
     @Inject lateinit var appSettings: AppSettings
+    private val invocation = MutableStateFlow(0L to false)
+
+    private fun acceptIntent(intent: Intent) {
+        val requested = if (intent.hasExtra(EXTRA_LISTEN)) intent.getBooleanExtra(EXTRA_LISTEN, false) else null
+        invocation.value = (invocation.value.first + 1) to AssistantInvocation.listen(intent.action, requested)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        acceptIntent(intent)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val listenOnOpen = intent.getBooleanExtra(EXTRA_LISTEN, false)
+        acceptIntent(intent)
         setContent {
+            val request by invocation.collectAsStateWithLifecycle()
             val themeMode by appSettings.themeMode.collectAsStateWithLifecycle()
             val amoled by appSettings.amoledEnabled.collectAsStateWithLifecycle()
             val paletteId by appSettings.selectedPaletteId.collectAsStateWithLifecycle()
@@ -94,7 +113,7 @@ class OverlayActivity : ComponentActivity() {
                     AppTheme(
                         darkTheme = themeMode.resolveDarkTheme(), dynamicColor = paletteId == "dynamic", amoled = amoled,
                         seedColor = seed, paletteStyle = paletteStyle, typographyOverrides = typography,
-                    ) { OverlayScreen(listenOnOpen = listenOnOpen, onClose = { finish() }) }
+                    ) { OverlayScreen(listenOnOpen = request.second, invocationId = request.first, onClose = { finish() }) }
                 }
             }
         }
@@ -104,7 +123,7 @@ class OverlayActivity : ComponentActivity() {
 }
 
 @Composable
-private fun OverlayScreen(listenOnOpen: Boolean, onClose: () -> Unit, viewModel: HomeViewModel = hiltViewModel()) {
+private fun OverlayScreen(listenOnOpen: Boolean, invocationId: Long, onClose: () -> Unit, viewModel: HomeViewModel = hiltViewModel()) {
     val context = LocalContext.current
     val listening by viewModel.listening.collectAsStateWithLifecycle()
     val voiceSession by viewModel.voiceSession.collectAsStateWithLifecycle()
@@ -126,19 +145,26 @@ private fun OverlayScreen(listenOnOpen: Boolean, onClose: () -> Unit, viewModel:
     }
 
     var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(invocationId) {
         shown = true
-        if (listenOnOpen) toggleMic()
+        if (listenOnOpen && !voiceSession) toggleMic()
     }
     val listState = rememberLazyListState()
     LaunchedEffect(viewModel.lines.size) { if (viewModel.lines.isNotEmpty()) listState.animateScrollToItem(viewModel.lines.lastIndex) }
 
-    val scrim = Color.Black.copy(alpha = 0.32f)
-    Box(
-        Modifier.fillMaxSize().background(scrim).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onClose() },
+    BoxWithConstraints(
+        Modifier.fillMaxSize().drawWithCache {
+            val shadow = Brush.verticalGradient(
+                colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.12f), Color.Black.copy(alpha = 0.46f)),
+                startY = size.height * 0.5f, endY = size.height,
+            )
+            onDrawBehind { drawRect(shadow) }
+        }.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onClose() }
+            .navigationBarsPadding().imePadding(),
     ) {
+        val historyHeight = (maxHeight - 96.dp).coerceAtLeast(0.dp)
         Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 12.dp, vertical = 12.dp)
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { },
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -147,7 +173,7 @@ private fun OverlayScreen(listenOnOpen: Boolean, onClose: () -> Unit, viewModel:
                 enter = slideInVertically(spring(0.8f, Spring.StiffnessMediumLow)) { it / 2 } + fadeIn(),
                 exit = slideOutVertically { it / 2 } + fadeOut(),
             ) {
-                Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.97f), modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
+                Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.97f), modifier = Modifier.fillMaxWidth().heightIn(max = historyHeight)) {
                     LazyColumn(state = listState, contentPadding = androidx.compose.foundation.layout.PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(viewModel.lines.size) { i ->
                             val line = viewModel.lines[i]

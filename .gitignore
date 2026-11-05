@@ -19,10 +19,7 @@ build/
 .cxx/
 .externalNativeBuild/
 
-# Gradle wrapper (generated, can be recreated with 'gradle wrapper')
-gradlew
-gradlew.bat
-gradle/wrapper/
+# Keep the pinned Gradle wrapper so documented builds work from a clean clone.
 
 # Apollo GraphQL generated files (regenerated on build)
 app/build/generated/source/apollo/
@@ -115,3 +112,4 @@ notes.md
 *.swp
 *.bak
 *.jar
+!gradle/wrapper/gradle-wrapper.jar

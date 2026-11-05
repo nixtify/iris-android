@@ -323,4 +323,18 @@
     <string name="services_overlay_assistant">Iris als digitalen Assistenten nutzen</string>
     <string name="services_overlay_assistant_desc">Öffnet sich per Assistenten-Geste über jeder App</string>
     <string name="services_overlay_open">Fenster jetzt öffnen</string>
+    <string name="tasks_org_title">Tasks.org</string>
+    <string name="tasks_org_day">Aufgaben für %1$s</string>
+    <string name="tasks_org_empty">Keine offenen Aufgaben für diese Auswahl.</string>
+    <string name="tasks_org_missing">Installiere Tasks.org, um lokale Aufgaben zu lesen.</string>
+    <string name="tasks_org_permission_needed">Erlaube den Tasks.org-Zugriff unter Einstellungen, Dienste, Aufgaben.</string>
+    <string name="tasks_org_unavailable">Tasks.org hat keine lesbare Aufgabenliste geliefert.</string>
+    <string name="tasks_org_date_invalid">Für welchen Tag soll ich deine Aufgaben lesen?</string>
+    <string name="tasks_org_ready">Lokaler Lesezugriff erlaubt. Kein Server nötig.</string>
+    <string name="tasks_org_open_failed">Tasks.org konnte diese Anfrage nicht öffnen.</string>
+    <string name="tasks_org_handed_over">„%1$s“ an Tasks.org übergeben. Prüfe und speichere die Aufgabe dort; Iris kann das Speichern nicht bestätigen.</string>
+    <plurals name="tasks_org_count"><item quantity="one">Du hast %d offene Aufgabe.</item><item quantity="other">Du hast %d offene Aufgaben.</item></plurals>
+    <plurals name="tasks_org_more"><item quantity="one">%d weitere Aufgabe</item><item quantity="other">%d weitere Aufgaben</item></plurals>
+    <string name="untis_no_replaced">In diesem Zeitraum wurden keine Stunden ersetzt.</string>
+    <string name="tracker_cache_missing">Öffne deine Tracker-App und aktualisiere die Schau-Liste. Der vollständige gespeicherte Stand oder die Folgenzahl ist noch nicht verfügbar.</string>
 </resources>

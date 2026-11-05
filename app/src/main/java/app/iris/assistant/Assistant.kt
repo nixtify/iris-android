@@ -289,9 +289,11 @@ class Assistant @Inject constructor(
             return Reply(r.text, r.ok, r.track?.let { ChatCard.Song(it, r.source) })
         }
 
-        // 3e. "Which tasks do I have?" reads the open to-dos from the user's CalDAV server.
-        if (nluRegex("^(?:welche|was sind|zeig|zeige|lies|what are|show|read|list)\\b.*\\b(?:aufgaben|tasks|to ?dos?)\\b").containsMatchIn(org.stypox.dicio.iris.dialogue.DialogReply.normalize(text)) && text.length < 90) {
+        // Tasks.org is local and first; denied permission must not silently fall back to a server.
+        app.iris.skills.TaskCommands.read(text)?.let { request ->
             skill = "tasks"
+            val localTasks = app.iris.skills.TasksOrg(context)
+            if (localTasks.installed || request.invalidDate || request.day != null) return localTasks.answer(request, locale)
             return Reply(device.openTasks(locale.language != "de"))
         }
 

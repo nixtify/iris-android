@@ -36,6 +36,7 @@ sealed interface TrackerData<out T> {
     data object NoApp : TrackerData<Nothing>
     data object NoPermission : TrackerData<Nothing>
     data object Unavailable : TrackerData<Nothing>
+    data object CacheMissing : TrackerData<Nothing>
 }
 
 /**
@@ -100,8 +101,13 @@ class TrackerService(private val context: Context) {
                 val uri = Uri.parse("content://$authority/$path").buildUpon().apply { params.forEach { (k, v) -> appendQueryParameter(k, v) } }.build()
                 val cursor = context.contentResolver.query(uri, null, null, null, null) ?: return@withContext TrackerData.Unavailable
                 cursor.use { c ->
+                    when (c.extras.getString("tracker_status")) {
+                        "cache_missing", "signed_out" -> return@withContext TrackerData.CacheMissing
+                        "unsupported" -> return@withContext TrackerData.Unavailable
+                    }
+                    if (c.count > 1000) return@withContext TrackerData.Unavailable
                     val out = ArrayList<T>()
-                    while (c.moveToNext() && out.size < 200) row(c)?.let(out::add)
+                    while (c.moveToNext()) row(c)?.let(out::add)
                     TrackerData.Ok(out)
                 }
             } catch (_: SecurityException) {
@@ -119,7 +125,7 @@ class TrackerService(private val context: Context) {
         val en = locale.language != "de"
         return when (val r = airing(from, to, onlyMine)) {
             is TrackerData.Ok -> {
-                val shown = r.value.filter { !onlyMine || it.inMyList && (it.listStatus == null || it.listStatus == "CURRENT") }
+                val shown = r.value.filter { !onlyMine || it.inMyList && (it.listStatus == null || it.listStatus in setOf("CURRENT", "REPEATING")) }
                 if (shown.isEmpty()) Answer(
                     if (en) "Nothing from your watching list airs $label." else "Nichts aus deiner Schau-Liste erscheint $label.", null, null,
                 ) else {
@@ -142,6 +148,7 @@ class TrackerService(private val context: Context) {
         return when (val r = watching()) {
             is TrackerData.Ok -> {
                 val behind = r.value.filter { it.behindBy > 0 }.sortedByDescending { it.behindBy }
+                if (behind.isEmpty() && r.value.any { it.latestEpisode == null }) return failure(TrackerData.CacheMissing, en)
                 if (behind.isEmpty()) Answer(
                     if (en) "You are caught up on everything you are watching." else "Du bist bei allem, was du schaust, auf dem neuesten Stand.", null, null,
                 ) else {
@@ -165,7 +172,7 @@ class TrackerService(private val context: Context) {
         val now = Instant.now()
         return when (val r = airing(now, now.plusSeconds(14 * 86_400L), true)) {
             is TrackerData.Ok -> {
-                val next = r.value.firstOrNull { it.inMyList && (it.listStatus == null || it.listStatus == "CURRENT") }
+                val next = r.value.firstOrNull { it.inMyList && (it.listStatus == null || it.listStatus in setOf("CURRENT", "REPEATING")) }
                 if (next == null) Answer(if (en) "Nothing from your list airs in the next two weeks." else "In den nächsten zwei Wochen erscheint nichts aus deiner Liste.", null, null)
                 else Answer(
                     if (en) "Next up:" else "Als Nächstes:",
@@ -181,7 +188,7 @@ class TrackerService(private val context: Context) {
     suspend fun titleAnswer(query: String, locale: Locale): Answer {
         val en = locale.language != "de"
         val now = Instant.now()
-        val airing = when (val r = airing(now, now.plusSeconds(21 * 86_400L), false)) {
+        val airing = when (val r = airing(now, now.plusSeconds(21 * 86_400L), true)) {
             is TrackerData.Ok -> r.value
             else -> return failure(r, en)
         }
@@ -210,6 +217,11 @@ class TrackerService(private val context: Context) {
             else "Ich sehe keine Anime-Tracker-App, die ihre Daten mit mir teilt. Siehe Einstellungen, Dienste, Anime-Tracker."
             TrackerData.NoPermission -> if (en) "The tracker app needs your permission to share its data with Iris. Allow it in Settings, Services, Anime tracker."
             else "Die Tracker-App braucht deine Erlaubnis, ihre Daten mit Iris zu teilen. Erlaube sie unter Einstellungen, Dienste, Anime-Tracker."
+            TrackerData.CacheMissing -> {
+                val locale = if (en) Locale.ENGLISH else Locale.GERMAN
+                context.createConfigurationContext(android.content.res.Configuration(context.resources.configuration).apply { setLocale(locale) })
+                    .getString(com.anisync.android.R.string.tracker_cache_missing)
+            }
             else -> if (en) "The tracker app did not answer." else "Die Tracker-App hat nicht geantwortet."
         }, null, null, ok = false,
     )
@@ -261,6 +273,6 @@ class TrackerService(private val context: Context) {
         const val MAX_ITEMS = 8
 
         /** Packages known to offer the interface; their authority is "<package>.tracker". */
-        val KNOWN_PACKAGES = listOf("com.axiel7.anihyou", "com.axiel7.anihyou.debug")
+        val KNOWN_PACKAGES = listOf("app.kiyori", "app.kiyori.debug", "com.axiel7.anihyou", "com.axiel7.anihyou.debug")
     }
 }

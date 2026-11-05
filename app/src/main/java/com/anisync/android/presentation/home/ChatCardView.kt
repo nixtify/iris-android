@@ -7,6 +7,7 @@ import app.iris.assistant.ChatCard
 @Composable
 fun ChatCardView(card: ChatCard, viewModel: HomeViewModel) {
     when (card) {
+        is ChatCard.Tasks -> com.anisync.android.presentation.home.cards.TasksCard(card)
         is ChatCard.Song -> SongCard(track = card.track, source = card.source, onOpen = { viewModel.openTrack(card.track, it) }, onLink = { viewModel.launch(null, it) }, onLyrics = { viewModel.showLyrics(card.track) })
         is ChatCard.MediaList -> com.anisync.android.presentation.home.cards.MediaListCard(card)
         is ChatCard.Weather -> com.anisync.android.presentation.home.cards.WeatherCard(card)

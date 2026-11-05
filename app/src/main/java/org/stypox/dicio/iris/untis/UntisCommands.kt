@@ -23,9 +23,10 @@ object UntisCommands {
     fun parse(input: String, today: LocalDate = LocalDate.now()): UntisRequest? {
         if (input.length > 140) return null
         val t = Normalizer.normalize(input)
-        if (otherwise.containsMatchIn(t) && (timetable.containsMatchIn(t) || nluRegex("\\b(?:stunden?|lessons?|unterricht|classes)\\b").containsMatchIn(t))) return UntisRequest(UntisView.TIMETABLE, today, today, false, alternatives = true)
+        val alternatives = otherwise.containsMatchIn(t) && (timetable.containsMatchIn(t) || nluRegex("\\b(?:stunden?|lessons?|unterricht|classes)\\b").containsMatchIn(t))
         if (room.containsMatchIn(t)) return UntisRequest(UntisView.ROOM, today, today, false, current = nowWord.containsMatchIn(t))
         val view = when {
+            alternatives -> UntisView.TIMETABLE
             messages.containsMatchIn(t) -> UntisView.MESSAGES
             homework.containsMatchIn(t) -> UntisView.HOMEWORK
             exams.containsMatchIn(t) -> UntisView.EXAMS
@@ -39,10 +40,10 @@ object UntisCommands {
         val slot = date.slot
         if (slot != null) {
             val span = if (slot.period == Period.WEEK) 7 else slot.days
-            return UntisRequest(view, slot.date, slot.date.plusDays((span - 1).toLong().coerceIn(0, 13)), true)
+            return UntisRequest(view, slot.date, slot.date.plusDays((span - 1).toLong().coerceIn(0, 13)), true, alternatives = alternatives)
         }
         return when (view) {
-            UntisView.TIMETABLE -> UntisRequest(view, today, today, false)
+            UntisView.TIMETABLE -> UntisRequest(view, today, today, false, alternatives = alternatives)
             UntisView.CANCELLED -> UntisRequest(view, today, today.plusDays(4), false)
             UntisView.EXAMS -> UntisRequest(view, today, today.plusDays(30), false)
             UntisView.HOMEWORK -> UntisRequest(view, today, today.plusDays(14), false)

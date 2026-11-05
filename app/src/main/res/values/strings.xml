@@ -2389,4 +2389,18 @@
     <string name="services_overlay_assistant">Use Iris as digital assistant</string>
     <string name="services_overlay_assistant_desc">Opens over any app from the assistant gesture</string>
     <string name="services_overlay_open">Open the overlay now</string>
+    <string name="tasks_org_title">Tasks.org</string>
+    <string name="tasks_org_day">Tasks for %1$s</string>
+    <string name="tasks_org_empty">No open tasks for this selection.</string>
+    <string name="tasks_org_missing">Install Tasks.org to read local tasks.</string>
+    <string name="tasks_org_permission_needed">Allow Tasks.org access in Settings, Services, Tasks.</string>
+    <string name="tasks_org_unavailable">Tasks.org did not provide a readable task list.</string>
+    <string name="tasks_org_date_invalid">For which day should I read your tasks?</string>
+    <string name="tasks_org_ready">Local read access allowed. No server needed.</string>
+    <string name="tasks_org_open_failed">Tasks.org could not open this request.</string>
+    <string name="tasks_org_handed_over">Handed “%1$s” to Tasks.org. Review and save it there; saving is not confirmed by Iris.</string>
+    <plurals name="tasks_org_count"><item quantity="one">You have %d open task.</item><item quantity="other">You have %d open tasks.</item></plurals>
+    <plurals name="tasks_org_more"><item quantity="one">%d more task</item><item quantity="other">%d more tasks</item></plurals>
+    <string name="untis_no_replaced">No lessons were replaced in this period.</string>
+    <string name="tracker_cache_missing">Open your tracker app and refresh the watching list. The complete cached data or episode count is not available yet.</string>
 </resources>

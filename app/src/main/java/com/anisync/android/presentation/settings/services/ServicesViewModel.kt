@@ -40,6 +40,8 @@ data class ServicesUiState(
     val trackerPermission: String? = null,
     val trackerPermitted: Boolean = false,
     val tasksConfigured: Boolean = false,
+    val tasksOrgInstalled: Boolean = false,
+    val tasksOrgPermitted: Boolean = false,
     val tasksSummary: String = "",
     val tasksBusy: Boolean = false,
     /** null = nothing yet; Ok(true) worked; otherwise the failure. */
@@ -95,6 +97,8 @@ class ServicesViewModel @Inject constructor(
             trackerPermission = tracker.permission(),
             trackerPermitted = tracker.permitted,
             tasksConfigured = tasks.configured,
+            tasksOrgInstalled = app.iris.skills.TasksOrg(context).installed,
+            tasksOrgPermitted = app.iris.skills.TasksOrg(context).permitted,
             tasksSummary = if (tasks.configured) "${tasks.user} · ${tasks.url}" else "",
             tasksResult = _state.value.tasksResult,
             tasksOk = _state.value.tasksOk,

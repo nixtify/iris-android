@@ -66,7 +66,11 @@ class UntisService(private val context: Context) {
                     val lessons = client.timetable(s, request.from, to)
                     // Exams and trips can run at the same time as lessons; they are fetched fresh with them.
                     val exams = try { client.exams(s, request.from, to) } catch (_: UntisException) { emptyList() }
-                    UntisAnswer(timetableText(lessons, request.view, en, locale), timetableSpoken(lessons, request, locale), timetableCard(lessons, request.view, locale, exams, request.alternatives))
+                    val projected = (lessons.map { it.date } + exams.map { it.date }).distinct().sorted().flatMap { SchoolSchedule.day(lessons, exams, it) }
+                    val actual = projected.flatMap { if (request.alternatives) it.replaced else listOf(it.lesson) }
+                    val untimed = exams.filter { it.start == null || it.end == null }
+                    val text = listOf(timetableText(actual, request.view, en, locale), if (untimed.isNotEmpty() && !request.alternatives) examsText(untimed, en, locale) else "").filter { it.isNotBlank() }.joinToString("\n")
+                    UntisAnswer(text, timetableSpoken(lessons, request, locale, exams), timetableCard(lessons, request.view, locale, exams, request.alternatives))
                 }
                 UntisView.HOMEWORK -> {
                     val items = client.homework(s, request.from, request.to).filter { h -> !request.explicit || h.dueDate == null || h.dueDate in request.from..request.to }
@@ -220,12 +224,14 @@ class UntisService(private val context: Context) {
     }
 
     /** Spoken in German (the school's language) with subject names only: no times, rooms or teachers. */
-    private fun timetableSpoken(lessons: List<UntisLesson>, r: UntisRequest, locale: Locale): String? {
+    private fun timetableSpoken(raw: List<UntisLesson>, r: UntisRequest, locale: Locale, exams: List<UntisExam>): String? {
         val en = locale.language != "de"
+        val projected = (raw.map { it.date } + exams.map { it.date }).distinct().sorted().flatMap { SchoolSchedule.day(raw, exams, it) }
+        val lessons = projected.map { it.lesson }
         if (r.alternatives) {
-            val blocks = lessons.filter { it.state == LessonState.EXAM || it.state == LessonState.IRREGULAR || isTrip(it) }
-            val hidden = lessons.filter { l -> l.state == LessonState.CANCELLED && blocks.any { b -> l.start < b.end && b.start < l.end } }.sortedBy { it.start }.map { spokenSubject(it.subject) }.fold(mutableListOf<String>()) { acc, n -> if (acc.lastOrNull() != n) acc += n; acc }
-            return if (hidden.isEmpty()) (if (en) "Nothing was replaced today." else "Heute wurde nichts ersetzt.") else (if (en) "Otherwise you would have: " else "Sonst hättest du: ") + joinNames(hidden, en) + "."
+            val hidden = projected.flatMap { it.replaced }.distinct().sortedWith(compareBy<UntisLesson> { it.date }.thenBy { it.start }).map { spokenSubject(it.subject) }.distinct()
+            return if (hidden.isEmpty()) context.createConfigurationContext(android.content.res.Configuration(context.resources.configuration).apply { setLocale(locale) }).getString(com.anisync.android.R.string.untis_no_replaced)
+                else (if (en) "Otherwise you would have: " else "Sonst hättest du: ") + joinNames(hidden, en) + "."
         }
         val byDay = lessons.filter { it.state != LessonState.CANCELLED || r.view == UntisView.CANCELLED }.groupBy { it.date }.toSortedMap()
         if (byDay.isEmpty()) return if (en) "I find no lessons for that." else "Ich finde dafür keine Stunden."
@@ -272,66 +278,40 @@ class UntisService(private val context: Context) {
     }
 
     private fun timetableCard(lessons: List<UntisLesson>, view: UntisView, locale: Locale, exams: List<UntisExam>, alternatives: Boolean = false): ChatCard? {
-        val shown = if (view == UntisView.CANCELLED) lessons.filter { it.state != LessonState.REGULAR } else lessons
-        val examsShown = if (view == UntisView.CANCELLED) emptyList() else exams
-        if (shown.isEmpty() && examsShown.isEmpty()) return null
-        val dates = (shown.map { it.date } + examsShown.map { it.date }).distinct().sorted()
+        val dates = (lessons.map { it.date } + exams.map { it.date }).distinct().sorted()
+        if (dates.isEmpty()) return null
         val en = locale.language != "de"
-        val days = dates.map { d ->
-            // Lessons of the same subject and room with a break of up to ten minutes are one block (double lessons).
-            val sorted = mutableListOf<UntisLesson>().also { merged ->
-                mergeExamLessons(shown.filter { it.date == d }).sortedBy { it.start }.forEach { l ->
-                    val last = merged.lastOrNull()
-                    if (last != null && last.subject == l.subject && last.room == l.room && last.state == l.state &&
-                        java.time.Duration.between(last.end, l.start).toMinutes() in 0..10) merged[merged.lastIndex] = last.copy(end = l.end)
-                    else merged += l
-                }
-            }
-            val dayExams = if (shown.any { it.date == d && it.state == LessonState.EXAM }) emptyList() else examsShown.filter { it.date == d }
-            val timed = dayExams.filter { it.start != null && it.end != null }
-            // Rows in time order: a lesson that runs at the same time as an exam stays, dimmed, below the exam (it is not the place to be).
-            val entries = mutableListOf<Pair<java.time.LocalTime, ChatCard.Timetable.Row>>()
-            fun rowOf(l: UntisLesson, overlapped: Boolean = false): ChatCard.Timetable.Row.Lesson {
-                val mark = when { l.state == LessonState.CANCELLED -> LessonMark.CANCELLED; l.state == LessonState.EXAM -> LessonMark.EXAM; isTrip(l) -> LessonMark.TRIP; l.state == LessonState.CHANGED -> LessonMark.CHANGED; l.state == LessonState.IRREGULAR -> LessonMark.SPECIAL; else -> LessonMark.REGULAR }
-                return ChatCard.Timetable.Row.Lesson(
-                    hm(l.start), hm(l.end), (if (mark == LessonMark.EXAM) (if (en) "Exam · " else "Klausur · ") else "") + displaySubject(l.subject), l.room.takeIf { it.isNotBlank() }, mark,
-                    listOf(l.teacher.takeIf { mark == LessonMark.EXAM || mark == LessonMark.TRIP }, l.info.takeIf { it.isNotBlank() }).filterNotNull().filter { it.isNotBlank() }.joinToString(" · ").takeIf { it.isNotBlank() },
-                    dim = overlapped,
-                )
-            }
-            // Lessons that fall away because of an event or an exam are left out (the official app shows them beside it);
-            // asked "what would I have had otherwise", they are shown beside the event instead.
-            val blocks = sorted.filter { it.state == LessonState.EXAM || it.state == LessonState.IRREGULAR || isTrip(it) }
-            val hidden = sorted.filter { l -> l.state == LessonState.CANCELLED && blocks.any { b -> l.start < b.end && b.start < l.end } }
-            sorted.filter { it !in hidden }.forEach { l ->
-                val overlapped = timed.any { x -> l.start < x.end && x.start!! < l.end }
-                val mine = if (alternatives) hidden.filter { h -> l in blocks && h.start < l.end && l.start < h.end } else emptyList()
-                entries += l.start to (if (mine.isNotEmpty()) ChatCard.Timetable.Row.Parallel(rowOf(l, overlapped), mine.map { rowOf(it) }) else rowOf(l, overlapped))
-            }
-            timed.forEach { x ->
-                entries += x.start!!.minusSeconds(1) to ChatCard.Timetable.Row.Lesson(
-                    hm(x.start), hm(x.end!!), (if (en) "Exam · " else "Klausur · ") + displaySubject(x.subject), x.rooms.takeIf { it.isNotBlank() }, LessonMark.EXAM, x.name.takeIf { it.isNotBlank() },
-                )
-            }
+        fun rowOf(l: UntisLesson, replaced: Boolean = false): ChatCard.Timetable.Row.Lesson {
+            val mark = lessonMark(l)
+            return ChatCard.Timetable.Row.Lesson(
+                hm(l.start), hm(l.end), (if (mark == LessonMark.EXAM) (if (en) "Exam · " else "Klausur · ") else "") + displaySubject(l.subject),
+                SchoolSchedule.rooms(l.room).takeIf { it.isNotBlank() }, mark,
+                listOf(l.teacher.takeIf { mark == LessonMark.EXAM || mark == LessonMark.TRIP }, l.info.takeIf { it.isNotBlank() })
+                    .filterNotNull().filter { it.isNotBlank() }.distinct().joinToString(" · ").takeIf { it.isNotBlank() },
+                dim = replaced, durationMinutes = SchoolSchedule.durationMinutes(l),
+            )
+        }
+        val days = dates.mapNotNull { d ->
+            val blocks = SchoolSchedule.day(lessons, exams, d).filter { view != UntisView.CANCELLED || it.lesson.state != LessonState.REGULAR }
             val rows = mutableListOf<ChatCard.Timetable.Row>()
-            // Exams without a time are shown first, as a note for the day.
-            dayExams.filter { it.start == null || it.end == null }.forEach { x ->
-                rows += ChatCard.Timetable.Row.Lesson("", "", (if (en) "Exam · " else "Klausur · ") + displaySubject(x.subject), x.rooms.takeIf { it.isNotBlank() }, LessonMark.EXAM, x.name.takeIf { it.isNotBlank() })
+            if (view != UntisView.CANCELLED) exams.filter { it.date == d && (it.start == null || it.end == null) }.forEach { x ->
+                rows += ChatCard.Timetable.Row.Lesson("", "", (if (en) "Exam · " else "Klausur · ") + displaySubject(x.subject),
+                    SchoolSchedule.rooms(x.rooms).takeIf { it.isNotBlank() }, LessonMark.EXAM, x.name.takeIf { it.isNotBlank() })
             }
             var lastEnd: java.time.LocalTime? = null
-            entries.sortedBy { it.first }.forEach { (_, row) ->
-                val lesson = (row as? ChatCard.Timetable.Row.Parallel)?.main ?: row as ChatCard.Timetable.Row.Lesson
-                val startTime = java.time.LocalTime.parse(lesson.start)
-                if (lastEnd != null && !lesson.dim && lesson.state != LessonMark.EXAM) {
-                    val gap = java.time.Duration.between(lastEnd, startTime).toMinutes().toInt()
+            blocks.forEach { block ->
+                val l = block.lesson
+                lastEnd?.let { previous ->
+                    val gap = java.time.Duration.between(previous, l.start).toMinutes().toInt()
                     if (gap >= 20) rows += ChatCard.Timetable.Row.Pause(gap)
                 }
-                rows += row
-                if (!lesson.dim) lastEnd = java.time.LocalTime.parse(lesson.end)
+                val main = rowOf(l)
+                rows += if (alternatives && block.replaced.isNotEmpty()) ChatCard.Timetable.Row.Parallel(main, block.replaced.map { rowOf(it, true) }) else main
+                lastEnd = lastEnd?.let { maxOf(it, l.end) } ?: l.end
             }
-            ChatCard.Timetable.Day(day(d, locale), rows)
+            if (rows.isEmpty()) null else ChatCard.Timetable.Day(day(d, locale), rows)
         }
-        return ChatCard.Timetable(days)
+        return days.takeIf { it.isNotEmpty() }?.let { ChatCard.Timetable(it) }
     }
 
     private fun homeworkCard(items: List<UntisHomework>, locale: Locale): ChatCard? =
@@ -352,53 +332,24 @@ class UntisService(private val context: Context) {
         }
 }
 
-/* Special cases of a school day: exams beat the lessons they overlap, trips have no room. */
-private val tripWords = Regex("(?iu)\\b(?:ausflug|exkursion|klassenfahrt|studienfahrt|wandertag|fahrt|praktikum|projekt|besuch|museum|unterrichtsgang)\\b")
+/** Shared school projection: one block per actual exam/event and unique room names. */
+private fun isTrip(l: UntisLesson): Boolean = SchoolSchedule.isTrip(l)
+private fun lessonMark(l: UntisLesson): LessonMark = when {
+    l.state == LessonState.CANCELLED -> LessonMark.CANCELLED
+    l.state == LessonState.EXAM -> LessonMark.EXAM
+    isTrip(l) -> LessonMark.TRIP
+    l.state == LessonState.CHANGED -> LessonMark.CHANGED
+    l.state == LessonState.IRREGULAR -> LessonMark.SPECIAL
+    else -> LessonMark.REGULAR
+}
 
-/** A lesson with no room that is a trip, project or other event away from the classroom. */
-internal fun isTrip(l: UntisLesson) = l.room.isBlank() && l.state != LessonState.CANCELLED &&
-    (l.state == LessonState.IRREGULAR || tripWords.containsMatchIn(l.subject + " " + l.info))
-
-/** One thing that happens at a time: a lesson, an exam or a trip, with the room it takes place in (if any). */
 internal data class Slot(val start: java.time.LocalTime, val end: java.time.LocalTime, val subject: String, val room: String?, val teacher: String?, val mark: LessonMark, val info: String?)
 
-internal fun slotsOf(all: List<UntisLesson>, exams: List<UntisExam>): List<Slot> {
-    val today = LocalDate.now()
-    // Double lessons are one lesson.
-    val lessons = mutableListOf<UntisLesson>().also { merged ->
-        mergeExamLessons(all.filter { it.date == today }).sortedBy { it.start }.forEach { l ->
-            val last = merged.lastOrNull()
-            if (last != null && last.subject == l.subject && last.room == l.room && last.state == l.state &&
-                java.time.Duration.between(last.end, l.start).toMinutes() in 0..10) merged[merged.lastIndex] = last.copy(end = l.end) else merged += l
-        }
+internal fun slotsOf(all: List<UntisLesson>, exams: List<UntisExam>): List<Slot> =
+    SchoolSchedule.day(all, exams, LocalDate.now()).map { block ->
+        val l = block.lesson
+        Slot(l.start, l.end, l.subject, SchoolSchedule.rooms(l.room).takeIf { it.isNotBlank() }, l.teacher.takeIf { it.isNotBlank() }, lessonMark(l), l.info.takeIf { it.isNotBlank() })
     }
-    val timedExams = if (all.any { it.date == today && it.state == LessonState.EXAM }) emptyList() else exams.filter { it.date == today && it.start != null && it.end != null }
-    // An exam has priority over the lessons it overlaps: its room counts, not the lesson's.
-    val keptLessons = lessons.filter { l -> timedExams.none { x -> l.start < x.end && x.start!! < l.end } }
-    val out = keptLessons.map { l ->
-        Slot(l.start, l.end, l.subject, l.room.takeIf { it.isNotBlank() }, l.teacher.takeIf { it.isNotBlank() },
-            when { l.state == LessonState.CANCELLED -> LessonMark.CANCELLED; l.state == LessonState.EXAM -> LessonMark.EXAM; isTrip(l) -> LessonMark.TRIP; l.state == LessonState.CHANGED -> LessonMark.CHANGED; else -> LessonMark.REGULAR },
-            l.info.takeIf { it.isNotBlank() })
-    } + timedExams.map { x -> Slot(x.start!!, x.end!!, x.subject, x.rooms.takeIf { it.isNotBlank() }, null, LessonMark.EXAM, x.name.takeIf { it.isNotBlank() }) }
-    return out.sortedBy { it.start }
-}
 
-/**
- * Exams are written straight through, so all exam lessons of a subject on one day are one block (first start to last end),
- * with the teachers who supervise them. The official app shows nothing else at that time, so lessons overlapping the block go.
- */
-internal fun mergeExamLessons(day: List<UntisLesson>): List<UntisLesson> {
-    val exams = day.filter { it.state == LessonState.EXAM }
-    if (exams.isEmpty()) return day
-    val blocks = exams.groupBy { it.subject }.map { (_, list) ->
-        val sorted = list.sortedBy { it.start }
-        sorted.first().copy(
-            end = sorted.maxOf { it.end },
-            room = sorted.map { it.room }.firstOrNull { it.isNotBlank() }.orEmpty(),
-            teacher = sorted.map { it.teacher }.filter { it.isNotBlank() }.distinct().joinToString(", "),
-            info = sorted.map { it.info }.firstOrNull { it.isNotBlank() }.orEmpty(),
-        )
-    }
-    val others = day.filter { l -> l.state != LessonState.EXAM && blocks.none { b -> l.start < b.end && b.start < l.end } }
-    return (others + blocks).sortedBy { it.start }
-}
+internal fun mergeExamLessons(day: List<UntisLesson>): List<UntisLesson> =
+    day.map { it.date }.distinct().sorted().flatMap { SchoolSchedule.day(day, emptyList(), it).map { block -> block.lesson } }

@@ -13,6 +13,9 @@
          with Iris. Declared by the tracker app; asked for in Settings, Services. -->
     <uses-permission android:name="com.axiel7.anihyou.permission.READ_TRACKER_DATA" />
     <uses-permission android:name="com.axiel7.anihyou.debug.permission.READ_TRACKER_DATA" />
+    <uses-permission android:name="app.kiyori.permission.READ_TRACKER_DATA" />
+    <uses-permission android:name="app.kiyori.debug.permission.READ_TRACKER_DATA" />
+    <uses-permission android:name="org.tasks.permission.READ_TASKS" />
     <!-- Reads whether Wi-Fi is on, for "is Wi-Fi on?". Cannot change anything. -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
 
@@ -29,6 +32,9 @@
     <queries>
         <package android:name="com.google.android.deskclock" />
         <package android:name="org.breezyweather" />
+        <package android:name="org.tasks" />
+        <package android:name="app.kiyori" />
+        <package android:name="app.kiyori.debug" />
         <package android:name="com.axiel7.anihyou" />
         <package android:name="com.axiel7.anihyou.debug" />
         <intent>
@@ -139,6 +145,10 @@
             android:theme="@style/Theme.Iris.Overlay">
             <intent-filter>
                 <action android:name="android.intent.action.ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VOICE_COMMAND" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>

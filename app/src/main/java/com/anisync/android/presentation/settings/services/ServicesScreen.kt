@@ -157,6 +157,12 @@ fun ServicesScreen(
                 title = stringResource(R.string.services_overlay_assistant),
                 subtitle = stringResource(R.string.services_overlay_assistant_desc),
                 onClick = {
+                    if (android.os.Build.VERSION.SDK_INT >= 29) {
+                        val roles = context.getSystemService(android.app.role.RoleManager::class.java)
+                        if (roles?.isRoleAvailable(android.app.role.RoleManager.ROLE_ASSISTANT) == true && !roles.isRoleHeld(android.app.role.RoleManager.ROLE_ASSISTANT)) {
+                            try { context.startActivity(roles.createRequestRoleIntent(android.app.role.RoleManager.ROLE_ASSISTANT)); return@SettingsItem } catch (_: android.content.ActivityNotFoundException) { }
+                        }
+                    }
                     val intents = listOf(android.content.Intent(Settings.ACTION_VOICE_INPUT_SETTINGS), android.content.Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS), android.content.Intent(Settings.ACTION_SETTINGS))
                     for (i in intents) { try { context.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); break } catch (_: Exception) { } }
                 },

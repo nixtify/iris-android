@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -88,10 +89,12 @@ private fun LessonBlock(row: ChatCard.Timetable.Row.Lesson, modifier: Modifier =
         LessonMark.REGULAR -> MaterialTheme.colorScheme.surfaceContainerHighest to MaterialTheme.colorScheme.onSurface
     }
     Row(
-        modifier.graphicsLayer { alpha = if (row.dim) 0.45f else 1f }.clip(RoundedCornerShape(14.dp)).background(container).padding(horizontal = 12.dp, vertical = if (compact) 6.dp else 8.dp),
+        modifier.heightIn(min = if (compact) 0.dp else (32 + row.durationMinutes.coerceIn(30, 285) * 0.8f).dp)
+            .graphicsLayer { alpha = if (row.dim) 0.45f else 1f }.clip(RoundedCornerShape(14.dp)).background(container).padding(horizontal = 12.dp, vertical = if (compact) 6.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
+            if (compact) Text("${row.start}–${row.end}", style = MaterialTheme.typography.labelSmall, color = onContainer.copy(alpha = 0.8f))
             Text(
                 row.subject, style = if (compact) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = onContainer, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 textDecoration = if (row.state == LessonMark.CANCELLED) TextDecoration.LineThrough else null,
