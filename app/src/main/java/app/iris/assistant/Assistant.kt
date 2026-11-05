@@ -136,6 +136,7 @@ class Assistant @Inject constructor(
         } finally {
             progress.value = null
         }
+        if (skill.isNotBlank()) lastTopic.remember(skill)
         if (skill == "untis") schoolConversation.remember(true) else if (skill.isNotBlank()) schoolConversation.clear()
         val lang = Locale.getDefault().language
         // Personal answers (school, places, calendar, ...) reach neither the on-device log nor the online AI's recent-turns context.
@@ -152,6 +153,9 @@ class Assistant @Inject constructor(
     private var skill = ""
     /** Place names said in the current line; masked in the log. */
     private val places = mutableListOf<String>()
+    /** Typed things shown earlier and carried values (place), 7 days; and which topic the last turn was about (10 minutes). */
+    val workingMemory = app.iris.memory.WorkingMemory()
+    private val lastTopic = org.stypox.dicio.iris.dialogue.DialogMemory<String>(ttlMillis = 600_000)
 
     private suspend fun respondInternal(input: String, schoolContext: Boolean = false): Reply {
         val text = app.iris.skills.Polite.clean(input)
@@ -166,6 +170,11 @@ class Assistant @Inject constructor(
         pending?.let { open ->
             pending = null
             continueDialog(open, text, lang, locale, ::say)?.let { return it }
+        }
+
+        // 1a. "And tomorrow?" right after a weather answer: same topic, same place.
+        if (lastTopic.current() == "weather") org.stypox.dicio.iris.dialogue.ContextFollowUp.weather(text)?.let { fu ->
+            return handle(fu, text, lang, locale, ::say)
         }
 
         // 1b. Memory: "remember that ..." / "what do you know about me".
@@ -359,12 +368,15 @@ class Assistant @Inject constructor(
     ): Reply {
         skill = intent.kind.name.lowercase()
         IrisLog.d("Assistant", "route ${intent.kind} clarification=${intent.clarification}")
-        intent.place?.let { places += it }
+
         // A weather question without a place uses the saved default (or the only place Breezy shared).
         @Suppress("NAME_SHADOWING")
         val intent = if (intent.kind == IntentKind.WEATHER && intent.clarification == Clarification.PLACE) {
-            weather.fallbackCity()?.let { intent.copy(place = it, clarification = null) } ?: intent
+            // The place of the weather question just before wins over the saved default.
+            val carried = if (lastTopic.current() == "weather") workingMemory.get("place") else null
+            (carried ?: weather.fallbackCity())?.let { intent.copy(place = it, clarification = null) } ?: intent
         } else intent
+        if (intent.kind == IntentKind.WEATHER) intent.place?.let { places += it; workingMemory.put("place", it) }
         intent.clarification?.let { c ->
             return when (c) {
                 Clarification.TIME -> ask(intent, say(Situation.ASK_TIME, emptyMap()))
