@@ -100,6 +100,8 @@ class OverlayActivity : ComponentActivity() {
         app.iris.log.IrisLog.i("Overlay", "opened action=${intent.action} listen=${intent.hasExtra(EXTRA_LISTEN)}")
         (application as com.anisync.android.IrisApplication).initializeVisibleSpeech()
         enableEdgeToEdge()
+        // No dark strip behind the navigation bar, whichever navigation mode the phone uses.
+        if (android.os.Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         acceptIntent(intent)
         setContent {
             val request by invocation.collectAsStateWithLifecycle()
@@ -185,7 +187,7 @@ private fun OverlayScreen(listenOnOpen: Boolean, invocationId: Long, onClose: ()
         Box(Modifier.matchParentSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onClose() })
         val historyHeight = (maxHeight - 96.dp).coerceAtLeast(0.dp)
         Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp)
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 12.dp)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { },
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -210,7 +212,9 @@ private fun OverlayScreen(listenOnOpen: Boolean, invocationId: Long, onClose: ()
                 visible = shown,
                 enter = slideInVertically(spring(0.75f, Spring.StiffnessMediumLow)) { it } + fadeIn(),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                // Vertical padding inside the animated box: the listening halo around the microphone reaches beyond the
+                // button and would be cut off at the box edge while the fade runs.
+                Row(Modifier.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     FloatingComposer(
                         text = if (voiceSession) heard else viewModel.draft,
                         voiceActive = voiceSession,

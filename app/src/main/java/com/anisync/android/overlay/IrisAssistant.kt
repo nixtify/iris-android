@@ -22,9 +22,13 @@ class IrisSessionService : VoiceInteractionSessionService() {
 }
 
 class IrisSession(private val service: IrisSessionService) : VoiceInteractionSession(service) {
+    // The overlay is its own activity. The session's own window must stay hidden: it would take the touch focus
+    // (nothing in the overlay could be tapped or scrolled) and paint a bar behind the navigation area.
+    override fun onCreate() { super.onCreate(); setUiEnabled(false) }
     override fun onShow(args: Bundle?, showFlags: Int) {
         super.onShow(args, showFlags)
         app.iris.log.IrisLog.i("Assistant", "assistant gesture received flags=$showFlags")
+        setUiEnabled(false)
         // The overlay itself is an activity (translucent, bottom aligned); it starts above the current app.
         // The session must stay alive while that activity is shown: it belongs to the session, and finishing the
         // session right away closes it again. VoiceInteractionSession.onTaskFinished() ends the session once the
