@@ -8,7 +8,7 @@ object ReminderTask {
     /** [title] is blank for a bare "remind me" (Iris then asks what); [whenText] is null when the sentence names no time. */
     data class Reminder(val title: String, val whenText: String?)
 
-    private val fillers = Regex("(?iu)\\b(?:uh|um|uhm|äh|ähm|hmm)\\b,?\\s*")
+    private val fillers = Regex("(?iu)\\b(?:uh|uhm|äh|ähm|hmm)\\b,?\\s*")
     private val polite = Regex("(?iu)^(?:(?:hey|hi|hallo)\\s+iris,?\\s+)?(?:(?:can|could|would|will) you(?: please)?\\s+|please\\s+|bitte\\s+|kannst du(?: mir)?(?: bitte)?\\s+|könntest du(?: mir)?(?: bitte)?\\s+|iris,?\\s+)*")
     private const val TIME_EN = "(?:in|on|at|by|next|this|tomorrow|today|tonight|every|after)\\b"
     private const val TIME_DE = "(?:in|am|um|bis|nächste[nrsm]?|diese[nrsm]?|morgen|heute|übermorgen|heute abend|jeden|jede|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)\\b"

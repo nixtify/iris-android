@@ -36,6 +36,10 @@ object TimeExtractor {
             if (n !in 1..12) return TimeExtraction(null, text, true)
             return when { values[1].isNotEmpty() -> result(it, (n + 11) % 12, 30); values[2].isNotEmpty() -> result(it, n % 12, 30); values[3].isNotEmpty() -> result(it, n % 12, 15); else -> result(it, (n + 11) % 12, 45) }
         }
+        // Filen fork: spoken "at six thirty" arrives as "at 6 30" after number words became digits.
+        nluRegex("\\b(?:um|at|for) (\\d{1,2}) ([0-5]\\d)\\b(?!\\s*(?:min|sek|stund|hours?|minutes?|seconds?|uhr|am|pm|[:.]))").find(text)?.let {
+            return result(it, it.groupValues[1].toInt(), it.groupValues[2].toInt())
+        }
         nluRegex("\\b(\\d{1,2})(?::|\\.)(\\d{2})(?:\\s*(am|pm|uhr))?\\b|\\b(\\d{1,2})\\s*(uhr|am|pm)(?:\\s+(\\d{1,2}))?\\b|\\b(?:um|at|auf|for) (\\d{1,2})(?!\\s*(?:min|sek|stund|hours?|minutes?|seconds?))(?![\\d:.]|\\s*(?:uhr|am|pm))\\b").find(text)?.let {
             val g = it.groupValues
             var h = (g[1].ifEmpty { g[4].ifEmpty { g[7] } }).toInt()

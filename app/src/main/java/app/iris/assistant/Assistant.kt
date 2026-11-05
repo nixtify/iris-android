@@ -178,6 +178,19 @@ class Assistant @Inject constructor(
             val r = askProvider(text, lang, say)
             return r.copy(text = if (r.text.isBlank()) r.text else r.text + tag(guess), spoken = r.spoken ?: r.text.takeIf { it.isNotBlank() })
         }
+        // Net-first chain: functions that run on typed requests get the label plus the details read from the sentence, no re-parsing.
+        org.stypox.dicio.iris.nlu.SlotReader.flashlight(guess.label)?.let { on ->
+            IrisLog.d("Nlu", "net-only typed: ${guess.label} p=${"%.2f".format(guess.probability)}")
+            skill = "flashlight"
+            val r = flashlightReply(on, lang, if (lang == "de") Locale.GERMAN else Locale.ENGLISH)
+            return r.copy(text = r.text + tag(guess))
+        }
+        org.stypox.dicio.iris.nlu.SlotReader.routed(guess.label, text)?.let { typed ->
+            IrisLog.d("Nlu", "net-only typed: ${guess.label} p=${"%.2f".format(guess.probability)}")
+            val locale = if (lang == "de") Locale.GERMAN else Locale.ENGLISH
+            val r = handle(typed, text, lang, locale, say)
+            return r.copy(text = if (r.text.isBlank()) r.text else r.text + tag(guess), spoken = r.spoken ?: r.text.takeIf { it.isNotBlank() })
+        }
         val canonical = org.stypox.dicio.iris.nlu.NetCommands.canonical(guess.label, text)
             ?: return Reply((if (de) "Das Netz hat „${guess.label}“ erkannt, dafür kann ich noch nichts ausführen." else "The network recognised “${guess.label}”, but I cannot run that yet.") + tag(guess), ok = false)
         IrisLog.d("Nlu", "net-only: label=${guess.label} p=${"%.2f".format(guess.probability)}")
@@ -373,11 +386,7 @@ class Assistant @Inject constructor(
         // 3d. Flashlight and phone switches (Wi-Fi, Bluetooth, ...).
         system.parseFlashlight(text, lang)?.let { f ->
             skill = "flashlight"
-            val said = system.flashlight(f, locale)
-            val pack = PersonaDefaults.pack(lang)
-            val onOk = pack.responses[Situation.FLASHLIGHT_ON]?.contains(said) == true
-            val offOk = pack.responses[Situation.FLASHLIGHT_OFF]?.contains(said) == true
-            return if (onOk || offOk) Reply(said, card = ChatCard.Status(if (onOk) StatusKind.FLASHLIGHT_ON else StatusKind.FLASHLIGHT_OFF, said), spoken = said, quiet = true) else Reply(said)
+            return flashlightReply(f is SystemService.Flashlight.On, lang, locale)
         }
         SystemCommands.parse(text, lang)?.let { skill = "system"; return Reply(system.run(it, locale)) }
 
@@ -496,6 +505,14 @@ class Assistant @Inject constructor(
     }
 
     // --- dialogs ---------------------------------------------------------------------------------
+
+    private fun flashlightReply(on: Boolean, lang: String, locale: Locale): Reply {
+        val said = system.flashlight(if (on) SystemService.Flashlight.On else SystemService.Flashlight.Off, locale)
+        val pack = PersonaDefaults.pack(lang)
+        val onOk = pack.responses[Situation.FLASHLIGHT_ON]?.contains(said) == true
+        val offOk = pack.responses[Situation.FLASHLIGHT_OFF]?.contains(said) == true
+        return if (onOk || offOk) Reply(said, card = ChatCard.Status(if (onOk) StatusKind.FLASHLIGHT_ON else StatusKind.FLASHLIGHT_OFF, said), spoken = said, quiet = true) else Reply(said)
+    }
 
     /** Reminder as a task: no title -> ask what, no time -> ask when, otherwise hand title and time to the task app. */
     private suspend fun reminderStep(title: String, whenText: String?, lang: String, locale: Locale): Reply {
