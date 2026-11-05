@@ -163,6 +163,16 @@
                 <action android:name="android.service.voice.VoiceInteractionService" />
             </intent-filter>
         </service>
+        <!-- Required by the voice interaction declaration; answers every request with an error (see the class). -->
+        <service
+            android:name=".overlay.IrisRecognitionStub"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_VOICE_INTERACTION">
+            <intent-filter>
+                <action android:name="android.speech.RecognitionService" />
+            </intent-filter>
+        </service>
         <service
             android:name=".overlay.IrisSessionService"
             android:exported="true"
