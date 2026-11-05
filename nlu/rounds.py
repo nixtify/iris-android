@@ -16,7 +16,7 @@ FOCUS = [("calendar_query", "anime_airing"), ("calendar_query", "school_timetabl
 
 def main():
     only = int(sys.argv[1]) if len(sys.argv) > 1 else None
-    held = {normalize(t) for n in ("test.tsv", "blind.tsv", "blind2.tsv") for _, t in read(n)}
+    held = {normalize(t) for n in ("test.tsv", "blind.tsv", "blind2.tsv", "blind3.tsv", "blind4.tsv") for _, t in read(n)}
     report = ["# Walk-forward rounds", "", "Each round is tested on sentences the model had never seen, before it trains on them.", ""]
     for n, good in load_rounds():
         if only and n != only: continue

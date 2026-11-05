@@ -162,7 +162,7 @@ class Assistant @Inject constructor(
      * Beta: the small network understands the sentence, the keyword rules are bypassed. A line under the answer names what the
      * network decided and how sure it was. Below [NET_MIN_CONFIDENCE], and for "none", the online AI answers as before.
      */
-    private val NET_MIN_CONFIDENCE = 0.30f
+    private val NET_MIN_CONFIDENCE = 0.60f
     private suspend fun respondViaNet(input: String, text: String, lang: String, schoolContext: Boolean, say: (Situation, Map<String, String>) -> String): Reply {
         val de = lang == "de"
         val model = org.stypox.dicio.iris.nlu.NluRuntime.ready(context)

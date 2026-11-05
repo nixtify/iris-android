@@ -221,3 +221,47 @@ Focus pairs (calendar vs anime vs school vs tasks vs music; errors in either dir
 - tasks_create <-> calendar_create: 2
 - anime_behind <-> anime_next: 1
 
+
+## Round 6: trained on 27470 rows, tested on 2759 new sentences: 91.3% right
+
+bad de 91%, bad en 90%, good de 94%, good en 93%
+
+6 of 2759 sentences (0%) were already in the training data in the same words; on the 2753 truly new ones: 91.3% right
+
+Weakest functions (right/total):
+
+- day_overview: 31/60
+- school_homework: 40/60
+- music_pause: 44/60
+- flashlight_off: 46/60
+- tasks_list: 47/60
+- school_exams: 49/60
+- flashlight_on: 50/60
+- smalltalk: 50/60
+- timer_cancel: 50/59
+- date: 51/60
+
+Most frequent mix-ups (expected -> got): count
+
+- day_overview -> date: 14
+- tasks_list -> school_homework: 10
+- school_exams -> calendar_query: 9
+- school_homework -> tasks_list: 9
+- flashlight_off -> flashlight_on: 9
+- timer_cancel -> timer_query: 8
+- music_pause -> music_play: 8
+- date -> weather: 7
+- time -> weather: 5
+- day_overview -> calendar_query: 4
+- flashlight_on -> school_room: 4
+- flashlight_on -> flashlight_off: 4
+
+Focus pairs (calendar vs anime vs school vs tasks vs music; errors in either direction):
+
+- calendar_query <-> calendar_create: 2
+- calendar_query <-> day_overview: 4
+- tasks_create <-> calendar_create: 2
+- school_homework <-> tasks_list: 19
+- anime_next <-> anime_airing: 4
+- anime_behind <-> anime_next: 1
+

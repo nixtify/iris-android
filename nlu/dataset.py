@@ -50,5 +50,9 @@ def build_training(upto_round=None, held=frozenset()):
     for n, g in load_rounds():
         if upto_round is None or n <= upto_round:
             rows += expand(g, 100 + n, held)
+    import grammar_gen, lex_gen
+    # Sentence shapes (grammar) and word breadth (lexicon): useful variety, but generated, so they count less than hand-written rounds.
+    rows += [(l, t, 0.6, "gram", lang) for l, t, lang in grammar_gen.generate() if normalize(t) not in held]
+    rows += [(l, t, 0.6, "lex", lang) for l, t, lang in lex_gen.generate() if normalize(t) not in held]
     rows += [(l, t, 4.0, "real", "") for l, t in read("real.tsv")]
     return rows

@@ -1,0 +1,194 @@
+weather	meinst du ich sollte heute einen Pulli mitnehmen so vom Wetter her
+weather	any chance it clears up before the evening
+weather	wie warm wird es am Dienstag in Dresden
+weather	is it going to be a sticky night
+weather	hagelt es heute irgendwo
+weather	what's the vibe outside weather wise
+weather	soll ich morgen früh die Scheibe freikratzen müssen
+time	hey Iris what's the time over there
+time	wie spät ist es eigentlich gerade
+time	do I still have time before noon, what is it now
+time	sag mir kurz die Zeit
+time	läuft die Uhr schon auf drei
+date	welches Datum steht heute im Kalender
+date	is it the 30th today
+date	kannst du mir den Tag von heute nennen
+date	what's the day and month
+date	sind wir schon im November oder noch nicht, welches Datum
+alarm_set	weck mich bitte morgen halb sechs
+alarm_set	I need to be up at 4 so please set an alarm
+alarm_set	stell mir einen Wecker auf 6 Uhr 40
+alarm_set	put an alarm on my phone for quarter to seven
+alarm_set	alarm 7 o'clock tomorrow
+alarm_next	wann klingelt der Wecker morgen eigentlich
+alarm_next	what time will my alarm start ringing
+alarm_next	um wie viel Uhr muss ich morgen raus laut Wecker
+alarm_next	is there an alarm before 7
+alarm_list	welche Wecker laufen bei mir
+alarm_list	list the alarm clocks that are on
+alarm_list	hab ich mehr als einen Wecker an
+alarm_list	show me every wake up time I saved
+timer_set	setz mir einen Timer für vier Minuten
+timer_set	remind me with a timer in 14 minutes
+timer_set	Countdown von acht Minuten starten
+timer_set	timer please 1 hour
+timer_set	ich brauche 25 Minuten auf der Uhr
+timer_query	wie viel Zeit bleibt auf dem Timer
+timer_query	is the timer about done
+timer_query	wann ist der Countdown durch
+timer_query	what's the remaining time on my timer
+timer_cancel	den Timer bitte wieder wegmachen
+timer_cancel	scrap the timer I made
+timer_cancel	Countdown abbrechen bitte
+timer_cancel	please switch the timer off
+calendar_query	was habe ich diese Woche noch so an Terminen
+calendar_query	is there something in my calendar on the 18th
+calendar_query	bin ich morgen Nachmittag verfügbar
+calendar_query	list my meetings for the next days
+calendar_query	was steht Samstag bei mir an
+calendar_create	trag mir bitte am Montag um elf ein Meeting ein
+calendar_create	create an event for dinner with Lisa on Saturday
+calendar_create	schreib einen Termin für nächsten Mittwoch in meinen Kalender
+calendar_create	add a dentist appointment to my calendar tomorrow at 2
+school_timetable	was habe ich morgen in der Schule
+school_timetable	what classes am I taking on Thursday
+school_timetable	zeig mir bitte meinen Stundenplan für die Woche
+school_timetable	timetable for the day after tomorrow
+school_timetable	welche Stunden habe ich heute noch
+school_next_lesson	was kommt jetzt in der Schule als Nächstes
+school_next_lesson	which lesson is the next one
+school_next_lesson	nächste Stunde bitte
+school_next_lesson	what's my next period
+school_next_lesson	welches Fach habe ich gleich
+school_room	in welchem Raum muss ich gleich sein
+school_room	which room is my lesson in
+school_room	wo ist der Raum für die nächste Stunde
+school_room	where do I go for my next lesson
+school_exams	wann steht die nächste Klausur an
+school_exams	do I have any exams next week
+school_exams	welche Tests muss ich bald schreiben
+school_exams	show my upcoming class tests
+school_cancelled	fällt heute irgendwas aus
+school_cancelled	are any lessons cancelled this week
+school_cancelled	gibt es morgen Vertretung bei mir
+school_cancelled	is my first lesson tomorrow dropped
+school_homework	was haben wir in Mathe auf
+school_homework	do I have homework for tomorrow
+school_homework	welche Hausaufgaben stehen für Freitag an
+school_homework	list my assignments please
+school_messages	hat die Schule neue Nachrichten geschickt
+school_messages	show me my school messages
+school_messages	gibt es was Neues im Untis Postfach
+school_messages	read the latest message from school
+day_overview	wie sieht heute mein Tag aus
+day_overview	give me an overview of my day
+day_overview	fass mir bitte den heutigen Tag zusammen
+day_overview	what's on for me today overall
+flashlight_on	mach mal die Taschenlampe an
+flashlight_on	turn on my flashlight please
+flashlight_on	es ist dunkel, schalte das Licht an
+flashlight_on	switch the torch on
+flashlight_off	schalte die Taschenlampe wieder aus
+flashlight_off	turn off the flashlight now
+flashlight_off	das Licht kannst du wieder ausmachen
+flashlight_off	kill the torch
+battery	wie viel Akku hab ich noch
+battery	what's my battery at
+battery	reicht der Akku noch bis heute Abend
+battery	how charged is the phone
+call	ruf bitte meine Mutter an
+call	can you call Anna for me
+call	ruf mal Jonas an
+call	phone my dad
+navigation	navigiere mich bitte zum Bahnhof
+navigation	take me to the nearest pharmacy
+navigation	wie komme ich nach Köln
+navigation	give me directions home
+song_recognize	welches Lied läuft da gerade
+song_recognize	what song is playing
+song_recognize	kannst du mir sagen wie der Song heißt
+song_recognize	identify this music for me
+lyrics	zeig mir den Text von dem Lied
+lyrics	show me the lyrics please
+lyrics	was wird da gerade gesungen, zeig den Songtext
+lyrics	I want to read the words of this song
+translate	wie sagt man danke auf Französisch
+translate	translate good morning into Spanish
+translate	was heißt Katze auf Englisch
+translate	how do you say please in Italian
+music_play	spiel bitte Musik
+music_play	continue the music
+music_play	mach die Musik wieder an
+music_play	resume playing
+music_pause	pausiere die Musik bitte
+music_pause	stop the music for a second
+music_pause	mach mal kurz die Musik aus
+music_pause	pause the song
+music_next	spring zum nächsten Lied
+music_next	skip to the next song
+music_next	das nächste Lied bitte
+music_next	play the next track
+music_previous	geh zurück zum vorherigen Lied
+music_previous	go back to the previous song
+music_previous	das Lied davor nochmal
+music_previous	play the last track again
+open_app	öffne bitte die Kamera
+open_app	start Spotify for me
+open_app	mach WhatsApp auf
+open_app	open the calculator app
+search_web	suche im Internet nach günstigen Flügen
+search_web	google the best way to learn guitar
+search_web	such mal nach Rezepten für Kuchen
+search_web	look up train times to Hamburg online
+calculator	was ist 17 mal 23
+calculator	how much is 480 divided by 6
+calculator	wie viel sind 15 Prozent von 300
+calculator	what's 64 plus 59
+system_settings	schalte bitte das WLAN ein
+system_settings	turn bluetooth off
+system_settings	öffne die Toneinstellungen
+system_settings	is airplane mode on
+tasks_list	was steht auf meiner To Do Liste
+tasks_list	show me my tasks for today
+tasks_list	welche Aufgaben sind noch offen
+tasks_list	what do I still have to do
+tasks_create	füge eine Aufgabe Wäsche waschen hinzu
+tasks_create	add a task to buy bread
+tasks_create	neue Aufgabe Zahnarzt anrufen
+tasks_create	create a to do: send the letter
+anime_airing	welche Anime kommen heute raus
+anime_airing	which anime episodes air tomorrow
+anime_airing	gibt es heute neue Folgen
+anime_airing	what anime releases this weekend
+anime_next	was ist mein nächster Anime
+anime_next	which anime should I watch next
+anime_next	welche Folge schaue ich als Nächstes
+anime_next	next anime on my list
+anime_behind	bei welchem Anime hinke ich hinterher
+anime_behind	which shows am I behind on
+anime_behind	welche Folgen habe ich noch nicht gesehen
+anime_behind	list the anime I need to catch up on
+anime_title	wie weit bin ich bei Demo Show
+anime_title	what's the status of Sample Anime
+anime_title	hab ich Beispielanime schon fertig
+anime_title	show me details about Beispielanime
+joke	erzähl mir bitte einen Witz
+joke	tell me something funny
+joke	bring mich zum Lachen
+joke	do you know a good joke
+memory_remember	merk dir dass ich Erdnüsse nicht vertrage
+memory_remember	remember that my meeting is on Tuesday
+memory_remember	notiere dass Max Hunde mag
+memory_remember	keep in mind that I like jazz
+memory_recall	was weißt du alles über mich
+memory_recall	what do you remember about me
+memory_recall	lies mir meine Notizen vor
+memory_recall	what have you noted down
+smalltalk	hallo Iris wie geht's
+smalltalk	hi there
+smalltalk	danke dir
+smalltalk	good evening
+none	wer hat die Relativitätstheorie entwickelt
+none	what is the capital of Norway
+none	wie funktioniert ein Elektromotor
+none	explain how rainbows form
