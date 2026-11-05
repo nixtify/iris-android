@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -188,7 +189,7 @@ private fun OverlayScreen(listenOnOpen: Boolean, invocationId: Long, onClose: ()
         Box(Modifier.matchParentSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onClose() })
         // Leave the full control row free (68 dp button + 2 x 14 dp padding + 10 dp gap, with a little air). A taller history
         // squeezes the row, and the microphone button then gets less height than width and looks stretched.
-        val historyHeight = (maxHeight - 124.dp).coerceAtLeast(0.dp)
+        val historyHeight = (maxHeight - 144.dp).coerceAtLeast(0.dp)
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 12.dp)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { },
@@ -217,7 +218,9 @@ private fun OverlayScreen(listenOnOpen: Boolean, invocationId: Long, onClose: ()
             LaunchedEffect(shown) { if (shown) controlsIn.animateTo(1f, spring(0.75f, Spring.StiffnessMediumLow)) }
             // Vertical padding: the listening halo around the microphone reaches beyond the button.
             Row(
-                Modifier.padding(vertical = 14.dp).graphicsLayer {
+                // 24 dp: the rows is 68 + 48 = 116 dp tall, taller than the halo (112 dp), so even if some parent clips to the
+                // row bounds the halo stays whole. The offset keeps the bar where it was with 14 dp.
+                Modifier.padding(vertical = 24.dp).offset(y = 10.dp).graphicsLayer {
                     translationY = (1f - controlsIn.value) * (size.height + 160.dp.toPx())
                 },
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
