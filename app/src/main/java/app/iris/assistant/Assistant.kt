@@ -121,7 +121,8 @@ class Assistant @Inject constructor(
 
     /** The answer to one line, also noted in the short shared memory and (only if the user turned it on) the on-device log. */
     suspend fun respond(input: String): Reply {
-        route = "local"; reason = ""; skill = ""
+        route = "local"; reason = ""; skill = ""; places.clear()
+        val inDialog = pending != null
         val reply = try {
             respondInternal(input, schoolConversation.current() == true)
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -137,8 +138,11 @@ class Assistant @Inject constructor(
         }
         if (skill == "untis") schoolConversation.remember(true) else if (skill.isNotBlank()) schoolConversation.clear()
         val lang = Locale.getDefault().language
-        SharedTurns.add(if (route == "ai") TurnRoute.CLOUD else TurnRoute.LOCAL, input, reply.text)
-        ConversationLog.append(context, ConversationLogFormat.entry(System.currentTimeMillis(), lang, route, reason, skill, input, reply.text))
+        // Personal answers (school, places, calendar, ...) reach neither the on-device log nor the online AI's recent-turns context.
+        val loggedInput = Privacy.question(skill, input, inDialog, places)
+        val loggedReply = Privacy.answer(skill, reply.text, inDialog)
+        SharedTurns.add(if (route == "ai") TurnRoute.CLOUD else TurnRoute.LOCAL, loggedInput, loggedReply)
+        ConversationLog.append(context, ConversationLogFormat.entry(System.currentTimeMillis(), lang, route, reason, skill, loggedInput, loggedReply))
         return reply
     }
 
@@ -146,6 +150,8 @@ class Assistant @Inject constructor(
     private var route = "local"
     private var reason = ""
     private var skill = ""
+    /** Place names said in the current line; masked in the log. */
+    private val places = mutableListOf<String>()
 
     private suspend fun respondInternal(input: String, schoolContext: Boolean = false): Reply {
         val text = app.iris.skills.Polite.clean(input)
@@ -353,6 +359,7 @@ class Assistant @Inject constructor(
     ): Reply {
         skill = intent.kind.name.lowercase()
         IrisLog.d("Assistant", "route ${intent.kind} clarification=${intent.clarification}")
+        intent.place?.let { places += it }
         // A weather question without a place uses the saved default (or the only place Breezy shared).
         @Suppress("NAME_SHADOWING")
         val intent = if (intent.kind == IntentKind.WEATHER && intent.clarification == Clarification.PLACE) {

@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -249,7 +250,8 @@ fun FloatingMicButton(
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
-            .size(size)
+            // requiredSize: the button must stay a true circle-like avatar whatever space the parent offers.
+            .requiredSize(size)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .drawBehind {
                 if (spin <= 0.001f) return@drawBehind
@@ -272,7 +274,7 @@ fun FloatingMicButton(
             // tessellator hung the RenderThread (ANR) while the shape scaled/rotated.
             tonalElevation = 3.dp,
             modifier = Modifier
-                .size(size)
+                .requiredSize(size)
                 .graphicsLayer { rotationZ = turn * spin }
                 .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         ) {}
