@@ -21,9 +21,16 @@ class IrisSession(private val service: IrisSessionService) : VoiceInteractionSes
     override fun onShow(args: Bundle?, showFlags: Int) {
         super.onShow(args, showFlags)
         // The overlay itself is an activity (translucent, bottom aligned); it starts above the current app.
-        startAssistantActivity(
-            Intent(service, OverlayActivity::class.java).putExtra(OverlayActivity.EXTRA_LISTEN, true),
-        )
-        finish()
+        // The session must stay alive while that activity is shown: it belongs to the session, and finishing the
+        // session right away closes it again. VoiceInteractionSession.onTaskFinished() ends the session once the
+        // overlay is closed.
+        try {
+            startAssistantActivity(
+                Intent(service, OverlayActivity::class.java).putExtra(OverlayActivity.EXTRA_LISTEN, true),
+            )
+        } catch (e: RuntimeException) {
+            app.iris.log.IrisLog.w("Assistant", "overlay start failed: ${e.javaClass.simpleName}")
+            finish()
+        }
     }
 }
