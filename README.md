@@ -8,6 +8,12 @@ The old architecture remains on `legacy/main-before-anisync` and is not used her
 
 ## Test APK and verification
 
+**[Current Pixel test APK: iris-anisync-e4cffe75](https://github.com/madebycli/Iris/releases/tag/iris-anisync-e4cffe75)**
+(5 November 2026): `Iris-Pixel-arm64.apk`, 59,547,483 bytes. GitHub sign-in with repository
+access is required. Full CI passed **722 JVM tests**, zero failures/errors/skips, assembled
+`stablePerf`, verified the APK signature and uploaded all five release assets. No device test.
+
+
 Pixel ARM64 test builds, SHA-256 checksums, APK signature reports and raw JVM results are published
 as assets of [GitHub test releases](https://github.com/madebycli/Iris/releases).
 Choose `Iris-Pixel-arm64.apk` from the matching AniSync release. Models/voices are downloaded in

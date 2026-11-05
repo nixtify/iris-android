@@ -1,0 +1,44 @@
+{
+  "tests": 722,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "device_tests": false,
+  "source_commit": "e4cffe757324091f733c482320355e1872ef2b5d",
+  "ci_run": "https://github.com/madebycli/Iris/actions/runs/42011608982",
+  "ci_job_id": 127191950743,
+  "ci_conclusion": "success",
+  "unit_command": "./gradlew :app:testStableDebugUnitTest",
+  "apk_command": "./gradlew :app:assembleStablePerf",
+  "apk_signature_verified_in_ci": true,
+  "release": "https://github.com/madebycli/Iris/releases/tag/iris-anisync-e4cffe75",
+  "release_draft": false,
+  "release_prerelease": true,
+  "apk": {
+    "name": "Iris-Pixel-arm64.apk",
+    "size": 59547483,
+    "sha256": "4ca5f09447f57cf431e38984602ccdd5cee6facd59d0eda59d0e1d9014be8920",
+    "asset_id": 713084056,
+    "state": "uploaded",
+    "signing": "temporary debug test signature"
+  },
+  "assets": [
+    {
+      "name": "APK_VERIFICATION.txt",
+      "sha256": "f60025db3266c73da29151da538551feeb5d16a076ff869cfd98bfc8e06f14ae"
+    },
+    {
+      "name": "SHA256SUMS",
+      "sha256": "4881c26f9cd9daa11fb85d33ff994e45fb794a836b2994cb8042940967eda723"
+    },
+    {
+      "name": "TEST_RESULTS.json",
+      "sha256": "23f64c937f9720217f0fb2b528681f455739ffaf37686c58df9d314218643429"
+    },
+    {
+      "name": "UNIT_TEST_REPORTS.zip",
+      "sha256": "1ae45f3c28db9aaef2def620b24bf2ca595da78c9737cecf13ffaee9008e5498"
+    }
+  ],
+  "verification_scope": "CI logs and GitHub release metadata checked. No local Iris APK download, emulator or phone test. Kiyori APK download/signature verification is recorded separately."
+}

@@ -25,17 +25,25 @@ The legacy branch is not changed.
 ## Verification
 
 Source for the current feature build: `e4cffe757324091f733c482320355e1872ef2b5d`.
-[Final full CI run](https://github.com/madebycli/Iris/actions/runs/42011608982) was started;
-its APK/result must be checked before claiming this final source passed.
+[Final full CI run42011608982](https://github.com/madebycli/Iris/actions/runs/42011608982)
+**SUCCESS**. Actual job127191950743 logs read: **722 JVM tests,0 failures/errors/skips**;
+`testStableDebugUnitTest` and `assembleStablePerf` passed. The workflow checked that all six
+new regression classes were present, verified the ARM64 APK with apksigner, and published
+[GitHub Release iris-anisync-e4cffe75](https://github.com/madebycli/Iris/releases/tag/iris-anisync-e4cffe75).
+
+All five release assets are uploaded: APK, SHA256SUMS, TEST_RESULTS.json, APK_VERIFICATION.txt,
+and raw UNIT_TEST_REPORTS.zip. The release is a non-draft prerelease. APK size59,547,483bytes,
+GitHub asset SHA256`4ca5f09447f57cf431e38984602ccdd5cee6facd59d0eda59d0e1d9014be8920`.
+This is CI assembly/signature verification, not installation or runtime verification on a Pixel.
+The repository is private; download requires a signed-in GitHub account with access.
+[Machine-readable verification](../reports/2026-11-05/iris-test.json).
 
 Local probes passed against production helpers:36 tasks/date/school/invocation checks,35
 next-lesson/routing/selection checks, and19 final room-direction/cover-policy checks. These
 partly overlap the Gradle tests and are not additional Android/device tests. Earlier school
 probes used domain record declarations extracted unchanged from UntisModels, not its network
 parser. Local Kiyori tests:9 real JUnit4 snapshot tests with serialization; provider also compiled
-against a separately compiled domain module and Android SDK. Initial final-probe CLI attempts
-omitted stdlib/internal NLU sources; the corrected invocation above passed without changing
-production code.
+against a separately compiled domain module and Android SDK. 
 
 Kiyori source `c956190ffea91cc945924c0a72d8ebc87c148b48`: focused CI
 [42003573770](https://github.com/animine-ai/Anihyou/actions/runs/42003573770) **passed1040 tests
@@ -89,9 +97,8 @@ no release was published. Distribution now goes directly to GitHub Release asset
 raw JVM XML reports, without deleting any user's artifacts. This earlier build does not verify
 these newer conversation/foreground changes; a new full run is required.
 
-Local probes:36 production helper checks (tasks/date/school/invocation),35 additional next-lesson/
-routing/selection checks, and9 Kiyori snapshot JUnit tests passed. These overlap JVM cases; they
-are not extra device tests. Full source-context notes and final build links follow after CI.
+Local probes overlap the Gradle cases and are not extra device tests. The final build and
+verification links above are the authoritative result for the current source.
 
 CI42008259689 compiled the new app and ran715 JVM tests; one existing room-intent regression
 failed (a directions question had started selecting the running lesson). That distinction is
@@ -104,7 +111,7 @@ default-off Anime-tracker switch; existing lyrics/translation consent is not bro
 observes revocation and stops rendering remote models. Six pure policy tests cover local/remote,
 malformed URLs, unsafe schemes and revocation. Empty tracker answers explicitly describe only
 the saved next-known-episode scope. Source e6181a4a passed its JVM step but is superseded by this
-additional correction; final verification must use the newer source.
+additional correction. The final successful run above verifies the newer source including this fix.
 
 For complete on-phone steps, expected commands and provider/permission caveats, see
 [DEVICE_ACCEPTANCE.md](DEVICE_ACCEPTANCE.md). In particular, next/current lessons are distinct,

@@ -1,6 +1,10 @@
 # Geräteabnahme: Iris auf der AniSync-Basis
 
-Neue Implementierung vom 5. November 2026. Die automatischen Tests und der APK-Build ersetzen
+Neue Implementierung vom 5. November 2026. [Iris-Test-APK auf GitHub](https://github.com/madebycli/Iris/releases/tag/iris-anisync-e4cffe75):
+unter **Assets → Iris-Pixel-arm64.apk** herunterladen (59,5 MB). Anmeldung mit Zugriff auf das
+private Repository erforderlich. Temporäre Debugsignatur: bei Signaturkonflikt vor einer nötigen
+Neuinstallation Daten/Modelle sichern. Quellstand `e4cffe75`,722 JVM-Tests grün, APK in CI gebaut
+und signaturgeprüft. Auf dem Pixel noch nicht geprüft. Die automatischen Tests und der APK-Build ersetzen
 keine Abnahme auf dem Pixel 9/GrapheneOS. Diese Anleitung enthält keine echten Konten,
 Stundenpläne oder Zugangsdaten. Sprachmodelle und Stimmen werden weiterhin in Iris eingerichtet.
 
