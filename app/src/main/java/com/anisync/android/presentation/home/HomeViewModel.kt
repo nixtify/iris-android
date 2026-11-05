@@ -192,6 +192,7 @@ class HomeViewModel @Inject constructor(
         add(Speaker.USER, clean, fresh = true)
         val thinking = Line(nextId++, Speaker.IRIS, "…", fresh = true)
         lines += thinking
+        val askedAt = android.os.SystemClock.elapsedRealtime()
         draft = ""
         answerJob = viewModelScope.launch {
             // A long task (listening to a song) shows its own card while the answer is being made.
@@ -205,12 +206,16 @@ class HomeViewModel @Inject constructor(
                 app.iris.assistant.Reply("…", ok = false)
             }
             watcher.cancel()
+            // An instant local answer still shows the loading bubble for a moment, so it reads like a conversation.
+            if (!reply.quiet) kotlinx.coroutines.delay((MIN_THINKING_MS - (android.os.SystemClock.elapsedRealtime() - askedAt)).coerceAtLeast(0L))
             lines.remove(thinking)
             add(Speaker.IRIS, if (reply.quiet) "" else reply.text, fresh = true, card = reply.card)
             voice.speak(reply.spoken ?: reply.text, reply.spokenLanguage)
         }
         return answerJob!!
     }
+
+    private companion object { const val MIN_THINKING_MS = 700L }
 
     fun add(speaker: Speaker, text: String, fresh: Boolean = true, card: app.iris.assistant.ChatCard? = null) {
         lines += Line(nextId++, speaker, text, fresh, card)

@@ -229,35 +229,7 @@ fun HomeScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 glance?.takeIf { it.weather != null || it.events != null || it.nextAlarm != null }?.let { g -> item(key = "glance") { com.anisync.android.presentation.home.cards.GlanceCard(g, Modifier.animateItem()) } }
-                items(lines, key = { it.id }) { line ->
-                    // A freshly sent line slides up out of the input bar and settles in place.
-                    // Plays once per line; scrolling it out and back in must not replay it.
-                    val animate = remember { val f = line.fresh; line.fresh = false; f }
-                    val rise = remember { Animatable(if (animate) 0f else 1f) }
-                    LaunchedEffect(Unit) {
-                        if (animate) rise.animateTo(1f, spring(0.8f, Spring.StiffnessMediumLow))
-                    }
-                    Column(
-                        modifier = Modifier.animateItem().then(
-                            if (animate) Modifier.graphicsLayer {
-                                val p = rise.value
-                                translationY = (1f - p) * 160.dp.toPx()
-                                translationX = (1f - p) * -40.dp.toPx()
-                                scaleX = 0.85f + 0.15f * p
-                                scaleY = 0.85f + 0.15f * p
-                                alpha = (p * 1.6f).coerceIn(0f, 1f)
-                            } else Modifier
-                        ),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        if (line.text.isNotBlank()) ChatBubble(
-                            speaker = line.speaker,
-                            text = line.text,
-                            reveal = animate && line.speaker != Speaker.USER,
-                        )
-                        line.card?.let { card -> ChatCardView(card, viewModel) }
-                    }
-                }
+                items(lines, key = { it.id }) { line -> ConversationItem(line, viewModel, Modifier.animateItem()) }
             }
 
             // Text fades out behind the controls instead of being cut off by them.

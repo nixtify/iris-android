@@ -57,6 +57,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anisync.android.R
 import com.anisync.android.data.AppSettings
 import com.anisync.android.data.NavBarStyle
+import com.anisync.android.presentation.home.ConversationItem
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.lazy.items
 import com.anisync.android.presentation.home.ChatBubble
 import com.anisync.android.presentation.home.ChatCardView
 import com.anisync.android.presentation.home.FloatingComposer
@@ -189,26 +194,22 @@ private fun OverlayScreen(listenOnOpen: Boolean, invocationId: Long, onClose: ()
         Box(Modifier.matchParentSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onClose() })
         // Leave the full control row free (68 dp button + 2 x 14 dp padding + 10 dp gap, with a little air). A taller history
         // squeezes the row, and the microphone button then gets less height than width and looks stretched.
-        val historyHeight = (maxHeight - 144.dp).coerceAtLeast(0.dp)
+        // The top is kept clear of the status bar and the camera cut-out, the bottom sits right above the controls.
+        val topClear = androidx.compose.foundation.layout.WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding() + 8.dp
+        val historyHeight = (maxHeight - 116.dp - topClear).coerceAtLeast(0.dp)
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 12.dp)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { },
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
             AnimatedVisibility(
                 visible = shown && viewModel.lines.isNotEmpty(),
                 enter = slideInVertically(spring(0.8f, Spring.StiffnessMediumLow)) { it / 2 },
                 exit = slideOutVertically { it / 2 },
             ) {
-                Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.97f), modifier = Modifier.fillMaxWidth().heightIn(max = historyHeight)) {
+                Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxWidth().heightIn(max = historyHeight)) {
                     LazyColumn(state = listState, contentPadding = androidx.compose.foundation.layout.PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(viewModel.lines.size) { i ->
-                            val line = viewModel.lines[i]
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (line.text.isNotBlank()) ChatBubble(speaker = line.speaker, text = line.text)
-                                line.card?.let { ChatCardView(it, viewModel) }
-                            }
-                        }
+                        items(viewModel.lines, key = { it.id }) { line -> ConversationItem(line, viewModel, Modifier.animateItem()) }
                     }
                 }
             }
