@@ -101,6 +101,15 @@ class UntisNextLessonTest : StringSpec({
         result.lesson.state shouldBe LessonState.EXAM
         result.lesson.room shouldBe "R301"
     }
+    "natural German and English room and lesson phrasings are understood" {
+        listOf("Was ist der nächste Raum, wo ich hin muss?", "Wie finde ich den nächsten Raum", "Wo muss ich als nächstes hin", "Wo muss ich jetzt hin",
+            "Welcher Raum ist der nächste", "Nächster Raum", "Which room is next").forEach {
+            UntisCommands.parse(it,today)?.view shouldBe UntisView.ROOM
+        }
+        listOf("Nächste Lesson", "Nächste Stunde", "Was ist die nächste Stunde", "Was habe ich als nächstes", "Welche Stunde habe ich als nächstes", "Next lesson").forEach {
+            UntisCommands.parse(it,today)?.view shouldBe UntisView.NEXT_LESSON
+        }
+    }
     "a dated room question does not silently query today" {
         val r=UntisCommands.parse("My next room tomorrow",today)
         r?.view shouldBe UntisView.ROOM
