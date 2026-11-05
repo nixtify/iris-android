@@ -3,36 +3,46 @@
 A private, offline-first voice assistant for Android (English and German), built on the
 **AniSync** app shell (Material 3 Expressive) with **Marmalade** speech engines.
 
-> **Status: early rebuild. Not a finished app.** What exists today is the interface shell plus the speech
-> engine code as library modules. See "What works" for what has and has not been run.
+This is the current **AniSync-based** implementation on `main` and `claude/anisync-base`.
+The old architecture remains on `legacy/main-before-anisync` and is not used here.
 
-## What works (honest status)
-Nothing below has been run on a device in this rebuild except the interface shell. "Built" means it compiles, is wired in
-and has unit tests where the logic is pure; it does **not** mean it was seen working. The 650 unit tests pass on the JVM.
+## Test APK and verification
 
-| Area | State |
+Pixel ARM64 test builds, SHA-256 checksums, APK signature reports and raw JVM results are published
+as assets of [GitHub test releases](https://github.com/madebycli/Iris/releases).
+Choose `Iris-Pixel-arm64.apk` from the matching AniSync release. Models/voices are downloaded in
+Iris, not bundled in Git. Test builds use a temporary debug signature: an existing installation
+may require backup/reinstallation if its signing certificate differs.
+
+[Device acceptance guide (German)](docs/DEVICE_ACCEPTANCE.md) ·
+[Implementation and actual verification](docs/IMPLEMENTATION_TASKS_TRACKER_OVERLAY.md)
+
+Compiled/tested does not mean confirmed on a Pixel. The owner's conversation feedback identifies
+real phrase-routing failures; the new fixes, permissions, provider round-trips, gestures, audio and
+card layout still need device acceptance. No emulator or phone was used by this development run.
+
+## Implemented areas
+
+| Area | Implementation / limits |
 |---|---|
-| App shell, theming, settings, floating chat UI | Built, and used on a phone (UI shell only). |
-| First-run setup (welcome, speech model, voice, permissions, optional AI) | Built, untested on a device. |
-| Speech recognition (Marmalade STT engines, model cards, download) | Built, native libs compile; not run on a device. |
-| Voice mode (tap the microphone: live text, auto-send, spoken answer, follow-up questions) | Built, not run on a device. |
-| Voice output (Marmalade TTS engines; menu with voice and speech, profiles, sounds, engines) | Built, not run on a device. |
-| Assistant: small talk, time/date, alarms and timers (clock-app hand-over), daily overview, memory | Built, not run on a device. |
-| Calendar read/create (asks first), weather (via Breezy Weather), Untis, tasks on a CalDAV server | Built, not run against real data or servers. |
-| Flashlight, phone switches, favorites, notifications (with access), media keys, battery, calculator, search | Built, not run on a device. |
-| Song recognition (Shazam or AudD, you choose; off by default) | Built, not run on a device. |
-| Online AI: OpenRouter (your key) and Lumo (your Proton session), one consent, off by default | Built, not run on a device; Lumo depends on Proton's web page. |
-| Kiyori | Not part of this rebuild (to be decided with the owner). |
+| AniSync shell and unified settings | Material 3 Expressive, setup, model/voice downloads, chat, floating assistant. |
+| Marmalade STT and TTS | Library engines and original upstream patch workflow retained; audio quality/startup requires device testing. |
+| Local assistant | Small talk, time/date, notifications, contacts, media controls, search, calculator, flashlight and other existing skills. Alarms/timers hand over to the clock app; Android does not confirm timer creation. |
+| Untis | Timetable/homework/exams/messages; **one large next/current lesson card**, room questions in DE/EN; exams/events replace overlapping lessons, alternatives on explicit request, repeated rooms deduplicated. Access depends on school/account rights. |
+| Tasks.org | Local permission-protected reading with dated lists and cards; creation hands over to Tasks.org without claiming it was saved. Existing optional CalDAV remains. |
+| Kiyori tracker | Local read-only account-bound snapshot interface implemented **on both sides**. Requires the matching Kiyori build, a normal list refresh and Android permission. Only next known upcoming episodes of the stored watching/repeating list, no full airing calendar. Remote covers have a separate default-off opt-in. |
+| Weather / calendar | Existing Breezy Weather integration and calendar read/create with confirmation retained. |
+| Online features | Optional Lumo/OpenRouter and song recognition/lyrics/translation; require the existing explicit activation/consent. No provider is silently enabled by these changes. |
 
-## Repositories and branches
-See [`docs/REPOS.md`](docs/REPOS.md). The rebuild lives on `claude/anisync-base`; the interface-only snapshot
-is preserved on `claude/ui-shell-frozen`; the earlier prototype is `claude/iris-assistant-core`.
+[Tasks.org contract](docs/TASKS_ORG.md) · [Tracker contract](docs/TRACKER_CONTRACT.md) ·
+[Port plan](docs/PORT_PLAN.md) · [Repository history](docs/REPOS.md)
 
 ## Build
 Requirements: JDK 21, Android SDK (compileSdk 37), NDK 26.3.11579264 and CMake 3.22.1 for the speech modules.
 
 ```bash
-git submodule update --init          # native sources for the speech modules
+git submodule update --init --recursive  # pinned native sources for the speech modules
+./gradlew :app:testStableDebugUnitTest
 ./gradlew :app:assembleStablePerf    # release-like build with full logs (tag Iris.*)
 ```
 Build types: `debug`, `release`, and `perf` (R8-optimised, not debuggable, full logs, debug-signed, for testing).

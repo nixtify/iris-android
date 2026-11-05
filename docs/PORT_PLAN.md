@@ -1,7 +1,12 @@
 # Iris backend port: plan (clean rebuild, not a copy)
 
-Status: planning. Nothing of this plan is built yet. The UI shell (AniSync based) is frozen on branch
-`claude/ui-shell-frozen` so any port step can be thrown away and restarted from it.
+Current status (2026-11-05): the AniSync port is implemented on `main` and `claude/anisync-base`.
+This document retains the original design/phases below; it is not a claim that each phase has
+passed device acceptance. Current implementation, build evidence and remaining acceptance are in
+[IMPLEMENTATION_TASKS_TRACKER_OVERLAY.md](IMPLEMENTATION_TASKS_TRACKER_OVERLAY.md) and
+[DEVICE_ACCEPTANCE.md](DEVICE_ACCEPTANCE.md). The older architecture on
+`legacy/main-before-anisync` is not a source for new UI work. The UI-only snapshot remains on
+`claude/ui-shell-frozen`.
 
 ## Rules (from the owner)
 1. **No old UI.** Not one composable from the old Iris/Dicio/Marmalade UI is copied. Every screen is
@@ -45,5 +50,7 @@ skipped and is reachable later from the matching settings screen.
 4. Services (weather, calendar, alarm, Untis, song recognition) + permissions screen + setup steps.
 5. Size pass with a release/perf build; remove anything unused.
 
-Honesty: nothing is marked done until it ran on a device. Untis and song recognition were never tested
-against real servers/devices.
+Honesty: distinguish implementation, compilation/JVM verification and device acceptance. The
+owner has supplied real Untis conversation feedback; this is evidence about that tested version,
+not a passed device test for newly changed code. Song recognition and current audio/overlay/provider
+changes still need explicit device results.

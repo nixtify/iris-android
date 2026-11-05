@@ -49,6 +49,10 @@ Kiyori returns cursor extras `tracker_status=ok|cache_missing|signed_out|unsuppo
 `contract_version=1`, `scope=watching` and `cached_at_millis` (publication time, not live freshness).
 Iris checks status before treating an empty list as data. No network refresh is triggered.
 All cached pages must be complete. Unknown latest episode counts do not mean caught up.
+Remote cover images require the separate **Download anime covers** switch (default off) in
+Services, Anime tracker. The local provider permission never implies permission for HTTPS image
+requests. Disabling covers removes remote image models from existing cards; unsafe URL schemes
+are rejected. A missing airing result describes only the saved next-known-episode scope.
 
 ## Tracker side (implemented 2026-11-05; device acceptance pending)
 
@@ -60,5 +64,6 @@ Refresh the watching list in the matching new Kiyori build before granting Iris 
 
 ### Historical draft
 `docs/tracker/TrackerProvider.kt` and `docs/tracker/AndroidManifest.snippet.xml` are a draft implementation for the
-Kiyori/AniHyou code base (Koin, `MediaListRepository`). It has **not** been compiled against that project, and nothing in
-the Kiyori repository was changed by this work. Apply it there deliberately and build it before relying on it.
+Kiyori/AniHyou code base (Koin, `MediaListRepository`). These historical drafts are not the shipped implementation. The actual provider and snapshot
+store were implemented and compiled in Kiyori at `c956190f`; see its `docs/TRACKER_INTERFACE.md`.
+Runtime permission/provider acceptance on the phone remains open. Do not copy the older draft over it.

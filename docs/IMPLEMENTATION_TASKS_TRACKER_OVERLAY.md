@@ -24,15 +24,35 @@ The legacy branch is not changed.
 
 ## Verification
 
-Local pure checks:18 passed against the production school projection, date parser and assistant
-invocation logic (Kotlin CLI, domain record declarations extracted unchanged from UntisModels;
-no WebUntis parser/network/Android execution). Kiyori snapshot/range tests:9 passed with actual
-JUnit4 and Kotlin serialization; the provider also type-checks against a separately compiled domain.
+Source for the current feature build: `e4cffe757324091f733c482320355e1872ef2b5d`.
+[Final full CI run](https://github.com/madebycli/Iris/actions/runs/42011608982) was started;
+its APK/result must be checked before claiming this final source passed.
+
+Local probes passed against production helpers:36 tasks/date/school/invocation checks,35
+next-lesson/routing/selection checks, and19 final room-direction/cover-policy checks. These
+partly overlap the Gradle tests and are not additional Android/device tests. Earlier school
+probes used domain record declarations extracted unchanged from UntisModels, not its network
+parser. Local Kiyori tests:9 real JUnit4 snapshot tests with serialization; provider also compiled
+against a separately compiled domain module and Android SDK. Initial final-probe CLI attempts
+omitted stdlib/internal NLU sources; the corrected invocation above passed without changing
+production code.
+
+Kiyori source `c956190ffea91cc945924c0a72d8ebc87c148b48`: focused CI
+[42003573770](https://github.com/animine-ai/Anihyou/actions/runs/42003573770) **passed1040 tests
+(195+845),0 failures/errors/skips**, including9 snapshot tests. App and AndroidTest Kotlin compiled.
+Foss APK/lint job127166805207 in V3 run42003573750 succeeded; the entire V3 gate is not passed
+because separate legacy Room schema-export jobs failed. No own provider runtime/device test.
+
+Kiyori ARM64 debug APK was actually downloaded from GitHub artifact13403954325; archive SHA-256
+matches GitHub, APK signature verifies and the manifest has the expected dangerous read permission,
+exported provider and isolated `:tracker` process. Package `app.kiyori.debug`, version138,
+`1.8-DEBUG-c956190f`. [Hashes and build evidence](../reports/2026-11-05/kiyori-tracker.json).
+This is a separate debug test app, not a signed stable Kiyori update. Its context/handoff was
+updated in its own central `animine-ai/master-context` project, not copied into its app repo.
 
 First Iris CI42002430764 compiled app Kotlin but failed before full testing/assembly because the
 import had no native gitlinks. First Kiyori focused CI42002290924 failed at a cross-module nullable
-smart cast, now reproduced and corrected. Neither failed run is an APK/device success.
-Full CI results remain pending. The existing README test count is historical.
+smart cast; corrected in c956190f. Neither failed run proves a successful APK/device test.
 
 ## Device checklist
 
@@ -85,3 +105,9 @@ observes revocation and stops rendering remote models. Six pure policy tests cov
 malformed URLs, unsafe schemes and revocation. Empty tracker answers explicitly describe only
 the saved next-known-episode scope. Source e6181a4a passed its JVM step but is superseded by this
 additional correction; final verification must use the newer source.
+
+For complete on-phone steps, expected commands and provider/permission caveats, see
+[DEVICE_ACCEPTANCE.md](DEVICE_ACCEPTANCE.md). In particular, next/current lessons are distinct,
+read permissions do not imply image-network consent, and no school account failure is replaced
+with invented data. Local full Gradle execution was blocked by wrapper download connectivity;
+the full Android verification is performed in GitHub CI.

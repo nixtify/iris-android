@@ -1,0 +1,23 @@
+{
+  "source_repository": "animine-ai/Anihyou",
+  "source_commit": "c956190ffea91cc945924c0a72d8ebc87c148b48",
+  "focused_run": "https://github.com/animine-ai/Anihyou/actions/runs/42003573770",
+  "tests": 1040,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "apk_build_job": "https://github.com/animine-ai/Anihyou/actions/runs/42003573750/job/127166805207",
+  "complete_v3_gate_passed": false,
+  "artifact_id": 13403954325,
+  "artifact_sha256": "ad3550b169273149d6b4ccc5c9ae0a0f8341cae76c9e7726e66eab1394ec7aac",
+  "artifact_bytes": 166918958,
+  "arm64_apk_sha256": "6559f23ca90f83580623606c0f0c5ecc51d451185a5896ce58250c6e746cba52",
+  "arm64_apk_bytes": 44099698,
+  "package": "app.kiyori.debug",
+  "version_code": 138,
+  "version_name": "1.8-DEBUG-c956190f",
+  "signature_verified": true,
+  "certificate_sha256": "fadf7d0fd19ab0338a8d8dd00910b3d2616686d5433db03db49c1fbee90624f9",
+  "own_device_test": false,
+  "provider_permission_roundtrip_tested": false
+}
