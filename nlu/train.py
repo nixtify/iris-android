@@ -45,6 +45,10 @@ def noisy(text):
 def main():
     train = read(os.path.join(ROOT, "nlu/data/train.tsv"))
     test = read(os.path.join(ROOT, "nlu/data/test.tsv"))
+    # Real sentences from the user's own logs (invented-free, only the spoken lines, never Iris's answers), weighted x4.
+    real_path = os.path.join(ROOT, "nlu/data/real.tsv")
+    real = read(real_path) if os.path.exists(real_path) else []
+    train = train + real * 4
     aug = train + [(l, noisy(t)) for l, t in train]
     labels = sorted({l for l, _ in aug})
     lab_idx = {l: i for i, l in enumerate(labels)}

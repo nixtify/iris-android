@@ -8,6 +8,7 @@ it guesses along and the guess is written to the conversation log as `nlu=<inten
 - `gen_data.py` builds `data/train.tsv` from hand-written sentences and slot pools (invented text only).
 - `data/test.tsv` hand-written test sentences. Used while tuning, so its score is optimistic.
 - `data/blind.tsv` sentences written afterwards and never tuned on: the honest score. Add real sentences here.
+- `data/real.tsv` real sentences from the user's exported logs (only the spoken lines, never Iris's answers, nothing private), trained on x4. Labels were set by hand from what the user obviously meant.
 - `featurize.py` the feature definition; the app has the same in `IntentClassifier.kt` (a parity test keeps them equal).
 - `train.py` trains, writes `app/src/main/assets/nlu/intent-model.txt`, the parity cases and `report.md`.
 - `eval.py` scores the shipped model on any tsv (`label<TAB>sentence`).

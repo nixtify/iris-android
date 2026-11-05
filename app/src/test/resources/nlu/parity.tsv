@@ -1,30 +1,30 @@
-ob ich morgen den schirm einpacken sollte	weather	0.6959
-kannst du mir sagen ob es am wochenende regnet	weather	0.9556
-wie viel uhr haben wir jetzt	time	0.9418
-weck mich morgen früh um sieben	alarm_set	0.6576
-um wie viel uhr klingelt der wecker morgen	alarm_next	0.8273
-do i have any alarms set	alarm_list	0.9451
-start a timer for twenty seconds	timer_set	0.9591
-hör auf mit dem timer	timer_cancel	0.9844
-do i have anything on saturday	calendar_query	0.5627
-was habe ich morgen für unterricht	school_timetable	0.9797
-kannst du mir die nächste lesson sagen	school_next_lesson	0.5790
-was ist der nächste raum wo ich hin muss	school_room	0.9972
-wann schreibe ich meine nächste arbeit	school_exams	0.8015
-gibt es ausfall oder vertretung	school_cancelled	0.9969
-what homework is due tomorrow	school_homework	0.9319
-flashlight off	flashlight	0.9687
-wie viel saft hat mein handy noch	battery	0.8215
-kannst du anna anrufen	call	0.9125
-get me directions to the nearest pharmacy	navigation	0.9509
-identify the music	song_recognize	0.4464
-übersetze guten tag ins französische	translate	0.7945
-play the next track	music_control	0.1570
-launch youtube	open_app	0.9792
-was sind 15 mal 8	calculator	0.4669
-öffne bluetooth	system_settings	0.9917
-what are my open tasks	tasks	0.9278
-what anime should i watch next	anime	0.9507
-merk dir bitte meine schuhgröße ist 43	memory_remember	0.3066
-hey	smalltalk	0.8461
-wie funktioniert eine dampfmaschine	none	0.9561
+ob ich morgen den schirm einpacken sollte	weather	0.6896
+kannst du mir sagen ob es am wochenende regnet	weather	0.9602
+wie viel uhr haben wir jetzt	time	0.9828
+weck mich morgen früh um sieben	alarm_set	0.6519
+um wie viel uhr klingelt der wecker morgen	alarm_next	0.8334
+do i have any alarms set	alarm_list	0.9370
+start a timer for twenty seconds	timer_set	0.9605
+hör auf mit dem timer	timer_cancel	0.9858
+do i have anything on saturday	calendar_query	0.5366
+was habe ich morgen für unterricht	school_timetable	0.9801
+kannst du mir die nächste lesson sagen	school_next_lesson	0.8390
+was ist der nächste raum wo ich hin muss	school_room	0.9982
+wann schreibe ich meine nächste arbeit	school_exams	0.7903
+gibt es ausfall oder vertretung	school_cancelled	0.9957
+what homework is due tomorrow	school_homework	0.9935
+flashlight off	flashlight	0.9993
+wie viel saft hat mein handy noch	battery	0.8099
+kannst du anna anrufen	call	0.8972
+get me directions to the nearest pharmacy	navigation	0.9498
+identify the music	music_control	0.5350
+übersetze guten tag ins französische	translate	0.7548
+play the next track	music_control	0.2474
+launch youtube	open_app	0.9791
+was sind 15 mal 8	calculator	0.4562
+öffne bluetooth	system_settings	0.9909
+what are my open tasks	tasks	0.9709
+what anime should i watch next	anime	0.9065
+merk dir bitte meine schuhgröße ist 43	memory_remember	0.2949
+hey	smalltalk	0.9499
+wie funktioniert eine dampfmaschine	none	0.9276

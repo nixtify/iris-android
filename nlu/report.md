@@ -1,7 +1,7 @@
 # Intent model report
 
-Training rows: 1819 (+ 1819 noisy copies), labels: 37, features kept: 10697, model file: 3.29 MB
-Hand-written test set: 150 sentences, accuracy 98.7% (pruned model as shipped: 98.7%)
+Training rows: 2187 (+ 2187 noisy copies), labels: 37, features kept: 11522, model file: 3.54 MB
+Hand-written test set: 150 sentences, accuracy 96.0% (pruned model as shipped: 96.0%)
 
 ## Per intent (right / total)
 
@@ -11,7 +11,7 @@ Hand-written test set: 150 sentences, accuracy 98.7% (pruned model as shipped: 9
 - anime: 4/4
 - battery: 4/4
 - calculator: 4/4
-- calendar_create: 4/4
+- calendar_create: 3/4
 - calendar_query: 4/4
 - call: 4/4
 - date: 4/4
@@ -28,15 +28,15 @@ Hand-written test set: 150 sentences, accuracy 98.7% (pruned model as shipped: 9
 - school_exams: 4/4
 - school_homework: 3/3
 - school_messages: 3/3
-- school_next_lesson: 5/5
+- school_next_lesson: 4/5
 - school_room: 5/5
 - school_timetable: 5/5
 - search_web: 4/4
 - smalltalk: 5/5
-- song_recognize: 4/4
+- song_recognize: 3/4
 - system_settings: 4/4
 - tasks: 4/4
-- time: 5/5
+- time: 4/5
 - timer_cancel: 3/3
 - timer_query: 3/3
 - timer_set: 4/4
@@ -45,5 +45,9 @@ Hand-written test set: 150 sentences, accuracy 98.7% (pruned model as shipped: 9
 
 ## Wrong answers
 
-- expected alarm_next, got weather (0.36): what time will i be woken tomorrow
-- expected memory_recall, got none (0.38): what have you saved about me
+- expected time, got school_timetable (0.57): what time do we have
+- expected alarm_next, got weather (0.38): what time will i be woken tomorrow
+- expected calendar_create, got calendar_query (0.48): put a meeting in my calendar for monday
+- expected school_next_lesson, got school_exams (0.49): my next class
+- expected song_recognize, got music_control (0.54): identify the music
+- expected memory_recall, got none (0.32): what have you saved about me
