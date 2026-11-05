@@ -108,3 +108,13 @@ class FourthDeviceLogTest : StringSpec({
         org.stypox.dicio.iris.chat.LocalChat.classify("Fak you.") shouldBe org.stypox.dicio.iris.chat.ChatKind.RUDE
     }
 })
+
+class RoomCommandTest : StringSpec({
+    "room questions, with and without 'now'" {
+        val today = java.time.LocalDate.of(2026, 11, 5)
+        org.stypox.dicio.iris.untis.UntisCommands.parse("Which room do I have to go to?", today)?.let { it.view to it.current } shouldBe (org.stypox.dicio.iris.untis.UntisView.ROOM to false)
+        org.stypox.dicio.iris.untis.UntisCommands.parse("In welchen Raum muss ich aktuell?", today)?.let { it.view to it.current } shouldBe (org.stypox.dicio.iris.untis.UntisView.ROOM to true)
+        org.stypox.dicio.iris.untis.UntisCommands.parse("Wo muss ich hin?", today)?.view shouldBe org.stypox.dicio.iris.untis.UntisView.ROOM
+        org.stypox.dicio.iris.untis.UntisCommands.parse("Timetable tomorrow", today)?.view shouldBe org.stypox.dicio.iris.untis.UntisView.TIMETABLE
+    }
+})

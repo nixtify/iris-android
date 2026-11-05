@@ -6,11 +6,13 @@ import org.stypox.dicio.iris.nlu.Period
 import org.stypox.dicio.iris.nlu.nluRegex
 import java.time.LocalDate
 
-enum class UntisView { TIMETABLE, CANCELLED, EXAMS, HOMEWORK, MESSAGES }
+enum class UntisView { TIMETABLE, CANCELLED, EXAMS, HOMEWORK, MESSAGES, ROOM }
 /** [explicit] = the user named a day or period; otherwise a sensible default range is used. */
-data class UntisRequest(val view: UntisView, val from: LocalDate, val to: LocalDate, val explicit: Boolean)
+data class UntisRequest(val view: UntisView, val from: LocalDate, val to: LocalDate, val explicit: Boolean, val current: Boolean = false)
 
 object UntisCommands {
+    private val room = nluRegex("\\b(?:welcher raum|welchen raum|in welchem raum|in welchen raum|wo muss ich hin|wohin muss ich|wo habe ich (?:als nächstes |gleich |jetzt |gerade )?unterricht|raum (?:für|der) (?:die )?nächste|which room|what room|which classroom|where (?:do i|should i|must i) (?:have to |need to )?go|where is my (?:next )?(?:class|lesson|room))\\b")
+    private val nowWord = nluRegex("\\b(?:aktuell|aktuelle|aktuellen|jetzt|gerade|momentan|current|currently|now|right now)\\b")
     private val messages = nluRegex("\\b(?:schulnachricht|schulnachrichten|untis nachrichten|nachrichten von (?:der )?schule|school messages?|untis messages?|messages from (?:my )?school|last school message)\\b")
     private val homework = nluRegex("\\b(?:hausaufgabe|hausaufgaben|hausis|hausi|homework)\\b")
     private val exams = nluRegex("\\b(?:klausur|klausuren|klassenarbeit|klassenarbeiten|schulaufgabe|schulaufgaben|prüfung|prüfungen|exam|exams|examination|examinations)\\b|\\b(?:schreibe|schreiben|gibt es|habe ich).*\\b(?:test|tests|arbeit|arbeiten)\\b|\\b(?:tests|test) (?:diese|nächste|morgen|heute)")
@@ -20,6 +22,7 @@ object UntisCommands {
     fun parse(input: String, today: LocalDate = LocalDate.now()): UntisRequest? {
         if (input.length > 140) return null
         val t = Normalizer.normalize(input)
+        if (room.containsMatchIn(t)) return UntisRequest(UntisView.ROOM, today, today, false, current = nowWord.containsMatchIn(t))
         val view = when {
             messages.containsMatchIn(t) -> UntisView.MESSAGES
             homework.containsMatchIn(t) -> UntisView.HOMEWORK
@@ -41,7 +44,7 @@ object UntisCommands {
             UntisView.CANCELLED -> UntisRequest(view, today, today.plusDays(4), false)
             UntisView.EXAMS -> UntisRequest(view, today, today.plusDays(30), false)
             UntisView.HOMEWORK -> UntisRequest(view, today, today.plusDays(14), false)
-            UntisView.MESSAGES -> UntisRequest(view, today, today, false)
+            UntisView.MESSAGES, UntisView.ROOM -> UntisRequest(view, today, today, false)
         }
     }
 }

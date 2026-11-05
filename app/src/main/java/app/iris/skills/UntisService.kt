@@ -73,6 +73,7 @@ class UntisService(private val context: Context) {
                     val items = client.exams(s, request.from, request.to).filter { it.date in request.from..request.to }
                     UntisAnswer(examsText(items, en, locale), examsSpoken(items, locale), examsCard(items, locale))
                 }
+                UntisView.ROOM -> roomAnswer(client.timetable(s, LocalDate.now(), LocalDate.now()), request.current, en)
                 UntisView.MESSAGES -> {
                     val items = client.messages(s)
                     UntisAnswer(messagesText(items, en), messagesSpoken(items, en), messagesCard(items, locale))
@@ -130,6 +131,57 @@ class UntisService(private val context: Context) {
         return items.sortedBy { it.date }.joinToString("\n") { x ->
             val time = x.start?.let { " ${hm(it)}" + (x.end?.let { e -> "–${hm(e)}" } ?: "") }.orEmpty()
             "• ${day(x.date, locale)}$time: ${x.subject}${if (x.name.isNotBlank()) " – ${x.name}" else ""}${if (x.rooms.isNotBlank()) " (${x.rooms})" else ""}"
+        }
+    }
+
+    /** Which room to go to: the next lesson, or (when asked "now") the running one unless it is mostly over. Always fresh data. */
+    private fun roomAnswer(all: List<UntisLesson>, current: Boolean, en: Boolean): UntisAnswer {
+        val now = java.time.LocalTime.now()
+        // Double lessons are one lesson; sorted by start.
+        val lessons = mutableListOf<UntisLesson>().also { merged ->
+            all.filter { it.date == LocalDate.now() }.sortedBy { it.start }.forEach { l ->
+                val last = merged.lastOrNull()
+                if (last != null && last.subject == l.subject && last.room == l.room && last.state == l.state &&
+                    java.time.Duration.between(last.end, l.start).toMinutes() in 0..10) merged[merged.lastIndex] = last.copy(end = l.end) else merged += l
+            }
+        }
+        if (lessons.isEmpty() || now.isAfter(lessons.last().end)) {
+            val say = if (en) "You have no more lessons today." else "Du hast heute keinen Unterricht mehr."
+            return UntisAnswer(say, say, null)
+        }
+        val running = lessons.firstOrNull { !now.isBefore(it.start) && now.isBefore(it.end) }
+        val pick: UntisLesson?
+        val label: String
+        if (current) {
+            if (running == null && now.isBefore(lessons.first().start)) {
+                // Before school: the first lesson is the answer.
+                pick = lessons.first(); label = if (en) "First lesson" else "Erste Stunde"
+            } else if (running != null) {
+                val total = java.time.Duration.between(running.start, running.end).seconds.coerceAtLeast(1)
+                val done = java.time.Duration.between(running.start, now).seconds
+                if (done * 2 > total) { pick = lessons.firstOrNull { it.start.isAfter(now) }; label = if (en) "Next lesson" else "Nächste Stunde" }
+                else { pick = running; label = if (en) "Now" else "Jetzt" }
+            } else { pick = lessons.firstOrNull { it.start.isAfter(now) }; label = if (en) "Next lesson" else "Nächste Stunde" }
+        } else {
+            pick = if (now.isBefore(lessons.first().start)) lessons.first() else lessons.firstOrNull { it.start.isAfter(now) }
+            label = if (pick == lessons.first() && now.isBefore(lessons.first().start)) (if (en) "First lesson" else "Erste Stunde") else (if (en) "Next lesson" else "Nächste Stunde")
+        }
+        if (pick == null) {
+            val say = if (en) "You have no further lesson today." else "Du hast heute keine weitere Stunde."
+            return UntisAnswer(say, say, null)
+        }
+        val name = spokenSubject(pick.subject)
+        val time = hm(pick.start) + "–" + hm(pick.end)
+        val teacher = pick.teacher.takeIf { it.isNotBlank() }
+        return if (pick.state == LessonState.CANCELLED) {
+            val say = if (en) "$name is cancelled. There is no room." else "$name fällt aus. Es gibt keinen Raum."
+            UntisAnswer(say, say, ChatCard.Room(label, displaySubject(pick.subject), null, teacher, time, LessonMark.CANCELLED, pick.info.takeIf { it.isNotBlank() }))
+        } else {
+            val room = pick.room.takeIf { it.isNotBlank() }
+            val say = if (room == null) (if (en) "I find no room for $name." else "Für $name finde ich keinen Raum.")
+            else if (en) "Room $room, $name." else "Raum $room, $name."
+            UntisAnswer(say, say, ChatCard.Room(label, displaySubject(pick.subject), room, teacher, time,
+                if (pick.state == LessonState.CHANGED) LessonMark.CHANGED else LessonMark.REGULAR, pick.info.takeIf { it.isNotBlank() }))
         }
     }
 

@@ -139,3 +139,24 @@ fun MessagesCard(card: ChatCard.Messages, modifier: Modifier = Modifier) {
         }
     }
 }
+
+/** Which room: the room name big in the middle, the subject above it, the teacher and time below. Cancelled: "Ausfall" instead. */
+@Composable
+fun RoomCard(card: ChatCard.Room, modifier: Modifier = Modifier) {
+    val cancelled = card.mark == LessonMark.CANCELLED
+    val container = if (cancelled) MaterialTheme.colorScheme.errorContainer else if (card.mark == LessonMark.CHANGED) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.primaryContainer
+    val onContainer = if (cancelled) MaterialTheme.colorScheme.onErrorContainer else if (card.mark == LessonMark.CHANGED) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onPrimaryContainer
+    Surface(color = container, contentColor = onContainer, shape = MaterialTheme.shapes.extraLarge, modifier = modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 26.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(card.label, style = MaterialTheme.typography.labelLarge, color = onContainer.copy(alpha = 0.8f))
+            Text(card.subject, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                if (cancelled) "Ausfall" else card.room ?: "–",
+                style = MaterialTheme.typography.displayLarge, fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(vertical = 8.dp),
+            )
+            Text(listOfNotNull(card.teacher, card.time).joinToString(" · "), style = MaterialTheme.typography.titleMedium)
+            card.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = onContainer.copy(alpha = 0.8f), maxLines = 2, overflow = TextOverflow.Ellipsis) }
+        }
+    }
+}
