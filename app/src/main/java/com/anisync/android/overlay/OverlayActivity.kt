@@ -45,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.platform.LocalContext
@@ -195,8 +196,8 @@ private fun OverlayScreen(listenOnOpen: Boolean, invocationId: Long, onClose: ()
         ) {
             AnimatedVisibility(
                 visible = shown && viewModel.lines.isNotEmpty(),
-                enter = slideInVertically(spring(0.8f, Spring.StiffnessMediumLow)) { it / 2 } + fadeIn(),
-                exit = slideOutVertically { it / 2 } + fadeOut(),
+                enter = slideInVertically(spring(0.8f, Spring.StiffnessMediumLow)) { it / 2 },
+                exit = slideOutVertically { it / 2 },
             ) {
                 Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.97f), modifier = Modifier.fillMaxWidth().heightIn(max = historyHeight)) {
                     LazyColumn(state = listState, contentPadding = androidx.compose.foundation.layout.PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -210,23 +211,26 @@ private fun OverlayScreen(listenOnOpen: Boolean, invocationId: Long, onClose: ()
                     }
                 }
             }
-            AnimatedVisibility(
-                visible = shown,
-                enter = slideInVertically(spring(0.75f, Spring.StiffnessMediumLow)) { it } + fadeIn(),
+            // Controls slide up with a plain translation. No fade: a fading layer is drawn into an offscreen buffer the size
+            // of the row, which cut off the listening halo and the rotating mic button (and left a dark edge) while it ran.
+            val controlsIn = remember { androidx.compose.animation.core.Animatable(0f) }
+            LaunchedEffect(shown) { if (shown) controlsIn.animateTo(1f, spring(0.75f, Spring.StiffnessMediumLow)) }
+            // Vertical padding: the listening halo around the microphone reaches beyond the button.
+            Row(
+                Modifier.padding(vertical = 14.dp).graphicsLayer {
+                    translationY = (1f - controlsIn.value) * (size.height + 160.dp.toPx())
+                },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                // Vertical padding inside the animated box: the listening halo around the microphone reaches beyond the
-                // button and would be cut off at the box edge while the fade runs.
-                Row(Modifier.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    FloatingComposer(
-                        text = if (voiceSession) heard else viewModel.draft,
-                        voiceActive = voiceSession,
-                        onTextChange = { viewModel.draft = it },
-                        onSend = { viewModel.send(viewModel.draft) },
-                        style = NavBarStyle.FLOATING, cornerRadius = 28f,
-                        modifier = Modifier.weight(1f),
-                    )
-                    FloatingMicButton(listening = listening, onClick = ::toggleMic)
-                }
+                FloatingComposer(
+                    text = if (voiceSession) heard else viewModel.draft,
+                    voiceActive = voiceSession,
+                    onTextChange = { viewModel.draft = it },
+                    onSend = { viewModel.send(viewModel.draft) },
+                    style = NavBarStyle.FLOATING, cornerRadius = 28f,
+                    modifier = Modifier.weight(1f),
+                )
+                FloatingMicButton(listening = listening, onClick = ::toggleMic)
             }
         }
     }
