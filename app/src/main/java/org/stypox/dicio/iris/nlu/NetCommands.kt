@@ -12,8 +12,14 @@ object NetCommands {
     private fun ensure(text: String, keywords: String, prefix: String) = if (has(text, keywords)) text else prefix + text
 
     /** A sentence the existing functions understand for [label], or null when nothing can be run for it (label "none"). */
+    private val fillers = Regex("(?iu)\\b(?:uh|um|uhm|äh|ähm|hmm)\\b,?\\s*")
+    private val politeLead = Regex("(?iu)^(?:(?:hey|hi|hallo)\\s+iris,?\\s+)?(?:(?:can|could|would|will) you(?: please)?\\s+|please\\s+|bitte\\s+|kannst du(?: mir)?(?: bitte)?\\s+|könntest du(?: mir)?(?: bitte)?\\s+)+")
+    /** Speech-to-text noise off the sentence: fillers ("uh"), polite openers ("can you"), end punctuation. */
+    fun clean(text: String): String = text.trim().replace(fillers, "").trim().replace(politeLead, "").trim().trimEnd('?', '.', '!').trim()
+    private val whenWord = Regex("(?iu)\\b(day after tomorrow|übermorgen|tomorrow|morgen|today|heute|next week|nächste woche|diese woche|this week|monday|tuesday|wednesday|thursday|friday|montag|dienstag|mittwoch|donnerstag|freitag)\\b")
+
     fun canonical(label: String, text: String): String? {
-        val t = text.trim()
+        val t = clean(text).ifBlank { text.trim() }
         return when (label) {
             "weather" -> ensure(t, "wetter|weather|regn|rain|schirm|umbrella|jacke|jacket|schnee|snow|kalt|cold|warm|sonn|sun|wind|gewitter|storm|temperatur|grad|forecast|vorhersage", "weather ")
             "time" -> "what time is it"
@@ -24,12 +30,12 @@ object NetCommands {
             "timer_set" -> ensure(t, "timer|countdown", "timer ")
             "timer_query" -> "how long is left on the timer"
             "timer_cancel" -> "cancel the timer"
-            "calendar_query", "day_overview" -> if (label == "day_overview") "what is on my calendar today" else ensure(t, "termin|kalender|calendar|appointment|schedule|event|meeting|plan", "calendar ")
+            "calendar_query", "day_overview" -> if (label == "day_overview") (if (has(t, "morgen|tomorrow")) "what is on tomorrow" else "what is on today") else ensure(t, "termin|kalender|calendar|appointment|schedule|event|meeting|plan", "calendar ")
             "calendar_create" -> {
                 val keyed = ensure(t, "termin|kalender|calendar|appointment|event|meeting", "calendar ")
                 if (has(t, "trag|trage|erstell|erstelle|füge|fuege|add|create|schedule an|book|plane|speichere|save|enter|make|put|buche")) keyed else "add $keyed"
             }
-            "school_timetable" -> ensure(t, "stundenplan|timetable|time table|schedule|unterricht|stunden|lessons|classes|schule|school|fächer|subjects|schultag", "timetable ")
+            "school_timetable" -> if (has(t, "stundenplan|timetable|time table|schedule|unterricht|stunden|lessons|classes|fächer|subjects|schultag")) t else "timetable " + (whenWord.find(t)?.value ?: "today")
             "school_next_lesson" -> if (has(t, "jetzt|gerade|aktuell|now|current|currently")) "current lesson" else "next lesson"
             "school_room" -> if (has(t, "jetzt|gerade|aktuell|now|current|currently")) "which room is my current lesson in" else "which room is my next lesson in"
             "school_exams" -> if (has(t, "nächst|next")) "next exam" else "exams"
@@ -48,12 +54,12 @@ object NetCommands {
             "music_pause" -> "pause music"
             "music_next" -> "next song"
             "music_previous" -> "previous song"
-            "open_app" -> ensure(t, "öffne|oeffne|starte|open|launch|start|mach|go to|bring", "open ")
-            "search_web" -> ensure(t, "such|search|google|bing|duckduckgo|look up|find|schau", "search for ")
+            "open_app" -> "open " + (Regex("(?iu)(?:open|launch|start|search up|look up|go to|bring up|bring me to|get me to|öffne|oeffne|starte|mach|geh zu|ich (?:will|möchte)|i want(?: to (?:use|watch|open))?|i'd like|give me)\\s+(?:the\\s+|die\\s+|den\\s+|das\\s+|my\\s+|meine\\s+)?(?:app\\s+)?(.+)$").find(t)?.groupValues?.get(1) ?: t)
+            "search_web" -> "search for " + (Regex("(?iu)(?:search(?: up| for)?|google|look up|find|such(?:e)?(?: nach)?|schau(?: nach)?)\\s+(?:for\\s+|nach\\s+)?(.+)$").find(t)?.groupValues?.get(1) ?: t)
             "calculator", "system_settings", "smalltalk" -> t
             "tasks_list" -> ensure(t, "aufgaben|tasks|to[ -]?do", "tasks ")
             "tasks_create" -> {
-                app.iris.skills.ReminderTask.title(t)?.let { return "remind me to $it" } // Filen fork: reminders ask for a time first
+                if (app.iris.skills.ReminderTask.parse(t) != null) return t // Filen fork: reminders are read by the reminder dialog (asks what/when)
                 val title = t.replace(Regex("(?iu)^(?:bitte\\s+|please\\s+)?(?:erstelle|erstell|füge|lege|leg|trag|schreib|notiere|speichere?|add|create|new|neue|make|put|erinnere mich an|remind me to)\\s+(?:mir\\s+|me\\s+)?(?:(?:eine|1|a|an)\\s+)?(?:neue\\s+|new\\s+)?(?:aufgabe|task|to[ -]?do)?\\s*(?:namens\\s+|called\\s+|named\\s+|mit dem titel\\s+|für\\s+|to\\s+|:)?\\s*"), "").trim().trimStart('.', ':', ',', ' ').trimEnd('.', '!')
                 if (title.length >= 2 && !title.equals("task", true) && !title.equals("aufgabe", true) && !title.matches(Regex("(?i)to[ -]?do"))) "add a task $title" else null
             }

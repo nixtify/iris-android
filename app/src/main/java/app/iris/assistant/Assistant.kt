@@ -112,6 +112,8 @@ class Assistant @Inject constructor(
         data class Online(val rerun: String) : Pending
         /** Filen fork: "remind me to X" without a time; the next sentence is the time and both go to the task app. */
         data class ReminderWhen(val title: String) : Pending
+        /** A bare "remind me": the next sentence says what. */
+        object ReminderWhat : Pending
         data class CallChoose(val entries: List<ChatCard.Contacts.Entry>) : Pending
         data class Confirm(val draft: CalendarDraft, val calendar: DeviceCalendar, val start: Instant, val zone: ZoneId) : Pending
     }
@@ -226,13 +228,9 @@ class Assistant @Inject constructor(
         if (!viaNet && org.stypox.dicio.iris.nlu.NluPrefs.netOnly(context)) return respondViaNet(input, text, lang, schoolContext, ::say)
 
         // 1b0. "Remind me to call the plumber": a task (not a calendar entry, not a call). Without a time Iris asks when.
-        app.iris.skills.ReminderTask.title(text)?.let { title ->
+        app.iris.skills.ReminderTask.parse(text)?.let { r ->
             skill = "tasks"
-            val hasTime = !TimeExtractor.extract(Normalizer.normalize(title)).let { it.time == null } ||
-                DateExtractor.extract(Normalizer.normalize(title), LocalDate.now()).let { !it.invalid && it.slot?.date != null }
-            if (hasTime) return Reply(device.run(org.stypox.dicio.iris.actions.ExtraCommand(org.stypox.dicio.iris.actions.ExtraKind.TASK, title), locale))
-            pending = Pending.ReminderWhen(title)
-            return Reply(if (lang == "de") "Wann soll ich dich daran erinnern?" else "When should I remind you?")
+            return reminderStep(r.title, r.whenText, lang, locale)
         }
 
         // 1b. Memory: "remember that ..." / "what do you know about me".
@@ -499,6 +497,14 @@ class Assistant @Inject constructor(
 
     // --- dialogs ---------------------------------------------------------------------------------
 
+    /** Reminder as a task: no title -> ask what, no time -> ask when, otherwise hand title and time to the task app. */
+    private suspend fun reminderStep(title: String, whenText: String?, lang: String, locale: Locale): Reply {
+        val de = lang == "de"
+        if (title.isBlank()) { pending = Pending.ReminderWhat; return Reply(if (de) "Woran soll ich dich erinnern?" else "What should I remind you of?") }
+        if (whenText == null) { pending = Pending.ReminderWhen(title); return Reply(if (de) "Wann soll ich dich daran erinnern?" else "When should I remind you?") }
+        return Reply(device.run(org.stypox.dicio.iris.actions.ExtraCommand(org.stypox.dicio.iris.actions.ExtraKind.TASK, "$title – $whenText"), locale))
+    }
+
     private suspend fun continueDialog(
         open: Pending, input: String, lang: String, locale: Locale,
         say: (Situation, Map<String, String>) -> String,
@@ -521,6 +527,11 @@ class Assistant @Inject constructor(
         }
         is Pending.Choose -> DialogReply.ordinal(input)?.takeIf { it in 1..open.calendars.size }
             ?.let { confirmation(open.draft, open.calendars[it - 1], open.start, open.zone(), locale, say) }
+        is Pending.ReminderWhat -> when {
+            DialogReply.confirmation(input) == false -> Reply(say(Situation.DIALOG_CANCELLED, emptyMap()))
+            input.length > 120 -> null
+            else -> app.iris.skills.ReminderTask.parse(input).let { r -> reminderStep(r?.title?.takeIf { it.isNotBlank() } ?: input.trim().trimEnd('.', '!'), r?.whenText, lang, locale) }
+        }
         is Pending.ReminderWhen -> when {
             DialogReply.confirmation(input) == false -> Reply(say(Situation.DIALOG_CANCELLED, emptyMap()))
             input.length > 60 -> null
