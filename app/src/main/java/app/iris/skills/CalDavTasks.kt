@@ -32,8 +32,8 @@ sealed interface TaskResult<out T> {
 /**
  * Tasks on your own CalDAV server (Nextcloud, Radicale, Baikal, the server Tasks.org syncs with). Iris speaks plain
  * CalDAV: it adds a to-do with a PUT and lists open ones with a REPORT. Credentials stay on this phone, encrypted with an
- * Android Keystore key, and go only to the server address you entered. Tasks.org itself has no API, so Iris does not talk
- * to the app; it writes to the same server the app syncs with.
+ * Android Keystore key, and go only to the server address you entered. The separate TasksOrg adapter reads the installed
+ * app locally; this optional adapter writes to a server the task app may also sync with.
  */
 class CalDavTasks(private val context: Context) {
     private val secrets by lazy { SecretStore.keystore() }

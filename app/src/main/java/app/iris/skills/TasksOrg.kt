@@ -20,7 +20,7 @@ import kotlinx.coroutines.withContext
 import org.stypox.dicio.iris.nlu.DateExtractor
 import org.stypox.dicio.iris.nlu.Normalizer
 
-data class TaskReadRequest(val day: LocalDate?, val invalidDate: Boolean = false)
+data class TaskReadRequest(val day: LocalDate?, val invalidDate: Boolean = false, val days: Int = 1)
 
 /** Read requests only: creating a task continues through the existing confirmed hand-over. */
 object TaskCommands {
@@ -30,7 +30,8 @@ object TaskCommands {
         if (!Regex("\\b(?:aufgaben|tasks|to[ -]?dos)\\b").containsMatchIn(text)) return null
         if (!Regex("^(?:welche|was|zeig|zeige|lies|lese|habe|hab|meine|aufgaben|what|which|show|read|list|do i|any|my|tasks|to[ -]?dos)\\b").containsMatchIn(text)) return null
         val date = DateExtractor.extract(text, today)
-        return TaskReadRequest(date.slot?.date, date.invalid)
+        val days = if (date.slot?.period == org.stypox.dicio.iris.nlu.Period.WEEK) 7 else date.slot?.days ?: 1
+        return TaskReadRequest(date.slot?.date, date.invalid, days.coerceIn(1, 31))
     }
 }
 
@@ -41,11 +42,12 @@ data class LocalTask(
 
 /** Tasks.org's due-date marker is retained; all-day and timed tasks are compared in the device zone. */
 object TasksOrgData {
-    fun visible(task: LocalTask, day: LocalDate?, now: Instant, zone: ZoneId): Boolean {
+    fun visible(task: LocalTask, day: LocalDate?, now: Instant, zone: ZoneId, days: Int = 1): Boolean {
         if (task.completed || task.title.isBlank()) return false
-        val until = day?.plusDays(1)?.atStartOfDay(zone)?.toInstant() ?: now
-        if (task.hiddenUntil?.let { Instant.ofEpochMilli(it).isAfter(until) } == true) return false
-        return day == null || task.due?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() == day } == true
+        val endDay = day?.plusDays(days.coerceIn(1, 31).toLong())
+        val until = endDay?.atStartOfDay(zone)?.toInstant() ?: now
+        if (task.hiddenUntil?.let { if (day == null) Instant.ofEpochMilli(it).isAfter(until) else !Instant.ofEpochMilli(it).isBefore(until) } == true) return false
+        return day == null || task.due?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate().let { due -> !due.isBefore(day) && due.isBefore(endDay) } } == true
     }
 }
 
@@ -65,7 +67,7 @@ class TasksOrg(private val context: Context) {
     val installed: Boolean get() = context.packageManager.resolveContentProvider("org.tasks", 0) != null
     val permitted: Boolean get() = ContextCompat.checkSelfPermission(context, PERMISSION) == PackageManager.PERMISSION_GRANTED
 
-    suspend fun read(day: LocalDate?): TasksOrgResult {
+    suspend fun read(day: LocalDate?, days: Int = 1): TasksOrgResult {
         if (!installed) return TasksOrgResult.Missing
         if (!permitted) return TasksOrgResult.Denied
         return withContext(Dispatchers.IO) {
@@ -88,7 +90,7 @@ class TasksOrg(private val context: Context) {
                         ensureActive()
                         val item = LocalTask(c.getLong(id), c.getString(title).orEmpty(), if (list >= 0) c.getString(list) else null,
                             long(due), long(hide), long(completed) != null)
-                        if (TasksOrgData.visible(item, day, now, zone)) items += item
+                        if (TasksOrgData.visible(item, day, now, zone, days)) items += item
                     }
                     TasksOrgResult.Ready(items.distinctBy { it.id }.sortedWith(compareBy<LocalTask> { it.due ?: Long.MAX_VALUE }.thenBy { it.title }))
                 }
@@ -102,12 +104,16 @@ class TasksOrg(private val context: Context) {
         val config = Configuration(context.resources.configuration).apply { setLocale(locale) }
         val strings = context.createConfigurationContext(config)
         if (request.invalidDate) return Reply(strings.getString(R.string.tasks_org_date_invalid), ok = false)
-        return when (val result = read(request.day)) {
+        return when (val result = read(request.day, request.days)) {
             TasksOrgResult.Missing -> Reply(strings.getString(R.string.tasks_org_missing), ok = false)
             TasksOrgResult.Denied -> Reply(strings.getString(R.string.tasks_org_permission_needed), ok = false)
             TasksOrgResult.Unavailable -> Reply(strings.getString(R.string.tasks_org_unavailable), ok = false)
             is TasksOrgResult.Ready -> {
-                val title = request.day?.let { strings.getString(R.string.tasks_org_day, it.format(DateTimeFormatter.ofPattern("EEEE, d. MMMM", locale))) }
+                val title = request.day?.let { day ->
+                    val fmt = DateTimeFormatter.ofPattern("EEEE, d. MMMM", locale)
+                    if (request.days > 1) strings.getString(R.string.tasks_org_range, day.format(fmt), day.plusDays(request.days - 1L).format(fmt))
+                    else strings.getString(R.string.tasks_org_day, day.format(fmt))
+                }
                     ?: strings.getString(R.string.tasks_org_title)
                 val shown = result.tasks.take(30)
                 val fmt = DateTimeFormatter.ofPattern("EEE, d. MMM", locale)

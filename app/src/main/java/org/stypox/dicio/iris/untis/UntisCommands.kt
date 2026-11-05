@@ -23,6 +23,7 @@ object UntisCommands {
     fun parse(input: String, today: LocalDate = LocalDate.now()): UntisRequest? {
         if (input.length > 140) return null
         val t = Normalizer.normalize(input)
+        // Iris: asking about replaced lessons must still retain the extracted day or week.
         val alternatives = otherwise.containsMatchIn(t) && (timetable.containsMatchIn(t) || nluRegex("\\b(?:stunden?|lessons?|unterricht|classes)\\b").containsMatchIn(t))
         if (room.containsMatchIn(t)) return UntisRequest(UntisView.ROOM, today, today, false, current = nowWord.containsMatchIn(t))
         val view = when {

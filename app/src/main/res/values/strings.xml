@@ -2403,4 +2403,5 @@
     <plurals name="tasks_org_more"><item quantity="one">%d more task</item><item quantity="other">%d more tasks</item></plurals>
     <string name="untis_no_replaced">No lessons were replaced in this period.</string>
     <string name="tracker_cache_missing">Open your tracker app and refresh the watching list. The complete cached data or episode count is not available yet.</string>
+    <string name="tasks_org_range">Tasks from %1$s to %2$s</string>
 </resources>

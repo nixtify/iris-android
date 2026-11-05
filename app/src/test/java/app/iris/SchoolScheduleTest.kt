@@ -32,6 +32,12 @@ class SchoolScheduleTest : StringSpec({
     "separate exams of the same subject are not stretched across a whole day" {
         SchoolSchedule.day(listOf(lesson("Math", "08:00", "09:00", LessonState.EXAM), lesson("Math", "14:00", "15:00", LessonState.EXAM)), emptyList(), date).size shouldBe 2
     }
+    "a thirty minute school recess does not split one exam" {
+        val result = SchoolSchedule.day(listOf(lesson("Math", "08:00", "10:15", LessonState.EXAM),
+            lesson("Math", "10:45", "12:15", LessonState.EXAM)), emptyList(), date)
+        result.size shouldBe 1
+        result.single().lesson.end shouldBe LocalTime.parse("12:15")
+    }
     "REST exams override regular lessons and retain their actual room" {
         val exam = UntisExam(date, LocalTime.parse("08:00"), LocalTime.parse("10:00"), "Math", "Exam", "Raum 202, 202, 202")
         val result = SchoolSchedule.day(listOf(lesson("English", "08:00", "08:45")), listOf(exam), date)
@@ -56,6 +62,7 @@ class SchoolScheduleTest : StringSpec({
     "room lists preserve distinct rooms and say repeated rooms once" {
         SchoolSchedule.rooms("Raum 203, 203;203 | 203\n203") shouldBe "203"
         SchoolSchedule.rooms("A 101, A 101, B 202") shouldBe "A 101, B 202"
+        SchoolSchedule.rooms("Room 101, 101") shouldBe "101"
     }
     "a request for replaced lessons retains tomorrow in German and English" {
         listOf("Welche Stunden hätte ich morgen sonst?", "What lessons would I have tomorrow otherwise?").forEach {

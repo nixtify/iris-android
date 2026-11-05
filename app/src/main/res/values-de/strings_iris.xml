@@ -337,4 +337,5 @@
     <plurals name="tasks_org_more"><item quantity="one">%d weitere Aufgabe</item><item quantity="other">%d weitere Aufgaben</item></plurals>
     <string name="untis_no_replaced">In diesem Zeitraum wurden keine Stunden ersetzt.</string>
     <string name="tracker_cache_missing">Öffne deine Tracker-App und aktualisiere die Schau-Liste. Der vollständige gespeicherte Stand oder die Folgenzahl ist noch nicht verfügbar.</string>
+    <string name="tasks_org_range">Aufgaben vom %1$s bis %2$s</string>
 </resources>

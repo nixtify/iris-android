@@ -19,7 +19,7 @@ object SchoolSchedule {
         (lesson.state == LessonState.EXAM || lesson.state == LessonState.IRREGULAR || isTrip(lesson))
 
     fun rooms(raw: String): String = raw.split(Regex("[,;|\\n]+|\\s+/\\s+"))
-        .map { it.trim().replace(Regex("\\s+"), " ").replace(Regex("(?iu)^raum\\s+"), "") }
+        .map { it.trim().replace(Regex("\\s+"), " ").replace(Regex("(?iu)^(?:raum|room)\\s+"), "") }
         .filter { it.isNotBlank() }.distinctBy { it.lowercase(Locale.ROOT) }.joinToString(", ")
 
     fun durationMinutes(lesson: UntisLesson): Int = Duration.between(lesson.start, lesson.end).toMinutes().toInt().coerceAtLeast(0)
@@ -39,7 +39,8 @@ object SchoolSchedule {
             var current: UntisLesson? = null
             group.sortedBy { it.start }.forEach { item ->
                 val previous = current
-                if (previous != null && Duration.between(previous.end, item.start).toMinutes() <= 15) {
+                // A school recess (including the common 30-minute break) does not split an exam.
+                if (previous != null && Duration.between(previous.end, item.start).toMinutes() <= 45) {
                     current = previous.copy(end = maxOf(previous.end, item.end), room = rooms(previous.room + "," + item.room),
                         teacher = (previous.teacher.split(",") + item.teacher.split(",")).map { it.trim() }.filter(String::isNotBlank).distinct().joinToString(", "),
                         info = previous.info.ifBlank { item.info })

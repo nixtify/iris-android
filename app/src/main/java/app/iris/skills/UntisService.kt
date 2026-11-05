@@ -70,7 +70,9 @@ class UntisService(private val context: Context) {
                     val actual = projected.flatMap { if (request.alternatives) it.replaced else listOf(it.lesson) }
                     val untimed = exams.filter { it.start == null || it.end == null }
                     val text = listOf(timetableText(actual, request.view, en, locale), if (untimed.isNotEmpty() && !request.alternatives) examsText(untimed, en, locale) else "").filter { it.isNotBlank() }.joinToString("\n")
-                    UntisAnswer(text, timetableSpoken(lessons, request, locale, exams), timetableCard(lessons, request.view, locale, exams, request.alternatives))
+                    val short = timetableSpoken(lessons, request, locale, exams)
+                    val spoken = if (untimed.isNotEmpty() && !request.alternatives) listOfNotNull(short.takeIf { actual.isNotEmpty() }, examsSpoken(untimed, locale)).joinToString(" ") else short
+                    UntisAnswer(text, spoken, timetableCard(lessons, request.view, locale, exams, request.alternatives))
                 }
                 UntisView.HOMEWORK -> {
                     val items = client.homework(s, request.from, request.to).filter { h -> !request.explicit || h.dueDate == null || h.dueDate in request.from..request.to }
@@ -142,7 +144,7 @@ class UntisService(private val context: Context) {
         if (items.isEmpty()) return if (en) "Untis shows no exams for this period." else "Untis zeigt für diesen Zeitraum keine Klausuren."
         return items.sortedBy { it.date }.joinToString("\n") { x ->
             val time = x.start?.let { " ${hm(it)}" + (x.end?.let { e -> "–${hm(e)}" } ?: "") }.orEmpty()
-            "• ${day(x.date, locale)}$time: ${x.subject}${if (x.name.isNotBlank()) " – ${x.name}" else ""}${if (x.rooms.isNotBlank()) " (${x.rooms})" else ""}"
+            "• ${day(x.date, locale)}$time: ${x.subject}${if (x.name.isNotBlank()) " – ${x.name}" else ""}${if (x.rooms.isNotBlank()) " (${SchoolSchedule.rooms(x.rooms)})" else ""}"
         }
     }
 
@@ -320,7 +322,7 @@ class UntisService(private val context: Context) {
     private fun examsCard(items: List<UntisExam>, locale: Locale): ChatCard? =
         items.takeIf { it.isNotEmpty() }?.let { list ->
             ChatCard.Exams(list.sortedBy { it.date }.map { x ->
-                ChatCard.Exams.Item(day(x.date, locale), x.start?.let { hm(it) + (x.end?.let { e -> "–" + hm(e) } ?: "") }, displaySubject(x.subject), x.name.takeIf { it.isNotBlank() }, x.rooms.takeIf { it.isNotBlank() })
+                ChatCard.Exams.Item(day(x.date, locale), x.start?.let { hm(it) + (x.end?.let { e -> "–" + hm(e) } ?: "") }, displaySubject(x.subject), x.name.takeIf { it.isNotBlank() }, SchoolSchedule.rooms(x.rooms).takeIf { it.isNotBlank() })
             })
         }
 
