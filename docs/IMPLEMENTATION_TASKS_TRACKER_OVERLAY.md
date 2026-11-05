@@ -43,7 +43,7 @@ next-lesson/routing/selection checks, and19 final room-direction/cover-policy ch
 partly overlap the Gradle tests and are not additional Android/device tests. Earlier school
 probes used domain record declarations extracted unchanged from UntisModels, not its network
 parser. Local Kiyori tests:9 real JUnit4 snapshot tests with serialization; provider also compiled
-against a separately compiled domain module and Android SDK. 
+against a separately compiled domain module and Android SDK.
 
 Kiyori source `c956190ffea91cc945924c0a72d8ebc87c148b48`: focused CI
 [42003573770](https://github.com/animine-ai/Anihyou/actions/runs/42003573770) **passed1040 tests
