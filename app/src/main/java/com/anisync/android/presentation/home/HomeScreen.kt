@@ -159,18 +159,19 @@ fun HomeScreen(
     val bounce = { d: Float -> if (bounceOn) d else 1f }
     val composerIn = remember { Animatable(0f) }
     val micIn = remember { Animatable(0f) }
-    // Plays every time the screen becomes visible (first start, back from Settings, app reopened):
-    // hidden again whenever it stops being started, replayed on the next start.
+    // Plays every time the screen is resumed (first start, back from Settings, app reopened, and also after a
+    // short trip to the home screen or app switcher that only paused the activity):
+    // hidden again whenever it stops being resumed, replayed on the next resume.
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     LaunchedEffect(lifecycleOwner) {
-        lifecycleOwner.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+        lifecycleOwner.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
             try {
                 composerIn.snapTo(0f)
                 micIn.snapTo(0f)
                 launch { composerIn.animateTo(1f, spring(bounce(0.62f), Spring.StiffnessMedium)) }
                 delay(110)
                 micIn.animateTo(1f, spring(bounce(0.58f), Spring.StiffnessMedium))
-                // Stay here until the screen stops being started, so the reset below runs only then.
+                // Stay here until the screen stops being resumed, so the reset below runs only then.
                 kotlinx.coroutines.awaitCancellation()
             } finally {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
