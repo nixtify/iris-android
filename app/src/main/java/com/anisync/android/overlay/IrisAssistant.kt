@@ -11,7 +11,11 @@ import android.service.voice.VoiceInteractionSessionService
  * assistant gesture (power button long press, corner swipe, headset button) opens the Iris overlay over whatever app is
  * on screen, like the Google assistant does. Nothing runs in the background: the service only waits to be invoked.
  */
-class IrisVoiceInteractionService : VoiceInteractionService()
+class IrisVoiceInteractionService : VoiceInteractionService() {
+    // Logged so a log file shows whether the system bound Iris as the digital assistant at all.
+    override fun onReady() { super.onReady(); app.iris.log.IrisLog.i("Assistant", "voice interaction service ready (Iris is the digital assistant)") }
+    override fun onShutdown() { app.iris.log.IrisLog.i("Assistant", "voice interaction service shutdown"); super.onShutdown() }
+}
 
 class IrisSessionService : VoiceInteractionSessionService() {
     override fun onNewSession(args: Bundle?): VoiceInteractionSession = IrisSession(this)
@@ -20,6 +24,7 @@ class IrisSessionService : VoiceInteractionSessionService() {
 class IrisSession(private val service: IrisSessionService) : VoiceInteractionSession(service) {
     override fun onShow(args: Bundle?, showFlags: Int) {
         super.onShow(args, showFlags)
+        app.iris.log.IrisLog.i("Assistant", "assistant gesture received flags=$showFlags")
         // The overlay itself is an activity (translucent, bottom aligned); it starts above the current app.
         // The session must stay alive while that activity is shown: it belongs to the session, and finishing the
         // session right away closes it again. VoiceInteractionSession.onTaskFinished() ends the session once the

@@ -97,6 +97,7 @@ class OverlayActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        app.iris.log.IrisLog.i("Overlay", "opened action=${intent.action} listen=${intent.hasExtra(EXTRA_LISTEN)}")
         (application as com.anisync.android.IrisApplication).initializeVisibleSpeech()
         enableEdgeToEdge()
         acceptIntent(intent)
