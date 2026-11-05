@@ -185,7 +185,9 @@ private fun OverlayScreen(listenOnOpen: Boolean, invocationId: Long, onClose: ()
         }
         // Native outside-tap layer covers the non-interactive website; only the bottom conversation takes input.
         Box(Modifier.matchParentSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onClose() })
-        val historyHeight = (maxHeight - 96.dp).coerceAtLeast(0.dp)
+        // Leave the full control row free (68 dp button + 2 x 14 dp padding + 10 dp gap, with a little air). A taller history
+        // squeezes the row, and the microphone button then gets less height than width and looks stretched.
+        val historyHeight = (maxHeight - 124.dp).coerceAtLeast(0.dp)
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 12.dp)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { },
