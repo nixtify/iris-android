@@ -158,6 +158,36 @@ class Assistant @Inject constructor(
     val workingMemory = app.iris.memory.WorkingMemory()
     private val lastTopic = org.stypox.dicio.iris.dialogue.DialogMemory<String>(ttlMillis = 600_000)
 
+    /**
+     * Beta: the small network understands the sentence, the keyword rules are bypassed. A line under the answer names what the
+     * network decided and how sure it was. Below [NET_MIN_CONFIDENCE], and for "none", the online AI answers as before.
+     */
+    private val NET_MIN_CONFIDENCE = 0.30f
+    private suspend fun respondViaNet(input: String, text: String, lang: String, schoolContext: Boolean, say: (Situation, Map<String, String>) -> String): Reply {
+        val de = lang == "de"
+        val model = nluModel ?: kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { org.stypox.dicio.iris.nlu.IntentClassifier.fromAsset(context) }.getOrNull()
+        }?.also { nluModel = it }
+            ?: return Reply(if (de) "Das Netz konnte nicht geladen werden." else "The network could not be loaded.", ok = false)
+        val guess = model.predict(text)
+        fun tag(g: org.stypox.dicio.iris.nlu.IntentClassifier.Prediction?) = if (g == null) "\n[Netz: ?]" else "\n[Netz: ${g.label} ${(g.probability * 100).toInt()} %]"
+        if (guess == null || guess.probability < NET_MIN_CONFIDENCE || guess.label == "none") {
+            IrisLog.d("Nlu", "net-only: no function (label=${guess?.label} p=${guess?.probability})")
+            val r = askProvider(text, lang, say)
+            return r.copy(text = if (r.text.isBlank()) r.text else r.text + tag(guess), spoken = r.spoken ?: r.text.takeIf { it.isNotBlank() })
+        }
+        val canonical = org.stypox.dicio.iris.nlu.NetCommands.canonical(guess.label, text)
+            ?: return Reply((if (de) "Das Netz hat „${guess.label}“ erkannt, dafür kann ich noch nichts ausführen." else "The network recognised “${guess.label}”, but I cannot run that yet.") + tag(guess), ok = false)
+        IrisLog.d("Nlu", "net-only: label=${guess.label} p=${"%.2f".format(guess.probability)}")
+        skill = ""
+        val inner = respondInternal(canonical, schoolContext, forcedLang = lang, viaNet = true)
+        if (skill.isBlank()) {
+            // Nothing local ran: the function did not read the sentence made for it. Say so instead of letting the AI guess.
+            return Reply((if (de) "Das Netz hat „${guess.label}“ erkannt, die Funktion hat den Satz aber nicht verstanden (${canonical.take(60)})." else "The network recognised “${guess.label}”, but the function did not read the sentence (${canonical.take(60)}).") + tag(guess), ok = false)
+        }
+        return inner.copy(text = if (inner.text.isBlank()) inner.text else inner.text + tag(guess), spoken = inner.spoken ?: inner.text.takeIf { it.isNotBlank() })
+    }
+
     @Volatile private var nluModel: org.stypox.dicio.iris.nlu.IntentClassifier? = null
     @Volatile private var nluLoading = false
     /**
@@ -175,10 +205,10 @@ class Assistant @Inject constructor(
         return " nlu=${g.label}@${(g.probability * 100).toInt()}"
     }
 
-    private suspend fun respondInternal(input: String, schoolContext: Boolean = false): Reply {
+    private suspend fun respondInternal(input: String, schoolContext: Boolean = false, forcedLang: String? = null, viaNet: Boolean = false): Reply {
         val text = app.iris.skills.Polite.clean(input)
         // The phone may be set to English while you speak German: judge each sentence by its words.
-        val lang = app.iris.skills.SpokenLanguage.detect(input, Locale.getDefault().language.let { if (it == "de") "de" else "en" })
+        val lang = forcedLang ?: app.iris.skills.SpokenLanguage.detect(input, Locale.getDefault().language.let { if (it == "de") "de" else "en" })
         val locale = if (lang == "de") Locale.GERMAN else Locale.ENGLISH
         val persona = PersonaDefaults.pack(lang)
         fun say(situation: Situation, slots: Map<String, String> = emptyMap()): String =
@@ -194,6 +224,9 @@ class Assistant @Inject constructor(
         if (lastTopic.current() == "weather") org.stypox.dicio.iris.dialogue.ContextFollowUp.weather(text)?.let { fu ->
             return handle(fu, text, lang, locale, ::say)
         }
+
+        // 1a'. Beta switch "network only": the intent model decides, the existing functions only run what it chose.
+        if (!viaNet && org.stypox.dicio.iris.nlu.NluPrefs.netOnly(context)) return respondViaNet(input, text, lang, schoolContext, ::say)
 
         // 1b. Memory: "remember that ..." / "what do you know about me".
         MemoryCommands.parse(text)?.let { cmd ->

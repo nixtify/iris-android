@@ -22,6 +22,7 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Contacts
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.LocationCity
 import androidx.compose.material3.Button
@@ -268,6 +269,19 @@ fun ServicesScreen(
                 subtitle = stringResource(R.string.tracker_remote_covers_desc),
                 checked = remoteCovers,
                 onCheckedChange = { remoteCovers = it; coverPrefs.edit().putBoolean(app.iris.skills.TrackerCoverPolicy.REMOTE_COVERS, it).apply() },
+            )
+        }
+
+        // Beta: let the small intent network decide instead of the keyword rules.
+        SettingsSectionLabel(stringResource(R.string.nlu_beta_section))
+        SettingsGroup {
+            var netOnly by rememberSaveable { mutableStateOf(org.stypox.dicio.iris.nlu.NluPrefs.netOnly(context)) }
+            SwitchSettingsItem(
+                icon = Icons.Outlined.Psychology,
+                title = stringResource(R.string.nlu_net_only),
+                subtitle = stringResource(R.string.nlu_net_only_desc),
+                checked = netOnly,
+                onCheckedChange = { netOnly = it; org.stypox.dicio.iris.nlu.NluPrefs.setNetOnly(context, it) },
             )
         }
 

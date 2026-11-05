@@ -25,7 +25,7 @@ class IntentClassifierTest : StringSpec({
     "typical sentences land on the right intent" {
         model!!.predict("wie wird das wetter morgen in berlin")?.label shouldBe "weather"
         model.predict("what is my next lesson")?.label shouldBe "school_next_lesson"
-        model.predict("taschenlampe an")?.label shouldBe "flashlight"
+        model.predict("taschenlampe an")?.label shouldBe "flashlight_on"
     }
 
     "garbage never becomes an action: no answer, a weak one, or the none class" {

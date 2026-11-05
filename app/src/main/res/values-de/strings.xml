@@ -1410,4 +1410,7 @@
     <!-- AniList link card -->
     <string name="link_card_view_activity">Aktivität ansehen</string>
     <string name="song_services_shown">Angezeigte Streamingdienste</string>
+    <string name="nlu_beta_section">Beta: Verständnis-Netz</string>
+    <string name="nlu_net_only">Nur das Netz versteht (Beta)</string>
+    <string name="nlu_net_only_desc">Schaltet die Stichwort-Regeln beim Verstehen aus: Ein kleines neuronales Netz entscheidet, was du gefragt hast, und die vorhandenen Funktionen führen es nur aus. Unter jeder Antwort steht, was es entschieden hat. Bei weniger als 30 % Sicherheit oder bei allgemeinen Fragen antwortet wie bisher die Online-KI. Standardmäßig aus.</string>
 </resources>

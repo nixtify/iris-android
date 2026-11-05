@@ -4,6 +4,7 @@ import collections, math, os, sys
 import numpy as np
 sys.path.insert(0, os.path.dirname(__file__))
 from featurize import features
+from labels import remap
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 def load(path):
@@ -32,7 +33,7 @@ def predict(model, text):
 
 if __name__ == "__main__":
     model = load(os.path.join(ROOT, "app/src/main/assets/nlu/intent-model.txt"))
-    rows = [l.rstrip("\n").split("\t", 1) for l in open(sys.argv[1], encoding="utf-8") if "\t" in l]
+    rows = [(remap(a, b), b) for a, b in (l.rstrip("\n").split("\t", 1) for l in open(sys.argv[1], encoding="utf-8") if "\t" in l)]
     ok = 0; wrong = []
     res = []
     for label, text in rows:

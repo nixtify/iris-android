@@ -11,6 +11,10 @@ from sklearn.linear_model import LogisticRegression
 
 sys.path.insert(0, os.path.dirname(__file__))
 from featurize import features, normalize
+from labels import remap
+from curated_good import GOOD
+from curated_extra import EXTRA
+from degrade import bad_variants
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 random.seed(11)
@@ -22,7 +26,7 @@ def read(path):
         line = line.rstrip("\n")
         if line and "\t" in line:
             label, text = line.split("\t", 1)
-            rows.append((label, text))
+            rows.append((remap(label, text), text))
     return rows
 
 
@@ -45,11 +49,26 @@ def noisy(text):
 def main():
     train = read(os.path.join(ROOT, "nlu/data/train.tsv"))
     test = read(os.path.join(ROOT, "nlu/data/test.tsv"))
-    # Real sentences from the user's own logs (invented-free, only the spoken lines, never Iris's answers), weighted x4.
+    blind = read(os.path.join(ROOT, "nlu/data/blind.tsv"))
     real_path = os.path.join(ROOT, "nlu/data/real.tsv")
     real = read(real_path) if os.path.exists(real_path) else []
-    train = train + real * 4
-    aug = train + [(l, noisy(t)) for l, t in train]
+    held = {normalize(t) for _, t in test + blind}   # curated sentences identical to a test sentence are dropped, so the tests stay clean
+
+    # Curated sentences: per function 20 good English + 20 good German (plus extras), and the same number of damaged ones
+    # (what speech recognition produces). Damaged ones count half in training.
+    curated, kinds = [], collections.Counter()
+    for label, langs in GOOD.items():
+        for lang, good in langs.items():
+            good = list(good) + list(EXTRA.get(label, {}).get(lang, []))
+            good = [g for g in good if normalize(g) not in held]
+            bad = [b for b in bad_variants(good, 20, seed=hash((label, lang, 5)) & 0xFFFF) if normalize(b) not in held]
+            curated += [(label, g, 1.0) for g in good] + [(label, b, 0.5) for b in bad]
+            kinds[("good", lang)] += len(good); kinds[("bad", lang)] += len(bad)
+    rows = [(l, t, 0.5) for l, t in train]            # the older template data: useful variety, lower trust
+    rows += curated
+    rows += [(l, t, 4.0) for l, t in real]             # the user's own spoken sentences count most
+    aug = [(l, t) for l, t, _ in rows]
+    weights = [w for _, _, w in rows]
     labels = sorted({l for l, _ in aug})
     lab_idx = {l: i for i, l in enumerate(labels)}
 
@@ -80,7 +99,7 @@ def main():
     X = matrix(docs)
     y = np.array([lab_idx[l] for l, _ in aug])
     clf = LogisticRegression(C=20.0, max_iter=2000)
-    clf.fit(X, y)
+    clf.fit(X, y, sample_weight=np.array(weights))
 
     def predict(text):
         xv = matrix([features(text)])
@@ -99,6 +118,8 @@ def main():
         else:
             wrong.append((label, got, round(p, 2), text))
     acc = ok / len(test)
+    ok_b = sum(1 for label, text in blind if predict(text)[0] == label)
+    print(f"blind set: {ok_b}/{len(blind)} = {ok_b/len(blind):.1%}")
 
     # --- threshold: how often a confident answer is right ----------------------------
     best = None
@@ -153,7 +174,7 @@ def main():
             if r:
                 f.write(f"{t}\t{r[0]}\t{r[1]:.4f}\n")
 
-    rep = [f"# Intent model report", "", f"Training rows: {len(train)} (+ {len(train)} noisy copies), labels: {len(labels)}, features kept: {len(keep)}, model file: {size/1e6:.2f} MB",
+    rep = [f"# Intent model report", "", f"Training rows: {len(rows)} (older templates {len(train)} at weight 0.5, curated {len(curated)}: good en {kinds[('good','en')]}, bad en {kinds[('bad','en')]}, good de {kinds[('good','de')]}, bad de {kinds[('bad','de')]} (bad at weight 0.5), real spoken {len(real)} at weight 4), labels: {len(labels)}, features kept: {len(keep)}, model file: {size/1e6:.2f} MB",
            f"Hand-written test set: {len(test)} sentences, accuracy {acc:.1%} (pruned model as shipped: {ok2/len(test):.1%})", "", "## Per intent (right / total)", ""]
     for l in labels:
         a, t = per[l]
