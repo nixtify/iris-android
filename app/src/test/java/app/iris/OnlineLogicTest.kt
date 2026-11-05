@@ -146,3 +146,25 @@ class UntisSpecialCasesTest : StringSpec({
         slots.single().end shouldBe java.time.LocalTime.of(12, 15)
     }
 })
+
+class ExamBlockTest : StringSpec({
+    val day = java.time.LocalDate.now()
+    fun l(h1: Int, m1: Int, h2: Int, m2: Int, subject: String, room: String, teacher: String, state: org.stypox.dicio.iris.untis.LessonState) =
+        org.stypox.dicio.iris.untis.UntisLesson(day, java.time.LocalTime.of(h1, m1), java.time.LocalTime.of(h2, m2), subject, room, teacher, "Q2", state, "")
+    "exam lessons are one block and the lessons at the same time disappear" {
+        val ex = org.stypox.dicio.iris.untis.LessonState.EXAM
+        val reg = org.stypox.dicio.iris.untis.LessonState.REGULAR
+        val lessons = listOf(
+            l(7, 50, 8, 35, "Mathematik LK 1", "O1.7", "HEUM", ex), l(8, 40, 9, 25, "Mathematik LK 1", "O1.7", "HEUM", ex), l(9, 30, 10, 15, "Mathematik LK 1", "O1.7", "LASS", ex),
+            l(10, 45, 11, 30, "Mathematik LK 1", "O1.7", "HEET", ex), l(11, 30, 12, 15, "Mathematik LK 1", "O1.7", "HEET", ex),
+            l(7, 50, 8, 35, "Physik LK 1", "C35", "XX", reg), l(10, 45, 11, 30, "Biologie GK 2", "C40", "YY", reg),
+            l(12, 20, 13, 5, "Geschichte Zusatz-GK 2", "O1.3", "KREC", reg),
+        )
+        val merged = app.iris.skills.mergeExamLessons(lessons)
+        merged.map { it.subject } shouldBe listOf("Mathematik LK 1", "Geschichte Zusatz-GK 2")
+        merged.first().start shouldBe java.time.LocalTime.of(7, 50)
+        merged.first().end shouldBe java.time.LocalTime.of(12, 15)
+        merged.first().teacher shouldBe "HEUM, LASS, HEET"
+        merged.first().room shouldBe "O1.7"
+    }
+})

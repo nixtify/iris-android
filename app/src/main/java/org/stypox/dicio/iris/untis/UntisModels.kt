@@ -5,7 +5,7 @@ import org.json.JSONObject
 import java.time.LocalDate
 import java.time.LocalTime
 
-enum class LessonState { REGULAR, CANCELLED, CHANGED, IRREGULAR }
+enum class LessonState { REGULAR, CANCELLED, CHANGED, IRREGULAR, EXAM }
 data class UntisLesson(val date: LocalDate, val start: LocalTime, val end: LocalTime, val subject: String, val room: String, val teacher: String, val klasse: String, val state: LessonState, val info: String)
 data class UntisHomework(val subject: String, val dueDate: LocalDate?, val text: String, val completed: Boolean)
 data class UntisExam(val date: LocalDate, val start: LocalTime?, val end: LocalTime?, val subject: String, val name: String, val rooms: String)
@@ -40,8 +40,11 @@ object UntisParse {
             val o = result.optJSONObject(i) ?: continue
             val date = date(o.opt("date")) ?: continue; val start = time(o.opt("startTime")) ?: continue; val end = time(o.opt("endTime")) ?: continue
             val code = o.optString("code")
+            // WebUntis marks an exam lesson with lstype "ex", or only by its text ("SII Klausur M-LK").
+            val examText = Regex("(?iu)\\b(?:klausur|klassenarbeit|schulaufgabe|abitur|abi-?prüfung)\\b").containsMatchIn(o.optString("lstext") + " " + o.optString("substText") + " " + o.optString("info"))
             val state = when {
                 code == "cancelled" -> LessonState.CANCELLED
+                o.optString("lstype").equals("ex", ignoreCase = true) || examText -> LessonState.EXAM
                 code == "irregular" -> LessonState.IRREGULAR
                 changed(o.optJSONArray("te")) || changed(o.optJSONArray("ro")) || changed(o.optJSONArray("su")) || o.optString("substText").isNotBlank() -> LessonState.CHANGED
                 else -> LessonState.REGULAR
