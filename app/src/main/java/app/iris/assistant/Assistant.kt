@@ -110,6 +110,8 @@ class Assistant @Inject constructor(
         data class RunAction(val action: UserAction) : Pending
         /** Asked once before the first online lookup (lyrics, translation); a yes is remembered. [rerun] is the original sentence. */
         data class Online(val rerun: String) : Pending
+        /** Filen fork: "remind me to X" without a time; the next sentence is the time and both go to the task app. */
+        data class ReminderWhen(val title: String) : Pending
         data class CallChoose(val entries: List<ChatCard.Contacts.Entry>) : Pending
         data class Confirm(val draft: CalendarDraft, val calendar: DeviceCalendar, val start: Instant, val zone: ZoneId) : Pending
     }
@@ -222,6 +224,16 @@ class Assistant @Inject constructor(
 
         // 1a'. Beta switch "network only": the intent model decides, the existing functions only run what it chose.
         if (!viaNet && org.stypox.dicio.iris.nlu.NluPrefs.netOnly(context)) return respondViaNet(input, text, lang, schoolContext, ::say)
+
+        // 1b0. "Remind me to call the plumber": a task (not a calendar entry, not a call). Without a time Iris asks when.
+        app.iris.skills.ReminderTask.title(text)?.let { title ->
+            skill = "tasks"
+            val hasTime = !TimeExtractor.extract(Normalizer.normalize(title)).let { it.time == null } ||
+                DateExtractor.extract(Normalizer.normalize(title), LocalDate.now()).let { !it.invalid && it.slot?.date != null }
+            if (hasTime) return Reply(device.run(org.stypox.dicio.iris.actions.ExtraCommand(org.stypox.dicio.iris.actions.ExtraKind.TASK, title), locale))
+            pending = Pending.ReminderWhen(title)
+            return Reply(if (lang == "de") "Wann soll ich dich daran erinnern?" else "When should I remind you?")
+        }
 
         // 1b. Memory: "remember that ..." / "what do you know about me".
         MemoryCommands.parse(text)?.let { cmd ->
@@ -509,6 +521,11 @@ class Assistant @Inject constructor(
         }
         is Pending.Choose -> DialogReply.ordinal(input)?.takeIf { it in 1..open.calendars.size }
             ?.let { confirmation(open.draft, open.calendars[it - 1], open.start, open.zone(), locale, say) }
+        is Pending.ReminderWhen -> when {
+            DialogReply.confirmation(input) == false -> Reply(say(Situation.DIALOG_CANCELLED, emptyMap()))
+            input.length > 60 -> null
+            else -> Reply(device.run(org.stypox.dicio.iris.actions.ExtraCommand(org.stypox.dicio.iris.actions.ExtraKind.TASK, open.title + " – " + input.trim().trimEnd('.', '!')), locale))
+        }
         is Pending.Online -> when (DialogReply.confirmation(input)) {
             true -> { setOnlineAllowed(true); respondInternal(open.rerun) }
             false -> Reply(say(Situation.DIALOG_CANCELLED, emptyMap()))

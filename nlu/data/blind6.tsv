@@ -1,0 +1,45 @@
+tasks_create	remind me to call the electrician
+tasks_create	remind me to pay the rent
+tasks_create	erinner mich daran die Heizung zu prüfen
+tasks_create	erinner mich daran meine Mutter anzurufen
+tasks_create	remind me to ring the bank
+battery	how much is left on my phone
+battery	how long will my phone hold out
+battery	wie lange hält mein Handy noch durch
+battery	wie lange dauert das Laden noch
+battery	am I about to run out of power
+joke	tell me something to laugh about
+joke	hau mal einen Spruch raus
+joke	lass einen Witz hören
+open_app	I want Disney Plus
+open_app	ich will Youtube Music
+open_app	I want to use Signal
+song_recognize	do you know this song
+song_recognize	erkennst du das Lied das gerade läuft
+song_recognize	please identify the music for me
+flashlight_on	I need light, can't see anything
+flashlight_on	ich brauche Licht, ich sehe nichts
+music_play	continue the music where I paused
+music_play	spiel da weiter wo ich die Musik angehalten habe
+system_settings	turn off wifi now
+system_settings	mach das WLAN aus
+system_settings	schalte das Funknetz bitte ab
+calendar_query	is Thursday evening free
+calendar_query	ist der Freitagvormittag belegt
+calendar_query	how does the day after tomorrow look
+calendar_query	wie sieht es übermorgen aus
+calendar_query	habe ich am Montag frei
+timer_set	can you set a timer for eight minutes
+timer_set	kannst du mir einen Timer auf zwanzig Minuten stellen
+timer_query	how much time is left on the clock
+timer_query	wie viel Zeit habe ich noch auf dem Timer
+none	when was the Eiffel Tower built
+none	wer hat das Radio erfunden
+alarm_set	wake me up at six
+alarm_set	weck mich um sieben
+weather	will it rain tomorrow
+weather	wie wird das Wetter morgen
+call	call my sister
+call	ruf Oma an
+music_pause	pause the music
+music_pause	Musik pausieren

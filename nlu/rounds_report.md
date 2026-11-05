@@ -351,3 +351,46 @@ Focus pairs (calendar vs anime vs school vs tasks vs music; errors in either dir
 - school_homework <-> tasks_list: 5
 - music_pause <-> flashlight_off: 5
 
+
+## Round 8: trained on 31412 rows, tested on 688 new sentences: 91.4% right
+
+bad de 88%, bad en 92%, good de 93%, good en 95%
+
+57 of 688 sentences (8%) were already in the training data in the same words; on the 631 truly new ones: 90.6% right
+
+Weakest functions (right/total):
+
+- calendar_query: 48/59
+- tasks_create: 53/63
+- open_app: 53/63
+- music_play: 47/55
+- battery: 55/62
+- timer_query: 43/48
+- timer_set: 49/52
+- system_settings: 53/55
+- flashlight_on: 54/56
+- joke: 62/63
+
+Most frequent mix-ups (expected -> got): count
+
+- calendar_query -> day_overview: 6
+- open_app -> system_settings: 4
+- music_play -> music_pause: 4
+- timer_query -> time: 4
+- tasks_create -> calendar_create: 3
+- tasks_create -> call: 3
+- battery -> timer_query: 3
+- music_play -> music_previous: 3
+- tasks_create -> battery: 2
+- tasks_create -> memory_remember: 2
+- battery -> date: 2
+- open_app -> weather: 2
+
+Focus pairs (calendar vs anime vs school vs tasks vs music; errors in either direction):
+
+- calendar_query <-> school_timetable: 2
+- calendar_query <-> calendar_create: 2
+- calendar_query <-> day_overview: 6
+- tasks_create <-> calendar_create: 3
+- timer_set <-> alarm_set: 1
+

@@ -53,6 +53,7 @@ object NetCommands {
             "calculator", "system_settings", "smalltalk" -> t
             "tasks_list" -> ensure(t, "aufgaben|tasks|to[ -]?do", "tasks ")
             "tasks_create" -> {
+                app.iris.skills.ReminderTask.title(t)?.let { return "remind me to $it" } // Filen fork: reminders ask for a time first
                 val title = t.replace(Regex("(?iu)^(?:bitte\\s+|please\\s+)?(?:erstelle|erstell|füge|lege|leg|trag|schreib|notiere|speichere?|add|create|new|neue|make|put|erinnere mich an|remind me to)\\s+(?:mir\\s+|me\\s+)?(?:(?:eine|1|a|an)\\s+)?(?:neue\\s+|new\\s+)?(?:aufgabe|task|to[ -]?do)?\\s*(?:namens\\s+|called\\s+|named\\s+|mit dem titel\\s+|für\\s+|to\\s+|:)?\\s*"), "").trim().trimStart('.', ':', ',', ' ').trimEnd('.', '!')
                 if (title.length >= 2 && !title.equals("task", true) && !title.equals("aufgabe", true) && !title.matches(Regex("(?i)to[ -]?do"))) "add a task $title" else null
             }
