@@ -66,7 +66,7 @@ class UntisService(private val context: Context) {
                     val lessons = client.timetable(s, request.from, to)
                     // Exams and trips can run at the same time as lessons; they are fetched fresh with them.
                     val exams = try { client.exams(s, request.from, to) } catch (_: UntisException) { emptyList() }
-                    UntisAnswer(timetableText(lessons, request.view, en, locale), timetableSpoken(lessons, request, locale), timetableCard(lessons, request.view, locale, exams))
+                    UntisAnswer(timetableText(lessons, request.view, en, locale), timetableSpoken(lessons, request, locale), timetableCard(lessons, request.view, locale, exams, request.alternatives))
                 }
                 UntisView.HOMEWORK -> {
                     val items = client.homework(s, request.from, request.to).filter { h -> !request.explicit || h.dueDate == null || h.dueDate in request.from..request.to }
@@ -222,6 +222,11 @@ class UntisService(private val context: Context) {
     /** Spoken in German (the school's language) with subject names only: no times, rooms or teachers. */
     private fun timetableSpoken(lessons: List<UntisLesson>, r: UntisRequest, locale: Locale): String? {
         val en = locale.language != "de"
+        if (r.alternatives) {
+            val blocks = lessons.filter { it.state == LessonState.EXAM || it.state == LessonState.IRREGULAR || isTrip(it) }
+            val hidden = lessons.filter { l -> l.state == LessonState.CANCELLED && blocks.any { b -> l.start < b.end && b.start < l.end } }.sortedBy { it.start }.map { spokenSubject(it.subject) }.fold(mutableListOf<String>()) { acc, n -> if (acc.lastOrNull() != n) acc += n; acc }
+            return if (hidden.isEmpty()) (if (en) "Nothing was replaced today." else "Heute wurde nichts ersetzt.") else (if (en) "Otherwise you would have: " else "Sonst hättest du: ") + joinNames(hidden, en) + "."
+        }
         val byDay = lessons.filter { it.state != LessonState.CANCELLED || r.view == UntisView.CANCELLED }.groupBy { it.date }.toSortedMap()
         if (byDay.isEmpty()) return if (en) "I find no lessons for that." else "Ich finde dafür keine Stunden."
         if (r.view == UntisView.CANCELLED) {
@@ -266,7 +271,7 @@ class UntisService(private val context: Context) {
         }
     }
 
-    private fun timetableCard(lessons: List<UntisLesson>, view: UntisView, locale: Locale, exams: List<UntisExam>): ChatCard? {
+    private fun timetableCard(lessons: List<UntisLesson>, view: UntisView, locale: Locale, exams: List<UntisExam>, alternatives: Boolean = false): ChatCard? {
         val shown = if (view == UntisView.CANCELLED) lessons.filter { it.state != LessonState.REGULAR } else lessons
         val examsShown = if (view == UntisView.CANCELLED) emptyList() else exams
         if (shown.isEmpty() && examsShown.isEmpty()) return null
@@ -286,10 +291,22 @@ class UntisService(private val context: Context) {
             val timed = dayExams.filter { it.start != null && it.end != null }
             // Rows in time order: a lesson that runs at the same time as an exam stays, dimmed, below the exam (it is not the place to be).
             val entries = mutableListOf<Pair<java.time.LocalTime, ChatCard.Timetable.Row>>()
-            sorted.forEach { l ->
-                val overlapped = timed.any { x -> l.start < x.end && x.start!! < l.end }
+            fun rowOf(l: UntisLesson, overlapped: Boolean = false): ChatCard.Timetable.Row.Lesson {
                 val mark = when { l.state == LessonState.CANCELLED -> LessonMark.CANCELLED; l.state == LessonState.EXAM -> LessonMark.EXAM; isTrip(l) -> LessonMark.TRIP; l.state == LessonState.CHANGED -> LessonMark.CHANGED; l.state == LessonState.IRREGULAR -> LessonMark.SPECIAL; else -> LessonMark.REGULAR }
-                entries += l.start to ChatCard.Timetable.Row.Lesson(hm(l.start), hm(l.end), (if (mark == LessonMark.EXAM) (if (en) "Exam · " else "Klausur · ") else "") + displaySubject(l.subject), l.room.takeIf { it.isNotBlank() }, mark, listOf(l.teacher.takeIf { mark == LessonMark.EXAM }, l.info.takeIf { it.isNotBlank() }).filterNotNull().filter { it.isNotBlank() }.joinToString(" · ").takeIf { it.isNotBlank() }, dim = overlapped)
+                return ChatCard.Timetable.Row.Lesson(
+                    hm(l.start), hm(l.end), (if (mark == LessonMark.EXAM) (if (en) "Exam · " else "Klausur · ") else "") + displaySubject(l.subject), l.room.takeIf { it.isNotBlank() }, mark,
+                    listOf(l.teacher.takeIf { mark == LessonMark.EXAM || mark == LessonMark.TRIP }, l.info.takeIf { it.isNotBlank() }).filterNotNull().filter { it.isNotBlank() }.joinToString(" · ").takeIf { it.isNotBlank() },
+                    dim = overlapped,
+                )
+            }
+            // Lessons that fall away because of an event or an exam are left out (the official app shows them beside it);
+            // asked "what would I have had otherwise", they are shown beside the event instead.
+            val blocks = sorted.filter { it.state == LessonState.EXAM || it.state == LessonState.IRREGULAR || isTrip(it) }
+            val hidden = sorted.filter { l -> l.state == LessonState.CANCELLED && blocks.any { b -> l.start < b.end && b.start < l.end } }
+            sorted.filter { it !in hidden }.forEach { l ->
+                val overlapped = timed.any { x -> l.start < x.end && x.start!! < l.end }
+                val mine = if (alternatives) hidden.filter { h -> l in blocks && h.start < l.end && l.start < h.end } else emptyList()
+                entries += l.start to (if (mine.isNotEmpty()) ChatCard.Timetable.Row.Parallel(rowOf(l, overlapped), mine.map { rowOf(it) }) else rowOf(l, overlapped))
             }
             timed.forEach { x ->
                 entries += x.start!!.minusSeconds(1) to ChatCard.Timetable.Row.Lesson(
@@ -302,8 +319,8 @@ class UntisService(private val context: Context) {
                 rows += ChatCard.Timetable.Row.Lesson("", "", (if (en) "Exam · " else "Klausur · ") + displaySubject(x.subject), x.rooms.takeIf { it.isNotBlank() }, LessonMark.EXAM, x.name.takeIf { it.isNotBlank() })
             }
             var lastEnd: java.time.LocalTime? = null
-            entries.sortedBy { it.first }.forEach { (start, row) ->
-                val lesson = row as ChatCard.Timetable.Row.Lesson
+            entries.sortedBy { it.first }.forEach { (_, row) ->
+                val lesson = (row as? ChatCard.Timetable.Row.Parallel)?.main ?: row as ChatCard.Timetable.Row.Lesson
                 val startTime = java.time.LocalTime.parse(lesson.start)
                 if (lastEnd != null && !lesson.dim && lesson.state != LessonMark.EXAM) {
                     val gap = java.time.Duration.between(lastEnd, startTime).toMinutes().toInt()

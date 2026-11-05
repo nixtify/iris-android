@@ -49,7 +49,7 @@ object UntisParse {
                 changed(o.optJSONArray("te")) || changed(o.optJSONArray("ro")) || changed(o.optJSONArray("su")) || o.optString("substText").isNotBlank() -> LessonState.CHANGED
                 else -> LessonState.REGULAR
             }
-            val info = listOf(o.optString("substText"), o.optString("lstext"), o.optString("info")).map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" · ").take(160)
+            val info = listOf(o.optString("substText"), o.optString("lstext"), o.optString("info")).map { it.trim() }.filter { it.isNotEmpty() }.distinct().joinToString(" · ").take(160)
             out += UntisLesson(date, start, end, names(o.optJSONArray("su"), true).ifBlank { names(o.optJSONArray("su")) }, names(o.optJSONArray("ro")), names(o.optJSONArray("te")), names(o.optJSONArray("kl")), state, info)
         }
         return out.sortedWith(compareBy({ it.date }, { it.start }))

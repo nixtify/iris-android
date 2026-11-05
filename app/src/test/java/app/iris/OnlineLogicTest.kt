@@ -168,3 +168,12 @@ class ExamBlockTest : StringSpec({
         merged.first().room shouldBe "O1.7"
     }
 })
+
+class AlternativesCommandTest : StringSpec({
+    "what would I have had otherwise" {
+        val today = java.time.LocalDate.of(2026, 11, 13)
+        org.stypox.dicio.iris.untis.UntisCommands.parse("Welche Stunden hätte ich sonst heute?", today)?.let { it.view to it.alternatives } shouldBe (org.stypox.dicio.iris.untis.UntisView.TIMETABLE to true)
+        org.stypox.dicio.iris.untis.UntisCommands.parse("Which lessons would I have had otherwise?", today)?.alternatives shouldBe true
+        org.stypox.dicio.iris.untis.UntisCommands.parse("Timetable today", today)?.alternatives shouldBe false
+    }
+})

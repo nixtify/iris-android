@@ -55,6 +55,8 @@ sealed interface ChatCard {
         sealed interface Row {
             data class Lesson(val start: String, val end: String, val subject: String, val room: String?, val state: LessonMark, val info: String?, val dim: Boolean = false) : Row
             data class Pause(val minutes: Int) : Row
+            /** An event or exam with the lessons it replaced shown beside it (asked for: "what would I have had otherwise"). */
+            data class Parallel(val main: Lesson, val others: List<Lesson>) : Row
         }
     }
 

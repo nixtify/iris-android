@@ -49,31 +49,16 @@ fun TimetableCard(card: ChatCard.Timetable, modifier: Modifier = Modifier) {
                                 Text("  ${row.minutes} min  ", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Box(Modifier.weight(1f).height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
                             }
-                            is ChatCard.Timetable.Row.Lesson -> {
-                                val (container, onContainer) = when (row.state) {
-                                    LessonMark.CANCELLED -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
-                                    LessonMark.CHANGED -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
-                                    LessonMark.SPECIAL -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
-                                    LessonMark.EXAM -> MaterialTheme.colorScheme.error to MaterialTheme.colorScheme.onError
-                                    LessonMark.TRIP -> MaterialTheme.colorScheme.secondary to MaterialTheme.colorScheme.onSecondary
-                                    LessonMark.REGULAR -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
-                                }
-                                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Column(Modifier.width(46.dp), horizontalAlignment = Alignment.End) {
-                                        Text(row.start, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                                        Text(row.end, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                    Row(Modifier.weight(1f).graphicsLayer { alpha = if (row.dim) 0.45f else 1f }.clip(RoundedCornerShape(14.dp)).background(container).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Column(Modifier.weight(1f)) {
-                                            Text(
-                                                row.subject, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = onContainer, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                                textDecoration = if (row.state == LessonMark.CANCELLED) TextDecoration.LineThrough else null,
-                                            )
-                                            row.info?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = onContainer.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                                        }
-                                        if (row.room != null) Text(row.room!!, style = MaterialTheme.typography.labelLarge, color = onContainer)
-                                        else if (row.state == LessonMark.TRIP) Text("–", style = MaterialTheme.typography.labelLarge, color = onContainer)
-                                    }
+                            is ChatCard.Timetable.Row.Lesson -> Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                TimeColumn(row)
+                                LessonBlock(row, Modifier.weight(1f))
+                            }
+                            // An event or exam with the lessons it replaced beside it, not below it.
+                            is ChatCard.Timetable.Row.Parallel -> Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                TimeColumn(row.main)
+                                LessonBlock(row.main, Modifier.weight(1f).fillMaxHeight())
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    row.others.forEach { o -> LessonBlock(o, Modifier.fillMaxWidth(), compact = true) }
                                 }
                             }
                         }
@@ -81,6 +66,39 @@ fun TimetableCard(card: ChatCard.Timetable, modifier: Modifier = Modifier) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TimeColumn(row: ChatCard.Timetable.Row.Lesson) {
+    Column(Modifier.width(46.dp), horizontalAlignment = Alignment.End) {
+        Text(row.start, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        Text(row.end, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** One coloured block: exams and events each have their own colour, cancelled lessons are red and struck through. */
+@Composable
+private fun LessonBlock(row: ChatCard.Timetable.Row.Lesson, modifier: Modifier = Modifier, compact: Boolean = false) {
+    val (container, onContainer) = when (row.state) {
+        LessonMark.CANCELLED -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
+        LessonMark.CHANGED -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
+        LessonMark.SPECIAL, LessonMark.TRIP -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
+        LessonMark.EXAM -> MaterialTheme.colorScheme.primary to MaterialTheme.colorScheme.onPrimary
+        LessonMark.REGULAR -> MaterialTheme.colorScheme.surfaceContainerHighest to MaterialTheme.colorScheme.onSurface
+    }
+    Row(
+        modifier.graphicsLayer { alpha = if (row.dim) 0.45f else 1f }.clip(RoundedCornerShape(14.dp)).background(container).padding(horizontal = 12.dp, vertical = if (compact) 6.dp else 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                row.subject, style = if (compact) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = onContainer, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                textDecoration = if (row.state == LessonMark.CANCELLED) TextDecoration.LineThrough else null,
+            )
+            row.info?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = onContainer.copy(alpha = 0.8f), maxLines = 2, overflow = TextOverflow.Ellipsis) }
+        }
+        if (row.room != null) Text(row.room, style = MaterialTheme.typography.labelLarge, color = onContainer)
     }
 }
 

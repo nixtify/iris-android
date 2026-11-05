@@ -8,11 +8,12 @@ import java.time.LocalDate
 
 enum class UntisView { TIMETABLE, CANCELLED, EXAMS, HOMEWORK, MESSAGES, ROOM }
 /** [explicit] = the user named a day or period; otherwise a sensible default range is used. */
-data class UntisRequest(val view: UntisView, val from: LocalDate, val to: LocalDate, val explicit: Boolean, val current: Boolean = false)
+data class UntisRequest(val view: UntisView, val from: LocalDate, val to: LocalDate, val explicit: Boolean, val current: Boolean = false, val alternatives: Boolean = false)
 
 object UntisCommands {
     private val room = nluRegex("\\b(?:welcher raum|welchen raum|in welchem raum|in welchen raum|wo muss ich hin|wohin muss ich|wo habe ich (?:als nächstes |gleich |jetzt |gerade )?unterricht|raum (?:für|der) (?:die )?nächste|which room|what room|which classroom|where (?:do i|should i|must i) (?:have to |need to )?go|where is my (?:next )?(?:class|lesson|room))\\b")
     private val nowWord = nluRegex("\\b(?:aktuell|aktuelle|aktuellen|jetzt|gerade|momentan|current|currently|now|right now)\\b")
+    private val otherwise = nluRegex("\\b(?:sonst|normalerweise|eigentlich|ursprünglich|ohne (?:den |die |das )?(?:ausflug|klausur|event|veranstaltung)|otherwise|would i have|instead|originally|normally|regular(?:ly)?)\\b")
     private val messages = nluRegex("\\b(?:schulnachricht|schulnachrichten|untis nachrichten|nachrichten von (?:der )?schule|school messages?|untis messages?|messages from (?:my )?school|last school message)\\b")
     private val homework = nluRegex("\\b(?:hausaufgabe|hausaufgaben|hausis|hausi|homework)\\b")
     private val exams = nluRegex("\\b(?:klausur|klausuren|klassenarbeit|klassenarbeiten|schulaufgabe|schulaufgaben|prüfung|prüfungen|exam|exams|examination|examinations)\\b|\\b(?:schreibe|schreiben|gibt es|habe ich).*\\b(?:test|tests|arbeit|arbeiten)\\b|\\b(?:tests|test) (?:diese|nächste|morgen|heute)")
@@ -22,6 +23,7 @@ object UntisCommands {
     fun parse(input: String, today: LocalDate = LocalDate.now()): UntisRequest? {
         if (input.length > 140) return null
         val t = Normalizer.normalize(input)
+        if (otherwise.containsMatchIn(t) && (timetable.containsMatchIn(t) || nluRegex("\\b(?:stunden?|lessons?|unterricht|classes)\\b").containsMatchIn(t))) return UntisRequest(UntisView.TIMETABLE, today, today, false, alternatives = true)
         if (room.containsMatchIn(t)) return UntisRequest(UntisView.ROOM, today, today, false, current = nowWord.containsMatchIn(t))
         val view = when {
             messages.containsMatchIn(t) -> UntisView.MESSAGES
