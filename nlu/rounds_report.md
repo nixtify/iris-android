@@ -265,3 +265,89 @@ Focus pairs (calendar vs anime vs school vs tasks vs music; errors in either dir
 - anime_next <-> anime_airing: 4
 - anime_behind <-> anime_next: 1
 
+
+## Round 6: trained on 27470 rows, tested on 2759 new sentences: 91.3% right
+
+bad de 91%, bad en 90%, good de 94%, good en 93%
+
+6 of 2759 sentences (0%) were already in the training data in the same words; on the 2753 truly new ones: 91.3% right
+
+Weakest functions (right/total):
+
+- day_overview: 31/60
+- school_homework: 40/60
+- music_pause: 44/60
+- flashlight_off: 46/60
+- tasks_list: 47/60
+- school_exams: 49/60
+- flashlight_on: 50/60
+- smalltalk: 50/60
+- timer_cancel: 50/59
+- date: 51/60
+
+Most frequent mix-ups (expected -> got): count
+
+- day_overview -> date: 14
+- tasks_list -> school_homework: 10
+- school_exams -> calendar_query: 9
+- school_homework -> tasks_list: 9
+- flashlight_off -> flashlight_on: 9
+- timer_cancel -> timer_query: 8
+- music_pause -> music_play: 8
+- date -> weather: 7
+- time -> weather: 5
+- day_overview -> calendar_query: 4
+- flashlight_on -> school_room: 4
+- flashlight_on -> flashlight_off: 4
+
+Focus pairs (calendar vs anime vs school vs tasks vs music; errors in either direction):
+
+- calendar_query <-> calendar_create: 2
+- calendar_query <-> day_overview: 4
+- tasks_create <-> calendar_create: 2
+- school_homework <-> tasks_list: 19
+- anime_next <-> anime_airing: 4
+- anime_behind <-> anime_next: 1
+
+
+## Round 7: trained on 30229 rows, tested on 1183 new sentences: 87.2% right
+
+bad de 86%, bad en 86%, good de 89%, good en 90%
+
+94 of 1183 sentences (8%) were already in the training data in the same words; on the 1089 truly new ones: 86.1% right
+
+Weakest functions (right/total):
+
+- tasks_create: 31/59
+- smalltalk: 42/59
+- tasks_list: 46/60
+- joke: 48/58
+- system_settings: 48/58
+- flashlight_off: 50/60
+- school_homework: 50/60
+- battery: 49/58
+- music_play: 53/59
+- call: 53/59
+
+Most frequent mix-ups (expected -> got): count
+
+- tasks_create -> memory_remember: 15
+- tasks_list -> school_timetable: 6
+- flashlight_off -> music_pause: 5
+- flashlight_off -> flashlight_on: 5
+- tasks_list -> calendar_query: 5
+- none -> alarm_next: 5
+- tasks_create -> time: 4
+- school_homework -> tasks_list: 4
+- calendar_query -> weather: 4
+- joke -> none: 4
+- smalltalk -> none: 4
+- smalltalk -> weather: 4
+
+Focus pairs (calendar vs anime vs school vs tasks vs music; errors in either direction):
+
+- calendar_query <-> day_overview: 2
+- tasks_list <-> calendar_query: 5
+- school_homework <-> tasks_list: 5
+- music_pause <-> flashlight_off: 5
+
