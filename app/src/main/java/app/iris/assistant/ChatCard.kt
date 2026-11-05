@@ -53,7 +53,7 @@ sealed interface ChatCard {
     data class Timetable(val days: List<Day>) : ChatCard {
         data class Day(val label: String, val rows: List<Row>)
         sealed interface Row {
-            data class Lesson(val start: String, val end: String, val subject: String, val room: String?, val state: LessonMark, val info: String?) : Row
+            data class Lesson(val start: String, val end: String, val subject: String, val room: String?, val state: LessonMark, val info: String?, val dim: Boolean = false) : Row
             data class Pause(val minutes: Int) : Row
         }
     }
@@ -84,4 +84,4 @@ enum class WeatherKind { SUN, CLOUD, RAIN, STORM, SNOW, FOG }
 
 enum class StatusKind { FLASHLIGHT_ON, FLASHLIGHT_OFF, BATTERY, TIME, ALARM, TIMER, CALCULATION }
 
-enum class LessonMark { REGULAR, CANCELLED, CHANGED, SPECIAL }
+enum class LessonMark { REGULAR, CANCELLED, CHANGED, SPECIAL, EXAM, TRIP }

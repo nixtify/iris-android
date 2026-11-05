@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,6 +54,8 @@ fun TimetableCard(card: ChatCard.Timetable, modifier: Modifier = Modifier) {
                                     LessonMark.CANCELLED -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
                                     LessonMark.CHANGED -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
                                     LessonMark.SPECIAL -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
+                                    LessonMark.EXAM -> MaterialTheme.colorScheme.error to MaterialTheme.colorScheme.onError
+                                    LessonMark.TRIP -> MaterialTheme.colorScheme.secondary to MaterialTheme.colorScheme.onSecondary
                                     LessonMark.REGULAR -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
                                 }
                                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -60,7 +63,7 @@ fun TimetableCard(card: ChatCard.Timetable, modifier: Modifier = Modifier) {
                                         Text(row.start, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                                         Text(row.end, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
-                                    Row(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(container).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Row(Modifier.weight(1f).graphicsLayer { alpha = if (row.dim) 0.45f else 1f }.clip(RoundedCornerShape(14.dp)).background(container).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Column(Modifier.weight(1f)) {
                                             Text(
                                                 row.subject, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = onContainer, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -68,7 +71,8 @@ fun TimetableCard(card: ChatCard.Timetable, modifier: Modifier = Modifier) {
                                             )
                                             row.info?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = onContainer.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                                         }
-                                        row.room?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = onContainer) }
+                                        if (row.room != null) Text(row.room!!, style = MaterialTheme.typography.labelLarge, color = onContainer)
+                                        else if (row.state == LessonMark.TRIP) Text("–", style = MaterialTheme.typography.labelLarge, color = onContainer)
                                     }
                                 }
                             }
@@ -144,14 +148,16 @@ fun MessagesCard(card: ChatCard.Messages, modifier: Modifier = Modifier) {
 @Composable
 fun RoomCard(card: ChatCard.Room, modifier: Modifier = Modifier) {
     val cancelled = card.mark == LessonMark.CANCELLED
-    val container = if (cancelled) MaterialTheme.colorScheme.errorContainer else if (card.mark == LessonMark.CHANGED) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.primaryContainer
-    val onContainer = if (cancelled) MaterialTheme.colorScheme.onErrorContainer else if (card.mark == LessonMark.CHANGED) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onPrimaryContainer
+    val trip = card.mark == LessonMark.TRIP
+    val exam = card.mark == LessonMark.EXAM
+    val container = if (cancelled || exam) MaterialTheme.colorScheme.errorContainer else if (trip) MaterialTheme.colorScheme.secondaryContainer else if (card.mark == LessonMark.CHANGED) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.primaryContainer
+    val onContainer = if (cancelled || exam) MaterialTheme.colorScheme.onErrorContainer else if (trip) MaterialTheme.colorScheme.onSecondaryContainer else if (card.mark == LessonMark.CHANGED) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onPrimaryContainer
     Surface(color = container, contentColor = onContainer, shape = MaterialTheme.shapes.extraLarge, modifier = modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 26.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(card.label, style = MaterialTheme.typography.labelLarge, color = onContainer.copy(alpha = 0.8f))
             Text(card.subject, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
-                if (cancelled) "Ausfall" else card.room ?: "–",
+                if (cancelled) "Ausfall" else if (trip) "Kein Raum" else card.room ?: "–",
                 style = MaterialTheme.typography.displayLarge, fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(vertical = 8.dp),
             )

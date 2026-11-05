@@ -118,3 +118,31 @@ class RoomCommandTest : StringSpec({
         org.stypox.dicio.iris.untis.UntisCommands.parse("Timetable tomorrow", today)?.view shouldBe org.stypox.dicio.iris.untis.UntisView.TIMETABLE
     }
 })
+
+class UntisSpecialCasesTest : StringSpec({
+    val day = java.time.LocalDate.now()
+    fun lesson(h1: Int, m1: Int, h2: Int, m2: Int, subject: String, room: String, state: org.stypox.dicio.iris.untis.LessonState = org.stypox.dicio.iris.untis.LessonState.REGULAR, info: String = "") =
+        org.stypox.dicio.iris.untis.UntisLesson(day, java.time.LocalTime.of(h1, m1), java.time.LocalTime.of(h2, m2), subject, room, "XY", "10a", state, info)
+    "an exam beats the lesson it overlaps and brings its own room" {
+        val lessons = listOf(lesson(8, 0, 8, 45, "Mathematik", "O1.6"), lesson(9, 0, 9, 45, "Deutsch", "O1.3"))
+        val exam = org.stypox.dicio.iris.untis.UntisExam(day, java.time.LocalTime.of(8, 0), java.time.LocalTime.of(9, 30), "Mathematik", "Klausur 1", "Aula")
+        val slots = app.iris.skills.slotsOf(lessons, listOf(exam))
+        slots.map { it.subject to it.room } shouldBe listOf("Mathematik" to "Aula")
+        slots.single().mark shouldBe app.iris.assistant.LessonMark.EXAM
+    }
+    "a trip has no room and is not replaced by the next lesson" {
+        val lessons = listOf(lesson(8, 0, 8, 45, "Ausflug Museum", ""), lesson(9, 0, 9, 45, "Deutsch", "O1.3"))
+        val slots = app.iris.skills.slotsOf(lessons, emptyList())
+        slots.first().mark shouldBe app.iris.assistant.LessonMark.TRIP
+        slots.first().room shouldBe null
+    }
+    "a cancelled lesson stays cancelled" {
+        val slots = app.iris.skills.slotsOf(listOf(lesson(8, 0, 8, 45, "Mathematik", "O1.6", org.stypox.dicio.iris.untis.LessonState.CANCELLED)), emptyList())
+        slots.single().mark shouldBe app.iris.assistant.LessonMark.CANCELLED
+    }
+    "double lessons are one slot" {
+        val slots = app.iris.skills.slotsOf(listOf(lesson(10, 45, 11, 30, "Mathematik", "O1.6"), lesson(11, 30, 12, 15, "Mathematik", "O1.6")), emptyList())
+        slots.size shouldBe 1
+        slots.single().end shouldBe java.time.LocalTime.of(12, 15)
+    }
+})
