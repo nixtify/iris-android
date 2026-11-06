@@ -573,7 +573,7 @@ class Assistant @Inject constructor(
                 else -> null
             }
             val request = if (hint != null) request0.copy(subjectHint = hint) else request0
-            if (frame.heads["tt"] != null) timetableQuery(frame.heads, text, de, locale)?.let { return it }
+            if (frame.heads["tt"] != null && label in setOf("school_timetable", "school_next_lesson", "school_room")) timetableQuery(frame.heads, text, de, locale)?.let { return it }
             val a = untis.answerStructured(request, locale)
             a.shown?.let { dialog.show(it) }
             return if (a.card != null) Reply(a.text, card = a.card, spoken = a.spoken, quiet = true) else Reply(a.text, ok = a.spoken != null, spoken = a.spoken)

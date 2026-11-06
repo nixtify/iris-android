@@ -96,4 +96,17 @@ def rows(rnd):
     ctxrows(["school_timetable", "school_homework"], ["und wo ist Physik", "und in welchem Raum ist Mathe"], ["and where is physics", "and which room is maths in"], "op_list", n=4, nav="subject", attr="room")
     ctxrows(["school_homework"], ["bis wann muss ich die Mathe Aufgabe abgeben", "wann ist die Abgabe"], ["when is the maths homework due", "when do I hand that in"], "op_list", n=4, nav="subject", attr="due")
     ctxrows(["calendar_query"], ["um wie viel Uhr ist der erste Termin", "wann ist der erste"], ["what time is the first appointment", "when is the first one"], "op_list", n=4, nav="first", attr="time")
+
+    # ---- round 3: probes that failed ---------------------------------------------------------------------------------------------------------------------
+    for t in SHOWS:
+        for p in ["wann kommt die nächste Folge von {t}", "wann erscheint die nächste Episode von {t}", "wann läuft {t} wieder", "wann kommt {t} raus", "wann geht {t} weiter"]: A(gen.ex(p.format(t=t), {}, "anime_title", 1.5, "extra", fut="next"))
+        for p in ["when does the next episode of {t} air", "when is {t} coming out", "when does {t} continue", "when is the next {t} episode"]: A(gen.ex(p.format(t=t), {}, "anime_title", 1.5, "extra", fut="next"))
+    for sdict, de in ((gen.SUBJ_DE, True), (gen.SUBJ_EN, False)):
+        for sj in sdict:
+            for p in (["wann habe ich {s}", "an welchen Tagen habe ich {s}", "habe ich morgen {s}", "wann ist die nächste {s} Stunde", "wann habe ich das nächste Mal {s}"] if de else ["when do I have {s}", "which days do I have {s}", "do I have {s} tomorrow", "when is my next {s} lesson", "when is {s} next"]):
+                A(gen.ex(p.format(s=sj), {}, "school_timetable", 1.5, "extra", tt="subject_days", src_subject="utt"))
+    for g in ["schlig off", "schlick off", "flesh light off", "flash lied off", "flashlight of", "fleshlight off", "flash light of", "flash lights off", "schlig of", "flesh late off", "taschenlampe aus", "Taschenlampe ahs", "das licht aus bitte", "flasch light off"]:
+        for _ in range(3): A(gen.ex(g, {}, "flashlight_off", 1.5, "extra"))
+    for g in ["flash light on", "flesh light on", "flash lied on", "schlig on", "flashlight an", "fleshlight on", "taschenlampe an bitte", "taschenlamp an"]:
+        for _ in range(3): A(gen.ex(g, {}, "flashlight_on", 1.5, "extra"))
     return out

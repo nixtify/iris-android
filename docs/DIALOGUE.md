@@ -1,48 +1,20 @@
-# Dialogue architecture (context, follow-up questions, memory)
+# Dialogue layer (what carries out the network's decisions)
 
-Goal: every function understands follow-up questions without the user repeating the context, in any wording, as ONE general mechanism, not special cases per function.
+The network (see `ARCHITECTURE_BRAIN.md`) decides; these small, generic helpers in `org.stypox.dicio.iris.dialog` apply the decision. None of them contains per-feature context rules.
 
-## Layers (one turn)
-1. **Choice**: options Iris offered ("which number?") are chosen by `PickTalk` (ordinal, "the last", label such as "work", the name), also one turn later.
-2. **Toggle**: an object-less switch ("and off again", "mach es wieder an", "switch it back") flips the switch used last (`Toggle`, the opposite comes from `FeatureSpecs`).
-3. **Again**: "again / nochmal" runs the last request once more with fresh data; "say that again / wiederhole" repeats the last text.
-4. **Shown things**: questions about what was just shown are answered from memory by `ListTalk` / `WeatherTalk`: navigate (after / before / the third / the last / "and maths?" / "after biology"), ask attributes (room, time, teacher, length, subject, due date, what exactly). Lists exist for lessons, homework, exams, calendar events, anime and the weather card.
-5. **Ellipsis**: a short sentence that changes the last request ("and tomorrow?", "in Munich?", "no, I meant Tuesday", "no, Tom") keeps function and details and replaces only what it names (`Ellipsis`).
-6. **Network**: otherwise the network chooses the function, `FrameBuilder` reads the details, `Carry` fills date / place words that point back ("what is on then?", "weather there"), `FrameBuilder.fill` fills pronouns ("call him", "the lyrics for it").
-7. **Fallback**: when the network is unsure: ask back between two functions, explain knowledge questions, ask what a fragment refers to (`Fallback`).
-Advanced school questions (day part, nth lesson, before/after the big break, longest day, end of school, a subject's days, free periods) run on the whole week (`TimetableQuery`) and again produce a lesson list for follow-ups.
+| network decision | helper | what it does |
+|---|---|---|
+| `op_list` (+ `nav`, `attr`) | `ListTalk`, `WeatherTalk` | answers from the list / weather just shown: after, before, first, last, the nth, a subject, "after <subject>"; room, time, teacher, length, subject, due, what; rain, temperature, clothes, condition |
+| `op_pick` | `PickTalk` | chooses among offered options: ordinal, "the last", label ("work"), name |
+| `op_revise` | `Ellipsis` | keeps the last function and every value the fragment does not mention ("and tomorrow?", "no, Tuesday", "in Munich?", "no, Tom"); also the anime calendar |
+| `op_repeat` / `op_say_again` | `DialogState` | runs the last function again with fresh data / speaks the last answer again |
+| `op_confirm`, `op_deny`, `op_answer` | `Assistant.continueDialog`, `SlotFill` | applied to the question Iris asked (yes/no, a value for a missing detail, a calendar choice) |
+| a function + `src_*` heads = `ctx` | `Carry`, `FrameBuilder.fill` | takes a date / place / person from the previous turn ("what is on then?", "call him") |
+| function + `tt`, `brk`, `rel` | `TimetableQuery` | school-week questions: day part, nth lesson, before/after a break, longest day, end of school, subject days, free periods |
+| function + `src_subject`, `fut` | `UntisService`, `TrackerService`, `CalendarService` | homework / exams / room of one subject (named or the lesson on screen), "next exam", "does an anime still air today", "my next appointment" |
+| unsure | `Fallback` | asks between two near functions, explains knowledge questions, asks what a fragment refers to; the online AI answers only with the user's consent |
 
-## One table for all functions: `FeatureSpecs`
-Each network label declares its follow-ups (`Follow.AGAIN, CORRECT, ELLIPSIS, INVERSE, PICK, ATTRIBUTE, NAVIGATE, PRONOUN, CARRY, MORE`). A unit test fails when a label of the model has no spec,
-when a switch has no inverse, or when a list function does not declare navigation. New function = one line in `FeatureSpec.kt` + data for the network.
+`DialogState` is process memory only (20 minutes): last function(s), the list on screen with its focus, recent contact / song / place, the offered options. It is turned into the context text the network reads
+(`DialogState.brainContext` → `BrainContext.compose`) and is never written to disk or to the log.
 
-## Matrix (what works today; "-" = not applicable or not possible on Android)
-| function | again | correct / ellipsis | switch back | pick | ask about item | navigate list | pronoun | carry date/place |
-|---|---|---|---|---|---|---|---|---|
-| weather | yes | yes (day, place) | - | - | yes (rain, warm, jacket) | - | - | yes (place, date) |
-| time, date, battery, calculator | yes | - | - | - | - | - | - | - |
-| alarm set / next / list | yes | yes (time, day) | - | - | - | - | - | yes |
-| timer set | yes ("another one") | yes (duration) | - | - | - | - | - | - |
-| timer query / cancel | yes | - | - | - | - | - | - | - (Android cannot read or cancel running timers) |
-| calendar query | yes | yes (day) | - | - | yes (event times) | yes | - | yes |
-| calendar create, day overview | yes | yes | - | - | - | - | - | yes |
-| tasks create | yes | yes (title) | - | - | - | - | - | - |
-| tasks list | yes | yes (day) | - | - | partial (due) | partial | - | - |
-| school: timetable, next lesson, room | yes | yes (day) | - | - | yes (room, time, teacher, length, subject) | yes (after, before, nth, last, subject) | - | yes |
-| school: week questions (day part, breaks, longest day, end of school, subject days, free periods) | yes | yes (day) | - | - | yes | yes | - | yes |
-| school: homework, exams | yes | yes (day) | - | - | yes (due, what, room, time) | yes | - | yes |
-| school: cancelled, messages | yes | yes (day) | - | - | - | - | - | yes |
-| anime: calendar, next, behind, changes | yes | yes (day, all) | - | yes (progress / status on "the second") | yes (time, episode) | yes | - | yes |
-| anime: progress, status | yes | yes (title) | - | yes | - | - | yes (last show) | - |
-| music play / pause | yes | - | yes | - | - | - | - | - |
-| music next / previous, song recognition | yes | - | - | - | - | - | - | - |
-| lyrics, navigation, open app | yes | yes (replace the value) | - | - | - | - | yes (last song / place / app) | - |
-| call | yes | yes (person) | - | yes (number list: "the work one") | - | - | yes ("call him") | - |
-| flashlight on / off | yes | - | yes ("and off again") | - | - | - | - | - |
-| system settings (Wi-Fi, ...) | yes | yes | - | - | - | - | - | - (Android only opens the panel) |
-| memory, jokes, small talk | yes | - | - | - | - | - | - | - |
-Limits that are Android's, not Iris's: running timers cannot be read, changed or cancelled; Wi-Fi / Bluetooth cannot be switched by an app, only their panel opened.
-
-## Tests
-`FeatureSpecTest` (registry), `ListTalkTest`, `ContextTalkTest` (weather, homework, exams, anime, carry, switches, picking), `EllipsisTest`, `TimetableQueryTest`, `FallbackTest`.
-`nlu/data/followups.tsv` + `python nlu/certify.py` check that the network does not answer follow-up fragments with a confident WRONG function.
+Switching back ("and off again") needs no helper: the network picks the opposite function from `last:` in the context.
