@@ -787,8 +787,8 @@ class Assistant @Inject constructor(
                 val de = lang == "de"
                 Reply(
                     if (err != null) app.iris.skills.TrackerContract.refusal(err, de) else when (val a = open.action) {
-                        is app.iris.skills.TrackerContract.Action.SetProgress -> if (de) "Erledigt: „${open.title}“ steht jetzt auf Folge ${a.progress}." else "Done: “${open.title}” is now at episode ${a.progress}."
-                        is app.iris.skills.TrackerContract.Action.SetStatus -> if (de) "Erledigt: „${open.title}“ ist jetzt ${app.iris.skills.TrackerContract.statusWord(a.status, true)}." else "Done: “${open.title}” is now ${app.iris.skills.TrackerContract.statusWord(a.status, false)}."
+                        is app.iris.skills.TrackerContract.Action.SetProgress -> if (de) "Gesendet: „${open.title}“ auf Folge ${a.progress}. Kiyori führt es selbst aus, schau bei Gelegenheit dort nach." else "Sent: “${open.title}” to episode ${a.progress}. The tracker carries it out itself; check there when convenient."
+                        is app.iris.skills.TrackerContract.Action.SetStatus -> if (de) "Gesendet: „${open.title}“ auf ${app.iris.skills.TrackerContract.statusWord(a.status, true)}. Kiyori führt es selbst aus, schau bei Gelegenheit dort nach." else "Sent: “${open.title}” to ${app.iris.skills.TrackerContract.statusWord(a.status, false)}. The tracker carries it out itself; check there when convenient."
                         app.iris.skills.TrackerContract.Action.Refresh -> if (de) "Ich habe Kiyori gebeten zu aktualisieren. Das kann etwas dauern; frag danach noch einmal." else "I asked the tracker to refresh. That can take a moment; ask again afterwards."
                     }, ok = err == null,
                 )

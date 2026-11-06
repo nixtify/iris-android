@@ -36,7 +36,7 @@ Both are `protectionLevel="dangerous"`, with a label and description in Kiyori's
 | `set_progress` | `media_id` (long), `progress` (int) | sets the watched episode count of one show that is already on the user's list; 0 <= progress <= total (if known) |
 | `set_status` | `media_id` (long), `status` (`CURRENT`,`PLANNING`,`COMPLETED`,`PAUSED`,`DROPPED`) | changes the list status of one show already on the list |
 | `refresh` | none | asks Kiyori to refresh its lists and extension release times; Kiyori may refuse (`ok=false, error=rate_limited`), at most once per 15 min |
-Result Bundle: `ok` (Boolean), `error` (`not_in_list`|`invalid`|`rate_limited`|`signed_out`|`failed`), nothing else. No titles, no account id, no tokens.
+Result Bundle: `ok` (Boolean; true means the request was ACCEPTED, Kiyori carries it out asynchronously in its main process and the read paths reflect it after the next snapshot refresh), `error` (`not_in_list`|`invalid`|`rate_limited`|`signed_out`|`failed`), nothing else. No titles, no account id, no tokens.
 Rules for Kiyori: one show per call; at most 30 writes per hour per caller uid; reject unknown methods/extras; never add, delete or
 score; log only the method name and the result code. The write is carried out by Kiyori's normal list-update path in its main process
 (the provider process stays credential-free) and the tracker snapshot is refreshed afterwards so reads agree with the write.
