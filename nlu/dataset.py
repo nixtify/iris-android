@@ -59,4 +59,6 @@ def build_training(upto_round=None, held=frozenset()):
     rows += [(l, t, 0.6, "gram", lang) for l, t, lang in grammar_gen.generate() if normalize(t) not in held]
     rows += [(l, t, 0.6, "lex", lang) for l, t, lang in lex_gen.generate() if normalize(t) not in held]
     rows += [(l, t, 4.0, "real", "") for l, t in read("real.tsv")]
+    # Speech-to-text garbles of the owner's real commands ("Oi mama" = call mama); never anything from the held-out sets.
+    rows += [(l, t, 3.0, "garble", "") for l, t in read("stt_garble.tsv") if normalize(t) not in held]
     return [(refine_smalltalk(r[0], r[1]),) + tuple(r[1:]) if r[3] in ("gram", "lex") else r for r in rows]
