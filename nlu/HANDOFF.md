@@ -94,4 +94,4 @@ Real school/Untis data, city names, contacts, and Iris's own answers never enter
 | follow-up fragments without context | 31 | 31/31 not confidently wrong | |
 | test, blind … blind5, owner_heldout | | 91-99 % | blind2/4/5 are development sets |
 | blind6/7/8, must_work | | 90-98 % | development sets |
-A new certification set (blind11) must be written before the next claim of a clean number. Known weak spots: small-talk sub-labels; "what is the third one" gets attribute subject; the int8 file can be 1-2 points below the float model.
+**blind11** (79 fresh sentences, written after the round-6 data was frozen, NOT trained on): 97.5 % argmax with the shipped int8 file (build #75), 99 % answered at 0.60, 98.7 % of those right. Misses: "habe ich nach der großen Pause noch Unterricht" (→ next lesson, 0.46) and "hallo Iris, wie schön dich zu hören" (→ generic small talk). It is the current clean certification set; keep it untrained and write blind12 for the next round. Known weak spots: small-talk sub-labels; "what is the third one" gets attribute subject; the int8 file can be 1-2 points below the float model.
