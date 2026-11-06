@@ -1,33 +1,9 @@
 package org.stypox.dicio.iris.dialog
 
-import java.time.LocalDate
-import org.stypox.dicio.iris.nlu.DateExtractor
-import org.stypox.dicio.iris.nlu.Normalizer
 
-/** Questions about the weather answer just given ("do I need an umbrella?", "how warm is it?"), answered from what was shown, without asking again. */
+/** Answers to questions about the weather answer just given ("do I need an umbrella?", "how warm is it?"), answered from what was shown, without asking again. */
 object WeatherTalk {
     enum class Attr { RAIN, TEMPERATURE, CLOTHES, CONDITION }
-
-    private val rain = Regex("(?iu)\\b(?:regen\\w*|regnet|rain\\w*|schirm|umbrella|nass|wet|niederschlag)\\b")
-    private val temp = Regex("(?iu)\\b(?:warm|kalt|heiß|heiss|grad|temperatur|temperature|cold|hot|degrees|wie warm|how warm|how cold)\\b")
-    private val clothes = Regex("(?iu)\\b(?:jacke|jacket|mantel|coat|pullover|pulli|sweater|mütze|schal|scarf|anziehen|wear|dress)\\b")
-    private val cond = Regex("(?iu)\\b(?:sonne|sonnig|sunny|sun|wolken|bewölkt|cloud\\w*|wind\\w*|sturm|storm\\w*|schnee|snow\\w*|nebel|fog\\w*|gewitter)\\b")
-    private val pointer = Regex("(?iu)\\b(?:dort|da|there|das|it|heute abend|tonight)\\b|^(?:und|and)\\b")
-
-    /** Null unless the sentence asks about the weather just shown: no new day, no new place, short, and one clear attribute. */
-    fun detect(text: String, today: LocalDate = LocalDate.now()): Attr? {
-        val t = text.trim().trimEnd('?', '.', '!', ' ')
-        if (t.isEmpty() || t.split(Regex("\\s+")).size > 9) return null
-        if (DateExtractor.extract(Normalizer.normalize(t), today).slot != null) return null
-        if (Regex("(?iu)\\b(?:in|im|bei|nach|for|at)\\s+\\p{Lu}").containsMatchIn(t)) return null
-        return when {
-            rain.containsMatchIn(t) -> Attr.RAIN
-            clothes.containsMatchIn(t) -> Attr.CLOTHES
-            temp.containsMatchIn(t) -> Attr.TEMPERATURE
-            cond.containsMatchIn(t) && pointer.containsMatchIn(t) -> Attr.CONDITION
-            else -> null
-        }
-    }
 
     fun say(e: Entity, attr: Attr, de: Boolean): String {
         val a = e.attrs
@@ -58,30 +34,30 @@ object WeatherTalk {
     }
 }
 
-/** Date and place words that point back to the turn before ("what is on my calendar then?", "the weather there?") so a new request keeps them. */
+/**
+ * Values that point back to the turn before ("what is on then?", "the weather there"): the network says per value where it comes from (src_date / src_place / src_person = ctx);
+ * here the value is taken from the last request. No word lists.
+ */
 object Carry {
-    private val dateDeictic = Regex("(?iu)\\b(?:dann|an dem tag|an diesem tag|am selben tag|zur selben zeit|then|that day|on that day|same day)\\b")
-    private val placeDeictic = Regex("(?iu)\\b(?:dort|dorthin|dahin|there)\\b")
-
-    fun apply(frame: Frame, text: String, state: DialogState, today: LocalDate = LocalDate.now()): Frame {
+    fun apply(frame: Frame, state: DialogState): Frame {
         val last = state.lastFrameFresh() ?: return frame
-        val n = Normalizer.normalize(text)
-        val hasOwnDate = DateExtractor.extract(n, today).slot != null
         var out = frame
-        if (!hasOwnDate && dateDeictic.containsMatchIn(text)) {
+        if (frame.heads["src_date"] == "ctx") {
             val lastDate = last.routed?.date
             val lastUntis = last.untis
             out = when {
                 out.routed != null && lastDate != null -> out.copy(routed = out.routed!!.copy(date = lastDate))
-                out.untis != null && lastDate != null -> out.copy(untis = org.stypox.dicio.iris.untis.UntisCommands.forView(out.untis!!.view, "", lastDate.date).copy(alternatives = out.untis!!.alternatives))
+                out.untis != null && lastDate != null -> out.copy(untis = org.stypox.dicio.iris.untis.UntisCommands.forView(out.untis!!.view, "", lastDate.date).copy(alternatives = out.untis!!.alternatives, single = out.untis!!.single))
                 out.routed != null && lastUntis != null -> out.copy(routed = out.routed!!.copy(date = org.stypox.dicio.iris.nlu.DateSlot(lastUntis.from)))
                 out.untis != null && lastUntis != null -> out.copy(untis = out.untis!!.copy(from = lastUntis.from, to = lastUntis.to, explicit = true))
+                last.slots["from"] != null && out.label == "anime_airing" -> out.copy(slots = out.slots + ("from" to last.slots.getValue("from")) + ("to" to (last.slots["to"] ?: last.slots.getValue("from"))))
                 else -> out
             }
         }
-        if (placeDeictic.containsMatchIn(text) && out.routed != null && out.routed!!.place == null) {
+        if (frame.heads["src_place"] == "ctx" && out.routed != null && out.routed!!.place == null) {
             (last.routed?.place ?: state.recent("place")?.title)?.let { out = out.copy(routed = out.routed!!.copy(place = it, clarification = null)) }
         }
+        if (frame.heads["src_person"] == "ctx") state.recent("contact")?.let { out = out.copy(slots = out.slots + ("person" to it.title)) }
         return out
     }
 }

@@ -185,12 +185,12 @@ class TrackerService(private val context: Context) {
      * Anime calendar for the days [from] until [toExclusive] (the past is allowed). Default scope is the user's own list; [all] means exactly
      * what Kiyori's calendar screen shows with its own filters, and is only used when the user asked for everything.
      */
-    suspend fun calendarAnswer(from: LocalDate, toExclusive: LocalDate, all: Boolean, label: String, locale: Locale): Answer {
+    suspend fun calendarAnswer(from: LocalDate, toExclusive: LocalDate, all: Boolean, label: String, locale: Locale, upcomingOnly: Boolean = false): Answer {
         val en = locale.language != "de"
         val zone = ZoneId.systemDefault()
         val caps = capabilities()
         val fromI = from.atStartOfDay(zone).toInstant(); val toI = toExclusive.atStartOfDay(zone).toInstant()
-        val rows: List<AiringItem> = when {
+        val rows0: List<AiringItem> = when {
             caps.calendar -> when (val r = query("calendar", mapOf("from" to fromI.epochSecond.toString(), "to" to toI.epochSecond.toString(), "scope" to if (all) "all" else "mine")) { c -> airingRow(c) }) {
                 is TrackerData.Ok -> r.value.sortedBy { it.airingAt }
                 else -> return failure(r, en)
@@ -204,13 +204,22 @@ class TrackerService(private val context: Context) {
                 null, null, ok = false,
             )
         }
+        val nowEpoch = Instant.now().epochSecond
+        val rows = if (upcomingOnly) rows0.filter { it.airingAt >= nowEpoch } else rows0
+        if (upcomingOnly && rows.isEmpty()) return Answer(if (en) "Nothing more is airing $label." else "Es kommt $label nichts mehr raus.", null, null)
+        if (upcomingOnly) return calendarListAnswer(rows, all, if (en) "still to come $label" else "$label noch", locale, from, toExclusive, yes = true)
         if (rows.isEmpty()) return Answer(
             if (all) (if (en) "Nothing is in the calendar $label." else "Im Kalender steht $label nichts.")
             else (if (en) "Nothing from your list airs $label." else "Aus deiner Liste erscheint $label nichts."), null, null,
         )
+        return calendarListAnswer(rows, all, label, locale, from, toExclusive)
+    }
+
+    private fun calendarListAnswer(rows: List<AiringItem>, all: Boolean, label: String, locale: Locale, from: LocalDate, toExclusive: LocalDate, yes: Boolean = false): Answer {
+        val en = locale.language != "de"
         val shown = rows.take(MAX_ITEMS)
         val items = shown.map { Item(it.title, "${episodeLabel(it.episode, en)} · ${dayTimeIf(it.airingAt, locale, toExclusive.isAfter(from.plusDays(1)))}${shiftNote(it.airingAt, it.previousAiringAt, it.source, locale)}", it.cover, it.url) }
-        val head = if (all) (if (en) "${rows.size} in the calendar $label:" else "${rows.size} im Kalender $label:") else (if (en) "${rows.size} from your list $label:" else "${rows.size} aus deiner Liste $label:")
+        val head = if (yes) (if (en) "Yes, ${rows.size} more: " else "Ja, noch ${rows.size}:") else if (all) (if (en) "${rows.size} in the calendar $label:" else "${rows.size} im Kalender $label:") else (if (en) "${rows.size} from your list $label:" else "${rows.size} aus deiner Liste $label:")
         val spoken = spokenList(rows.map { it.english to timeOfSpoken(it.airingAt, locale) }, en)
         return Answer(head, mediaList(label.replaceFirstChar { it.uppercase() }, items, (rows.size - shown.size).coerceAtLeast(0)), "$label: $spoken",
             shown = animeShown(shown.map { AnimeRow(it.id, it.title, null, it.episode, it.airingAt) }, locale))

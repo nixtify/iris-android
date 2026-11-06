@@ -12,6 +12,10 @@ data class Frame(
     val routed: RoutedIntent? = null,
     val untis: UntisRequest? = null,
     val slots: Map<String, String> = emptyMap(),
+    /** The network's decisions for this request (nav, attr, tt, brk, rel, scope, status, ep, src_*): what the executors read instead of guessing from words. */
+    val heads: Map<String, String> = emptyMap(),
+    /** Which values the sentence itself carried (date, time, place, duration, person, ...): part of the context the network sees next turn. */
+    val explicit: Set<String> = emptySet(),
 )
 
 /** Something Iris showed or used, which a later sentence can point at: a lesson, a contact, a song, a place. */
@@ -30,6 +34,7 @@ class ShownList(val type: String, val items: List<Entity>, val focus: Int)
 class DialogState(private val clock: () -> Long = { System.currentTimeMillis() }, private val ttlMs: Long = 20 * 60_000L) {
     var lastFrame: Frame? = null; private set
     private var lastFrameAt = 0L
+    private var prevLabel = ""
     private var shown: ShownList? = null
     private var shownAt = 0L
     private val recent = HashMap<String, Pair<Entity, Long>>()
@@ -41,12 +46,31 @@ class DialogState(private val clock: () -> Long = { System.currentTimeMillis() }
     var lastReplyText: String? = null; private set
     private var lastReplyAt = 0L
 
+    /** The conversation as the network reads it. [expect]/[slot] say what Iris is waiting for (supplied by the assistant, which owns the open question). */
+    fun brainContext(expect: String = "", slot: String = ""): app.iris.brain.BrainContext {
+        val last = lastFrameFresh()
+        val list = shownFresh()
+        val weatherOnScreen = last?.label == "weather" && recent("weather") != null
+        val shownType = when { last == null -> ""; weatherOnScreen -> "weather"; list != null -> list.type; else -> "" }
+        val titles = when { weatherOnScreen -> listOfNotNull(recent("weather")?.title); shownType.isNotEmpty() -> list?.items?.map { it.title }.orEmpty(); else -> emptyList() }
+        val focus = when { weatherOnScreen -> 0; shownType.isNotEmpty() -> list?.focus ?: -1; else -> -1 }
+        val has = buildSet {
+            addAll(last?.explicit.orEmpty())
+            if (recent("place") != null) add("place")
+            if (recent("contact") != null) add("person")
+            if (recent("song") != null) add("song")
+        }.toList()
+        val age = if (last == null) 0 else (clock() - lastFrameAt).let { if (it < 120_000L) 0 else if (it < 600_000L) 1 else 2 }
+        val exp = expect.ifEmpty { if (choiceFresh() != null) "choice" else "" }
+        return app.iris.brain.BrainContext(last?.label.orEmpty(), prevLabel.takeIf { last != null }.orEmpty(), shownType, titles, focus, has, age, exp, slot)
+    }
+
     fun lastFrameFresh(): Frame? = lastFrame?.takeIf { clock() - lastFrameAt <= ttlMs }
     fun shownFresh(): ShownList? = shown?.takeIf { clock() - shownAt <= ttlMs }
     fun recent(type: String): Entity? = recent[type]?.takeIf { clock() - it.second <= 4 * ttlMs }?.first
     fun replyFresh(): String? = lastReplyText?.takeIf { clock() - lastReplyAt <= ttlMs }
 
-    fun done(frame: Frame, replyText: String) { lastFrame = frame; lastFrameAt = clock(); lastReplyText = replyText; lastReplyAt = lastFrameAt }
+    fun done(frame: Frame, replyText: String) { prevLabel = lastFrame?.label.orEmpty(); lastFrame = frame; lastFrameAt = clock(); lastReplyText = replyText; lastReplyAt = lastFrameAt }
     fun show(list: ShownList) { shown = list; shownAt = clock(); list.items.getOrNull(list.focus)?.let { remember(it) } }
     fun remember(e: Entity) { recent[e.type] = e to clock() }
     fun refocus(index: Int) { shown?.let { shown = ShownList(it.type, it.items, index); shownAt = clock(); it.items.getOrNull(index)?.let { e -> remember(e) } } }

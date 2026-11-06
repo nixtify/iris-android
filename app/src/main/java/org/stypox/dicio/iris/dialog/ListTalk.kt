@@ -20,7 +20,7 @@ object ListTalk {
     enum class Attr { ROOM, TIME, TEACHER, LENGTH, SUBJECT, DUE, WHAT }
     data class Ask(val nav: Nav?, val attr: Attr?)
 
-    private val ordinalWords = mapOf(
+    internal val ordinalWords = mapOf(
         "erste" to 1, "ersten" to 1, "zweite" to 2, "zweiten" to 2, "dritte" to 3, "dritten" to 3, "vierte" to 4, "vierten" to 4, "fünfte" to 5, "fünften" to 5,
         "sechste" to 6, "sechsten" to 6, "siebte" to 7, "siebten" to 7, "achte" to 8, "achten" to 8,
         "first" to 1, "second" to 2, "third" to 3, "fourth" to 4, "fifth" to 5, "sixth" to 6, "seventh" to 7, "eighth" to 8,
@@ -41,6 +41,31 @@ object ListTalk {
     private fun pointsBack(t: String) = pointer.containsMatchIn(t) || (t.split(Regex("\\s+")).size <= 3 && !fresh.containsMatchIn(t))
 
     private fun key(title: String): String = Normalizer.normalize(title).split(' ').firstOrNull { it.length >= 4 }?.take(5) ?: Normalizer.normalize(title).take(5)
+
+    // --- the NETWORK decides the kind of navigation and attribute; these only read the VALUE out of the sentence (which ordinal, which subject) ---
+
+    fun navOf(label: String, text: String, items: List<Entity>): Nav? = when (label) {
+        "after" -> Nav.After; "before" -> Nav.Before; "first" -> Nav.First; "last" -> Nav.Last
+        "nth" -> ordinalIn(text)?.let { Nav.Ordinal(it) }
+        "subject" -> subjectIn(text, items)?.let { Nav.Subject(it) }
+        "after_subject" -> (afterSubj.find(text)?.groupValues?.get(1) ?: subjectIn(text, items))?.let { Nav.AfterSubject(it) }
+        else -> null
+    }
+
+    fun attrOf(label: String): Attr? = when (label) {
+        "room" -> Attr.ROOM; "time" -> Attr.TIME; "teacher" -> Attr.TEACHER; "length" -> Attr.LENGTH; "subject" -> Attr.SUBJECT; "due" -> Attr.DUE; "what" -> Attr.WHAT; else -> null
+    }
+
+    fun ordinalIn(text: String): Int? {
+        val raw = text.lowercase()
+        ordinalWords.entries.firstOrNull { Regex("\\b${it.key}\\b").containsMatchIn(raw) }?.let { return it.value }
+        return Regex("(?:^|\\s)(\\d{1,2})\\.?(?:\\s|$)").find(raw)?.groupValues?.get(1)?.toIntOrNull()
+    }
+
+    fun subjectIn(text: String, items: List<Entity>): String? {
+        val n = Normalizer.normalize(text).split(' ')
+        return items.firstOrNull { e -> val k = key(e.title); k.length >= 3 && n.any { w -> w.length >= 3 && (w.startsWith(k) || k.startsWith(w.take(5)) && w.length >= 4) } }?.title
+    }
 
     /** @return null when the sentence is not about the shown list. [items] lets a subject word ("und Mathe?") match what was shown. */
     fun detect(text: String, items: List<Entity>): Ask? {

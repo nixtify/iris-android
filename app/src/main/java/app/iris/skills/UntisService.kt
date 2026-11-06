@@ -64,7 +64,7 @@ class UntisService(private val context: Context) {
             when (request.view) {
                 UntisView.TIMETABLE, UntisView.CANCELLED -> {
                     val to = minOf(request.to, request.from.plusDays(13))
-                    val lessons = client.timetable(s, request.from, to)
+                    val lessons = client.timetable(s, request.from, to).filter { l -> request.subjectHint == null || org.stypox.dicio.iris.dialog.SubjectMatch.matches(displaySubject(l.subject), request.subjectHint) }
                     // Exams and trips can run at the same time as lessons; they are fetched fresh with them.
                     val exams = try { client.exams(s, request.from, to) } catch (_: UntisException) { emptyList() }
                     val projected = (lessons.map { it.date } + exams.map { it.date }).distinct().sorted().flatMap { SchoolSchedule.day(lessons, exams, it) }
@@ -78,12 +78,14 @@ class UntisService(private val context: Context) {
                 }
                 UntisView.HOMEWORK -> {
                     val items = client.homework(s, request.from, request.to).filter { h -> !request.explicit || h.dueDate == null || h.dueDate in request.from..request.to }
+                        .filter { h -> request.subjectHint == null || org.stypox.dicio.iris.dialog.SubjectMatch.matches(displaySubject(h.subject), request.subjectHint) }
                     UntisAnswer(homeworkText(items, en, locale), homeworkSpoken(items, locale), homeworkCard(items, locale),
                         org.stypox.dicio.iris.dialog.ShownList("homework", items.map { h -> org.stypox.dicio.iris.dialog.Entity("homework", displaySubject(h.subject), mapOf(
                             "text" to h.text.replace(Regex("\\s+"), " ").take(300), "due" to (h.dueDate?.let { d -> dayLabelOf(d, locale) }.orEmpty()))) }, -1))
                 }
                 UntisView.EXAMS -> {
                     val all = client.exams(s, request.from, request.to).filter { it.date in request.from..request.to }
+                        .filter { x -> request.subjectHint == null || org.stypox.dicio.iris.dialog.SubjectMatch.matches(displaySubject(x.subject.ifBlank { x.name }), request.subjectHint) }
                         .sortedWith(compareBy<UntisExam> { it.date }.thenBy { it.start ?: java.time.LocalTime.MIN })
                     val items = if (request.single) all.filter { it.date != LocalDate.now() || it.end == null || it.end.isAfter(java.time.LocalTime.now()) }.take(1) else all
                     UntisAnswer(examsText(items, en, locale), examsSpoken(items, locale), examsCard(items, locale),
@@ -157,7 +159,8 @@ class UntisService(private val context: Context) {
     }
 
     /** One actual upcoming/running lesson, with its own room. Never substitute a whole timetable. */
-    private fun singleLessonAnswer(lessons: List<UntisLesson>, exams: List<UntisExam>, request: UntisRequest, locale: Locale): UntisAnswer {
+    private fun singleLessonAnswer(allLessons: List<UntisLesson>, exams: List<UntisExam>, request: UntisRequest, locale: Locale): UntisAnswer {
+        val lessons = if (request.subjectHint == null) allLessons else allLessons.filter { org.stypox.dicio.iris.dialog.SubjectMatch.matches(displaySubject(it.subject), request.subjectHint) }
         val strings = context.createConfigurationContext(android.content.res.Configuration(context.resources.configuration).apply { setLocale(locale) })
         val real = java.time.LocalDateTime.now()
         // A follow-up ("and after that?", "and after biology?") is asked as if it were the moment the earlier lesson ends.

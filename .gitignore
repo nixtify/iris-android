@@ -113,3 +113,6 @@ notes.md
 *.bak
 *.jar
 !gradle/wrapper/gradle-wrapper.jar
+nlu/brain/build/
+nlu/brain/base/base.pt
+nlu/brain/__pycache__/

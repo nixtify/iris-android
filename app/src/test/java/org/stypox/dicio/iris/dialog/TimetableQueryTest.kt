@@ -17,25 +17,23 @@ class TimetableQueryTest : StringSpec({
     )
     val subjects = week.map { it.subject }.distinct()
 
-    "the shapes are recognised" {
-        TimetableQuery.parse("welche Stunde habe ich Montagmorgen", today, subjects)!!.kind shouldBe TimetableQuery.Kind.Part(true)
-        TimetableQuery.parse("what lessons do I have on Monday afternoon", today, subjects)!!.kind shouldBe TimetableQuery.Kind.Part(false)
-        TimetableQuery.parse("welche Stunde habe ich nach der großen Pause am Montag", today, subjects)!!.kind shouldBe TimetableQuery.Kind.AfterBreak(0, false)
-        TimetableQuery.parse("an welchem Tag habe ich Langtag", today, subjects)!!.kind shouldBe TimetableQuery.Kind.LongestDay
-        TimetableQuery.parse("what is my third lesson on Monday", today, subjects)!!.kind shouldBe TimetableQuery.Kind.Nth(3)
-        TimetableQuery.parse("wann ist Montag Schluss", today, subjects)!!.kind shouldBe TimetableQuery.Kind.DayEnd
-        TimetableQuery.parse("when do I have maths this week", today, subjects)!!.kind shouldBe TimetableQuery.Kind.SubjectDays("Mathematik")
-        TimetableQuery.parse("wie wird das Wetter", today, subjects) shouldBe null
-        TimetableQuery.parse("was ist meine nächste Stunde", today, subjects) shouldBe null
+    "the network's heads become queries; only values are read from the sentence" {
+        TimetableQuery.fromHeads(mapOf("tt" to "part_morning"), "welche Stunde habe ich Montagmorgen", today, subjects)!!.kind shouldBe TimetableQuery.Kind.Part(true)
+        TimetableQuery.fromHeads(mapOf("tt" to "break", "brk" to "big", "rel" to "after"), "nach der großen Pause am Montag", today, subjects)!!.kind shouldBe TimetableQuery.Kind.AfterBreak(0, false)
+        TimetableQuery.fromHeads(mapOf("tt" to "nth"), "what is my third lesson on Monday", today, subjects)!!.kind shouldBe TimetableQuery.Kind.Nth(3)
+        TimetableQuery.fromHeads(mapOf("tt" to "subject_days"), "when do I have maths this week", today, subjects)!!.kind shouldBe TimetableQuery.Kind.SubjectDays("Mathematik")
+        TimetableQuery.fromHeads(mapOf("tt" to "day_end"), "wann ist Montag Schluss", today, subjects)!!.day shouldBe mon
+        TimetableQuery.fromHeads(mapOf("tt" to "nth"), "welche Stunde", today, subjects) shouldBe null          // no ordinal in the sentence: ask instead of guessing
+        TimetableQuery.fromHeads(emptyMap(), "was ist meine nächste Stunde", today, subjects) shouldBe null
     }
     "answers come from the week, and keep the day's lessons for follow-ups" {
-        val q = TimetableQuery.parse("welche Stunde habe ich Montag nach der großen Pause", today, subjects)!!
+        val q = TimetableQuery.fromHeads(mapOf("tt" to "break", "brk" to "big", "rel" to "after"), "welche Stunde habe ich Montag nach der großen Pause", today, subjects)!!
         val r = TimetableQuery.answer(q, week, today, true)
         r.text shouldContain "Physik"
         r.lessons.size shouldBe 8
-        TimetableQuery.answer(TimetableQuery.parse("an welchem Tag habe ich Langtag", today, subjects)!!, week, today, true).text shouldContain "Montag"
-        TimetableQuery.answer(TimetableQuery.parse("die dritte Stunde am Montag", today, subjects)!!, week, today, true).text shouldContain "Mathematik"
-        TimetableQuery.answer(TimetableQuery.parse("wann ist Montag Schluss", today, subjects)!!, week, today, true).text shouldContain "15:30"
-        TimetableQuery.answer(TimetableQuery.parse("wann habe ich Mathe", today, subjects)!!, week, today, true).text shouldContain "Mathematik"
+        TimetableQuery.answer(TimetableQuery.fromHeads(mapOf("tt" to "longest_day"), "an welchem Tag habe ich Langtag", today, subjects)!!, week, today, true).text shouldContain "Montag"
+        TimetableQuery.answer(TimetableQuery.fromHeads(mapOf("tt" to "nth"), "die dritte Stunde am Montag", today, subjects)!!, week, today, true).text shouldContain "Mathematik"
+        TimetableQuery.answer(TimetableQuery.fromHeads(mapOf("tt" to "day_end"), "wann ist Montag Schluss", today, subjects)!!, week, today, true).text shouldContain "15:30"
+        TimetableQuery.answer(TimetableQuery.fromHeads(mapOf("tt" to "subject_days"), "wann habe ich Mathe", today, subjects)!!, week, today, true).text shouldContain "Mathematik"
     }
 })

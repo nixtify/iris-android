@@ -45,6 +45,29 @@ class CalendarService(private val context: Context) {
     private fun error(locale: Locale, de: String, en: String) =
         pack(locale).render(Situation.ERROR, mapOf("reason" to if (en(locale)) en else de)) ?: if (en(locale)) en else de
 
+    /** "When is my next appointment": the first appointment that has not ended yet, looking up to 60 days ahead. */
+    suspend fun nextAppointment(locale: Locale): Result {
+        if (!canRead) return Result.NeedsPermission(
+            if (en(locale)) "I need calendar access for that. Allow it in Settings, Services." else "Dafür brauche ich Zugriff auf den Kalender. Erlaube ihn unter Einstellungen, Dienste.", write = false,
+        )
+        return try {
+            val calendars = withContext(Dispatchers.IO) { store.calendars() }
+            if (calendars.isEmpty()) return Result.Text(error(locale, "Es ist kein lesbarer, eingeblendeter Kalender vorhanden.", "No readable visible calendar is available."))
+            val now = System.currentTimeMillis()
+            val next = withContext(Dispatchers.IO) { store.events(LocalDate.now(), 60, calendars) }.filter { it.end > now || it.allDay }.minByOrNull { it.begin }
+            val e = en(locale)
+            if (next == null) return Result.Text(if (e) "I find no appointment in the next 60 days." else "Ich finde in den nächsten 60 Tagen keinen Termin.")
+            val zone = ZoneId.systemDefault()
+            val start = Instant.ofEpochMilli(next.begin).atZone(zone)
+            val day = start.toLocalDate().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale))
+            val title = next.title.ifBlank { if (e) "Untitled" else "Ohne Titel" }
+            val time = if (next.allDay) (if (e) "all day" else "ganztägig") else ClockFormat.formatter(context, locale).format(start)
+            Result.Text(if (e) "Your next appointment: $title, $day, $time." else "Dein nächster Termin: $title, $day, $time.")
+        } catch (_: Exception) {
+            Result.Text(error(locale, "Die Kalenderdaten konnten nicht gelesen werden.", "Calendar data could not be read."))
+        }
+    }
+
     suspend fun agenda(request: RoutedIntent, locale: Locale): Result {
         if (!canRead) return Result.NeedsPermission(
             if (en(locale)) "I need calendar access for that. Allow it in Settings, Services." else "Dafür brauche ich Zugriff auf den Kalender. Erlaube ihn unter Einstellungen, Dienste.",

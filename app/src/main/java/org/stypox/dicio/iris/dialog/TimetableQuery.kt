@@ -45,42 +45,29 @@ object TimetableQuery {
             "mark" to (if (s.cancelled) "CANCELLED" else "REGULAR"), "day" to day, "minutes" to java.time.Duration.between(s.start, s.end).toMinutes().toString(), "date" to s.date.toString()))
     }
 
-    private val ord = mapOf("erste" to 1, "zweite" to 2, "dritte" to 3, "vierte" to 4, "fünfte" to 5, "sechste" to 6, "siebte" to 7, "achte" to 8, "neunte" to 9, "zehnte" to 10,
-        "first" to 1, "second" to 2, "third" to 3, "fourth" to 4, "fifth" to 5, "sixth" to 6, "seventh" to 7, "eighth" to 8)
-
-    /** Null if the sentence is an ordinary timetable question the normal path answers. */
-    fun parse(text: String, today: LocalDate, subjects: Collection<String> = emptyList()): Query? {
-        val raw = text.lowercase()
-        val n = Normalizer.normalize(text)
-        val date = DateExtractor.extract(n, today).slot?.date
-        val brk = Regex("(?iu)\\b(nach|vor|after|before)\\s+(?:der|dem|the)\\s+(große[nr]?|grossen?|lange[nr]?|erste[nr]?|zweite[nr]?|dritte[nr]?|mittags|big|long|first|second|third|lunch)?\\s*(?:pause|break|mittagspause|lunch break)").find(raw)
-        if (brk != null) {
-            val before = brk.groupValues[1] in setOf("vor", "before")
-            val w = brk.groupValues[2]
-            val which = when { w.startsWith("erste") || w == "first" -> 1; w.startsWith("zweite") || w == "second" -> 2; w.startsWith("dritte") || w == "third" -> 3; w.startsWith("mittag") || w == "lunch" -> -1; else -> 0 }
-            return Query(Kind.AfterBreak(which, before), date, false)
+    /**
+     * The network decides WHAT is asked (head tt, brk, rel); only the values are read here: the day (date parser), the ordinal (nth lesson) and the subject (one of the
+     * subjects of the fetched week). Null if the sentence is an ordinary timetable question, or a needed value is missing.
+     */
+    fun fromHeads(heads: Map<String, String>, text: String, today: LocalDate, subjects: Collection<String> = emptyList()): Query? {
+        val tt = heads["tt"] ?: return null
+        val date = DateExtractor.extract(Normalizer.normalize(text), today).slot?.date
+        val kind: Kind = when (tt) {
+            "part_morning" -> Kind.Part(true)
+            "part_afternoon" -> Kind.Part(false)
+            "nth" -> Kind.Nth(ListTalk.ordinalIn(text) ?: return null)
+            "last" -> Kind.Last
+            "break" -> Kind.AfterBreak(when (heads["brk"]) { "first" -> 1; "second" -> 2; "third" -> 3; "lunch" -> -1; else -> 0 }, heads["rel"] == "before")
+            "day_start" -> Kind.DayStart
+            "day_end" -> Kind.DayEnd
+            "longest_day" -> Kind.LongestDay
+            "shortest_day" -> Kind.ShortestDay
+            "free" -> Kind.FreePeriods
+            "subject_days" -> Kind.SubjectDays(SubjectMatch.find(text, subjects) ?: return null)
+            else -> return null
         }
-        if (Regex("(?iu)\\b(?:langtag|längste[nr]? tag|longest day|long day|meisten stunden|most lessons)\\b").containsMatchIn(raw)) return Query(Kind.LongestDay, null, true)
-        if (Regex("(?iu)\\b(?:kürzeste[nr]? tag|shortest day|am wenigsten stunden|früh(?:esten)? schluss|earliest finish)\\b").containsMatchIn(raw)) return Query(Kind.ShortestDay, null, true)
-        if (Regex("(?iu)\\b(?:freistunde|freistunden|springstunde|free period|free periods|gap lesson|zwischenstunde)\\b").containsMatchIn(raw)) return Query(Kind.FreePeriods, date, date == null)
-        if (Regex("(?iu)\\b(?:schulschluss|schluss|feierabend|wann habe ich aus|wann endet|wann ist .* aus|finish|end of school|school ends|when do i finish|last lesson ends)\\b").containsMatchIn(raw)) return Query(Kind.DayEnd, date, false)
-        if (Regex("(?iu)\\b(?:schulbeginn|wann fängt .* an|wann beginnt|wann geht .* los|when does school start|start of school|school starts|first lesson starts)\\b").containsMatchIn(raw)) return Query(Kind.DayStart, date, false)
-        Regex("(?iu)\\b(?:die |der |the )?(${ord.keys.joinToString("|")})\\s+(?:stunde|lesson|class|period)\\b").find(raw)?.let { return Query(Kind.Nth(ord.getValue(it.groupValues[1])), date, false) }
-        Regex("(?iu)\\b(?:stunde|lesson|class|period)\\s+(\\d{1,2})\\b").find(raw)?.let { return Query(Kind.Nth(it.groupValues[1].toInt()), date, false) }
-        if (Regex("(?iu)\\b(?:letzte|last)\\s+(?:stunde|lesson|class|period)\\b|\\bals letztes\\b").containsMatchIn(raw)) return Query(Kind.Last, date, false)
-        if (Regex("(?iu)\\b(?:als erstes|erste stunde|first lesson|first class|first period|als erste stunde)\\b").containsMatchIn(raw)) return Query(Kind.First, date, false)
-        val part = Regex("(?iu)(?:\\b|(?<=\\p{L}))(morgens|vormittags?|früh|morning|nachmittags?|afternoon|abends?)\\b").find(raw)
-        if (part != null && date != null) return Query(Kind.Part(!part.groupValues[1].startsWith("nach") && !part.groupValues[1].startsWith("after") && !part.groupValues[1].startsWith("abend")), date, false)
-        // "Montagmorgen" / "Dienstagnachmittag" written together
-        Regex("(?iu)(montag|dienstag|mittwoch|donnerstag|freitag|samstag)(morgen|vormittag|nachmittag)").find(raw)?.let {
-            val d = DateExtractor.extract(Normalizer.normalize(it.groupValues[1]), today).slot?.date
-            if (d != null) return Query(Kind.Part(it.groupValues[2] != "nachmittag"), d, false)
-        }
-        // "wann habe ich Mathe" / "when do I have maths this week"
-        if (Regex("(?iu)\\b(?:wann|when|an welchen tagen|which days|wie oft|how often)\\b").containsMatchIn(raw)) {
-            subjects.firstOrNull { s -> s.length >= 3 && raw.contains(s.lowercase().take(4)) }?.let { return Query(Kind.SubjectDays(it), date, date == null) }
-        }
-        return null
+        val weekWide = kind is Kind.LongestDay || kind is Kind.ShortestDay || ((kind is Kind.FreePeriods || kind is Kind.SubjectDays) && date == null)
+        return Query(kind, date, weekWide)
     }
 
     /** The week a question without a day is asked about: from [from] through the end of the next school week. */

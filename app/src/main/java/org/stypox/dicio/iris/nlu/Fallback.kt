@@ -5,6 +5,9 @@ package org.stypox.dicio.iris.nlu
  * WHY it cannot and what would help: a near miss becomes a question ("Meinst du Wecker oder Timer?"), a knowledge question says
  * that it needs the online AI, a fragment asks what it refers to, noise gets an example. Pure and deterministic (no random phrase).
  */
+/** One scored guess of the network. */
+data class Prediction(val label: String, val probability: Float, val margin: Float = 0f)
+
 object Fallback {
     sealed interface Plan {
         data class Run(val label: String) : Plan
@@ -25,7 +28,7 @@ object Fallback {
      * [last] is the function of the previous turn. When the network is unsure and its runner-up IS the previous function, the sentence most
      * likely continues that conversation, so the two swap places (a context prior; it never overrides a confident guess).
      */
-    fun plan(top0: List<IntentClassifier.Prediction>, text: String, last: String? = null): Plan {
+    fun plan(top0: List<Prediction>, text: String, last: String? = null): Plan {
         val top = if (last != null && top0.size >= 2 && top0[0].probability < CUTOFF && top0[1].label == last && top0[0].label != last && top0[1].probability >= 0.15f)
             listOf(top0[1]) + top0.filterIndexed { i, _ -> i != 1 } else top0
         val first = top.firstOrNull() ?: return if (wordCount(text) <= 2) Plan.Fragment else Plan.Unknown

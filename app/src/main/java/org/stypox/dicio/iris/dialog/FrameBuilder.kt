@@ -19,10 +19,29 @@ object FrameBuilder {
         else -> null
     }
 
-    fun build(label: String, text: String, today: LocalDate = LocalDate.now()): Frame {
-        SlotReader.routed(label, text, today)?.let { return Frame(label, routed = it) }
-        SlotReader.untisView(label)?.let { return Frame(label, untis = UntisCommands.forView(it, text, today)) }
-        if (label.startsWith("anime_")) return buildAnime(label, text, today)
+    /**
+     * @param heads the network's decisions for this sentence (nav, attr, tt, scope, status, ep, src_*, fut ...). Where a head exists it decides; the typed parsers
+     * (dates, times, durations, places, names) only read the VALUES. Without heads (a follow-up inside an open question) the parsers read what they find.
+     */
+    fun build(label: String, text: String, today: LocalDate = LocalDate.now(), heads: Map<String, String> = emptyMap()): Frame {
+        val h = heads.filterValues { it != "none" }
+        SlotReader.routed(label, text, today)?.let { r ->
+            val explicit = buildSet {
+                val d = DateExtractor.extract(Normalizer.normalize(text), today)
+                if (h["src_date"] == "utt" || (heads.isEmpty() && d.slot != null)) add("date")
+                if (h["src_time"] == "utt" || (heads.isEmpty() && TimeExtractor.extract(d.rest).time != null)) add("time")
+                if (h["src_place"] == "utt" || (heads.isEmpty() && r.place != null)) add("place")
+                if (r.duration != null) add("duration")
+            }
+            return Frame(label, routed = r, heads = h, explicit = explicit, slots = mapOf("text" to text))
+        }
+        SlotReader.untisView(label)?.let { view ->
+            var req = UntisCommands.forView(view, text, today)
+            if (h["fut"] == "next" && view == org.stypox.dicio.iris.untis.UntisView.EXAMS) req = req.copy(single = true)
+            val explicit = buildSet { if (req.explicit) add("date"); if (h["src_subject"] == "utt") add("subject") }
+            return Frame(label, untis = req, heads = h, explicit = explicit, slots = mapOf("text" to text))
+        }
+        if (label.startsWith("anime_")) return buildAnime(label, text, today, h)
         val value = when (label) {
             "call" -> SlotReader.callTarget(text)
             "navigation" -> SlotReader.destination(text)
@@ -30,35 +49,36 @@ object FrameBuilder {
             "search_web" -> SlotReader.searchQuery(text)
             "memory_remember" -> SlotReader.fact(text)
             "tasks_create" -> SlotReader.taskTitle(text)
-            "anime_title" -> NetCommands.clean(text).takeIf { it.length >= 2 }
             "lyrics", "translate" -> NetCommands.clean(text)
             else -> null
         }
         val slot = primarySlot(label)
-        return Frame(label, slots = if (slot != null && value != null) mapOf(slot to value) else emptyMap())
+        val explicit = if (slot != null && value != null && h["src_person"] != "ctx") setOf(when (slot) { "person" -> "person"; "dest" -> "place"; "song" -> "song"; else -> slot }) else emptySet()
+        return Frame(label, slots = if (slot != null && value != null) mapOf(slot to value) else emptyMap(), heads = h, explicit = explicit)
     }
 
-    /** Anime: days (also past), own list vs everything, episode, list state, show name. Slots stay plain strings. */
-    private fun buildAnime(label: String, text: String, today: LocalDate): Frame {
+    /** Anime: days (also past), own list vs everything, episode, list state, show name. The network decides scope / status / episode kind; the parsers read the numbers and the title. */
+    private fun buildAnime(label: String, text: String, today: LocalDate, h: Map<String, String>): Frame {
         val slots = HashMap<String, String>()
         when (label) {
             "anime_airing" -> {
                 val r = org.stypox.dicio.iris.nlu.AnimeSlots.range(text, today)
                 slots["from"] = r.from.toString(); slots["to"] = r.toExclusive.toString()
-                if (org.stypox.dicio.iris.nlu.AnimeSlots.wantsEverything(text)) slots["scope"] = "all"
+                if (h["scope"] == "all") slots["scope"] = "all"
+                if (h["fut"] == "upcoming") slots["fut"] = "upcoming"
             }
             "anime_progress" -> {
                 org.stypox.dicio.iris.nlu.AnimeSlots.episode(text)?.let { slots["episode"] = it.toString() }
-                if (org.stypox.dicio.iris.nlu.AnimeSlots.isOneMore(text)) slots["delta"] = "1"
+                if (h["ep"] == "one_more") slots["delta"] = "1"
                 org.stypox.dicio.iris.nlu.AnimeSlots.titleGuess(text)?.let { slots["title"] = it }
             }
             "anime_status" -> {
-                app.iris.skills.TrackerContract.parseStatus(text)?.let { slots["status"] = it }
+                h["status"]?.let { slots["status"] = it }
                 org.stypox.dicio.iris.nlu.AnimeSlots.titleGuess(text)?.let { slots["title"] = it }
             }
             "anime_title" -> NetCommands.clean(text).takeIf { it.length >= 2 }?.let { slots["title"] = it }
         }
-        return Frame(label, slots = slots)
+        return Frame(label, slots = slots, heads = h, explicit = if (label == "anime_airing") setOf("date") else emptySet())
     }
 
     private val pronoun = Regex("(?iu)^(?:ihn|sie|ihr|ihm|den|die|das|es|him|her|them|it|that one|der|dort|dorthin|there|hin|dahin)$")
