@@ -178,7 +178,8 @@ class Assistant @Inject constructor(
     /** Everything the conversation remembers between turns: last request, shown lists (lessons), recent contact / song / place. */
     private val dialog = org.stypox.dicio.iris.dialog.DialogState()
 
-    private val repeatAsk = Regex("(?iu)^(?:bitte )?(?:nochmal|noch einmal|noch mal|wiederhole(?: das)?|sag das (?:nochmal|noch einmal)|once more|again|repeat(?: that)?|say that again|come again)\\W*$")
+    private val sayAgain = Regex("(?iu)^(?:bitte )?(?:wiederhole(?: das)?|sag das (?:nochmal|noch einmal|noch mal)|was hast du gesagt|wie bitte|repeat(?: that)?|say that again|what did you say|come again)\\W*$")
+    private val doAgain = Regex("(?iu)^(?:bitte )?(?:mach das |mach es |do that |do it )?(?:nochmal|noch einmal|noch mal|once more|again|schon wieder|wieder)\\W*$")
 
     /** A card for a lesson that was answered out of memory ("and after that?"). */
     private fun lessonCard(e: org.stypox.dicio.iris.dialog.Entity, nav: org.stypox.dicio.iris.dialog.ListTalk.Nav?, de: Boolean): ChatCard {
@@ -202,8 +203,31 @@ class Assistant @Inject constructor(
         val e = list.items[idx]
         dialog.refocus(idx)
         val say = org.stypox.dicio.iris.dialog.ListTalk.say(e, ask, de)
-        skill = "untis"
-        return if (ask.attr == null) Reply(say, card = lessonCard(e, ask.nav, de), spoken = say, quiet = true) else Reply(say)
+        skill = when (e.type) { "anime" -> "tracker"; else -> "untis" }
+        return if (ask.attr == null && e.type == "lesson") Reply(say, card = lessonCard(e, ask.nav, de), spoken = say, quiet = true) else Reply(say)
+    }
+
+    /**
+     * Questions beyond "next lesson": a day part, the nth lesson, after the big break, the longest day, the end of school, a subject's days, free periods.
+     * Answered from the fetched weeks; the result is a lesson list again, so "and after that?", "which room?" keep working. Null = ordinary question.
+     */
+    private suspend fun timetableQuery(text: String, de: Boolean, locale: Locale): Reply? {
+        val today = LocalDate.now()
+        var q = org.stypox.dicio.iris.dialog.TimetableQuery.parse(text, today)
+        var fetched: List<org.stypox.dicio.iris.dialog.Slot>? = null
+        if (q == null && Regex("(?iu)\\b(?:wann|when|an welchen tagen|which days|wie oft|how often)\\b").containsMatchIn(text)) {
+            val (slots, _) = untis.slotsBetween(today, today.plusDays(13), locale)
+            fetched = slots
+            q = org.stypox.dicio.iris.dialog.TimetableQuery.parse(text, today, slots.orEmpty().map { it.subject }.distinct())
+        }
+        q ?: return null
+        val (from, to) = org.stypox.dicio.iris.dialog.TimetableQuery.range(q, today)
+        val (slots, error) = if (fetched != null && q.day == null) fetched to null else untis.slotsBetween(from, if (q.day == null) to else from.plusDays(0), locale)
+        if (slots == null) return Reply(error ?: (if (de) "Der Stundenplan ist gerade nicht erreichbar." else "The timetable is not reachable right now."), ok = false)
+        val r = org.stypox.dicio.iris.dialog.TimetableQuery.answer(q, slots, today, de)
+        if (r.lessons.isNotEmpty()) dialog.show(org.stypox.dicio.iris.dialog.ShownList("lesson", r.lessons.map { org.stypox.dicio.iris.dialog.TimetableQuery.toEntity(it, today, de) }, r.focus))
+        netPath = "timetable query"; netPlan = q.kind::class.simpleName.orEmpty()
+        return Reply(r.text, spoken = r.text)
     }
 
     /** Where Iris asks for a missing detail ("Who should I call?") and the next sentence fills it. */
@@ -245,7 +269,24 @@ class Assistant @Inject constructor(
         }
 
         // 1. Questions about what was just shown ("and after that?", "which room?", "who teaches that?"), and "say that again".
-        if (repeatAsk.matches(text.trim())) dialog.replyFresh()?.let { return Reply(it) }
+        // 0. Options Iris offered earlier ("which number?"): chosen in any wording, also one turn later.
+        dialog.choiceFresh()?.takeIf { Fallback.wordCount(text) <= 4 }?.let { c ->
+            org.stypox.dicio.iris.dialog.PickTalk.pick(text, c.items)?.let { i ->
+                dialog.clearChoice()
+                if (c.kind == "contact") offeredContacts.getOrNull(i)?.let { netPath = "pick contact"; netPlan = "PickTalk"; skill = "call"; return callEntry(it, de) }
+            }
+        }
+        // 0b. A switch without an object ("and off again", "mach es wieder an") means the switch used last.
+        org.stypox.dicio.iris.dialog.Toggle.resolve(text, dialog.lastFrameFresh()?.label)?.let { label ->
+            netPath = "switch back"; netPlan = "Toggle -> $label"
+            run(org.stypox.dicio.iris.dialog.FrameBuilder.build(label, text, today))?.let { return it }
+        }
+        if (sayAgain.matches(text.trim())) dialog.replyFresh()?.let { netPath = "repeat text"; return Reply(it) }
+        // "Again" / "nochmal": do the last thing once more with fresh data (a second timer, the same call, the weather now).
+        if (doAgain.matches(text.trim())) dialog.lastFrameFresh()?.let { last -> netPath = "repeat action ${last.label}"; run(last)?.let { return it } }
+        dialog.recent("weather")?.takeIf { dialog.lastFrameFresh()?.label == "weather" }?.let { w ->
+            org.stypox.dicio.iris.dialog.WeatherTalk.detect(text, today)?.let { a -> netPath = "weather memory"; netPlan = "WeatherTalk"; skill = "weather"; return Reply(org.stypox.dicio.iris.dialog.WeatherTalk.say(w, a, de)) }
+        }
         askShown(text, top, de)?.let { netPath = "list memory"; netPlan = "ListTalk"; return it }
 
         // 2. A short sentence that changes the last request ("and tomorrow?", "no, I meant Tuesday") keeps the function and the details it does not mention.
@@ -269,7 +310,7 @@ class Assistant @Inject constructor(
         val lastLabel = dialog.lastFrameFresh()?.label
         return when (plan) {
             is Fallback.Plan.Run -> {
-                val frame = org.stypox.dicio.iris.dialog.FrameBuilder.fill(org.stypox.dicio.iris.dialog.FrameBuilder.build(plan.label, text, today), dialog)
+                val frame = org.stypox.dicio.iris.dialog.Carry.apply(org.stypox.dicio.iris.dialog.FrameBuilder.fill(org.stypox.dicio.iris.dialog.FrameBuilder.build(plan.label, text, today), dialog), text, dialog, today)
                 run(frame) ?: Reply((if (de) "Das Netz hat „${plan.label}“ erkannt, dafür kann ich noch nichts ausführen." else "The network recognised “${plan.label}”, but I cannot run that yet."), ok = false)
             }
             is Fallback.Plan.Clarify -> { pending = Pending.Choose2(plan.first, plan.second, text); Reply(Fallback.message(plan, de, online), ok = false) }
@@ -529,12 +570,15 @@ class Assistant @Inject constructor(
             )
             IntentKind.WEATHER -> {
                 val card = weather.card(intent, locale)
-                if (card != null) { val say = weather.spoken(card, locale.language != "de"); Reply(say, card = card, spoken = say, quiet = true) }
+                if (card != null) { val say = weather.spoken(card, locale.language != "de"); dialog.remember(org.stypox.dicio.iris.dialog.Entity("weather", card.city, mapOf("period" to card.period, "condition" to card.condition, "temperature" to card.temperature, "range" to card.range.orEmpty(), "rain" to (card.rainChance?.toString().orEmpty())))); Reply(say, card = card, spoken = say, quiet = true) }
                 else Reply(weather.answer(intent, locale))
             }
             IntentKind.CALENDAR_QUERY -> when (val r = calendar.agenda(intent, locale)) {
                 is CalendarService.Result.Text -> Reply(r.text)
-                is CalendarService.Result.Agenda -> Reply(r.text, card = r.card, spoken = r.text, quiet = true)
+                is CalendarService.Result.Agenda -> {
+                    if (r.events.isNotEmpty()) dialog.show(org.stypox.dicio.iris.dialog.ShownList("event", r.events.map { (title, time, allDay) -> org.stypox.dicio.iris.dialog.Entity("event", title, buildMap { time?.let { put("time", it) }; put("allDay", allDay.toString()) }) }, -1))
+                    Reply(r.text, card = r.card, spoken = r.text, quiet = true)
+                }
                 is CalendarService.Result.NeedsPermission -> Reply(r.text, ok = false)
             }
             IntentKind.CALENDAR_CREATE -> advance(CalendarDraft.parse(raw, LocalDate.now()), locale, say)
@@ -616,6 +660,7 @@ class Assistant @Inject constructor(
         frame.routed?.let { return handle(it, text, lang, locale, say) }
         frame.untis?.let { request ->
             skill = "untis"
+            if (request.view in setOf(org.stypox.dicio.iris.untis.UntisView.TIMETABLE, org.stypox.dicio.iris.untis.UntisView.NEXT_LESSON, org.stypox.dicio.iris.untis.UntisView.ROOM)) timetableQuery(text, de, locale)?.let { return it }
             val a = untis.answerStructured(request, locale)
             a.shown?.let { dialog.show(it) }
             return if (a.card != null) Reply(a.text, card = a.card, spoken = a.spoken, quiet = true) else Reply(a.text, ok = a.spoken != null, spoken = a.spoken)
@@ -1083,10 +1128,14 @@ class Assistant @Inject constructor(
         }
         if (found.size == 1) return callEntry(found.first(), de)
         pending = Pending.CallChoose(found)
+        offeredContacts = found
+        dialog.offer(org.stypox.dicio.iris.dialog.Choice("contact", found.map { org.stypox.dicio.iris.dialog.Entity("contact", it.name, mapOf("label" to (it.label ?: ""), "number" to it.number)) }))
         val names = found.mapIndexed { i, e -> "${i + 1}: ${e.name}" + (e.label?.let { " ($it)" } ?: "") }.joinToString(", ")
         val ask = if (de) "Welche Nummer soll ich wählen? $names." else "Which number should I dial? $names."
         return Reply(ask, card = ChatCard.Contacts(found), quiet = true, spoken = ask)
     }
+
+    private var offeredContacts: List<ChatCard.Contacts.Entry> = emptyList()
 
     private fun callEntry(e: ChatCard.Contacts.Entry, de: Boolean): Reply {
         pending = null

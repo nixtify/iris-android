@@ -35,7 +35,7 @@ class CalendarService(private val context: Context) {
     sealed interface Result {
         data class Text(val text: String) : Result
         /** The agenda with a card to draw instead of the text. */
-        data class Agenda(val text: String, val card: app.iris.assistant.ChatCard.Agenda) : Result
+        data class Agenda(val text: String, val card: app.iris.assistant.ChatCard.Agenda, val events: List<Triple<String, String?, Boolean>> = emptyList()) : Result
         /** The text names what is missing; the permission is read access or write access. */
         data class NeedsPermission(val text: String, val write: Boolean) : Result
     }
@@ -82,7 +82,7 @@ class CalendarService(private val context: Context) {
                 },
                 more = (events.size - 8).coerceAtLeast(0),
             )
-            Result.Agenda(text, card)
+            Result.Agenda(text, card, events.take(25).map { ev -> Triple(ev.title.ifBlank { if (e) "Untitled" else "Ohne Titel" }, if (ev.allDay) null else Instant.ofEpochMilli(ev.begin).atZone(zone).format(short) + " – " + Instant.ofEpochMilli(ev.end).atZone(zone).format(short), ev.allDay) })
         } catch (_: Exception) {
             Result.Text(error(locale, "Die Kalenderdaten konnten nicht gelesen werden. Bitte Zugriff und Kalenderanbieter prüfen.", "Calendar data could not be read. Please check access and the calendar provider."))
         }

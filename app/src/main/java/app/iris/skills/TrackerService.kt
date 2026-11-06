@@ -213,7 +213,7 @@ class TrackerService(private val context: Context) {
         val head = if (all) (if (en) "${rows.size} in the calendar $label:" else "${rows.size} im Kalender $label:") else (if (en) "${rows.size} from your list $label:" else "${rows.size} aus deiner Liste $label:")
         val spoken = spokenList(rows.map { it.english to timeOfSpoken(it.airingAt, locale) }, en)
         return Answer(head, mediaList(label.replaceFirstChar { it.uppercase() }, items, (rows.size - shown.size).coerceAtLeast(0)), "$label: $spoken",
-            shown = animeShown(shown.map { Triple(it.id, it.title, null) }))
+            shown = animeShown(shown.map { AnimeRow(it.id, it.title, null, it.episode, it.airingAt) }, locale))
     }
 
     /** Shows whose release time was moved (by an extension refresh or AniList), so the user can see what shifted. */
@@ -234,8 +234,11 @@ class TrackerService(private val context: Context) {
     }
 
     /** The shows just listed, so "I watched the second one" or "set that one to paused" can point at them. */
-    private fun animeShown(entries: List<Triple<Long, String, Int?>>) = org.stypox.dicio.iris.dialog.ShownList("anime",
-        entries.map { (id, title, progress) -> org.stypox.dicio.iris.dialog.Entity("anime", title, buildMap { put("id", id.toString()); progress?.let { put("progress", it.toString()) } }) }, if (entries.size == 1) 0 else -1)
+    private data class AnimeRow(val id: Long, val title: String, val progress: Int? = null, val episode: Int? = null, val at: Long? = null)
+    private fun animeShown(entries: List<AnimeRow>, locale: Locale) = org.stypox.dicio.iris.dialog.ShownList("anime",
+        entries.map { r -> org.stypox.dicio.iris.dialog.Entity("anime", r.title, buildMap {
+            put("id", r.id.toString()); r.progress?.let { put("progress", it.toString()) }; r.episode?.let { put("episode", it.toString()) }; r.at?.let { put("time", dayTime(it, locale)) } }) },
+        if (entries.size == 1) 0 else -1)
 
     private fun airingRow(c: Cursor): AiringItem? = AiringItem(
         id = c.long("media_id") ?: return null, romaji = c.str("title_romaji") ?: c.str("title_english") ?: return null,
@@ -295,7 +298,7 @@ class TrackerService(private val context: Context) {
                         if (en) "You have ${behind.size} to catch up on:" else "Bei ${behind.size} bist du noch im Rückstand:",
                         mediaList(if (en) "Behind" else "Im Rückstand", items, (behind.size - MAX_ITEMS).coerceAtLeast(0)),
                         spokenBehind(behind, en),
-                        shown = animeShown(behind.take(MAX_ITEMS).map { Triple(it.id, it.title, it.progress) }),
+                        shown = animeShown(behind.take(MAX_ITEMS).map { AnimeRow(it.id, it.title, it.progress, it.progress + 1, null) }, locale),
                     )
                 }
             }
@@ -315,7 +318,7 @@ class TrackerService(private val context: Context) {
                     if (en) "Next up:" else "Als Nächstes:",
                     mediaList(if (en) "Next episode" else "Nächste Folge", listOf(Item(next.title, "${episodeLabel(next.episode, en)} · ${dayTime(next.airingAt, locale)}", next.cover, next.url))),
                     next.english?.let { "$it, ${episodeLabel(next.episode, en)}, ${dayTime(next.airingAt, locale)}" },
-                    shown = animeShown(listOf(Triple(next.id, next.title, null))),
+                    shown = animeShown(listOf(AnimeRow(next.id, next.title, null, next.episode, next.airingAt)), locale),
                 )
             }
             else -> failure(r, en)

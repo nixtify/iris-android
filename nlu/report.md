@@ -1,6 +1,6 @@
 # Intent model report
 
-Training rows: 34797 (older templates 1819 at weight 0.5, curated incl. 11 rounds 29266: good en 6420, bad en 8154, good de 6495, bad de 8197 (bad at weight 0.5), real spoken 161 at weight 4), labels: 61, features kept: 30414, model file: 15.16 MB
+Training rows: 34943 (older templates 1819 at weight 0.5, curated incl. 12 rounds 29412: good en 6453, bad en 8194, good de 6528, bad de 8237 (bad at weight 0.5), real spoken 161 at weight 4), labels: 61, features kept: 31192, model file: 15.55 MB
 Hand-written test set: 150 sentences, accuracy 100.0% (pruned model as shipped: 100.0%)
 
 ## Per intent (right / total)

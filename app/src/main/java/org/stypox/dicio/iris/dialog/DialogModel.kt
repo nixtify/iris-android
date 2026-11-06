@@ -17,6 +17,9 @@ data class Frame(
 /** Something Iris showed or used, which a later sentence can point at: a lesson, a contact, a song, a place. */
 data class Entity(val type: String, val title: String, val attrs: Map<String, String> = emptyMap())
 
+/** Options Iris offered and is waiting to have one chosen ("which number?"). [kind] says what picking one does. */
+class Choice(val kind: String, val items: List<Entity>)
+
 /** An ordered list Iris showed (the lessons of a day), with the item the last answer was about. */
 class ShownList(val type: String, val items: List<Entity>, val focus: Int)
 
@@ -30,6 +33,11 @@ class DialogState(private val clock: () -> Long = { System.currentTimeMillis() }
     private var shown: ShownList? = null
     private var shownAt = 0L
     private val recent = HashMap<String, Pair<Entity, Long>>()
+    private var choice: Choice? = null
+    private var choiceAt = 0L
+    fun offer(c: Choice) { choice = c; choiceAt = clock() }
+    fun choiceFresh(): Choice? = choice?.takeIf { clock() - choiceAt <= ttlMs }
+    fun clearChoice() { choice = null }
     var lastReplyText: String? = null; private set
     private var lastReplyAt = 0L
 
@@ -42,5 +50,5 @@ class DialogState(private val clock: () -> Long = { System.currentTimeMillis() }
     fun show(list: ShownList) { shown = list; shownAt = clock(); list.items.getOrNull(list.focus)?.let { remember(it) } }
     fun remember(e: Entity) { recent[e.type] = e to clock() }
     fun refocus(index: Int) { shown?.let { shown = ShownList(it.type, it.items, index); shownAt = clock(); it.items.getOrNull(index)?.let { e -> remember(e) } } }
-    fun clear() { lastFrame = null; shown = null; recent.clear(); lastReplyText = null }
+    fun clear() { lastFrame = null; shown = null; recent.clear(); lastReplyText = null; choice = null }
 }

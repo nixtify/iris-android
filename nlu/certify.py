@@ -8,7 +8,7 @@ from core import Model
 from featurize import normalize
 
 CUT = 0.60
-DEV = ["test.tsv", "blind.tsv", "blind2.tsv", "blind3.tsv", "blind4.tsv", "blind5.tsv", "blind6.tsv", "blind7.tsv", "blind8.tsv", "owner_heldout.tsv"]
+DEV = ["test.tsv", "blind.tsv", "blind2.tsv", "blind3.tsv", "blind4.tsv", "blind5.tsv", "blind6.tsv", "blind7.tsv", "blind8.tsv", "owner_heldout.tsv", "blind9.tsv"]
 D = os.path.join(os.path.dirname(__file__), "data")
 extra = sorted(f for f in os.listdir(D) if f.startswith("blind") and f.endswith(".tsv") and f not in DEV)  # newer sets, e.g. blind7.tsv
 sets = DEV + extra + ["must_work.tsv"]
@@ -29,3 +29,13 @@ for n in sets:
         miss = [(l, g, round(pr, 2), t) for (l, t), (g, pr) in zip(d, p) if g != l or pr < CUT]
         print(f"  must-work: {len(d)-len(miss)}/{len(d)} correct and >= {CUT}; failing:")
         for x in miss: print("   ", x)
+
+
+# Follow-up fragments: the dialogue layer in the app handles these, so the network must be UNSURE (< cutoff) or pick an allowed label; a confident other label fails.
+fu = os.path.join(D, "followups.tsv")
+if os.path.exists(fu):
+    rows = [l.rstrip("\n").split("\t") for l in open(fu, encoding="utf-8") if l.strip() and not l.startswith("#")]
+    p = m.predict([r[0] for r in rows])
+    bad = [(r[0], g, round(pr, 2), r[1]) for r, (g, pr) in zip(rows, p) if pr >= CUT and g not in r[1].split(",")]
+    print(f"\nfollow-ups: {len(rows) - len(bad)}/{len(rows)} fine (unsure or an allowed label)")
+    for b in bad: print("   CONFIDENT WRONG:", b)

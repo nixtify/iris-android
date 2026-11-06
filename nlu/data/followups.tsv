@@ -1,0 +1,33 @@
+# utterance<TAB>allowed network labels (comma) <TAB>handler in the app. The network may be unsure (<0.60) or pick an allowed label; a confident OTHER label is a failure,
+# because the dialogue layer (Kotlin) would then be bypassed or fed the wrong function.
+und danach?	school_next_lesson,school_room,none	ListTalk
+danach die Stunde?	school_next_lesson,school_timetable,none	ListTalk
+and after that?	school_next_lesson,none	ListTalk
+und welcher Raum danach?	school_room,none	ListTalk
+wer unterrichtet das?	school_next_lesson,none	ListTalk
+und Mathe?	school_next_lesson,school_timetable,school_homework,school_room,none	ListTalk
+und die letzte?	school_next_lesson,school_timetable,none	ListTalk
+wie lange geht das?	school_next_lesson,none	ListTalk
+bis wann ist das fällig?	school_homework,tasks_list,none	ListTalk
+and the one before?	school_next_lesson,none	ListTalk
+und morgen?	weather,calendar_query,school_timetable,school_homework,anime_airing,day_overview,none	Ellipsis
+and on Friday?	weather,calendar_query,school_timetable,school_homework,anime_airing,day_overview,none	Ellipsis
+und in Hamburg?	weather,none	Ellipsis
+nein, um acht	alarm_set,timer_set,none	Ellipsis
+no, I meant Tuesday	calendar_query,calendar_create,weather,school_timetable,alarm_set,none	Ellipsis
+nein, Tom	call,none	Ellipsis
+brauche ich einen Schirm?	weather,none	WeatherTalk
+wie warm ist es?	weather,none	WeatherTalk
+und brauche ich eine Jacke?	weather,none	WeatherTalk
+noch einmal	none	Again
+again	none	Again
+nochmal bitte	none	Again
+say that again	none	Again
+und was steht dann im Kalender?	calendar_query,none	Carry
+what is in my calendar then?	calendar_query,none	Carry
+ruf ihn an	call,none	Pronoun
+call her	call,none	Pronoun
+und der Text dazu?	lyrics,none	Pronoun
+ich habe die zweite geschaut	anime_progress,none	Anime list
+set that one to paused	anime_status,none	Anime list
+und wann kommt die?	anime_airing,anime_next,none	Anime list

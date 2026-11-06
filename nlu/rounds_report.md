@@ -493,3 +493,34 @@ Most frequent mix-ups (expected -> got): count
 Focus pairs (calendar vs anime vs school vs tasks vs music; errors in either direction):
 
 
+
+## Round 12: trained on 34976 rows, tested on 146 new sentences: 28.1% right
+
+bad de 25%, bad en 32%, good de 21%, good en 33%
+
+3 of 146 sentences (2%) were already in the training data in the same words; on the 143 truly new ones: 28.7% right
+
+Weakest functions (right/total):
+
+- none: 14/76
+- school_timetable: 27/70
+
+Most frequent mix-ups (expected -> got): count
+
+- school_timetable -> calendar_query: 13
+- school_timetable -> school_next_lesson: 11
+- none -> music_previous: 10
+- school_timetable -> date: 9
+- none -> alarm_next: 8
+- none -> calendar_query: 7
+- none -> school_room: 6
+- none -> flashlight_off: 4
+- none -> song_recognize: 4
+- none -> school_next_lesson: 3
+- none -> navigation: 3
+- none -> music_next: 3
+
+Focus pairs (calendar vs anime vs school vs tasks vs music; errors in either direction):
+
+- calendar_query <-> school_timetable: 13
+

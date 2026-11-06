@@ -78,13 +78,17 @@ class UntisService(private val context: Context) {
                 }
                 UntisView.HOMEWORK -> {
                     val items = client.homework(s, request.from, request.to).filter { h -> !request.explicit || h.dueDate == null || h.dueDate in request.from..request.to }
-                    UntisAnswer(homeworkText(items, en, locale), homeworkSpoken(items, locale), homeworkCard(items, locale))
+                    UntisAnswer(homeworkText(items, en, locale), homeworkSpoken(items, locale), homeworkCard(items, locale),
+                        org.stypox.dicio.iris.dialog.ShownList("homework", items.map { h -> org.stypox.dicio.iris.dialog.Entity("homework", displaySubject(h.subject), mapOf(
+                            "text" to h.text.replace(Regex("\\s+"), " ").take(300), "due" to (h.dueDate?.let { d -> dayLabelOf(d, locale) }.orEmpty()))) }, -1))
                 }
                 UntisView.EXAMS -> {
                     val all = client.exams(s, request.from, request.to).filter { it.date in request.from..request.to }
                         .sortedWith(compareBy<UntisExam> { it.date }.thenBy { it.start ?: java.time.LocalTime.MIN })
                     val items = if (request.single) all.filter { it.date != LocalDate.now() || it.end == null || it.end.isAfter(java.time.LocalTime.now()) }.take(1) else all
-                    UntisAnswer(examsText(items, en, locale), examsSpoken(items, locale), examsCard(items, locale))
+                    UntisAnswer(examsText(items, en, locale), examsSpoken(items, locale), examsCard(items, locale),
+                        org.stypox.dicio.iris.dialog.ShownList("exam", items.map { x -> org.stypox.dicio.iris.dialog.Entity("exam", displaySubject(x.subject.ifBlank { x.name }), buildMap {
+                            put("day", dayLabelOf(x.date, locale)); x.start?.let { put("start", hm(it)) }; x.end?.let { put("end", hm(it)) }; if (x.rooms.isNotBlank()) put("rooms", SchoolSchedule.rooms(x.rooms)) }) }, if (items.size == 1) 0 else -1))
                 }
                 UntisView.ROOM, UntisView.NEXT_LESSON -> singleLessonAnswer(
                     client.timetable(s, request.from, minOf(request.to, request.from.plusDays(13))),
@@ -194,6 +198,29 @@ class UntisService(private val context: Context) {
     }
 
     /** What a later question ("which room?", "who teaches that?") is answered from, without asking the school server again. */
+    /** The lessons of a period as plain slots for the timetable query engine; null with a short reason text if Untis cannot be read. */
+    suspend fun slotsBetween(from: LocalDate, to: LocalDate, locale: Locale): Pair<List<org.stypox.dicio.iris.dialog.Slot>?, String?> {
+        val en = locale.language != "de"
+        if (!configured) return null to failureText(UntisFailure.SETUP, en)
+        var session: UntisClient.Session? = null
+        return try {
+            val s = client.login(server, school, user, requireNotNull(UntisPrefs.password(context)))
+            session = s
+            val lessons = client.timetable(s, from, minOf(to, from.plusDays(20)))
+            val exams = try { client.exams(s, from, minOf(to, from.plusDays(20))) } catch (_: UntisException) { emptyList() }
+            val days = (lessons.map { it.date } + exams.map { it.date }).distinct().sorted()
+            days.flatMap { d -> SchoolSchedule.day(lessons, exams, d) }.map { b ->
+                val l = b.lesson
+                org.stypox.dicio.iris.dialog.Slot(l.date, l.start, l.end, displaySubject(l.subject), SchoolSchedule.rooms(l.room), l.teacher, lessonMark(l) == LessonMark.CANCELLED)
+            }.sortedWith(compareBy({ it.date }, { it.start })) to null
+        } catch (e: UntisException) { null to failureText(e.failure, en) } finally { session?.let { runCatching { client.logout(it) } } }
+    }
+
+    private fun dayLabelOf(d: LocalDate, locale: Locale): String {
+        val de = locale.language == "de"; val today = LocalDate.now()
+        return when (d) { today -> if (de) "heute" else "today"; today.plusDays(1) -> if (de) "morgen" else "tomorrow"; else -> d.format(DateTimeFormatter.ofPattern("EEEE, d. MMMM", locale)) }
+    }
+
     private fun lessonEntity(l: UntisLesson, locale: Locale): org.stypox.dicio.iris.dialog.Entity {
         val de = locale.language == "de"
         val today = LocalDate.now()

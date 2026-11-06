@@ -1,0 +1,10 @@
+# Round 12: context. (1) timetable questions beyond "next lesson" (day parts, nth lesson, breaks, longest day, end of school, subject days, free periods) are school_timetable;
+# (2) bare follow-up fragments with no context at all are `none` (the app answers them from context when there is one, otherwise it asks what they refer to).
+GOOD = {
+"school_timetable": {
+ "en": ["what lessons do I have on Monday morning","which lesson do I have after the big break","what is my third lesson on Tuesday","what is my first lesson tomorrow","when does school end on Friday","when does school start on Wednesday","which day is my longest day","which day do I finish earliest","when do I have maths this week","on which days do I have sport","do I have a free period on Thursday","what do I have before the lunch break","what is my last lesson today","what lessons do I have on Monday afternoon","what comes after the second break tomorrow"],
+ "de": ["welche Stunde habe ich Montagmorgen","welche Stunde habe ich nach der großen Pause","was ist meine dritte Stunde am Dienstag","was ist meine erste Stunde morgen","wann ist Freitag Schluss","wann fängt die Schule am Mittwoch an","an welchem Tag habe ich Langtag","an welchem Tag habe ich früh Schluss","wann habe ich diese Woche Mathe","an welchen Tagen habe ich Sport","habe ich Donnerstag eine Freistunde","was habe ich vor der Mittagspause","was ist meine letzte Stunde heute","welche Stunden habe ich Montagnachmittag","was kommt nach der zweiten Pause morgen"]},
+"none": {
+ "en": ["and after that","and the one before","and the last one","how long does it last","which room","and tomorrow","and on Friday","and in Hamburg","no I meant Tuesday","and the second one","and off again","the one after that","and why","and what about that","then what","and for maths","who teaches that","when is that due"],
+ "de": ["und danach","und die davor","und die letzte","wie lange geht das","welcher Raum","und morgen","und am Freitag","und in Hamburg","nein ich meinte Dienstag","und die zweite","und wieder aus","die danach","und warum","und was ist damit","und dann","und für Mathe","wer unterrichtet das","bis wann ist das fällig"]},
+}

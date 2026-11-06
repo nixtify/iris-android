@@ -17,7 +17,7 @@ object ListTalk {
         data class AfterSubject(val subject: String) : Nav
         data class Subject(val subject: String) : Nav
     }
-    enum class Attr { ROOM, TIME, TEACHER, LENGTH, SUBJECT }
+    enum class Attr { ROOM, TIME, TEACHER, LENGTH, SUBJECT, DUE, WHAT }
     data class Ask(val nav: Nav?, val attr: Attr?)
 
     private val ordinalWords = mapOf(
@@ -31,6 +31,8 @@ object ListTalk {
     private val time = Regex("(?iu)\\b(?:wann|um wie viel uhr|um wieviel uhr|ab wann|bis wann|beginn|anfang|ende|what time|when|until when|starts?|ends?)\\b")
     private val teacher = Regex("(?iu)\\b(?:wer|lehrer|lehrerin|unterrichtet|who|teacher|teaches)\\b")
     private val length = Regex("(?iu)\\b(?:wie lange|dauer|how long|duration)\\b")
+    private val due = Regex("(?iu)\\b(?:bis wann|fällig|faellig|abgabe|abgeben|deadline|due|hand in|handed in)\\b")
+    private val what = Regex("(?iu)\\b(?:was genau|worum|um was|what exactly|details|aufgabe selbst|what is it about|was steht)\\b")
     private val subject = Regex("(?iu)\\b(?:welches fach|was für ein fach|what subject|which subject|what lesson|welche stunde)\\b")
     private val afterSubj = Regex("(?iu)\\b(?:nach|after)\\s+(?:dem |der |den |the )?(\\p{L}{3,})")
 
@@ -66,6 +68,8 @@ object ListTalk {
                 ?.let { nav = Nav.Subject(it.title) }
         }
         val attr = when {
+            due.containsMatchIn(t) -> Attr.DUE
+            what.containsMatchIn(t) -> Attr.WHAT
             length.containsMatchIn(t) -> Attr.LENGTH
             subject.containsMatchIn(t) -> Attr.SUBJECT
             teacher.containsMatchIn(t) -> Attr.TEACHER
@@ -101,21 +105,63 @@ object ListTalk {
     }
 
     /** What to say about [e] for the asked attribute; lessons only know their own fields. */
-    fun say(e: Entity, ask: Ask, de: Boolean): String {
+    fun say(e: Entity, ask: Ask, de: Boolean): String = when (e.type) {
+        "homework" -> sayHomework(e, ask, de)
+        "exam" -> sayExam(e, ask, de)
+        "anime" -> sayAnime(e, ask, de)
+        "event" -> withLead(ask, de, e.title + (e.attrs["time"]?.let { if (de) " um $it" else " at $it" } ?: if (de) " (ganztägig)" else " (all day)") + ".")
+        "task" -> withLead(ask, de, e.title + (e.attrs["due"]?.takeIf { it.isNotBlank() }?.let { if (de) ", fällig $it" else ", due $it" } ?: "") + ".")
+        else -> sayLesson(e, ask, de)
+    }
+
+    private fun lead(ask: Ask, de: Boolean) = when (ask.nav) {
+        Nav.After, is Nav.AfterSubject -> if (de) "Danach" else "After that"
+        Nav.Before -> if (de) "Davor" else "Before that"
+        Nav.First -> if (de) "Die erste" else "The first"
+        Nav.Last -> if (de) "Die letzte" else "The last"
+        is Nav.Ordinal -> if (de) "Die ${ask.nav.n}." else "Number ${ask.nav.n}"
+        else -> ""
+    }
+    private fun withLead(ask: Ask, de: Boolean, s: String) = lead(ask, de).let { if (it.isEmpty()) s else "$it: $s" }
+
+    private fun sayHomework(e: Entity, ask: Ask, de: Boolean): String {
+        val due = e.attrs["due"].orEmpty(); val text = e.attrs["text"].orEmpty()
+        return withLead(ask, de, when (ask.attr) {
+            Attr.DUE, Attr.TIME -> if (due.isBlank()) (if (de) "${e.title}: kein Abgabetermin eingetragen." else "${e.title}: no due date listed.") else (if (de) "${e.title}: fällig $due." else "${e.title}: due $due.")
+            Attr.WHAT, null -> (if (de) "${e.title}: $text" else "${e.title}: $text") + if (due.isNotBlank()) (if (de) " (fällig $due)" else " (due $due)") else ""
+            Attr.SUBJECT -> e.title
+            else -> if (de) "Dazu steht bei ${e.title} nichts." else "Nothing is listed for that."
+        })
+    }
+
+    private fun sayExam(e: Entity, ask: Ask, de: Boolean): String {
+        val a = e.attrs
+        val whenText = listOfNotNull(a["day"], a["start"]?.let { s -> a["end"]?.let { "$s–$it" } ?: s }).joinToString(" ")
+        return withLead(ask, de, when (ask.attr) {
+            Attr.ROOM -> a["rooms"]?.takeIf { it.isNotBlank() }?.let { if (de) "${e.title}: Raum $it." else "${e.title}: room $it." } ?: (if (de) "Für ${e.title} ist kein Raum eingetragen." else "No room is listed for ${e.title}.")
+            Attr.TIME, Attr.DUE -> if (de) "${e.title}: $whenText." else "${e.title}: $whenText."
+            Attr.SUBJECT -> e.title
+            else -> (if (de) "${e.title}: $whenText" else "${e.title}: $whenText") + (a["rooms"]?.takeIf { it.isNotBlank() }?.let { if (de) ", Raum $it" else ", room $it" } ?: "") + "."
+        })
+    }
+
+    private fun sayAnime(e: Entity, ask: Ask, de: Boolean): String {
+        val a = e.attrs
+        val ep = a["episode"]; val time = a["time"]
+        return withLead(ask, de, when (ask.attr) {
+            Attr.TIME, Attr.DUE -> if (time != null) (if (de) "${e.title}${ep?.let { " Folge $it" }.orEmpty()}: $time." else "${e.title}${ep?.let { " episode $it" }.orEmpty()}: $time.") else (if (de) "Zu ${e.title} habe ich keine Zeit." else "I have no time for ${e.title}.")
+            Attr.SUBJECT, Attr.WHAT -> e.title
+            else -> (ep?.let { if (de) "${e.title}: Folge $it" else "${e.title}: episode $it" } ?: e.title) + (time?.let { " · $it" } ?: "") + (a["progress"]?.let { if (de) " (du bist bei Folge $it)" else " (you are at episode $it)" } ?: "")
+        })
+    }
+
+    private fun sayLesson(e: Entity, ask: Ask, de: Boolean): String {
         val a = e.attrs
         val subject = a["spoken"] ?: e.title
         val whenWord = a["day"].orEmpty()
         val start = a["start"].orEmpty(); val end = a["end"].orEmpty()
         val cancelled = a["mark"] == "CANCELLED"
-        val lead = when (ask.nav) {
-            Nav.After, is Nav.AfterSubject -> if (de) "Danach" else "After that"
-            Nav.Before -> if (de) "Davor" else "Before that"
-            Nav.First -> if (de) "Die erste" else "The first"
-            Nav.Last -> if (de) "Die letzte" else "The last"
-            is Nav.Ordinal -> if (de) "Die ${ask.nav.n}." else "Number ${ask.nav.n}"
-            else -> ""
-        }
-        fun withLead(s: String) = if (lead.isEmpty()) s else "$lead: $s"
+        fun withLead(s: String) = withLead(ask, de, s)
         if (cancelled && ask.attr != Attr.SUBJECT) return withLead(if (de) "$subject $whenWord ($start) fällt aus." else "$subject $whenWord ($start) is cancelled.")
         return when (ask.attr) {
             Attr.ROOM -> withLead(a["room"]?.takeIf { it.isNotBlank() }?.let { if (de) "$subject ist in Raum $it." else "$subject is in room $it." } ?: (if (de) "Für $subject ist kein Raum eingetragen." else "No room is listed for $subject."))
@@ -123,6 +169,7 @@ object ListTalk {
             Attr.TEACHER -> withLead(a["teacher"]?.takeIf { it.isNotBlank() }?.let { if (de) "$subject hast du bei $it." else "$subject is with $it." } ?: (if (de) "Für $subject ist keine Lehrkraft eingetragen." else "No teacher is listed for $subject."))
             Attr.LENGTH -> withLead(a["minutes"]?.let { if (de) "$subject dauert $it Minuten." else "$subject lasts $it minutes." } ?: (if (de) "Die Dauer kenne ich nicht." else "I do not know the length."))
             Attr.SUBJECT -> withLead(subject)
+            Attr.DUE, Attr.WHAT -> withLead(subject)
             null -> withLead(buildString {
                 append(if (de) "$subject $whenWord von $start bis $end" else "$subject $whenWord from $start to $end")
                 a["room"]?.takeIf { it.isNotBlank() }?.let { append(if (de) ", Raum $it" else ", room $it") }
