@@ -12,6 +12,7 @@ src_time:125:none,utt,ctx
 src_place:128:none,utt,ctx
 src_person:131:none,utt,ctx
 src_subject:134:none,utt,ctx
-fut:137:none,upcoming,next
-total:140
+wx:137:none,week,next_rain,next_sun,rain_days,sun_days
+fut:143:none,upcoming,next
+total:146
 built:2026-11-06

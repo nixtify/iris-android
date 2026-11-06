@@ -101,3 +101,7 @@ Findings: (1) the app kept a list on screen after unrelated turns, so "and on" a
 (2) missing features: weather week / next rainy or sunny day / rain chart (head `wx`, `WeatherWeekCard`), homework for the next lesson, battery time left (estimate), "Can you open?" asks which app;
 (3) data: interjections ("oh", "äh") are `smalltalk` (answered "Okay."), more switching-back wordings in both directions, battery duration follow-ups, weather several-day questions with and without context.
 The `Net:` line in the log now ends with `ctx: last=… before=… screen=type/count focus=… known=… age=…` (no titles) so a wrong decision can be traced to the context the network saw.
+
+### Measured after round 7 (build #76, int8 file, Python)
+blind11 (not trained on): 97.5 % argmax, 99 % answered, 98.7 % right; blind10 99.2 % (development set since round 6), must_work 97.7 %, ctx_eval 47/48, follow-ups without context 31/31,
+scenarios10 42/42 (development). The new head `wx` was checked on 9 weather sentences from the log plus German variants (all right) — these were written from the log, so they are development data, not a certification.
