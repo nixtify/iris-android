@@ -19,19 +19,35 @@ def load_model():
     return m, tok, acts, ai
 
 
+class OrtModel:
+    """The shipped int8 file, run through ONNX Runtime: what the app computes (up to platform rounding)."""
+    def __init__(self, acts):
+        import onnxruntime as ort, numpy as np
+        self.s = ort.InferenceSession(os.path.join(os.path.dirname(HERE), "..", "app/src/main/assets/brain/brain.onnx"), providers=["CPUExecutionProvider"]); self.acts = acts
+        self.off = {}; o = len(acts); self.off["act"] = (0, len(acts))
+        for k, v in HEADS.items(): self.off[k] = (o, o + len(v)); o += len(v)
+    def eval(self): return self
+    def train(self): return self
+    def __call__(self, ids, mask, us):
+        import numpy as np
+        lg = torch.tensor(self.s.run(None, {"ids": ids.numpy(), "mask": mask.numpy(), "ustart": us.numpy()})[0])
+        return lg[:, :len(self.acts)], {k: lg[:, a:b] for k, (a, b) in self.off.items() if k != "act"}
+
+
 def main():
     m, tok, acts, ai = load_model()
+    if os.environ.get("ONNX"): m = OrtModel(acts); print("evaluating the shipped int8 ONNX file")
     print(f"{'set':18} {'n':>4} {'argmax':>7} {'answers@'+str(CUT):>11} {'right@'+str(CUT):>10}")
     for name in ["test.tsv", "blind.tsv", "blind2.tsv", "blind3.tsv", "blind4.tsv", "blind5.tsv", "blind6.tsv", "blind7.tsv", "blind8.tsv", "blind9.tsv", "owner_heldout.tsv", "must_work.tsv"]:
         rows = read(name)
         if not rows: continue
-        res = evaluate(m, tok, acts, ai, [{"ctx": {}, "text": t, "act": l} for l, t in rows])
+        res = evaluate(m, tok, acts, ai, [{"ctx": {}, "text": t, "act": l, "heads": {}} for l, t in rows])
         ok = [r[0] == l for (l, _), r in zip(rows, res)]; conf = [(r[0] == l) for (l, _), r in zip(rows, res) if r[1] >= CUT]
         print(f"{name:18} {len(rows):>4} {sum(ok)/len(rows):>7.1%} {len(conf)/len(rows):>11.0%} {sum(conf)/max(1,len(conf)):>10.1%}")
     # context cases
     rows = [l.rstrip("\n").split("\t") for l in open(os.path.join(D, "ctx_eval.tsv"), encoding="utf-8") if l.strip() and not l.startswith("#")]
-    cases = [{"ctx": ctx_from_old(r[0]), "text": r[1], "act": r[2]} for r in rows]
     exp = {"ctx_list": "op_list", "ctx_pick": "op_pick", "ctx_again": "op_repeat", "ctx_say_again": "op_say_again", "ctx_change": "op_revise"}
+    cases = [{"ctx": ctx_from_old(r[0]), "text": r[1], "act": exp.get(r[2], r[2]), "heads": {}} for r in rows]
     res = evaluate(m, tok, acts, ai, cases)
     ok = nav = attr = nl = 0
     for r, c, (a, p, hs) in zip(rows, cases, res):
@@ -42,7 +58,7 @@ def main():
     print(f"context cases: {ok}/{len(rows)}; list navigation {nav}/{nl}, attribute {attr}/{nl}")
     # follow-up fragments without any context: must not be confidently wrong
     fu = [l.rstrip("\n").split("\t") for l in open(os.path.join(D, "followups.tsv"), encoding="utf-8") if l.strip() and not l.startswith("#")]
-    res = evaluate(m, tok, acts, ai, [{"ctx": {}, "text": r[0], "act": "none"} for r in fu])
+    res = evaluate(m, tok, acts, ai, [{"ctx": {}, "text": r[0], "act": "none", "heads": {}} for r in fu])
     bad = [(r[0], a, round(p, 2)) for r, (a, p, _) in zip(fu, res) if p >= CUT and a not in r[1].split(",")]
     print(f"follow-up fragments without context: {len(fu) - len(bad)}/{len(fu)} fine"); [print("   CONFIDENT WRONG:", b) for b in bad]
 

@@ -21,13 +21,14 @@ def main():
     torch.onnx.export(flat, (ids, mask, us), fp, input_names=["ids", "mask", "ustart"], output_names=["logits"], dynamic_axes={"ids": {0: "b", 1: "t"}, "mask": {0: "b", 1: "t"}, "ustart": {0: "b"}, "logits": {0: "b"}}, opset_version=17, dynamo=False)
     from onnxruntime.quantization import quantize_dynamic, QuantType
     out = os.path.join(ASSETS, "brain.onnx")
-    quantize_dynamic(fp, out, weight_type=QuantType.QInt8)
+    quantize_dynamic(fp, out, weight_type=QuantType.QInt8, per_channel=True)
     sizes = [len(acts)] + [len(v) for v in HEADS.values()]
     names = ["act"] + list(HEADS); off = np.cumsum([0] + sizes).tolist()
     with open(os.path.join(ASSETS, "meta.txt"), "w", encoding="utf-8") as f:     # plain lines, no JSON library needed in the app
         f.write("act:0:" + ",".join(acts) + "\n")
         for k, v in HEADS.items(): f.write(f"{k}:{dict(zip(names, off[:-1]))[k]}:" + ",".join(v) + "\n")
         f.write(f"total:{off[-1]}\n")
+        import datetime; f.write(f"built:{datetime.date.today().isoformat()}\n")
     with open(os.path.join(ASSETS, "pieces.tsv"), "w", encoding="utf-8") as f:
         for p, s in tok.pieces: f.write(f"{p}\t{s}\n")
     # golden: texts + contexts -> token ids and logits of the int8 model (the app must reproduce the ids exactly and the logits closely)

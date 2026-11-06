@@ -1,0 +1,99 @@
+"""Extra first-turn data for the classes that were thin: anime writes / changes / refresh, small-talk sub-labels, calendar "how does my day look",
+"I want <app>", reminders, jokes, light. Invented or public show names only. Phrases are written freshly (not copied from held-out sets)."""
+import itertools
+import gen
+
+SHOWS = ["One Piece", "Frieren", "Bleach", "Naruto", "Dandadan", "Solo Leveling", "Spy Family", "Jujutsu Kaisen", "Attack on Titan", "Sternenjäger", "Mondlicht Akademie", "Haikyuu",
+         "Chainsaw Man", "Blue Lock", "Death Note", "Demon Slayer", "Vinland Saga", "Fire Force", "Mob Psycho", "Kaguya", "Oshi no Ko", "Tokyo Ghoul"]
+APPS = ["Netflix", "Disney Plus", "Signal", "Spotify", "YouTube", "WhatsApp", "Prime Video", "Telegram", "Instagram", "die Kamera", "Maps", "den Browser", "Twitch", "Discord", "Reddit"]
+CHORES = ["den Elektriker anrufen", "Brot kaufen", "die Miete überweisen", "Oma anrufen", "den Arzttermin ausmachen", "das Paket abholen", "Wäsche waschen"]
+CHORES_EN = ["call the electrician", "buy bread", "pay the rent", "call grandma", "book the dentist", "pick up the parcel", "water the plants"]
+
+
+def rows(rnd):
+    out = []
+    A = out.append
+
+    def many(act, de, en, w=1.0, n=1, **h):
+        for p in de + en:
+            for _ in range(n):
+                A(gen.ex(p, {} if rnd.random() < .85 else gen.make_ctx(rnd, None, True), act, w, "extra", **h))
+
+    # ---- anime status ---------------------------------------------------------------------------------------------------------------------------------------------
+    STAT = {"PAUSED": (["{t} pausieren", "setze {t} auf pausiert", "{t} auf Pause setzen", "ich pausiere {t}", "stell {t} auf pausiert", "{t} erstmal pausieren"], ["pause {t}", "put {t} on hold", "set {t} to paused", "hold {t} for now", "mark {t} as on hold"]),
+            "COMPLETED": (["{t} auf abgeschlossen setzen", "setze {t} auf fertig", "ich bin mit {t} durch", "{t} ist abgeschlossen", "markiere {t} als gesehen"], ["mark {t} as completed", "set {t} to completed", "I finished {t}", "{t} is done", "I am done with {t}"]),
+            "DROPPED": (["{t} abbrechen", "setze {t} auf abgebrochen", "ich schaue {t} nicht mehr", "{t} fliegt von der Liste", "ich breche {t} ab"], ["drop {t}", "mark {t} as dropped", "I stopped watching {t}", "set {t} to dropped", "I am dropping {t}"]),
+            "PLANNING": (["{t} auf später schieben", "setze {t} auf geplant", "ich will {t} später schauen", "{t} kommt auf die Merkliste", "{t} vormerken"], ["plan to watch {t}", "set {t} to planning", "I want to watch {t} later", "put {t} on my plan to watch list", "add {t} to plan to watch"]),
+            "CURRENT": (["ich schaue jetzt {t}", "setze {t} auf am Schauen", "{t} läuft wieder bei mir", "ich fange {t} an"], ["I am watching {t} now", "set {t} to watching", "start {t} on my list", "I started {t}"])}
+    for st, (de, en) in STAT.items():
+        for p in de + en:
+            for t in rnd.sample(SHOWS, 6): A(gen.ex(p.format(t=t), {}, "anime_status", 1.0, "extra", status=st))
+    # ---- anime progress ---------------------------------------------------------------------------------------------------------------------------------------
+    for t in SHOWS:
+        n = rnd.randint(2, 40)
+        for p in ["ich habe Folge {n} von {t} gesehen", "{t} Folge {n} geschaut", "trag bei {t} Folge {n} ein", "setze {t} auf Folge {n}", "bei {t} bin ich bei Folge {n}", "{t} ist jetzt bei Episode {n}"]:
+            A(gen.ex(p.format(t=t, n=n), {}, "anime_progress", 1.0, "extra", ep="explicit"))
+        for p in ["I watched episode {n} of {t}", "set {t} to episode {n}", "I am on episode {n} of {t}", "update {t} to episode {n}", "log episode {n} of {t}"]:
+            A(gen.ex(p.format(t=t, n=n), {}, "anime_progress", 1.0, "extra", ep="explicit"))
+        for p in ["eine Folge weiter bei {t}", "ich habe die nächste Folge von {t} gesehen", "{t} eine Episode weiter", "hak die nächste Folge von {t} ab", "ich habe gerade noch eine Folge {t} geschaut"]:
+            A(gen.ex(p.format(t=t), {}, "anime_progress", 1.0, "extra", ep="one_more"))
+        for p in ["mark the next episode of {t} as watched", "one more episode of {t}", "I just watched another episode of {t}", "advance {t} by one episode", "add one episode to {t}"]:
+            A(gen.ex(p.format(t=t), {}, "anime_progress", 1.0, "extra", ep="one_more"))
+    # ---- refresh / changes -------------------------------------------------------------------------------------------------------------------------------------
+    many("anime_refresh", ["aktualisiere den Anime Tracker", "Kiyori soll aktualisieren", "synchronisiere meine Anime Liste", "lade die Anime Liste neu", "bitte Kiyori zu synchronisieren", "Anime Daten neu laden", "hol die neuen Sendezeiten", "aktualisier die Anime Daten"],
+         ["ask Kiyori to sync", "refresh the anime tracker", "sync my anime list", "update my anime data", "tell Kiyori to refresh", "reload the anime list", "pull the newest airing times"], 2.0, 3)
+    many("anime_changes", ["wurde eine Folge verschoben", "gab es Änderungen an den Sendezeiten", "welche Folgen wurden verschoben", "ist bei den Anime etwas ausgefallen oder verschoben", "kommt eine Folge später als geplant", "hat sich bei den Anime Terminen was geändert", "wurden Sendetermine geändert"],
+         ["did any episode get delayed", "which release times moved", "were any episodes postponed", "has any airing time changed", "is any episode coming later than planned", "anything moved in my anime schedule", "were any anime broadcasts rescheduled"], 2.0, 3)
+    many("anime_airing", ["zeig mir alle Anime die morgen im Kalender stehen", "welche Anime laufen heute, alle, nicht nur meine", "was kommt gestern an Anime raus gewesen", "Anime Kalender für Samstag", "kommt heute noch ein Anime raus", "läuft heute Abend noch was", "welche Folgen kommen übermorgen"],
+         ["show me every anime on the calendar tomorrow", "which anime air today, all of them", "anime calendar for Saturday", "does any anime still air today", "what aired yesterday", "which episodes come out the day after tomorrow", "is anything airing tonight"], 1.0, 2)
+    # ---- small talk sub-labels -----------------------------------------------------------------------------------------------------------------------------
+    ST = {"smalltalk_greeting": (["hallo", "hi Iris", "hey du", "guten Morgen", "guten Abend", "moin", "servus", "hallo zusammen", "huhu", "na du"], ["hello", "hi there", "hey Iris", "good morning", "good evening", "hey", "yo", "hi"]),
+          "smalltalk_howareyou": (["wie geht es dir", "wie geht's", "wie läuft es bei dir", "alles klar bei dir", "was machst du so", "wie geht es dir denn heute", "na wie geht's dir", "was treibst du"], ["how are you", "how is it going", "how are you doing today", "what are you up to", "how are things with you", "you good", "what's up with you"]),
+          "smalltalk_thanks": (["danke", "dankeschön", "vielen Dank", "danke dir", "super danke", "danke schön für die Hilfe"], ["thanks", "thank you", "thanks a lot", "thank you so much", "cheers", "appreciate it"]),
+          "smalltalk_farewell": (["tschüss", "bis später", "bis dann", "ciao", "gute Nacht", "bis morgen", "mach's gut", "wir sehen uns", "auf Wiedersehen"], ["bye", "goodbye", "see you later", "good night", "talk to you later", "see you", "catch you later", "take care"]),
+          "smalltalk_identity": (["wer bist du", "wie heißt du", "was bist du eigentlich", "bist du ein Roboter", "bist du eine KI", "stell dich mal vor", "bist du ein Bot"], ["who are you", "what is your name", "what are you", "are you a bot", "are you a robot", "are you an AI", "introduce yourself", "what should I call you"]),
+          "smalltalk_help": (["was kannst du", "womit kann ich dich beauftragen", "was kannst du alles für mich tun", "welche Funktionen hast du", "wie kannst du mir helfen", "was sind deine Fähigkeiten", "hilf mir mal"], ["what can you do", "what features do you have", "how can you help me", "what are your skills", "what can I ask you", "what are you able to do", "help me out"]),
+          "smalltalk_compliment": (["du bist toll", "du machst das richtig gut", "gut gemacht", "du bist die Beste", "klasse Arbeit", "du bist echt hilfreich", "das hast du super gemacht"], ["you are great", "good job", "you are doing really well", "nice work", "you are so helpful", "well done", "you are awesome"]),
+          "smalltalk_love": (["ich liebe dich", "ich mag dich sehr", "ich hab dich lieb", "du bist mein Lieblingsassistent", "ich find dich süß"], ["I love you", "I really like you", "you are my favourite assistant", "I adore you", "I have a crush on you"]),
+          "smalltalk_insult": (["du bist dumm", "du bist echt zu nichts zu gebrauchen", "du nervst", "halt den Mund", "du bist nutzlos", "du Idiot", "du bist schlecht", "so ein Mist mit dir"], ["you are stupid", "you are useless", "shut your mouth", "shut up", "you are annoying", "you idiot", "you are terrible", "you suck"]),
+          "smalltalk_feeling_bad": (["mir geht es schlecht", "mir ist heute alles zu viel", "ich bin traurig", "ich fühle mich nicht gut", "ich hatte einen schlechten Tag", "mir geht's heute mies", "ich bin so müde und fertig"], ["I feel bad", "everything is too much today", "I am sad", "I am not feeling well", "I had a terrible day", "I feel awful", "I am so tired and done"]),
+          "smalltalk_feeling_good": (["mir geht es super", "ich bin heute super drauf", "ich bin glücklich", "ich habe richtig gute Laune", "heute läuft alles", "mir geht's prima"], ["I feel great", "I am in a great mood", "I am happy", "today is going really well", "I feel fantastic", "I am doing great"])}
+    for act, (de, en) in ST.items(): many(act, de, en, 1.5, 3)
+    # ---- calendar day questions, apps, reminders, jokes, light ----------------------------------------------------------------------------------------
+    many("calendar_query", ["wie sieht mein Tag morgen aus", "habe ich am Dienstag Nachmittag was vor", "ist der Freitagvormittag belegt", "bin ich am Donnerstag Nachmittag frei", "wie sieht es nächste Woche bei mir aus", "habe ich morgen Zeit", "ist am Montag was los bei mir"],
+         ["how does my tomorrow look", "is Thursday afternoon blocked", "am I free on Tuesday afternoon", "do I have anything on Friday morning", "how does next week look for me", "do I have time tomorrow", "is Monday busy for me"], 1.5, 3)
+    for a in APPS:
+        for p in ["ich will {a}", "ich möchte {a} benutzen", "ich will {a} schauen", "{a} bitte", "mach mir {a} an"]: A(gen.ex(p.format(a=a), {}, "open_app", 1.0, "extra"))
+        for p in ["I want {a}", "I want to use {a}", "I want to watch {a}", "give me {a}", "get me into {a}"]: A(gen.ex(p.format(a=a), {}, "open_app", 1.0, "extra"))
+    for c, e in zip(CHORES, CHORES_EN):
+        A(gen.ex(f"erinner mich daran {c}", {}, "tasks_create", 1.5, "extra")); A(gen.ex(f"erinnere mich {c}", {}, "tasks_create", 1.5, "extra"))
+        A(gen.ex(f"remind me to {e}", {}, "tasks_create", 1.5, "extra")); A(gen.ex(f"remind me to {e} tomorrow", {}, "tasks_create", 1.5, "extra"))
+    many("joke", ["hau mal einen Spruch raus", "reiß noch einen Spruch", "noch einen Witz bitte", "bring mich zum Lachen", "hast du noch einen"], ["got another one", "tell me another joke", "make me laugh", "one more joke", "crack a joke"], 1.5, 3)
+    many("flashlight_on", ["ich brauche Licht, ich sehe nichts", "es ist stockdunkel hier", "mach mal Licht, ich sehe nichts", "leuchte mir bitte"], ["I can't see anything, light please", "it is pitch dark in here", "light please, I can't see", "shine a light for me"], 1.5, 3)
+    many("flashlight_off", ["das reicht mit dem Licht", "genug Licht jetzt", "ich brauche kein Licht mehr"], ["that's enough light", "enough light now", "I don't need the light anymore"], 1.5, 3)
+
+    # ---- with a conversation: weather questions on the weather on screen, switching back, picking a number, a corrected name ------------------------------------
+    def ctxrows(prev_intents, de, en, act, n=6, expect="", ch=None, **h):
+        for p in de + en:
+            for _ in range(n):
+                prev = gen.prev_for(rnd, prev_intents)
+                A(gen.ex(p, gen.make_ctx(rnd, prev, rnd.random() < .5, 0, expect=expect, choice_titles=ch() if ch else None), act, 1.5, "extra", **h))
+    W = ["weather"]
+    ctxrows(W, ["soll ich einen Regenschirm mitnehmen", "brauche ich einen Schirm", "wird es nass", "regnet es dann"], ["do I need an umbrella", "will it rain then", "should I take an umbrella"], "op_list", nav="none", attr="rain")
+    ctxrows(W, ["muss ich mich warm anziehen", "brauche ich eine Jacke", "was soll ich anziehen", "ist es kalt genug für einen Mantel"], ["should I wear a jacket", "what should I wear", "do I need a coat", "is it cold"], "op_list", nav="none", attr="clothes")
+    ctxrows(W, ["wie warm wird es", "wie viel Grad sind es", "wie heiß wird es dann"], ["how many degrees will it be", "how warm is it going to be", "what is the temperature"], "op_list", nav="none", attr="temp")
+    ctxrows(W, ["scheint die Sonne dann", "ist es bewölkt", "wie ist das Wetter dort genau"], ["will it be sunny", "is it cloudy", "what is the sky like"], "op_list", nav="none", attr="condition")
+    ctxrows(["flashlight_on"], ["jetzt wieder dunkel", "mach es wieder aus", "das reicht, aus", "und wieder aus", "genug Licht"], ["and off again", "turn it back off", "that's enough", "off again please"], "flashlight_off")
+    ctxrows(["flashlight_off"], ["ach doch, wieder Licht", "und wieder an", "mach es wieder an", "doch noch einmal Licht"], ["on again", "turn it back on", "actually light again", "and on again"], "flashlight_on")
+    ctxrows(["music_play"], ["und wieder pausieren", "mach es wieder aus", "stopp doch wieder"], ["and pause again", "stop it again", "pause it again"], "music_pause")
+    ctxrows(["music_pause"], ["und wieder weiter", "spiel wieder weiter", "mach wieder an"], ["resume it", "and play again", "continue again"], "music_play")
+    names = lambda: ["Anna Beispiel"] * 3
+    ctxrows(["call"], ["nimm die Handynummer", "die Mobilnummer bitte", "die Arbeitsnummer", "die private Nummer", "die erste", "die zweite"], ["take the mobile number", "the work number please", "the home number", "the first one", "the second one"], "op_pick", expect="choice", ch=names)
+    ctxrows(["call"], ["nein, doch Papa", "nicht Anna sondern Tom", "ich meinte Mama"], ["no, I meant Dad", "not Anna but Tom", "actually call Mom"], "op_revise", n=4, src_person="utt")
+    ctxrows(["school_timetable", "school_homework", "school_exams"], ["was habe ich davor", "und davor"], ["what do I have before that", "and before that"], "op_list", n=4, nav="before", attr="none")
+    ctxrows(["school_timetable"], ["welche ist die dritte", "was ist die dritte Stunde"], ["what is the third one", "which is the third lesson"], "op_list", n=4, nav="nth", attr="subject")
+    ctxrows(["school_timetable", "school_next_lesson"], ["wer hat mich in der Stunde", "wer unterrichtet mich da"], ["who teaches me then", "who has me in that lesson"], "op_list", n=4, nav="none", attr="teacher")
+    ctxrows(["school_timetable", "school_homework"], ["und wo ist Physik", "und in welchem Raum ist Mathe"], ["and where is physics", "and which room is maths in"], "op_list", n=4, nav="subject", attr="room")
+    ctxrows(["school_homework"], ["bis wann muss ich die Mathe Aufgabe abgeben", "wann ist die Abgabe"], ["when is the maths homework due", "when do I hand that in"], "op_list", n=4, nav="subject", attr="due")
+    ctxrows(["calendar_query"], ["um wie viel Uhr ist der erste Termin", "wann ist der erste"], ["what time is the first appointment", "when is the first one"], "op_list", n=4, nav="first", attr="time")
+    return out

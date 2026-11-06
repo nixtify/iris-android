@@ -11,4 +11,7 @@ src_date:122:none,utt,ctx
 src_time:125:none,utt,ctx
 src_place:128:none,utt,ctx
 src_person:131:none,utt,ctx
-total:134
+src_subject:134:none,utt,ctx
+fut:137:none,upcoming,next
+total:140
+built:2026-11-06
