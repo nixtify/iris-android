@@ -11,7 +11,7 @@ object SubjectMatch {
         val ws = words(text)
         return subjects.firstOrNull { subj ->
             val sw = words(subj).firstOrNull() ?: return@firstOrNull false
-            ws.any { w -> w.length >= 4 && sw.length >= 4 && (w.take(4) == sw.take(4)) }
+            ws.any { w -> (w.length >= 4 && sw.length >= 4 && w.take(4) == sw.take(4)) || (w.length == 3 && sw.startsWith(w)) }
         }
     }
 

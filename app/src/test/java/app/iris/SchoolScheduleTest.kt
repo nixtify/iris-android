@@ -64,10 +64,4 @@ class SchoolScheduleTest : StringSpec({
         SchoolSchedule.rooms("A 101, A 101, B 202") shouldBe "A 101, B 202"
         SchoolSchedule.rooms("Room 101, 101") shouldBe "101"
     }
-    "a request for replaced lessons retains tomorrow in German and English" {
-        listOf("Welche Stunden hätte ich morgen sonst?", "What lessons would I have tomorrow otherwise?").forEach {
-            UntisCommands.parse(it, date)?.from shouldBe date.plusDays(1)
-            UntisCommands.parse(it, date)?.alternatives shouldBe true
-        }
-    }
 })

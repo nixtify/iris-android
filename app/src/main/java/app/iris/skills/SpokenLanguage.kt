@@ -29,24 +29,6 @@ object SpokenLanguage {
     }
 }
 
-/** "Open WhatsApp", "öffne die Kamera", "mach Untis auf". Pure: the app name, or null. */
-object AppOpenCommands {
-    private val patterns = listOf(
-        Regex("(?iu)^(?:(?:please|bitte|uh|um|äh|ähm|hey)\\s+)*(?:open|launch|start|run|öffne|öffnen|starte|starten)\\s+(?:the |die |den |das |mal |meine |my )?(.+?)(?:\\s+app)?$"),
-        Regex("(?iu)^(?:(?:bitte|mal)\\s+)*mach(?:e)?\\s+(?:die |den |das |mal )?(.+?)\\s+auf$"),
-    )
-    private val notApps = Regex("(?iu)\\b(?:timer|wecker|alarm|shazam|song|lied|lieder|musik|music|erkennung|recognition|taschenlampe|flashlight|wlan|wifi|bluetooth|einstellungen|settings|kalender|aufgabe|task)\\b")
-
-    fun parse(raw: String): String? {
-        val t = raw.trim().trimEnd('.', '?', '!')
-        if (t.length > 80) return null
-        val name = patterns.firstNotNullOfOrNull { it.find(t)?.groupValues?.get(1) }?.trim() ?: return null
-        if (name.length < 2 || notApps.containsMatchIn(name)) return null
-        return name
-    }
-}
-
-
 /**
  * Takes the politeness and the stumbling out of a spoken sentence before it is understood: "Please show me the um the
  * text ..." becomes "show me the the text ...". Also fixes the recogniser's most common slip, "whether" for "weather".

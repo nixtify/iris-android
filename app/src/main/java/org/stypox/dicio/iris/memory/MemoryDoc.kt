@@ -31,20 +31,3 @@ object MemoryDoc {
     /** What is placed in a prompt; empty when there is nothing to say. */
     fun forPrompt(doc: String): String = render(bullets(doc).take(MAX_BULLETS)).take(MAX_PROMPT_CHARS).trimEnd()
 }
-
-sealed interface MemoryCommand {
-    data class Remember(val fact: String) : MemoryCommand
-    data object Recall : MemoryCommand
-}
-
-object MemoryCommands {
-    private val remember = nluRegex("(?i)^(?:merk(?:e)? dir|merke dir|vergiss nicht|denk daran|speichere? (?:dir|dass)|remember|keep in mind|note that)[,:]?\\s+(?:dass\\s+|das\\s+|that\\s+)?(.{3,300})$")
-    private val recall = nluRegex("(?i)^(?:was weißt du (?:alles )?über mich|was hast du dir (?:über mich )?gemerkt|was hast du dir gemerkt|what do you (?:know|remember) about me|what have you remembered|what do you remember)\\??$")
-    fun parse(input: String): MemoryCommand? {
-        val t = input.trim().trimEnd('.', '!', '?').trim()
-        if (t.length > 320) return null
-        if (recall.matches(input.trim().trimEnd('.', '!'))) return MemoryCommand.Recall
-        remember.matchEntire(t)?.let { return MemoryCommand.Remember(it.groupValues[1].trim()) }
-        return null
-    }
-}

@@ -21,14 +21,6 @@ class MemoryDocTest : StringSpec({
         MemoryDoc.add("- a b\n", "A B") shouldBe "- A B\n"
         MemoryDoc.forPrompt("") shouldBe ""
     }
-    "voice commands" {
-        (MemoryCommands.parse("Merk dir, dass ich Rockmusik mag") as MemoryCommand.Remember).fact shouldBe "ich Rockmusik mag"
-        (MemoryCommands.parse("Merke dir meine Lieblingsserie heißt Frieren.") as MemoryCommand.Remember).fact shouldBe "meine Lieblingsserie heißt Frieren"
-        (MemoryCommands.parse("Remember that I prefer short answers") as MemoryCommand.Remember).fact shouldBe "I prefer short answers"
-        MemoryCommands.parse("Was weißt du über mich?") shouldBe MemoryCommand.Recall
-        MemoryCommands.parse("What do you remember about me") shouldBe MemoryCommand.Recall
-        listOf("Wetter morgen", "merk", "Wie spät ist es", "").forEach { MemoryCommands.parse(it) shouldBe null }
-    }
 })
 
 class ConversationLogFormatTest : StringSpec({

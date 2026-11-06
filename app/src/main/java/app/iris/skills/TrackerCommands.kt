@@ -8,61 +8,6 @@ import org.stypox.dicio.iris.dialogue.DialogReply
 import org.stypox.dicio.iris.nlu.DateExtractor
 import org.stypox.dicio.iris.nlu.nluRegex
 
-/** What the user asked of the tracker. */
-sealed interface TrackerRequest {
-    /** Episodes airing on [date] from the user's watching list. */
-    data class Airing(val date: LocalDate, val label: String) : TrackerRequest
-    data object Next : TrackerRequest
-    data object Behind : TrackerRequest
-    data class Title(val query: String) : TrackerRequest
-}
-
-/** Recognises anime questions in German and English. Pure. */
-object TrackerCommands {
-    private val subject = nluRegex("\\b(?:anime|animes|animes?|serie|serien|folge|folgen|episode|episodes|show|shows)\\b")
-    private val behind = nluRegex("\\b(?:noch nicht (?:geschaut|gesehen|angeschaut|gekuckt|gekuckt)|muss ich noch (?:schauen|gucken|sehen|kucken)|hinterher|rückstand|rueckstand|nachholen|behind|catch up|haven t watched|have not watched|still (?:have )?to watch|left to watch|noch schauen|noch gucken|noch sehen)\\b")
-    private val airing = nluRegex("\\b(?:kommt|kommen|erscheint|erscheinen|läuft|laufen|raus|heraus|airs?|airing|release|releases|released|out|new episodes?)\\b")
-    private val next = nluRegex("\\b(?:nächste|nächster|nächsten|next)\\b")
-    private val watchable = nluRegex("\\b(?:kann ich|gibt es|gibts|can i|is there)\\b.*\\b(?:schauen|gucken|sehen|watch)\\b")
-
-    fun parse(raw: String, language: String, today: LocalDate = LocalDate.now()): TrackerRequest? {
-        if (language !in setOf("de", "en") || raw.length > 160) return null
-        // Calendar, school and timetable questions are not about anime.
-        if (Regex("(?iu)\\b(?:calendar|kalender|timetable|stundenplan|schedule|termine?|appointments?|untis|school|schule|homework|hausaufgaben|wecker|alarm)\\b").containsMatchIn(raw)) return null
-        // "Show me my next room" contains a verb, not a television show.
-        val t = DialogReply.normalize(raw).replace(nluRegex("^show(?: me)?\\s+"), "")
-        if (!subject.containsMatchIn(t) && !watchable.containsMatchIn(t)) {
-            // "When does Attack on Titan come out?" names no subject word; the title itself is the subject.
-            return specific(raw)?.let { TrackerRequest.Title(it) }
-        }
-        if (behind.containsMatchIn(t)) return TrackerRequest.Behind
-        specific(raw)?.let { return TrackerRequest.Title(it) }
-        if (next.containsMatchIn(t) && (airing.containsMatchIn(t) || subject.containsMatchIn(t))) return TrackerRequest.Next
-        if (airing.containsMatchIn(t) || watchable.containsMatchIn(t) || DateExtractor.extract(t, today).slot != null) {
-            val slot = DateExtractor.extract(t, today).slot
-            val date = slot?.date ?: today
-            val label = when (date) {
-                today -> if (language == "de") "heute" else "today"
-                today.plusDays(1) -> if (language == "de") "morgen" else "tomorrow"
-                today.plusDays(2) -> if (language == "de") "übermorgen" else "the day after tomorrow"
-                else -> date.toString()
-            }
-            return TrackerRequest.Airing(date, label)
-        }
-        return null
-    }
-
-    /** "when does X air" / "wann kommt X raus": the title X, or null. */
-    private fun specific(raw: String): String? {
-        val m = Regex("(?i)^(?:wann|when)\\s+(?:kommt|erscheint|kommen|läuft|does|will|is|ist)\\s+(?:der\\s+|die\\s+|das\\s+|the\\s+)?(?:anime\\s+|serie\\s+|show\\s+)?(.{3,80}?)\\s*(?:raus|heraus|aus|air|release|out|erscheint|erscheinen|kommen|come out|rauskommt)?\\s*\\??$").find(raw.trim())
-            ?: return null
-        val title = m.groupValues[1].replace(Regex("(?i)\\b(?:raus|heraus|air|airing|out|release|released)$"), "").trim()
-        // "the next anime" and "tomorrow" are not titles.
-        if (title.length < 3 || nluRegex("^(?:der |die |das |the )?(?:nächste|nächster|nächsten|next|heute|morgen|today|tomorrow|übermorgen)\\b").containsMatchIn(DialogReply.normalize(title))) return null
-        return title
-    }
-}
-
 /** Forgiving title matching for speech-recognition output ("attack on diamond" for "Attack on Titan"). */
 object FuzzyTitle {
     private fun norm(s: String): List<String> = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD)

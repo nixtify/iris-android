@@ -8,8 +8,6 @@ import app.iris.skills.CalendarService
 import org.stypox.dicio.iris.nlu.Fallback
 import app.iris.skills.DeviceService
 import app.iris.skills.SongService
-import app.iris.skills.TrackerCommands
-import app.iris.skills.TrackerRequest
 import app.iris.skills.TrackerService
 import app.iris.skills.SystemService
 import app.iris.skills.FavoritesService
@@ -33,11 +31,8 @@ import org.stypox.dicio.iris.agent.PersonaDefaults
 import org.stypox.dicio.iris.agent.Situation
 import org.stypox.dicio.iris.calendar.CalendarDraft
 import org.stypox.dicio.iris.calendar.DeviceCalendar
-import org.stypox.dicio.iris.chat.LocalChat
 import org.stypox.dicio.iris.memory.ConversationLog
 import org.stypox.dicio.iris.memory.ConversationLogFormat
-import org.stypox.dicio.iris.memory.MemoryCommand
-import org.stypox.dicio.iris.memory.MemoryCommands
 import org.stypox.dicio.iris.memory.MemoryDoc
 import org.stypox.dicio.iris.memory.MemoryStore
 import org.stypox.dicio.iris.memory.SharedTurns
@@ -125,17 +120,16 @@ class Assistant @Inject constructor(
         data class Confirm(val draft: CalendarDraft, val calendar: DeviceCalendar, val start: Instant, val zone: ZoneId) : Pending
     }
     private var pending: Pending? = null
-    private val schoolConversation = org.stypox.dicio.iris.dialogue.DialogMemory<Boolean>()
 
     /** True while Iris has asked something back and waits for the answer (so voice mode can reopen the microphone). */
     val awaitingAnswer: Boolean get() = pending != null
 
     /** The answer to one line, also noted in the short shared memory and (only if the user turned it on) the on-device log. */
     suspend fun respond(input: String): Reply {
-        route = "local"; reason = ""; skill = ""; places.clear(); netTop = ""; netPlan = ""; netPath = ""
+        route = "local"; reason = ""; skill = ""; places.clear(); netTop = ""; netPlan = ""; netPath = ""; netHeads = ""
         val inDialog = pending != null
         val reply = try {
-            respondInternal(input, schoolConversation.current() == true)
+            respondInternal(input)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Throwable) {
@@ -148,15 +142,13 @@ class Assistant @Inject constructor(
             progress.value = null
         }
         if (skill.isNotBlank()) lastTopic.remember(skill)
-        if (skill == "untis") schoolConversation.remember(true) else if (skill.isNotBlank()) schoolConversation.clear()
         val lang = Locale.getDefault().language
         // Personal answers (school, places, calendar, ...) reach neither the on-device log nor the online AI's recent-turns context.
-        val nluNote = nluShadow(input)
-        val netInfo = netNote(input)
+        val netInfo = netNote()
         val loggedInput = Privacy.question(skill, input, inDialog, places)
         val loggedReply = Privacy.answer(skill, reply.text, inDialog)
         SharedTurns.add(if (route == "ai") TurnRoute.CLOUD else TurnRoute.LOCAL, loggedInput, loggedReply)
-        ConversationLog.append(context, ConversationLogFormat.entry(System.currentTimeMillis(), lang, route, (reason + nluNote).trim(), skill, loggedInput, loggedReply, netInfo))
+        ConversationLog.append(context, ConversationLogFormat.entry(System.currentTimeMillis(), lang, route, reason.trim(), skill, loggedInput, loggedReply, netInfo))
         return reply
     }
 
@@ -170,16 +162,10 @@ class Assistant @Inject constructor(
     val workingMemory = app.iris.memory.WorkingMemory()
     private val lastTopic = org.stypox.dicio.iris.dialogue.DialogMemory<String>(ttlMillis = 600_000)
 
-    /**
-     * Beta: the small network understands the sentence, the keyword rules are bypassed. A line under the answer names what the
-     * network decided and how sure it was. Below [NET_MIN_CONFIDENCE], and for "none", the online AI answers as before.
-     */
+    /** Below this the network is not sure enough to act: a question back, or the online AI (only with the user's consent). */
     private val NET_MIN_CONFIDENCE = 0.60f
     /** Everything the conversation remembers between turns: last request, shown lists (lessons), recent contact / song / place. */
     private val dialog = org.stypox.dicio.iris.dialog.DialogState()
-
-    private val sayAgain = Regex("(?iu)^(?:bitte )?(?:wiederhole(?: das)?|sag das (?:nochmal|noch einmal|noch mal)|was hast du gesagt|wie bitte|repeat(?: that)?|say that again|what did you say|come again)\\W*$")
-    private val doAgain = Regex("(?iu)^(?:bitte )?(?:mach das |mach es |do that |do it )?(?:nochmal|noch einmal|noch mal|once more|again|schon wieder|wieder)\\W*$")
 
     /** A card for a lesson that was answered out of memory ("and after that?"). */
     private fun lessonCard(e: org.stypox.dicio.iris.dialog.Entity, nav: org.stypox.dicio.iris.dialog.ListTalk.Nav?, de: Boolean): ChatCard {
@@ -190,16 +176,28 @@ class Assistant @Inject constructor(
             runCatching { LessonMark.valueOf(a["mark"].orEmpty()) }.getOrDefault(LessonMark.REGULAR), a["info"]?.takeIf { it.isNotBlank() })
     }
 
-    /** Questions about what was just shown, answered from memory. Null when the sentence is not about the shown list. */
-    private fun askShown(text: String, top: List<org.stypox.dicio.iris.nlu.IntentClassifier.Prediction>, de: Boolean): Reply? {
+    /**
+     * Questions about what was just shown, answered from memory: the network said "op_list" plus which item (nav) and what about it (attr).
+     * Null when there is nothing on screen to refer to.
+     */
+    private fun askShown(heads: Map<String, String>, text: String, de: Boolean): Reply? {
+        val attrName = heads["attr"].orEmpty()
+        // The weather answer on screen: "do I need an umbrella?", "how warm is it?"
+        dialog.recent("weather")?.takeIf { dialog.lastFrameFresh()?.label == "weather" && attrName in setOf("rain", "temp", "clothes", "condition") }?.let { w ->
+            val a = when (attrName) {
+                "rain" -> org.stypox.dicio.iris.dialog.WeatherTalk.Attr.RAIN; "temp" -> org.stypox.dicio.iris.dialog.WeatherTalk.Attr.TEMPERATURE
+                "clothes" -> org.stypox.dicio.iris.dialog.WeatherTalk.Attr.CLOTHES; else -> org.stypox.dicio.iris.dialog.WeatherTalk.Attr.CONDITION
+            }
+            skill = "weather"
+            return Reply(org.stypox.dicio.iris.dialog.WeatherTalk.say(w, a, de))
+        }
         val list = dialog.shownFresh() ?: return null
-        val best = top.firstOrNull()
-        // A clear command for another function wins over a guess that it is about the list.
-        if (best != null && best.probability >= 0.85f && !best.label.startsWith("school_") && best.label != "none") return null
-        val ask = org.stypox.dicio.iris.dialog.ListTalk.detect(text, list.items) ?: return null
-        // No item to point at (for example a plain attribute question after a whole-day list): not a question about the list, the network decides.
+        val nav = org.stypox.dicio.iris.dialog.ListTalk.navOf(heads["nav"].orEmpty(), text, list.items)
+        val attr = org.stypox.dicio.iris.dialog.ListTalk.attrOf(attrName)
+        if (nav == null && attr == null) return null
+        val ask = org.stypox.dicio.iris.dialog.ListTalk.Ask(nav, attr)
         val idx = org.stypox.dicio.iris.dialog.ListTalk.target(ask, list)
-            ?: return if (ask.nav == null) null else Reply(if (de) "Danach kommt in der Liste nichts mehr." else "Nothing more comes in that list.", ok = false)
+            ?: return if (nav == null) null else Reply(if (de) "Danach kommt in der Liste nichts mehr." else "Nothing more comes in that list.", ok = false)
         val e = list.items[idx]
         dialog.refocus(idx)
         val say = org.stypox.dicio.iris.dialog.ListTalk.say(e, ask, de)
@@ -209,24 +207,21 @@ class Assistant @Inject constructor(
 
     /**
      * Questions beyond "next lesson": a day part, the nth lesson, after the big break, the longest day, the end of school, a subject's days, free periods.
-     * Answered from the fetched weeks; the result is a lesson list again, so "and after that?", "which room?" keep working. Null = ordinary question.
+     * The network chose the kind (head tt); answered from the fetched weeks; the result is a lesson list again, so "and after that?", "which room?" keep working.
+     * Null = ordinary question.
      */
-    private suspend fun timetableQuery(text: String, de: Boolean, locale: Locale): Reply? {
+    private suspend fun timetableQuery(heads: Map<String, String>, text: String, de: Boolean, locale: Locale): Reply? {
+        if (heads["tt"] == null) return null
         val today = LocalDate.now()
-        var q = org.stypox.dicio.iris.dialog.TimetableQuery.parse(text, today)
         var fetched: List<org.stypox.dicio.iris.dialog.Slot>? = null
-        if (q == null && Regex("(?iu)\\b(?:wann|when|an welchen tagen|which days|wie oft|how often)\\b").containsMatchIn(text)) {
-            val (slots, _) = untis.slotsBetween(today, today.plusDays(13), locale)
-            fetched = slots
-            q = org.stypox.dicio.iris.dialog.TimetableQuery.parse(text, today, slots.orEmpty().map { it.subject }.distinct())
-        }
-        q ?: return null
+        if (heads["tt"] == "subject_days") fetched = untis.slotsBetween(today, today.plusDays(13), locale).first
+        val q = org.stypox.dicio.iris.dialog.TimetableQuery.fromHeads(heads, text, today, fetched.orEmpty().map { it.subject }.distinct()) ?: return null
         val (from, to) = org.stypox.dicio.iris.dialog.TimetableQuery.range(q, today)
         val (slots, error) = if (fetched != null && q.day == null) fetched to null else untis.slotsBetween(from, if (q.day == null) to else from.plusDays(0), locale)
         if (slots == null) return Reply(error ?: (if (de) "Der Stundenplan ist gerade nicht erreichbar." else "The timetable is not reachable right now."), ok = false)
         val r = org.stypox.dicio.iris.dialog.TimetableQuery.answer(q, slots, today, de)
         if (r.lessons.isNotEmpty()) dialog.show(org.stypox.dicio.iris.dialog.ShownList("lesson", r.lessons.map { org.stypox.dicio.iris.dialog.TimetableQuery.toEntity(it, today, de) }, r.focus))
-        netPath = "timetable query"; netPlan = q.kind::class.simpleName.orEmpty()
+        netPath = "timetable query"; netPlan = "tt=${heads["tt"]}"
         return Reply(r.text, spoken = r.text)
     }
 
@@ -242,110 +237,143 @@ class Assistant @Inject constructor(
         else -> null
     }
 
-    private suspend fun respondViaNet(input: String, text: String, lang: String, schoolContext: Boolean, say: (Situation, Map<String, String>) -> String): Reply {
+    // --- the network's turn ------------------------------------------------------------------------------------------------
+
+    /** What the network saw for this line: its best guesses with confidence, the plan, which path answered. No text, no conversation content. */
+    private var netTop = ""; private var netPlan = ""; private var netPath = ""; private var netHeads = ""
+
+    private fun netNote(): String =
+        "top3: ${netTop.ifBlank { "-" }} | heads: ${netHeads.ifBlank { "-" }} | plan: ${netPlan.ifBlank { "-" }} | path: ${netPath.ifBlank { "-" }} | model: ${app.iris.brain.BrainInfo.line(context)}"
+
+    /** Loads the network ahead of the first sentence (the overlay and chat call this when they open). */
+    fun warmUpNlu() { app.iris.brain.BrainRuntime.warmUp(context) }
+
+    /** What Iris is waiting for, as the network is told: an answer to a question for a value, a yes/no, or one of several offered options. */
+    private fun expectation(open: Pending?): Pair<String, String> = when (open) {
+        null -> "" to ""
+        is Pending.Slot -> "slot" to when (open.intent.clarification) {
+            Clarification.TIME, Clarification.INVALID_TIME -> "time"; Clarification.DURATION -> "duration"
+            Clarification.PLACE, Clarification.PLACE_UNCLEAR -> "place"; else -> "date"
+        }
+        is Pending.Fill -> "slot" to when (open.slot) { "dest" -> "place"; "query", "text" -> "text"; "song", "fact" -> "title"; else -> open.slot }
+        is Pending.Draft -> "slot" to when { open.draft.date == null -> "date"; open.draft.time == null -> "time"; else -> "title" }
+        is Pending.ReminderWhat -> "slot" to "title"
+        is Pending.ReminderWhen -> "slot" to "time"
+        is Pending.Choose, is Pending.Choose2, is Pending.CallChoose -> "choice" to ""
+        is Pending.ConfirmAction, is Pending.Confirm, is Pending.RunAction, is Pending.Online -> "confirm" to ""
+    }
+
+    private fun done(frame: org.stypox.dicio.iris.dialog.Frame, r: Reply): Reply {
+        if (r.ok) {
+            dialog.done(frame, r.text)
+            frame.slots["person"]?.let { dialog.remember(org.stypox.dicio.iris.dialog.Entity("contact", it)) }
+            frame.slots["song"]?.let { dialog.remember(org.stypox.dicio.iris.dialog.Entity("song", it)) }
+            (frame.slots["dest"] ?: frame.routed?.place)?.let { dialog.remember(org.stypox.dicio.iris.dialog.Entity("place", it)) }
+        }
+        return r.copy(spoken = r.spoken ?: r.text.takeIf { it.isNotBlank() })
+    }
+
+    /** Runs a function: asks for the one missing detail if there is one, otherwise executes and remembers. */
+    private suspend fun runStep(frame: org.stypox.dicio.iris.dialog.Frame, text: String, lang: String, locale: Locale, say: (Situation, Map<String, String>) -> String): Reply? {
+        skill = ""
+        val gap = org.stypox.dicio.iris.dialog.FrameBuilder.primarySlot(frame.label)?.takeIf { frame.slots[it].isNullOrBlank() && frame.label != "search_web" }
+        if (gap != null) { missing(frame.label, lang == "de")?.let { pending = Pending.Fill(frame, gap); return Reply(it, ok = false) } }
+        return runFrame(frame, text, lang, locale, say)?.let { done(frame, it) }
+    }
+
+    /**
+     * One turn: the conversation state and the sentence go to the network; it names the function or the context operation and, per value, where it comes from.
+     * This only carries out that decision: no keyword decides anything here.
+     */
+    private suspend fun brainTurn(text: String, lang: String, locale: Locale, say: (Situation, Map<String, String>) -> String): Reply {
         val de = lang == "de"
-        val locale = if (de) Locale.GERMAN else Locale.ENGLISH
-        val model = org.stypox.dicio.iris.nlu.NluRuntime.ready(context)
-            ?: return Reply(if (de) "Das Netz konnte nicht geladen werden." else "The network could not be loaded.", ok = false)
-        val top = org.stypox.dicio.iris.nlu.NluRuntime.predictTop(model, text, 3)
-        val guess = top.firstOrNull()
-        netTop = top.joinToString(" ") { "${it.label}@${(it.probability * 100).toInt()}" }.ifBlank { "no known words" }
-        netPath = "net"
         val today = LocalDate.now()
-        fun done(frame: org.stypox.dicio.iris.dialog.Frame, r: Reply): Reply {
-            if (r.ok) {
-                dialog.done(frame, r.text)
-                frame.slots["person"]?.let { dialog.remember(org.stypox.dicio.iris.dialog.Entity("contact", it)) }
-                frame.slots["song"]?.let { dialog.remember(org.stypox.dicio.iris.dialog.Entity("song", it)) }
-                (frame.slots["dest"] ?: frame.routed?.place)?.let { dialog.remember(org.stypox.dicio.iris.dialog.Entity("place", it)) }
-            }
-            return r.copy(spoken = r.spoken ?: r.text.takeIf { it.isNotBlank() })
-        }
-        suspend fun run(frame: org.stypox.dicio.iris.dialog.Frame): Reply? {
-            skill = ""
-            val gap = org.stypox.dicio.iris.dialog.FrameBuilder.primarySlot(frame.label)?.takeIf { frame.slots[it].isNullOrBlank() && frame.label != "search_web" }
-            if (gap != null) { missing(frame.label, de)?.let { pending = Pending.Fill(frame, gap); return Reply(it, ok = false) } }
-            return runFrame(frame, text, lang, locale, say)?.let { done(frame, it) }
-        }
-
-        // 1. Questions about what was just shown ("and after that?", "which room?", "who teaches that?"), and "say that again".
-        // 0. Options Iris offered earlier ("which number?"): chosen in any wording, also one turn later.
-        dialog.choiceFresh()?.takeIf { Fallback.wordCount(text) <= 4 }?.let { c ->
-            org.stypox.dicio.iris.dialog.PickTalk.pick(text, c.items)?.let { i ->
-                dialog.clearChoice()
-                if (c.kind == "contact") offeredContacts.getOrNull(i)?.let { netPath = "pick contact"; netPlan = "PickTalk"; skill = "call"; return callEntry(it, de) }
-            }
-        }
-        // 0b. A switch without an object ("and off again", "mach es wieder an") means the switch used last.
-        org.stypox.dicio.iris.dialog.Toggle.resolve(text, dialog.lastFrameFresh()?.label)?.let { label ->
-            netPath = "switch back"; netPlan = "Toggle -> $label"
-            run(org.stypox.dicio.iris.dialog.FrameBuilder.build(label, text, today))?.let { return it }
-        }
-        if (sayAgain.matches(text.trim())) dialog.replyFresh()?.let { netPath = "repeat text"; return Reply(it) }
-        // "Again" / "nochmal": do the last thing once more with fresh data (a second timer, the same call, the weather now).
-        if (doAgain.matches(text.trim())) dialog.lastFrameFresh()?.let { last -> netPath = "repeat action ${last.label}"; run(last)?.let { return it } }
-        dialog.recent("weather")?.takeIf { dialog.lastFrameFresh()?.label == "weather" }?.let { w ->
-            org.stypox.dicio.iris.dialog.WeatherTalk.detect(text, today)?.let { a -> netPath = "weather memory"; netPlan = "WeatherTalk"; skill = "weather"; return Reply(org.stypox.dicio.iris.dialog.WeatherTalk.say(w, a, de)) }
-        }
-        askShown(text, top, de)?.let { netPath = "list memory"; netPlan = "ListTalk"; return it }
-
-        // 2. A short sentence that changes the last request ("and tomorrow?", "no, I meant Tuesday") keeps the function and the details it does not mention.
-        dialog.lastFrameFresh()?.let { last ->
-            val weak = guess == null || guess.label == "none" || guess.probability < Fallback.CUTOFF
-            val fragment = Fallback.wordCount(text) <= 7
-            if (fragment && (weak || org.stypox.dicio.iris.dialog.Ellipsis.isCorrection(text) || org.stypox.dicio.iris.dialog.Ellipsis.startsWithConjunction(text) || guess?.label == last.label)) {
-                org.stypox.dicio.iris.dialog.Ellipsis.apply(last, text, today)?.let { merged ->
-                    IrisLog.d("Nlu", "net-first follow-up of ${last.label}")
-                    netPath = "ellipsis of ${last.label}"; netPlan = "Ellipsis"
-                    run(merged)?.let { return it }
-                }
-            }
-        }
-
-        // 3. Otherwise the network decides; if it is not sure, Iris says why and what would help.
-        val plan = Fallback.plan(top, text, dialog.lastFrameFresh()?.label)
-        IrisLog.d("Nlu", "net-first: ${guess?.label} p=${"%.2f".format(guess?.probability ?: 0f)} plan=${plan::class.simpleName}")
-        netPlan = when (plan) { is Fallback.Plan.Run -> "Run ${plan.label}"; is Fallback.Plan.Clarify -> "Clarify ${plan.first}/${plan.second}"; is Fallback.Plan.Suggest -> "Suggest ${plan.labels.joinToString("/")}"; else -> plan::class.simpleName.orEmpty() }
+        val open = pending; pending = null
+        val (exp, slot) = expectation(open)
+        val u = app.iris.brain.BrainRuntime.understand(context, dialog.brainContext(exp, slot), text)
+            ?: return Reply(if (de) "Das Netz konnte nicht geladen werden." else "The network could not be loaded.", ok = false).also { route = "error"; reason = "net_unavailable"; netPath = "net unavailable" }
+        netTop = u.acts.joinToString(" ") { "${it.label}@${(it.p * 100).toInt()}" }
+        val heads = u.heads.filterValues { it.p >= 0.5f && it.label != "none" }.mapValues { it.value.label }
+        netHeads = (if (exp.isNotEmpty()) "expect=$exp${if (slot.isNotEmpty()) ":$slot" else ""} " else "") + heads.entries.joinToString(" ") { "${it.key}=${it.value}" }
+        netPath = "net"
         val online = org.stypox.dicio.iris.provider.IrisCloudPreferences.openRouterConsent(context)
         val lastLabel = dialog.lastFrameFresh()?.label
-        return when (plan) {
-            is Fallback.Plan.Run -> {
-                val frame = org.stypox.dicio.iris.dialog.Carry.apply(org.stypox.dicio.iris.dialog.FrameBuilder.fill(org.stypox.dicio.iris.dialog.FrameBuilder.build(plan.label, text, today), dialog), text, dialog, today)
-                run(frame) ?: Reply((if (de) "Das Netz hat „${plan.label}“ erkannt, dafür kann ich noch nichts ausführen." else "The network recognised “${plan.label}”, but I cannot run that yet."), ok = false)
+        val act = u.act
+        IrisLog.d("Brain", "act=${act.label} p=${"%.2f".format(act.p)} exp=$exp")
+        if (act.p < NET_MIN_CONFIDENCE || act.label == "none") {
+            // Not sure: a short reply to an open question stays open; everything else is asked back or goes to the online AI.
+            if (open != null && Fallback.wordCount(text) <= 3) pending = open
+            return unsure(u, text, lang, online, say)
+        }
+        fun nothingToRefer(): Reply = Reply(Fallback.message(Fallback.Plan.Fragment, de, online, lastLabel), ok = false).also { netPlan = "nothing to refer to" }
+        return when (act.label) {
+            "op_confirm", "op_deny", "op_answer", "op_pick" -> answerOpen(open, act.label, text, lang, locale, say, online, lastLabel)
+            "op_repeat" -> dialog.lastFrameFresh()?.let { last -> netPath = "repeat action ${last.label}"; netPlan = "op_repeat"; runStep(last, text, lang, locale, say) } ?: nothingToRefer()
+            "op_say_again" -> dialog.replyFresh()?.let { netPath = "repeat text"; netPlan = "op_say_again"; Reply(it) } ?: nothingToRefer()
+            "op_list" -> askShown(heads, text, de)?.also { netPath = "list memory"; netPlan = "op_list nav=${heads["nav"]} attr=${heads["attr"]}" } ?: nothingToRefer()
+            "op_revise" -> {
+                val last = dialog.lastFrameFresh()
+                val merged = last?.let { org.stypox.dicio.iris.dialog.Ellipsis.apply(it, text, today, heads) }
+                if (merged == null) nothingToRefer()
+                else { netPath = "revise ${last.label}"; netPlan = "op_revise"; runStep(merged, text, lang, locale, say) ?: nothingToRefer() }
             }
+            else -> {
+                val frame = org.stypox.dicio.iris.dialog.Carry.apply(org.stypox.dicio.iris.dialog.FrameBuilder.fill(org.stypox.dicio.iris.dialog.FrameBuilder.build(act.label, text, today, heads), dialog), dialog)
+                netPlan = "Run ${act.label}"
+                runStep(frame, text, lang, locale, say) ?: Reply((if (de) "Das Netz hat „${act.label}“ erkannt, dafür kann ich noch nichts ausführen." else "The network recognised “${act.label}”, but I cannot run that yet."), ok = false)
+            }
+        }
+    }
+
+    /** The network is not sure: ask back between two near candidates, say what is missing, or hand over to the online AI (only with consent). */
+    private suspend fun unsure(u: app.iris.brain.Understanding, text: String, lang: String, online: Boolean, say: (Situation, Map<String, String>) -> String): Reply {
+        val de = lang == "de"
+        val top = u.acts.filter { !it.label.startsWith("op_") }.map { org.stypox.dicio.iris.nlu.Prediction(it.label, it.p) }
+        val last = dialog.lastFrameFresh()?.label
+        val plan = Fallback.plan(top, text, last)
+        netPlan = when (plan) { is Fallback.Plan.Clarify -> "Clarify ${plan.first}/${plan.second}"; is Fallback.Plan.Suggest -> "Suggest ${plan.labels.joinToString("/")}"; else -> plan::class.simpleName.orEmpty() }
+        return when (plan) {
             is Fallback.Plan.Clarify -> { pending = Pending.Choose2(plan.first, plan.second, text); Reply(Fallback.message(plan, de, online), ok = false) }
-            is Fallback.Plan.Knowledge, is Fallback.Plan.Unknown ->
-                if (online) askProvider(text, lang, say) else Reply(Fallback.message(plan, de, false, lastLabel), ok = false).also { route = "no_online"; reason = "no_local_match" }
-            else -> Reply(Fallback.message(plan, de, online, lastLabel), ok = false).also { route = "no_local"; reason = "unsure" }
+            is Fallback.Plan.Knowledge, is Fallback.Plan.Unknown, is Fallback.Plan.Suggest ->
+                if (online) askProvider(text, lang, say).also { netPath = "online AI" }
+                else Reply(Fallback.message(plan, de, false, last), ok = false).also { route = "no_online"; reason = "no_local_match" }
+            else -> Reply(Fallback.message(plan, de, online, last), ok = false).also { route = "no_local"; reason = "unsure" }
         }
     }
 
-    /** Loads the intent model ahead of the first sentence when the network-only beta is on (the overlay and chat call this when they open). */
-    fun warmUpNlu() { if (org.stypox.dicio.iris.nlu.NluPrefs.netOnly(context) || ConversationLog.enabled(context)) org.stypox.dicio.iris.nlu.NluRuntime.preload(context) }
-    /**
-     * Shadow mode of the small intent model: it only guesses along, it never acts. The guess goes to the log as
-     * "nlu=<intent>@<percent>" next to what really answered, so real sentences show how good it is. No text is logged.
-     */
-    /** What the network saw for this line: its three best guesses with confidence, what the decision plan was, and which path answered. No text. */
-    private var netTop = ""; private var netPlan = ""; private var netPath = ""
-    private fun netNote(input: String): String {
-        val top = netTop.ifBlank {
-            val model = org.stypox.dicio.iris.nlu.NluRuntime.current() ?: return "model not loaded yet"
-            org.stypox.dicio.iris.nlu.NluRuntime.predictTop(model, input, 3).joinToString(" ") { "${it.label}@${(it.probability * 100).toInt()}" }.ifBlank { "no known words" }
+    /** Yes / no / the answer / the pick for the question Iris asked. With nothing open: an option offered earlier may still be on the table. */
+    private suspend fun answerOpen(open: Pending?, op: String, text: String, lang: String, locale: Locale, say: (Situation, Map<String, String>) -> String, online: Boolean, last: String?): Reply {
+        val de = lang == "de"
+        netPath = "answer to open question"; netPlan = op
+        if (open == null) {
+            if (op == "op_pick") dialog.choiceFresh()?.let { c ->
+                org.stypox.dicio.iris.dialog.PickTalk.pick(text, c.items)?.let { i ->
+                    dialog.clearChoice()
+                    if (c.kind == "contact") offeredContacts.getOrNull(i)?.let { netPath = "pick contact"; skill = "call"; return callEntry(it, de) }
+                }
+            }
+            return Reply(Fallback.message(Fallback.Plan.Fragment, de, online, last), ok = false)
         }
-        val mode = if (org.stypox.dicio.iris.nlu.NluPrefs.netOnly(context)) "net-first" else "legacy"
-        return "top3: $top | plan: ${netPlan.ifBlank { "-" }} | path: ${netPath.ifBlank { if (mode == "legacy") "legacy rules" else "dialog/other" }} | mode: $mode"
+        return continueDialog(open, op, text, lang, locale, say) ?: run {
+            pending = open
+            Reply(question(open, de, say), ok = false)
+        }
     }
 
-    private fun nluShadow(input: String): String {
-        val model = org.stypox.dicio.iris.nlu.NluRuntime.current()
-        if (model == null) { org.stypox.dicio.iris.nlu.NluRuntime.preload(context); return "" }
-        val g = org.stypox.dicio.iris.nlu.NluRuntime.predict(model, input) ?: return " nlu=?"
-        IrisLog.d("Nlu", "shadow label=${g.label} p=${"%.2f".format(g.probability)} margin=${"%.2f".format(g.margin)} answeredBy=${skill.ifBlank { route }}")
-        return " nlu=${g.label}@${(g.probability * 100).toInt()}"
+    /** The question again, when the answer did not fit. */
+    private fun question(open: Pending, de: Boolean, say: (Situation, Map<String, String>) -> String): String = when (open) {
+        is Pending.Fill -> missing(open.frame.label, de) ?: (if (de) "Was genau meinst du?" else "What exactly do you mean?")
+        is Pending.Slot -> when (open.intent.clarification) {
+            Clarification.TIME, Clarification.INVALID_TIME -> say(Situation.ASK_TIME, emptyMap()); Clarification.DURATION -> say(Situation.ASK_DURATION, emptyMap()); else -> say(Situation.ASK_PLACE, emptyMap())
+        }
+        is Pending.Draft -> say(when { open.draft.date == null -> Situation.CALENDAR_ASK_DATE; open.draft.time == null -> Situation.ASK_TIME; else -> Situation.CALENDAR_ASK_TITLE }, emptyMap())
+        is Pending.ReminderWhat -> if (de) "Woran soll ich dich erinnern?" else "What should I remind you of?"
+        is Pending.ReminderWhen -> if (de) "Wann soll ich dich daran erinnern?" else "When should I remind you?"
+        is Pending.Choose, is Pending.Choose2, is Pending.CallChoose -> if (de) "Welche meinst du? Sag zum Beispiel „die zweite“." else "Which one do you mean? Say for example “the second one”."
+        else -> if (de) "Sag bitte ja oder nein." else "Please say yes or no."
     }
 
-    private suspend fun respondInternal(input: String, schoolContext: Boolean = false, forcedLang: String? = null, viaNet: Boolean = false): Reply {
+    private suspend fun respondInternal(input: String, forcedLang: String? = null): Reply {
         val text = app.iris.skills.Polite.clean(input)
         // The phone may be set to English while you speak German: judge each sentence by its words.
         val lang = forcedLang ?: app.iris.skills.SpokenLanguage.detect(input, Locale.getDefault().language.let { if (it == "de") "de" else "en" })
@@ -354,20 +382,9 @@ class Assistant @Inject constructor(
         fun say(situation: Situation, slots: Map<String, String> = emptyMap()): String =
             persona.render(situation, slots) ?: ""
 
-        // 1. An open question from the last turn gets first refusal on this input.
-        pending?.let { open ->
-            pending = null
-            continueDialog(open, text, lang, locale, ::say)?.let { return it }
-        }
-
-        // 1a. "And tomorrow?" right after a weather answer: same topic, same place.
-        if (lastTopic.current() == "weather") org.stypox.dicio.iris.dialogue.ContextFollowUp.weather(text)?.let { fu ->
-            return handle(fu, text, lang, locale, ::say)
-        }
-
         // The user's own phrases (favorites) are exact data, not language: they run before the network decides.
-        // 2a. Favorites: list them, or run one of the user's own phrases.
-        if (LocalChat.favoritesRequest(text)) {
+        if (favoritesList.matches(text.trim().trimEnd('.', '!', '?'))) {
+            pending = null
             skill = "favorites"
             val all = favorites.all()
             if (all.isEmpty()) return Reply(say(Situation.FAVORITES_EMPTY))
@@ -377,142 +394,19 @@ class Assistant @Inject constructor(
             val spoken = say(Situation.FAVORITES_LIST, mapOf("items" to all.joinToString(", ") { it.name }))
             return Reply(spoken, card = ChatCard.Apps(items), spoken = spoken, quiet = true)
         }
-        favorites.match(text)?.let { m ->
+        if (pending == null) favorites.match(text)?.let { m ->
             skill = "favorite"
             if (!m.action.confirm) return runFavorite(m.action, ::say)
             pending = Pending.RunAction(m.action)
             return Reply(say(Situation.USER_ACTION_CONFIRM, mapOf("action" to m.action.name)))
         }
 
-        // 1a'. Net first (default): the intent model decides, SlotReader reads the details, the functions run typed input. Switch off = legacy keyword rules below.
-        if (!viaNet && org.stypox.dicio.iris.nlu.NluPrefs.netOnly(context)) return respondViaNet(input, text, lang, schoolContext, ::say)
-
-        // 1b0. "Remind me to call the plumber": a task (not a calendar entry, not a call). Without a time Iris asks when.
-        app.iris.skills.ReminderTask.parse(text)?.let { r ->
-            skill = "tasks"
-            return reminderStep(r.title, r.whenText, lang, locale)
-        }
-
-        // 1b. Memory: "remember that ..." / "what do you know about me".
-        MemoryCommands.parse(text)?.let { cmd ->
-            skill = "memory"
-            return when (cmd) {
-                is MemoryCommand.Remember -> {
-                    MemoryStore.add(context, cmd.fact)
-                    Reply(say(Situation.MEMORY_SAVED, mapOf("fact" to cmd.fact)))
-                }
-                MemoryCommand.Recall -> {
-                    val facts = MemoryDoc.bullets(MemoryStore.read(context))
-                    Reply(if (facts.isEmpty()) say(Situation.MEMORY_EMPTY) else say(Situation.MEMORY_RECALL, mapOf("facts" to facts.joinToString("; "))))
-                }
-            }
-        }
-
-        // 1c. "Tell me a joke in German": the language asked for, whatever the phone speaks.
-        Regex("(?iu)^(?:tell me|erzähl mir|erzähle mir|sag mir)\\s+(?:a|another|one more|einen|noch einen)\\s+(?:joke|witz)\\s+(?:in|auf)\\s+(\\p{L}+)$").find(text.trimEnd('.', '!', '?'))?.let { m ->
-            val code = app.iris.skills.TranslationCommands.languageCode(m.groupValues[1])
-            if (code == "de" || code == "en") {
-                skill = "joke"
-                val l = code
-                PersonaDefaults.pack(l).render(Situation.SMALLTALK_JOKE, emptyMap())?.let { return Reply(it) }
-            }
-        }
-
-        // 2. Small talk.
-        LocalChat.classify(text)?.let { kind ->
-            say(kind.situation).takeIf { it.isNotBlank() }?.let { skill = "smalltalk"; return Reply(it) }
-        }
-
-        // 2b. Daily overview ("what is on today").
-        LocalChat.overviewRequest(text)?.let { req -> return Reply(overview.speak(req, locale)) }
-
-        // 3l. Lyrics and translation: looked up online, only after the user agreed once.
-        app.iris.skills.LyricsCommands.parse(text, lang)?.let { song ->
-            skill = "lyrics"
-            if (!onlineAllowed()) return askOnline(text, lang == "de", if (lang == "de") "den Titel an genius.com" else "the title to genius.com")
-            return lyricsReply(song, lang == "de")
-        }
-        app.iris.skills.TranslationCommands.parse(text, lang)?.let { req ->
-            skill = "translation"
-            if (!onlineAllowed()) return askOnline(text, lang == "de", if (lang == "de") "den Text an lingva.ml" else "the text to lingva.ml")
-            return translationReply(req, lang == "de")
-        }
-
-        // 3c. "Call Anna": find the contact, show the numbers as a card, open the dialer.
-        app.iris.skills.CallCommands.parse(text, lang)?.let { who ->
-            skill = "call"
-            return callRequest(who, lang == "de")
-        }
-
-        // 3n. "Navigate to X": hand the destination to the maps / navigation app.
-        app.iris.skills.NavigationCommands.parse(text, lang)?.let { dest ->
-            skill = "navigation"
-            return navigateReply(dest, lang == "de")
-        }
-
-        // 3a. School: timetable, homework, exams (only when the user asks about school things).
-        UntisCommands.parse(text, schoolContext = schoolContext)?.let { req ->
-            skill = "untis"
-            IrisLog.d("Assistant", "untis ${req.view}")
-            val a = untis.answerStructured(req, locale)
-            return if (a.card != null) Reply(a.text, card = a.card, spoken = a.spoken, quiet = true)
-            else Reply(a.text, ok = a.spoken != null, spoken = a.spoken)
-        }
-
-        // 3t. Anime from the tracker app: what airs, what you are behind on, when a show comes out.
-        TrackerCommands.parse(text, lang)?.takeUnless { it is TrackerRequest.Title && tracker.authority() == null }?.let { req ->
-            skill = "tracker"
-            val zone = java.time.ZoneId.systemDefault()
-            val a = when (req) {
-                is TrackerRequest.Airing -> tracker.airingAnswer(
-                    req.date.atStartOfDay(zone).toInstant(), req.date.plusDays(1).atStartOfDay(zone).toInstant(), req.label, locale,
-                )
-                TrackerRequest.Next -> tracker.nextAnswer(locale)
-                TrackerRequest.Behind -> tracker.behindAnswer(locale)
-                is TrackerRequest.Title -> tracker.titleAnswer(req.query, locale)
-            }
-            return Reply(a.text, a.ok, a.card, a.spoken)
-        }
-
-        // 3c. "What song is this?": records 8 seconds and asks the provider chosen in Settings.
-        if (songs.matches(text, lang)) {
-            skill = "song"
-            return songReply(lang, locale)
-        }
-
-        // Tasks.org is local and first; denied permission must not silently fall back to a server.
-        app.iris.skills.TaskCommands.read(text)?.let { request ->
-            skill = "tasks"
-            val localTasks = app.iris.skills.TasksOrg(context)
-            if (localTasks.installed || request.invalidDate || request.day != null) return localTasks.answer(request, locale)
-            return Reply(device.openTasks(locale.language != "de"))
-        }
-
-        // 3d. Flashlight and phone switches (Wi-Fi, Bluetooth, ...).
-        system.parseFlashlight(text, lang)?.let { f ->
-            skill = "flashlight"
-            return flashlightReply(f is SystemService.Flashlight.On, lang, locale)
-        }
-        SystemCommands.parse(text, lang)?.let { skill = "system"; return Reply(system.run(it, locale)) }
-
-        // 3m. Music follow-ups: "again", "a different one" (the music app has no memory, Iris has).
-        musicFollowUp(text, locale)?.let { skill = "music"; return Reply(it) }
-
-        // 3b. Small device actions: battery, calculator, search, websites, media, music, tasks.
-        ExtraCommandParser.parse(text, lang)?.let { cmd -> return extraReply(cmd, locale) }
-
-        // 3. Things the phone can do or answer by itself.
-        // 3o. "Open WhatsApp": any installed app, found by name even when the speech recogniser garbles it.
-        app.iris.skills.AppOpenCommands.parse(text)?.let { name ->
-            skill = "open_app"
-            return openApp(name, lang == "de")
-        }
-
-        IntentRouter.route(text, lang)?.let { return handle(it, text, lang, locale, ::say) }
-
-        // 4. Everything else: the AI provider, if the user set one up.
-        return askProvider(text, lang, ::say)
+        return brainTurn(text, lang, locale, ::say)
     }
+
+    private val favoritesList = Regex("(?iu)^(?:(?:welche|was sind|zeig mir|nenn mir|nenne mir|liste|lies mir)\\s+(?:mir\\s+)?(?:meine\\s+|deine\\s+)?(?:favoriten|favoriten apps|favoriten app|lieblings apps|lieblingsapps|lieblings app|eigenen aktionen|aktionen)(?:\\s+auf|\\s+vor|\\s+habe ich|\\s+hab ich|\\s+gibt es)?|(?:hast|kennst) du meine (?:app )?(?:favoriten|lieblings apps)|what are my (?:favorites|favourites|favorite apps|actions)|show (?:me )?my (?:favorites|favourites|actions)|list my (?:favorites|favourites|actions)|which favorites do i have)$")
+
+
 
     private suspend fun handle(
         intent: RoutedIntent,
@@ -657,10 +551,29 @@ class Assistant @Inject constructor(
         val de = lang == "de"
         fun extra(kind: org.stypox.dicio.iris.actions.ExtraKind, t: String) = org.stypox.dicio.iris.actions.ExtraCommand(kind, t)
         org.stypox.dicio.iris.nlu.SlotReader.flashlight(label)?.let { on -> skill = "flashlight"; return flashlightReply(on, lang, locale) }
+        // "My next appointment": only the next one, not the whole day.
+        if (label == "calendar_query" && frame.heads["fut"] == "next") {
+            skill = "calendar"
+            return when (val r = calendar.nextAppointment(locale)) {
+                is CalendarService.Result.Text -> Reply(r.text)
+                is CalendarService.Result.Agenda -> {
+                    if (r.events.isNotEmpty()) dialog.show(org.stypox.dicio.iris.dialog.ShownList("event", r.events.map { (title, time, allDay) -> org.stypox.dicio.iris.dialog.Entity("event", title, buildMap { time?.let { put("time", it) }; put("allDay", allDay.toString()) }) }, 0))
+                    Reply(r.text, card = r.card, spoken = r.text, quiet = true)
+                }
+                is CalendarService.Result.NeedsPermission -> Reply(r.text, ok = false)
+            }
+        }
         frame.routed?.let { return handle(it, text, lang, locale, say) }
-        frame.untis?.let { request ->
+        frame.untis?.let { request0 ->
             skill = "untis"
-            if (request.view in setOf(org.stypox.dicio.iris.untis.UntisView.TIMETABLE, org.stypox.dicio.iris.untis.UntisView.NEXT_LESSON, org.stypox.dicio.iris.untis.UntisView.ROOM)) timetableQuery(text, de, locale)?.let { return it }
+            // Homework / exams / room for ONE subject: named in the sentence, or the lesson on screen (the network says which).
+            val hint = when (frame.heads["src_subject"]) {
+                "utt" -> text
+                "ctx" -> dialog.shownFresh()?.takeIf { it.type == "lesson" }?.let { l -> l.items.getOrNull(l.focus)?.title } ?: dialog.recent("lesson")?.title
+                else -> null
+            }
+            val request = if (hint != null) request0.copy(subjectHint = hint) else request0
+            if (frame.heads["tt"] != null) timetableQuery(frame.heads, text, de, locale)?.let { return it }
             val a = untis.answerStructured(request, locale)
             a.shown?.let { dialog.show(it) }
             return if (a.card != null) Reply(a.text, card = a.card, spoken = a.spoken, quiet = true) else Reply(a.text, ok = a.spoken != null, spoken = a.spoken)
@@ -729,9 +642,10 @@ class Assistant @Inject constructor(
                 }
                 Reply(say(kind.situation, emptyMap()))
             }
-            "smalltalk" -> LocalChat.classify(org.stypox.dicio.iris.nlu.NetCommands.clean(text))?.let { kind -> say(kind.situation, emptyMap()).takeIf { it.isNotBlank() }?.let { skill = "smalltalk"; Reply(it) } }
-                ?: LocalChat.classify(text)?.let { kind -> say(kind.situation, emptyMap()).takeIf { it.isNotBlank() }?.let { skill = "smalltalk"; Reply(it) } }
-                ?: askProvider(text, lang, say)
+            // Chatter without a canned answer of its own: the online AI if allowed, otherwise a friendly acknowledgement.
+            "smalltalk" -> { skill = "smalltalk"
+                if (org.stypox.dicio.iris.provider.IrisCloudPreferences.openRouterConsent(context)) askProvider(text, lang, say)
+                else say(Situation.SMALLTALK_ACK, emptyMap()).takeIf { it.isNotBlank() }?.let { Reply(it) } }
             "anime_airing", "anime_next", "anime_behind", "anime_title", "anime_changes" -> { skill = "tracker"
                 val a = when (label) {
                     "anime_next" -> tracker.nextAnswer(locale)
@@ -742,7 +656,7 @@ class Assistant @Inject constructor(
                         val today = LocalDate.now()
                         val from = frame.slots["from"]?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: today
                         val to = frame.slots["to"]?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: from.plusDays(1)
-                        tracker.calendarAnswer(from, to, frame.slots["scope"] == "all", animeDayLabel(from, to, today, de), locale)
+                        tracker.calendarAnswer(from, to, frame.slots["scope"] == "all", animeDayLabel(from, to, today, de), locale, upcomingOnly = frame.slots["fut"] == "upcoming")
                     }
                 }
                 a.shown?.let { dialog.show(it) }
@@ -821,32 +735,37 @@ class Assistant @Inject constructor(
         return Reply(device.run(org.stypox.dicio.iris.actions.ExtraCommand(org.stypox.dicio.iris.actions.ExtraKind.TASK, "$title – $whenText"), locale))
     }
 
+    /**
+     * The answer to the question Iris asked. The network already said what kind of answer it is ([op]: confirm, deny, answer a value, pick one of several);
+     * here the answer is applied. Null = it did not fit this question (Iris asks again).
+     */
     private suspend fun continueDialog(
-        open: Pending, input: String, lang: String, locale: Locale,
+        open: Pending, op: String, input: String, lang: String, locale: Locale,
         say: (Situation, Map<String, String>) -> String,
-    ): Reply? = when (open) {
-        is Pending.Slot -> IntentRouter.followUp(open.intent, input, lang)?.let { handle(it, input, lang, locale, say) }
-        is Pending.Draft -> {
-            val d = open.draft
-            val n = Normalizer.normalize(input)
-            val parsed = CalendarDraft.parse(input, LocalDate.now())
-            val updated = when {
-                d.date == null -> DateExtractor.extract(n, LocalDate.now()).takeUnless { it.invalid }?.slot?.date
-                    ?.let { d.copy(date = it, time = d.time ?: parsed.time, title = d.title ?: parsed.title) }
-                d.time == null -> TimeExtractor.extract(n).takeUnless { it.invalid || it.ambiguous }?.time
-                    ?.let { d.copy(time = it, title = d.title ?: parsed.title) }
-                else -> (parsed.title ?: input.trim())
-                    .takeIf { it.isNotBlank() && it.length <= 120 && DialogReply.confirmation(it) == null }
-                    ?.let { d.copy(title = it) }
+    ): Reply? {
+        val yes = op == "op_confirm"; val no = op == "op_deny"; val answer = op == "op_answer"; val pick = op == "op_pick"
+        fun cancelled() = Reply(say(Situation.DIALOG_CANCELLED, emptyMap()))
+        val de = lang == "de"
+        return when (open) {
+            is Pending.Slot -> if (no) cancelled() else if (answer) org.stypox.dicio.iris.dialog.SlotFill.apply(open.intent, input)?.let { handle(it, input, lang, locale, say) } else null
+            is Pending.Draft -> if (no) cancelled() else if (!answer) null else {
+                val d = open.draft
+                val n = Normalizer.normalize(input)
+                val parsed = CalendarDraft.parse(input, LocalDate.now())
+                val updated = when {
+                    d.date == null -> DateExtractor.extract(n, LocalDate.now()).takeUnless { it.invalid }?.slot?.date
+                        ?.let { d.copy(date = it, time = d.time ?: parsed.time, title = d.title ?: parsed.title) }
+                    d.time == null -> TimeExtractor.extract(n).takeUnless { it.invalid || it.ambiguous }?.time
+                        ?.let { d.copy(time = it, title = d.title ?: parsed.title) }
+                    else -> (parsed.title ?: input.trim()).takeIf { it.isNotBlank() && it.length <= 120 }?.let { d.copy(title = it) }
+                }
+                updated?.let { advance(it, locale, say) }
             }
-            updated?.let { advance(it, locale, say) }
-        }
-        is Pending.Choose -> DialogReply.ordinal(input)?.takeIf { it in 1..open.calendars.size }
-            ?.let { confirmation(open.draft, open.calendars[it - 1], open.start, open.zone(), locale, say) }
-        is Pending.ConfirmAction -> when (DialogReply.confirmation(input)) {
-            true -> {
+            is Pending.Choose -> if (no) cancelled() else if (!pick) null else
+                org.stypox.dicio.iris.dialog.PickTalk.pick(input, open.calendars.map { org.stypox.dicio.iris.dialog.Entity("calendar", it.name) })
+                    ?.let { confirmation(open.draft, open.calendars[it], open.start, open.zone(), locale, say) }
+            is Pending.ConfirmAction -> if (yes) {
                 val err = tracker.perform(open.action)
-                val de = lang == "de"
                 Reply(
                     if (err != null) app.iris.skills.TrackerContract.refusal(err, de) else when (val a = open.action) {
                         is app.iris.skills.TrackerContract.Action.SetProgress -> if (de) "Gesendet: „${open.title}“ auf Folge ${a.progress}. Kiyori führt es selbst aus, schau bei Gelegenheit dort nach." else "Sent: “${open.title}” to episode ${a.progress}. The tracker carries it out itself; check there when convenient."
@@ -854,63 +773,35 @@ class Assistant @Inject constructor(
                         app.iris.skills.TrackerContract.Action.Refresh -> if (de) "Ich habe Kiyori gebeten zu aktualisieren. Das kann etwas dauern; frag danach noch einmal." else "I asked the tracker to refresh. That can take a moment; ask again afterwards."
                     }, ok = err == null,
                 )
-            }
-            false -> Reply(say(Situation.DIALOG_CANCELLED, emptyMap()))
-            null -> null
-        }
-        is Pending.Fill -> when {
-            DialogReply.confirmation(input) == false -> Reply(say(Situation.DIALOG_CANCELLED, emptyMap()))
-            input.length > 120 -> null
-            else -> {
+            } else if (no) cancelled() else null
+            is Pending.Fill -> if (no) cancelled() else if (!answer || input.length > 120) null else {
                 val value = org.stypox.dicio.iris.nlu.NetCommands.clean(input).takeIf { it.length >= 2 }
                 val frame = open.frame.copy(slots = open.frame.slots + (open.slot to (value ?: input.trim())))
                 skill = ""
                 runFrame(frame, input, lang, locale, say)?.also { if (it.ok) dialog.done(frame, it.text) }
             }
-        }
-        is Pending.Choose2 -> {
-            val n = Normalizer.normalize(input)
-            fun mentions(label: String) = Fallback.name(label, lang == "de").lowercase().split(' ').filter { it.length >= 4 }.any { n.contains(it.take(5)) } ||
-                label.split('_').any { it.length >= 4 && n.contains(it.take(5)) }
-            val pick = when {
-                DialogReply.confirmation(input) == false -> null
-                DialogReply.ordinal(input) == 2 || (mentions(open.second) && !mentions(open.first)) -> open.second
-                DialogReply.ordinal(input) == 1 || DialogReply.confirmation(input) == true || mentions(open.first) -> open.first
-                else -> return null
+            is Pending.Choose2 -> if (no) cancelled() else {
+                val i = when {
+                    yes -> 0
+                    pick -> org.stypox.dicio.iris.dialog.PickTalk.pick(input, listOf(open.first, open.second).map { org.stypox.dicio.iris.dialog.Entity("function", Fallback.name(it, de)) })
+                    else -> null
+                }
+                i?.let { n ->
+                    val label = if (n == 0) open.first else open.second
+                    val frame = org.stypox.dicio.iris.dialog.FrameBuilder.fill(org.stypox.dicio.iris.dialog.FrameBuilder.build(label, open.text), dialog)
+                    runStep(frame, open.text, lang, locale, say) ?: Reply(Fallback.message(Fallback.Plan.Unknown, de, false), ok = false)
+                }
             }
-            if (pick == null) Reply(say(Situation.DIALOG_CANCELLED, emptyMap())) else runFrame(org.stypox.dicio.iris.dialog.FrameBuilder.fill(org.stypox.dicio.iris.dialog.FrameBuilder.build(pick, open.text), dialog), open.text, lang, locale, say) ?: Reply(Fallback.message(Fallback.Plan.Unknown, lang == "de", false), ok = false)
-        }
-        is Pending.ReminderWhat -> when {
-            DialogReply.confirmation(input) == false -> Reply(say(Situation.DIALOG_CANCELLED, emptyMap()))
-            input.length > 120 -> null
-            else -> app.iris.skills.ReminderTask.parse(input).let { r -> reminderStep(r?.title?.takeIf { it.isNotBlank() } ?: input.trim().trimEnd('.', '!'), r?.whenText, lang, locale) }
-        }
-        is Pending.ReminderWhen -> when {
-            DialogReply.confirmation(input) == false -> Reply(say(Situation.DIALOG_CANCELLED, emptyMap()))
-            input.length > 60 -> null
-            else -> Reply(device.run(org.stypox.dicio.iris.actions.ExtraCommand(org.stypox.dicio.iris.actions.ExtraKind.TASK, open.title + " – " + input.trim().trimEnd('.', '!')), locale))
-        }
-        is Pending.Online -> when (DialogReply.confirmation(input)) {
-            true -> { setOnlineAllowed(true); respondInternal(open.rerun) }
-            false -> Reply(say(Situation.DIALOG_CANCELLED, emptyMap()))
-            null -> null
-        }
-        is Pending.CallChoose -> {
-            val n = DialogReply.ordinal(input)?.takeIf { it in 1..open.entries.size }
-            val byName = if (n == null) open.entries.firstOrNull { e -> Normalizer.normalize(input).let { t -> t.isNotBlank() && Normalizer.normalize(e.label.orEmpty()).let { l -> l.isNotBlank() && t.contains(l) } } } else null
-            val pick = n?.let { open.entries[it - 1] } ?: byName
-            if (pick != null) callEntry(pick, de = lang == "de")
-            else if (DialogReply.confirmation(input) == false) Reply(say(Situation.DIALOG_CANCELLED, emptyMap())) else null
-        }
-        is Pending.RunAction -> when (DialogReply.confirmation(input)) {
-            true -> runFavorite(open.action, say)
-            false -> Reply(say(Situation.DIALOG_CANCELLED, emptyMap()))
-            null -> null
-        }
-        is Pending.Confirm -> when (DialogReply.confirmation(input)) {
-            true -> save(open, locale, say)
-            false -> Reply(say(Situation.DIALOG_CANCELLED, emptyMap()))
-            null -> null
+            is Pending.ReminderWhat -> if (no) cancelled() else if (!answer || input.length > 120) null
+                else app.iris.skills.ReminderTask.parse(input).let { r -> reminderStep(r?.title?.takeIf { it.isNotBlank() } ?: input.trim().trimEnd('.', '!'), r?.whenText, lang, locale) }
+            is Pending.ReminderWhen -> if (no) cancelled() else if (!answer || input.length > 60) null
+                else Reply(device.run(org.stypox.dicio.iris.actions.ExtraCommand(org.stypox.dicio.iris.actions.ExtraKind.TASK, open.title + " – " + input.trim().trimEnd('.', '!')), locale))
+            is Pending.Online -> if (yes) { setOnlineAllowed(true); respondInternal(open.rerun) } else if (no) cancelled() else null
+            is Pending.CallChoose -> if (no) cancelled() else if (!pick) null else
+                org.stypox.dicio.iris.dialog.PickTalk.pick(input, open.entries.map { org.stypox.dicio.iris.dialog.Entity("contact", it.name, mapOf("label" to it.label.orEmpty())) })
+                    ?.let { callEntry(open.entries[it], de) }
+            is Pending.RunAction -> if (yes) runFavorite(open.action, say) else if (no) cancelled() else null
+            is Pending.Confirm -> if (yes) save(open, locale, say) else if (no) cancelled() else null
         }
     }
 

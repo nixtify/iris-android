@@ -6,7 +6,7 @@ import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.types.shouldBeInstanceOf
 
 class FallbackTest : StringSpec({
-    fun p(label: String, prob: Float) = IntentClassifier.Prediction(label, prob, 0f)
+    fun p(label: String, prob: Float) = org.stypox.dicio.iris.nlu.Prediction(label, prob, 0f)
     "sure enough runs" { Fallback.plan(listOf(p("timer_set", 0.8f), p("alarm_set", 0.1f)), "timer fuer zehn minuten") shouldBe Fallback.Plan.Run("timer_set") }
     "a near miss between two functions is asked back" {
         val plan = Fallback.plan(listOf(p("alarm_set", 0.42f), p("timer_set", 0.35f)), "stell mir was auf zehn")
@@ -31,10 +31,5 @@ class FallbackTest : StringSpec({
         val plan = Fallback.plan(emptyList(), "asdf qwer zxcv uiop")
         plan shouldBe Fallback.Plan.Unknown
         Fallback.message(plan, false, false) shouldContain "for example"
-    }
-    "the previous function breaks a tie in its favour" {
-        val top = listOf(p("calendar_create", 0.55f), p("calendar_query", 0.35f))
-        Fallback.plan(top, "und am freitag", "calendar_query").shouldBeInstanceOf<Fallback.Plan.Clarify>()
-        Fallback.plan(listOf(p("alarm_set", 0.80f), p("calendar_query", 0.15f)), "x y z", "calendar_query") shouldBe Fallback.Plan.Run("alarm_set")
     }
 })

@@ -10,24 +10,8 @@ enum class Clarification { PLACE, PLACE_UNCLEAR, TIME, DURATION, INVALID_TIME, I
 data class RoutedIntent(val kind: IntentKind, val date: DateSlot? = null, val place: String? = null,
     val time: LocalTime? = null, val duration: Duration? = null, val clarification: Clarification? = null, val advice: Set<WeatherAdvice> = emptySet(), val timerName: String? = null)
 
-/** Pure, bounded rule routing. Unknown commands are deliberately left to Dicio. */
+/** Rule reading of a sentence, kept ONLY for the guard of the online AI (does a question need a phone function?). The assistant itself is decided by the network. */
 object IntentRouter {
-    fun followUp(previous: RoutedIntent, input: String, language: String, today: LocalDate = LocalDate.now()): RoutedIntent? {
-        route(input, language, today)?.let { return it }
-        if (org.stypox.dicio.iris.actions.ExtraCommandParser.parse(input,language) != null) return null
-        val t = Normalizer.normalize(input)
-        return when (previous.clarification) {
-            Clarification.PLACE, Clarification.PLACE_UNCLEAR -> if (org.stypox.dicio.iris.dialogue.DialogReply.confirmation(input) != null) null
-                else PlaceExtractor.extract("wetter in $t")?.let { previous.copy(place = it, clarification = null) }
-            Clarification.TIME, Clarification.INVALID_TIME -> {
-                val time = TimeExtractor.extract(if (t.matches(nluRegex("\\d{1,2}"))) "um $t" else t)
-                if (time.time != null && !time.invalid && !time.ambiguous) previous.copy(time = time.time, clarification = null) else null
-            }
-            Clarification.DURATION -> DurationExtractor.extract(t)?.let { previous.copy(duration = it, clarification = null) }
-            Clarification.INVALID_DATE -> null
-            null -> null
-        }
-    }
     fun route(input: String, language: String, today: LocalDate = LocalDate.now()): RoutedIntent? {
         if (language !in setOf("de", "en")) return null
         val marker = Regex("(?i)\\b(?:mit(?: dem)? (?:namen|titel)|namens|called|named|titled|with(?: the)? title)\\s+(.+)$").find(input)

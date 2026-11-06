@@ -113,9 +113,15 @@ object Ellipsis {
     /** The fragment without a leading "no," / "and". */
     fun core(text: String): String = text.trim().replace(correction, "").replace(conj, "").trim().trimEnd('?', '.', '!', ' ')
 
-    fun apply(last: Frame, fragment: String, today: LocalDate = LocalDate.now()): Frame? {
+    fun apply(last: Frame, fragment: String, today: LocalDate = LocalDate.now(), heads: Map<String, String> = emptyMap()): Frame? {
         val core = core(fragment).ifBlank { return null }
         val n = Normalizer.normalize(core)
+        // Anime calendar: "and tomorrow?" keeps the scope (own list / everything) and asks for the other days.
+        if (last.label == "anime_airing") {
+            val d = DateExtractor.extract(n, today)
+            if (d.slot == null || d.invalid) return null
+            return FrameBuilder.build("anime_airing", core, today, last.heads + heads.filterKeys { it != "fut" || true })
+        }
         last.routed?.let { r ->
             val d = DateExtractor.extract(n, today)
             val t = TimeExtractor.extract(d.rest)
@@ -132,7 +138,7 @@ object Ellipsis {
             return last.copy(untis = UntisCommands.forView(u.view, core, today).copy(alternatives = u.alternatives))
         }
         val slot = FrameBuilder.primarySlot(last.label) ?: return null
-        if (core.split(' ').size > 4 || !(isCorrection(fragment) || startsWithConjunction(fragment))) return null
+        if (core.split(' ').size > 4) return null
         return last.copy(slots = last.slots + (slot to core))
     }
 }

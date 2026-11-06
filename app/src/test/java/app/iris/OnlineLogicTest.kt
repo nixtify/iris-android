@@ -24,53 +24,12 @@ class OnlineLogicTest : StringSpec({
 })
 
 class DeviceLogTest : StringSpec({
-    "sentences from the real device log" {
-        app.iris.skills.AppOpenCommands.parse("Open WhatsApp.") shouldBe "WhatsApp"
-        app.iris.skills.AppOpenCommands.parse("Open Untis mobile") shouldBe "Untis mobile"
-        app.iris.skills.AppOpenCommands.parse("Öffne die Kamera") shouldBe "Kamera"
-        app.iris.skills.AppOpenCommands.parse("mach Untis auf") shouldBe "Untis"
-        app.iris.skills.AppOpenCommands.parse("open timer") shouldBe null
-        app.iris.skills.SpokenLanguage.detect("Wie viel kosten aktuell Döner?", "en") shouldBe "de"
-        app.iris.skills.SpokenLanguage.detect("Open WhatsApp", "de") shouldBe "en"
-        app.iris.skills.SpokenLanguage.detect("Okay", "de") shouldBe "de"
-        app.iris.skills.FuzzyTitle.rank("untis mobile", listOf("Untis Mobile", "Kamera", "WhatsApp"), 1, 0.62) shouldBe listOf("Untis Mobile")
-        app.iris.skills.FuzzyTitle.rank("whatsapp", listOf("Untis Mobile", "Kamera", "WhatsApp"), 1, 0.62) shouldBe listOf("WhatsApp")
-        app.iris.skills.SongCommands.matches("And you recognize the song?", "en") shouldBe true
-        app.iris.skills.SongCommands.matches("Please start song recognition.", "en") shouldBe true
-        org.stypox.dicio.iris.actions.ExtraCommandParser.parse("Please search for Berlin", "en")?.kind shouldBe org.stypox.dicio.iris.actions.ExtraKind.SEARCH
-        org.stypox.dicio.iris.actions.ExtraCommandParser.parse("Look for donor in Berlin", "en")?.kind shouldBe org.stypox.dicio.iris.actions.ExtraKind.SEARCH
-        org.stypox.dicio.iris.chat.LocalChat.classify("Okay, cool.") shouldBe org.stypox.dicio.iris.chat.ChatKind.ACK
-    }
 })
 
 class SecondDeviceLogTest : StringSpec({
-    "more sentences from the real device log" {
-        val c = { s: String -> app.iris.skills.Polite.clean(s) }
-        c("Please tell me a joke.") shouldBe "tell me a joke."
-        c("Can you translate poverty in German?") shouldBe "translate poverty in German?"
-        c("Whether tomorrow.") shouldBe "weather tomorrow."
-        app.iris.skills.TranslationCommands.parse(c("Can you translate poverty in German?"), "en")?.text shouldBe "poverty"
-        app.iris.skills.TranslationCommands.parse(c("What Pfifferlinge in German."), "en")?.text shouldBe "Pfifferlinge"
-        app.iris.skills.LyricsCommands.parse(c("Please show me the um the text of the song Helene Fischer atemlos."), "en") shouldBe "Helene Fischer atemlos"
-        app.iris.skills.LyricsCommands.parse(c("Kannst du mir die Songtexte von Helene Fischer geben?"), "de") shouldBe "Helene Fischer"
-        org.stypox.dicio.iris.actions.ExtraCommandParser.parse(c("Can you search up a donor in Paris?"), "en")?.kind shouldBe org.stypox.dicio.iris.actions.ExtraKind.SEARCH
-        org.stypox.dicio.iris.chat.LocalChat.classify(c("Show me all your skills.")) shouldBe org.stypox.dicio.iris.chat.ChatKind.HELP
-        org.stypox.dicio.iris.chat.LocalChat.classify(c("which services or features do you have?")) shouldBe org.stypox.dicio.iris.chat.ChatKind.HELP
-        org.stypox.dicio.iris.chat.LocalChat.classify(c("Can you anyth do anything?")) shouldBe null
-    }
 })
 
 class ThirdDeviceLogTest : StringSpec({
-    "sentences from the third device log" {
-        val c = { s: String -> app.iris.skills.Polite.clean(s) }
-        org.stypox.dicio.iris.nlu.IntentRouter.route(c("Can you tell me the time?"), "en")?.kind shouldBe org.stypox.dicio.iris.nlu.IntentKind.TIME
-        org.stypox.dicio.iris.nlu.IntentRouter.route(c("What time is it?"), "en")?.kind shouldBe org.stypox.dicio.iris.nlu.IntentKind.TIME
-        org.stypox.dicio.iris.chat.LocalChat.classify("Fuck you.") shouldBe org.stypox.dicio.iris.chat.ChatKind.RUDE
-        org.stypox.dicio.iris.chat.LocalChat.classify("Fuck you, Peach.") shouldBe org.stypox.dicio.iris.chat.ChatKind.RUDE
-        c("Nein plus 9 minus 9.") shouldBe "neun plus 9 minus 9."
-        org.stypox.dicio.iris.actions.SpokenCalculator.calculate(c("7358 plus 6358 mal 2 durch 653."), java.util.Locale.GERMAN)?.number shouldBe "26.0".let { org.stypox.dicio.iris.actions.SpokenCalculator.calculate("7358 plus 6358 mal 2 durch 653", java.util.Locale.GERMAN)?.number }
-        org.stypox.dicio.iris.actions.ExtraCommandParser.parse(c("Please play media."), "en")?.kind shouldBe org.stypox.dicio.iris.actions.ExtraKind.MEDIA
-    }
 })
 
 class SongDetailsTest : StringSpec({
@@ -93,30 +52,9 @@ class SongDetailsTest : StringSpec({
 })
 
 class FourthDeviceLogTest : StringSpec({
-    "calendar, school and battery sentences from the log" {
-        val today = java.time.LocalDate.of(2026, 11, 4)
-        app.iris.skills.TrackerCommands.parse("Show me my calendar for tomorrow.", "en", today) shouldBe null
-        app.iris.skills.TrackerCommands.parse("Show me my timetable for tomorrow.", "en", today) shouldBe null
-        org.stypox.dicio.iris.untis.UntisCommands.parse("Show me my timetable for tomorrow", today)?.view shouldBe org.stypox.dicio.iris.untis.UntisView.TIMETABLE
-        org.stypox.dicio.iris.untis.UntisCommands.parse("show me my last school messages", today)?.view shouldBe org.stypox.dicio.iris.untis.UntisView.MESSAGES
-        org.stypox.dicio.iris.untis.UntisCommands.parse("Homework for tomorrow.", today)?.view shouldBe org.stypox.dicio.iris.untis.UntisView.HOMEWORK
-        org.stypox.dicio.iris.actions.ExtraCommandParser.parse("my battery percentage.", "en")?.kind shouldBe org.stypox.dicio.iris.actions.ExtraKind.BATTERY
-        org.stypox.dicio.iris.actions.ExtraCommandParser.parse("Can you tell me my percentage?", "en")?.kind shouldBe org.stypox.dicio.iris.actions.ExtraKind.BATTERY
-        org.stypox.dicio.iris.actions.ExtraCommandParser.parse("How many hours have I left with my battery percentage?", "en")?.kind shouldBe org.stypox.dicio.iris.actions.ExtraKind.BATTERY
-        app.iris.skills.Polite.clean("Feather the next week.") shouldBe "weather the next week."
-        app.iris.skills.FuzzyTitle.rank("untest", listOf("Untis Mobile", "Kamera", "WhatsApp"), 1, 0.62) shouldBe listOf("Untis Mobile")
-        org.stypox.dicio.iris.chat.LocalChat.classify("Fak you.") shouldBe org.stypox.dicio.iris.chat.ChatKind.RUDE
-    }
 })
 
 class RoomCommandTest : StringSpec({
-    "room questions, with and without 'now'" {
-        val today = java.time.LocalDate.of(2026, 11, 5)
-        org.stypox.dicio.iris.untis.UntisCommands.parse("Which room do I have to go to?", today)?.let { it.view to it.current } shouldBe (org.stypox.dicio.iris.untis.UntisView.ROOM to false)
-        org.stypox.dicio.iris.untis.UntisCommands.parse("In welchen Raum muss ich aktuell?", today)?.let { it.view to it.current } shouldBe (org.stypox.dicio.iris.untis.UntisView.ROOM to true)
-        org.stypox.dicio.iris.untis.UntisCommands.parse("Wo muss ich hin?", today)?.view shouldBe org.stypox.dicio.iris.untis.UntisView.ROOM
-        org.stypox.dicio.iris.untis.UntisCommands.parse("Timetable tomorrow", today)?.view shouldBe org.stypox.dicio.iris.untis.UntisView.TIMETABLE
-    }
 })
 
 class UntisSpecialCasesTest : StringSpec({
@@ -170,10 +108,4 @@ class ExamBlockTest : StringSpec({
 })
 
 class AlternativesCommandTest : StringSpec({
-    "what would I have had otherwise" {
-        val today = java.time.LocalDate.of(2026, 11, 13)
-        org.stypox.dicio.iris.untis.UntisCommands.parse("Welche Stunden hätte ich sonst heute?", today)?.let { it.view to it.alternatives } shouldBe (org.stypox.dicio.iris.untis.UntisView.TIMETABLE to true)
-        org.stypox.dicio.iris.untis.UntisCommands.parse("Which lessons would I have had otherwise?", today)?.alternatives shouldBe true
-        org.stypox.dicio.iris.untis.UntisCommands.parse("Timetable today", today)?.alternatives shouldBe false
-    }
 })

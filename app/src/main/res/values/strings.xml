@@ -2423,9 +2423,6 @@
     <string name="tracker_no_known_airing">No upcoming episode from your saved list is known for %1$s.</string>
     <string name="tracker_no_known_next">No upcoming episode is known in your saved list for the next two weeks.</string>
     <string name="song_services_shown">Streaming services shown</string>
-    <string name="nlu_beta_section">Beta: understanding network</string>
-    <string name="nlu_net_only">Network first</string>
-    <string name="nlu_net_only_desc">A small neural network decides what you asked and Iris reads the details (time, day, name) from your sentence. Switch off only to fall back to the old keyword rules (legacy). A line under each answer shows what the network chose and how sure it was; below 60 % or for questions that are no feature, the online AI answers if you set one up.</string>
     <string name="tracker_write">Allow changes to my anime list</string>
     <string name="tracker_write_desc">Off by default. Lets Iris set an episode count or a list state in the tracker app, only after you said yes in the chat, one show at a time, at most ten changes per hour. The tracker only receives the show’s number and that one value: no titles, no account data. Needs the tracker’s own permission and a tracker version that supports it.</string>
     <string name="services_call_direct">Call directly</string>
