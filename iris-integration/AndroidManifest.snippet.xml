@@ -1,0 +1,8 @@
+<!-- add next to the existing READ_TRACKER_DATA permission in app/src/main/AndroidManifest.xml -->
+<permission android:name="${applicationId}.permission.WRITE_TRACKER_ACTIONS"
+    android:label="@string/tracker_write_permission_label" android:description="@string/tracker_write_permission_desc"
+    android:protectionLevel="dangerous" />
+
+<!-- the provider keeps its existing declaration; the write permission is enforced in call(), not via android:writePermission -->
+<!-- main-process receiver, only reachable by explicit component from the provider -->
+<receiver android:name=".TrackerActionReceiver" android:exported="false" />

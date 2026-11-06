@@ -1,0 +1,2 @@
+<string name="tracker_write_permission_label">Change your anime list</string>
+<string name="tracker_write_permission_desc">Lets an app you allow set an episode count or a list status for one show at a time, and ask Kiyori to refresh. It cannot read your account, add, delete or score anything.</string>
