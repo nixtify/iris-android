@@ -5,6 +5,7 @@ import android.content.Intent
 import android.provider.AlarmClock
 import app.iris.log.IrisLog
 import app.iris.skills.CalendarService
+import org.stypox.dicio.iris.nlu.Fallback
 import app.iris.skills.DeviceService
 import app.iris.skills.SongService
 import app.iris.skills.TrackerCommands
@@ -112,6 +113,8 @@ class Assistant @Inject constructor(
         data class Online(val rerun: String) : Pending
         /** Filen fork: "remind me to X" without a time; the next sentence is the time and both go to the task app. */
         data class ReminderWhen(val title: String) : Pending
+        /** The network could not decide between two functions; the next sentence picks one ("the first", "Timer", "yes"). */
+        data class Choose2(val first: String, val second: String, val text: String) : Pending
         /** A bare "remind me": the next sentence says what. */
         object ReminderWhat : Pending
         data class CallChoose(val entries: List<ChatCard.Contacts.Entry>) : Pending
@@ -167,23 +170,52 @@ class Assistant @Inject constructor(
      * network decided and how sure it was. Below [NET_MIN_CONFIDENCE], and for "none", the online AI answers as before.
      */
     private val NET_MIN_CONFIDENCE = 0.60f
+    private var lastNetLabel: String? = null
+    private var lastNetAt = 0L
+    private val followUpCapable = setOf("weather", "calendar_query", "school_timetable", "school_homework", "school_exams", "school_cancelled", "school_next_lesson", "school_room", "alarm_next", "alarm_list", "tasks_list", "anime_airing", "day_overview")
+
+    /** "And tomorrow?" / "und um 15 Uhr?": a short fragment with a day, time or "and ..." continues the last function. */
+    private fun followUpLabel(text: String, best: org.stypox.dicio.iris.nlu.IntentClassifier.Prediction?): String? {
+        val last = lastNetLabel?.takeIf { it in followUpCapable && System.currentTimeMillis() - lastNetAt < 10 * 60_000L } ?: return null
+        if (best != null && best.label != "none" && best.probability >= Fallback.CUTOFF) return null
+        if (Fallback.wordCount(text) > 7) return null
+        val n = Normalizer.normalize(text)
+        val conj = Regex("^(?:und|and|aber|but|dann|then|also|what about|wie ist es mit|how about|und was ist mit|und wie ist)\\b").containsMatchIn(n)
+        val slot = DateExtractor.extract(n, LocalDate.now()).slot != null || TimeExtractor.extract(n).time != null
+        return last.takeIf { conj || slot }
+    }
+
     private suspend fun respondViaNet(input: String, text: String, lang: String, schoolContext: Boolean, say: (Situation, Map<String, String>) -> String): Reply {
         val de = lang == "de"
         val locale = if (de) Locale.GERMAN else Locale.ENGLISH
         val model = org.stypox.dicio.iris.nlu.NluRuntime.ready(context)
             ?: return Reply(if (de) "Das Netz konnte nicht geladen werden." else "The network could not be loaded.", ok = false)
-        val guess = org.stypox.dicio.iris.nlu.NluRuntime.predict(model, text)
+        val top = org.stypox.dicio.iris.nlu.NluRuntime.predictTop(model, text, 3)
+        val guess = top.firstOrNull()
         fun tag(g: org.stypox.dicio.iris.nlu.IntentClassifier.Prediction?) = if (g == null) "\n[Netz: ?]" else "\n[Netz: ${g.label} ${(g.probability * 100).toInt()} %]"
-        if (guess == null || guess.probability < NET_MIN_CONFIDENCE || guess.label == "none") {
-            IrisLog.d("Nlu", "net-only: no function (label=${guess?.label} p=${guess?.probability})")
-            val r = askProvider(text, lang, say)
-            return r.copy(text = if (r.text.isBlank()) r.text else r.text + tag(guess), spoken = r.spoken ?: r.text.takeIf { it.isNotBlank() })
+        fun tagged(r: Reply, g: org.stypox.dicio.iris.nlu.IntentClassifier.Prediction? = guess) =
+            r.copy(text = if (r.text.isBlank()) r.text else r.text + tag(g), spoken = r.spoken ?: r.text.takeIf { it.isNotBlank() })
+        suspend fun run(label: String): Reply? {
+            skill = ""
+            val reply = runLabel(label, text, lang, locale, schoolContext, say) ?: return null
+            if (reply.ok) { lastNetLabel = label; lastNetAt = System.currentTimeMillis() }
+            return reply
         }
-        IrisLog.d("Nlu", "net-first: ${guess.label} p=${"%.2f".format(guess.probability)}")
-        skill = ""
-        val reply = runLabel(guess.label, text, lang, locale, schoolContext, say)
-            ?: return Reply((if (de) "Das Netz hat „${guess.label}“ erkannt, dafür kann ich noch nichts ausführen." else "The network recognised “${guess.label}”, but I cannot run that yet.") + tag(guess), ok = false)
-        return reply.copy(text = if (reply.text.isBlank()) reply.text else reply.text + tag(guess), spoken = reply.spoken ?: reply.text.takeIf { it.isNotBlank() })
+        followUpLabel(text, guess)?.let { label ->
+            IrisLog.d("Nlu", "net-first follow-up of $label")
+            run(label)?.let { return tagged(it, org.stypox.dicio.iris.nlu.IntentClassifier.Prediction(label, 1f, 0f)) }
+        }
+        val plan = Fallback.plan(top, text)
+        IrisLog.d("Nlu", "net-first: ${guess?.label} p=${"%.2f".format(guess?.probability ?: 0f)} plan=${plan::class.simpleName}")
+        val online = org.stypox.dicio.iris.provider.IrisCloudPreferences.openRouterConsent(context)
+        return when (plan) {
+            is Fallback.Plan.Run -> run(plan.label)?.let { tagged(it) }
+                ?: Reply((if (de) "Das Netz hat „${plan.label}“ erkannt, dafür kann ich noch nichts ausführen." else "The network recognised “${plan.label}”, but I cannot run that yet.") + tag(guess), ok = false)
+            is Fallback.Plan.Clarify -> { pending = Pending.Choose2(plan.first, plan.second, text); tagged(Reply(Fallback.message(plan, de, online), ok = false)) }
+            is Fallback.Plan.Knowledge, is Fallback.Plan.Unknown ->
+                if (online) tagged(askProvider(text, lang, say)) else tagged(Reply(Fallback.message(plan, de, false, lastNetLabel), ok = false).also { route = "no_online"; reason = "no_local_match" })
+            else -> tagged(Reply(Fallback.message(plan, de, online, lastNetLabel), ok = false).also { route = "no_local"; reason = "unsure" })
+        }
     }
 
     /** Loads the intent model ahead of the first sentence when the network-only beta is on (the overlay and chat call this when they open). */
@@ -615,6 +647,18 @@ class Assistant @Inject constructor(
         }
         is Pending.Choose -> DialogReply.ordinal(input)?.takeIf { it in 1..open.calendars.size }
             ?.let { confirmation(open.draft, open.calendars[it - 1], open.start, open.zone(), locale, say) }
+        is Pending.Choose2 -> {
+            val n = Normalizer.normalize(input)
+            fun mentions(label: String) = Fallback.name(label, lang == "de").lowercase().split(' ').filter { it.length >= 4 }.any { n.contains(it.take(5)) } ||
+                label.split('_').any { it.length >= 4 && n.contains(it.take(5)) }
+            val pick = when {
+                DialogReply.confirmation(input) == false -> null
+                DialogReply.ordinal(input) == 2 || (mentions(open.second) && !mentions(open.first)) -> open.second
+                DialogReply.ordinal(input) == 1 || DialogReply.confirmation(input) == true || mentions(open.first) -> open.first
+                else -> return null
+            }
+            if (pick == null) Reply(say(Situation.DIALOG_CANCELLED, emptyMap())) else runLabel(pick, open.text, lang, locale, false, say) ?: Reply(Fallback.message(Fallback.Plan.Unknown, lang == "de", false), ok = false)
+        }
         is Pending.ReminderWhat -> when {
             DialogReply.confirmation(input) == false -> Reply(say(Situation.DIALOG_CANCELLED, emptyMap()))
             input.length > 120 -> null

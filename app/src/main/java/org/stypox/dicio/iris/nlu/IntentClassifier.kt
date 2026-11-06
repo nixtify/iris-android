@@ -18,10 +18,13 @@ class IntentClassifier private constructor(
 ) {
     data class Prediction(val label: String, val probability: Float, val margin: Float)
 
-    fun predict(text: String): Prediction? {
+    fun predict(text: String): Prediction? = predictTop(text, 1).firstOrNull()
+
+    /** The [k] most likely functions, best first; the margin of each is its distance to the next one. Empty if no feature is known. */
+    fun predictTop(text: String, k: Int): List<Prediction> {
         val counts = HashMap<String, Int>()
         for (f in features(text)) if (idf.containsKey(f)) counts[f] = (counts[f] ?: 0) + 1
-        if (counts.isEmpty()) return null
+        if (counts.isEmpty()) return emptyList()
         var norm = 0.0
         val tf = HashMap<String, Double>(counts.size)
         for ((f, c) in counts) { val v = (1.0 + ln(c.toDouble())) * idf.getValue(f); tf[f] = v; norm += v * v }
@@ -31,10 +34,9 @@ class IntentClassifier private constructor(
         val max = z.max()
         var sum = 0.0
         val p = DoubleArray(z.size) { exp(z[it] - max).also { e -> sum += e } }
-        var best = 0; var second = -1
-        for (i in p.indices) { p[i] /= sum; if (p[i] > p[best]) best = i }
-        for (i in p.indices) if (i != best && (second < 0 || p[i] > p[second])) second = i
-        return Prediction(labels[best], p[best].toFloat(), (p[best] - (if (second >= 0) p[second] else 0.0)).toFloat())
+        for (i in p.indices) p[i] /= sum
+        val order = p.indices.sortedByDescending { p[it] }.take(k.coerceAtLeast(1))
+        return order.mapIndexed { r, i -> Prediction(labels[i], p[i].toFloat(), (p[i] - (if (r + 1 < order.size) p[order[r + 1]] else p.filterIndexed { j, _ -> j != i }.max())).toFloat()) }
     }
 
     companion object {

@@ -38,6 +38,10 @@ object NluRuntime {
     /** The model, waiting for it (off the main thread) if it is not loaded yet. */
     suspend fun ready(context: Context): IntentClassifier? = model ?: withContext(Dispatchers.IO) { load(context.applicationContext) }
 
+    /** The best [k] guesses, for follow-up and fallback decisions. */
+    fun predictTop(m: IntentClassifier, text: String, k: Int): List<IntentClassifier.Prediction> =
+        runCatching { m.predictTop(text, k) }.getOrDefault(emptyList())
+
     /** One guess with its duration in the log. */
     fun predict(m: IntentClassifier, text: String): IntentClassifier.Prediction? {
         val t0 = System.nanoTime()
