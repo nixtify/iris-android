@@ -8,7 +8,7 @@ sentence means. Read these files first, in this order: `nlu/HANDOFF.md`, `nlu/RE
 stop only when they are met or you can say precisely why they cannot be.
 
 ## What the network does now (changed since earlier rounds)
-Net first: the network picks one of 57 labels (46 functions + 11 smalltalk sub-labels), a Kotlin layer (`SlotReader.kt`) then reads the details (time, day, duration, name, app,
+Net first: the network picks one of 61 labels (46 functions + 4 anime actions + 11 smalltalk sub-labels), a Kotlin layer (`SlotReader.kt`) then reads the details (time, day, duration, name, app,
 destination, title) from the same sentence and runs the function with typed input. Nothing re-parses a made-up sentence any more.
 Consequences for the data:
 - A label must mean "this function should run". `none` = not a feature: the online AI answers (knowledge questions, nonsense, chat that is

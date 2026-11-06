@@ -58,7 +58,7 @@ Cutoff 0.6 answers about 83-98 % of sentences at about 97.5-100 % precision. Rem
 tasks_list vs school_homework, school_exams vs calendar_query, day_overview vs date, open_app vs system_settings/calculator, music_play vs pause/previous.
 
 ## Labels and the chain behind the network (read before touching labels)
-The 57 labels (46 functions + 11 smalltalk sub-labels, see `labels.py` `SMALLTALK`) are stable; **do not rename, merge or add a label without also changing the Kotlin side**, otherwise the label has nothing to run:
+The 61 labels (46 functions + 4 anime actions (progress, status, refresh, changes) + 11 smalltalk sub-labels, see `labels.py` `SMALLTALK`) are stable; **do not rename, merge or add a label without also changing the Kotlin side**, otherwise the label has nothing to run:
 - `SlotReader.kt` (typed path): weather, time, date, alarm_set/next/list, timer_set/query/cancel, calendar_query/create, flashlight_on/off. Label + details -> typed request, no sentence re-parsing.
 - `NetCommands.kt` (old path, being replaced step by step): everything else (school_*, tasks_*, open_app, search_web, call, navigation, music_*, anime_*, memory_*, ...). It builds a sentence the old keyword parsers re-read; this is where most end-to-end failures in the owner's logs came from.
 - Reminders: `ReminderTask.kt` + `Pending.ReminderWhat/ReminderWhen` in `Assistant.kt` (task, asks what/when).
@@ -110,3 +110,8 @@ The network chooses the function; everything after that is typed and remembers t
 - `Ellipsis` handles short changes of the last request: "and tomorrow?", "no, I meant Tuesday", "in Munich?", "no, Tom" (correction).
 - `Fallback` asks back between two close functions, explains knowledge questions, and uses the previous function as a tie-breaker.
 Training consequence: sentences like these must reach their normal function label (e.g. "und welcher Raum danach" is answered by ListTalk before the network is asked, but "und morgen?" should be low-confidence or the previous function's label).
+
+## Anime (new)
+Labels `anime_airing` (calendar for any day incl. the past; own list by default, everything only when the user says "all"), `anime_progress` ("I watched episode 5 of X"),
+`anime_status` ("set X to paused"), `anime_refresh`, `anime_changes` ("was anything moved"). Round 10 has their data, `blind8.tsv` is a first-contact check (97.4 %).
+Writes are confirmed in the chat and need the tracker's own permission; see `docs/TRACKER_CONTRACT_V2.md`. Use invented show names only.
