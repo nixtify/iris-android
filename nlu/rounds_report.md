@@ -469,3 +469,27 @@ Focus pairs (calendar vs anime vs school vs tasks vs music; errors in either dir
 - calendar_query <-> anime_airing: 3
 - anime_next <-> anime_airing: 12
 
+
+## Round 11: trained on 34722 rows, tested on 199 new sentences: 95.0% right
+
+bad de 95%, bad en 92%, good de 97%, good en 98%
+
+28 of 199 sentences (14%) were already in the training data in the same words; on the 171 truly new ones: 94.2% right
+
+Weakest functions (right/total):
+
+- open_app: 72/79
+- weather: 48/50
+- school_room: 69/70
+
+Most frequent mix-ups (expected -> got): count
+
+- open_app -> school_messages: 5
+- open_app -> weather: 2
+- weather -> smalltalk_howareyou: 1
+- weather -> none: 1
+- school_room -> school_next_lesson: 1
+
+Focus pairs (calendar vs anime vs school vs tasks vs music; errors in either direction):
+
+

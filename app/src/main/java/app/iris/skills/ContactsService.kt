@@ -61,6 +61,24 @@ class ContactsService(private val context: Context) {
         else -> null
     }
 
+    val canCallDirectly: Boolean get() = ContextCompat.checkSelfPermission(context, Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
+
+    /**
+     * Places the call right away when Android's CALL_PHONE permission was given (the user said "call X", which is the request); otherwise the
+     * dialer opens with the number filled in. Returns how it went: DIRECT, DIALER or FAILED.
+     */
+    fun call(number: String): CallResult {
+        if (canCallDirectly) {
+            try {
+                context.startActivity(Intent(Intent.ACTION_CALL, Uri.fromParts("tel", number, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                return CallResult.DIRECT
+            } catch (e: SecurityException) { IrisLog.w("Contacts", "call not allowed, using dialer") } catch (e: Exception) { IrisLog.w("Contacts", "call failed: ${e.javaClass.simpleName}") }
+        }
+        return if (dial(number)) CallResult.DIALER else CallResult.FAILED
+    }
+
+    enum class CallResult { DIRECT, DIALER, FAILED }
+
     /** Opens the dialer with the number filled in. Iris does not place the call by itself: you press call. */
     fun dial(number: String): Boolean = try {
         context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

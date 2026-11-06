@@ -21,6 +21,8 @@
 
     <!-- Calendar skill: read for "what is on tomorrow", write only after you confirm an appointment. Asked for in Settings, Services. -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- Filen fork: places the call itself after the user asked "call X" (old Iris behaviour); without it the dialer opens with the number. -->
+    <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
 

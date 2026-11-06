@@ -185,6 +185,14 @@ fun ServicesScreen(
                 onAllow = { micLauncher.launch(Manifest.permission.READ_CONTACTS) },
                 onSettings = openAppSettings,
             )
+            PermissionItem(
+                icon = Icons.Outlined.Contacts,
+                title = stringResource(R.string.services_call_direct),
+                subtitle = stringResource(R.string.services_call_direct_desc),
+                granted = state.callGranted,
+                onAllow = { micLauncher.launch(Manifest.permission.CALL_PHONE) },
+                onSettings = openAppSettings,
+            )
         }
 
         SettingsSectionLabel(stringResource(R.string.services_section_calendar))

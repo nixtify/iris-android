@@ -1073,11 +1073,15 @@ class Assistant @Inject constructor(
 
     private fun callEntry(e: ChatCard.Contacts.Entry, de: Boolean): Reply {
         pending = null
-        val ok = contacts.dial(e.number)
-        val say = if (!ok) (if (de) "Die Telefon-App hat sich nicht öffnen lassen." else "I could not open the phone app.")
-        else if (de) listOf("Ich öffne die Telefon-App mit ${e.name}.", "${e.name}, die Nummer ist eingetippt. Du musst nur noch auf Anrufen drücken.").random()
-        else listOf("Opening the phone app with ${e.name}.", "${e.name}, the number is ready. Just press call.").random()
-        return Reply(say, ok = ok, card = ChatCard.Contacts(listOf(e)), quiet = true, spoken = say)
+        val result = contacts.call(e.number)
+        val say = when (result) {
+            app.iris.skills.ContactsService.CallResult.FAILED -> if (de) "Die Telefon-App hat sich nicht öffnen lassen." else "I could not open the phone app."
+            app.iris.skills.ContactsService.CallResult.DIRECT -> if (de) listOf("Ich rufe ${e.name} an.", "${e.name} wird angerufen.").random() else listOf("Calling ${e.name}.", "Dialling ${e.name} now.").random()
+            // No call permission: the dialer opens with the number; the settings offer direct calling.
+            app.iris.skills.ContactsService.CallResult.DIALER -> if (de) "Ich öffne die Telefon-App mit ${e.name}. Du musst noch auf Anrufen drücken. Direktes Anrufen kannst du unter Einstellungen, Dienste erlauben."
+                else "Opening the phone app with ${e.name}. You still have to press call. You can allow direct calling under Settings, Services."
+        }
+        return Reply(say, ok = result != app.iris.skills.ContactsService.CallResult.FAILED, card = ChatCard.Contacts(listOf(e)), quiet = true, spoken = say)
     }
 
     private var lastHint = false

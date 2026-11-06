@@ -2428,4 +2428,6 @@
     <string name="nlu_net_only_desc">A small neural network decides what you asked and Iris reads the details (time, day, name) from your sentence. Switch off only to fall back to the old keyword rules (legacy). A line under each answer shows what the network chose and how sure it was; below 60 % or for questions that are no feature, the online AI answers if you set one up.</string>
     <string name="tracker_write">Allow changes to my anime list</string>
     <string name="tracker_write_desc">Off by default. Lets Iris set an episode count or a list state in the tracker app, only after you said yes in the chat, one show at a time, at most ten changes per hour. The tracker only receives the show’s number and that one value: no titles, no account data. Needs the tracker’s own permission and a tracker version that supports it.</string>
+    <string name="services_call_direct">Call directly</string>
+    <string name="services_call_direct_desc">Without it, “call X” only opens the phone app with the number filled in. With it, Iris places the call right away after you asked.</string>
 </resources>
