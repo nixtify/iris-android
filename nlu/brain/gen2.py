@@ -148,4 +148,49 @@ def rows(rnd):
             A(gen.ex(p.format(t=t), {}, "anime_title", 1.5, "extra"))
     for p in ["das war richtig stark", "das hast du stark gemacht", "stark von dir", "das war echt gut von dir", "richtig gut gemacht", "das hast du prima hingekriegt", "that was really good of you", "you did that well", "nicely done", "that was impressive", "great job Iris", "you nailed it"]:
         for _ in range(12): A(gen.ex(p, {}, "smalltalk_compliment", 1.5, "extra"))
+
+    # ---- round 7 (from the owner's conversation log of build #75) ------------------------------------------------------------------------------------------
+    CITY = ["Berlin", "Hamburg", "München", "Köln", "Leipzig", "Bremen", "Stuttgart", "Dresden", "Hannover"]
+    WX = {"week": (["wie wird das Wetter die nächsten Tage", "Wetter für die ganze Woche", "gib mir eine Wochenübersicht vom Wetter", "Wettervorhersage für die nächste Woche", "wie wird die Woche wettermäßig", "zeig mir das Wetter für die nächsten sieben Tage", "ich will eine Wetter Wochenübersicht mit Regendiagramm", "Wetterwoche", "zeig mir alle Wetterdetails der nächsten Woche", "wie wird das Wetter diese Woche", "Wettervorhersage für die kommenden Tage", "zeig mir ein Regendiagramm für die Woche", "Wetter Übersicht für mehrere Tage", "wie sieht das Wetter die ganze Woche aus"],
+                    ["show me the weather for the whole week", "weather for the next week", "week overview of the weather", "what is the forecast for the next few days", "weather for the coming days", "give me a rain graph for the week", "show me every weather detail for next week", "how is the weather this week", "seven day forecast", "show me the weather for the next ten days", "weather week overview with a rain chart", "what will the weather be like all week"]),
+          "next_rain": (["wann regnet es das nächste Mal", "wann kommt der nächste Regen", "an welchem Tag regnet es als nächstes", "wann ist der nächste Regentag", "wann fängt es wieder an zu regnen", "zeig mir den nächsten Tag an dem es regnet", "wann gibt es wieder Regen"],
+                        ["when does it rain next", "when is the next rain", "show me the next day where it rains", "going to next rain", "when is the next rainy day", "when will it rain again", "which is the next day with rain", "when is it going to rain next"]),
+          "next_sun": (["wann scheint die Sonne das nächste Mal", "welcher Tag ist tatsächlich sonnig", "wann ist der nächste sonnige Tag", "an welchem Tag scheint die Sonne", "wann wird es wieder sonnig", "zeig mir den nächsten Sonnentag", "wann gibt es das nächste Mal Sonne"],
+                       ["show me the next sunny day", "when is the next sunny day", "which day will actually be sunny", "when will the sun shine next", "next day with sun", "when will it be sunny again", "what is the next sunny day", "I want to know when it is next sunny"]),
+          "rain_days": (["an welchen Tagen regnet es diese Woche", "welche Tage sind Regentage", "wie viele Regentage gibt es", "an welchen Tagen soll es regnen", "zeig mir alle Regentage"], ["on which days will it rain", "which days are rainy this week", "show me all rainy days", "how many rainy days are coming", "on what days does it rain"]),
+          "sun_days": (["an welchen Tagen scheint die Sonne", "welche Tage sind sonnig diese Woche", "zeig mir alle Sonnentage", "an welchen Tagen wird es sonnig"], ["which days are sunny", "list the sunny days", "on which days is the sun out", "show me all sunny days this week"])}
+    for mode, (de, en) in WX.items():
+        for p in de + en:
+            for _ in range(3): A(gen.ex(p, {}, "weather", 1.5, "extra", wx=mode, src_place="none", src_date="utt" if ("Woche" in p or "week" in p) else None))
+            for c in rnd.sample(CITY, 3): A(gen.ex(p + (" in " + c), {}, "weather", 1.5, "extra", wx=mode, src_place="utt"))
+            for _ in range(3): A(gen.ex(p, gen.make_ctx(rnd, gen.prev_for(rnd, ["weather", "time", "calendar_query"]), rnd.random() < .5, 0), "weather", 1.5, "extra", wx=mode))
+    # a single day stays a single day
+    for p in ["wie wird das Wetter morgen", "regnet es heute", "wie warm ist es gerade", "what is the weather today", "will it rain tomorrow", "how warm is it right now", "wie wird das Wetter am Freitag in Berlin", "wetter heute"]:
+        for _ in range(4): A(gen.ex(p, {}, "weather", 1.5, "extra", wx="none"))
+    # interjections and noise carry no request, whatever was said before
+    for p in ["oh", "äh", "hm", "ah", "okay", "aha", "hmm", "ups", "oh nein", "oh ok", "na ja", "wow", "uh", "oh oh", "mhm", "ach so", "ach", "tja", "oh wow", "oh shit"]:
+        for _ in range(10): A(gen.ex(p, gen.make_ctx(rnd, None, rnd.random() < .5, 0), "smalltalk", 1.5, "extra"))
+    # switching back, many wordings, in both directions (the earlier turn is in the context, the opposite function is the answer)
+    OFF = ["and again off", "off again", "turn it off again", "switch it off", "and off", "turn it off", "and now off", "okay off", "und wieder aus", "wieder aus", "mach es wieder aus", "und jetzt aus", "schalt es wieder aus", "jetzt wieder aus", "okay aus"]
+    ON = ["and on", "and again on", "turn it back on", "on again", "and on again", "switch it on again", "light again", "turn it on again", "und wieder an", "wieder an", "mach es wieder an", "und jetzt an", "schalt es wieder an", "doch wieder an", "okay an"]
+    for p in OFF:
+        for _ in range(8):
+            c = gen.make_ctx(rnd, gen.prev_for(rnd, ["flashlight_on"]), rnd.random() < .5, 0); c["last2"] = rnd.choice(["flashlight_off", "flashlight_on", "weather", "school_timetable"])
+            A(gen.ex(p, c, "flashlight_off", 1.5, "extra"))
+    for p in ON:
+        for _ in range(8):
+            c = gen.make_ctx(rnd, gen.prev_for(rnd, ["flashlight_off"]), rnd.random() < .5, 0); c["last2"] = rnd.choice(["flashlight_on", "flashlight_off", "weather", "school_timetable"])
+            A(gen.ex(p, c, "flashlight_on", 1.5, "extra"))
+    # battery: how long it lasts, first turn and after a battery answer
+    BL = ["wie lange hält mein Akku noch", "wie lange hält er noch", "wie lange hält der Akku", "wie viele Stunden Akku sind noch übrig", "wie lange noch bis das Handy ausgeht", "Restlaufzeit vom Akku", "wie lange läuft das Handy noch", "und die Restzeit", "und wie lange hält er", "wie lange noch", "how long does my battery last", "how long does it hold", "how many hours of battery are left", "how long until my phone dies", "the remaining time of my battery", "and the remaining time", "and how long does it last", "how long will it last", "battery time left"]
+    for p in BL:
+        for _ in range(4): A(gen.ex(p, {}, "battery", 1.5, "extra", attr="length"))
+        for _ in range(6): A(gen.ex(p, gen.make_ctx(rnd, gen.prev_for(rnd, ["battery"]), rnd.random() < .5, 0), "battery", 1.5, "extra", attr="length"))
+    # homework for the next lesson (the subject comes from the timetable)
+    for p in ["Hausaufgaben für die nächste Stunde", "welche Hausaufgaben habe ich für die nächste Stunde", "was haben wir für die nächste Stunde auf", "gibt es Hausaufgaben für meine nächste Stunde", "homework for my next lesson", "I mean my homework for the next lesson I have", "what homework do I have for the next class", "is there homework for the next period", "Hausaufgaben zur nächsten Stunde"]:
+        for _ in range(4): A(gen.ex(p, {}, "school_homework", 1.5, "extra", nav="after", fut="next", src_subject="none"))
+        for _ in range(4): A(gen.ex(p, gen.make_ctx(rnd, gen.prev_for(rnd, ["school_next_lesson", "school_timetable", "school_homework"]), rnd.random() < .5, 0), "school_homework", 1.5, "extra", nav="after", fut="next", src_subject="none"))
+    # weather questions after a weather answer that ask for several days
+    for mode, p in [("next_rain", "und wann regnet es als nächstes"), ("next_rain", "and when does it rain next"), ("next_sun", "und der nächste sonnige Tag"), ("next_sun", "and the next sunny day"), ("week", "und die ganze Woche"), ("week", "and for the whole week"), ("rain_days", "und an welchen Tagen regnet es"), ("sun_days", "and which days are sunny")]:
+        for _ in range(10): A(gen.ex(p, gen.make_ctx(rnd, gen.prev_for(rnd, ["weather"]), rnd.random() < .5, 0), "weather", 1.5, "extra", wx=mode, src_place="ctx"))
     return out

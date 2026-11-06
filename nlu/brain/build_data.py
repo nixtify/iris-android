@@ -18,6 +18,8 @@ def main():
     ex = gen.first_turn(base, rnd) + gen.simulate(rnd, 0.6) + gen.timetable(rnd) + gen.subject_and_upcoming(rnd)
     ex = [e for e in ex if normalize(e["text"]) not in held or e["ctx"]]
     ex += [e for e in gen2.rows(rnd) if normalize(e["text"]) not in held]
+    for e in ex:
+        if e["act"] == "weather": e["heads"].setdefault("wx", "none")
     os.makedirs(OUT, exist_ok=True)
     with open(os.path.join(OUT, "train.jsonl"), "w", encoding="utf-8") as f:
         for e in ex: f.write(json.dumps(e, ensure_ascii=False) + "\n")

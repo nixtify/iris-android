@@ -3,6 +3,7 @@ package app.iris.skills
 import android.content.Context
 import app.iris.assistant.ChatCard
 import app.iris.assistant.WeatherKind
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -103,6 +104,66 @@ class WeatherService(private val context: Context) {
             range = if (low != null && high != null) "$low / $high" else null,
             rainChance = day?.rain,
         )
+    }
+
+    data class WeekAnswer(val text: String, val card: ChatCard.WeatherWeek?, val days: List<org.stypox.dicio.iris.dialog.Entity>, val ok: Boolean = true)
+
+    /**
+     * Several days at once: the week overview, the next rainy / sunny day, all rainy / sunny days. [mode]: week, next_rain, next_sun, rain_days, sun_days (the network's head "wx").
+     * Only what Breezy Weather reported is used; days without a real sunrise stamp are skipped (the daily rows carry no date of their own).
+     */
+    fun week(request: RoutedIntent, mode: String, locale: Locale): WeekAnswer {
+        val en = locale.language != "de"
+        fun fail(t: String) = WeekAnswer(t, null, emptyList(), false)
+        if (!WeatherStore.enabled(context)) return fail(PersonaDefaults.pack(if (en) "en" else "de").render(Situation.WEATHER_CONNECTION, emptyMap()).orEmpty())
+        val places = WeatherStore.places(context)
+        val city = request.place ?: fallbackCity() ?: return fail(PersonaDefaults.pack(if (en) "en" else "de").render(Situation.ASK_PLACE, emptyMap()).orEmpty())
+        val place = BreezyData.match(places, city) ?: return fail(PersonaDefaults.pack(if (en) "en" else "de").render(Situation.WEATHER_CITY_MISSING, mapOf("city" to city)).orEmpty())
+        if (!BreezyData.fresh(place, java.time.Instant.now())) return fail(if (en) "The weather data from Breezy Weather is out of date. Open Breezy Weather once to refresh it." else "Die Wetterdaten von Breezy Weather sind veraltet. Öffne Breezy Weather einmal, damit sie sich aktualisieren.")
+        val zone = ZoneId.systemDefault(); val today = LocalDate.now()
+        val fahrenheit = locale.country in FAHRENHEIT_COUNTRIES
+        fun deg(kelvin: Double?): String? = kelvin?.let { val v = if (fahrenheit) (it - 273.15) * 1.8 + 32 else it - 273.15; "${Math.round(v)}°" }
+        val start = request.date?.date?.takeIf { !it.isBefore(today) } ?: today
+        val all = place.days.mapNotNull { d -> d.sunrise?.let { Instant.ofEpochSecond(it).atZone(zone).toLocalDate() to d } }.distinctBy { it.first }.sortedBy { it.first }.filter { !it.first.isBefore(start) }
+        if (all.isEmpty()) return fail(if (en) "I have no daily forecast for ${place.name} from then on." else "Ab dann habe ich keine Tagesvorhersage für ${place.name}.")
+        fun isRain(d: org.stypox.dicio.iris.weather.BreezyDay) = d.condition in 300..599 || (d.rain ?: 0) >= 50
+        fun isSun(d: org.stypox.dicio.iris.weather.BreezyDay) = (d.condition == 800 || d.condition == 801) && (d.rain ?: 0) < 30
+        fun dayName(d: LocalDate) = when (d) {
+            today -> if (en) "today" else "heute"; today.plusDays(1) -> if (en) "tomorrow" else "morgen"; today.plusDays(2) -> if (en) "the day after tomorrow" else "übermorgen"
+            else -> d.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, locale)
+        }
+        fun shortName(d: LocalDate) = when (d) { today -> if (en) "Today" else "Heute"; today.plusDays(1) -> if (en) "Tomorrow" else "Morgen"; else -> d.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, locale) + " " + d.dayOfMonth + "." }
+        val shown = if (mode == "week") all.take(7) else all.take(10)
+        val matcher: (org.stypox.dicio.iris.weather.BreezyDay) -> Boolean = when (mode) { "next_rain", "rain_days" -> ::isRain; "next_sun", "sun_days" -> ::isSun; else -> { _ -> false } }
+        val hits = shown.filter { matcher(it.second) }
+        fun list(ds: List<Pair<LocalDate, org.stypox.dicio.iris.weather.BreezyDay>>) = ds.joinToString(", ") { dayName(it.first) + (it.second.rain?.let { r -> " ($r %)" } ?: "") }
+        val title = when (mode) {
+            "next_rain", "rain_days" -> if (en) "Rainy days" else "Regentage"; "next_sun", "sun_days" -> if (en) "Sunny days" else "Sonnentage"
+            else -> if (en) "The coming days" else "Die nächsten Tage"
+        }
+        val text = when (mode) {
+            "next_rain" -> hits.firstOrNull()?.let { (d, v) -> if (en) "The next rain comes ${dayName(d)}${v.rain?.let { " ($it % chance)" }.orEmpty()}." else "Der nächste Regen kommt ${dayName(d)}${v.rain?.let { " ($it % Wahrscheinlichkeit)" }.orEmpty()}." }
+                ?: (if (en) "I see no rain in the next ${shown.size} days." else "In den nächsten ${shown.size} Tagen sehe ich keinen Regen.")
+            "next_sun" -> hits.firstOrNull()?.let { (d, v) -> if (en) "The next sunny day is ${dayName(d)}${deg(v.maxKelvin)?.let { ", up to $it" }.orEmpty()}." else "Der nächste sonnige Tag ist ${dayName(d)}${deg(v.maxKelvin)?.let { ", bis $it" }.orEmpty()}." }
+                ?: (if (en) "I see no really sunny day in the next ${shown.size} days." else "In den nächsten ${shown.size} Tagen sehe ich keinen richtig sonnigen Tag.")
+            "rain_days" -> if (hits.isEmpty()) (if (en) "No rainy day in the next ${shown.size} days." else "In den nächsten ${shown.size} Tagen regnet es nicht.") else (if (en) "Rain is likely on: " else "Regen ist wahrscheinlich: ") + list(hits) + "."
+            "sun_days" -> if (hits.isEmpty()) (if (en) "No really sunny day in the next ${shown.size} days." else "In den nächsten ${shown.size} Tagen gibt es keinen richtig sonnigen Tag.") else (if (en) "Sunny: " else "Sonnig: ") + list(hits) + "."
+            else -> {
+                val rainy = shown.filter { isRain(it.second) }; val sunny = shown.filter { isSun(it.second) }
+                val warm = shown.filter { it.second.maxKelvin != null }.maxByOrNull { it.second.maxKelvin!! }
+                (if (en) "${place.name}, the next ${shown.size} days. " else "${place.name}, die nächsten ${shown.size} Tage. ") +
+                    (if (rainy.isEmpty()) (if (en) "No rain expected. " else "Kein Regen erwartet. ") else (if (en) "Rain likely on: " else "Regen wahrscheinlich: ") + list(rainy) + ". ") +
+                    (if (sunny.isNotEmpty()) (if (en) "Sunny: " else "Sonnig: ") + sunny.joinToString(", ") { dayName(it.first) } + ". " else "") +
+                    (warm?.let { (d, v) -> if (en) "Warmest ${dayName(d)}, ${deg(v.maxKelvin)}." else "Am wärmsten ${dayName(d)}, ${deg(v.maxKelvin)}." } ?: "")
+            }
+        }.trim()
+        val hitDates = hits.map { it.first }.toSet()
+        val firstOnly = if (mode == "next_rain" || mode == "next_sun") hits.firstOrNull()?.first else null
+        val card = ChatCard.WeatherWeek(place.name, title, shown.map { (d, v) ->
+            ChatCard.WeatherWeek.Day(shortName(d), kindOf(v.condition), deg(v.maxKelvin), deg(v.minKelvin), v.rain, if (firstOnly != null) d == firstOnly else d in hitDates)
+        })
+        val entities = shown.map { (d, v) -> org.stypox.dicio.iris.dialog.Entity("weatherday", dayName(d), mapOf("high" to deg(v.maxKelvin).orEmpty(), "low" to deg(v.minKelvin).orEmpty(), "rain" to (v.rain?.toString().orEmpty()), "condition" to BreezyData.condition(v.condition, en).trimEnd('.'))) }
+        return WeekAnswer(text, card, entities)
     }
 
     /** The weather as a spoken sentence, worded freshly each time; the card shows the numbers. */

@@ -63,7 +63,7 @@ See the table at the end of this file (updated after every training run with `nl
 ## What the network decides now (the contract is `nlu/brain/spec.py`)
 * **act** = a function label (unchanged names: `alarm_set`, `school_homework`, `anime_airing`, … plus `none` for "not a feature, ask the online AI") or a **context operation**:
   `op_repeat`, `op_say_again`, `op_revise`, `op_list`, `op_pick`, `op_confirm`, `op_deny`, `op_answer`.
-* **heads**: `nav`, `attr`, `tt`, `brk`, `rel`, `scope`, `status`, `ep`, `fut`, `src_date`, `src_time`, `src_place`, `src_person`, `src_subject`.
+* **heads**: `nav`, `attr`, `tt`, `brk`, `rel`, `scope`, `status`, `ep`, `wx`, `fut`, `src_date`, `src_time`, `src_place`, `src_person`, `src_subject`.
 * The **input** is a context text in front of the sentence: `last: …; before: …; screen: <type> list: <titles>; focus N; waiting: confirm | slot <name> | choice; known: …; a while ago`
   (`nlu/brain/features.py` = `BrainContext.kt`; the app and the trainer must produce the same text, `golden.tsv` checks it).
 * You do NOT write Kotlin and you do NOT add "context rules per feature". You add **data**: for every function, first-turn sentences, and follow-up turns after realistic
@@ -95,3 +95,9 @@ Real school/Untis data, city names, contacts, and Iris's own answers never enter
 | test, blind … blind5, owner_heldout | | 91-99 % | blind2/4/5 are development sets |
 | blind6/7/8, must_work | | 90-98 % | development sets |
 **blind11** (79 fresh sentences, written after the round-6 data was frozen, NOT trained on): 97.5 % argmax with the shipped int8 file (build #75), 99 % answered at 0.60, 98.7 % of those right. Misses: "habe ich nach der großen Pause noch Unterricht" (→ next lesson, 0.46) and "hallo Iris, wie schön dich zu hören" (→ generic small talk). It is the current clean certification set; keep it untrained and write blind12 for the next round. Known weak spots: small-talk sub-labels; "what is the third one" gets attribute subject; the int8 file can be 1-2 points below the float model.
+
+## Round 7 (from the owner's conversation log of build #75)
+Findings: (1) the app kept a list on screen after unrelated turns, so "and on" after the flashlight was read as a question about old lessons (fixed in the app: a turn that shows no list clears it);
+(2) missing features: weather week / next rainy or sunny day / rain chart (head `wx`, `WeatherWeekCard`), homework for the next lesson, battery time left (estimate), "Can you open?" asks which app;
+(3) data: interjections ("oh", "äh") are `smalltalk` (answered "Okay."), more switching-back wordings in both directions, battery duration follow-ups, weather several-day questions with and without context.
+The `Net:` line in the log now ends with `ctx: last=… before=… screen=type/count focus=… known=… age=…` (no titles) so a wrong decision can be traced to the context the network saw.

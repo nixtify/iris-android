@@ -28,6 +28,11 @@ sealed interface ChatCard {
         val rainChance: Int?,
     ) : ChatCard
 
+    /** The coming days of one place: temperature range and rain chance as a small chart. [highlight] marks the day(s) the question was about. */
+    data class WeatherWeek(val city: String, val title: String, val days: List<Day>) : ChatCard {
+        data class Day(val label: String, val kind: WeatherKind, val high: String?, val low: String?, val rain: Int?, val highlight: Boolean)
+    }
+
     /** People (with one number each) to choose from for "call X". Tapping one opens the dialer with that number. */
     data class Contacts(val entries: List<Entry>) : ChatCard {
         data class Entry(val name: String, val number: String, val label: String?, val photo: String?)

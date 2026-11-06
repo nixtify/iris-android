@@ -22,5 +22,6 @@ HEADS = {
     "src_place": ["none", "utt", "ctx"],
     "src_person": ["none", "utt", "ctx"],
     "src_subject": ["none", "utt", "ctx"],          # homework / exams / room of ONE subject: named in the sentence, or the lesson on screen
+    "wx": ["none", "week", "next_rain", "next_sun", "rain_days", "sun_days"],   # weather over several days: overview, next rainy / sunny day, all rainy / sunny days
     "fut": ["none", "upcoming", "next"],            # only what is still to come ("does anything still air today"), or just the next one ("my next appointment")
 }

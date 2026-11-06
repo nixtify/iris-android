@@ -82,6 +82,30 @@ class DeviceService(private val context: Context) {
         else "Der Akku steht bei $pct Prozent${if (charging) " und lädt" else ""}."
     }
 
+    /**
+     * How long the battery lasts. Android gives no "time left" value for a battery that is discharging, so this is a rough estimate from what the phone
+     * reports right now (remaining charge / present current); it is said as an estimate. Charging: Android's own time to full (API 28+). Null if nothing can be said.
+     */
+    fun batteryTimeLeft(en: Boolean): String? {
+        val bm = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager ?: return null
+        val st = batteryStatus() ?: return null
+        if (st.second) {
+            if (android.os.Build.VERSION.SDK_INT >= 28) {
+                val ms = bm.computeChargeTimeRemaining()
+                if (ms > 0) { val m = ms / 60000; return if (en) "Fully charged in about ${m / 60} h ${m % 60} min." else "Voll geladen in etwa ${m / 60} Std. ${m % 60} Min." }
+            }
+            return null
+        }
+        val counter = bm.getLongProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)   // microampere-hours left
+        val current = kotlin.math.abs(bm.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)) // microamperes now
+        if (counter <= 0 || counter == Long.MIN_VALUE || current < 1000 || current == Long.MIN_VALUE) return null
+        val minutes = (counter.toDouble() / current * 60).toLong()
+        if (minutes !in 10..6000) return null
+        val h = minutes / 60; val m = minutes % 60
+        return if (en) "At the present drain that is roughly $h h $m min. This is only a rough estimate and changes with what you do."
+        else "Beim jetzigen Verbrauch sind das etwa $h Std. $m Min. Das ist nur eine grobe Schätzung und ändert sich, je nachdem was du machst."
+    }
+
     private fun calculate(text: String, locale: Locale, en: Boolean): String {
         val r = SpokenCalculator.calculate(text, locale)
             ?: return if (en) "I could not work that out." else "Das konnte ich nicht ausrechnen."

@@ -294,7 +294,7 @@ class Assistant @Inject constructor(
             ?: return Reply(if (de) "Das Netz konnte nicht geladen werden." else "The network could not be loaded.", ok = false).also { route = "error"; reason = "net_unavailable"; netPath = "net unavailable" }
         netTop = u.acts.joinToString(" ") { "${it.label}@${(it.p * 100).toInt()}" }
         val heads = u.heads.filterValues { it.p >= 0.5f && it.label != "none" }.mapValues { it.value.label }
-        netHeads = (if (exp.isNotEmpty()) "expect=$exp${if (slot.isNotEmpty()) ":$slot" else ""} " else "") + heads.entries.joinToString(" ") { "${it.key}=${it.value}" }
+        netHeads = (if (exp.isNotEmpty()) "expect=$exp${if (slot.isNotEmpty()) ":$slot" else ""} " else "") + heads.entries.joinToString(" ") { "${it.key}=${it.value}" } + " | ctx: " + dialog.summary(exp, slot)
         netPath = "net"
         val online = org.stypox.dicio.iris.provider.IrisCloudPreferences.openRouterConsent(context)
         val lastLabel = dialog.lastFrameFresh()?.label
@@ -331,7 +331,7 @@ class Assistant @Inject constructor(
         val top = u.acts.filter { !it.label.startsWith("op_") }.map { org.stypox.dicio.iris.nlu.Prediction(it.label, it.p) }
         val last = dialog.lastFrameFresh()?.label
         val plan = Fallback.plan(top, text, last)
-        netPlan = when (plan) { is Fallback.Plan.Clarify -> "Clarify ${plan.first}/${plan.second}"; is Fallback.Plan.Suggest -> "Suggest ${plan.labels.joinToString("/")}"; else -> plan::class.simpleName.orEmpty() }
+        netPlan = when (plan) { is Fallback.Plan.Clarify -> "Clarify ${plan.first}/${plan.second}"; is Fallback.Plan.Suggest -> "Suggest ${plan.labels.joinToString("/")}"; is Fallback.Plan.Knowledge -> "Knowledge"; is Fallback.Plan.Fragment -> "Fragment"; is Fallback.Plan.Unknown -> "Unknown"; is Fallback.Plan.Run -> "Run" }
         return when (plan) {
             is Fallback.Plan.Clarify -> { pending = Pending.Choose2(plan.first, plan.second, text); Reply(Fallback.message(plan, de, online), ok = false) }
             is Fallback.Plan.Knowledge, is Fallback.Plan.Unknown, is Fallback.Plan.Suggest ->
@@ -563,15 +563,21 @@ class Assistant @Inject constructor(
                 is CalendarService.Result.NeedsPermission -> Reply(r.text, ok = false)
             }
         }
+        // Several days of weather (week overview, next rainy / sunny day, rainy / sunny days): the network said so with the head "wx".
+        if (label == "weather" && frame.heads["wx"] != null) frame.routed?.let { r0 ->
+            skill = "weather"
+            val carried = if (r0.place == null) (weather.fallbackCity()) else null
+            val r = if (carried != null) r0.copy(place = carried, clarification = null) else r0
+            r.place?.let { places += it; workingMemory.put("place", it) }
+            val w = weather.week(r, frame.heads.getValue("wx"), locale)
+            if (w.ok) dialog.show(org.stypox.dicio.iris.dialog.ShownList("weatherday", w.days, -1))
+            return Reply(w.text, ok = w.ok, card = w.card, spoken = w.text)
+        }
         frame.routed?.let { return handle(it, text, lang, locale, say) }
         frame.untis?.let { request0 ->
             skill = "untis"
-            // Homework / exams / room for ONE subject: named in the sentence, or the lesson on screen (the network says which).
-            val hint = when (frame.heads["src_subject"]) {
-                "utt" -> text
-                "ctx" -> dialog.shownFresh()?.takeIf { it.type == "lesson" }?.let { l -> l.items.getOrNull(l.focus)?.title } ?: dialog.recent("lesson")?.title
-                else -> null
-            }
+            // Homework / exams / room for ONE subject: named in the sentence, the lesson on screen, or (homework) the next lesson; the network says which.
+            val hint = subjectHint(frame, text, locale)
             val request = if (hint != null) request0.copy(subjectHint = hint) else request0
             if (frame.heads["tt"] != null && label in setOf("school_timetable", "school_next_lesson", "school_room")) timetableQuery(frame.heads, text, de, locale)?.let { return it }
             val a = untis.answerStructured(request, locale)
@@ -580,12 +586,18 @@ class Assistant @Inject constructor(
         }
         return when (label) {
             "day_overview" -> { skill = "overview"; Reply(overview.speak(org.stypox.dicio.iris.chat.OverviewRequest(org.stypox.dicio.iris.nlu.SlotReader.wantsTomorrow(text)), locale)) }
-            "battery" -> extraReply(extra(org.stypox.dicio.iris.actions.ExtraKind.BATTERY, ""), locale)
+            "battery" -> extraReply(extra(org.stypox.dicio.iris.actions.ExtraKind.BATTERY, ""), locale).let { r ->
+                if (frame.heads["attr"] != "length" || r.card == null) r else {
+                    val left = device.batteryTimeLeft(!de) ?: (if (de) "Wie lange der Akku noch hält, sagt Android mir gerade nicht." else "Android does not tell me right now how long the battery will last.")
+                    val say = r.text.trimEnd() + " " + left
+                    r.copy(text = say, spoken = say, quiet = false)
+                }
+            }
             "calculator" -> extraReply(extra(org.stypox.dicio.iris.actions.ExtraKind.CALCULATE, org.stypox.dicio.iris.nlu.NetCommands.clean(text)), locale)
             // Searching is the online AI's job (it answers instead of opening a browser); without it Iris says what is missing.
             "search_web" -> { skill = "search"
                 if (org.stypox.dicio.iris.provider.IrisCloudPreferences.openRouterConsent(context)) askProvider(frame.slots["query"] ?: text, lang, say)
-                else Reply(Fallback.message(Fallback.Plan.Knowledge, de, false), ok = false) }
+                else Reply(if (de) "Für die Websuche brauche ich die Online-KI. Sie ist noch nicht eingerichtet: Einstellungen, KI-Assistent, Online-KI erlauben." else "For a web search I need the online AI. It is not set up yet: Settings, AI assistant, allow the online AI.", ok = false) }
             "music_pause" -> extraReply(extra(org.stypox.dicio.iris.actions.ExtraKind.MEDIA, "pause"), locale)
             "music_next" -> extraReply(extra(org.stypox.dicio.iris.actions.ExtraKind.MEDIA, "next"), locale)
             "music_previous" -> extraReply(extra(org.stypox.dicio.iris.actions.ExtraKind.MEDIA, "previous"), locale)
@@ -644,7 +656,7 @@ class Assistant @Inject constructor(
             }
             // Chatter without a canned answer of its own: the online AI if allowed, otherwise a friendly acknowledgement.
             "smalltalk" -> { skill = "smalltalk"
-                if (org.stypox.dicio.iris.provider.IrisCloudPreferences.openRouterConsent(context)) askProvider(text, lang, say)
+                if (Fallback.wordCount(text) > 2 && org.stypox.dicio.iris.provider.IrisCloudPreferences.openRouterConsent(context)) askProvider(text, lang, say)
                 else say(Situation.SMALLTALK_ACK, emptyMap()).takeIf { it.isNotBlank() }?.let { Reply(it) } }
             "anime_airing", "anime_next", "anime_behind", "anime_title", "anime_changes" -> { skill = "tracker"
                 val a = when (label) {
@@ -662,6 +674,24 @@ class Assistant @Inject constructor(
                 a.shown?.let { dialog.show(it) }
                 Reply(a.text, a.ok, a.card, a.spoken) }
             "anime_progress", "anime_status", "anime_refresh" -> { skill = "tracker"; animeWrite(frame, text, de) }
+            else -> null
+        }
+    }
+
+    /** The subject a school question is about: spelled as the school spells it. Null = all subjects. */
+    private suspend fun subjectHint(frame: org.stypox.dicio.iris.dialog.Frame, text: String, locale: Locale): String? {
+        val today = LocalDate.now()
+        val h = frame.heads
+        return when {
+            h["src_subject"] == "ctx" -> dialog.shownFresh()?.takeIf { it.type == "lesson" }?.let { l -> l.items.getOrNull(l.focus)?.title } ?: dialog.recent("lesson")?.title
+            h["src_subject"] == "utt" -> {
+                val subjects = untis.slotsBetween(today, today.plusDays(13), locale).first?.map { it.subject }?.distinct().orEmpty()
+                org.stypox.dicio.iris.dialog.SubjectMatch.find(text, subjects) ?: text
+            }
+            frame.label == "school_homework" && (h["fut"] == "next" || h["nav"] == "after") -> {
+                val now = java.time.LocalDateTime.now()
+                untis.slotsBetween(today, today.plusDays(7), locale).first?.firstOrNull { !it.cancelled && it.date.atTime(it.start).isAfter(now) }?.subject
+            }
             else -> null
         }
     }

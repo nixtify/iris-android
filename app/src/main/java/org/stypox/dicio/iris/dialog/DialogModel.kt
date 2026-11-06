@@ -70,9 +70,21 @@ class DialogState(private val clock: () -> Long = { System.currentTimeMillis() }
     fun recent(type: String): Entity? = recent[type]?.takeIf { clock() - it.second <= 4 * ttlMs }?.first
     fun replyFresh(): String? = lastReplyText?.takeIf { clock() - lastReplyAt <= ttlMs }
 
-    fun done(frame: Frame, replyText: String) { prevLabel = lastFrame?.label.orEmpty(); lastFrame = frame; lastFrameAt = clock(); lastReplyText = replyText; lastReplyAt = lastFrameAt }
-    fun show(list: ShownList) { shown = list; shownAt = clock(); list.items.getOrNull(list.focus)?.let { remember(it) } }
+    /** True once a list was put on screen during the current turn; a turn that shows no list takes the old one off the screen (it is no longer what "the second one" refers to). */
+    private var shownThisTurn = false
+
+    fun done(frame: Frame, replyText: String) {
+        prevLabel = lastFrame?.label.orEmpty(); lastFrame = frame; lastFrameAt = clock(); lastReplyText = replyText; lastReplyAt = lastFrameAt
+        if (!shownThisTurn) shown = null
+        shownThisTurn = false
+    }
+    fun show(list: ShownList) { shown = list; shownAt = clock(); shownThisTurn = true; list.items.getOrNull(list.focus)?.let { remember(it) } }
     fun remember(e: Entity) { recent[e.type] = e to clock() }
     fun refocus(index: Int) { shown?.let { shown = ShownList(it.type, it.items, index); shownAt = clock(); it.items.getOrNull(index)?.let { e -> remember(e) } } }
+    /** A privacy-safe description of what the network was shown (no titles): for the log. */
+    fun summary(expect: String, slot: String): String {
+        val c = brainContext(expect, slot)
+        return "last=${c.last.ifEmpty { "-" }} before=${c.last2.ifEmpty { "-" }} screen=${c.shown.ifEmpty { "-" }}${if (c.titles.isNotEmpty()) "/${c.titles.size}" else ""} focus=${c.focus} known=${c.has.sorted().joinToString("+").ifEmpty { "-" }} age=${c.age}"
+    }
     fun clear() { lastFrame = null; shown = null; recent.clear(); lastReplyText = null; choice = null }
 }

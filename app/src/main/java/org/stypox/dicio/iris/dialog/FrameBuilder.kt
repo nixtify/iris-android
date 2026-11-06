@@ -12,6 +12,9 @@ import org.stypox.dicio.iris.untis.UntisCommands
 
 /** Turns "the network chose [label]" plus the sentence into a [Frame] with typed details, and fills gaps from the conversation. */
 object FrameBuilder {
+    /** "Can you open?" names no app: Iris asks which one instead of looking for an app called "open". */
+    private val GENERIC_APP_WORDS = setOf("open", "launch", "start", "run", "app", "an app", "the app", "öffne", "öffnen", "starte", "starten", "eine app", "die app", "can you open", "can you open?", "kannst du öffnen")
+
     /** Which string slot a function mainly needs. */
     fun primarySlot(label: String): String? = when (label) {
         "call" -> "person"; "navigation" -> "dest"; "open_app" -> "app"; "search_web" -> "query"; "lyrics" -> "song"
@@ -45,7 +48,7 @@ object FrameBuilder {
         val value = when (label) {
             "call" -> SlotReader.callTarget(text)
             "navigation" -> SlotReader.destination(text)
-            "open_app" -> SlotReader.appName(text)
+            "open_app" -> SlotReader.appName(text).takeUnless { it.trim().lowercase() in GENERIC_APP_WORDS }
             "search_web" -> SlotReader.searchQuery(text)
             "memory_remember" -> SlotReader.fact(text)
             "tasks_create" -> SlotReader.taskTitle(text)

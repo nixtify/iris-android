@@ -135,6 +135,7 @@ object ListTalk {
         "exam" -> sayExam(e, ask, de)
         "anime" -> sayAnime(e, ask, de)
         "event" -> withLead(ask, de, e.title + (e.attrs["time"]?.let { if (de) " um $it" else " at $it" } ?: if (de) " (ganztägig)" else " (all day)") + ".")
+        "weatherday" -> withLead(ask, de, e.title + ": " + e.attrs["condition"].orEmpty() + (e.attrs["high"]?.takeIf { it.isNotBlank() }?.let { if (de) ", bis $it" else ", up to $it" } ?: "") + (e.attrs["low"]?.takeIf { it.isNotBlank() }?.let { if (de) ", nachts $it" else ", night $it" } ?: "") + (e.attrs["rain"]?.takeIf { it.isNotBlank() }?.let { if (de) ", Regen $it %" else ", rain $it %" } ?: "") + ".")
         "task" -> withLead(ask, de, e.title + (e.attrs["due"]?.takeIf { it.isNotBlank() }?.let { if (de) ", fällig $it" else ", due $it" } ?: "") + ".")
         else -> sayLesson(e, ask, de)
     }

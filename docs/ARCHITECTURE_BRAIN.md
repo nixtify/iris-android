@@ -37,7 +37,7 @@ executor, nothing else.
   `op_pick` (the second one / the work number), `op_confirm`, `op_deny`, `op_answer` (the value Iris asked for).
 * **heads** (small classifiers on the same hidden state): `nav` (which item: after, before, first, last, nth, subject, after_subject), `attr` (what about it:
   room, time, teacher, length, subject, due, what, rain, temp, clothes, condition), `tt` (kind of timetable question: part of day, nth lesson, break, longest day,
-  free periods, subject days, …), `brk`, `rel`, `scope` (anime: own list / all), `status`, `ep`, `fut` (`upcoming` = only what is still to come, `next` = just the next one),
+  free periods, subject days, …), `brk`, `rel`, `scope` (anime: own list / all), `status`, `ep`, `wx` (weather over several days: week overview, next rainy / sunny day, all rainy / sunny days), `fut` (`upcoming` = only what is still to come, `next` = just the next one),
   and for every value a request needs **where it comes from**: `src_date`, `src_time`, `src_place`, `src_person`, `src_subject` ∈ {utt, ctx, none}.
 
 The network never produces the values themselves (a date, a time, a name). Typed parsers in the app read them; the network decides what the sentence *means* and

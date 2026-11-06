@@ -79,7 +79,8 @@ class UntisService(private val context: Context) {
                 UntisView.HOMEWORK -> {
                     val items = client.homework(s, request.from, request.to).filter { h -> !request.explicit || h.dueDate == null || h.dueDate in request.from..request.to }
                         .filter { h -> request.subjectHint == null || org.stypox.dicio.iris.dialog.SubjectMatch.matches(displaySubject(h.subject), request.subjectHint) }
-                    UntisAnswer(homeworkText(items, en, locale), homeworkSpoken(items, locale), homeworkCard(items, locale),
+                    val none = request.subjectHint?.takeIf { items.isEmpty() && it.length in 2..30 }?.let { sj -> if (en) "There is no homework for $sj." else "Für $sj gibt es keine Hausaufgaben." }
+                    UntisAnswer(none ?: homeworkText(items, en, locale), none ?: homeworkSpoken(items, locale), homeworkCard(items, locale),
                         org.stypox.dicio.iris.dialog.ShownList("homework", items.map { h -> org.stypox.dicio.iris.dialog.Entity("homework", displaySubject(h.subject), mapOf(
                             "text" to h.text.replace(Regex("\\s+"), " ").take(300), "due" to (h.dueDate?.let { d -> dayLabelOf(d, locale) }.orEmpty()))) }, -1))
                 }

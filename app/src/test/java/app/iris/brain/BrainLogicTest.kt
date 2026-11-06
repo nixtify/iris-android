@@ -89,4 +89,27 @@ class BrainLogicTest : StringSpec({
         moved?.slots?.get("from") shouldBe today.plusDays(2).toString()
         moved?.slots?.get("scope") shouldBe "all"
     }
+
+    "a list stays on screen only while the conversation keeps talking about it" {
+        val state = org.stypox.dicio.iris.dialog.DialogState()
+        val lessons = org.stypox.dicio.iris.dialog.ShownList("lesson", listOf(Entity("lesson", "Mathematik"), Entity("lesson", "Englisch")), -1)
+        state.show(lessons)
+        state.done(FrameBuilder.build("school_timetable", "Stundenplan", today), "Mathematik, Englisch")
+        state.shownFresh() shouldBe lessons
+        // a turn that shows nothing (the flashlight) takes the list off the screen: "and on" must not be read as a question about the lessons
+        state.done(FrameBuilder.build("flashlight_on", "Licht", today), "Taschenlampe an")
+        state.shownFresh() shouldBe null
+        state.brainContext().shown shouldBe ""
+    }
+
+    "'can you open?' names no app, so Iris asks which one" {
+        FrameBuilder.build("open_app", "Can you open?", today).slots["app"] shouldBe null
+        FrameBuilder.build("open_app", "open Spotify", today).slots["app"] shouldBe "Spotify"
+    }
+
+    "a day of the weather week is answered from memory" {
+        val d = Entity("weatherday", "Donnerstag", mapOf("high" to "12°", "low" to "4°", "rain" to "70", "condition" to "Regen"))
+        val say = ListTalk.say(d, ListTalk.Ask(null, null), true)
+        (say.contains("Donnerstag") && say.contains("70")) shouldBe true
+    }
 })

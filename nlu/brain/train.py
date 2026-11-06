@@ -59,7 +59,7 @@ def main(epochs=3, per_epoch=30000):
     print(sum(p.numel() for p in model.parameters()) / 1e6, "M params;", len(ex), "examples;", len(acts), "acts")
     scale = 1.0
     if os.environ.get("RESUME"):
-        model.load_state_dict(torch.load(os.path.join(HERE, "build/brain.pt"))); scale = float(os.environ.get("LR_SCALE", "0.6")); print("resumed, lr scale", scale)
+        print(model.load_state_dict(torch.load(os.path.join(HERE, "build/brain.pt")), strict=False)); scale = float(os.environ.get("LR_SCALE", "0.6")); print("resumed, lr scale", scale)
     enc_params = list(model.enc.parameters()); other = [p for n, p in model.named_parameters() if not n.startswith("enc.")]
     opt = torch.optim.AdamW([{"params": enc_params, "lr": 6e-5 * scale}, {"params": other, "lr": 6e-4 * scale}], weight_decay=0.01)
     bs = 32; steps = epochs * (per_epoch // bs); sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min(1, s / 200) * max(0.05, 1 - s / steps))
