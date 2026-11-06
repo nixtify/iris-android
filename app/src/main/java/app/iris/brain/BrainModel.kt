@@ -57,10 +57,14 @@ class BrainModel private constructor(private val env: OrtEnvironment, private va
             val a = context.applicationContext.assets
             val tok = a.open("brain/pieces.tsv").bufferedReader().useLines { Tokenizer.parse(it) }
             val meta = a.open("brain/meta.txt").bufferedReader().readLines().let { BrainMeta.parse(it) }
-            // ONNX Runtime reads from a file; copy once (the asset is not compressed twice, the copy is the same size)
+            // ONNX Runtime reads from a file; copy once per app update (assets are compressed in the APK, so no file descriptor is available).
             val f = File(context.applicationContext.filesDir, "brain.onnx")
-            val size = a.openFd("brain/brain.onnx").use { it.length }
-            if (!f.exists() || f.length() != size) a.open("brain/brain.onnx").use { i -> f.outputStream().use { o -> i.copyTo(o) } }
+            val updated = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
+            if (!f.exists() || f.lastModified() < updated) {
+                val tmp = File(f.parentFile, "brain.onnx.tmp")
+                a.open("brain/brain.onnx").use { i -> tmp.outputStream().use { o -> i.copyTo(o) } }
+                if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
+            }
             val env = OrtEnvironment.getEnvironment()
             val opts = OrtSession.SessionOptions().apply { setIntraOpNumThreads(2) }
             return BrainModel(env, env.createSession(f.absolutePath, opts), meta, tok)
