@@ -109,4 +109,24 @@ def rows(rnd):
         for _ in range(3): A(gen.ex(g, {}, "flashlight_off", 1.5, "extra"))
     for g in ["flash light on", "flesh light on", "flash lied on", "schlig on", "flashlight an", "fleshlight on", "taschenlampe an bitte", "taschenlamp an"]:
         for _ in range(3): A(gen.ex(g, {}, "flashlight_on", 1.5, "extra"))
+
+    # ---- round 4: items of a shown list addressed by name, repeats, "then on <day>" ---------------------------------------------------------------------------
+    def named(prev_intents, de, en, act, n=5, **h):
+        for p in de + en:
+            for _ in range(n):
+                prev = gen.prev_for(rnd, prev_intents); c = gen.make_ctx(rnd, prev, rnd.random() < .5, 0)
+                if not c.get("titles"): continue
+                x = rnd.choice(c["titles"]); c["focus"] = -1
+                A(gen.ex(p.format(x=x), c, act, 1.5, "extra", **h))
+    named(["anime_airing", "anime_next", "anime_behind"], ["was ist mit {x}", "und {x}", "wie sieht es bei {x} aus", "was ist mit {x} los"], ["what about {x}", "and {x}", "how about {x}", "what is up with {x}"], "op_list", nav="subject")
+    named(["calendar_query"], ["wann fängt {x} an", "um wie viel Uhr ist {x}", "wann ist {x}", "wann geht {x} los"], ["when does {x} start", "what time is {x}", "when is {x}", "what time does {x} begin"], "op_list", nav="subject", attr="time")
+    named(["school_homework", "school_exams"], ["was sagt der Lehrer zu {x}", "und {x}", "was ist bei {x} aufgegeben", "was muss ich bei {x} machen"], ["what about {x}", "and {x}", "what do I have to do for {x}", "and the {x} one"], "op_list", nav="subject")
+    for p in ["mach nochmal einen", "noch einen", "einen weiteren bitte", "mach das noch mal", "stell noch einen", "und noch einen"] + ["one more", "another one", "set another one", "do that once more", "make one more", "and another"]:
+        for _ in range(8):
+            prev = gen.prev_for(rnd, ["timer_set", "alarm_set", "joke", "calendar_create", "tasks_create", "call", "weather"])
+            A(gen.ex(p, gen.make_ctx(rnd, prev, rnd.random() < .5, 0), "op_repeat", 1.5, "extra"))
+    DAYS_DE = ["am Montag", "am Dienstag", "am Mittwoch", "am Freitag", "morgen", "übermorgen", "nächste Woche"]; DAYS_EN = ["on Monday", "on Tuesday", "on Friday", "tomorrow", "next week"]
+    for p, ds in [("was habe ich dann {d}", DAYS_DE), ("und was ist dann {d} in der Schule", DAYS_DE), ("wie sieht {d} dann aus", DAYS_DE), ("what do I have then {d}", DAYS_EN), ("and what about school {d}", DAYS_EN)]:
+        for d in ds:
+            prev = gen.prev_for(rnd, ["school_timetable", "school_next_lesson", "school_room"]); A(gen.ex(p.format(d=d), gen.make_ctx(rnd, prev, rnd.random() < .5, 0), "school_timetable", 1.5, "extra", src_date="utt"))
     return out

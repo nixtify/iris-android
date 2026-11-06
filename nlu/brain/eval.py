@@ -38,7 +38,7 @@ def main():
     m, tok, acts, ai = load_model()
     if os.environ.get("ONNX"): m = OrtModel(acts); print("evaluating the shipped int8 ONNX file")
     print(f"{'set':18} {'n':>4} {'argmax':>7} {'answers@'+str(CUT):>11} {'right@'+str(CUT):>10}")
-    for name in ["test.tsv", "blind.tsv", "blind2.tsv", "blind3.tsv", "blind4.tsv", "blind5.tsv", "blind6.tsv", "blind7.tsv", "blind8.tsv", "blind9.tsv", "owner_heldout.tsv", "must_work.tsv"]:
+    for name in ["test.tsv", "blind.tsv", "blind2.tsv", "blind3.tsv", "blind4.tsv", "blind5.tsv", "blind6.tsv", "blind7.tsv", "blind8.tsv", "blind9.tsv", "owner_heldout.tsv", "must_work.tsv", "blind10.tsv"]:
         rows = read(name)
         if not rows: continue
         res = evaluate(m, tok, acts, ai, [{"ctx": {}, "text": t, "act": l, "heads": {}} for l, t in rows])
