@@ -1,0 +1,83 @@
+battery	how much fuel is left in my phone
+battery	am I close to running out of battery
+battery	wie lange hält der Akku noch
+battery	wie lange dauert es bis mein Akku wieder voll ist
+battery	will my battery make it home
+battery	ist mein Handy gleich leer
+joke	tell me a quick joke
+joke	hau mal einen Witz raus
+joke	reiß noch einen Spruch
+joke	got another one
+flashlight_on	it's dark here, I need a light
+flashlight_on	ich brauche mal Licht, es ist dunkel
+flashlight_on	light on please
+flashlight_off	that's enough light
+flashlight_off	Licht bitte wieder aus
+music_play	continue the music from where I stopped it
+music_play	spiel da weiter, wo ich aufgehört hab
+music_play	go on playing my music
+system_settings	mach das Funknetz bitte aus
+system_settings	turn off the wireless
+system_settings	WLAN ausschalten
+system_settings	schalte Bluetooth ein
+calendar_query	is Thursday afternoon blocked
+calendar_query	habe ich am Dienstag Nachmittag was vor
+calendar_query	how does my tomorrow look
+calendar_query	wie sieht's morgen aus, hab ich frei
+calendar_query	am I free on Saturday
+tasks_create	remind me to call the electrician
+tasks_create	remind me to pay the insurance
+tasks_create	remind me in two days to water the plants
+tasks_create	erinner mich daran, den Anwalt anzurufen
+tasks_create	erinner mich morgen daran die Wäsche aufzuhängen
+tasks_create	can you remind me to book the train
+open_app	I want Netflix
+open_app	ich will Spotify
+open_app	I want to watch Disney Plus
+open_app	öffne bitte die Kamera
+song_recognize	do you recognize this song
+song_recognize	erkennst du den Song, der gerade läuft
+song_recognize	please recognize the song that is playing
+song_recognize	bitte erkenne das Lied für mich
+timer_set	can you set me a timer for ten minutes
+timer_set	kannst du mir einen Timer auf fünf Minuten stellen
+timer_query	how long do I have left on the clock
+timer_query	wie lange habe ich noch auf der Uhr
+timer_cancel	stop the timer please
+alarm_set	wake me up at six thirty
+alarm_set	weck mich um sieben
+alarm_next	when does my alarm ring
+weather	will it rain tomorrow
+weather	brauche ich heute einen Schirm
+time	what time is it
+date	welcher Tag ist heute
+call	call my mother
+call	ruf Oma an
+navigation	navigate me to the train station
+navigation	navigier mich zum Flughafen
+search_web	search for pasta recipes
+search_web	such nach dem Wetter in Rom
+translate	how do you say thank you in French
+translate	wie sagt man danke auf Spanisch
+calculator	what is 15 percent of 240
+calculator	was ist siebzehn mal vierundzwanzig
+memory_remember	remember that my key is in the hallway
+memory_remember	merk dir, dass mein Schlüssel im Flur liegt
+memory_recall	what did I ask you to remember
+school_next_lesson	what is my next lesson
+school_room	which room is my next lesson in
+school_homework	do we have homework in maths
+school_exams	when is my next test
+school_timetable	show me the timetable for tomorrow
+school_cancelled	is anything cancelled tomorrow
+school_messages	did school write me anything
+anime_next	what is my next anime episode
+anime_behind	which shows am I behind on
+day_overview	give me an overview of my day
+tasks_list	what is on my to-do list
+none	when was the Berlin Wall built
+none	wer hat die Glühbirne erfunden
+none	what is the capital of Australia
+smalltalk	how are you doing today
+smalltalk	wie geht es dir
+smalltalk	thank you

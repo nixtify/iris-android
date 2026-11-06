@@ -67,6 +67,14 @@ The 46 labels (`nlu/labels.py`) are stable; **do not rename, merge or add a labe
 - `data/real.tsv` now also contains the owner's spoken sentences from the net-only log (first-contact check before adding: 94.8 % argmax on 77 sentences, 2 of 71 wrong at cutoff 0.6).
 - German "um" means "at": never strip it as a filler (a bug in APK #61).
 
+## Tools added for the next training run
+- `python nlu/certify.py`: one table with every held-out set (argmax, answers and precision at 0.60, de/en split) plus the must-work list.
+- `python nlu/audit.py`: label audit (5-fold cross validation), writes `nlu/audit_report.md` (49 suspicious rows at the time of writing).
+- `nlu/data/must_work.tsv`: the owner's priority sentences as fresh paraphrases, never trained on.
+- `nlu/PROMPT_FOR_TRAINING_AI.md`: the ready-to-paste prompt.
+- Is a retrain "from scratch" needed? The model is always trained from scratch (no weights are carried over). What matters is the data: keep it, fix the
+  audit findings, re-weigh the oldest templates by walk-forward evidence. The label set did not change; what changed is what a label must be able to drive (typed details).
+
 ## Workflow
 ```bash
 nix-shell nlu/shell.nix                      # NixOS; python venv with scikit-learn also works (/tmp/nluvenv in the last session)
