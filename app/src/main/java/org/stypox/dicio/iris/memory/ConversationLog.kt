@@ -8,10 +8,10 @@ import java.util.Date
 import java.util.Locale
 
 /** One logged exchange. [route] is local/ai/ai_failed; [reason] says why the AI (or no function) answered. */
-data class LogEntry(val atMs: Long, val language: String, val route: String, val reason: String, val skill: String, val user: String, val reply: String) {
-    fun json(): JSONObject = JSONObject().put("t", atMs).put("lang", language).put("route", route).put("reason", reason).put("skill", skill).put("user", user).put("reply", reply)
+data class LogEntry(val atMs: Long, val language: String, val route: String, val reason: String, val skill: String, val user: String, val reply: String, val net: String = "") {
+    fun json(): JSONObject = JSONObject().put("t", atMs).put("lang", language).put("route", route).put("reason", reason).put("skill", skill).put("user", user).put("reply", reply).put("net", net)
     companion object {
-        fun parse(line: String): LogEntry? = try { JSONObject(line).let { LogEntry(it.getLong("t"), it.optString("lang"), it.optString("route"), it.optString("reason"), it.optString("skill"), it.optString("user"), it.optString("reply")) } } catch (_: Exception) { null }
+        fun parse(line: String): LogEntry? = try { JSONObject(line).let { LogEntry(it.getLong("t"), it.optString("lang"), it.optString("route"), it.optString("reason"), it.optString("skill"), it.optString("user"), it.optString("reply"), it.optString("net")) } } catch (_: Exception) { null }
     }
 }
 
@@ -19,8 +19,8 @@ data class LogEntry(val atMs: Long, val language: String, val route: String, val
 object ConversationLogFormat {
     const val MAX_ENTRIES = 5000
     const val MAX_TEXT = 600
-    fun entry(now: Long, language: String, route: String, reason: String, skill: String, user: String, reply: String) =
-        LogEntry(now, language.take(8), route.take(16), reason.take(64), skill.take(40), user.filterNot { it.isISOControl() }.take(MAX_TEXT), reply.filterNot { it.isISOControl() }.take(MAX_TEXT))
+    fun entry(now: Long, language: String, route: String, reason: String, skill: String, user: String, reply: String, net: String = "") =
+        LogEntry(now, language.take(8), route.take(16), reason.take(64), skill.take(40), user.filterNot { it.isISOControl() }.take(MAX_TEXT), reply.filterNot { it.isISOControl() }.take(MAX_TEXT), net.filterNot { it.isISOControl() }.take(200))
 
     /** Short statistics that show where Iris should get better: how often local functions answered, how often the AI had to. */
     fun summary(entries: List<LogEntry>): String {
@@ -40,7 +40,9 @@ object ConversationLogFormat {
                 append("## ").append(fmt.format(Date(e.atMs))).append(" · ").append(e.language).append(" · ").append(e.route)
                 if (e.reason.isNotBlank()) append(" · ").append(e.reason)
                 if (e.skill.isNotBlank()) append(" · ").append(e.skill)
-                append("\n- User: ").append(e.user).append("\n- Iris: ").append(e.reply).append("\n\n")
+                append("\n- User: ").append(e.user).append("\n- Iris: ").append(e.reply)
+                if (e.net.isNotBlank()) append("\n- Net: ").append(e.net)
+                append("\n\n")
             }
         }
     }

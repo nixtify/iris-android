@@ -132,7 +132,7 @@ class Assistant @Inject constructor(
 
     /** The answer to one line, also noted in the short shared memory and (only if the user turned it on) the on-device log. */
     suspend fun respond(input: String): Reply {
-        route = "local"; reason = ""; skill = ""; places.clear()
+        route = "local"; reason = ""; skill = ""; places.clear(); netTop = ""; netPlan = ""; netPath = ""
         val inDialog = pending != null
         val reply = try {
             respondInternal(input, schoolConversation.current() == true)
@@ -152,10 +152,11 @@ class Assistant @Inject constructor(
         val lang = Locale.getDefault().language
         // Personal answers (school, places, calendar, ...) reach neither the on-device log nor the online AI's recent-turns context.
         val nluNote = nluShadow(input)
+        val netInfo = netNote(input)
         val loggedInput = Privacy.question(skill, input, inDialog, places)
         val loggedReply = Privacy.answer(skill, reply.text, inDialog)
         SharedTurns.add(if (route == "ai") TurnRoute.CLOUD else TurnRoute.LOCAL, loggedInput, loggedReply)
-        ConversationLog.append(context, ConversationLogFormat.entry(System.currentTimeMillis(), lang, route, (reason + nluNote).trim(), skill, loggedInput, loggedReply))
+        ConversationLog.append(context, ConversationLogFormat.entry(System.currentTimeMillis(), lang, route, (reason + nluNote).trim(), skill, loggedInput, loggedReply, netInfo))
         return reply
     }
 
@@ -224,6 +225,8 @@ class Assistant @Inject constructor(
             ?: return Reply(if (de) "Das Netz konnte nicht geladen werden." else "The network could not be loaded.", ok = false)
         val top = org.stypox.dicio.iris.nlu.NluRuntime.predictTop(model, text, 3)
         val guess = top.firstOrNull()
+        netTop = top.joinToString(" ") { "${it.label}@${(it.probability * 100).toInt()}" }.ifBlank { "no known words" }
+        netPath = "net"
         val today = LocalDate.now()
         fun done(frame: org.stypox.dicio.iris.dialog.Frame, r: Reply): Reply {
             if (r.ok) {
@@ -243,7 +246,7 @@ class Assistant @Inject constructor(
 
         // 1. Questions about what was just shown ("and after that?", "which room?", "who teaches that?"), and "say that again".
         if (repeatAsk.matches(text.trim())) dialog.replyFresh()?.let { return Reply(it) }
-        askShown(text, top, de)?.let { return it }
+        askShown(text, top, de)?.let { netPath = "list memory"; netPlan = "ListTalk"; return it }
 
         // 2. A short sentence that changes the last request ("and tomorrow?", "no, I meant Tuesday") keeps the function and the details it does not mention.
         dialog.lastFrameFresh()?.let { last ->
@@ -252,6 +255,7 @@ class Assistant @Inject constructor(
             if (fragment && (weak || org.stypox.dicio.iris.dialog.Ellipsis.isCorrection(text) || org.stypox.dicio.iris.dialog.Ellipsis.startsWithConjunction(text) || guess?.label == last.label)) {
                 org.stypox.dicio.iris.dialog.Ellipsis.apply(last, text, today)?.let { merged ->
                     IrisLog.d("Nlu", "net-first follow-up of ${last.label}")
+                    netPath = "ellipsis of ${last.label}"; netPlan = "Ellipsis"
                     run(merged)?.let { return it }
                 }
             }
@@ -260,6 +264,7 @@ class Assistant @Inject constructor(
         // 3. Otherwise the network decides; if it is not sure, Iris says why and what would help.
         val plan = Fallback.plan(top, text, dialog.lastFrameFresh()?.label)
         IrisLog.d("Nlu", "net-first: ${guess?.label} p=${"%.2f".format(guess?.probability ?: 0f)} plan=${plan::class.simpleName}")
+        netPlan = when (plan) { is Fallback.Plan.Run -> "Run ${plan.label}"; is Fallback.Plan.Clarify -> "Clarify ${plan.first}/${plan.second}"; is Fallback.Plan.Suggest -> "Suggest ${plan.labels.joinToString("/")}"; else -> plan::class.simpleName.orEmpty() }
         val online = org.stypox.dicio.iris.provider.IrisCloudPreferences.openRouterConsent(context)
         val lastLabel = dialog.lastFrameFresh()?.label
         return when (plan) {
@@ -275,11 +280,22 @@ class Assistant @Inject constructor(
     }
 
     /** Loads the intent model ahead of the first sentence when the network-only beta is on (the overlay and chat call this when they open). */
-    fun warmUpNlu() { if (org.stypox.dicio.iris.nlu.NluPrefs.netOnly(context)) org.stypox.dicio.iris.nlu.NluRuntime.preload(context) }
+    fun warmUpNlu() { if (org.stypox.dicio.iris.nlu.NluPrefs.netOnly(context) || ConversationLog.enabled(context)) org.stypox.dicio.iris.nlu.NluRuntime.preload(context) }
     /**
      * Shadow mode of the small intent model: it only guesses along, it never acts. The guess goes to the log as
      * "nlu=<intent>@<percent>" next to what really answered, so real sentences show how good it is. No text is logged.
      */
+    /** What the network saw for this line: its three best guesses with confidence, what the decision plan was, and which path answered. No text. */
+    private var netTop = ""; private var netPlan = ""; private var netPath = ""
+    private fun netNote(input: String): String {
+        val top = netTop.ifBlank {
+            val model = org.stypox.dicio.iris.nlu.NluRuntime.current() ?: return "model not loaded yet"
+            org.stypox.dicio.iris.nlu.NluRuntime.predictTop(model, input, 3).joinToString(" ") { "${it.label}@${(it.probability * 100).toInt()}" }.ifBlank { "no known words" }
+        }
+        val mode = if (org.stypox.dicio.iris.nlu.NluPrefs.netOnly(context)) "net-first" else "legacy"
+        return "top3: $top | plan: ${netPlan.ifBlank { "-" }} | path: ${netPath.ifBlank { if (mode == "legacy") "legacy rules" else "dialog/other" }} | mode: $mode"
+    }
+
     private fun nluShadow(input: String): String {
         val model = org.stypox.dicio.iris.nlu.NluRuntime.current()
         if (model == null) { org.stypox.dicio.iris.nlu.NluRuntime.preload(context); return "" }
