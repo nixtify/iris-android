@@ -1,0 +1,25 @@
+*.iml
+.gradle
+/local.properties
+/.idea
+!/.idea/icon.svg
+.DS_Store
+/build
+/app/release
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+/fastlane/report.xml
+.kotlin
+__pycache__/
+*.pyc
+
+# AI project context is centralized in animine-ai/master-context.
+/.ai/*
+!/.ai/CONTEXT.md
+/docs/ai-context/
+/ai-context/
+/prompts/
+/handoffs/
+/projects/animetracker/

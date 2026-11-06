@@ -1,0 +1,25 @@
+query UserFavoritesManga($userId: Int, $page: Int, $perPage: Int) {
+    User(id: $userId) {
+        favourites {
+            manga(page: $page, perPage: $perPage) {
+                edges {
+                    id
+                    favouriteOrder
+                    node {
+                        id
+                        title {
+                            userPreferred
+                        }
+                        coverImage {
+                            large
+                        }
+                        isAdult
+                    }
+                }
+                pageInfo {
+                    ...CommonPage
+                }
+            }
+        }
+    }
+}

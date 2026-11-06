@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/search_accent_24"
+        android:shortcutId="search_shortcut"
+        android:shortcutShortLabel="@string/search">
+        <intent
+            android:action="search"
+            android:targetClass="com.axiel7.anihyou.ui.screens.main.MainActivity"
+            android:targetPackage="app.kiyori" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/calendar_accent_24"
+        android:shortcutId="calendar_shortcut"
+        android:shortcutShortLabel="@string/calendar">
+        <intent
+            android:action="calendar"
+            android:targetClass="com.axiel7.anihyou.ui.screens.main.MainActivity"
+            android:targetPackage="app.kiyori" />
+    </shortcut>
+</shortcuts>

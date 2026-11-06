@@ -1,0 +1,45 @@
+query MediaCharactersAndStaff($mediaId: Int) {
+    Media(id: $mediaId) {
+        characters(page: 1, perPage: 50, sort: [RELEVANCE, ROLE, FAVOURITES_DESC]) {
+            edges {
+                ...MediaCharacter
+            }
+        }
+        staff(page: 1, perPage: 50, sort: [RELEVANCE, ROLE]) {
+            edges {
+                ...MediaStaff
+            }
+        }
+    }
+}
+
+fragment MediaCharacter on CharacterEdge {
+    id
+    role
+    node {
+        id
+        name {
+            userPreferred
+        }
+        image {
+            medium
+        }
+    }
+    voiceActors(sort: [RELEVANCE, LANGUAGE]) {
+        ...CommonVoiceActor
+    }
+}
+
+fragment MediaStaff on StaffEdge {
+    id
+    role
+    node {
+        id
+        name {
+            userPreferred
+        }
+        image {
+            medium
+        }
+    }
+}
