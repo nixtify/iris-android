@@ -51,7 +51,7 @@ def main():
     test, blind, real = dread("test.tsv"), dread("blind.tsv"), dread("real.tsv")
     train = dread("train.tsv")
     # test.tsv, blind.tsv and blind2.tsv are never trained on: a training sentence identical to one of them is dropped.
-    held = {normalize(t) for n in ("test.tsv", "blind.tsv", "blind2.tsv", "blind3.tsv", "blind4.tsv", "blind5.tsv", "blind6.tsv", "blind7.tsv", "must_work.tsv") for _, t in dread(n)}
+    held = {normalize(t) for n in ("test.tsv", "blind.tsv", "blind2.tsv", "blind3.tsv", "blind4.tsv", "blind5.tsv", "blind6.tsv", "blind7.tsv", "blind8.tsv", "must_work.tsv") for _, t in dread(n)}
     rows = build_training(None, held)
     curated = [r for r in rows if r[3] in ("good", "bad")]
     kinds = collections.Counter((r[3], r[4]) for r in curated)

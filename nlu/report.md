@@ -1,6 +1,6 @@
 # Intent model report
 
-Training rows: 34218 (older templates 1819 at weight 0.5, curated incl. 9 rounds 28744: good en 6355, bad en 7996, good de 6396, bad de 7997 (bad at weight 0.5), real spoken 122 at weight 4), labels: 57, features kept: 30401, model file: 14.19 MB
+Training rows: 34585 (older templates 1819 at weight 0.5, curated incl. 10 rounds 29111: good en 6416, bad en 8096, good de 6462, bad de 8137 (bad at weight 0.5), real spoken 122 at weight 4), labels: 61, features kept: 30560, model file: 15.24 MB
 Hand-written test set: 150 sentences, accuracy 100.0% (pruned model as shipped: 100.0%)
 
 ## Per intent (right / total)
@@ -10,7 +10,11 @@ Hand-written test set: 150 sentences, accuracy 100.0% (pruned model as shipped: 
 - alarm_set: 4/4
 - anime_airing: 3/3
 - anime_behind: no test sentences
+- anime_changes: no test sentences
 - anime_next: 1/1
+- anime_progress: no test sentences
+- anime_refresh: no test sentences
+- anime_status: no test sentences
 - anime_title: no test sentences
 - battery: 4/4
 - calculator: 4/4

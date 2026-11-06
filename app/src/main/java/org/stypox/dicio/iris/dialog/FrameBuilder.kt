@@ -22,6 +22,7 @@ object FrameBuilder {
     fun build(label: String, text: String, today: LocalDate = LocalDate.now()): Frame {
         SlotReader.routed(label, text, today)?.let { return Frame(label, routed = it) }
         SlotReader.untisView(label)?.let { return Frame(label, untis = UntisCommands.forView(it, text, today)) }
+        if (label.startsWith("anime_")) return buildAnime(label, text, today)
         val value = when (label) {
             "call" -> SlotReader.callTarget(text)
             "navigation" -> SlotReader.destination(text)
@@ -35,6 +36,29 @@ object FrameBuilder {
         }
         val slot = primarySlot(label)
         return Frame(label, slots = if (slot != null && value != null) mapOf(slot to value) else emptyMap())
+    }
+
+    /** Anime: days (also past), own list vs everything, episode, list state, show name. Slots stay plain strings. */
+    private fun buildAnime(label: String, text: String, today: LocalDate): Frame {
+        val slots = HashMap<String, String>()
+        when (label) {
+            "anime_airing" -> {
+                val r = org.stypox.dicio.iris.nlu.AnimeSlots.range(text, today)
+                slots["from"] = r.from.toString(); slots["to"] = r.toExclusive.toString()
+                if (org.stypox.dicio.iris.nlu.AnimeSlots.wantsEverything(text)) slots["scope"] = "all"
+            }
+            "anime_progress" -> {
+                org.stypox.dicio.iris.nlu.AnimeSlots.episode(text)?.let { slots["episode"] = it.toString() }
+                if (org.stypox.dicio.iris.nlu.AnimeSlots.isOneMore(text)) slots["delta"] = "1"
+                org.stypox.dicio.iris.nlu.AnimeSlots.titleGuess(text)?.let { slots["title"] = it }
+            }
+            "anime_status" -> {
+                app.iris.skills.TrackerContract.parseStatus(text)?.let { slots["status"] = it }
+                org.stypox.dicio.iris.nlu.AnimeSlots.titleGuess(text)?.let { slots["title"] = it }
+            }
+            "anime_title" -> NetCommands.clean(text).takeIf { it.length >= 2 }?.let { slots["title"] = it }
+        }
+        return Frame(label, slots = slots)
     }
 
     private val pronoun = Regex("(?iu)^(?:ihn|sie|ihr|ihm|den|die|das|es|him|her|them|it|that one|der|dort|dorthin|there|hin|dahin)$")

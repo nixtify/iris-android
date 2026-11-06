@@ -432,3 +432,40 @@ Most frequent mix-ups (expected -> got): count
 Focus pairs (calendar vs anime vs school vs tasks vs music; errors in either direction):
 
 
+
+## Round 10: trained on 34301 rows, tested on 414 new sentences: 32.1% right
+
+bad de 33%, bad en 36%, good de 27%, good en 27%
+
+5 of 414 sentences (1%) were already in the training data in the same words; on the 409 truly new ones: 31.5% right
+
+Weakest functions (right/total):
+
+- anime_progress: 0/64
+- anime_status: 0/64
+- anime_refresh: 0/60
+- anime_changes: 0/60
+- anime_airing: 50/72
+- anime_next: 39/48
+- anime_behind: 44/46
+
+Most frequent mix-ups (expected -> got): count
+
+- anime_refresh -> anime_airing: 39
+- anime_progress -> anime_next: 18
+- anime_progress -> anime_title: 17
+- anime_changes -> anime_airing: 16
+- anime_status -> music_pause: 13
+- anime_changes -> school_cancelled: 13
+- anime_changes -> anime_behind: 10
+- anime_progress -> music_pause: 8
+- anime_next -> anime_airing: 8
+- anime_airing -> none: 7
+- anime_progress -> anime_behind: 7
+- anime_status -> none: 7
+
+Focus pairs (calendar vs anime vs school vs tasks vs music; errors in either direction):
+
+- calendar_query <-> anime_airing: 3
+- anime_next <-> anime_airing: 12
+

@@ -117,6 +117,8 @@ class Assistant @Inject constructor(
         data class ReminderWhen(val title: String) : Pending
         /** The network could not decide between two functions; the next sentence picks one ("the first", "Timer", "yes"). */
         data class Choose2(val first: String, val second: String, val text: String) : Pending
+        /** An anime list change waits for the user's yes; nothing is sent before. */
+        data class ConfirmAction(val action: app.iris.skills.TrackerContract.Action, val title: String) : Pending
         /** A bare "remind me": the next sentence says what. */
         object ReminderWhat : Pending
         data class CallChoose(val entries: List<ChatCard.Contacts.Entry>) : Pending
@@ -668,18 +670,22 @@ class Assistant @Inject constructor(
             "smalltalk" -> LocalChat.classify(org.stypox.dicio.iris.nlu.NetCommands.clean(text))?.let { kind -> say(kind.situation, emptyMap()).takeIf { it.isNotBlank() }?.let { skill = "smalltalk"; Reply(it) } }
                 ?: LocalChat.classify(text)?.let { kind -> say(kind.situation, emptyMap()).takeIf { it.isNotBlank() }?.let { skill = "smalltalk"; Reply(it) } }
                 ?: askProvider(text, lang, say)
-            "anime_airing", "anime_next", "anime_behind", "anime_title" -> { skill = "tracker"
-                val zone = java.time.ZoneId.systemDefault()
+            "anime_airing", "anime_next", "anime_behind", "anime_title", "anime_changes" -> { skill = "tracker"
                 val a = when (label) {
                     "anime_next" -> tracker.nextAnswer(locale)
                     "anime_behind" -> tracker.behindAnswer(locale)
+                    "anime_changes" -> tracker.changesAnswer(locale)
                     "anime_title" -> tracker.titleAnswer(frame.slots["title"] ?: org.stypox.dicio.iris.nlu.NetCommands.clean(text), locale)
                     else -> {
-                        val day = DateExtractor.extract(Normalizer.normalize(text), LocalDate.now()).slot?.date ?: LocalDate.now()
-                        tracker.airingAnswer(day.atStartOfDay(zone).toInstant(), day.plusDays(1).atStartOfDay(zone).toInstant(), if (day == LocalDate.now()) (if (de) "heute" else "today") else day.toString(), locale)
+                        val today = LocalDate.now()
+                        val from = frame.slots["from"]?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: today
+                        val to = frame.slots["to"]?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: from.plusDays(1)
+                        tracker.calendarAnswer(from, to, frame.slots["scope"] == "all", animeDayLabel(from, to, today, de), locale)
                     }
                 }
+                a.shown?.let { dialog.show(it) }
                 Reply(a.text, a.ok, a.card, a.spoken) }
+            "anime_progress", "anime_status", "anime_refresh" -> { skill = "tracker"; animeWrite(frame, text, de) }
             else -> null
         }
     }
@@ -690,6 +696,59 @@ class Assistant @Inject constructor(
         val onOk = pack.responses[Situation.FLASHLIGHT_ON]?.contains(said) == true
         val offOk = pack.responses[Situation.FLASHLIGHT_OFF]?.contains(said) == true
         return if (onOk || offOk) Reply(said, card = ChatCard.Status(if (onOk) StatusKind.FLASHLIGHT_ON else StatusKind.FLASHLIGHT_OFF, said), spoken = said, quiet = true) else Reply(said)
+    }
+
+    /** "heute", "gestern", "am Freitag" or "vom 3. bis 9. November": the days of an anime calendar question as said. */
+    private fun animeDayLabel(from: LocalDate, to: LocalDate, today: LocalDate, de: Boolean): String {
+        if (to.isAfter(from.plusDays(1))) {
+            val f = java.time.format.DateTimeFormatter.ofPattern("d. MMM", if (de) Locale.GERMAN else Locale.ENGLISH)
+            return if (de) "vom ${from.format(f)} bis ${to.minusDays(1).format(f)}" else "from ${from.format(f)} to ${to.minusDays(1).format(f)}"
+        }
+        return when (from) {
+            today -> if (de) "heute" else "today"
+            today.plusDays(1) -> if (de) "morgen" else "tomorrow"
+            today.plusDays(2) -> if (de) "übermorgen" else "the day after tomorrow"
+            today.minusDays(1) -> if (de) "gestern" else "yesterday"
+            today.minusDays(2) -> if (de) "vorgestern" else "the day before yesterday"
+            else -> (if (de) "am " else "on ") + from.format(java.time.format.DateTimeFormatter.ofPattern(if (de) "EEEE, d. MMMM" else "EEEE, MMMM d", if (de) Locale.GERMAN else Locale.ENGLISH))
+        }
+    }
+
+    /**
+     * Changing the anime list: only with the switch on, Android's permission given, the tracker's version able, and a yes from the user for exactly
+     * this change. The tracker receives the show's number and one value; titles and account data never leave Iris.
+     */
+    private suspend fun animeWrite(frame: org.stypox.dicio.iris.dialog.Frame, text: String, de: Boolean): Reply {
+        tracker.writeBlocker()?.let { return Reply(app.iris.skills.TrackerContract.refusal(it, de), ok = false) }
+        if (frame.label == "anime_refresh") {
+            pending = Pending.ConfirmAction(app.iris.skills.TrackerContract.Action.Refresh, "")
+            return Reply(app.iris.skills.TrackerContract.describe(app.iris.skills.TrackerContract.Action.Refresh, "", de))
+        }
+        val list = tracker.watchingList()
+        var item: app.iris.skills.WatchingItem? = null
+        // 1. A show pointed at in the list just shown ("the second one").
+        dialog.shownFresh()?.takeIf { it.type == "anime" }?.let { shown ->
+            org.stypox.dicio.iris.dialog.ListTalk.detect(text, shown.items)?.let { ask ->
+                org.stypox.dicio.iris.dialog.ListTalk.target(ask, shown)?.let { i -> item = list.firstOrNull { it.id.toString() == shown.items[i].attrs["id"] } }
+            }
+        }
+        // 2. A spoken title, matched forgivingly against the user's own list.
+        if (item == null) frame.slots["title"]?.let { q ->
+            app.iris.skills.FuzzyTitle.best(q, list.flatMap { listOfNotNull(it.english, it.romaji) })?.let { best -> item = list.firstOrNull { it.english == best || it.romaji == best } }
+        }
+        // 3. The show talked about last.
+        if (item == null) dialog.recent("anime")?.let { e -> item = list.firstOrNull { it.id.toString() == e.attrs["id"] } }
+        val target = item ?: run {
+            pending = Pending.Fill(frame, "title")
+            return Reply(if (de) "Welchen Anime meinst du?" else "Which show do you mean?", ok = false)
+        }
+        val action = if (frame.label == "anime_progress") {
+            val next = frame.slots["episode"]?.toIntOrNull() ?: (target.progress + (frame.slots["delta"]?.toIntOrNull() ?: 1))
+            app.iris.skills.TrackerContract.Action.SetProgress(target.id, next)
+        } else app.iris.skills.TrackerContract.Action.SetStatus(target.id, frame.slots["status"] ?: return Reply(app.iris.skills.TrackerContract.refusal("bad_status", de), ok = false))
+        app.iris.skills.TrackerContract.check(action, target, target.total)?.let { return Reply(app.iris.skills.TrackerContract.refusal(it, de), ok = false) }
+        pending = Pending.ConfirmAction(action, target.title)
+        return Reply(app.iris.skills.TrackerContract.describe(action, target.title, de))
     }
 
     /** Reminder as a task: no title -> ask what, no time -> ask when, otherwise hand title and time to the task app. */
@@ -722,6 +781,21 @@ class Assistant @Inject constructor(
         }
         is Pending.Choose -> DialogReply.ordinal(input)?.takeIf { it in 1..open.calendars.size }
             ?.let { confirmation(open.draft, open.calendars[it - 1], open.start, open.zone(), locale, say) }
+        is Pending.ConfirmAction -> when (DialogReply.confirmation(input)) {
+            true -> {
+                val err = tracker.perform(open.action)
+                val de = lang == "de"
+                Reply(
+                    if (err != null) app.iris.skills.TrackerContract.refusal(err, de) else when (val a = open.action) {
+                        is app.iris.skills.TrackerContract.Action.SetProgress -> if (de) "Erledigt: „${open.title}“ steht jetzt auf Folge ${a.progress}." else "Done: “${open.title}” is now at episode ${a.progress}."
+                        is app.iris.skills.TrackerContract.Action.SetStatus -> if (de) "Erledigt: „${open.title}“ ist jetzt ${app.iris.skills.TrackerContract.statusWord(a.status, true)}." else "Done: “${open.title}” is now ${app.iris.skills.TrackerContract.statusWord(a.status, false)}."
+                        app.iris.skills.TrackerContract.Action.Refresh -> if (de) "Ich habe Kiyori gebeten zu aktualisieren. Das kann etwas dauern; frag danach noch einmal." else "I asked the tracker to refresh. That can take a moment; ask again afterwards."
+                    }, ok = err == null,
+                )
+            }
+            false -> Reply(say(Situation.DIALOG_CANCELLED, emptyMap()))
+            null -> null
+        }
         is Pending.Fill -> when {
             DialogReply.confirmation(input) == false -> Reply(say(Situation.DIALOG_CANCELLED, emptyMap()))
             input.length > 120 -> null

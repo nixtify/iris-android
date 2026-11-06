@@ -48,3 +48,20 @@ class SlotReaderTest : StringSpec({
         SlotReader.routed("school_homework", "homework tomorrow", today) shouldBe null
     }
 })
+
+class PastDatesTest : StringSpec({
+    val today = LocalDate.of(2026, 11, 5)
+    "history words give past days" {
+        DateExtractor.extract("was kam gestern raus", today).slot!!.date shouldBe today.minusDays(1)
+        DateExtractor.extract("what aired yesterday", today).slot!!.date shouldBe today.minusDays(1)
+        DateExtractor.extract("vorgestern", today).slot!!.date shouldBe today.minusDays(2)
+        DateExtractor.extract("vor 3 tagen", today).slot!!.date shouldBe today.minusDays(3)
+        DateExtractor.extract("last monday", today).slot!!.date shouldBe LocalDate.of(2026, 11, 2)
+        DateExtractor.extract("letzte woche", today).slot!!.date shouldBe today.minusDays(7)
+    }
+    "the past is refused where it makes no sense" {
+        SlotReader.routed("weather", "wetter gestern", today)!!.clarification shouldBe Clarification.INVALID_DATE
+        SlotReader.routed("alarm_set", "weck mich gestern um sieben", today)!!.clarification shouldBe Clarification.INVALID_DATE
+        SlotReader.routed("calendar_query", "was war gestern im kalender", today)!!.clarification shouldBe null
+    }
+})

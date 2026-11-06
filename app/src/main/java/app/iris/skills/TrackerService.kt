@@ -18,6 +18,8 @@ import kotlinx.coroutines.withContext
 data class WatchingItem(
     val id: Long, val romaji: String, val english: String?, val cover: String?, val progress: Int,
     val latestEpisode: Int?, val nextEpisode: Int?, val nextAiringAt: Long?, val url: String?,
+    /** v2: total episodes, where the time comes from ("anilist" / "extension:<id>"), and the time it was moved from. */
+    val total: Int? = null, val source: String? = null, val previousAiringAt: Long? = null,
 ) {
     val title: String get() = english?.takeIf { it.isNotBlank() } ?: romaji
     val behindBy: Int get() = max(0, (latestEpisode ?: progress) - progress)
@@ -27,6 +29,7 @@ data class WatchingItem(
 data class AiringItem(
     val id: Long, val romaji: String, val english: String?, val cover: String?, val episode: Int, val airingAt: Long,
     val inMyList: Boolean, val listStatus: String?, val url: String?,
+    val source: String? = null, val previousAiringAt: Long? = null,
 ) {
     val title: String get() = english?.takeIf { it.isNotBlank() } ?: romaji
 }
@@ -80,6 +83,7 @@ class TrackerService(private val context: Context) {
             english = c.str("title_english"), cover = c.str("cover_url"),
             progress = c.int("progress") ?: 0, latestEpisode = c.int("latest_episode"),
             nextEpisode = c.int("next_episode"), nextAiringAt = c.long("next_airing_at"), url = c.str("site_url"),
+            total = c.int("episodes_total"), source = c.str("release_source"), previousAiringAt = c.long("previous_airing_at"),
         )
     }
 
@@ -91,6 +95,7 @@ class TrackerService(private val context: Context) {
                 english = c.str("title_english"), cover = c.str("cover_url"),
                 episode = c.int("episode") ?: return@query null, airingAt = c.long("airing_at") ?: return@query null,
                 inMyList = (c.int("in_my_list") ?: 0) == 1, listStatus = c.str("list_status"), url = c.str("site_url"),
+                source = c.str("release_source"), previousAiringAt = c.long("previous_airing_at"),
             )
         }.let { r -> if (r is TrackerData.Ok) TrackerData.Ok(r.value.sortedBy { it.airingAt }) else r }
 
@@ -116,6 +121,137 @@ class TrackerService(private val context: Context) {
                 TrackerData.Unavailable
             }
         }
+    }
+
+    // --- contract v2: capabilities, calendar with history, permissioned actions -----------------------
+
+    private var caps: Pair<TrackerContract.Capabilities, Long>? = null
+    private val writes = TrackerContract.RateLimiter()
+
+    /** What this tracker version offers; v1 (read only) when it does not answer. Cached for five minutes. */
+    suspend fun capabilities(): TrackerContract.Capabilities {
+        caps?.takeIf { System.currentTimeMillis() - it.second < 5 * 60_000L }?.let { return it.first }
+        val authority = authority() ?: return TrackerContract.Capabilities.NONE
+        val result = withContext(Dispatchers.IO) {
+            runCatching { context.contentResolver.call(Uri.parse("content://$authority"), "capabilities", null, null) }.getOrNull()
+        }
+        val parsed = TrackerContract.parseCapabilities(result?.keySet()?.associateWith { result.get(it) })
+        caps = parsed to System.currentTimeMillis()
+        return parsed
+    }
+
+    /** Iris-side switch (default off): writes need this AND Android's permission AND a yes in the chat. */
+    var writeEnabled: Boolean
+        get() = context.getSharedPreferences("iris-tracker", Context.MODE_PRIVATE).getBoolean("write_enabled", false)
+        set(v) { context.getSharedPreferences("iris-tracker", Context.MODE_PRIVATE).edit().putBoolean("write_enabled", v).apply() }
+
+    fun writePermission(): String? = authority()?.removeSuffix(".tracker")?.let { it + TrackerContract.WRITE_PERMISSION }
+    val writePermitted: Boolean get() = writePermission()?.let {
+        androidx.core.content.ContextCompat.checkSelfPermission(context, it) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    } == true
+
+    /** The reason key (see [TrackerContract.refusal]) if a write cannot even be tried, else null. */
+    suspend fun writeBlocker(): String? = when {
+        !available -> "no_app"
+        !writeEnabled -> "disabled"
+        !writePermitted -> "no_permission"
+        !capabilities().write -> "unsupported"
+        else -> null
+    }
+
+    /** Carries out one confirmed action. Returns null on success or a reason key. Only a show number and one value ever leave Iris. */
+    suspend fun perform(action: TrackerContract.Action): String? {
+        writeBlocker()?.let { return it }
+        if (action == TrackerContract.Action.Refresh && !capabilities().refresh) return "unsupported"
+        if (!writes.tryAcquire()) return "rate_limit"
+        val authority = authority() ?: return "no_app"
+        val (method, extras) = when (action) {
+            is TrackerContract.Action.SetProgress -> "set_progress" to android.os.Bundle().apply { putLong("media_id", action.mediaId); putInt("progress", action.progress) }
+            is TrackerContract.Action.SetStatus -> "set_status" to android.os.Bundle().apply { putLong("media_id", action.mediaId); putString("status", action.status) }
+            TrackerContract.Action.Refresh -> "refresh" to android.os.Bundle()
+        }
+        return withContext(Dispatchers.IO) {
+            try {
+                val r = context.contentResolver.call(Uri.parse("content://$authority"), method, null, extras) ?: return@withContext "unsupported"
+                if (r.getBoolean("ok")) null else r.getString("error") ?: "failed"
+            } catch (_: SecurityException) { "no_permission" } catch (_: IllegalArgumentException) { "unsupported" } catch (_: Exception) { "failed" }
+        }
+    }
+
+    /** The user's watching list for matching a spoken title; empty if the tracker does not answer. */
+    suspend fun watchingList(): List<WatchingItem> = (watching() as? TrackerData.Ok)?.value.orEmpty()
+
+    /**
+     * Anime calendar for the days [from] until [toExclusive] (the past is allowed). Default scope is the user's own list; [all] means exactly
+     * what Kiyori's calendar screen shows with its own filters, and is only used when the user asked for everything.
+     */
+    suspend fun calendarAnswer(from: LocalDate, toExclusive: LocalDate, all: Boolean, label: String, locale: Locale): Answer {
+        val en = locale.language != "de"
+        val zone = ZoneId.systemDefault()
+        val caps = capabilities()
+        val fromI = from.atStartOfDay(zone).toInstant(); val toI = toExclusive.atStartOfDay(zone).toInstant()
+        val rows: List<AiringItem> = when {
+            caps.calendar -> when (val r = query("calendar", mapOf("from" to fromI.epochSecond.toString(), "to" to toI.epochSecond.toString(), "scope" to if (all) "all" else "mine")) { c -> airingRow(c) }) {
+                is TrackerData.Ok -> r.value.sortedBy { it.airingAt }
+                else -> return failure(r, en)
+            }
+            !all && !from.isBefore(LocalDate.now()) -> when (val r = airing(fromI, toI, true)) {
+                is TrackerData.Ok -> r.value.filter { it.inMyList && (it.listStatus == null || it.listStatus in setOf("CURRENT", "REPEATING")) }
+                else -> return failure(r, en)
+            }
+            else -> return Answer(
+                if (en) "Your version of the tracker app cannot show past days or the full calendar yet." else "Deine Version der Tracker-App kann noch keine vergangenen Tage und nicht den ganzen Kalender anzeigen.",
+                null, null, ok = false,
+            )
+        }
+        if (rows.isEmpty()) return Answer(
+            if (all) (if (en) "Nothing is in the calendar $label." else "Im Kalender steht $label nichts.")
+            else (if (en) "Nothing from your list airs $label." else "Aus deiner Liste erscheint $label nichts."), null, null,
+        )
+        val shown = rows.take(MAX_ITEMS)
+        val items = shown.map { Item(it.title, "${episodeLabel(it.episode, en)} · ${dayTimeIf(it.airingAt, locale, toExclusive.isAfter(from.plusDays(1)))}${shiftNote(it.airingAt, it.previousAiringAt, it.source, locale)}", it.cover, it.url) }
+        val head = if (all) (if (en) "${rows.size} in the calendar $label:" else "${rows.size} im Kalender $label:") else (if (en) "${rows.size} from your list $label:" else "${rows.size} aus deiner Liste $label:")
+        val spoken = spokenList(rows.map { it.english to timeOfSpoken(it.airingAt, locale) }, en)
+        return Answer(head, mediaList(label.replaceFirstChar { it.uppercase() }, items, (rows.size - shown.size).coerceAtLeast(0)), "$label: $spoken",
+            shown = animeShown(shown.map { Triple(it.id, it.title, null) }))
+    }
+
+    /** Shows whose release time was moved (by an extension refresh or AniList), so the user can see what shifted. */
+    suspend fun changesAnswer(locale: Locale): Answer {
+        val en = locale.language != "de"
+        return when (val r = watching()) {
+            is TrackerData.Ok -> {
+                val moved = r.value.filter { it.previousAiringAt != null && it.nextAiringAt != null }
+                if (moved.isEmpty()) Answer(
+                    if (en) "Nothing on your list has been moved. If you expect a change, ask me to refresh the tracker." else "Bei nichts auf deiner Liste wurde etwas verschoben. Wenn du eine Änderung erwartest, bitte mich, den Tracker zu aktualisieren.", null, null,
+                ) else {
+                    val items = moved.take(MAX_ITEMS).map { Item(it.title, "${episodeLabel(it.nextEpisode ?: (it.progress + 1), en)} · ${dayTime(it.nextAiringAt!!, locale)}${shiftNote(it.nextAiringAt, it.previousAiringAt, it.source, locale)}", it.cover, it.url) }
+                    Answer(if (en) "${moved.size} release time(s) moved:" else "${moved.size} Erscheinungszeit(en) verschoben:", mediaList(if (en) "Moved" else "Verschoben", items), spokenList(moved.map { it.english to dayTime(it.nextAiringAt!!, locale) }, en))
+                }
+            }
+            else -> failure(r, en)
+        }
+    }
+
+    /** The shows just listed, so "I watched the second one" or "set that one to paused" can point at them. */
+    private fun animeShown(entries: List<Triple<Long, String, Int?>>) = org.stypox.dicio.iris.dialog.ShownList("anime",
+        entries.map { (id, title, progress) -> org.stypox.dicio.iris.dialog.Entity("anime", title, buildMap { put("id", id.toString()); progress?.let { put("progress", it.toString()) } }) }, if (entries.size == 1) 0 else -1)
+
+    private fun airingRow(c: Cursor): AiringItem? = AiringItem(
+        id = c.long("media_id") ?: return null, romaji = c.str("title_romaji") ?: c.str("title_english") ?: return null,
+        english = c.str("title_english"), cover = c.str("cover_url"), episode = c.int("episode") ?: return null, airingAt = c.long("airing_at") ?: return null,
+        inMyList = (c.int("in_my_list") ?: 0) == 1, listStatus = c.str("list_status"), url = c.str("site_url"),
+        source = c.str("release_source"), previousAiringAt = c.long("previous_airing_at"),
+    )
+
+    private fun dayTimeIf(epoch: Long, locale: Locale, withDay: Boolean) = if (withDay) dayTime(epoch, locale) else timeOf(epoch, locale)
+
+    /** " · verschoben (vorher Mi 18:00)" when the time moved; the source is named when an extension supplied it. */
+    private fun shiftNote(at: Long, previous: Long?, source: String?, locale: Locale): String {
+        val en = locale.language != "de"
+        val moved = if (previous != null && previous != at) (if (en) " · moved (was ${dayTime(previous, locale)})" else " · verschoben (vorher ${dayTime(previous, locale)})") else ""
+        val ext = if (source?.startsWith("extension:") == true) (if (en) " · extension time" else " · Zeit der Erweiterung") else ""
+        return moved + ext
     }
 
     // --- answers ---------------------------------------------------------------------------------
@@ -159,6 +295,7 @@ class TrackerService(private val context: Context) {
                         if (en) "You have ${behind.size} to catch up on:" else "Bei ${behind.size} bist du noch im Rückstand:",
                         mediaList(if (en) "Behind" else "Im Rückstand", items, (behind.size - MAX_ITEMS).coerceAtLeast(0)),
                         spokenBehind(behind, en),
+                        shown = animeShown(behind.take(MAX_ITEMS).map { Triple(it.id, it.title, it.progress) }),
                     )
                 }
             }
@@ -178,6 +315,7 @@ class TrackerService(private val context: Context) {
                     if (en) "Next up:" else "Als Nächstes:",
                     mediaList(if (en) "Next episode" else "Nächste Folge", listOf(Item(next.title, "${episodeLabel(next.episode, en)} · ${dayTime(next.airingAt, locale)}", next.cover, next.url))),
                     next.english?.let { "$it, ${episodeLabel(next.episode, en)}, ${dayTime(next.airingAt, locale)}" },
+                    shown = animeShown(listOf(Triple(next.id, next.title, null))),
                 )
             }
             else -> failure(r, en)
@@ -230,7 +368,7 @@ class TrackerService(private val context: Context) {
         fun card() = ChatCard.MediaList.Item(title, subtitle, cover, url)
     }
 
-    class Answer(val text: String, val card: ChatCard?, val spoken: String?, val ok: Boolean = true)
+    class Answer(val text: String, val card: ChatCard?, val spoken: String?, val ok: Boolean = true, val shown: org.stypox.dicio.iris.dialog.ShownList? = null)
 
     private fun trackerString(locale: Locale, id: Int, vararg args: Any): String = context.createConfigurationContext(
         android.content.res.Configuration(context.resources.configuration).apply { setLocale(locale) },

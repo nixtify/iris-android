@@ -261,6 +261,19 @@ fun ServicesScreen(
                     else if (state.trackerApp != null) Button(onClick = { state.trackerPermission?.let { permLauncher.launch(it) } }) { Text(stringResource(R.string.onb_perm_allow)) }
                 },
             )
+            if (state.trackerApp != null) {
+                // Changing the anime list is a separate, default-off permission: Iris asks for yes in the chat before every change.
+                val trackerService = androidx.compose.runtime.remember { app.iris.skills.TrackerService(context) }
+                var writeOn by rememberSaveable { mutableStateOf(trackerService.writeEnabled) }
+                val writeLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { viewModel.refresh() }
+                SwitchSettingsItem(
+                    icon = Icons.Outlined.Movie,
+                    title = stringResource(R.string.tracker_write),
+                    subtitle = stringResource(R.string.tracker_write_desc),
+                    checked = writeOn,
+                    onCheckedChange = { on -> writeOn = on; trackerService.writeEnabled = on; if (on && !trackerService.writePermitted) trackerService.writePermission()?.let { writeLauncher.launch(it) } },
+                )
+            }
             val coverPrefs = context.getSharedPreferences(app.iris.skills.TrackerCoverPolicy.PREFERENCES, android.content.Context.MODE_PRIVATE)
             var remoteCovers by rememberSaveable { mutableStateOf(coverPrefs.getBoolean(app.iris.skills.TrackerCoverPolicy.REMOTE_COVERS, false)) }
             SwitchSettingsItem(

@@ -1413,4 +1413,6 @@
     <string name="nlu_beta_section">Beta: Verständnis-Netz</string>
     <string name="nlu_net_only">Netz zuerst</string>
     <string name="nlu_net_only_desc">Ein kleines neuronales Netz entscheidet, was du gefragt hast, und Iris liest die Details (Uhrzeit, Tag, Name) aus deinem Satz. Nur ausschalten, um auf die alten Stichwort-Regeln zurückzufallen (Legacy). Eine Zeile unter jeder Antwort zeigt, was das Netz gewählt hat und wie sicher es war; unter 60 % oder bei Fragen, die keine Funktion sind, antwortet die Online-KI, falls eingerichtet.</string>
+    <string name="tracker_write">Änderungen an meiner Anime-Liste erlauben</string>
+    <string name="tracker_write_desc">Standardmäßig aus. Erlaubt Iris, in der Tracker-App eine Folgenzahl oder einen Listenstatus zu setzen, nur nachdem du im Chat Ja gesagt hast, immer für eine Serie und höchstens zehn Änderungen pro Stunde. Der Tracker bekommt nur die Nummer der Serie und diesen einen Wert: keine Titel, keine Kontodaten. Braucht die eigene Erlaubnis des Trackers und eine Tracker-Version, die das unterstützt.</string>
 </resources>

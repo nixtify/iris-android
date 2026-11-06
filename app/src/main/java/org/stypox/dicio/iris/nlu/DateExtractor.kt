@@ -50,6 +50,14 @@ object DateExtractor {
         if (slot == null) remove(nluRegex("\\b(?:in)\\s+(\\d+)\\s+(?:tagen?|days?)\\b")) { it.groupValues[1].toLongOrNull()?.takeIf { value -> value in 0..36500 }?.let { days -> DateSlot(today.plusDays(days)) } }
         if (slot == null) remove(nluRegex("\\b(?:(?:in|für|über) (?:der|die|den) )?(?:nächste|nächsten|kommende|kommenden) woche\\b|\\b(?:in the (?:next|coming) week|over the next week|next week)\\b")) { DateSlot(today.with(TemporalAdjusters.next(DayOfWeek.MONDAY)), Period.WEEK) }
         if (slot == null) remove(nluRegex("\\b(?:(?:in|für|über) (?:der|die|den) )?(?:diese|dieser|diesen) woche\\b|\\bthis week\\b")) { DateSlot(today, Period.WEEK) }
+        // Filen fork: the past, for history questions ("was kam gestern raus", "what aired last Monday").
+        if (slot == null) remove(nluRegex("\\b(?:vorgestern|day before yesterday)\\b")) { DateSlot(today.minusDays(2)) }
+        if (slot == null) remove(nluRegex("\\b(?:gestern|yesterday)\\b")) { DateSlot(today.minusDays(1)) }
+        if (slot == null) remove(nluRegex("\\b(?:vor\\s+(\\d+)\\s+tagen?|(\\d+)\\s+days?\\s+ago)\\b")) {
+            (it.groupValues[1].ifEmpty { it.groupValues[2] }).toLongOrNull()?.takeIf { n -> n in 1..3650 }?.let { n -> DateSlot(today.minusDays(n)) } }
+        if (slot == null) remove(nluRegex("\\b(?:letzte|letzter|vergangene|vergangener|last|past)\\s+(?:woche|week)\\b")) { DateSlot(today.minusDays(7), Period.WEEK) }
+        if (slot == null) remove(nluRegex("\\b(?:letzten|letzte|vergangenen|last)\\s+(" + days.keys.joinToString("|") + ")\\b")) {
+            DateSlot(today.with(TemporalAdjusters.previous(DayOfWeek.of(days.getValue(it.groupValues[1]))))) }
         if (slot == null) remove(nluRegex("\\b(?:übermorgen|day after tomorrow|tomorrow|morgen|today|heute|tonight|jetzt|now)\\b")) {
             when (it.value) {
                 "übermorgen", "day after tomorrow" -> DateSlot(today.plusDays(2))

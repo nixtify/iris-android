@@ -20,7 +20,9 @@ object SlotReader {
         val time = TimeExtractor.extract(date.rest)
         val duration = DurationExtractor.extract(date.rest)
         fun has(pattern: String) = nluRegex(pattern).containsMatchIn(t)
-        val timeProblem = when { date.invalid -> Clarification.INVALID_DATE; time.ambiguous -> Clarification.TIME; time.invalid -> Clarification.INVALID_TIME; else -> null }
+        // The past is only meaningful for reading (calendar, timetable, anime history); an alarm, a weather forecast or a new appointment cannot lie in it.
+        val pastNotAllowed = label in setOf("weather", "alarm_set", "timer_set", "calendar_create") && date.slot?.date?.isBefore(today) == true
+        val timeProblem = when { date.invalid || pastNotAllowed -> Clarification.INVALID_DATE; time.ambiguous -> Clarification.TIME; time.invalid -> Clarification.INVALID_TIME; else -> null }
         return when (label) {
             "weather" -> {
                 val location = PlaceExtractor.resolve(time.rest)

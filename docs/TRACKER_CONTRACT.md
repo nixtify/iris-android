@@ -67,3 +67,9 @@ Refresh the watching list in the matching new Kiyori build before granting Iris 
 Kiyori/AniHyou code base (Koin, `MediaListRepository`). These historical drafts are not the shipped implementation. The actual provider and snapshot
 store were implemented and compiled in Kiyori at `c956190f`; see its `docs/TRACKER_INTERFACE.md`.
 Runtime permission/provider acceptance on the phone remains open. Do not copy the older draft over it.
+
+## Version 2 (proposal; Iris speaks it when the tracker offers it)
+See `TRACKER_CONTRACT_V2.md`: a `calendar` read path (past days, own list or what the tracker's calendar screen shows with its filters),
+extension-aware columns (`release_source`, `previous_airing_at`, `postponed`), and three permissioned actions (`set_progress`, `set_status`,
+`refresh`) behind a separate `WRITE_TRACKER_ACTIONS` permission. Iris-side switch default off; every change is confirmed in the chat; at most
+ten per hour; only a show number and one value are sent. The Kiyori-side draft lives on the branch `reference/kiyori` (`iris-integration/`).
