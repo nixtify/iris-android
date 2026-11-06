@@ -1411,6 +1411,6 @@
     <string name="link_card_view_activity">Aktivität ansehen</string>
     <string name="song_services_shown">Angezeigte Streamingdienste</string>
     <string name="nlu_beta_section">Beta: Verständnis-Netz</string>
-    <string name="nlu_net_only">Nur das Netz versteht (Beta)</string>
-    <string name="nlu_net_only_desc">Schaltet die Stichwort-Regeln beim Verstehen aus: Ein kleines neuronales Netz entscheidet, was du gefragt hast, und die vorhandenen Funktionen führen es nur aus. Unter jeder Antwort steht, was es entschieden hat. Bei weniger als 30 % Sicherheit oder bei allgemeinen Fragen antwortet wie bisher die Online-KI. Standardmäßig aus.</string>
+    <string name="nlu_net_only">Netz zuerst</string>
+    <string name="nlu_net_only_desc">Ein kleines neuronales Netz entscheidet, was du gefragt hast, und Iris liest die Details (Uhrzeit, Tag, Name) aus deinem Satz. Nur ausschalten, um auf die alten Stichwort-Regeln zurückzufallen (Legacy). Eine Zeile unter jeder Antwort zeigt, was das Netz gewählt hat und wie sicher es war; unter 60 % oder bei Fragen, die keine Funktion sind, antwortet die Online-KI, falls eingerichtet.</string>
 </resources>

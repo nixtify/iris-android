@@ -169,6 +169,7 @@ class Assistant @Inject constructor(
     private val NET_MIN_CONFIDENCE = 0.60f
     private suspend fun respondViaNet(input: String, text: String, lang: String, schoolContext: Boolean, say: (Situation, Map<String, String>) -> String): Reply {
         val de = lang == "de"
+        val locale = if (de) Locale.GERMAN else Locale.ENGLISH
         val model = org.stypox.dicio.iris.nlu.NluRuntime.ready(context)
             ?: return Reply(if (de) "Das Netz konnte nicht geladen werden." else "The network could not be loaded.", ok = false)
         val guess = org.stypox.dicio.iris.nlu.NluRuntime.predict(model, text)
@@ -178,29 +179,11 @@ class Assistant @Inject constructor(
             val r = askProvider(text, lang, say)
             return r.copy(text = if (r.text.isBlank()) r.text else r.text + tag(guess), spoken = r.spoken ?: r.text.takeIf { it.isNotBlank() })
         }
-        // Net-first chain: functions that run on typed requests get the label plus the details read from the sentence, no re-parsing.
-        org.stypox.dicio.iris.nlu.SlotReader.flashlight(guess.label)?.let { on ->
-            IrisLog.d("Nlu", "net-only typed: ${guess.label} p=${"%.2f".format(guess.probability)}")
-            skill = "flashlight"
-            val r = flashlightReply(on, lang, if (lang == "de") Locale.GERMAN else Locale.ENGLISH)
-            return r.copy(text = r.text + tag(guess))
-        }
-        org.stypox.dicio.iris.nlu.SlotReader.routed(guess.label, text)?.let { typed ->
-            IrisLog.d("Nlu", "net-only typed: ${guess.label} p=${"%.2f".format(guess.probability)}")
-            val locale = if (lang == "de") Locale.GERMAN else Locale.ENGLISH
-            val r = handle(typed, text, lang, locale, say)
-            return r.copy(text = if (r.text.isBlank()) r.text else r.text + tag(guess), spoken = r.spoken ?: r.text.takeIf { it.isNotBlank() })
-        }
-        val canonical = org.stypox.dicio.iris.nlu.NetCommands.canonical(guess.label, text)
-            ?: return Reply((if (de) "Das Netz hat „${guess.label}“ erkannt, dafür kann ich noch nichts ausführen." else "The network recognised “${guess.label}”, but I cannot run that yet.") + tag(guess), ok = false)
-        IrisLog.d("Nlu", "net-only: label=${guess.label} p=${"%.2f".format(guess.probability)}")
+        IrisLog.d("Nlu", "net-first: ${guess.label} p=${"%.2f".format(guess.probability)}")
         skill = ""
-        val inner = respondInternal(canonical, schoolContext, forcedLang = lang, viaNet = true)
-        if (skill.isBlank()) {
-            // Nothing local ran: the function did not read the sentence made for it. Say so instead of letting the AI guess.
-            return Reply((if (de) "Das Netz hat „${guess.label}“ erkannt, die Funktion hat den Satz aber nicht verstanden (${canonical.take(60)})." else "The network recognised “${guess.label}”, but the function did not read the sentence (${canonical.take(60)}).") + tag(guess), ok = false)
-        }
-        return inner.copy(text = if (inner.text.isBlank()) inner.text else inner.text + tag(guess), spoken = inner.spoken ?: inner.text.takeIf { it.isNotBlank() })
+        val reply = runLabel(guess.label, text, lang, locale, schoolContext, say)
+            ?: return Reply((if (de) "Das Netz hat „${guess.label}“ erkannt, dafür kann ich noch nichts ausführen." else "The network recognised “${guess.label}”, but I cannot run that yet.") + tag(guess), ok = false)
+        return reply.copy(text = if (reply.text.isBlank()) reply.text else reply.text + tag(guess), spoken = reply.spoken ?: reply.text.takeIf { it.isNotBlank() })
     }
 
     /** Loads the intent model ahead of the first sentence when the network-only beta is on (the overlay and chat call this when they open). */
@@ -237,7 +220,26 @@ class Assistant @Inject constructor(
             return handle(fu, text, lang, locale, ::say)
         }
 
-        // 1a'. Beta switch "network only": the intent model decides, the existing functions only run what it chose.
+        // The user's own phrases (favorites) are exact data, not language: they run before the network decides.
+        // 2a. Favorites: list them, or run one of the user's own phrases.
+        if (LocalChat.favoritesRequest(text)) {
+            skill = "favorites"
+            val all = favorites.all()
+            if (all.isEmpty()) return Reply(say(Situation.FAVORITES_EMPTY))
+            val items = all.map { a ->
+                ChatCard.Apps.Item(a.name, a.aliases.firstOrNull(), a.target.takeIf { a.type == org.stypox.dicio.iris.shortcuts.UserActionType.OPEN_APP }, a.target.takeIf { a.type == org.stypox.dicio.iris.shortcuts.UserActionType.OPEN_URL })
+            }
+            val spoken = say(Situation.FAVORITES_LIST, mapOf("items" to all.joinToString(", ") { it.name }))
+            return Reply(spoken, card = ChatCard.Apps(items), spoken = spoken, quiet = true)
+        }
+        favorites.match(text)?.let { m ->
+            skill = "favorite"
+            if (!m.action.confirm) return runFavorite(m.action, ::say)
+            pending = Pending.RunAction(m.action)
+            return Reply(say(Situation.USER_ACTION_CONFIRM, mapOf("action" to m.action.name)))
+        }
+
+        // 1a'. Net first (default): the intent model decides, SlotReader reads the details, the functions run typed input. Switch off = legacy keyword rules below.
         if (!viaNet && org.stypox.dicio.iris.nlu.NluPrefs.netOnly(context)) return respondViaNet(input, text, lang, schoolContext, ::say)
 
         // 1b0. "Remind me to call the plumber": a task (not a calendar entry, not a call). Without a time Iris asks when.
@@ -276,24 +278,6 @@ class Assistant @Inject constructor(
             say(kind.situation).takeIf { it.isNotBlank() }?.let { skill = "smalltalk"; return Reply(it) }
         }
 
-        // 2a. Favorites: list them, or run one of the user's own phrases.
-        if (LocalChat.favoritesRequest(text)) {
-            skill = "favorites"
-            val all = favorites.all()
-            if (all.isEmpty()) return Reply(say(Situation.FAVORITES_EMPTY))
-            val items = all.map { a ->
-                ChatCard.Apps.Item(a.name, a.aliases.firstOrNull(), a.target.takeIf { a.type == org.stypox.dicio.iris.shortcuts.UserActionType.OPEN_APP }, a.target.takeIf { a.type == org.stypox.dicio.iris.shortcuts.UserActionType.OPEN_URL })
-            }
-            val spoken = say(Situation.FAVORITES_LIST, mapOf("items" to all.joinToString(", ") { it.name }))
-            return Reply(spoken, card = ChatCard.Apps(items), spoken = spoken, quiet = true)
-        }
-        favorites.match(text)?.let { m ->
-            skill = "favorite"
-            if (!m.action.confirm) return runFavorite(m.action, ::say)
-            pending = Pending.RunAction(m.action)
-            return Reply(say(Situation.USER_ACTION_CONFIRM, mapOf("action" to m.action.name)))
-        }
-
         // 2b. Daily overview ("what is on today").
         LocalChat.overviewRequest(text)?.let { req -> return Reply(overview.speak(req, locale)) }
 
@@ -318,13 +302,7 @@ class Assistant @Inject constructor(
         // 3n. "Navigate to X": hand the destination to the maps / navigation app.
         app.iris.skills.NavigationCommands.parse(text, lang)?.let { dest ->
             skill = "navigation"
-            val de = lang == "de"
-            return try {
-                context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("geo:0,0?q=" + android.net.Uri.encode(dest))).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-                Reply(listOf(if (de) "Ich suche $dest in deiner Karten-App." else "Looking up $dest in your maps app.", if (de) "Okay, $dest wird auf der Karte geöffnet." else "Okay, opening $dest on the map.").random())
-            } catch (e: Exception) {
-                Reply(if (de) "Ich habe keine Karten-App gefunden." else "I could not find a maps app.", ok = false)
-            }
+            return navigateReply(dest, lang == "de")
         }
 
         // 3a. School: timetable, homework, exams (only when the user asks about school things).
@@ -354,25 +332,7 @@ class Assistant @Inject constructor(
         // 3c. "What song is this?": records 8 seconds and asks the provider chosen in Settings.
         if (songs.matches(text, lang)) {
             skill = "song"
-            progress.value = ChatCard.SongListening()
-            IrisLog.d("Song", "recognition requested")
-            val watcher = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main.immediate).let { sc -> sc.launch {
-                org.stypox.dicio.iris.music.MusicRecognition.phase.collect { ph ->
-                    IrisLog.d("Song", "phase $ph")
-                    progress.value = ChatCard.SongListening(ph.name)
-                }
-            } }
-            val r = try {
-                // A hard limit, so a stuck microphone or network can never leave the chat waiting for ever.
-                kotlinx.coroutines.withTimeoutOrNull(30_000) { songs.recognize(locale) }
-                    ?: app.iris.skills.SongOutcome(
-                        if (lang == "de") "Die Songerkennung hat nicht rechtzeitig geantwortet (Phase ${org.stypox.dicio.iris.music.MusicRecognition.phase.value}). Prüfe Mikrofon und Verbindung."
-                        else "Song recognition did not answer in time (phase ${org.stypox.dicio.iris.music.MusicRecognition.phase.value}). Check microphone and connection.",
-                        ok = false,
-                    )
-            } finally { watcher.cancel(); progress.value = null; org.stypox.dicio.iris.music.MusicRecognition.cancel() }
-            IrisLog.d("Song", "recognition done ok=${r.ok}")
-            return Reply(r.text, r.ok, r.track?.let { ChatCard.Song(it, r.source) })
+            return songReply(lang, locale)
         }
 
         // Tasks.org is local and first; denied permission must not silently fall back to a server.
@@ -394,22 +354,7 @@ class Assistant @Inject constructor(
         musicFollowUp(text, locale)?.let { skill = "music"; return Reply(it) }
 
         // 3b. Small device actions: battery, calculator, search, websites, media, music, tasks.
-        ExtraCommandParser.parse(text, lang)?.let { cmd ->
-            skill = cmd.kind.name.lowercase()
-            if (cmd.kind == org.stypox.dicio.iris.actions.ExtraKind.MUSIC && cmd.text.isNotBlank()) lastMusic = cmd.text
-            val text = device.run(cmd, locale)
-            val de = locale.language == "de"
-            val card: ChatCard? = when (cmd.kind) {
-                org.stypox.dicio.iris.actions.ExtraKind.BATTERY -> device.batteryStatus()?.let { (pct, charging) ->
-                    ChatCard.Status(StatusKind.BATTERY, "$pct %", if (charging) (if (de) "lädt" else "charging") else null, pct / 100f)
-                }
-                org.stypox.dicio.iris.actions.ExtraKind.CALCULATE -> device.calculation(cmd.text, locale)?.let { (expr, res) ->
-                    ChatCard.Status(StatusKind.CALCULATION, res, expr)
-                }
-                else -> null
-            }
-            return if (card != null) Reply(text, card = card, spoken = text, quiet = true) else Reply(text)
-        }
+        ExtraCommandParser.parse(text, lang)?.let { cmd -> return extraReply(cmd, locale) }
 
         // 3. Things the phone can do or answer by itself.
         // 3o. "Open WhatsApp": any installed app, found by name even when the speech recogniser garbles it.
@@ -505,6 +450,132 @@ class Assistant @Inject constructor(
     }
 
     // --- dialogs ---------------------------------------------------------------------------------
+
+    /** "What song is this?": records 8 seconds and asks the provider chosen in Settings. */
+    private suspend fun songReply(lang: String, locale: Locale): Reply {
+        progress.value = ChatCard.SongListening()
+        IrisLog.d("Song", "recognition requested")
+        val watcher = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main.immediate).let { sc -> sc.launch {
+            org.stypox.dicio.iris.music.MusicRecognition.phase.collect { ph ->
+                IrisLog.d("Song", "phase $ph")
+                progress.value = ChatCard.SongListening(ph.name)
+            }
+        } }
+        val r = try {
+            // A hard limit, so a stuck microphone or network can never leave the chat waiting for ever.
+            kotlinx.coroutines.withTimeoutOrNull(30_000) { songs.recognize(locale) }
+                ?: app.iris.skills.SongOutcome(
+                    if (lang == "de") "Die Songerkennung hat nicht rechtzeitig geantwortet (Phase ${org.stypox.dicio.iris.music.MusicRecognition.phase.value}). Prüfe Mikrofon und Verbindung."
+                    else "Song recognition did not answer in time (phase ${org.stypox.dicio.iris.music.MusicRecognition.phase.value}). Check microphone and connection.",
+                    ok = false,
+                )
+        } finally { watcher.cancel(); progress.value = null; org.stypox.dicio.iris.music.MusicRecognition.cancel() }
+        IrisLog.d("Song", "recognition done ok=${r.ok}")
+        return Reply(r.text, r.ok, r.track?.let { ChatCard.Song(it, r.source) })
+    }
+
+    private fun navigateReply(dest: String, de: Boolean): Reply {
+        return try {
+            context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("geo:0,0?q=" + android.net.Uri.encode(dest))).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            Reply(listOf(if (de) "Ich suche $dest in deiner Karten-App." else "Looking up $dest in your maps app.", if (de) "Okay, $dest wird auf der Karte geöffnet." else "Okay, opening $dest on the map.").random())
+        } catch (e: Exception) {
+            Reply(if (de) "Ich habe keine Karten-App gefunden." else "I could not find a maps app.", ok = false)
+        }
+    }
+
+    private suspend fun extraReply(cmd: org.stypox.dicio.iris.actions.ExtraCommand, locale: Locale): Reply {
+        skill = cmd.kind.name.lowercase()
+        if (cmd.kind == org.stypox.dicio.iris.actions.ExtraKind.MUSIC && cmd.text.isNotBlank()) lastMusic = cmd.text
+        val text = device.run(cmd, locale)
+        val de = locale.language == "de"
+        val card: ChatCard? = when (cmd.kind) {
+            org.stypox.dicio.iris.actions.ExtraKind.BATTERY -> device.batteryStatus()?.let { (pct, charging) ->
+                ChatCard.Status(StatusKind.BATTERY, "$pct %", if (charging) (if (de) "lädt" else "charging") else null, pct / 100f)
+            }
+            org.stypox.dicio.iris.actions.ExtraKind.CALCULATE -> device.calculation(cmd.text, locale)?.let { (expr, res) ->
+                ChatCard.Status(StatusKind.CALCULATION, res, expr)
+            }
+            else -> null
+        }
+        return if (card != null) Reply(text, card = card, spoken = text, quiet = true) else Reply(text)
+    }
+
+    /**
+     * Net-first execution: the network chose [label]; the details come from SlotReader; the function runs on typed input.
+     * No made-up sentence is parsed again. Returns null only for a label that has nothing to run.
+     */
+    private suspend fun runLabel(label: String, text: String, lang: String, locale: Locale, schoolContext: Boolean, say: (Situation, Map<String, String>) -> String): Reply? {
+        val de = lang == "de"
+        fun extra(kind: org.stypox.dicio.iris.actions.ExtraKind, t: String) = org.stypox.dicio.iris.actions.ExtraCommand(kind, t)
+        org.stypox.dicio.iris.nlu.SlotReader.flashlight(label)?.let { on -> skill = "flashlight"; return flashlightReply(on, lang, locale) }
+        org.stypox.dicio.iris.nlu.SlotReader.routed(label, text)?.let { return handle(it, text, lang, locale, say) }
+        org.stypox.dicio.iris.nlu.SlotReader.untisView(label)?.let { view ->
+            skill = "untis"
+            val a = untis.answerStructured(org.stypox.dicio.iris.untis.UntisCommands.forView(view, text), locale)
+            return if (a.card != null) Reply(a.text, card = a.card, spoken = a.spoken, quiet = true) else Reply(a.text, ok = a.spoken != null, spoken = a.spoken)
+        }
+        return when (label) {
+            "day_overview" -> { skill = "overview"; Reply(overview.speak(org.stypox.dicio.iris.chat.OverviewRequest(org.stypox.dicio.iris.nlu.SlotReader.wantsTomorrow(text)), locale)) }
+            "battery" -> extraReply(extra(org.stypox.dicio.iris.actions.ExtraKind.BATTERY, ""), locale)
+            "calculator" -> extraReply(extra(org.stypox.dicio.iris.actions.ExtraKind.CALCULATE, org.stypox.dicio.iris.nlu.NetCommands.clean(text)), locale)
+            "search_web" -> extraReply(extra(org.stypox.dicio.iris.actions.ExtraKind.SEARCH, org.stypox.dicio.iris.nlu.SlotReader.searchQuery(text)), locale)
+            "music_pause" -> extraReply(extra(org.stypox.dicio.iris.actions.ExtraKind.MEDIA, "pause"), locale)
+            "music_next" -> extraReply(extra(org.stypox.dicio.iris.actions.ExtraKind.MEDIA, "next"), locale)
+            "music_previous" -> extraReply(extra(org.stypox.dicio.iris.actions.ExtraKind.MEDIA, "previous"), locale)
+            "music_play" -> org.stypox.dicio.iris.nlu.SlotReader.musicQuery(text)?.let { q -> lastMusic = q; extraReply(extra(org.stypox.dicio.iris.actions.ExtraKind.MUSIC, q), locale) }
+                ?: extraReply(extra(org.stypox.dicio.iris.actions.ExtraKind.MEDIA, "play"), locale)
+            "open_app" -> { skill = "open_app"; openApp(org.stypox.dicio.iris.nlu.SlotReader.appName(text), de) }
+            "call" -> { skill = "call"; org.stypox.dicio.iris.nlu.SlotReader.callTarget(text)?.let { callRequest(it, de) } ?: Reply(if (de) "Wen soll ich anrufen?" else "Who should I call?", ok = false) }
+            "navigation" -> { skill = "navigation"; org.stypox.dicio.iris.nlu.SlotReader.destination(text)?.let { navigateReply(it, de) } ?: Reply(if (de) "Wohin soll ich dich navigieren?" else "Where should I navigate to?", ok = false) }
+            "song_recognize" -> { skill = "song"; songReply(lang, locale) }
+            "lyrics" -> { skill = "lyrics"
+                val song = app.iris.skills.LyricsCommands.parse(text, lang)
+                if (song == null) Reply(if (de) "Von welchem Lied soll ich den Text suchen?" else "Which song's lyrics should I look up?", ok = false)
+                else if (!onlineAllowed()) askOnline(text, de, if (de) "den Titel an genius.com" else "the title to genius.com") else lyricsReply(song, de) }
+            "translate" -> { skill = "translation"
+                val req = app.iris.skills.TranslationCommands.parse(text, lang)
+                if (req == null) Reply(if (de) "Was soll ich übersetzen, und in welche Sprache?" else "What should I translate, and into which language?", ok = false)
+                else if (!onlineAllowed()) askOnline(text, de, if (de) "den Text an lingva.ml" else "the text to lingva.ml") else translationReply(req, de) }
+            "system_settings" -> { skill = "system"; SystemCommands.parse(text, lang)?.let { Reply(system.run(it, locale)) }
+                ?: Reply(if (de) "Welche Einstellung meinst du?" else "Which setting do you mean?", ok = false) }
+            "tasks_list" -> { skill = "tasks"
+                val request = app.iris.skills.TaskCommands.read(text) ?: app.iris.skills.TaskReadRequest(null)
+                val localTasks = app.iris.skills.TasksOrg(context)
+                if (localTasks.installed || request.invalidDate || request.day != null) localTasks.answer(request, locale) else Reply(device.openTasks(!de)) }
+            "tasks_create" -> { skill = "tasks"
+                val r = app.iris.skills.ReminderTask.parse(text)
+                if (r != null) reminderStep(r.title, r.whenText, lang, locale)
+                else org.stypox.dicio.iris.nlu.SlotReader.taskTitle(text)?.let { Reply(device.run(extra(org.stypox.dicio.iris.actions.ExtraKind.TASK, it), locale)) }
+                    ?: Reply(if (de) "Wie soll die Aufgabe heißen?" else "What should the task be called?", ok = false) }
+            "memory_remember" -> { skill = "memory"
+                val fact = org.stypox.dicio.iris.nlu.SlotReader.fact(text)
+                if (fact == null) Reply(if (de) "Was soll ich mir merken?" else "What should I remember?", ok = false)
+                else { MemoryStore.add(context, fact); Reply(say(Situation.MEMORY_SAVED, mapOf("fact" to fact))) } }
+            "memory_recall" -> { skill = "memory"
+                val facts = MemoryDoc.bullets(MemoryStore.read(context))
+                Reply(if (facts.isEmpty()) say(Situation.MEMORY_EMPTY, emptyMap()) else say(Situation.MEMORY_RECALL, mapOf("facts" to facts.joinToString("; ")))) }
+            "joke" -> { skill = "joke"
+                val asked = Regex("(?iu)\\b(?:in|auf)\\s+(\\p{L}+)\\s*$").find(text.trim().trimEnd('.', '!', '?'))?.groupValues?.get(1)?.let { app.iris.skills.TranslationCommands.languageCode(it) }
+                val l = asked?.takeIf { it == "de" || it == "en" } ?: lang
+                PersonaDefaults.pack(l).render(Situation.SMALLTALK_JOKE, emptyMap())?.let { Reply(it) } }
+            "smalltalk" -> LocalChat.classify(org.stypox.dicio.iris.nlu.NetCommands.clean(text))?.let { kind -> say(kind.situation, emptyMap()).takeIf { it.isNotBlank() }?.let { skill = "smalltalk"; Reply(it) } }
+                ?: LocalChat.classify(text)?.let { kind -> say(kind.situation, emptyMap()).takeIf { it.isNotBlank() }?.let { skill = "smalltalk"; Reply(it) } }
+                ?: askProvider(text, lang, say)
+            "anime_airing", "anime_next", "anime_behind", "anime_title" -> { skill = "tracker"
+                val zone = java.time.ZoneId.systemDefault()
+                val a = when (label) {
+                    "anime_next" -> tracker.nextAnswer(locale)
+                    "anime_behind" -> tracker.behindAnswer(locale)
+                    "anime_title" -> tracker.titleAnswer(org.stypox.dicio.iris.nlu.NetCommands.clean(text), locale)
+                    else -> {
+                        val day = DateExtractor.extract(Normalizer.normalize(text), LocalDate.now()).slot?.date ?: LocalDate.now()
+                        tracker.airingAnswer(day.atStartOfDay(zone).toInstant(), day.plusDays(1).atStartOfDay(zone).toInstant(), if (day == LocalDate.now()) (if (de) "heute" else "today") else day.toString(), locale)
+                    }
+                }
+                Reply(a.text, a.ok, a.card, a.spoken) }
+            else -> null
+        }
+    }
 
     private fun flashlightReply(on: Boolean, lang: String, locale: Locale): Reply {
         val said = system.flashlight(if (on) SystemService.Flashlight.On else SystemService.Flashlight.Off, locale)

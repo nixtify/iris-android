@@ -51,4 +51,57 @@ object SlotReader {
 
     /** "flashlight_on" / "flashlight_off" need no details at all. */
     fun flashlight(label: String): Boolean? = when (label) { "flashlight_on" -> true; "flashlight_off" -> false; else -> null }
+
+    // --- details for the other functions -------------------------------------------------------------------------------
+
+    fun untisView(label: String): org.stypox.dicio.iris.untis.UntisView? = when (label) {
+        "school_timetable" -> org.stypox.dicio.iris.untis.UntisView.TIMETABLE
+        "school_next_lesson" -> org.stypox.dicio.iris.untis.UntisView.NEXT_LESSON
+        "school_room" -> org.stypox.dicio.iris.untis.UntisView.ROOM
+        "school_exams" -> org.stypox.dicio.iris.untis.UntisView.EXAMS
+        "school_homework" -> org.stypox.dicio.iris.untis.UntisView.HOMEWORK
+        "school_cancelled" -> org.stypox.dicio.iris.untis.UntisView.CANCELLED
+        "school_messages" -> org.stypox.dicio.iris.untis.UntisView.MESSAGES
+        else -> null
+    }
+
+    private val callLead = Regex("(?iu)^(?:ruf|rufe|wähl|wähle|telefoniere mit|stell mich zu|verbinde mich mit|hol|call|phone|ring up|ring|dial|get|connect me (?:with|to)|patch me through to|put a call through to|give)\\s+(?:(?:mir|me|bitte|please)\\s+)*(?:(?:the|my|meine[nrm]?|meinen|mein)\\s+)?")
+    private val callTail = Regex("(?iu)\\s+(?:an|ans telefon|durch|on the phone|a ring|a call|now|jetzt|bitte|please)$")
+    /** The person or number to call, or null when only a verb was said. */
+    fun callTarget(input: String): String? {
+        val clean = NetCommands.clean(input)
+        if (Regex("(?iu)^(?:ruf|rufe|anruf|call|phone|ring|dial|telefon)(?:\\s+(?:an|mal|bitte|please|now|jetzt))*$").matches(clean)) return null
+        var t = clean.replace(callLead, "")
+        repeat(3) { t = t.replace(callTail, "") }
+        return t.trim().takeIf { it.length >= 2 }
+    }
+
+    private val navLead = Regex("(?iu)^(?:navigier(?:e)?(?: mich)?|navigate(?: me)?|take me|bring mich|führe mich|fahr mich|route|directions?|how do i get|wie komme ich|show me the way)\\s*")
+    fun destination(input: String): String? {
+        val t = NetCommands.clean(input)
+        Regex("(?iu)\\b(?:to|zu|zum|zur|nach|towards)\\s+(.{2,100})$").find(t)?.let { return it.groupValues[1].trim() }
+        return t.replace(navLead, "").trim().takeIf { it.length >= 2 }
+    }
+
+    private val appLead = Regex("(?iu)(?:open|launch|start|search up|look up|go to|bring up|bring me to|get me to|öffne|oeffne|starte|mach|geh zu|ich (?:will|möchte)|i want(?: to (?:use|watch|open))?|i'd like|give me)\\s+(?:the\\s+|die\\s+|den\\s+|das\\s+|my\\s+|meine\\s+)?(?:app\\s+)?(.+)$")
+    fun appName(input: String): String { val t = NetCommands.clean(input); return appLead.find(t)?.groupValues?.get(1)?.trim() ?: t }
+
+    private val searchLead = Regex("(?iu)(?:search(?: up| for)?|google|look up|find|such(?:e)?(?: nach)?|schau(?: nach)?)\\s+(?:for\\s+|nach\\s+)?(.+)$")
+    fun searchQuery(input: String): String { val t = NetCommands.clean(input); return searchLead.find(t)?.groupValues?.get(1)?.trim() ?: t }
+
+    private val factLead = Regex("(?iu)^(?:merk dir|merke dir|merk|remember|notier(?:e)?|schreib auf|keep in mind|denk daran|denk dran|note)\\s*(?:dass|that|bitte|please)?\\s*")
+    fun fact(input: String): String? = NetCommands.clean(input).replace(factLead, "").trim().takeIf { it.length >= 2 }
+
+    private val taskLead = Regex("(?iu)^(?:bitte\\s+|please\\s+)?(?:erstelle|erstell|füge|lege|leg|trag|schreib|notiere|speichere?|add|create|new|neue|make|put)\\s+(?:mir\\s+|me\\s+)?(?:(?:eine|1|a|an)\\s+)?(?:neue\\s+|new\\s+)?(?:aufgabe|task|to[ -]?do)?\\s*(?:namens\\s+|called\\s+|named\\s+|mit dem titel\\s+|für\\s+|to\\s+|:)?\\s*")
+    fun taskTitle(input: String): String? = NetCommands.clean(input).replace(taskLead, "").trim().trimStart('.', ':', ',', ' ')
+        .takeIf { it.length >= 2 && !it.equals("task", true) && !it.equals("aufgabe", true) && !it.matches(Regex("(?i)to[ -]?do")) }
+
+    private val generic = Regex("(?iu)^(?:music|musik|something|etwas|was|again|weiter|on|it|das|the music|die musik|the song|das lied|where i stopped|where it stopped|from before)\\b.*$|.*\\b(?:where (?:i|it) (?:stopped|paused|left off)|wo ich aufgehört|aufgehört habe|von vorhin)\\b.*")
+    /** "play some jazz" -> "some jazz"; null for "continue the music". */
+    fun musicQuery(input: String): String? {
+        val q = Regex("(?iu)^(?:play|spiel(?:e)?|put on|start|mach|setz)\\s+(.+)$").find(NetCommands.clean(input))?.groupValues?.get(1)?.trim() ?: return null
+        return q.takeIf { it.length >= 2 && !generic.matches(it) }
+    }
+
+    fun wantsTomorrow(input: String): Boolean = nluRegex("\\b(?:morgen|tomorrow|tomorrow'?s|morgige|morgigen)\\b").containsMatchIn(Normalizer.normalize(input))
 }
