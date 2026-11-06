@@ -1,8 +1,8 @@
-# Handoff: intent network training (for the next AI or developer)
+# Handoff: Iris Brain training (for the next AI or developer)
 
 You are continuing work on **Iris**, an Android voice assistant (Kotlin/Compose/Hilt, GPL-3.0, repo `madebycli/Iris`, branch
-`claude/anisync-base`). Read `nlu/README.md`, `nlu/rounds_report.md`, `nlu/BENCHMARK.md` first. Your job: make the small intent network
-(`nlu/`, shipped as `app/src/main/assets/nlu/intent-model.txt`) understand the owner's way of speaking, **honestly measured**.
+`brain/v1`). Read `nlu/README.md` and `docs/ARCHITECTURE_BRAIN.md` first. Your job: make the small network
+(`nlu/brain/`, shipped as `app/src/main/assets/brain/brain.onnx`) understand the owner's way of speaking **in conversation**, honestly measured.
 
 You have no `/goal` command. Treat the goals below as your standing objectives and re-check them after every round.
 
@@ -57,61 +57,30 @@ You have no `/goal` command. Treat the goals below as your standing objectives a
 Cutoff 0.6 answers about 83-98 % of sentences at about 97.5-100 % precision. Remaining weak clusters: tasks_create vs memory_remember / calendar_create / call,
 tasks_list vs school_homework, school_exams vs calendar_query, day_overview vs date, open_app vs system_settings/calculator, music_play vs pause/previous.
 
-## Labels and the chain behind the network (read before touching labels)
-The 61 labels (46 functions + 4 anime actions (progress, status, refresh, changes) + 11 smalltalk sub-labels, see `labels.py` `SMALLTALK`) are stable; **do not rename, merge or add a label without also changing the Kotlin side**, otherwise the label has nothing to run:
-- `SlotReader.kt` (typed path): weather, time, date, alarm_set/next/list, timer_set/query/cancel, calendar_query/create, flashlight_on/off. Label + details -> typed request, no sentence re-parsing.
-- `NetCommands.kt` (old path, being replaced step by step): everything else (school_*, tasks_*, open_app, search_web, call, navigation, music_*, anime_*, memory_*, ...). It builds a sentence the old keyword parsers re-read; this is where most end-to-end failures in the owner's logs came from.
-- Reminders: `ReminderTask.kt` + `Pending.ReminderWhat/ReminderWhen` in `Assistant.kt` (task, asks what/when).
-- You only train the labels. The owner/another session converts more functions to the typed path. New label ideas go in the report, not into the model file.
-- Not solvable by training alone: short follow-ups ("and after biology?", "anything else?"). They need context (working memory), a Kotlin change.
-- `data/real.tsv` now also contains the owner's spoken sentences from the net-only log (first-contact check before adding: 94.8 % argmax on 77 sentences, 2 of 71 wrong at cutoff 0.6).
-- German "um" means "at": never strip it as a filler (a bug in APK #61).
+## Measured state
+See the table at the end of this file (updated after every training run with `nlu/brain/eval.py`).
 
-## Tools added for the next training run
-- `python nlu/certify.py`: one table with every held-out set (argmax, answers and precision at 0.60, de/en split) plus the must-work list.
-- `python nlu/audit.py`: label audit (5-fold cross validation), writes `nlu/audit_report.md` (49 suspicious rows at the time of writing).
-- `nlu/data/must_work.tsv`: the owner's priority sentences as fresh paraphrases, never trained on.
-- `nlu/PROMPT_FOR_TRAINING_AI.md`: the ready-to-paste prompt.
-- Is a retrain "from scratch" needed? The model is always trained from scratch (no weights are carried over). What matters is the data: keep it, fix the
-  audit findings, re-weigh the oldest templates by walk-forward evidence. The label set did not change; what changed is what a label must be able to drive (typed details).
+## What the network decides now (the contract is `nlu/brain/spec.py`)
+* **act** = a function label (unchanged names: `alarm_set`, `school_homework`, `anime_airing`, … plus `none` for "not a feature, ask the online AI") or a **context operation**:
+  `op_repeat`, `op_say_again`, `op_revise`, `op_list`, `op_pick`, `op_confirm`, `op_deny`, `op_answer`.
+* **heads**: `nav`, `attr`, `tt`, `brk`, `rel`, `scope`, `status`, `ep`, `fut`, `src_date`, `src_time`, `src_place`, `src_person`, `src_subject`.
+* The **input** is a context text in front of the sentence: `last: …; before: …; screen: <type> list: <titles>; focus N; waiting: confirm | slot <name> | choice; known: …; a while ago`
+  (`nlu/brain/features.py` = `BrainContext.kt`; the app and the trainer must produce the same text, `golden.tsv` checks it).
+* You do NOT write Kotlin and you do NOT add "context rules per feature". You add **data**: for every function, first-turn sentences, and follow-up turns after realistic
+  previous turns (extend `PREV` and the phrase banks in `gen.py` / `ctx_gen.py`).
 
-## Workflow
-```bash
-nix-shell nlu/shell.nix                      # NixOS; python venv with scikit-learn also works (/tmp/nluvenv in the last session)
-python nlu/rounds.py N                        # walk-forward: test round N on a model trained before it
-python nlu/train.py                           # train on everything, write the app asset + parity.tsv + report
-./gradlew :app:testStableDebugUnitTest        # parity: Kotlin must compute the same as Python
-./gradlew :app:assembleStablePerf             # perf APK (debug-signed; no own keystore exists)
-```
-Add a round = new `nlu/rounds/roundN.py` with `GOOD = {label: {"en": [...], "de": [...]}}` (10-20 sentences each; `degrade.py` makes the "bad" copies
-at half weight; `grammar_gen.py` / `lex_gen.py` add frame and synonym data). Never train on blind sets. Commit data, model and reports together.
+## What good data looks like
+1. First turns (no context) for every function, German and English, short and roundabout, good and damaged (speech-to-text) grammar.
+2. Follow-ups after each function: "and tomorrow?", "which room?", "and after that?", "the third one", "and maths?", "and off again", "again", "say that again",
+   "no, I meant Tuesday", "yes / no" when `waiting: confirm`, a bare value when `waiting: slot time|place|person|duration|title|date|text|app`, "the work number" when `waiting: choice`.
+3. The same fragments with **empty** context must be `none` (so Iris asks what they refer to instead of guessing).
+4. Per value the right source: "morgen" → `src_date=utt`; "dann / an dem Tag" → `src_date=ctx`; "ruf ihn an" → `src_person=ctx`; "Hausaufgaben für diese Stunde" → `src_subject=ctx`,
+   "Hausaufgaben in Mathe" → `src_subject=utt`.
+5. School/anime/calendar details that must work: homework/exams/room for one subject; "next exam" (`fut=next`); "does an anime still air today" (`fut=upcoming`); "my next appointment"
+   (calendar_query + `fut=next`) vs. "what is on tomorrow"; anime calendar for any day incl. the past; own list by default, `scope=all` only when "all" is said.
 
-## Ideas not yet done
-- More rounds aimed at the weak clusters above, then a fresh certification set.
-- Real sentences from the owner's conversation log (`data/real.tsv`, spoken lines only) are worth more than invented ones.
-- Slot parsing for the reminder time ("Montag 13 Uhr") instead of passing the free text on.
-- Persistent chat history (7 days, delete button), long-term memory tier, Anime write actions only if Kiyori offers a write API (unverified).
+## Stop rule
+At most 8 rounds; stop when two rounds in a row improve the held-out average by < 0.5 points. Report honestly which sets are development sets.
 
-
-## Conversation intelligence without an LLM (new owner goal)
-Goal: maximise the network's and the conversation's intelligence WITHOUT a generative LLM (no Gemma or similar); everything smart comes from the network plus typed context.
-Built so far (Kotlin): `Fallback.kt` (instead of a random "sorry I can't": a near miss between two functions is asked back as "Do you mean A or B?" and the answer
-runs the chosen one; a knowledge question says that it needs the online AI; a fragment asks what it refers to; noise gets an example), follow-ups (a short fragment
-with a day/time or "and ..." continues the last function within 10 minutes: "and tomorrow?"), 11 smalltalk sub-labels with their own canned replies.
-For the training AI: the sub-labels (greeting, howareyou, thanks, farewell, identity, help, compliment, love, insult, feeling_bad, feeling_good) need many more
-varied sentences (they were created in round 9 and are still low-confidence, 77 % answered at 0.60 on `blind7.tsv`). Keep them SHORT PHATIC TALK, not emotional support.
-Open for Kotlin sessions: carrying slots across turns for every function (person for calls, last song for lyrics, last lesson for "and after that?"), a persistent chat history (7 days) and an opt-in long-term memory tier.
-
-## Dialogue system (Kotlin, `org.stypox.dicio.iris.dialog`)
-The network chooses the function; everything after that is typed and remembers the conversation:
-- `Frame` = function + typed details (`RoutedIntent` / `UntisRequest` / named string slots). `FrameBuilder` builds it from the sentence and fills gaps / pronouns from the conversation ("ruf ihn an", "und der Text dazu").
-- `DialogState` = last request, shown lists (the lessons of a day with the focus on the one just answered), recent contact / song / place. Process memory, 20 minutes, never logged.
-- `ListTalk` answers questions about what was shown from memory (no new school-server request): "and after that?", "before that", "which room?", "who teaches that?", "how long?", "the third one", "the last one", "and maths?", "and after biology?".
-- `Ellipsis` handles short changes of the last request: "and tomorrow?", "no, I meant Tuesday", "in Munich?", "no, Tom" (correction).
-- `Fallback` asks back between two close functions, explains knowledge questions, and uses the previous function as a tie-breaker.
-Training consequence: sentences like these must reach their normal function label (e.g. "und welcher Raum danach" is answered by ListTalk before the network is asked, but "und morgen?" should be low-confidence or the previous function's label).
-
-## Anime (new)
-Labels `anime_airing` (calendar for any day incl. the past; own list by default, everything only when the user says "all"), `anime_progress` ("I watched episode 5 of X"),
-`anime_status` ("set X to paused"), `anime_refresh`, `anime_changes` ("was anything moved"). Round 10 has their data, `blind8.tsv` is a first-contact check (97.4 %).
-Writes are confirmed in the chat and need the tracker's own permission; see `docs/TRACKER_CONTRACT_V2.md`. Use invented show names only.
+## Privacy reminder
+Real school/Untis data, city names, contacts, and Iris's own answers never enter the data. The context text contains list titles only during a running conversation, in memory, and is never logged.

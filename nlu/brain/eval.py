@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Honest evaluation of the trained network on the held-out sets (never trained on). Plain sets are asked with an EMPTY context, ctx_eval.tsv with its context."""
 import os, sys, json, torch, collections
-sys.path.insert(0, os.path.dirname(__file__)); sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from spec import HEADS
 from tok import Unigram
 from model import IrisBrain

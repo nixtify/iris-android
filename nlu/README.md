@@ -1,38 +1,33 @@
-# Intent model (small neural network for understanding wording)
+# Iris Brain: the network behind the assistant
 
-A small model that guesses what a sentence is about ("weather", "school_next_lesson", ...). It does not answer and it does not
-generate text. Iris first tries its exact rules; this model is the second stage and, for now, only runs in **shadow mode**:
-it guesses along and the guess is written to the conversation log as `nlu=<intent>@<percent>` next to what really answered.
+A small neural network (pruned multilingual MiniLM, 6 layers, ≈23 MB int8) that reads **conversation state + sentence** and outputs the function or context
+operation plus a few heads (see `brain/spec.py`). It does not generate text. Architecture and runtime: `docs/ARCHITECTURE_BRAIN.md`.
 
-## Rounds
-`rounds/round1.py` .. `round5.py`: per function 20 good English + 20 good German sentences per round, damaged copies made by `degrade.py`.
-`python nlu/rounds.py` trains on everything BEFORE a round and tests on that round (unseen), then the round joins the training set: see `rounds_report.md`.
-`blind2.tsv` is never trained on and never tuned on.
+## Pipeline (all in `nlu/brain/`)
+| step | file | what |
+|---|---|---|
+| prune base | `prune.py` | one-time: HF `paraphrase-multilingual-MiniLM-L12-v2` → 6 layers + 31.5k-piece vocabulary (`base/`) |
+| data | `gen.py`, `build_data.py` | simulator (multi-turn, context + sentence → act + heads) + first-turn corpus from `dataset.py` → `build/train.jsonl` |
+| train | `train.py E N` | multi-task CPU training, `E` epochs of `N` examples → `build/brain.pt`, `build/acts.json` |
+| measure | `eval.py` | held-out sets (never trained on), context cases, bare follow-up fragments |
+| ship | `export.py` | int8 ONNX + `meta.txt` + `pieces.tsv` into `app/src/main/assets/brain/`, refreshes `app/src/test/resources/brain/golden.tsv` |
 
-## Beta switch
-Settings, Services, "Only the network understands (beta)": the keyword rules are bypassed; the network picks the function (`NetCommands.kt` turns its choice into a sentence the existing functions run). Under each answer a line shows `[Net: <intent> <percent> %]`. Below 30 % or for `none` the online AI answers as before. Default off.
-
-## Data (per function: 20 good + 20 bad English, 20 good + 20 bad German)
-`curated_good.py` (hand-written), `curated_extra.py` (extras from feedback), `degrade.py` (speech-recognition style damage for the bad ones, half weight), `labels.py` (sub-function labels).
-
-## Files
-- `gen_data.py` builds `data/train.tsv` from hand-written sentences and slot pools (invented text only).
-- `data/test.tsv` hand-written test sentences. Used while tuning, so its score is optimistic.
-- `data/blind.tsv` sentences written afterwards and never tuned on: the honest score. Add real sentences here.
-- `data/real.tsv` real sentences from the user's exported logs (only the spoken lines, never Iris's answers, nothing private), trained on x4. Labels were set by hand from what the user obviously meant.
-- `featurize.py` the feature definition; the app has the same in `IntentClassifier.kt` (a parity test keeps them equal).
-- `train.py` trains, writes `app/src/main/assets/nlu/intent-model.txt`, the parity cases and `report.md`.
-- `eval.py` scores the shipped model on any tsv (`label<TAB>sentence`).
-
-## Run (NixOS)
 ```bash
-nix-shell nlu/shell.nix
-python nlu/gen_data.py        # only if you changed the sentence lists
-python nlu/train.py
-python nlu/eval.py nlu/data/blind.tsv
+python3 -m venv /tmp/nluvenv && /tmp/nluvenv/bin/pip install torch transformers onnx onnxruntime numpy sentencepiece   # CPU torch is enough
+cd nlu/brain
+/tmp/nluvenv/bin/python build_data.py          # ~1 min
+/tmp/nluvenv/bin/python train.py 3 30000       # ~35-45 min on 4 cores
+/tmp/nluvenv/bin/python eval.py
+/tmp/nluvenv/bin/python export.py
+cd ../.. && ./gradlew :app:testStableDebugUnitTest --offline   # TokenizerGoldenTest: Kotlin tokenises exactly like Python
 ```
-Then `./gradlew :app:testStableDebugUnitTest` checks that the app computes the same numbers as the trainer.
 
-## Rules for the data
-- No real personal data (lessons, teachers, rooms, places of the user, names, numbers, accounts). Invent examples.
-- Add new sentences to the right label; add a few phrasings that are NOT in the templates to `blind.tsv` before looking at the score.
+## Data (invented text only)
+`dataset.py` collects the first-turn sentences: `rounds/round*.py` (good sentences per function, `degrade.py` makes speech-recognition-damaged copies),
+`curated_*.py`, `grammar_gen.py`/`lex_gen.py`, `data/real.tsv` (the owner's own spoken sentences; never Iris's answers), `data/stt_garble.tsv`.
+`brain/gen.py` adds context: previous-turn catalogue (`PREV`), phrase banks from `ctx_gen.py`, school-week grammar, subject/upcoming/next questions, yes/no/answer/pick
+for open questions. Held-out sets in `data/` (`test`, `blind` … `blind9`, `owner_heldout`, `must_work`, `ctx_eval`, `followups`) are never trained on.
+
+## Rules
+No real personal data (lessons, teachers, rooms, places, contacts, accounts); no secrets or APKs in git; honest numbers only (say which sets are development sets).
+Labels and heads are a contract with the app: do not rename or add one without the matching change in `Assistant.kt` / `FrameBuilder.kt`.

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Assembles the training examples (jsonl) from the sentence banks and the dialogue simulator, and the text corpus for vocabulary pruning."""
 import os, sys, json, random, collections
-sys.path.insert(0, os.path.dirname(__file__)); sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen
 from features import compose
 from dataset import build_training, read

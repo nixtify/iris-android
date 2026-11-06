@@ -2,7 +2,7 @@
 """Trains the Iris network (multi-task fine-tuning of the pruned MiniLM) and evaluates it on the held-out sets. Usage: python train.py [epochs] [per_epoch_examples]"""
 import os, sys, json, math, random, time, collections
 import numpy as np, torch, torch.nn as nn, torch.nn.functional as F
-sys.path.insert(0, os.path.dirname(__file__)); sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from spec import HEADS, OPS
 from tok import Unigram
 from model import IrisBrain, encode

@@ -2,7 +2,7 @@
 """Exports the trained network for the app: ONNX (int8), the tokenizer table, meta.txt (label sets and output offsets) and golden vectors for the Kotlin parity test.
 Writes app/src/main/assets/brain/{brain.onnx, meta.txt, pieces.tsv} and app/src/test/resources/brain/golden.tsv."""
 import os, sys, json, torch, numpy as np
-sys.path.insert(0, os.path.dirname(__file__)); sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from spec import HEADS
 from tok import Unigram
 from model import IrisBrain, Flat, encode
