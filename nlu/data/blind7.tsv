@@ -1,0 +1,52 @@
+smalltalk_greeting	hello Iris, good to see you
+smalltalk_greeting	hallo ich bin wieder da
+smalltalk_greeting	hey there
+smalltalk_greeting	guten Morgen Iris
+smalltalk_howareyou	how are you feeling
+smalltalk_howareyou	wie geht es dir denn heute
+smalltalk_howareyou	and how are you today
+smalltalk_howareyou	was machst du so
+smalltalk_thanks	thanks a bunch
+smalltalk_thanks	danke dir vielmals
+smalltalk_thanks	thank you for that
+smalltalk_thanks	super danke
+smalltalk_farewell	see you
+smalltalk_farewell	bis dann
+smalltalk_farewell	good night Iris
+smalltalk_farewell	ich gehe jetzt schlafen, gute Nacht
+smalltalk_identity	what is your name
+smalltalk_identity	wer bist du eigentlich
+smalltalk_identity	are you a bot
+smalltalk_identity	wer hat dich entwickelt
+smalltalk_help	what can you help me with
+smalltalk_help	was kannst du für mich tun
+smalltalk_help	what features do you have
+smalltalk_help	womit kann ich dich beauftragen
+smalltalk_compliment	you're doing great
+smalltalk_compliment	du machst das richtig gut
+smalltalk_compliment	that was smart of you
+smalltalk_compliment	das hast du toll gemacht
+smalltalk_love	I love you Iris
+smalltalk_love	ich hab dich echt gern
+smalltalk_insult	you are so dumb
+smalltalk_insult	du bist echt zu nichts zu gebrauchen
+smalltalk_insult	shut your mouth
+smalltalk_insult	du Idiot
+smalltalk_feeling_bad	I'm really tired today
+smalltalk_feeling_bad	mir ist heute alles zu viel
+smalltalk_feeling_bad	I feel pretty down
+smalltalk_feeling_bad	ich bin richtig schlecht gelaunt
+smalltalk_feeling_good	I'm in a great mood
+smalltalk_feeling_good	mir geht es richtig gut
+smalltalk_feeling_good	I feel wonderful
+smalltalk_feeling_good	ich bin heute super drauf
+joke	tell me something funny
+joke	erzähl mir einen Witz
+none	what is the tallest building in the world
+none	wer hat den Film gedreht
+none	how does a refrigerator work
+none	warum ist der Himmel blau
+timer_set	set a timer for three minutes
+alarm_set	wecker auf halb acht
+weather	is it cold outside
+calendar_query	was steht morgen an

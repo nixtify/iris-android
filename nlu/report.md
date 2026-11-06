@@ -1,6 +1,6 @@
 # Intent model report
 
-Training rows: 32130 (older templates 1819 at weight 0.5, curated incl. 8 rounds 26655: good en 6232, bad en 7076, good de 6267, bad de 7080 (bad at weight 0.5), real spoken 122 at weight 4), labels: 46, features kept: 26517, model file: 10.04 MB
+Training rows: 34218 (older templates 1819 at weight 0.5, curated incl. 9 rounds 28744: good en 6355, bad en 7996, good de 6396, bad de 7997 (bad at weight 0.5), real spoken 122 at weight 4), labels: 57, features kept: 30401, model file: 14.19 MB
 Hand-written test set: 150 sentences, accuracy 100.0% (pruned model as shipped: 100.0%)
 
 ## Per intent (right / total)
@@ -40,7 +40,18 @@ Hand-written test set: 150 sentences, accuracy 100.0% (pruned model as shipped: 
 - school_room: 5/5
 - school_timetable: 5/5
 - search_web: 4/4
-- smalltalk: 5/5
+- smalltalk: no test sentences
+- smalltalk_compliment: no test sentences
+- smalltalk_farewell: 1/1
+- smalltalk_feeling_bad: no test sentences
+- smalltalk_feeling_good: no test sentences
+- smalltalk_greeting: 2/2
+- smalltalk_help: no test sentences
+- smalltalk_howareyou: 1/1
+- smalltalk_identity: no test sentences
+- smalltalk_insult: no test sentences
+- smalltalk_love: no test sentences
+- smalltalk_thanks: 1/1
 - song_recognize: 4/4
 - system_settings: 4/4
 - tasks_create: no test sentences

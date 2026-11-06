@@ -8,7 +8,7 @@ sentence means. Read these files first, in this order: `nlu/HANDOFF.md`, `nlu/RE
 stop only when they are met or you can say precisely why they cannot be.
 
 ## What the network does now (changed since earlier rounds)
-Net first: the network picks one of 46 labels, a Kotlin layer (`SlotReader.kt`) then reads the details (time, day, duration, name, app,
+Net first: the network picks one of 57 labels (46 functions + 11 smalltalk sub-labels), a Kotlin layer (`SlotReader.kt`) then reads the details (time, day, duration, name, app,
 destination, title) from the same sentence and runs the function with typed input. Nothing re-parses a made-up sentence any more.
 Consequences for the data:
 - A label must mean "this function should run". `none` = not a feature: the online AI answers (knowledge questions, nonsense, chat that is
@@ -46,6 +46,8 @@ plumber" (TASK, not calendar, not call), "I want Netflix" (open_app), "erkennst 
 3. Do not edit Kotlin except regenerating the model asset and parity file through `train.py`; do not edit `filen/`-style third-party
    code; no keystores, APKs or secrets in git; GPL-3.0 applies.
 4. Do not rename, merge or add labels (see HANDOFF). Report label ideas instead.
+6. The owner's wider goal is conversation intelligence WITHOUT an LLM (no Gemma or similar): the smalltalk sub-labels (`smalltalk_*`) are part of your job; make them reliably >= 0.60 with short phatic sentences (see HANDOFF, last section).
+7. Stop rule: at most 8 rounds; stop when two consecutive rounds gain less than 0.5 points on a fresh certification set, or all goals are met. Clean the data first (audit), then write sentences.
 5. After training run `./gradlew :app:testStableDebugUnitTest` (parity test) and commit data, model asset, parity file and reports together.
 
 ## Plan

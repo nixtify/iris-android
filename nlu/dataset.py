@@ -1,7 +1,7 @@
 """Assembles the training rows. Used by train.py (final model) and rounds.py (walk-forward evaluation)."""
 import glob, importlib.util, os, collections, zlib
 from featurize import normalize
-from labels import remap
+from labels import remap, refine_smalltalk
 from curated_good import GOOD as BASE_GOOD
 from curated_extra import EXTRA
 from degrade import bad_variants
@@ -17,7 +17,7 @@ def read(name):
     for l in open(path, encoding="utf-8"):
         l = l.rstrip("\n")
         if l and "\t" in l:
-            a, b = l.split("\t", 1); out.append((remap(a, b), b))
+            a, b = l.split("\t", 1); out.append((refine_smalltalk(remap(a, b), b), b))
     return out
 
 
@@ -32,14 +32,18 @@ def load_rounds():
 
 
 def expand(good_dict, seed_tag, held=frozenset(), extra=None):
-    """good + damaged rows from a GOOD dict: [(label, text, weight, kind, lang)]"""
+    """good + damaged rows from a GOOD dict: [(label, text, weight, kind, lang)]. `smalltalk` is split into its sub-labels first,
+    so damaged copies inherit the label of the clean sentence they came from."""
     rows = []
     for label, langs in good_dict.items():
         for lang, good in langs.items():
             good = list(good) + (list(extra.get(label, {}).get(lang, [])) if extra else [])
             good = [g for g in good if normalize(g) not in held]
-            bad = [b for b in bad_variants(good, 20, seed=zlib.crc32(f"{label}|{lang}|{seed_tag}".encode()) & 0xFFFF) if normalize(b) not in held]
-            rows += [(label, g, 1.0, "good", lang) for g in good] + [(label, b, 0.5, "bad", lang) for b in bad]
+            groups = collections.defaultdict(list)
+            for g in good: groups[refine_smalltalk(label, g)].append(g)
+            for lab, gs in groups.items():
+                bad = [b for b in bad_variants(gs, 20, seed=zlib.crc32(f"{lab}|{lang}|{seed_tag}".encode()) & 0xFFFF) if normalize(b) not in held]
+                rows += [(lab, g, 1.0, "good", lang) for g in gs] + [(lab, b, 0.5, "bad", lang) for b in bad]
     return rows
 
 
@@ -55,4 +59,4 @@ def build_training(upto_round=None, held=frozenset()):
     rows += [(l, t, 0.6, "gram", lang) for l, t, lang in grammar_gen.generate() if normalize(t) not in held]
     rows += [(l, t, 0.6, "lex", lang) for l, t, lang in lex_gen.generate() if normalize(t) not in held]
     rows += [(l, t, 4.0, "real", "") for l, t in read("real.tsv")]
-    return rows
+    return [(refine_smalltalk(r[0], r[1]),) + tuple(r[1:]) if r[3] in ("gram", "lex") else r for r in rows]

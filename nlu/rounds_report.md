@@ -394,3 +394,41 @@ Focus pairs (calendar vs anime vs school vs tasks vs music; errors in either dir
 - tasks_create <-> calendar_create: 3
 - timer_set <-> alarm_set: 1
 
+
+## Round 9: trained on 33488 rows, tested on 813 new sentences: 34.7% right
+
+bad de 31%, bad en 35%, good de 36%, good en 38%
+
+79 of 813 sentences (10%) were already in the training data in the same words; on the 734 truly new ones: 28.7% right
+
+Weakest functions (right/total):
+
+- smalltalk_help: 0/70
+- smalltalk_feeling_bad: 0/70
+- smalltalk_feeling_good: 0/70
+- smalltalk_insult: 5/70
+- smalltalk: 7/60
+- smalltalk_identity: 12/70
+- smalltalk_love: 20/60
+- smalltalk_compliment: 31/70
+- smalltalk_farewell: 34/70
+- smalltalk_howareyou: 55/69
+
+Most frequent mix-ups (expected -> got): count
+
+- smalltalk_insult -> smalltalk_compliment: 23
+- smalltalk_help -> memory_recall: 22
+- smalltalk -> joke: 17
+- smalltalk_identity -> none: 15
+- smalltalk -> memory_recall: 15
+- smalltalk_feeling_good -> smalltalk_greeting: 14
+- smalltalk_identity -> smalltalk_compliment: 12
+- smalltalk_identity -> smalltalk_howareyou: 11
+- smalltalk_help -> none: 11
+- smalltalk_feeling_good -> day_overview: 11
+- smalltalk_help -> smalltalk_howareyou: 10
+- smalltalk_love -> joke: 10
+
+Focus pairs (calendar vs anime vs school vs tasks vs music; errors in either direction):
+
+

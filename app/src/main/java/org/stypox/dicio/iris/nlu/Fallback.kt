@@ -71,6 +71,8 @@ object Fallback {
         "lyrics" to "einen Liedtext", "call" to "jemanden anrufen", "navigation" to "eine Navigation", "open_app" to "eine App öffnen", "search_web" to "eine Websuche", "translate" to "eine Übersetzung",
         "calculator" to "eine Rechnung", "battery" to "den Akkustand", "flashlight_on" to "die Taschenlampe einschalten", "flashlight_off" to "die Taschenlampe ausschalten",
         "system_settings" to "eine Einstellung ändern", "memory_remember" to "dir etwas merken", "memory_recall" to "dein Gedächtnis abfragen", "joke" to "einen Witz", "smalltalk" to "ein bisschen plaudern",
+        "smalltalk_greeting" to "eine Begrüßung", "smalltalk_howareyou" to "wie es mir geht", "smalltalk_thanks" to "ein Danke", "smalltalk_farewell" to "eine Verabschiedung", "smalltalk_identity" to "wer ich bin",
+        "smalltalk_help" to "was ich kann", "smalltalk_compliment" to "ein Kompliment", "smalltalk_love" to "eine Liebeserklärung", "smalltalk_insult" to "eine Beschimpfung", "smalltalk_feeling_bad" to "dass es dir schlecht geht", "smalltalk_feeling_good" to "dass es dir gut geht",
     )
     private val EN = mapOf(
         "weather" to "the weather", "time" to "the time", "date" to "the date", "alarm_set" to "setting an alarm", "alarm_next" to "your next alarm",
@@ -83,5 +85,7 @@ object Fallback {
         "lyrics" to "song lyrics", "call" to "calling someone", "navigation" to "navigation", "open_app" to "opening an app", "search_web" to "a web search", "translate" to "a translation",
         "calculator" to "a calculation", "battery" to "the battery level", "flashlight_on" to "turning the flashlight on", "flashlight_off" to "turning the flashlight off",
         "system_settings" to "changing a setting", "memory_remember" to "remembering something", "memory_recall" to "asking your memory", "joke" to "a joke", "smalltalk" to "a little chat",
+        "smalltalk_greeting" to "a greeting", "smalltalk_howareyou" to "how I am", "smalltalk_thanks" to "a thank you", "smalltalk_farewell" to "a goodbye", "smalltalk_identity" to "who I am",
+        "smalltalk_help" to "what I can do", "smalltalk_compliment" to "a compliment", "smalltalk_love" to "a declaration of love", "smalltalk_insult" to "an insult", "smalltalk_feeling_bad" to "that you feel bad", "smalltalk_feeling_good" to "that you feel good",
     )
 }

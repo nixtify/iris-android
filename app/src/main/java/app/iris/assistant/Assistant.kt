@@ -590,6 +590,24 @@ class Assistant @Inject constructor(
                 val asked = Regex("(?iu)\\b(?:in|auf)\\s+(\\p{L}+)\\s*$").find(text.trim().trimEnd('.', '!', '?'))?.groupValues?.get(1)?.let { app.iris.skills.TranslationCommands.languageCode(it) }
                 val l = asked?.takeIf { it == "de" || it == "en" } ?: lang
                 PersonaDefaults.pack(l).render(Situation.SMALLTALK_JOKE, emptyMap())?.let { Reply(it) } }
+            "smalltalk_greeting", "smalltalk_howareyou", "smalltalk_thanks", "smalltalk_farewell", "smalltalk_identity", "smalltalk_help", "smalltalk_compliment",
+            "smalltalk_love", "smalltalk_insult", "smalltalk_feeling_bad", "smalltalk_feeling_good" -> {
+                skill = "smalltalk"
+                val kind = when (label) {
+                    "smalltalk_greeting" -> org.stypox.dicio.iris.chat.ChatKind.GREETING
+                    "smalltalk_howareyou" -> org.stypox.dicio.iris.chat.ChatKind.HOW_ARE_YOU
+                    "smalltalk_thanks" -> org.stypox.dicio.iris.chat.ChatKind.THANKS
+                    "smalltalk_farewell" -> org.stypox.dicio.iris.chat.ChatKind.FAREWELL
+                    "smalltalk_identity" -> org.stypox.dicio.iris.chat.ChatKind.INTRO
+                    "smalltalk_help" -> org.stypox.dicio.iris.chat.ChatKind.HELP
+                    "smalltalk_compliment" -> org.stypox.dicio.iris.chat.ChatKind.COMPLIMENT
+                    "smalltalk_love" -> org.stypox.dicio.iris.chat.ChatKind.LOVE
+                    "smalltalk_insult" -> org.stypox.dicio.iris.chat.ChatKind.INSULT
+                    "smalltalk_feeling_bad" -> org.stypox.dicio.iris.chat.ChatKind.MOOD_BAD
+                    else -> org.stypox.dicio.iris.chat.ChatKind.MOOD_GOOD
+                }
+                Reply(say(kind.situation, emptyMap()))
+            }
             "smalltalk" -> LocalChat.classify(org.stypox.dicio.iris.nlu.NetCommands.clean(text))?.let { kind -> say(kind.situation, emptyMap()).takeIf { it.isNotBlank() }?.let { skill = "smalltalk"; Reply(it) } }
                 ?: LocalChat.classify(text)?.let { kind -> say(kind.situation, emptyMap()).takeIf { it.isNotBlank() }?.let { skill = "smalltalk"; Reply(it) } }
                 ?: askProvider(text, lang, say)

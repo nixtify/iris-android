@@ -58,7 +58,7 @@ Cutoff 0.6 answers about 83-98 % of sentences at about 97.5-100 % precision. Rem
 tasks_list vs school_homework, school_exams vs calendar_query, day_overview vs date, open_app vs system_settings/calculator, music_play vs pause/previous.
 
 ## Labels and the chain behind the network (read before touching labels)
-The 46 labels (`nlu/labels.py`) are stable; **do not rename, merge or add a label without also changing the Kotlin side**, otherwise the label has nothing to run:
+The 57 labels (46 functions + 11 smalltalk sub-labels, see `labels.py` `SMALLTALK`) are stable; **do not rename, merge or add a label without also changing the Kotlin side**, otherwise the label has nothing to run:
 - `SlotReader.kt` (typed path): weather, time, date, alarm_set/next/list, timer_set/query/cancel, calendar_query/create, flashlight_on/off. Label + details -> typed request, no sentence re-parsing.
 - `NetCommands.kt` (old path, being replaced step by step): everything else (school_*, tasks_*, open_app, search_web, call, navigation, music_*, anime_*, memory_*, ...). It builds a sentence the old keyword parsers re-read; this is where most end-to-end failures in the owner's logs came from.
 - Reminders: `ReminderTask.kt` + `Pending.ReminderWhat/ReminderWhen` in `Assistant.kt` (task, asks what/when).
@@ -91,3 +91,13 @@ at half weight; `grammar_gen.py` / `lex_gen.py` add frame and synonym data). Nev
 - Real sentences from the owner's conversation log (`data/real.tsv`, spoken lines only) are worth more than invented ones.
 - Slot parsing for the reminder time ("Montag 13 Uhr") instead of passing the free text on.
 - Persistent chat history (7 days, delete button), long-term memory tier, Anime write actions only if Kiyori offers a write API (unverified).
+
+
+## Conversation intelligence without an LLM (new owner goal)
+Goal: maximise the network's and the conversation's intelligence WITHOUT a generative LLM (no Gemma or similar); everything smart comes from the network plus typed context.
+Built so far (Kotlin): `Fallback.kt` (instead of a random "sorry I can't": a near miss between two functions is asked back as "Do you mean A or B?" and the answer
+runs the chosen one; a knowledge question says that it needs the online AI; a fragment asks what it refers to; noise gets an example), follow-ups (a short fragment
+with a day/time or "and ..." continues the last function within 10 minutes: "and tomorrow?"), 11 smalltalk sub-labels with their own canned replies.
+For the training AI: the sub-labels (greeting, howareyou, thanks, farewell, identity, help, compliment, love, insult, feeling_bad, feeling_good) need many more
+varied sentences (they were created in round 9 and are still low-confidence, 77 % answered at 0.60 on `blind7.tsv`). Keep them SHORT PHATIC TALK, not emotional support.
+Open for Kotlin sessions: carrying slots across turns for every function (person for calls, last song for lyrics, last lesson for "and after that?"), a persistent chat history (7 days) and an opt-in long-term memory tier.

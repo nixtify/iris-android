@@ -6,7 +6,7 @@ from dataset import build_training, read
 from core import Model
 from featurize import normalize
 
-HELD = ("test.tsv", "blind.tsv", "blind2.tsv", "blind3.tsv", "blind4.tsv", "blind5.tsv", "blind6.tsv")
+HELD = ("test.tsv", "blind.tsv", "blind2.tsv", "blind3.tsv", "blind4.tsv", "blind5.tsv", "blind6.tsv", "blind7.tsv")
 held = {normalize(t) for n in HELD if os.path.exists(os.path.join(os.path.dirname(__file__), "data", n)) for _, t in read(n)}
 rows = build_training(None, held)
 good = [r for r in rows if r[3] in ("good", "real", "template") or r[2] >= 0.9]

@@ -8,7 +8,7 @@ from core import Model
 from featurize import normalize
 
 CUT = 0.60
-DEV = ["test.tsv", "blind.tsv", "blind2.tsv", "blind3.tsv", "blind4.tsv", "blind5.tsv", "blind6.tsv"]
+DEV = ["test.tsv", "blind.tsv", "blind2.tsv", "blind3.tsv", "blind4.tsv", "blind5.tsv", "blind6.tsv", "blind7.tsv"]
 D = os.path.join(os.path.dirname(__file__), "data")
 extra = sorted(f for f in os.listdir(D) if f.startswith("blind") and f.endswith(".tsv") and f not in DEV)  # newer sets, e.g. blind7.tsv
 sets = DEV + extra + ["must_work.tsv"]
