@@ -136,4 +136,16 @@ def rows(rnd):
                    ("wie kalt ist es dann", "temp"), ("how cold will it be", "temp"), ("wie warm ist es genau", "temp")]:
         for _ in range(25):
             A(gen.ex(p, gen.make_ctx(rnd, gen.prev_for(rnd, ["weather"]), rnd.random() < .5, 0), "op_list", 1.5, "extra", nav="none", attr=att))
+
+    # ---- round 6: the three misses of the fresh set, in other words and with other shows/days ----------------------------------------------------------------
+    for d in ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag"]:
+        for p in ["wann habe ich am {d} frei", "wann ist am {d} Schule aus", "wann habe ich {d} Schluss", "wann bin ich am {d} fertig mit der Schule"]:
+            A(gen.ex(p.format(d=d), {}, "school_timetable", 1.5, "extra", tt="day_end", src_date="utt"))
+        for p in ["when am I done at school on {d}", "when is school over on {d}"]:
+            A(gen.ex(p.format(d=d), {}, "school_timetable", 1.5, "extra", tt="day_end", src_date="utt"))
+    for t in SHOWS:
+        for p in ["läuft {t} noch", "läuft {t} gerade", "kommt {t} noch raus", "gibt es {t} noch weiter", "is {t} still airing", "is {t} still running", "is {t} still coming out"]:
+            A(gen.ex(p.format(t=t), {}, "anime_title", 1.5, "extra"))
+    for p in ["das war richtig stark", "das hast du stark gemacht", "stark von dir", "das war echt gut von dir", "richtig gut gemacht", "das hast du prima hingekriegt", "that was really good of you", "you did that well", "nicely done", "that was impressive", "great job Iris", "you nailed it"]:
+        for _ in range(12): A(gen.ex(p, {}, "smalltalk_compliment", 1.5, "extra"))
     return out

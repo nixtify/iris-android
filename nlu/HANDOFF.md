@@ -85,13 +85,13 @@ At most 8 rounds; stop when two rounds in a row improve the held-out average by 
 ## Privacy reminder
 Real school/Untis data, city names, contacts, and Iris's own answers never enter the data. The context text contains list titles only during a running conversation, in memory, and is never logged.
 
-## Measured state (int8 ONNX file through ONNX Runtime in Python, build #74; nothing device-tested)
+## Measured state (int8 ONNX file through ONNX Runtime in Python, build #75; nothing device-tested)
 | set | n | result | note |
 |---|---|---|---|
-| blind10 (fresh, written after the data was frozen, first contact) | 125 | 98.4 % argmax (shipped int8 file; float model 97.6 %), 98 % answered at 0.60, 99.2 % of those right | the only clean certification set |
-| scenarios10 (fresh multi-turn, first contact: 36/42 acts, 22/23 heads) | 42 | now 42/42 acts | used for data rounds 4-5 → development set |
-| ctx_eval (context cases) | 48 | 48/48 | development set (the weather cases were added to the data in round 5) |
+| blind10 (written after the data was frozen) | 125 | first contact (build #74): 98.4 % argmax, 98 % answered at 0.60, 99.2 % of those right; the 3 misses were then trained on (round 6) → now a development set (100 %) | last clean number is the 98.4 % |
+| scenarios10 (multi-turn) | 42 | first contact 36/42 acts; now 42/42 | development set |
+| ctx_eval | 48 | 48/48 | development set |
 | follow-up fragments without context | 31 | 31/31 not confidently wrong | |
 | test, blind … blind5, owner_heldout | | 91-99 % | blind2/4/5 are development sets |
 | blind6/7/8, must_work | | 90-98 % | development sets |
-Known weak spots: small-talk sub-labels are the least confident; "what is the third one" gets attribute subject (arguably fine); the int8 file is 1-2 points below the float model on some sets.
+A new certification set (blind11) must be written before the next claim of a clean number. Known weak spots: small-talk sub-labels; "what is the third one" gets attribute subject; the int8 file can be 1-2 points below the float model.
