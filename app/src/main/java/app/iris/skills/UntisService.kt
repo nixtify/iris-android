@@ -26,7 +26,7 @@ import app.iris.assistant.LessonMark
  * school may switch access off, so every failure is named, never turned into "no lessons".
  */
 /** What a school question comes back with: the full [text], a short [spoken] form (subject names only) and a [card]. */
-data class UntisAnswer(val text: String, val spoken: String?, val card: ChatCard?, val anchorStart: java.time.LocalDateTime? = null, val anchorEnd: java.time.LocalDateTime? = null)
+data class UntisAnswer(val text: String, val spoken: String?, val card: ChatCard?, val shown: org.stypox.dicio.iris.dialog.ShownList? = null)
 
 class UntisService(private val context: Context) {
     private val client = UntisClient()
@@ -73,7 +73,8 @@ class UntisService(private val context: Context) {
                     val text = listOf(timetableText(actual, request.view, en, locale), if (untimed.isNotEmpty() && !request.alternatives) examsText(untimed, en, locale) else "").filter { it.isNotBlank() }.joinToString("\n")
                     val short = timetableSpoken(lessons, request, locale, exams)
                     val spoken = if (untimed.isNotEmpty() && !request.alternatives) listOfNotNull(short.takeIf { actual.isNotEmpty() }, examsSpoken(untimed, locale)).joinToString(" ") else short
-                    UntisAnswer(text, spoken, timetableCard(lessons, request.view, locale, exams, request.alternatives))
+                    UntisAnswer(text, spoken, timetableCard(lessons, request.view, locale, exams, request.alternatives),
+                        org.stypox.dicio.iris.dialog.ShownList("lesson", actual.sortedWith(compareBy({ it.date }, { it.start })).map { lessonEntity(it, locale) }, -1))
                 }
                 UntisView.HOMEWORK -> {
                     val items = client.homework(s, request.from, request.to).filter { h -> !request.explicit || h.dueDate == null || h.dueDate in request.from..request.to }
@@ -187,7 +188,24 @@ class UntisService(private val context: Context) {
             l.teacher.takeIf { it.isNotBlank() }, "$date · $time", mark, note)
         else ChatCard.Lesson(label, date, displaySubject(l.subject), ClockFormat.format(context, l.start, locale),
             ClockFormat.format(context, l.end, locale), room, l.teacher.takeIf { it.isNotBlank() }, mark, note)
-        return UntisAnswer(spoken, spoken, card, LocalDateTime.of(l.date, l.start), LocalDateTime.of(l.date, l.end))
+        val allBlocks = (lessons.map { it.date } + exams.map { it.date }).distinct().sorted().flatMap { SchoolSchedule.day(lessons, exams, it) }.map { it.lesson }
+        val shown = org.stypox.dicio.iris.dialog.ShownList("lesson", allBlocks.map { lessonEntity(it, locale) }, allBlocks.indexOf(l))
+        return UntisAnswer(spoken, spoken, card, shown)
+    }
+
+    /** What a later question ("which room?", "who teaches that?") is answered from, without asking the school server again. */
+    private fun lessonEntity(l: UntisLesson, locale: Locale): org.stypox.dicio.iris.dialog.Entity {
+        val de = locale.language == "de"
+        val today = LocalDate.now()
+        val dayWord = when (l.date) {
+            today -> if (de) "heute" else "today"
+            today.plusDays(1) -> if (de) "morgen" else "tomorrow"
+            else -> l.date.format(DateTimeFormatter.ofPattern("EEEE, d. MMMM", locale))
+        }
+        return org.stypox.dicio.iris.dialog.Entity("lesson", displaySubject(l.subject), mapOf(
+            "spoken" to spokenSubject(l.subject), "start" to ClockFormat.format(context, l.start, locale), "end" to ClockFormat.format(context, l.end, locale),
+            "room" to SchoolSchedule.rooms(l.room), "teacher" to l.teacher, "mark" to lessonMark(l).name, "day" to dayWord,
+            "minutes" to SchoolSchedule.durationMinutes(l).toString(), "info" to l.info, "date" to l.date.toString()))
     }
 
     // --- short spoken forms and cards ---------------------------------------------------------------

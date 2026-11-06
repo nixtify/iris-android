@@ -21,7 +21,13 @@ object Fallback {
     fun isQuestion(text: String): Boolean { val t = text.trim(); return t.endsWith("?") || questionWord.containsMatchIn(t) }
     fun wordCount(text: String): Int = text.trim().split(Regex("\\s+")).count { it.isNotEmpty() }
 
-    fun plan(top: List<IntentClassifier.Prediction>, text: String): Plan {
+    /**
+     * [last] is the function of the previous turn. When the network is unsure and its runner-up IS the previous function, the sentence most
+     * likely continues that conversation, so the two swap places (a context prior; it never overrides a confident guess).
+     */
+    fun plan(top0: List<IntentClassifier.Prediction>, text: String, last: String? = null): Plan {
+        val top = if (last != null && top0.size >= 2 && top0[0].probability < CUTOFF && top0[1].label == last && top0[0].label != last && top0[1].probability >= 0.15f)
+            listOf(top0[1]) + top0.filterIndexed { i, _ -> i != 1 } else top0
         val first = top.firstOrNull() ?: return if (wordCount(text) <= 2) Plan.Fragment else Plan.Unknown
         val second0 = top.getOrNull(1)
         val bothFunctional = second0 != null && second0.label != "none" && !first.label.startsWith("smalltalk") && !second0.label.startsWith("smalltalk")

@@ -32,4 +32,9 @@ class FallbackTest : StringSpec({
         plan shouldBe Fallback.Plan.Unknown
         Fallback.message(plan, false, false) shouldContain "for example"
     }
+    "the previous function breaks a tie in its favour" {
+        val top = listOf(p("calendar_create", 0.55f), p("calendar_query", 0.35f))
+        Fallback.plan(top, "und am freitag", "calendar_query").shouldBeInstanceOf<Fallback.Plan.Clarify>()
+        Fallback.plan(listOf(p("alarm_set", 0.80f), p("calendar_query", 0.15f)), "x y z", "calendar_query") shouldBe Fallback.Plan.Run("alarm_set")
+    }
 })

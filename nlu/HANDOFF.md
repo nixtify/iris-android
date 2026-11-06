@@ -101,3 +101,12 @@ with a day/time or "and ..." continues the last function within 10 minutes: "and
 For the training AI: the sub-labels (greeting, howareyou, thanks, farewell, identity, help, compliment, love, insult, feeling_bad, feeling_good) need many more
 varied sentences (they were created in round 9 and are still low-confidence, 77 % answered at 0.60 on `blind7.tsv`). Keep them SHORT PHATIC TALK, not emotional support.
 Open for Kotlin sessions: carrying slots across turns for every function (person for calls, last song for lyrics, last lesson for "and after that?"), a persistent chat history (7 days) and an opt-in long-term memory tier.
+
+## Dialogue system (Kotlin, `org.stypox.dicio.iris.dialog`)
+The network chooses the function; everything after that is typed and remembers the conversation:
+- `Frame` = function + typed details (`RoutedIntent` / `UntisRequest` / named string slots). `FrameBuilder` builds it from the sentence and fills gaps / pronouns from the conversation ("ruf ihn an", "und der Text dazu").
+- `DialogState` = last request, shown lists (the lessons of a day with the focus on the one just answered), recent contact / song / place. Process memory, 20 minutes, never logged.
+- `ListTalk` answers questions about what was shown from memory (no new school-server request): "and after that?", "before that", "which room?", "who teaches that?", "how long?", "the third one", "the last one", "and maths?", "and after biology?".
+- `Ellipsis` handles short changes of the last request: "and tomorrow?", "no, I meant Tuesday", "in Munich?", "no, Tom" (correction).
+- `Fallback` asks back between two close functions, explains knowledge questions, and uses the previous function as a tie-breaker.
+Training consequence: sentences like these must reach their normal function label (e.g. "und welcher Raum danach" is answered by ListTalk before the network is asked, but "und morgen?" should be low-confidence or the previous function's label).
