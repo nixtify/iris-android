@@ -152,7 +152,8 @@ def main():
     os.makedirs(os.path.dirname(out), exist_ok=True)
     kept_idx = {i: k for k, i in enumerate(keep)}
     with open(out, "w", encoding="utf-8") as f:
-        f.write("IRIS-NLU 1\n")
+        import datetime as _dt
+        f.write(f"IRIS-NLU 1 built={_dt.datetime.now(_dt.timezone.utc).strftime('%Y-%m-%dT%H:%MZ')} labels={len(labels)} features={len(keep)} rows={len(rows)}\n")
         f.write(",".join(labels) + "\n")
         f.write(" ".join(f"{x:.5f}" for x in b) + "\n")
         for i in keep:

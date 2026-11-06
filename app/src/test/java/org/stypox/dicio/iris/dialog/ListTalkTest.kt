@@ -21,6 +21,12 @@ class ListTalkTest : StringSpec({
         ListTalk.detect("wie lange geht das", items)?.attr shouldBe ListTalk.Attr.LENGTH
         ListTalk.detect("und nach Erdkunde?", items) shouldBe ListTalk.Ask(ListTalk.Nav.AfterSubject("Erdkunde"), null)
     }
+    "fresh requests are not hijacked by the list" {
+        for (s in listOf("next room", "Where I have to go to the next lesson", "Where I have to go to my next lesson", "wo muss ich jetzt hin", "show me my next room", "welcher Raum ist als nächstes"))
+            ListTalk.detect(s, items) shouldBe null
+        ListTalk.detect("which room?", items) shouldBe ListTalk.Ask(null, ListTalk.Attr.ROOM)
+        ListTalk.detect("welcher Raum ist das", items) shouldBe ListTalk.Ask(null, ListTalk.Attr.ROOM)
+    }
     "ordinary sentences are not about the list" {
         ListTalk.detect("wie wird das Wetter morgen", items) shouldBe null
         ListTalk.detect("stell einen Timer auf zehn Minuten", items) shouldBe null

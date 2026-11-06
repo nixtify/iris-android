@@ -69,6 +69,8 @@ android {
         targetSdk = 37
         versionCode = 22
         versionName = "3.3.0"
+        // Filen fork: one running number per delivered APK (bumped by hand), shown in the exported conversation log.
+        buildConfigField("String", "BUILD_NUMBER", "\"${file("build-number.txt").readText().trim()}\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

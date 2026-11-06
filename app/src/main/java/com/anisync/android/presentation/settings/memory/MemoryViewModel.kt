@@ -7,6 +7,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import org.stypox.dicio.iris.memory.ConversationLog
 import org.stypox.dicio.iris.memory.ConversationLogFormat
 import org.stypox.dicio.iris.memory.MemoryDoc
@@ -22,6 +23,8 @@ data class MemoryUiState(
 @HiltViewModel
 class MemoryViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val manager: app.marmalade.stt.speech.SpeechEngineManager,
+    private val settings: app.marmalade.tts.data.SettingsRepository,
 ) : ViewModel() {
     private val _state = MutableStateFlow(read())
     val state: StateFlow<MemoryUiState> = _state
@@ -38,5 +41,16 @@ class MemoryViewModel @Inject constructor(
     fun clearMemory() { MemoryStore.clear(context); refresh() }
     fun setLogEnabled(on: Boolean) { ConversationLog.setEnabled(context, on); refresh() }
     fun clearLog() { ConversationLog.clear(context); refresh() }
-    fun exportMarkdown(): String = ConversationLogFormat.markdown(ConversationLog.read(context))
+    fun exportMarkdown(): String {
+        val (stt, tts, contract) = kotlinx.coroutines.runBlocking {
+            kotlinx.coroutines.withTimeoutOrNull(1500) {
+                Triple(
+                    runCatching { manager.activeEngine.first()?.toString() }.getOrNull(),
+                    runCatching { settings.defaultVoiceId.first() }.getOrNull(),
+                    runCatching { app.iris.skills.TrackerService(context).capabilities().version }.getOrNull(),
+                )
+            } ?: Triple(null, null, null)
+        }
+        return ConversationLogFormat.markdown(ConversationLog.read(context), versions = org.stypox.dicio.iris.memory.VersionInfo.block(context, stt, tts, contract))
+    }
 }

@@ -195,8 +195,9 @@ class Assistant @Inject constructor(
         // A clear command for another function wins over a guess that it is about the list.
         if (best != null && best.probability >= 0.85f && !best.label.startsWith("school_") && best.label != "none") return null
         val ask = org.stypox.dicio.iris.dialog.ListTalk.detect(text, list.items) ?: return null
+        // No item to point at (for example a plain attribute question after a whole-day list): not a question about the list, the network decides.
         val idx = org.stypox.dicio.iris.dialog.ListTalk.target(ask, list)
-            ?: return Reply(if (de) "Dazu habe ich in der Liste nichts mehr." else "I have nothing more in that list.", ok = false)
+            ?: return if (ask.nav == null) null else Reply(if (de) "Danach kommt in der Liste nichts mehr." else "Nothing more comes in that list.", ok = false)
         val e = list.items[idx]
         dialog.refocus(idx)
         val say = org.stypox.dicio.iris.dialog.ListTalk.say(e, ask, de)

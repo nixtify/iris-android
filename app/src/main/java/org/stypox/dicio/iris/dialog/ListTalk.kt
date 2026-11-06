@@ -25,7 +25,7 @@ object ListTalk {
         "sechste" to 6, "sechsten" to 6, "siebte" to 7, "siebten" to 7, "achte" to 8, "achten" to 8,
         "first" to 1, "second" to 2, "third" to 3, "fourth" to 4, "fifth" to 5, "sixth" to 6, "seventh" to 7, "eighth" to 8,
     )
-    private val after = Regex("(?iu)\\b(?:danach|nachher|anschließend|anschliessend|als nächstes|afterwards|after that|and then|und dann|next one|the one after|what comes next|what is next|and next)\\b|^dann\\W*$|^und (?:die )?nächste\\W*$|^(?:und )?die nächste\\b")
+    private val after = Regex("(?iu)\\b(?:danach|nachher|anschließend|anschliessend|afterwards|after that|and then|und dann|next one|the one after|and next)\\b|^dann\\W*$|^und (?:die )?nächste\\W*$|^(?:und )?die nächste\\b")
     private val before = Regex("(?iu)\\b(?:davor|vorher|zuvor|vorherige[nrs]?|before that|the one before|previous one|and before|earlier one)\\b")
     private val room = Regex("(?iu)\\b(?:raum|zimmer|room|where|wo)\\b")
     private val time = Regex("(?iu)\\b(?:wann|um wie viel uhr|um wieviel uhr|ab wann|bis wann|beginn|anfang|ende|what time|when|until when|starts?|ends?)\\b")
@@ -33,6 +33,10 @@ object ListTalk {
     private val length = Regex("(?iu)\\b(?:wie lange|dauer|how long|duration)\\b")
     private val subject = Regex("(?iu)\\b(?:welches fach|was für ein fach|what subject|which subject|what lesson|welche stunde)\\b")
     private val afterSubj = Regex("(?iu)\\b(?:nach|after)\\s+(?:dem |der |den |the )?(\\p{L}{3,})")
+
+    private val pointer = Regex("(?iu)\\b(?:that|this|it|the one|there|das|dem|diese[rsnm]?|dort|dabei|dafür|davon)\\b|^(?:und|and)\\b")
+    private val fresh = Regex("(?iu)\\b(?:next|nächste[nrsm]?|now|jetzt|current|aktuell\\w*|today|heute|tomorrow|morgen|go|gehen|hin|have to|muss|must|need)\\b")
+    private fun pointsBack(t: String) = pointer.containsMatchIn(t) || (t.split(Regex("\\s+")).size <= 3 && !fresh.containsMatchIn(t))
 
     private fun key(title: String): String = Normalizer.normalize(title).split(' ').firstOrNull { it.length >= 4 }?.take(5) ?: Normalizer.normalize(title).take(5)
 
@@ -70,6 +74,9 @@ object ListTalk {
             else -> null
         }
         if (nav == null && attr == null) return null
+        // A bare attribute ("which room?") only refers to the shown item when it is short and asks for nothing fresh; "next room" or "where do I have to go now"
+        // is a new request for the network, even right after a list.
+        if (nav == null && !pointsBack(t)) return null
         return Ask(nav, attr)
     }
 

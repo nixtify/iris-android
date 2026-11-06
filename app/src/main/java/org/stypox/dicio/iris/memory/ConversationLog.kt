@@ -30,10 +30,10 @@ object ConversationLogFormat {
         return "${entries.size} Einträge · lokal $local · KI $ai · KI-Fehler $failed · davon ohne lokale Funktion $noMatch"
     }
 
-    fun markdown(entries: List<LogEntry>, zone: java.util.TimeZone = java.util.TimeZone.getDefault()): String {
+    fun markdown(entries: List<LogEntry>, zone: java.util.TimeZone = java.util.TimeZone.getDefault(), versions: String = ""): String {
         val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT).apply { timeZone = zone }
         return buildString {
-            append("# Iris conversation log\n\n").append(summary(entries)).append("\n\n")
+            append("# Iris conversation log\n\n").append(versions).append(summary(entries)).append("\n\n")
             append("Route: local = Iris function answered; ai = online AI answered; ai_failed = online AI failed.\n")
             append("Reason: no_local_match = no local function understood it; follow_up = short follow-up of an AI turn; ai_first_setting = function handed to the AI by setting; ai_preferred = AI-first mode.\n\n")
             entries.forEach { e ->
