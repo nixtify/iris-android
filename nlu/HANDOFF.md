@@ -57,6 +57,16 @@ You have no `/goal` command. Treat the goals below as your standing objectives a
 Cutoff 0.6 answers about 83-98 % of sentences at about 97.5-100 % precision. Remaining weak clusters: tasks_create vs memory_remember / calendar_create / call,
 tasks_list vs school_homework, school_exams vs calendar_query, day_overview vs date, open_app vs system_settings/calculator, music_play vs pause/previous.
 
+## Labels and the chain behind the network (read before touching labels)
+The 46 labels (`nlu/labels.py`) are stable; **do not rename, merge or add a label without also changing the Kotlin side**, otherwise the label has nothing to run:
+- `SlotReader.kt` (typed path): weather, time, date, alarm_set/next/list, timer_set/query/cancel, calendar_query/create, flashlight_on/off. Label + details -> typed request, no sentence re-parsing.
+- `NetCommands.kt` (old path, being replaced step by step): everything else (school_*, tasks_*, open_app, search_web, call, navigation, music_*, anime_*, memory_*, ...). It builds a sentence the old keyword parsers re-read; this is where most end-to-end failures in the owner's logs came from.
+- Reminders: `ReminderTask.kt` + `Pending.ReminderWhat/ReminderWhen` in `Assistant.kt` (task, asks what/when).
+- You only train the labels. The owner/another session converts more functions to the typed path. New label ideas go in the report, not into the model file.
+- Not solvable by training alone: short follow-ups ("and after biology?", "anything else?"). They need context (working memory), a Kotlin change.
+- `data/real.tsv` now also contains the owner's spoken sentences from the net-only log (first-contact check before adding: 94.8 % argmax on 77 sentences, 2 of 71 wrong at cutoff 0.6).
+- German "um" means "at": never strip it as a filler (a bug in APK #61).
+
 ## Workflow
 ```bash
 nix-shell nlu/shell.nix                      # NixOS; python venv with scikit-learn also works (/tmp/nluvenv in the last session)
