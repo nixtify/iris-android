@@ -8,7 +8,7 @@ import java.time.LocalDate
 
 enum class UntisView { TIMETABLE, CANCELLED, EXAMS, HOMEWORK, MESSAGES, ROOM, NEXT_LESSON }
 /** [explicit] = the user named a day or period; otherwise a sensible default range is used. */
-data class UntisRequest(val view: UntisView, val from: LocalDate, val to: LocalDate, val explicit: Boolean, val current: Boolean = false, val alternatives: Boolean = false, val single: Boolean = false)
+data class UntisRequest(val view: UntisView, val from: LocalDate, val to: LocalDate, val explicit: Boolean, val current: Boolean = false, val alternatives: Boolean = false, val asOf: java.time.LocalDateTime? = null, val afterSubject: String? = null, val single: Boolean = false)
 
 object UntisCommands {
     private val room = nluRegex("\\b(?:welcher raum|welchen raum|in welchem raum|in welchen raum|wo muss ich hin|wohin muss ich|wo habe ich (?:als nächstes |gleich |jetzt |gerade )?unterricht|wo muss ich (?:[\\p{L}]+ ){0,3}hin|wo ich (?:[\\p{L}]+ ){0,3}hin muss|wohin ich (?:[\\p{L}]+ ){0,2}muss|(?:was|welcher|welches) ist (?:mein|der|unser|meine)? ?(?:nächste[rnm]?|aktuelle[rnm]?) raum|wie finde ich (?:den |meinen )?(?:nächsten |aktuellen )?raum|(?:nächste[rnm]?|aktuelle[rnm]?) raum|raum (?:für|der) (?:die )?nächste|which room|what room|which classroom|where (?:do i|should i|must i) (?:have to |need to )?go|where is my (?:next )?(?:class|lesson|room))\\b")

@@ -23,7 +23,10 @@ object Fallback {
 
     fun plan(top: List<IntentClassifier.Prediction>, text: String): Plan {
         val first = top.firstOrNull() ?: return if (wordCount(text) <= 2) Plan.Fragment else Plan.Unknown
-        if (first.label != "none" && first.probability >= CUTOFF) return Plan.Run(first.label)
+        val second0 = top.getOrNull(1)
+        val bothFunctional = second0 != null && second0.label != "none" && !first.label.startsWith("smalltalk") && !second0.label.startsWith("smalltalk")
+        // Sure enough AND clearly ahead of the runner-up; a narrow win between two functions is asked back instead of guessed (fewer mix-ups).
+        if (first.label != "none" && first.probability >= CUTOFF && !(bothFunctional && second0!!.probability >= 0.20f && first.probability - second0.probability < 0.25f)) return Plan.Run(first.label)
         val functional = top.filter { it.label != "none" && !it.label.startsWith("smalltalk") && it.probability >= 0.12f }
         val second = top.getOrNull(1)
         if (first.label != "none" && second != null && second.label != "none" && first.probability >= 0.30f && second.probability >= 0.20f && first.probability - second.probability < 0.25f)

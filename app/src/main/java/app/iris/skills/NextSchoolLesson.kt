@@ -25,4 +25,12 @@ object NextSchoolLesson {
         val elapsed = java.time.Duration.between(l.start, now.toLocalTime()).seconds
         return elapsed * 100 >= total * 80
     }
+
+    /** End of the first upcoming lesson whose subject contains [subject] (case-insensitive), so "and after biology?" can ask for the one after it. */
+    fun endOfNext(lessons: List<UntisLesson>, exams: List<UntisExam>, now: LocalDateTime, subject: String): LocalDateTime? {
+        val key = subject.lowercase().take(5)
+        val blocks = (lessons.map { it.date } + exams.map { it.date }).distinct().sorted().flatMap { SchoolSchedule.day(lessons, exams, it) }
+        return blocks.firstOrNull { b -> b.lesson.subject.lowercase().contains(key) && !LocalDateTime.of(b.lesson.date, b.lesson.end).isBefore(now) }
+            ?.let { LocalDateTime.of(it.lesson.date, it.lesson.end) }
+    }
 }

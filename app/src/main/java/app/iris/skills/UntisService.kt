@@ -2,6 +2,7 @@ package app.iris.skills
 
 import android.content.Context
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
@@ -25,7 +26,7 @@ import app.iris.assistant.LessonMark
  * school may switch access off, so every failure is named, never turned into "no lessons".
  */
 /** What a school question comes back with: the full [text], a short [spoken] form (subject names only) and a [card]. */
-data class UntisAnswer(val text: String, val spoken: String?, val card: ChatCard?)
+data class UntisAnswer(val text: String, val spoken: String?, val card: ChatCard?, val anchorStart: java.time.LocalDateTime? = null, val anchorEnd: java.time.LocalDateTime? = null)
 
 class UntisService(private val context: Context) {
     private val client = UntisClient()
@@ -153,7 +154,9 @@ class UntisService(private val context: Context) {
     /** One actual upcoming/running lesson, with its own room. Never substitute a whole timetable. */
     private fun singleLessonAnswer(lessons: List<UntisLesson>, exams: List<UntisExam>, request: UntisRequest, locale: Locale): UntisAnswer {
         val strings = context.createConfigurationContext(android.content.res.Configuration(context.resources.configuration).apply { setLocale(locale) })
-        val now = java.time.LocalDateTime.now()
+        val real = java.time.LocalDateTime.now()
+        // A follow-up ("and after that?", "and after biology?") is asked as if it were the moment the earlier lesson ends.
+        val now = request.afterSubject?.let { NextSchoolLesson.endOfNext(lessons, exams, request.asOf ?: real, it) } ?: request.asOf ?: real
         val block = NextSchoolLesson.select(lessons, exams, now, request.current)
             ?: return strings.getString(com.anisync.android.R.string.school_no_next).let { UntisAnswer(it, it, null) }
         val l = block.lesson
@@ -184,7 +187,7 @@ class UntisService(private val context: Context) {
             l.teacher.takeIf { it.isNotBlank() }, "$date · $time", mark, note)
         else ChatCard.Lesson(label, date, displaySubject(l.subject), ClockFormat.format(context, l.start, locale),
             ClockFormat.format(context, l.end, locale), room, l.teacher.takeIf { it.isNotBlank() }, mark, note)
-        return UntisAnswer(spoken, spoken, card)
+        return UntisAnswer(spoken, spoken, card, LocalDateTime.of(l.date, l.start), LocalDateTime.of(l.date, l.end))
     }
 
     // --- short spoken forms and cards ---------------------------------------------------------------

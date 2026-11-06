@@ -170,6 +170,31 @@ class Assistant @Inject constructor(
      * network decided and how sure it was. Below [NET_MIN_CONFIDENCE], and for "none", the online AI answers as before.
      */
     private val NET_MIN_CONFIDENCE = 0.60f
+    /** The lesson the last "next lesson / room" answer was about, so "and after that?" / "which room?" can refer to it. */
+    private var schoolAnchor: Triple<java.time.LocalDateTime, java.time.LocalDateTime, Long>? = null
+    private var lastReply: Reply? = null
+    private var lastReplyAt = 0L
+
+    /** Follow-ups that only make sense with the turn before. Checked before the network decides: they are explicit references. */
+    private suspend fun contextFollowUp(text: String, lang: String, locale: Locale): Reply? {
+        val kind = org.stypox.dicio.iris.nlu.FollowUps.detect(text) ?: return null
+        val now = System.currentTimeMillis()
+        if (kind is org.stypox.dicio.iris.nlu.FollowUps.Kind.Repeat) return lastReply?.takeIf { now - lastReplyAt < 15 * 60_000L }
+        val anchor = schoolAnchor?.takeIf { now - it.third < 15 * 60_000L && lastNetLabel in setOf("school_next_lesson", "school_room") } ?: return null
+        skill = "untis"
+        val base = org.stypox.dicio.iris.untis.UntisCommands.forView(org.stypox.dicio.iris.untis.UntisView.NEXT_LESSON, "", LocalDate.now())
+        val req = when (kind) {
+            is org.stypox.dicio.iris.nlu.FollowUps.Kind.After -> base.copy(asOf = anchor.second)
+            is org.stypox.dicio.iris.nlu.FollowUps.Kind.AfterSubject -> base.copy(afterSubject = kind.subject)
+            is org.stypox.dicio.iris.nlu.FollowUps.Kind.Where -> base.copy(view = org.stypox.dicio.iris.untis.UntisView.ROOM, asOf = anchor.first, current = true)
+            else -> return null
+        }
+        val a = untis.answerStructured(req, locale)
+        a.anchorStart?.let { schoolAnchor = Triple(it, a.anchorEnd ?: it, now) }
+        lastNetLabel = if (req.view == org.stypox.dicio.iris.untis.UntisView.ROOM) "school_room" else "school_next_lesson"
+        return if (a.card != null) Reply(a.text, card = a.card, spoken = a.spoken, quiet = true) else Reply(a.text, ok = a.spoken != null, spoken = a.spoken)
+    }
+
     private var lastNetLabel: String? = null
     private var lastNetAt = 0L
     private val followUpCapable = setOf("weather", "calendar_query", "school_timetable", "school_homework", "school_exams", "school_cancelled", "school_next_lesson", "school_room", "alarm_next", "alarm_list", "tasks_list", "anime_airing", "day_overview")
@@ -192,15 +217,17 @@ class Assistant @Inject constructor(
             ?: return Reply(if (de) "Das Netz konnte nicht geladen werden." else "The network could not be loaded.", ok = false)
         val top = org.stypox.dicio.iris.nlu.NluRuntime.predictTop(model, text, 3)
         val guess = top.firstOrNull()
-        fun tag(g: org.stypox.dicio.iris.nlu.IntentClassifier.Prediction?) = if (g == null) "\n[Netz: ?]" else "\n[Netz: ${g.label} ${(g.probability * 100).toInt()} %]"
+        // The network's choice and confidence are logged (nlu=<label>@<percent>), not shown in the chat.
+        @Suppress("UNUSED_PARAMETER") fun tag(g: org.stypox.dicio.iris.nlu.IntentClassifier.Prediction?) = ""
         fun tagged(r: Reply, g: org.stypox.dicio.iris.nlu.IntentClassifier.Prediction? = guess) =
             r.copy(text = if (r.text.isBlank()) r.text else r.text + tag(g), spoken = r.spoken ?: r.text.takeIf { it.isNotBlank() })
         suspend fun run(label: String): Reply? {
             skill = ""
             val reply = runLabel(label, text, lang, locale, schoolContext, say) ?: return null
-            if (reply.ok) { lastNetLabel = label; lastNetAt = System.currentTimeMillis() }
+            if (reply.ok) { lastNetLabel = label; lastNetAt = System.currentTimeMillis(); lastReply = reply; lastReplyAt = lastNetAt }
             return reply
         }
+        contextFollowUp(text, lang, locale)?.let { r -> lastReply = r; lastReplyAt = System.currentTimeMillis(); return tagged(r) }
         followUpLabel(text, guess)?.let { label ->
             IrisLog.d("Nlu", "net-first follow-up of $label")
             run(label)?.let { return tagged(it, org.stypox.dicio.iris.nlu.IntentClassifier.Prediction(label, 1f, 0f)) }
@@ -544,13 +571,17 @@ class Assistant @Inject constructor(
         org.stypox.dicio.iris.nlu.SlotReader.untisView(label)?.let { view ->
             skill = "untis"
             val a = untis.answerStructured(org.stypox.dicio.iris.untis.UntisCommands.forView(view, text), locale)
+            a.anchorStart?.let { schoolAnchor = Triple(it, a.anchorEnd ?: it, System.currentTimeMillis()) }
             return if (a.card != null) Reply(a.text, card = a.card, spoken = a.spoken, quiet = true) else Reply(a.text, ok = a.spoken != null, spoken = a.spoken)
         }
         return when (label) {
             "day_overview" -> { skill = "overview"; Reply(overview.speak(org.stypox.dicio.iris.chat.OverviewRequest(org.stypox.dicio.iris.nlu.SlotReader.wantsTomorrow(text)), locale)) }
             "battery" -> extraReply(extra(org.stypox.dicio.iris.actions.ExtraKind.BATTERY, ""), locale)
             "calculator" -> extraReply(extra(org.stypox.dicio.iris.actions.ExtraKind.CALCULATE, org.stypox.dicio.iris.nlu.NetCommands.clean(text)), locale)
-            "search_web" -> extraReply(extra(org.stypox.dicio.iris.actions.ExtraKind.SEARCH, org.stypox.dicio.iris.nlu.SlotReader.searchQuery(text)), locale)
+            // Searching is the online AI's job (it answers instead of opening a browser); without it Iris says what is missing.
+            "search_web" -> { skill = "search"
+                if (org.stypox.dicio.iris.provider.IrisCloudPreferences.openRouterConsent(context)) askProvider(org.stypox.dicio.iris.nlu.SlotReader.searchQuery(text), lang, say)
+                else Reply(Fallback.message(Fallback.Plan.Knowledge, de, false), ok = false) }
             "music_pause" -> extraReply(extra(org.stypox.dicio.iris.actions.ExtraKind.MEDIA, "pause"), locale)
             "music_next" -> extraReply(extra(org.stypox.dicio.iris.actions.ExtraKind.MEDIA, "next"), locale)
             "music_previous" -> extraReply(extra(org.stypox.dicio.iris.actions.ExtraKind.MEDIA, "previous"), locale)
@@ -561,7 +592,7 @@ class Assistant @Inject constructor(
             "navigation" -> { skill = "navigation"; org.stypox.dicio.iris.nlu.SlotReader.destination(text)?.let { navigateReply(it, de) } ?: Reply(if (de) "Wohin soll ich dich navigieren?" else "Where should I navigate to?", ok = false) }
             "song_recognize" -> { skill = "song"; songReply(lang, locale) }
             "lyrics" -> { skill = "lyrics"
-                val song = app.iris.skills.LyricsCommands.parse(text, lang)
+                val song = app.iris.skills.LyricsCommands.parse(text, lang) ?: workingMemory.get("song")
                 if (song == null) Reply(if (de) "Von welchem Lied soll ich den Text suchen?" else "Which song's lyrics should I look up?", ok = false)
                 else if (!onlineAllowed()) askOnline(text, de, if (de) "den Titel an genius.com" else "the title to genius.com") else lyricsReply(song, de) }
             "translate" -> { skill = "translation"
