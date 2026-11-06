@@ -129,4 +129,11 @@ def rows(rnd):
     for p, ds in [("was habe ich dann {d}", DAYS_DE), ("und was ist dann {d} in der Schule", DAYS_DE), ("wie sieht {d} dann aus", DAYS_DE), ("what do I have then {d}", DAYS_EN), ("and what about school {d}", DAYS_EN)]:
         for d in ds:
             prev = gen.prev_for(rnd, ["school_timetable", "school_next_lesson", "school_room"]); A(gen.ex(p.format(d=d), gen.make_ctx(rnd, prev, rnd.random() < .5, 0), "school_timetable", 1.5, "extra", src_date="utt"))
+
+    # ---- round 5: weather questions about the weather on screen must not be re-asked as a new weather request --------------------------------------------------
+    for p, att in [("soll ich einen Regenschirm mitnehmen", "rain"), ("wird es heute noch regnen", "rain"), ("regnet es heute noch", "rain"), ("brauche ich einen Schirm dafür", "rain"), ("kommt noch Regen", "rain"),
+                   ("should I take an umbrella", "rain"), ("will it still rain today", "rain"), ("is rain coming", "rain"), ("muss ich eine Jacke anziehen", "clothes"), ("do I need a jacket for that", "clothes"),
+                   ("wie kalt ist es dann", "temp"), ("how cold will it be", "temp"), ("wie warm ist es genau", "temp")]:
+        for _ in range(25):
+            A(gen.ex(p, gen.make_ctx(rnd, gen.prev_for(rnd, ["weather"]), rnd.random() < .5, 0), "op_list", 1.5, "extra", nav="none", attr=att))
     return out
