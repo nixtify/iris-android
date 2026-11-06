@@ -84,3 +84,14 @@ At most 8 rounds; stop when two rounds in a row improve the held-out average by 
 
 ## Privacy reminder
 Real school/Untis data, city names, contacts, and Iris's own answers never enter the data. The context text contains list titles only during a running conversation, in memory, and is never logged.
+
+## Measured state (int8 ONNX file through ONNX Runtime in Python, build #73; nothing device-tested)
+| set | n | argmax | note |
+|---|---|---|---|
+| blind10 (fresh, written after the data was frozen, first contact) | 125 | 98.4 % | 98 % answered at 0.60, 99-100 % of those right: the only clean certification set |
+| scenarios10 (fresh multi-turn, first contact: 36/42 acts, 22/23 heads) | 42 | 86 % | then used for data round 4 → now a development set (41/42) |
+| test, blind … blind5, owner_heldout | | 92-99 % | blind2/4/5 are development sets |
+| blind6/7/8, must_work | | 90-98 % | development sets (their errors were studied and data was written for them) |
+| ctx_eval (context cases) | 48 | 47/48 | list navigation 17/17, attribute 16/17 |
+| follow-up fragments without context | 31 | 31/31 not confidently wrong | |
+Known weak spots: "soll ich einen Regenschirm mitnehmen" right after a weather answer re-runs the weather instead of answering from it; "what is the third one" gets attribute subject; small-talk sub-labels are the least confident.
