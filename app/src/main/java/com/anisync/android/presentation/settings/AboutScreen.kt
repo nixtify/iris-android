@@ -145,7 +145,7 @@ private class ExpressiveMorphShape(
 
 private enum class HeroState { Idle, Pressed, Revealed }
 
-private const val AVATAR_URL = "https://avatars.githubusercontent.com/u/41828058?v=4"
+private const val AVATAR_URL = "https://github.com/madebycli.png"
 
 @Composable
 private fun AboutHero(
@@ -345,7 +345,7 @@ private fun AboutHero(
             label = "TitleSwap"
         ) { isRevealed ->
             Text(
-                text = if (isRevealed) "Developed by Mohammed" else stringResource(R.string.app_name),
+                text = if (isRevealed) "Made by madebycli" else stringResource(R.string.app_name),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground,
@@ -362,7 +362,7 @@ private fun AboutHero(
         var versionTapCount by remember { mutableIntStateOf(0) }
         val unlockTaps = 7
         Text(
-            text = stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
+            text = stringResource(R.string.settings_version, "${BuildConfig.VERSION_NAME} · Build #${BuildConfig.BUILD_NUMBER}"),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -433,21 +433,9 @@ fun AboutScreen(
             )
             SettingsDivider()
             SettingsItem(
-                title = stringResource(R.string.settings_anilist_api),
-                subtitle = stringResource(R.string.settings_anilist_api_desc),
-                onClick = { context.launchUrl("https://anilist.co") }
-            )
-            SettingsDivider()
-            SettingsItem(
                 title = stringResource(R.string.settings_links),
                 subtitle = stringResource(R.string.settings_links_desc),
                 onClick = onNavigateToLinks
-            )
-            SettingsDivider()
-            SettingsItem(
-                title = stringResource(R.string.about_improve_translations),
-                subtitle = stringResource(R.string.about_improve_translations_desc, stringResource(R.string.app_name)),
-                onClick = { context.launchUrl("https://hosted.weblate.org/engage/anisync/") }
             )
         }
 
@@ -468,5 +456,5 @@ fun AboutScreen(
 
 private fun Context.copyAppInfo() {
     val clipboard = getSystemService<ClipboardManager>() ?: return
-    clipboard.setPrimaryClip(ClipData.newPlainText("AniSync app info", AppInfo.formatted()))
+    clipboard.setPrimaryClip(ClipData.newPlainText("Iris app info", AppInfo.formatted()))
 }

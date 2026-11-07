@@ -13,15 +13,6 @@ import com.anisync.android.R
 import com.anisync.android.util.launchUrl
 
 /**
- * Data class representing an acknowledgment item.
- */
-private data class AcknowledgmentItem(
-    val nameResId: Int,
-    val descriptionResId: Int,
-    val url: String? = null
-)
-
-/**
  * Acknowledgments screen.
  * Credits non-library contributors: data providers and the community.
  * Library credits live in Open Source Licenses.
@@ -33,23 +24,17 @@ fun AcknowledgmentsScreen(
 ) {
     val context = LocalContext.current
 
-    val dataProviders = listOf(
-        AcknowledgmentItem(
-            nameResId = R.string.acknowledgments_anilist,
-            descriptionResId = R.string.acknowledgments_anilist_desc,
-            url = "https://anilist.co"
-        )
+    // What Iris is based on or talks to. Each one is a separate project with its own licence (the libraries are listed under Licenses).
+    val basedOn = listOf(
+        "AniSync" to ("User interface base (GPL-3.0)" to "https://github.com/Marco-9456/AniSync"),
+        "Dicio" to ("Assistant base, ported parts (GPL-3.0)" to "https://github.com/Stypox/dicio-android"),
+        "Marmalade" to ("Speech recognition and voice output (see Licenses)" to "https://github.com/maxwhipw/marmalade-stt-engines"),
     )
-
-    val community = listOf(
-        AcknowledgmentItem(
-            nameResId = R.string.acknowledgments_contributors,
-            descriptionResId = R.string.acknowledgments_contributors_desc
-        ),
-        AcknowledgmentItem(
-            nameResId = R.string.acknowledgments_users,
-            descriptionResId = R.string.acknowledgments_users_desc
-        )
+    val worksWith = listOf(
+        "Kiyori" to ("Anime tracker (own app)" to "https://github.com/animine-ai/Anihyou"),
+        "Breezy Weather" to ("Weather forecast source" to "https://github.com/breezy-weather/breezy-weather"),
+        "Tasks.org" to ("Task app for reminders" to "https://github.com/tasks/tasks"),
+        "WebUntis" to ("School timetable (your own school account)" to "https://www.untis.at"),
     )
 
     SettingsScreenScaffold(
@@ -57,35 +42,21 @@ fun AcknowledgmentsScreen(
         onBackClick = onBackClick,
         modifier = modifier
     ) {
-        Text(
-            text = stringResource(R.string.settings_acknowledgments_description),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        SettingsSectionLabel(stringResource(R.string.acknowledgments_section_data))
+        SettingsSectionLabel("Based on")
         SettingsGroup {
-            dataProviders.forEach { item ->
-                SettingsItem(
-                    title = stringResource(item.nameResId),
-                    subtitle = stringResource(item.descriptionResId),
-                    onClick = { item.url?.let(context::launchUrl) }
-                )
+            basedOn.forEachIndexed { i, (name, d) ->
+                if (i > 0) SettingsDivider()
+                SettingsItem(title = name, subtitle = d.first, onClick = { context.launchUrl(d.second) })
             }
         }
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        SettingsSectionLabel(stringResource(R.string.acknowledgments_section_community))
+        SettingsSectionLabel("Works with")
         SettingsGroup {
-            community.forEach { item ->
-                SettingsItem(
-                    title = stringResource(item.nameResId),
-                    subtitle = stringResource(item.descriptionResId),
-                    onClick = {}
-                )
+            worksWith.forEachIndexed { i, (name, d) ->
+                if (i > 0) SettingsDivider()
+                SettingsItem(title = name, subtitle = d.first, onClick = { context.launchUrl(d.second) })
             }
         }
 

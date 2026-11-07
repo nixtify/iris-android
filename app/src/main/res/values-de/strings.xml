@@ -252,7 +252,7 @@
     <string name="settings_updates">Updates</string>
     <string name="settings_updates_desc">Nach neuen Versionen suchen</string>
     <string name="settings_links">Links</string>
-    <string name="settings_links_desc">Projekt-Repository und Entwicklerprofil</string>
+    <string name="settings_links_desc">Iris-Repository und Entwicklerprofil</string>
     <string name="auto_update">Automatisches Update</string>
     <string name="enable_auto_update">Beim Start auf Updates hinweisen</string>
     <string name="check_for_updates">Nach Updates suchen</string>
@@ -319,9 +319,9 @@
     <string name="account_sign_in_failed">Anmeldung fehlgeschlagen. Bitte versuche es erneut.</string>
     <string name="account_remove_dialog_title">Konto entfernen?</string>
     <string name="account_remove_dialog_message">%1$s wird von diesem Gerät entfernt. Du kannst dich jederzeit wieder anmelden.</string>
-    <string name="settings_open_source_licenses">Open-Source-Lizenzen</string>
-    <string name="settings_acknowledgments">Danksagungen</string>
-    <string name="settings_acknowledgments_desc">Dank an Mitwirkende und Bibliotheken</string>
+    <string name="settings_open_source_licenses">Lizenzen</string>
+    <string name="settings_acknowledgments">Basiert auf und Referenzen</string>
+    <string name="settings_acknowledgments_desc">Projekte, auf denen Iris aufbaut oder mit denen es arbeitet</string>
     <string name="settings_anilist_api">Unterstützt von AniList</string>
     <string name="settings_anilist_api_desc">Daten bereitgestellt durch die AniList GraphQL API</string>
     <string name="search_settings">Einstellungen durchsuchen</string>

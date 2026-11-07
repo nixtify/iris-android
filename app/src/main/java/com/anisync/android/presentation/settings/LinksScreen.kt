@@ -25,16 +25,16 @@ fun LinksScreen(
         SettingsGroup {
             SettingsItem(
                 title = stringResource(R.string.link_repository),
-                subtitle = "https://github.com/Marco-9456/AniSync",
+                subtitle = "https://github.com/madebycli/Iris",
                 icon = Icons.Outlined.Code,
-                onClick = { context.launchUrl("https://github.com/Marco-9456/AniSync") }
+                onClick = { context.launchUrl("https://github.com/madebycli/Iris") }
             )
             SettingsDivider()
             SettingsItem(
                 title = stringResource(R.string.link_developer),
-                subtitle = "https://github.com/Marco-9456",
+                subtitle = "https://github.com/madebycli",
                 icon = Icons.Outlined.Person,
-                onClick = { context.launchUrl("https://github.com/Marco-9456") }
+                onClick = { context.launchUrl("https://github.com/madebycli") }
             )
         }
     }
