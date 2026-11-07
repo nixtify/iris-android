@@ -94,7 +94,7 @@ object SlotReader {
     private val factLead = Regex("(?iu)^(?:merk dir|merke dir|merk|remember|notier(?:e)?|schreib auf|keep in mind|denk daran|denk dran|note)\\s*(?:dass|that|bitte|please)?\\s*")
     fun fact(input: String): String? = NetCommands.clean(input).replace(factLead, "").trim().takeIf { it.length >= 2 }
 
-    private val taskLead = Regex("(?iu)^(?:bitte\\s+|please\\s+)?(?:erstelle|erstell|füge|lege|leg|trag|schreib|notiere|speichere?|add|create|new|neue|make|put)\\s+(?:mir\\s+|me\\s+)?(?:(?:eine|1|a|an)\\s+)?(?:neue\\s+|new\\s+)?(?:aufgabe|task|to[ -]?do)?\\s*(?:namens\\s+|called\\s+|named\\s+|mit dem titel\\s+|für\\s+|to\\s+|:)?\\s*")
+    private val taskLead = Regex("(?iu)^(?:bitte\\s+|please\\s+)?(?:erstelle|erstell|füge|lege|leg|trag|schreib|notiere|speichere?|add|create|new|neue|make|put)\\s+(?:mir\\s+|me\\s+)?(?:(?:eine|1|a|an)\\s+)?(?:neue\\s+|new\\s+)?(?:aufgabe|task|to[ -]?do)?\\s*(?:(?:für mich|for me|for myself)\\s+)?(?:namens\\s+|called\\s+|named\\s+|mit dem titel\\s+|für\\s+|for\\s+|about\\s+|saying\\s+|that says\\s+|to\\s+|:)?\\s*(?:(?:für mich|for me)\\s+)?")
     fun taskTitle(input: String): String? = NetCommands.clean(input).replace(taskLead, "").trim().trimStart('.', ':', ',', ' ')
         .takeIf { it.length >= 2 && !it.equals("task", true) && !it.equals("aufgabe", true) && !it.matches(Regex("(?i)to[ -]?do")) }
 

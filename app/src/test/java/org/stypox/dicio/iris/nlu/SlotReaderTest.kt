@@ -64,4 +64,11 @@ class PastDatesTest : StringSpec({
         SlotReader.routed("alarm_set", "weck mich gestern um sieben", today)!!.clarification shouldBe Clarification.INVALID_DATE
         SlotReader.routed("calendar_query", "was war gestern im kalender", today)!!.clarification shouldBe null
     }
+
+    "a task's title is only what is to be done, not the words around it" {
+        SlotReader.taskTitle("Can you create a task for me bringing the dog outside?") shouldBe "bringing the dog outside"
+        SlotReader.taskTitle("create a task to call the plumber") shouldBe "call the plumber"
+        SlotReader.taskTitle("erstelle mir eine Aufgabe für mich Brot kaufen") shouldBe "Brot kaufen"
+        SlotReader.taskTitle("add a task called buy milk") shouldBe "buy milk"
+    }
 })
