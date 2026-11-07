@@ -26,13 +26,14 @@ object MusicRecognition {
     @Volatile private var current: Deferred<MusicResult>?=null
     @Volatile private var recorder: AudioRecord?=null
     /** Recording like Audile: a blocking read on its own thread, so the microphone never waits on the UI or on coroutine workers. */
-    private val audioDispatcher = Executors.newSingleThreadExecutor { r -> Thread(r, "iris-song-audio") }.asCoroutineDispatcher()
+    private val audioDispatcher get() = Executors.newSingleThreadExecutor { r -> Thread(r, "iris-song-audio").apply { isDaemon = true } }.asCoroutineDispatcher()
 
     fun cancel() {
         current?.cancel()
         runCatching { recorder?.stop() }
     }
     suspend fun recognize(context: Context, provider: SongProvider = SongProvider.SHAZAM, auddToken: String? = null): MusicResult = supervisorScope {
+        IrisLog.d("Song", "recognize: visible=$visible")
         if(!visible) return@supervisorScope MusicResult.Failed(MusicFailure.NOT_VISIBLE)
         cancel()
         val app=context.applicationContext
@@ -95,7 +96,8 @@ object MusicRecognition {
     private suspend fun recognizeOnce(context: Context, provider: SongProvider, auddToken: String?): MusicResult {
         // The speech recogniser that just heard the question may still be letting go of the microphone.
         delay(250)
-        val samples = record(context) ?: return MusicResult.Failed(MusicFailure.MICROPHONE)
+        IrisLog.d("Song", "recognizeOnce: recording starts")
+        val samples = withTimeoutOrNull(25_000) { record(context) } ?: run { IrisLog.w("Song", "recording failed or timed out"); return MusicResult.Failed(MusicFailure.MICROPHONE) }
         currentCoroutineContext().ensureActive()
         if(!visible)return MusicResult.Failed(MusicFailure.NOT_VISIBLE)
         if (provider == SongProvider.AUDD) {

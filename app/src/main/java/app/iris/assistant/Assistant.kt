@@ -606,7 +606,8 @@ class Assistant @Inject constructor(
             "open_app" -> { skill = "open_app"; openApp(frame.slots["app"].orEmpty(), de).also { r -> if (r.ok) dialog.remember(org.stypox.dicio.iris.dialog.Entity("app", frame.slots["app"].orEmpty())) } }
             "call" -> { skill = "call"; callRequest(frame.slots["person"].orEmpty(), de) }
             "navigation" -> { skill = "navigation"; navigateReply(frame.slots["dest"].orEmpty(), de) }
-            "song_recognize" -> { skill = "song"; songReply(lang, locale) }
+            "song_recognize" -> { skill = "song"
+                songReply(lang, locale).also { r -> (r.card as? ChatCard.Song)?.let { c -> dialog.remember(org.stypox.dicio.iris.dialog.Entity("song", listOfNotNull(c.track.title, c.track.artist).joinToString(" "))) } } }
             "lyrics" -> { skill = "lyrics"
                 val song = frame.slots["song"]?.takeIf { it.isNotBlank() }?.let { app.iris.skills.LyricsCommands.parse(it, lang) ?: app.iris.skills.LyricsCommands.parse("lyrics $it", lang) ?: it } ?: dialog.recent("song")?.title
                 if (song == null) Reply(if (de) "Von welchem Lied soll ich den Text suchen?" else "Which song's lyrics should I look up?", ok = false)
