@@ -977,7 +977,11 @@ class Assistant @Inject constructor(
 
     private suspend fun openApp(name: String, de: Boolean): Reply {
         val apps = favorites.launchableApps()
-        val best = app.iris.skills.FuzzyTitle.rank(name, apps.map { it.first }, limit = 1, threshold = 0.62).firstOrNull()
+        val names = apps.map { it.first }
+        // 1. what this phone learned in the speech training, 2. sounds alike, 3. the ordinary forgiving match.
+        val best = app.iris.skills.AppMatch.alias(context, name)?.takeIf { it in names }
+            ?: app.iris.skills.AppMatch.best(name, names)
+            ?: app.iris.skills.FuzzyTitle.rank(name, names, limit = 1, threshold = 0.62).firstOrNull()
             ?: return Reply(
                 listOf(
                     if (de) "Eine App wie \"$name\" finde ich nicht." else "I cannot find an app like \"$name\".",

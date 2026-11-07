@@ -88,6 +88,7 @@ class SpeechTrainingViewModel @Inject constructor(
                 }
             } catch (e: CancellationException) { throw e } catch (e: Exception) { _state.value = "error" }
             takes += Take(item, final.orEmpty())
+            if (item.kind == "app" && !final.isNullOrBlank()) app.iris.skills.AppMatch.learn(context, final!!, item.text)
             _heard.value = final.orEmpty(); _state.value = "done"
             delay(900)
             if (_index.value < items.size) _index.value += 1

@@ -2,7 +2,7 @@
 """Assembles the training examples (jsonl) from the sentence banks and the dialogue simulator, and the text corpus for vocabulary pruning."""
 import os, sys, json, random, collections
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import gen, gen2
+import gen, gen2, gen3
 from features import compose
 from dataset import build_training, read
 from featurize import normalize
@@ -18,6 +18,7 @@ def main():
     ex = gen.first_turn(base, rnd) + gen.simulate(rnd, 0.6) + gen.timetable(rnd) + gen.subject_and_upcoming(rnd)
     ex = [e for e in ex if normalize(e["text"]) not in held or e["ctx"]]
     ex += [e for e in gen2.rows(rnd) if normalize(e["text"]) not in held]
+    ex += [e for e in gen3.rows(rnd) if normalize(e["text"]) not in held]
     for e in ex:
         if e["act"] == "weather": e["heads"].setdefault("wx", "none")
     os.makedirs(OUT, exist_ok=True)
