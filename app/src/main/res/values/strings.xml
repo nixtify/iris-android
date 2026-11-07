@@ -2427,4 +2427,5 @@
     <string name="tracker_write_desc">Off by default. Lets Iris set an episode count or a list state in the tracker app, only after you said yes in the chat, one show at a time, at most ten changes per hour. The tracker only receives the show’s number and that one value: no titles, no account data. Needs the tracker’s own permission and a tracker version that supports it.</string>
     <string name="services_call_direct">Call directly</string>
     <string name="services_call_direct_desc">Without it, “call X” only opens the phone app with the number filled in. With it, Iris places the call right away after you asked.</string>
+    <string name="general_section_assistant">System assistant</string>
 </resources>

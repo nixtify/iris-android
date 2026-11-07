@@ -26,6 +26,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
+import android.provider.Settings
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -69,6 +72,31 @@ fun GeneralScreen(
         onBackClick = onBackClick,
         modifier = modifier
     ) {
+        val context = androidx.compose.ui.platform.LocalContext.current
+        SettingsSectionLabel(stringResource(R.string.general_section_assistant))
+        SettingsGroup {
+            SettingsItem(
+                icon = Icons.Outlined.Search,
+                title = stringResource(R.string.services_overlay_assistant),
+                subtitle = stringResource(R.string.services_overlay_assistant_desc),
+                onClick = {
+                    if (android.os.Build.VERSION.SDK_INT >= 29) {
+                        val roles = context.getSystemService(android.app.role.RoleManager::class.java)
+                        if (roles?.isRoleAvailable(android.app.role.RoleManager.ROLE_ASSISTANT) == true && !roles.isRoleHeld(android.app.role.RoleManager.ROLE_ASSISTANT)) {
+                            try { context.startActivity(roles.createRequestRoleIntent(android.app.role.RoleManager.ROLE_ASSISTANT)); return@SettingsItem } catch (_: android.content.ActivityNotFoundException) { }
+                        }
+                    }
+                    val intents = listOf(android.content.Intent(Settings.ACTION_VOICE_INPUT_SETTINGS), android.content.Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS), android.content.Intent(Settings.ACTION_SETTINGS))
+                    for (i in intents) { try { context.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); break } catch (_: Exception) { } }
+                },
+            )
+            SettingsItem(
+                icon = Icons.Outlined.Mic,
+                title = stringResource(R.string.services_overlay_open),
+                onClick = { context.startActivity(android.content.Intent(context, com.anisync.android.overlay.OverlayActivity::class.java)) },
+            )
+        }
+
         SettingsSectionLabel(stringResource(R.string.settings_section_tabs_touch))
         SettingsGroup {
             SwitchSettingsItem(

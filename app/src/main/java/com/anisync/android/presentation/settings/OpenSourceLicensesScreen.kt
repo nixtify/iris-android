@@ -23,8 +23,13 @@ private data class OpenSourceLibrary(
     val url: String? = null
 )
 
+// What the app really ships (see app/build.gradle.kts). Native libraries, models and projects Iris is based on are listed under "Based on".
 // Keep versions in sync with gradle/libs.versions.toml when bumping dependencies.
 private val libraries = listOf(
+    OpenSourceLibrary(name = "ONNX Runtime", version = "1.28.0", license = "MIT License", url = "https://onnxruntime.ai"),
+    OpenSourceLibrary(name = "exp4j", version = "0.4.8", license = "Apache License 2.0", url = "https://github.com/fasseg/exp4j"),
+    OpenSourceLibrary(name = "AndroidX Biometric", version = "", license = "Apache License 2.0", url = "https://developer.android.com/jetpack/androidx/releases/biometric"),
+    OpenSourceLibrary(name = "AndroidX WebKit", version = "1.14.0", license = "Apache License 2.0", url = "https://developer.android.com/jetpack/androidx/releases/webkit"),
     OpenSourceLibrary(
         name = "Kotlin",
         version = "2.2.21",
@@ -44,22 +49,10 @@ private val libraries = listOf(
         url = "https://m3.material.io"
     ),
     OpenSourceLibrary(
-        name = "Apollo Kotlin",
-        version = "4.4.3",
-        license = "MIT License",
-        url = "https://www.apollographql.com/docs/kotlin"
-    ),
-    OpenSourceLibrary(
         name = "Hilt (Dagger)",
         version = "2.59.2",
         license = "Apache License 2.0",
         url = "https://dagger.dev/hilt"
-    ),
-    OpenSourceLibrary(
-        name = "Room",
-        version = "2.8.4",
-        license = "Apache License 2.0",
-        url = "https://developer.android.com/training/data-storage/room"
     ),
     OpenSourceLibrary(
         name = "Coil",
@@ -72,18 +65,6 @@ private val libraries = listOf(
         version = "2.9.8",
         license = "Apache License 2.0",
         url = "https://developer.android.com/jetpack/compose/navigation"
-    ),
-    OpenSourceLibrary(
-        name = "WorkManager",
-        version = "2.11.2",
-        license = "Apache License 2.0",
-        url = "https://developer.android.com/topic/libraries/architecture/workmanager"
-    ),
-    OpenSourceLibrary(
-        name = "Glance (AppWidgets)",
-        version = "1.2.0-rc01",
-        license = "Apache License 2.0",
-        url = "https://developer.android.com/jetpack/compose/glance"
     ),
     OpenSourceLibrary(
         name = "kotlinx.serialization",
@@ -104,12 +85,6 @@ private val libraries = listOf(
         url = "https://github.com/jordond/materialkolor"
     ),
     OpenSourceLibrary(
-        name = "Media3 (ExoPlayer)",
-        version = "1.6.1",
-        license = "Apache License 2.0",
-        url = "https://developer.android.com/media/media3"
-    ),
-    OpenSourceLibrary(
         name = "JSoup",
         version = "1.22.2",
         license = "MIT License",
@@ -126,12 +101,6 @@ private val libraries = listOf(
         version = "3.1.0",
         license = "Apache License 2.0",
         url = "https://github.com/Calvin-LL/Reorderable"
-    ),
-    OpenSourceLibrary(
-        name = "LeakCanary",
-        version = "2.14",
-        license = "Apache License 2.0",
-        url = "https://square.github.io/leakcanary"
     ),
     OpenSourceLibrary(
         name = "Security Crypto",
@@ -175,7 +144,7 @@ fun OpenSourceLicensesScreen(
             libraries.forEach { library ->
                 SettingsItem(
                     title = library.name,
-                    subtitle = "${library.version} - ${library.license}",
+                    subtitle = listOf(library.version, library.license).filter { it.isNotBlank() }.joinToString(" - "),
                     onClick = { library.url?.let(context::launchUrl) }
                 )
             }

@@ -141,6 +141,20 @@ fun SettingsScreen(
 
         val allCategories = listOf(
             CategoryData(
+                key = "general",
+                title = stringResource(R.string.settings_general),
+                subtitle = stringResource(R.string.settings_general_desc),
+                icon = Icons.Outlined.Settings,
+                onClick = { onCategorySelected(SettingsCategory.General) }
+            ),
+            CategoryData(
+                key = "lookandfeel",
+                title = stringResource(R.string.settings_look_and_feel),
+                subtitle = stringResource(R.string.settings_look_and_feel_desc),
+                icon = Icons.Outlined.Palette,
+                onClick = { onCategorySelected(SettingsCategory.LookAndFeel) }
+            ),
+            CategoryData(
                 key = "speech",
                 title = stringResource(R.string.speech_title),
                 subtitle = stringResource(R.string.speech_desc),
@@ -183,20 +197,6 @@ fun SettingsScreen(
                 onClick = { onCategorySelected(SettingsCategory.Favorites) }
             ),
             CategoryData(
-                key = "general",
-                title = stringResource(R.string.settings_general),
-                subtitle = stringResource(R.string.settings_general_desc),
-                icon = Icons.Outlined.Settings,
-                onClick = { onCategorySelected(SettingsCategory.General) }
-            ),
-            CategoryData(
-                key = "lookandfeel",
-                title = stringResource(R.string.settings_look_and_feel),
-                subtitle = stringResource(R.string.settings_look_and_feel_desc),
-                icon = Icons.Outlined.Palette,
-                onClick = { onCategorySelected(SettingsCategory.LookAndFeel) }
-            ),
-            CategoryData(
                 key = "storage",
                 title = stringResource(R.string.settings_storage),
                 subtitle = stringResource(R.string.settings_storage_subtitle, uiState.cacheSize),
@@ -206,7 +206,7 @@ fun SettingsScreen(
             CategoryData(
                 key = "about",
                 title = stringResource(R.string.settings_about),
-                subtitle = stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
+                subtitle = stringResource(R.string.settings_version, "${BuildConfig.VERSION_NAME} · Build #${BuildConfig.BUILD_NUMBER}"),
                 icon = Icons.Outlined.Info,
                 onClick = { onCategorySelected(SettingsCategory.About) }
             ),
