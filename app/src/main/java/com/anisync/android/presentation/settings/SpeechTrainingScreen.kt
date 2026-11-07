@@ -54,13 +54,27 @@ class SpeechTrainingViewModel @Inject constructor(
     data class Item(val lang: String, val kind: String, val text: String)
     data class Take(val item: Item, val heard: String)
 
-    val items: List<Item> = buildList {
-        for (s in DE) repeat(2) { add(Item("de", "sentence", s)) }
-        for (s in EN) repeat(2) { add(Item("en", "sentence", s)) }
+    private val sentenceItems: List<Item> = buildList {
+        for (s in DE2) repeat(2) { add(Item("de", "sentence", s)) }
+        for (s in EN2) repeat(2) { add(Item("en", "sentence", s)) }
+    }
+    private val appItems: List<Item> by lazy {
         val pm = context.packageManager
         val apps = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
             .map { it.loadLabel(pm).toString() }.filter { it.isNotBlank() }.distinct().sortedBy { it.lowercase(Locale.ROOT) }
-        for (a in apps) repeat(3) { add(Item("app", "app", a)) }
+        buildList { for (a in apps) repeat(3) { add(Item("app", "app", a)) } }
+    }
+
+    /** "sentences" or "apps": two separate runs, each with its own position. */
+    private val _mode = MutableStateFlow("sentences")
+    val mode: StateFlow<String> = _mode
+    private val positions = mutableMapOf("sentences" to 0, "apps" to 0)
+    val items: List<Item> get() = if (_mode.value == "apps") appItems else sentenceItems
+
+    fun setMode(m: String) {
+        if (m == _mode.value) return
+        job?.cancel(); speech.stop(); positions[_mode.value] = _index.value
+        _mode.value = m; _index.value = positions[m] ?: 0; _state.value = ""; _heard.value = ""
     }
 
     private val _index = MutableStateFlow(0)
@@ -105,29 +119,29 @@ class SpeechTrainingViewModel @Inject constructor(
     override fun onCleared() { job?.cancel(); speech.stop() }
 
     companion object {
-        val DE = listOf(
-            "Wie wird das Wetter morgen", "Wie wird das Wetter am Wochenende", "Wann regnet es das nächste Mal", "Wann ist der nächste sonnige Tag", "Brauche ich heute einen Regenschirm",
-            "Stell einen Timer auf zehn Minuten", "Weck mich morgen um halb sieben", "Wann klingelt mein nächster Wecker", "Wie spät ist es", "Welcher Tag ist heute",
-            "Welcher Raum ist meine nächste Stunde", "Wo muss ich jetzt hin", "Was habe ich morgen in der Schule", "Habe ich Hausaufgaben in Mathe", "Welche Hausaufgaben habe ich für die nächste Stunde",
-            "Wann schreibe ich die nächste Klausur", "Fällt morgen etwas aus", "Wann habe ich am Freitag Schluss", "An welchem Tag habe ich den längsten Schultag", "Gibt es neue Schulnachrichten",
-            "Was steht morgen in meinem Kalender", "Wann ist mein nächster Termin", "Trag morgen um fünfzehn Uhr einen Termin beim Zahnarzt ein", "Erinnere mich daran den Müll rauszubringen", "Welche Aufgaben habe ich noch offen",
-            "Welche Anime laufen heute", "Kommt heute noch ein Anime raus", "Wann kommt die nächste Folge von One Piece", "Ich habe Folge zwölf von Bleach gesehen", "Setze Frieren auf pausiert",
-            "Ruf Mama an", "Navigiere mich zum Bahnhof", "Öffne die Kamera", "Spiel etwas Jazz", "Pausiere die Musik",
-            "Welches Lied läuft gerade", "Zeig mir den Text von Bohemian Rhapsody", "Mach die Taschenlampe an", "Und wieder aus", "Wie viel Akku habe ich noch",
-            "Wie lange hält mein Akku noch", "Schalte das WLAN aus", "Wie viel ist siebzehn mal dreiundzwanzig", "Übersetze guten Morgen ins Englische", "Suche im Internet nach günstigen Flügen",
-            "Erzähl mir einen Witz", "Wie geht es dir", "Wer bist du", "Danke dir", "Tschüss bis später",
+        val DE2 = listOf(
+            "Wird es morgen regnen", "Wie warm wird es heute Nachmittag", "Zeig mir das Wetter für die ganze Woche", "An welchen Tagen scheint die Sonne", "Soll ich eine Jacke mitnehmen",
+            "Stoppe den Timer", "Timer für eine halbe Stunde", "Wecker auf sieben Uhr fünfzehn", "Wie viel Uhr ist es gerade", "Der wievielte ist heute",
+            "In welchem Zimmer habe ich als nächstes Unterricht", "Was habe ich gleich für eine Stunde", "Zeig mir den Stundenplan für Donnerstag", "Was haben wir in Englisch auf", "Wann ist die nächste Mathearbeit",
+            "Gibt es Vertretung morgen", "Wann habe ich am Dienstag frei", "Habe ich eine Freistunde am Mittwoch", "Was ist die letzte Stunde am Freitag", "Hat die Schule mir geschrieben",
+            "Habe ich morgen Termine", "Wann ist der nächste Termin im Kalender", "Neuer Termin am Montag um zehn Uhr Besprechung", "Setz Milch auf meine Einkaufsliste", "Was steht auf meiner Aufgabenliste",
+            "Läuft heute Abend noch ein Anime", "Welche Folgen sind gestern erschienen", "Wann erscheint die neue Staffel von Frieren", "Setze Bleach auf abgeschlossen", "Welche Anime sind verschoben worden",
+            "Ruf bitte Papa an", "Wie komme ich zum Supermarkt", "Starte Spotify", "Mach die Musik leiser aus", "Spiel das nächste Lied",
+            "Erkennst du dieses Lied", "Wie lautet der Text von diesem Lied", "Ich brauche Licht", "Das Licht kannst du wieder ausmachen", "Wie voll ist mein Akku",
+            "Wann ist mein Akku leer", "Mach Bluetooth an", "Was ist die Hälfte von vierhundert", "Wie sagt man Danke auf Französisch", "Such nach einem guten Pizzarezept",
+            "Bring mich zum Lachen", "Wie war dein Tag", "Was kannst du alles", "Das war super", "Bis morgen",
         )
-        val EN = listOf(
-            "What is the weather tomorrow", "Show me the weather for the next week", "When does it rain next", "When is the next sunny day", "Do I need an umbrella today",
-            "Set a timer for ten minutes", "Wake me up tomorrow at half past six", "When is my next alarm", "What time is it", "What is the date today",
-            "Which room is my next lesson in", "Where do I have to go now", "What do I have at school tomorrow", "Do I have homework in maths", "What homework do I have for the next lesson",
-            "When is my next exam", "Is any lesson cancelled tomorrow", "When do I finish on Friday", "Which day is my longest school day", "Any new school messages",
-            "What is on my calendar tomorrow", "When is my next appointment", "Add a dentist appointment tomorrow at three pm", "Remind me to take out the trash", "What tasks are still open",
-            "Which anime air today", "Does any anime still air today", "When does the next episode of One Piece air", "I watched episode twelve of Bleach", "Set Frieren to on hold",
-            "Call mum", "Navigate me to the station", "Open the camera", "Play some jazz", "Pause the music",
-            "What song is this", "Show me the lyrics of Bohemian Rhapsody", "Turn on the flashlight", "And off again", "How much battery do I have left",
-            "How long does my battery last", "Turn the wifi off", "What is seventeen times twenty three", "Translate good morning into French", "Search the web for cheap flights",
-            "Tell me a joke", "How are you", "Who are you", "Thank you", "Bye see you later",
+        val EN2 = listOf(
+            "Will it rain tomorrow", "How warm will it be this afternoon", "Show me the forecast for the whole week", "On which days is it sunny", "Should I take a jacket",
+            "Cancel the timer", "Timer for half an hour", "Alarm for quarter past seven", "What time is it right now", "What day is it today",
+            "Which room is my next class in", "What lesson do I have next", "Show me the timetable for Thursday", "What homework do we have in English", "When is the next maths test",
+            "Is there a substitute lesson tomorrow", "When am I free on Tuesday", "Do I have a free period on Wednesday", "What is the last lesson on Friday", "Did the school write to me",
+            "Do I have appointments tomorrow", "When is the next appointment in the calendar", "New appointment Monday at ten o'clock meeting", "Put milk on my shopping list", "What is on my task list",
+            "Is an anime airing tonight", "Which episodes came out yesterday", "When does the new season of Frieren come out", "Set Bleach to completed", "Which anime got postponed",
+            "Please call dad", "How do I get to the supermarket", "Start Spotify", "Turn the music off", "Play the next song",
+            "Can you recognise this song", "What are the lyrics of this song", "I need some light", "You can switch the light off again", "How full is my battery",
+            "When will my battery be empty", "Turn bluetooth on", "What is half of four hundred", "How do you say thank you in French", "Look up a good pizza recipe",
+            "Make me laugh", "How was your day", "What can you do", "That was great", "See you tomorrow",
         )
     }
 }
@@ -135,6 +149,7 @@ class SpeechTrainingViewModel @Inject constructor(
 @Composable
 fun SpeechTrainingDialog(onClose: () -> Unit, vm: SpeechTrainingViewModel = hiltViewModel()) {
     val context = LocalContext.current
+    val mode by vm.mode.collectAsStateWithLifecycle()
     val index by vm.index.collectAsStateWithLifecycle()
     val state by vm.state.collectAsStateWithLifecycle()
     val heard by vm.heard.collectAsStateWithLifecycle()
@@ -144,6 +159,10 @@ fun SpeechTrainingDialog(onClose: () -> Unit, vm: SpeechTrainingViewModel = hilt
             Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text("Speech training (debug)", style = MaterialTheme.typography.titleLarge)
                 Text("Read each line aloud, one take per line. Every take is a fresh session. ${index.coerceAtMost(vm.items.size)} / ${vm.items.size}", style = MaterialTheme.typography.bodyMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (mode == "sentences") Button(onClick = {}) { Text("Sentences") } else OutlinedButton(onClick = { vm.setMode("sentences") }) { Text("Sentences") }
+                    if (mode == "apps") Button(onClick = {}) { Text("Apps") } else OutlinedButton(onClick = { vm.setMode("apps") }) { Text("Apps") }
+                }
                 Spacer(Modifier.height(8.dp))
                 if (item == null) {
                     Text("Done. Share the table, then paste it to me.", style = MaterialTheme.typography.headlineSmall)
