@@ -197,6 +197,7 @@ class HomeViewModel @Inject constructor(
         answerJob = viewModelScope.launch {
             // A long task (listening to a song) shows its own card while the answer is being made.
             val watcher = launch { assistant.progress.collect { c -> thinking.card = c; thinking.text = if (c == null) "…" else "" } }
+            val announcer = launch { assistant.announce.collect { line -> voice.speak(line, null) } }
             val reply = try {
                 assistant.respond(clean)
             } catch (e: CancellationException) {
@@ -205,12 +206,12 @@ class HomeViewModel @Inject constructor(
                 app.iris.log.IrisLog.w("Assistant", "respond failed: ${e.javaClass.simpleName}")
                 app.iris.assistant.Reply("…", ok = false)
             }
-            watcher.cancel()
+            watcher.cancel(); announcer.cancel()
             // An instant local answer still shows the loading bubble for a moment, so it reads like a conversation.
             if (!reply.quiet) kotlinx.coroutines.delay((MIN_THINKING_MS - (android.os.SystemClock.elapsedRealtime() - askedAt)).coerceAtLeast(0L))
             lines.remove(thinking)
             add(Speaker.IRIS, if (reply.quiet) "" else reply.text, fresh = true, card = reply.card)
-            voice.speak(reply.spoken ?: reply.text, reply.spokenLanguage)
+            (reply.spoken ?: reply.text).takeIf { it.isNotBlank() }?.let { voice.speak(it, reply.spokenLanguage) }
         }
         return answerJob!!
     }

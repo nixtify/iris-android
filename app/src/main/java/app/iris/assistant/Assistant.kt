@@ -96,6 +96,8 @@ class Assistant @Inject constructor(
     val contacts = app.iris.skills.ContactsService(context)
     /** A card shown while a long task runs (listening to a song). */
     val progress = kotlinx.coroutines.flow.MutableStateFlow<ChatCard?>(null)
+    /** Short lines said out loud while a task starts ("Ich höre zu."), before the final answer exists. */
+    val announce = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 8)
     suspend fun glance(): app.iris.skills.Glance = overview.glance(java.util.Locale.getDefault().let { if (it.language == "de") Locale.GERMAN else Locale.ENGLISH })
 
     /** What Iris asked the user back, until it is answered or the user says something else. */
@@ -495,6 +497,7 @@ class Assistant @Inject constructor(
 
     /** "What song is this?": records 8 seconds and asks the provider chosen in Settings. */
     private suspend fun songReply(lang: String, locale: Locale): Reply {
+        announce.tryEmit(if (lang == "de") "Ich höre zu." else "Listening.")
         progress.value = ChatCard.SongListening()
         IrisLog.d("Song", "recognition requested")
         val watcher = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main.immediate).let { sc -> sc.launch {
@@ -972,7 +975,7 @@ class Assistant @Inject constructor(
         else -> false
     }
 
-    private fun openApp(name: String, de: Boolean): Reply {
+    private suspend fun openApp(name: String, de: Boolean): Reply {
         val apps = favorites.launchableApps()
         val best = app.iris.skills.FuzzyTitle.rank(name, apps.map { it.first }, limit = 1, threshold = 0.62).firstOrNull()
             ?: return Reply(
@@ -982,11 +985,14 @@ class Assistant @Inject constructor(
                 ).random(), ok = false,
             )
         val pkg = apps.first { it.first == best }.second
+        val said = if (de) listOf("Ich öffne $best.", "Okay, $best.", "Klar, $best kommt.").random() else listOf("Opening $best.", "Okay, $best.", "Sure, $best coming up.").random()
+        // Said first: the other app takes the screen (and the voice) the moment it opens.
+        announce.tryEmit(said)
+        kotlinx.coroutines.delay(1500)
         val ok = launch(pkg, null)
         IrisLog.d("Assistant", "open app ok=$ok")
-        val say = if (!ok) (if (de) "$best ließ sich nicht öffnen." else "$best would not open.")
-        else if (de) listOf("Ich öffne $best.", "Okay, $best.", "Klar, $best kommt.").random() else listOf("Opening $best.", "Okay, $best.", "Sure, $best coming up.").random()
-        return Reply(say, ok = ok, card = ChatCard.OpenedApp(best, pkg, null), quiet = true, spoken = say)
+        val say = if (!ok) (if (de) "$best ließ sich nicht öffnen." else "$best would not open.") else said
+        return Reply(say, ok = ok, card = ChatCard.OpenedApp(best, pkg, null), quiet = true, spoken = if (ok) "" else say)
     }
 
     private var lastMusic: String? = null
