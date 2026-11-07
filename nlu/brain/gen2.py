@@ -193,4 +193,21 @@ def rows(rnd):
     # weather questions after a weather answer that ask for several days
     for mode, p in [("next_rain", "und wann regnet es als nächstes"), ("next_rain", "and when does it rain next"), ("next_sun", "und der nächste sonnige Tag"), ("next_sun", "and the next sunny day"), ("week", "und die ganze Woche"), ("week", "and for the whole week"), ("rain_days", "und an welchen Tagen regnet es"), ("sun_days", "and which days are sunny")]:
         for _ in range(10): A(gen.ex(p, gen.make_ctx(rnd, gen.prev_for(rnd, ["weather"]), rnd.random() < .5, 0), "weather", 1.5, "extra", wx=mode, src_place="ctx"))
+
+    # ---- round 8 (log of build #76) -----------------------------------------------------------------------------------------------------------------------
+    for p in ["all right", "alright", "okay cool", "fine", "good", "great", "cool", "nice", "sure", "alles klar", "na gut", "schön", "gut so", "passt schon", "perfekt", "super", "right", "I see"]:
+        for _ in range(8): A(gen.ex(p, gen.make_ctx(rnd, None, rnd.random() < .5, 0), "smalltalk", 1.5, "extra"))
+    UNDO_DE = ["mach das rückgängig", "mach das letzte rückgängig", "nimm das zurück", "das letzte wieder zurück", "rückgängig"]
+    UNDO_EN = ["undo the last one", "undo the last change", "can you undo the last one", "undo that", "take that back", "revert that", "undo it"]
+    for last, opp in [("flashlight_on", "flashlight_off"), ("flashlight_off", "flashlight_on"), ("music_play", "music_pause"), ("music_pause", "music_play")]:
+        for p in UNDO_DE + UNDO_EN:
+            for _ in range(5):
+                c = gen.make_ctx(rnd, gen.prev_for(rnd, [last]), rnd.random() < .5, 0)
+                A(gen.ex(p, c, opp, 1.5, "extra"))
+    for p in ["füge Hausaufgaben für Montag zu meinen Aufgaben hinzu", "trag Hausaufgaben für Montag in meine Aufgaben ein", "add homework for Monday to my tasks", "put homework for Monday on my task list", "can you add homework for Monday on my tasks", "schreib Mathe Hausaufgaben auf meine Aufgabenliste"]:
+        for _ in range(6): A(gen.ex(p, {}, "tasks_create", 1.5, "extra"))
+        for _ in range(4): A(gen.ex(p, gen.make_ctx(rnd, gen.prev_for(rnd, ["school_homework", "tasks_list"]), rnd.random() < .5, 0), "tasks_create", 1.5, "extra"))
+    for p in ["open comic room", "open comic you", "open komi ku", "open koumikku", "open comic o", "öffne komi ku", "mach komi ku auf", "open yagar launcher", "open yagara launcher", "open kyuri", "open kyogi"]:
+        for _ in range(5): A(gen.ex(p, {}, "open_app", 1.5, "extra"))
+        for _ in range(3): A(gen.ex(p, gen.make_ctx(rnd, None, rnd.random() < .5, 0), "open_app", 1.5, "extra"))
     return out
