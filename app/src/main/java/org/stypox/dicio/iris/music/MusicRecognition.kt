@@ -37,7 +37,13 @@ object MusicRecognition {
         if(!visible) return@supervisorScope MusicResult.Failed(MusicFailure.NOT_VISIBLE)
         cancel()
         val app=context.applicationContext
-        val task=async(Dispatchers.Default) { recognizeOnce(app, provider, auddToken) }
+        val task=async(Dispatchers.Default) {
+            IrisLog.d("Song", "task started")
+            try { recognizeOnce(app, provider, auddToken) }
+            catch (e: CancellationException) { IrisLog.w("Song", "task cancelled"); throw e }
+            catch (e: Throwable) { IrisLog.w("Song", "task failed: ${e.javaClass.name}: ${e.message?.take(80)}"); MusicResult.Failed(MusicFailure.NATIVE) }
+        }
+        IrisLog.d("Song", "task created active=${task.isActive}")
         current=task
         try { task.await() }
         catch(e: CancellationException) { if(currentCoroutineContext().isActive)MusicResult.Cancelled else throw e }

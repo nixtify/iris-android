@@ -441,6 +441,16 @@ fun AboutScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
+        // Debug and perf builds only: read sentences aloud so the speech recogniser's real mistakes become training data.
+        var trainingOpen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+        if (BuildConfig.FULL_LOGS) {
+            SettingsGroup {
+                SettingsItem(title = "Speech training (debug)", subtitle = "Read sentences and your app names aloud; share what was heard", onClick = { trainingOpen = true })
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+            if (trainingOpen) SpeechTrainingDialog(onClose = { trainingOpen = false })
+        }
+
         SettingsGroup {
             SettingsItem(
                 title = stringResource(R.string.settings_copy_app_info),
