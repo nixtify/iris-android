@@ -37,7 +37,9 @@ class HomeViewModel @Inject constructor(
     private val speech: SpeechEngineManager,
     private val assistant: app.iris.assistant.Assistant,
     private val voice: app.iris.assistant.VoiceOutput,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val appContext: android.content.Context,
 ) : ViewModel() {
+    private val focus = app.iris.voice.ListenFocus(appContext)
     private var answerJob: Job? = null
     private val _listening = MutableStateFlow(false)
     /** True for the whole voice conversation: listening, thinking, speaking. The input bar is locked meanwhile. */
@@ -114,7 +116,9 @@ class HomeViewModel @Inject constructor(
                 app.iris.log.IrisLog.d("Speech", "listen start")
                 var finalText: String? = null
                 try {
-                    speech.listen(ListenSurface.APPS, language = null, shortCommand = true).collect { event ->
+                    // Other audio pauses while Iris listens; the bar shows a dot until the first words arrive (the first start loads the model).
+                    focus.take(); _heard.value = "…"
+                    speech.listen(ListenSurface.APPS, language = null, pauseSeconds = app.iris.voice.ListenEnvironment.pauseSeconds(appContext), shortCommand = true).collect { event ->
                         when (event) {
                             SttEvent.Listening -> _listening.value = true
                             is SttEvent.Partial -> _heard.value = event.text
@@ -132,6 +136,7 @@ class HomeViewModel @Inject constructor(
                 } catch (e: Exception) {
                     onProblem(ListenProblem.Failed(e.message ?: e.javaClass.simpleName))
                 } finally {
+                    focus.give()
                     _listening.value = false
                     _heard.value = ""
                     _voiceSession.value = false // the bar is free again while she thinks and speaks
@@ -164,7 +169,7 @@ class HomeViewModel @Inject constructor(
     val glance: StateFlow<app.iris.skills.Glance?> = _glance
     fun refreshGlance() { viewModelScope.launch { _glance.value = runCatching { assistant.glance() }.getOrNull() } }
 
-    init { viewModelScope.launch { runCatching { voice.warmUp() } }; assistant.warmUpNlu(); refreshGlance() }
+    init { viewModelScope.launch { runCatching { voice.warmUp() } }; viewModelScope.launch { runCatching { speech.warmUp() } }; assistant.warmUpNlu(); refreshGlance() }
 
     val lines = mutableStateListOf<Line>()
     var draft by mutableStateOf("")

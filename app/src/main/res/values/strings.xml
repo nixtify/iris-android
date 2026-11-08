@@ -2428,4 +2428,9 @@
     <string name="services_call_direct">Call directly</string>
     <string name="services_call_direct_desc">Without it, “call X” only opens the phone app with the number filled in. With it, Iris places the call right away after you asked.</string>
     <string name="general_section_assistant">System assistant</string>
+    <string name="speech_section_environment">Environment</string>
+    <string name="speech_environment">Surroundings</string>
+    <string name="speech_environment_quiet">Quiet room: ends the sentence after a short pause (tap to change)</string>
+    <string name="speech_environment_normal">Normal: uses the end-of-speech setting below (tap to change)</string>
+    <string name="speech_environment_noisy">Noisy (street, shop, traffic): waits longer so words are not cut off (tap to change)</string>
 </resources>

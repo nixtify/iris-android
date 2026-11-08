@@ -92,6 +92,18 @@ fun SpeechRecognitionScreen(
             )
         }
 
+        SettingsSectionLabel(stringResource(R.string.speech_section_environment))
+        SettingsGroup {
+            val envContext = androidx.compose.ui.platform.LocalContext.current
+            var env by rememberSaveable { mutableStateOf(app.iris.voice.ListenEnvironment.get(envContext)) }
+            SettingsItem(
+                icon = Icons.Outlined.GraphicEq,
+                title = stringResource(R.string.speech_environment),
+                subtitle = stringResource(when (env) { app.iris.voice.ListenEnvironment.QUIET -> R.string.speech_environment_quiet; app.iris.voice.ListenEnvironment.NOISY -> R.string.speech_environment_noisy; else -> R.string.speech_environment_normal }),
+                onClick = { env = (env + 1) % 3; app.iris.voice.ListenEnvironment.set(envContext, env) },
+            )
+        }
+
         SettingsSectionLabel(stringResource(R.string.speech_section_behavior))
         SettingsGroup {
             SettingsItem(

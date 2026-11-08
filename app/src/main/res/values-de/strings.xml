@@ -1415,4 +1415,9 @@
     <string name="services_call_direct">Direkt anrufen</string>
     <string name="services_call_direct_desc">Ohne das öffnet „ruf X an“ nur die Telefon-App mit der Nummer. Mit der Erlaubnis wählt Iris sofort, nachdem du darum gebeten hast.</string>
     <string name="general_section_assistant">Systemassistent</string>
+    <string name="speech_section_environment">Umgebung</string>
+    <string name="speech_environment">Umgebung</string>
+    <string name="speech_environment_quiet">Ruhiger Raum: beendet den Satz nach kurzer Pause (zum Ändern tippen)</string>
+    <string name="speech_environment_normal">Normal: nutzt die Einstellung „Ende der Sprache“ (zum Ändern tippen)</string>
+    <string name="speech_environment_noisy">Laut (Straße, Supermarkt, Verkehr): wartet länger, damit keine Wörter abgeschnitten werden (zum Ändern tippen)</string>
 </resources>
