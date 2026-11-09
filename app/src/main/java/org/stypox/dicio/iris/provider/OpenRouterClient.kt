@@ -15,6 +15,7 @@ import kotlin.coroutines.resumeWithException
 
 /** Direct HTTPS calls from the phone to OpenRouter. No Iris server, no proxy, no logging of keys or content. */
 class OpenRouterClient(private val http: OkHttpClient = OkHttpClient.Builder().callTimeout(60, TimeUnit.SECONDS).build()) {
+    fun cancelAll() = http.dispatcher.cancelAll()
     suspend fun models(apiKey: String?): List<OpenRouterModel> {
         val request = Request.Builder().url(OpenRouterProtocol.MODELS_ENDPOINT).apply { if (apiKey != null) header("Authorization", "Bearer $apiKey") }.build()
         val (code, body) = execute(request)

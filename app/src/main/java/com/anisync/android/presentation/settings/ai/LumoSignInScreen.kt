@@ -17,6 +17,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -31,8 +32,9 @@ import org.stypox.dicio.iris.lumo.LumoSession
 fun LumoSignInScreen(onBackClick: () -> Unit) {
     // Back first steps back inside the web page (and closes a sign-in pop-up), then leaves.
     BackHandler { if (!LumoSession.goBack()) onBackClick() }
+    val reportHeight=app.iris.lumo.LocalLumoToolbarHeight.current
     Column(Modifier.fillMaxSize()) {
-        Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+        Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth().onSizeChanged { reportHeight(it.height) }) {
             Row(Modifier.statusBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { if (!LumoSession.goBack()) onBackClick() }) {
                     Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.navigate_back))

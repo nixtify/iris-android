@@ -37,7 +37,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
     val container = remember { LumoWebContainer(context) }
     DisposableEffect(container) { onDispose { container.dispose() } }
     var wasShown by remember { mutableStateOf(false) }
-    LaunchedEffect(showPage) { if (showPage) wasShown = true else LumoSession.pageLoaded(container.main, captureSelection = wasShown) }
+    LaunchedEffect(showPage) { if (showPage) { wasShown = true; LumoSession.beginInteractiveSelection() } else LumoSession.pageLoaded(container.main, captureSelection = wasShown) }
     AndroidView(factory = { container }, modifier = modifier.clipToBounds().graphicsLayer { alpha = if (showPage) 1f else 0f }, update = { it.setInteractive(showPage) })
 }
 

@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ai_title">AI assistant</string>
+    <string name="ai_enable">Use online AI</string>
+    <string name="ai_enable_desc">Unanswered questions go to the selected provider. Off by default.</string>
+    <string name="ai_consent">Allow sending questions</string>
+    <string name="ai_provider">AI provider</string>
+    <string name="ai_section_online">Online AI</string>
+    <string name="ai_section_provider">Provider</string>
+    <string name="ai_model">Model</string>
+    <string name="ai_model_none">No model selected</string>
+    <string name="ai_key_label">API key</string>
+    <string name="ai_key_missing">No API key saved</string>
+    <string name="ai_key_saved">API key encrypted on this device</string>
+    <string name="ai_key_save">Save</string>
+    <string name="ai_key_remove">Remove key</string>
+    <string name="ai_key_invalid">Invalid API key</string>
+    <string name="ai_models_empty">No models available. Enter a model ID.</string>
+    <string name="ai_models_failed">Could not load models.</string>
+    <string name="ai_allow_paid">Allow paid models</string>
+    <string name="ai_allow_paid_desc">Billed to your OpenRouter account.</string>
+    <string name="ai_deny_collection">Avoid prompt collection</string>
+    <string name="ai_deny_collection_desc">May exclude some models.</string>
+    <string name="ai_provider_custom">Custom API</string>
+    <string name="ai_provider_custom_desc">OpenAI-compatible endpoint</string>
+    <string name="ai_custom_setup">Set up endpoint</string>
+    <string name="ai_custom_url">Base URL (https://…/v1)</string>
+    <string name="ai_provider_openrouter_desc">Your API key; free and paid models</string>
+    <string name="ai_provider_lumo_desc">Your Proton session; no API key</string>
+    <string name="lumo_status">Connection</string>
+    <string name="lumo_status_off">Online AI is off</string>
+    <string name="lumo_status_ready">Connected</string>
+    <string name="lumo_status_waiting">Session not ready. Open the webpage.</string>
+    <string name="lumo_sign_in">Sign in to Proton</string>
+    <string name="lumo_sign_in_done">Done</string>
+    <string name="lumo_sign_in_title">Lumo webpage</string>
+    <string name="lumo_new_chat">New conversation</string>
+    <string name="lumo_reload">Reload webpage</string>
+    <string name="lumo_clear">Delete local web data</string>
+    <string name="lumo_test">Test connection</string>
+    <string name="lumo_test_ok">Lumo answered.</string>
+    <string name="lumo_test_failed">No answer. Check the webpage and try again.</string>
+    <string name="cloud_consent_detail">%1$s (%2$s) and its model providers receive questions and permitted context. Charges may apply.</string>
+    <string name="cloud_model_free">Free</string>
+    <string name="cloud_model_paid">Paid</string>
+    <string name="cloud_load_models">Load available models</string>
+    <string name="cloud_load_models_detail">Connect only when tapped.</string>
+    <string name="cloud_get_key">Get an API key</string>
+    <string name="cloud_settings_error">Check provider, API key, model and consent.</string>
+    <string name="cloud_model_id">Model ID</string>
+    <string name="cloud_model_id_detail">Enter the exact model ID or choose from the provider list.</string>
+    <string name="cloud_session_failed">Session unavailable. Check the webpage.</string>
+    <string name="cloud_preset">Preset</string>
+    <string name="cloud_preset_fast">Fast</string>
+    <string name="cloud_preset_balanced">Balanced</string>
+    <string name="cloud_preset_thinking">Thinking</string>
+    <string name="cloud_preset_custom">Custom</string>
+    <string name="cloud_response">Response mode</string>
+    <string name="cloud_response_fast">Fast response</string>
+    <string name="cloud_response_thinking">Thinking response</string>
+    <string name="cloud_choice_applied">Selection confirmed by Lumo.</string>
+    <string name="cloud_choice_pending">Saved; not confirmed by Lumo. Availability depends on your account. Open the webpage to check.</string>
+    <string name="cloud_choice_detail">Saved choices are restored when the session is ready.</string>
+    <string name="cloud_lumo_web">Lumo webpage and session</string>
+    <string name="cloud_show_webview">Show WebView</string>
+    <string name="cloud_show_webview_detail">Open the current page without signing out.</string>
+    <string name="cloud_guest_cleanup">Automatic guest cleanup</string>
+    <string name="cloud_guest_cleanup_detail">Clear guest web data after limits. Provider limits still apply.</string>
+    <string name="cloud_clear_detail">Signs out of Lumo. Iris settings and saved model choices remain.</string>
+    <string name="cloud_confirm_action">Should I run: %1$s?</string>
+    <string name="cloud_proposal_expired">This proposal expired. Please ask again.</string>
+    <string name="cloud_proposal_refused">The local Brain could not validate this proposal. Nothing was executed.</string>
+    <string name="ai_provider_lumo" translatable="false">Lumo (Proton)</string>
+    <string name="ai_provider_openrouter" translatable="false">OpenRouter</string>
+    <string name="ai_section_lumo" translatable="false">Lumo</string>
+    <string name="ai_section_openrouter" translatable="false">OpenRouter</string>
+    <string name="cloud_lumo_lite" translatable="false">Lumo Lite</string>
+    <string name="cloud_lumo_max" translatable="false">Lumo Max</string>
+    <string name="cloud_lumo_apertus" translatable="false">Apertus 1.5</string>
+    <string name="cloud_lumo_preview" translatable="false">Lumo Preview</string>
+    <string name="cloud_brand_free" translatable="false">Kai</string>
+    <string name="cloud_brand_atlascloud" translatable="false">Atlas Cloud</string>
+    <string name="cloud_brand_groqcloud" translatable="false">GroqCloud</string>
+    <string name="cloud_brand_xai" translatable="false">xAI</string>
+    <string name="cloud_brand_requesty" translatable="false">Requesty</string>
+    <string name="cloud_brand_nvidia" translatable="false">NVIDIA</string>
+    <string name="cloud_brand_gemini" translatable="false">Gemini</string>
+    <string name="cloud_brand_anthropic" translatable="false">Anthropic</string>
+    <string name="cloud_brand_openai" translatable="false">OpenAI</string>
+    <string name="cloud_brand_deepseek" translatable="false">DeepSeek</string>
+    <string name="cloud_brand_mistral" translatable="false">Mistral</string>
+    <string name="cloud_brand_cerebras" translatable="false">Cerebras</string>
+    <string name="cloud_brand_ollamacloud" translatable="false">Ollama Cloud</string>
+    <string name="cloud_brand_longcat" translatable="false">LongCat</string>
+    <string name="cloud_brand_together" translatable="false">Together AI</string>
+    <string name="cloud_brand_huggingface" translatable="false">Hugging Face</string>
+    <string name="cloud_brand_venice" translatable="false">Venice AI</string>
+    <string name="cloud_brand_moonshot" translatable="false">Moonshot AI</string>
+    <string name="cloud_brand_zai" translatable="false">Z.AI</string>
+    <string name="cloud_brand_zai_coding_plan" translatable="false">Z.AI Coding Plan</string>
+    <string name="cloud_brand_minimax" translatable="false">MiniMax</string>
+    <string name="cloud_brand_aihubmix" translatable="false">AIHubMix</string>
+    <string name="cloud_brand_deepinfra" translatable="false">Deep Infra</string>
+    <string name="cloud_brand_fireworksai" translatable="false">Fireworks AI</string>
+    <string name="cloud_brand_opencode" translatable="false">OpenCode</string>
+    <string name="cloud_brand_publicai" translatable="false">Public AI</string>
+    <string name="cloud_brand_aihorde" translatable="false">AI Horde</string>
+    <string name="cloud_brand_1minai" translatable="false">1min.AI</string>
+    <string name="cloud_brand_perplexity" translatable="false">Perplexity</string>
+</resources>

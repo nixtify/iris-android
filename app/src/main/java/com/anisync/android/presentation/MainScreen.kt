@@ -1,6 +1,13 @@
 package com.anisync.android.presentation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.ui.platform.LocalDensity
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.anisync.android.presentation.components.alert.ToastManager
 import androidx.navigation.compose.rememberNavController
@@ -35,18 +42,23 @@ fun MainScreen(toastManager: ToastManager = hiltViewModel<ToastViewModel>().toas
         // to the front on the Proton sign-in screen. It exists only while Lumo is the chosen, enabled provider.
         val lumoOn by org.stypox.dicio.iris.lumo.LumoPreferences.enabled.collectAsStateWithLifecycle()
         val provider by org.stypox.dicio.iris.provider.IrisCloudPreferences.provider.collectAsStateWithLifecycle()
+        val consent by org.stypox.dicio.iris.provider.IrisCloudPreferences.consentState.collectAsStateWithLifecycle()
+        var toolbarHeight by remember { mutableIntStateOf(0) }
+        val density=LocalDensity.current
         val route by navController.currentBackStackEntryAsState()
         val onSignIn = route?.destination?.route?.contains("LumoSignIn") == true
         androidx.compose.runtime.LaunchedEffect(Unit) {
             org.stypox.dicio.iris.lumo.LumoSession.configure {
-                org.stypox.dicio.iris.lumo.LumoConfiguration(if (java.util.Locale.getDefault().language == "de") "de" else "en", emptyList())
+                org.stypox.dicio.iris.lumo.LumoConfiguration(if (java.util.Locale.getDefault().language == "de") "de" else "en", org.stypox.dicio.iris.provider.CloudActionPolicy.capabilities)
             }
         }
         androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
-            if (lumoOn && provider == org.stypox.dicio.iris.provider.CloudProviderId.LUMO) {
-                app.iris.lumo.LumoHost(showPage = onSignIn, modifier = androidx.compose.ui.Modifier.fillMaxSize().zIndex(0f))
+            if (lumoOn && consent && provider == org.stypox.dicio.iris.provider.CloudProviderId.LUMO) {
+                app.iris.lumo.LumoHost(showPage = onSignIn, modifier = (if(onSignIn) androidx.compose.ui.Modifier.padding(top=with(density){toolbarHeight.toDp()}).navigationBarsPadding().imePadding() else androidx.compose.ui.Modifier).fillMaxSize().zIndex(0f))
             }
-            IrisNavHost(navController = navController, startDestination = start, modifier = androidx.compose.ui.Modifier.zIndex(1f))
+            androidx.compose.runtime.CompositionLocalProvider(app.iris.lumo.LocalLumoToolbarHeight provides { toolbarHeight=it }) {
+                IrisNavHost(navController = navController, startDestination = start, modifier = androidx.compose.ui.Modifier.zIndex(1f))
+            }
         }
         TopToastHost(toastManager)
     }

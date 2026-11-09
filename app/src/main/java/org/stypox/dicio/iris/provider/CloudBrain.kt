@@ -16,22 +16,56 @@ import org.stypox.dicio.iris.lumo.LumoUnavailable
 object CloudBrain {
     private val lock = Any()
     private val history = ArrayDeque<OpenRouterProtocol.Message>()
-    private val client by lazy { OpenRouterClient() }
+    private val generation = java.util.concurrent.atomic.AtomicLong()
+    private val remoteHolder=lazy { RemoteClient() }
+    private val clientHolder=lazy { OpenRouterClient() }
+    private val remote get()=remoteHolder.value
+    private val client get()=clientHolder.value
 
     /** Stateless providers (OpenRouter) get a short local history; Lumo keeps its own chat. */
     fun remember(input: String, reply: String) = synchronized(lock) {
         history.addLast(OpenRouterProtocol.Message("user", input.take(1500))); history.addLast(OpenRouterProtocol.Message("assistant", reply.take(1500)))
         while (history.size > 8 || history.sumOf { it.content.length } > OpenRouterProtocol.MAX_HISTORY_CHARS) history.removeFirst()
     }
-    fun forgetConversation() = synchronized(lock) { history.clear() }
+    fun forgetConversation() = synchronized(lock) {
+        history.clear(); generation.incrementAndGet()
+        if(remoteHolder.isInitialized()) remote.cancelAll()
+        if(clientHolder.isInitialized()) client.cancelAll()
+    }
     private fun snapshot() = synchronized(lock) { history.toList() }
 
-    suspend fun plan(context: Context, input: String, language: String, capabilities: List<LumoCapability>, receipt: String?, persona: String, currentInfo: Boolean): LumoReply =
-        when (IrisCloudPreferences.provider(context)) {
+    suspend fun plan(context: Context, input: String, language: String, capabilities: List<LumoCapability>, receipt: String?, persona: String, currentInfo: Boolean): LumoReply {
+        if (!LumoPreferences.isEnabled(context) || !IrisCloudPreferences.consent(context)) throw LumoUnavailable("disabled")
+        val revision=generation.get()
+        val reply=when (IrisCloudPreferences.provider(context)) {
             CloudProviderId.LUMO -> LumoSession.plan(input, language, capabilities, receipt, persona, currentInfo)
             CloudProviderId.OPENROUTER -> planOpenRouter(context, input, language, capabilities, receipt, persona, currentInfo)
             CloudProviderId.CUSTOM -> planCustom(context, input, language, capabilities, receipt, persona, currentInfo)
+            else -> planRemote(context,input,language,capabilities,receipt,persona,currentInfo)
         }
+        if(generation.get()!=revision) throw LumoUnavailable("cancelled")
+        return reply
+    }
+    private suspend fun planRemote(context:Context,input:String,language:String,capabilities:List<LumoCapability>,receipt:String?,persona:String,currentInfo:Boolean):LumoReply {
+        if(currentInfo) throw LumoUnavailable("no_search")
+        val id=IrisCloudPreferences.provider(context)
+        val service=CloudCatalog.find(id) ?: throw CloudException(CloudFailure.SETUP)
+        val key=IrisCloudPreferences.remoteKey(context,id)
+        if(service.keyRequired && key==null) throw CloudException(CloudFailure.SETUP)
+        val model=IrisCloudPreferences.remoteModel(context,id)
+        if(model.isBlank()) throw CloudException(CloudFailure.NO_MODEL)
+        return LumoPlanner.plan(input,language,capabilities,receipt,persona=persona) { prompt,request ->
+            val(system,user)=OpenRouterProtocol.split(prompt)
+            OpenRouterProtocol.toProtocol(remote.complete(service,key,model,system,snapshot(),user),request)
+        }
+    }
+    suspend fun listRemoteModels(context:Context,id:CloudProviderId):List<RemoteProtocol.Model> {
+        if(!IrisCloudPreferences.consent(context,id)) throw CloudException(CloudFailure.SETUP)
+        val service=CloudCatalog.find(id) ?: throw CloudException(CloudFailure.SETUP)
+        val key=IrisCloudPreferences.remoteKey(context,id)
+        if(service.keyRequired && key.isNullOrBlank()) throw CloudException(CloudFailure.SETUP)
+        return remote.models(service,key)
+    }
 
     private suspend fun planOpenRouter(context: Context, input: String, language: String, capabilities: List<LumoCapability>, receipt: String?, persona: String, currentInfo: Boolean): LumoReply {
         if (!LumoPreferences.isEnabled(context)) throw LumoUnavailable("disabled")

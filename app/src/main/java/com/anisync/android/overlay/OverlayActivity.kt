@@ -146,9 +146,10 @@ private fun OverlayScreen(listenOnOpen: Boolean, invocationId: Long, onClose: ()
     }
     val cloudEnabled by org.stypox.dicio.iris.lumo.LumoPreferences.enabled.collectAsStateWithLifecycle()
     val provider by org.stypox.dicio.iris.provider.IrisCloudPreferences.provider.collectAsStateWithLifecycle()
+    val cloudConsent by org.stypox.dicio.iris.provider.IrisCloudPreferences.consentState.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) {
         org.stypox.dicio.iris.lumo.LumoSession.configure {
-            org.stypox.dicio.iris.lumo.LumoConfiguration(if (java.util.Locale.getDefault().language == "de") "de" else "en", emptyList())
+            org.stypox.dicio.iris.lumo.LumoConfiguration(if (java.util.Locale.getDefault().language == "de") "de" else "en", org.stypox.dicio.iris.provider.CloudActionPolicy.capabilities)
         }
     }
     val listening by viewModel.listening.collectAsStateWithLifecycle()
@@ -187,7 +188,7 @@ private fun OverlayScreen(listenOnOpen: Boolean, invocationId: Long, onClose: ()
             onDrawBehind { drawRect(shadow) }
         }.navigationBarsPadding().imePadding(),
     ) {
-        if (cloudEnabled && provider == org.stypox.dicio.iris.provider.CloudProviderId.LUMO) {
+        if (cloudEnabled && cloudConsent && provider == org.stypox.dicio.iris.provider.CloudProviderId.LUMO) {
             app.iris.lumo.LumoHost(showPage = false, modifier = Modifier.fillMaxSize())
         }
         // Native outside-tap layer covers the non-interactive website; only the bottom conversation takes input.

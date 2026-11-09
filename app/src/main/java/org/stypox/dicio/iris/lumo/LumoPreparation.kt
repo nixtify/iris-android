@@ -117,6 +117,8 @@ internal object LumoContextVerdict {
 
 /** Returning from the Lumo page must not discard a prepared chat unless the user really changed the selection. */
 internal object LumoSelectionChange {
+    fun rememberFromWeb(stored:Pair<String,String>,before:Pair<String,String>?,after:Pair<String,String>):Boolean =
+        after != ("" to "") && (stored == ("" to "") || (before != null && changed(before.first,before.second,after.first,after.second)))
     fun changed(storedModel: String, storedResponse: String, newModel: String, newResponse: String): Boolean {
         if (newModel.isEmpty() && newResponse.isEmpty()) return false
         val modelChanged = newModel.isNotEmpty() && newModel != storedModel

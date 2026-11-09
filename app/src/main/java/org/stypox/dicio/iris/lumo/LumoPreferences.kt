@@ -9,12 +9,15 @@ import kotlinx.coroutines.flow.StateFlow
 object LumoPreferences {
     @Volatile var revision: Long = 0; private set
     private var store: SharedPreferences? = null
+    private val _selection = MutableStateFlow("" to "")
+    val desiredSelection: StateFlow<Pair<String,String>> = _selection
     private val _enabled = MutableStateFlow(false)
     val enabled: StateFlow<Boolean> = _enabled
     @Synchronized fun initialize(context: Context) {
         if (store == null) {
             store = context.applicationContext.getSharedPreferences("iris-lumo", Context.MODE_PRIVATE)
             _enabled.value = store!!.getBoolean("enabled", false)
+            _selection.value = selection()
         }
     }
     fun localFirst(context: Context): Boolean { initialize(context); return store!!.getBoolean("local-first", true) }
@@ -33,6 +36,12 @@ object LumoPreferences {
         if (model in setOf("lumo-lite", "lumo-max", "apertus-15", "lumo-preview")) edit.putString("model", model)
         if (response in setOf("fast", "thinking")) edit.putString("response", response)
         edit.apply()
+        _selection.value = selection()
+    }
+    fun setDesiredSelection(context: Context, choice: LumoChoice) {
+        initialize(context)
+        rememberSelection(choice.model, choice.response)
+        invalidateProposals()
     }
     fun invalidateProposals() { revision++ }
     fun isEnabled(context: Context): Boolean { initialize(context); return _enabled.value }
@@ -40,6 +49,6 @@ object LumoPreferences {
         initialize(context)
         store!!.edit().putBoolean("enabled", value).apply()
         _enabled.value = value
-        if (!value) { revision++; LumoSession.clearReceipt(); LumoSession.abortAll() }
+        if (!value) { org.stypox.dicio.iris.provider.CloudBrain.forgetConversation(); revision++; LumoSession.clearReceipt(); LumoSession.abortAll() }
     }
 }

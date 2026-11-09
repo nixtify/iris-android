@@ -108,6 +108,7 @@ class Assistant @Inject constructor(
         data class Draft(val draft: CalendarDraft) : Pending
         data class Choose(val draft: CalendarDraft, val calendars: List<DeviceCalendar>, val start: Instant) : Pending
         data class RunAction(val action: UserAction) : Pending
+        data class CloudProposal(val frame: org.stypox.dicio.iris.dialog.Frame, val command: String, val provider: org.stypox.dicio.iris.provider.CloudProviderId, val created: Long) : Pending
         /** Asked once before the first online lookup (lyrics, translation); a yes is remembered. [rerun] is the original sentence. */
         data class Online(val rerun: String) : Pending
         /** Filen fork: "remind me to X" without a time; the next sentence is the time and both go to the task app. */
@@ -262,7 +263,7 @@ class Assistant @Inject constructor(
         is Pending.ReminderWhat -> "slot" to "title"
         is Pending.ReminderWhen -> "slot" to "time"
         is Pending.Choose, is Pending.Choose2, is Pending.CallChoose -> "choice" to ""
-        is Pending.ConfirmAction, is Pending.Confirm, is Pending.RunAction, is Pending.Online -> "confirm" to ""
+        is Pending.CloudProposal, is Pending.ConfirmAction, is Pending.Confirm, is Pending.RunAction, is Pending.Online -> "confirm" to ""
     }
 
     private fun done(frame: org.stypox.dicio.iris.dialog.Frame, r: Reply): Reply {
@@ -834,6 +835,14 @@ class Assistant @Inject constructor(
             is Pending.CallChoose -> if (no) cancelled() else if (!pick) null else
                 org.stypox.dicio.iris.dialog.PickTalk.pick(input, open.entries.map { org.stypox.dicio.iris.dialog.Entity("contact", it.name, mapOf("label" to it.label.orEmpty())) })
                     ?.let { callEntry(open.entries[it], de) }
+            is Pending.CloudProposal -> if (no) cancelled() else if (!yes) null else {
+                if (!org.stypox.dicio.iris.provider.CloudActionPolicy.fresh(open.created,android.os.SystemClock.elapsedRealtime()) ||
+                    open.provider != org.stypox.dicio.iris.provider.IrisCloudPreferences.provider(context) ||
+                    !org.stypox.dicio.iris.provider.IrisCloudPreferences.consent(context) ||
+                    !org.stypox.dicio.iris.lumo.LumoPreferences.isEnabled(context))
+                    Reply(cloudText(locale,com.anisync.android.R.string.cloud_proposal_expired),ok=false)
+                else runStep(open.frame,open.command,lang,locale,say) ?: Reply(cloudText(locale,com.anisync.android.R.string.cloud_proposal_refused),ok=false)
+            }
             is Pending.RunAction -> if (yes) runFavorite(open.action, say) else if (no) cancelled() else null
             is Pending.Confirm -> if (yes) save(open, locale, say) else if (no) cancelled() else null
         }
@@ -928,6 +937,10 @@ class Assistant @Inject constructor(
         return parts.joinToString(" ")
     }
 
+    private fun cloudText(locale:Locale,id:Int,vararg args:Any):String = context.createConfigurationContext(
+        android.content.res.Configuration(context.resources.configuration).apply { setLocale(locale) }
+    ).getString(id,*args)
+
     private suspend fun askProvider(
         text: String,
         lang: String,
@@ -938,34 +951,43 @@ class Assistant @Inject constructor(
         // One consent covers whichever provider is chosen: nothing leaves the phone without it.
         if (!org.stypox.dicio.iris.provider.IrisCloudPreferences.openRouterConsent(context)) {
             route = "ai_failed"
-            return Reply(notConfigured(de), ok = false)
+            return Reply(cloudText(if(de) Locale.GERMAN else Locale.ENGLISH,com.anisync.android.R.string.cloud_settings_error), ok = false)
         }
         return try {
-            when (val r = CloudBrain.plan(context, text, lang, emptyList(), SharedTurns.withReceipt(null), persona = "", currentInfo = false)) {
+            when (val r = CloudBrain.plan(context, text, lang, org.stypox.dicio.iris.provider.CloudActionPolicy.capabilities, SharedTurns.withReceipt(null), persona = "", currentInfo = false)) {
                 is LumoReply.Text -> Reply(r.text).also { CloudBrain.remember(text, r.text) }
                 is LumoReply.Ask -> Reply(if (de) "Dazu fehlt mir noch eine Angabe." else "I need one more detail for that.")
-                is LumoReply.Tool -> Reply(
-                    if (de) "Das kann ich noch nicht ausführen." else "I cannot do that yet.", ok = false,
-                )
+                is LumoReply.Tool -> {
+                    val locale=if(de) Locale.GERMAN else Locale.ENGLISH
+                    val understood=app.iris.brain.BrainRuntime.understand(context,dialog.brainContext("",""),r.command)
+                    if(understood==null || !org.stypox.dicio.iris.provider.CloudActionPolicy.accepts(r.skill,understood.act.label,understood.act.p))
+                        Reply(cloudText(locale,com.anisync.android.R.string.cloud_proposal_refused),ok=false)
+                    else {
+                        val heads=understood.heads.filterValues { it.p>=0.5f && it.label!="none" }.mapValues { it.value.label }
+                        val frame=org.stypox.dicio.iris.dialog.FrameBuilder.fill(org.stypox.dicio.iris.dialog.FrameBuilder.build(r.skill,r.command,LocalDate.now(),heads),dialog)
+                        pending=Pending.CloudProposal(frame,r.command,org.stypox.dicio.iris.provider.IrisCloudPreferences.provider(context),android.os.SystemClock.elapsedRealtime())
+                        Reply(cloudText(locale,com.anisync.android.R.string.cloud_confirm_action,r.command))
+                    }
+                }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e
         } catch (e: LumoUnavailable) {
             route = "ai_failed"
             IrisLog.d("Assistant", "provider unavailable: ${e.message}")
-            Reply(notConfigured(de), ok = false)
+            Reply(cloudText(if(de) Locale.GERMAN else Locale.ENGLISH,com.anisync.android.R.string.cloud_session_failed), ok = false)
         } catch (e: CloudException) {
             route = "ai_failed"
             IrisLog.w("Assistant", "provider failure: ${e.failure}")
             Reply(
                 when (e.failure) {
-                    CloudFailure.SETUP, CloudFailure.NO_MODEL -> notConfigured(de)
-                    else -> if (de) "Der KI-Anbieter hat nicht geantwortet. Versuche es später noch einmal."
-                    else "The AI provider did not answer. Try again later."
+                    CloudFailure.SETUP, CloudFailure.NO_MODEL -> cloudText(if(de) Locale.GERMAN else Locale.ENGLISH,com.anisync.android.R.string.cloud_settings_error)
+                    else -> cloudText(if(de) Locale.GERMAN else Locale.ENGLISH,com.anisync.android.R.string.cloud_session_failed)
                 },
                 ok = false,
             )
         } catch (e: Exception) {
             IrisLog.w("Assistant", "provider error: ${e.javaClass.simpleName}")
-            Reply(if (de) "Das hat nicht geklappt." else "That did not work.", ok = false)
+            Reply(cloudText(if(de) Locale.GERMAN else Locale.ENGLISH,com.anisync.android.R.string.cloud_session_failed), ok = false)
         }
     }
 

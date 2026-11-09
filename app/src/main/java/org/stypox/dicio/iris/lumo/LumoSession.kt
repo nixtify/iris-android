@@ -38,6 +38,13 @@ object LumoSession {
     private var prepareAutomatically = true
     private var contextStamp = ""
     private var restorePreferences = true
+    private var interactiveSelection = false
+    private var selectionBeforeWeb: Pair<String,String>? = null
+    fun beginInteractiveSelection() {
+        interactiveSelection = true
+        val controls=_connection.value.controls
+        selectionBeforeWeb=if(controls.ready) controls.model to controls.responseMode else null
+    }
     private val _resetting = MutableStateFlow(false)
     val resetting: StateFlow<Boolean> = _resetting
 
@@ -82,9 +89,12 @@ object LumoSession {
         catch (_: TimeoutCancellationException) { throw LumoUnavailable("timeout") }
         catch (e: CancellationException) { if (currentCoroutineContext().isActive) throw LumoUnavailable("cancelled") else throw e }
     }
+    private fun authorized() = LumoPreferences.enabled.value &&
+        org.stypox.dicio.iris.provider.IrisCloudPreferences.provider.value == org.stypox.dicio.iris.provider.CloudProviderId.LUMO &&
+        org.stypox.dicio.iris.provider.IrisCloudPreferences.consentState.value
     private fun requireCloud() {
         if (!foreground || web == null) throw LumoUnavailable("connect")
-        if (!LumoPreferences.enabled.value) throw LumoUnavailable("disabled")
+        if (!authorized()) throw LumoUnavailable("disabled")
         reconsiderDay()
         if (conversation.limitBlocked) throw LumoUnavailable("limit")
         if (_resetting.value) throw LumoUnavailable("resetting")
@@ -133,16 +143,22 @@ object LumoSession {
     }
     private suspend fun restoreSelection() {
         if (!restorePreferences) return
-        restorePreferences = false
-        val choice = LumoPreferences.selection()
-        var pending = false
-        for ((kind, value) in listOf("model" to choice.first, "response" to choice.second)) {
-            if (value.isNotEmpty()) {
-                val state = refresh()
-                if (!state.confirms(kind, value) && (!state.permits(kind, value) || !select(kind, value, remember = false))) pending = true
+        val choice=LumoPreferences.selection()
+        try {
+            var pending=false
+            for((kind,value) in listOf("model" to choice.first,"response" to choice.second)) {
+                if(value.isNotEmpty()) {
+                    val state=refresh()
+                    if(!state.confirms(kind,value) && (!state.permits(kind,value) || !select(kind,value,remember=false))) pending=true
+                }
             }
+            restorePreferences=false
+            _conversationInfo.value=_conversationInfo.value.copy(restorePending=pending)
+        } catch(e:Exception) {
+            restorePreferences=true
+            _conversationInfo.value=_conversationInfo.value.copy(restorePending=true)
+            throw e
         }
-        _conversationInfo.value = _conversationInfo.value.copy(restorePending = pending)
     }
     /**
      * One preparation per context key. Concurrent callers (automatic start, a user question, settings)
@@ -159,6 +175,7 @@ object LumoSession {
                 // An earlier rules message may still sit, unconfirmed, in this chat: never append a second copy.
                 if (freshChatNeeded) { diagnostic("fresh_chat_after_unconfirmed_rules"); freshConversation() }
                 ensureBudget(2); readyState(); restoreSelection()
+                if (_conversationInfo.value.restorePending) throw LumoUnavailable("selection")
                 if (conversation.ready(key, contextStamp)) return@ensure
                 val request = java.util.UUID.randomUUID().toString()
                 val raw = ask(LumoProtocol.bootstrap(request, config.language, config.capabilities, nativeTools), request, onSent = { preparation.markBootstrapSent() })
@@ -173,6 +190,16 @@ object LumoSession {
                 diagnostic("conversation_prepared_ms_" + (android.os.SystemClock.elapsedRealtime() - started))
             } finally { publishConversation(preparing = false) }
         }
+    }
+    /** Apply the saved choice atomically against other session operations; unavailable choices remain pending. */
+    suspend fun applySavedSelection(): Boolean = operation {
+        preparation.cancelRunning()
+        invalidateConversation()
+        restorePreferences = true
+        restoreSelection()
+        val applied = !_conversationInfo.value.restorePending
+        if (applied) { prepareAutomatically = true; main.post { queueAutomaticPreparation() } }
+        applied
     }
     suspend fun prepareNow() = operation {
         val config = configuration?.invoke() ?: throw LumoUnavailable("connect")
@@ -226,8 +253,8 @@ object LumoSession {
                 clearBrowsingData() // returns only after cookies and web storage are really gone
                 conversation.freshChat(); LumoPreferences.rememberMessageCount(0); publishConversation(prepared = false)
                 LumoPreferences.setCleanupPending(false)
-                prepareAutomatically = prepare && !conversation.limitBlocked
-                if (foreground && LumoPreferences.enabled.value) view?.loadUrl("https://lumo.proton.me/")
+                prepareAutomatically = prepare && !conversation.limitBlocked && authorized()
+                if (foreground && authorized()) view?.loadUrl("https://lumo.proton.me/")
             } finally { _resetting.value = false }
     }
     /**
@@ -258,6 +285,7 @@ object LumoSession {
     private fun diagnostic(event: String) { app.iris.log.IrisLog.d("Lumo", event) }
     private fun updateStatus(value: JSONObject) {
         val controls = LumoWebState.from(value)
+        if(interactiveSelection && controls.ready && selectionBeforeWeb==null) selectionBeforeWeb=controls.model to controls.responseMode
         if (controls.ready && LumoPreferences.selection() == ("" to "")) LumoPreferences.rememberSelection(controls.model, controls.responseMode)
         val freshStamp = value.optString("context")
         when (LumoContextVerdict.decide(contextStamp, freshStamp, value.optInt("messages", -1), conversation.sent)) {
@@ -349,7 +377,13 @@ object LumoSession {
         view.evaluateJavascript(script) {
             if (web === view && isLumo(view.url)) view.evaluateJavascript("JSON.stringify(window.__irisLumo.status())") { raw ->
                 val value = runCatching { JSONObject(JSONTokener(raw).nextValue() as String) }.getOrNull()
-                if (web === view && value != null) { updateStatus(value); if (captureSelection && _connection.value.controls.ready) { val c = _connection.value.controls; val stored = LumoPreferences.selection(); val changed = LumoSelectionChange.changed(stored.first, stored.second, c.model, c.responseMode); LumoPreferences.rememberSelection(c.model, c.responseMode); if (changed) { invalidateConversation(); prepareAutomatically = true } }; diagnostic("page_loaded_ready_${_connection.value.pageReady}"); queueAutomaticPreparation()
+                if (web === view && value != null) { updateStatus(value); if (captureSelection && _connection.value.controls.ready) {
+                    val c=_connection.value.controls; val stored=LumoPreferences.selection()
+                    if(LumoSelectionChange.rememberFromWeb(stored,selectionBeforeWeb,c.model to c.responseMode)) {
+                        LumoPreferences.rememberSelection(c.model,c.responseMode);invalidateConversation();prepareAutomatically=true
+                    }
+                    interactiveSelection=false;selectionBeforeWeb=null
+                }; diagnostic("page_loaded_ready_${_connection.value.pageReady}"); queueAutomaticPreparation()
                     if (!value.optString("status").equals("ready") && prepareAutomatically && readinessProbe?.isActive != true && !_resetting.value) {
                         readinessProbe = hostScope?.launch {
                             try { readyState(); queueAutomaticPreparation() }

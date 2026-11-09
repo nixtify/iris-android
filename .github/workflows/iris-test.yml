@@ -2,7 +2,7 @@ name: Iris tests and Pixel test APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, codex/brain-v1-lumo-cloud-providers]
     paths:
       - 'app/**'
       - 'marmalade-stt/**'
@@ -47,6 +47,10 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;26.3.11579264' 'cmake;3.22.1'
           printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+      - name: Cloud resources and unchanged local Brain
+        run: |
+          python3 tools/check-cloud-locales.py
+          python3 tools/check-brain-scope.py
       - name: JVM regression tests
         shell: bash
         run: |
@@ -74,7 +78,7 @@ jobs:
               classes.add(root.get('name',''))
               for k in totals: totals[k]+=int(root.get(k,0))
           assert totals['tests']>=722 and not any(totals[k] for k in ('failures','errors','skipped')),totals
-          required={'app.iris.TasksOrgTest','app.iris.SchoolScheduleTest','app.iris.AssistantInvocationTest','app.iris.ForegroundHostsTest','app.iris.UntisNextLessonTest','app.iris.TrackerCoverPolicyTest'}
+          required={'app.iris.TasksOrgTest','app.iris.SchoolScheduleTest','app.iris.AssistantInvocationTest','app.iris.ForegroundHostsTest','app.iris.UntisNextLessonTest','app.iris.TrackerCoverPolicyTest','app.iris.provider.CloudProtocolTest','app.iris.provider.CloudClientTest','app.iris.provider.CloudActionPolicyTest','org.stypox.dicio.iris.lumo.LumoOptionsTest'}
           assert required <= classes, (required-classes)
           apks=list(Path('app/build/outputs/apk/stable/perf').glob('*arm64-v8a*.apk'))
           assert len(apks)==1,apks
@@ -96,17 +100,20 @@ jobs:
         run: |
           set -euo pipefail
           cat > dist/NOTES.md <<'TEXT'
-          Iris auf der neuen AniSync-Basis. Unter Assets `Iris-Pixel-arm64.apk` herunterladen.
+          Iris Testversion ausschließlich auf Basis brain/v1 (417508dc), eigener Arbeitsbranch codex/brain-v1-lumo-cloud-providers.
 
-          Neu: lokale Tasks.org-Aufgaben mit Leseerlaubnis und Karten; Assistentengeste/erneuter Overlay-Aufruf; Schatten nur in der unteren Hälfte und größerer Verlauf; Untis ersetzt überlappende Stunden durch Klausur/Event und zeigt Alternativen auf Nachfrage nebeneinander; Raumnamen dedupliziert. Neu nach dem Gesprächsprotokoll: nächste/aktuelle einzelne Stunde mit großer Karte, Raumfragen und „class test“ lokal vor Anime-Routing; auch „time table“ mit Leerzeichen. Lumo im Overlay mit begrenztem Vordergrund-Lebenszyklus. Kiyori-Anbindung über eine berechtigte lokale Tracker-Schnittstelle, benötigt auch die passende neue Kiyori-Version.
+          Unter Assets Iris-Pixel-arm64.apk herunterladen. Lumo: native Modell-/Antwortmodus-Presets, WebView-Zugang mit Platz unter der Titelleiste, Sitzungsaktionen und Gastdaten-Einstellungen. Alle Einstellungen verbleiben unter dem gewählten Anbieter. Kai-Webanbieter als reine API-Adapter, getrennte verschlüsselte Schlüssel und Zustimmung; kein LocalAI, keine Kai-Oberfläche oder lokale Inferenz.
 
-          Testbericht und Prüfsumme unter Assets. Optimierte, temporär debug-signierte Testfassung. Kein eigener Pixel-, Gesten-, Provider- oder Audiogerätetest. Bei Signaturkonflikt vor einer nötigen Neuinstallation Daten/Modelle sichern.
+          Lokales Brain, Modell, Training und lokale Routingabschnitte unverändert (automatischer Hash-Abgleich). Ein Cloud-Aktionsvorschlag wird erneut vom lokalen Brain geprüft und erst nach Bestätigung ausgeführt. 70 Einstellungs-/Dialogtexte in allen16 vorhandenen Sprachvarianten als Android-Ressourcen.
 
-          Einrichtung und Geräteabnahme: docs/IMPLEMENTATION_TASKS_TRACKER_OVERLAY.md, docs/TASKS_ORG.md und docs/TRACKER_CONTRACT.md im Quellstand dieses Tags. Keine Zugangsdaten, Sitzung oder Modelle im Git.
+          Tests, Rohberichte, Signaturprüfung und Prüfsumme als Assets. Optimierte, temporär debug-signierte Testfassung; bei Signaturkonflikt Daten/Modelle vor einer nötigen Neuinstallation sichern. Keine Geräteprüfung und kein Live-Nachweis aller Anbieter mit echten Zugangsdaten; HTTP-Tests verwenden synthetische Transporte.
+
+          Einrichtung und Grenzen: docs/BRAIN_V1_CLOUD_SETTINGS.md im Branch. Main, brain/v1 und Legacy wurden durch diese Arbeit nicht verändert.
+
           TEXT
-          iris_tag="iris-anisync-${IRIS_COMMIT:0:8}"
+          iris_tag="iris-brain-cloud-${IRIS_COMMIT:0:8}"
           if ! gh release view "$iris_tag" --repo "$IRIS_REPOSITORY" >/dev/null 2>&1; then
             gh release create "$iris_tag" --repo "$IRIS_REPOSITORY" --target "$IRIS_COMMIT" --prerelease \
-              --title "Iris Pixel-Test ${IRIS_COMMIT:0:8}" --notes-file dist/NOTES.md \
+              --title "Iris Brain · Lumo und Cloud ${IRIS_COMMIT:0:8}" --notes-file dist/NOTES.md \
               dist/Iris-Pixel-arm64.apk dist/SHA256SUMS dist/TEST_RESULTS.json dist/APK_VERIFICATION.txt dist/UNIT_TEST_REPORTS.zip
           fi

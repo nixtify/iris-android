@@ -1,0 +1,335 @@
+[
+  {
+    "id": "FREE",
+    "slug": "free",
+    "name": "Free",
+    "chat": "https://api.kai9000.com/chat/completions",
+    "models": null,
+    "keyUrl": "",
+    "wire": "OPENAI",
+    "defaults": [
+      "fast",
+      "expert"
+    ],
+    "keyRequired": false
+  },
+  {
+    "id": "ATLAS_CLOUD",
+    "slug": "atlascloud",
+    "name": "Atlas Cloud",
+    "chat": "https://api.atlascloud.ai/v1/chat/completions",
+    "models": "https://api.atlascloud.ai/v1/models",
+    "keyUrl": "https://www.atlascloud.ai/console/api-keys",
+    "wire": "OPENAI",
+    "defaults": [],
+    "keyRequired": true
+  },
+  {
+    "id": "GROQ",
+    "slug": "groqcloud",
+    "name": "GroqCloud",
+    "chat": "https://api.groq.com/openai/v1/chat/completions",
+    "models": "https://api.groq.com/openai/v1/models",
+    "keyUrl": "https://console.groq.com/keys",
+    "wire": "OPENAI",
+    "defaults": [],
+    "keyRequired": true
+  },
+  {
+    "id": "XAI",
+    "slug": "xai",
+    "name": "xAI",
+    "chat": "https://api.x.ai/v1/chat/completions",
+    "models": "https://api.x.ai/v1/models",
+    "keyUrl": "https://console.x.ai",
+    "wire": "OPENAI",
+    "defaults": [],
+    "keyRequired": true
+  },
+  {
+    "id": "REQUESTY",
+    "slug": "requesty",
+    "name": "Requesty",
+    "chat": "https://router.requesty.ai/v1/chat/completions",
+    "models": "https://router.requesty.ai/v1/models",
+    "keyUrl": "https://app.requesty.ai/api-keys",
+    "wire": "OPENAI",
+    "defaults": [],
+    "keyRequired": true
+  },
+  {
+    "id": "NVIDIA",
+    "slug": "nvidia",
+    "name": "NVIDIA",
+    "chat": "https://integrate.api.nvidia.com/v1/chat/completions",
+    "models": "https://integrate.api.nvidia.com/v1/models",
+    "keyUrl": "https://build.nvidia.com/settings/api-keys",
+    "wire": "OPENAI",
+    "defaults": [],
+    "keyRequired": true
+  },
+  {
+    "id": "GEMINI",
+    "slug": "gemini",
+    "name": "Gemini",
+    "chat": "https://generativelanguage.googleapis.com/v1beta/models/",
+    "models": "https://generativelanguage.googleapis.com/v1beta/models",
+    "keyUrl": "https://aistudio.google.com/apikey",
+    "wire": "GEMINI",
+    "defaults": [],
+    "keyRequired": true
+  },
+  {
+    "id": "ANTHROPIC",
+    "slug": "anthropic",
+    "name": "Anthropic",
+    "chat": "https://api.anthropic.com/v1/messages",
+    "models": "https://api.anthropic.com/v1/models",
+    "keyUrl": "https://console.anthropic.com/settings/keys",
+    "wire": "ANTHROPIC",
+    "defaults": [],
+    "keyRequired": true
+  },
+  {
+    "id": "OPEN_AI",
+    "slug": "openai",
+    "name": "OpenAI",
+    "chat": "https://api.openai.com/v1/chat/completions",
+    "models": "https://api.openai.com/v1/models",
+    "keyUrl": "https://platform.openai.com/api-keys",
+    "wire": "OPENAI",
+    "defaults": [],
+    "keyRequired": true
+  },
+  {
+    "id": "DEEP_SEEK",
+    "slug": "deepseek",
+    "name": "DeepSeek",
+    "chat": "https://api.deepseek.com/chat/completions",
+    "models": "https://api.deepseek.com/models",
+    "keyUrl": "https://platform.deepseek.com/api_keys",
+    "wire": "OPENAI",
+    "defaults": [],
+    "keyRequired": true
+  },
+  {
+    "id": "MISTRAL",
+    "slug": "mistral",
+    "name": "Mistral",
+    "chat": "https://api.mistral.ai/v1/chat/completions",
+    "models": "https://api.mistral.ai/v1/models",
+    "keyUrl": "https://console.mistral.ai/api-keys",
+    "wire": "OPENAI",
+    "defaults": [],
+    "keyRequired": true
+  },
+  {
+    "id": "CEREBRAS",
+    "slug": "cerebras",
+    "name": "Cerebras",
+    "chat": "https://api.cerebras.ai/v1/chat/completions",
+    "models": "https://api.cerebras.ai/v1/models",
+    "keyUrl": "https://cloud.cerebras.ai/",
+    "wire": "OPENAI",
+    "defaults": [],
+    "keyRequired": true
+  },
+  {
+    "id": "OLLAMA_CLOUD",
+    "slug": "ollamacloud",
+    "name": "Ollama Cloud",
+    "chat": "https://ollama.com/v1/chat/completions",
+    "models": "https://ollama.com/v1/models",
+    "keyUrl": "https://ollama.com/settings/keys",
+    "wire": "OPENAI",
+    "defaults": [],
+    "keyRequired": true
+  },
+  {
+    "id": "LONG_CAT",
+    "slug": "longcat",
+    "name": "LongCat",
+    "chat": "https://api.longcat.chat/openai/v1/chat/completions",
+    "models": "https://api.longcat.chat/openai/v1/models",
+    "keyUrl": "https://longcat.chat/platform",
+    "wire": "OPENAI",
+    "defaults": [
+      "LongCat-Flash-Chat",
+      "LongCat-Flash-Thinking",
+      "LongCat-Flash-Thinking-2601",
+      "LongCat-Flash-Lite",
+      "LongCat-Flash-Omni-2603"
+    ],
+    "keyRequired": true
+  },
+  {
+    "id": "TOGETHER",
+    "slug": "together",
+    "name": "Together AI",
+    "chat": "https://api.together.xyz/v1/chat/completions",
+    "models": "https://api.together.xyz/v1/models",
+    "keyUrl": "https://api.together.ai/settings/api-keys",
+    "wire": "OPENAI",
+    "defaults": [],
+    "keyRequired": true
+  },
+  {
+    "id": "HUGGING_FACE",
+    "slug": "huggingface",
+    "name": "Hugging Face",
+    "chat": "https://router.huggingface.co/v1/chat/completions",
+    "models": "https://router.huggingface.co/v1/models",
+    "keyUrl": "https://huggingface.co/settings/tokens",
+    "wire": "OPENAI",
+    "defaults": [],
+    "keyRequired": true
+  },
+  {
+    "id": "VENICE",
+    "slug": "venice",
+    "name": "Venice AI",
+    "chat": "https://api.venice.ai/api/v1/chat/completions",
+    "models": "https://api.venice.ai/api/v1/models",
+    "keyUrl": "https://venice.ai/settings/api",
+    "wire": "OPENAI",
+    "defaults": [],
+    "keyRequired": true
+  },
+  {
+    "id": "MOONSHOT",
+    "slug": "moonshot",
+    "name": "Moonshot AI",
+    "chat": "https://api.moonshot.cn/v1/chat/completions",
+    "models": "https://api.moonshot.cn/v1/models",
+    "keyUrl": "https://platform.moonshot.cn/console/api-keys",
+    "wire": "OPENAI",
+    "defaults": [],
+    "keyRequired": true
+  },
+  {
+    "id": "ZAI",
+    "slug": "zai",
+    "name": "Z.AI",
+    "chat": "https://api.z.ai/api/paas/v4/chat/completions",
+    "models": "https://api.z.ai/api/paas/v4/models",
+    "keyUrl": "https://z.ai/manage-apikey/apikey-list",
+    "wire": "OPENAI",
+    "defaults": [],
+    "keyRequired": true
+  },
+  {
+    "id": "ZAI_CODING_PLAN",
+    "slug": "zai-coding-plan",
+    "name": "Z.AI Coding Plan",
+    "chat": "https://api.z.ai/api/coding/paas/v4/chat/completions",
+    "models": "https://api.z.ai/api/coding/paas/v4/models",
+    "keyUrl": "https://z.ai/manage-apikey/apikey-list",
+    "wire": "OPENAI",
+    "defaults": [],
+    "keyRequired": true
+  },
+  {
+    "id": "MINIMAX",
+    "slug": "minimax",
+    "name": "MiniMax",
+    "chat": "https://api.minimax.io/v1/chat/completions",
+    "models": "https://api.minimax.io/v1/models",
+    "keyUrl": "https://platform.minimax.io",
+    "wire": "OPENAI",
+    "defaults": [],
+    "keyRequired": true
+  },
+  {
+    "id": "AI_HUB_MIX",
+    "slug": "aihubmix",
+    "name": "AIHubMix",
+    "chat": "https://aihubmix.com/v1/chat/completions",
+    "models": "https://aihubmix.com/v1/models",
+    "keyUrl": "https://aihubmix.com/token",
+    "wire": "OPENAI",
+    "defaults": [],
+    "keyRequired": true
+  },
+  {
+    "id": "DEEP_INFRA",
+    "slug": "deepinfra",
+    "name": "Deep Infra",
+    "chat": "https://api.deepinfra.com/v1/openai/chat/completions",
+    "models": "https://api.deepinfra.com/v1/openai/models",
+    "keyUrl": "https://deepinfra.com/dash/api_keys",
+    "wire": "OPENAI",
+    "defaults": [],
+    "keyRequired": true
+  },
+  {
+    "id": "FIREWORKS_AI",
+    "slug": "fireworksai",
+    "name": "Fireworks AI",
+    "chat": "https://api.fireworks.ai/inference/v1/chat/completions",
+    "models": "https://api.fireworks.ai/inference/v1/models",
+    "keyUrl": "https://app.fireworks.ai/settings/users/api-keys",
+    "wire": "OPENAI",
+    "defaults": [],
+    "keyRequired": true
+  },
+  {
+    "id": "OPEN_CODE",
+    "slug": "opencode",
+    "name": "OpenCode",
+    "chat": "https://opencode.ai/zen/v1/chat/completions",
+    "models": "https://opencode.ai/zen/v1/models",
+    "keyUrl": "https://opencode.ai/docs/zen/",
+    "wire": "OPENAI",
+    "defaults": [],
+    "keyRequired": true
+  },
+  {
+    "id": "PUBLIC_AI",
+    "slug": "publicai",
+    "name": "Public AI",
+    "chat": "https://api.publicai.co/v1/chat/completions",
+    "models": "https://api.publicai.co/v1/models",
+    "keyUrl": "https://platform.publicai.co",
+    "wire": "OPENAI",
+    "defaults": [],
+    "keyRequired": true
+  },
+  {
+    "id": "AIHORDE",
+    "slug": "aihorde",
+    "name": "AI Horde",
+    "chat": "https://oai.aihorde.net/v1/chat/completions",
+    "models": "https://oai.aihorde.net/v1/models",
+    "keyUrl": "https://aihorde.net/register",
+    "wire": "OPENAI",
+    "defaults": [],
+    "keyRequired": true
+  },
+  {
+    "id": "ONE_MIN_AI",
+    "slug": "1minai",
+    "name": "1min.AI",
+    "chat": "https://api.1min.ai/openai/v1/chat/completions",
+    "models": "https://api.1min.ai/openai/v1/models",
+    "keyUrl": "https://app.1min.ai",
+    "wire": "OPENAI",
+    "defaults": [],
+    "keyRequired": true
+  },
+  {
+    "id": "PERPLEXITY",
+    "slug": "perplexity",
+    "name": "Perplexity",
+    "chat": "https://api.perplexity.ai/chat/completions",
+    "models": null,
+    "keyUrl": "https://console.perplexity.ai",
+    "wire": "OPENAI",
+    "defaults": [
+      "sonar",
+      "sonar-pro",
+      "sonar-reasoning-pro",
+      "sonar-deep-research"
+    ],
+    "keyRequired": true
+  }
+]

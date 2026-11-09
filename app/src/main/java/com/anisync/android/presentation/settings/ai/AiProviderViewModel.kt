@@ -32,6 +32,16 @@ data class AiProviderUiState(
     val customModel: String = "",
     val customKeySet: Boolean = false,
     val customError: Boolean = false,
+    val remoteModel: String = "",
+    val remoteKeySet: Boolean = false,
+    val remoteModels: List<org.stypox.dicio.iris.provider.RemoteProtocol.Model> = emptyList(),
+    val remoteBusy: Boolean = false,
+    val remoteError: Boolean = false,
+    val lumoModel: String = "lumo-lite",
+    val lumoResponse: String = "fast",
+    val lumoCleanup: Boolean = true,
+    val lumoApplying: Boolean = false,
+    val lumoApplied: Boolean? = null,
 )
 
 /**
@@ -48,6 +58,11 @@ class AiProviderViewModel @Inject constructor(
 
     private fun read(old: AiProviderUiState? = null) = AiProviderUiState(
         provider = IrisCloudPreferences.provider(context),
+        remoteModel = IrisCloudPreferences.remoteModel(context),
+        remoteKeySet = IrisCloudPreferences.hasRemoteKey(context),
+        remoteModels = old?.takeIf { it.provider == IrisCloudPreferences.provider(context) }?.remoteModels.orEmpty(),
+        remoteBusy = old?.takeIf { it.provider == IrisCloudPreferences.provider(context) }?.remoteBusy ?: false,
+        remoteError = old?.takeIf { it.provider == IrisCloudPreferences.provider(context) }?.remoteError ?: false,
         enabled = LumoPreferences.isEnabled(context),
         consent = IrisCloudPreferences.openRouterConsent(context),
         hasKey = IrisCloudPreferences.hasKey(context),
@@ -55,15 +70,56 @@ class AiProviderViewModel @Inject constructor(
         allowPaid = IrisCloudPreferences.allowPaid(context),
         denyDataCollection = IrisCloudPreferences.denyDataCollection(context),
         keyError = false,
+        lumoModel = LumoPreferences.selection().first.ifBlank { "lumo-lite" },
+        lumoResponse = LumoPreferences.selection().second.ifBlank { "fast" },
+        lumoCleanup = LumoPreferences.automaticGuestCleanup(),
+        lumoApplying = old?.lumoApplying ?: false,
+        lumoApplied = old?.lumoApplied,
         customUrl = IrisCloudPreferences.customUrl(context),
         customModel = IrisCloudPreferences.customModel(context),
-        customKeySet = IrisCloudPreferences.customKey(context) != null,
+        customKeySet = IrisCloudPreferences.hasCustomKey(context),
         models = old?.models.orEmpty(),
         modelsLoading = old?.modelsLoading ?: false,
         modelsFailed = old?.modelsFailed ?: false,
     )
 
+    init { viewModelScope.launch { LumoPreferences.desiredSelection.collect { refresh() } } }
     private fun refresh() { _state.value = read(_state.value) }
+
+    fun refreshPreferences() { refresh() }
+    fun saveRemote(model: String, key: String = "") {
+        try { IrisCloudPreferences.saveRemote(context,_state.value.provider,model,key); refresh(); _state.value=_state.value.copy(remoteError=false) }
+        catch (_:Exception) { _state.value = _state.value.copy(remoteError=true) }
+    }
+    fun clearRemoteKey() { IrisCloudPreferences.clearRemoteKey(context); refresh() }
+    fun loadRemoteModels() {
+        val provider=_state.value.provider
+        if(_state.value.remoteBusy || !_state.value.enabled || !_state.value.consent) return
+        _state.value=_state.value.copy(remoteBusy=true,remoteError=false)
+        viewModelScope.launch {
+            try {
+                val models=CloudBrain.listRemoteModels(context,provider)
+                if(_state.value.provider==provider) _state.value=_state.value.copy(remoteModels=models,remoteBusy=false)
+            } catch(e:kotlinx.coroutines.CancellationException) { throw e }
+            catch(_:Exception) { if(_state.value.provider==provider) _state.value=_state.value.copy(remoteBusy=false,remoteError=true) }
+        }
+    }
+    fun setLumoCleanup(on: Boolean) { LumoPreferences.setAutomaticGuestCleanup(context, on); refresh() }
+    fun setLumoChoice(model: String = _state.value.lumoModel, response: String = _state.value.lumoResponse) {
+        if (_state.value.lumoApplying) return
+        LumoPreferences.setDesiredSelection(context, org.stypox.dicio.iris.lumo.LumoChoice(model, response))
+        refresh()
+        _state.value = _state.value.copy(lumoApplying = true, lumoApplied = null)
+        viewModelScope.launch {
+            val applied = try {
+                if (LumoPreferences.isEnabled(context) && org.stypox.dicio.iris.lumo.LumoSession.connection.value.pageReady)
+                    org.stypox.dicio.iris.lumo.LumoSession.applySavedSelection() else false
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { false }
+            finally { _state.value = _state.value.copy(lumoApplying = false) }
+            _state.value = _state.value.copy(lumoApplied = applied)
+        }
+    }
 
     fun setProvider(p: CloudProviderId) { IrisCloudPreferences.setProvider(context, p); refresh() }
 
@@ -72,7 +128,7 @@ class AiProviderViewModel @Inject constructor(
         refresh()
     }
 
-    fun setConsent(on: Boolean) { IrisCloudPreferences.setOpenRouterConsent(context, on); refresh() }
+    fun setConsent(on: Boolean) { IrisCloudPreferences.setConsent(context, on); refresh() }
 
     fun saveKey(key: String) {
         try {
@@ -94,6 +150,7 @@ class AiProviderViewModel @Inject constructor(
     fun setDenyDataCollection(on: Boolean) { IrisCloudPreferences.setDenyDataCollection(context, on); refresh() }
 
     fun loadModels() {
+        if (!_state.value.enabled || !_state.value.consent || _state.value.modelsLoading) return
         _state.value = _state.value.copy(modelsLoading = true, modelsFailed = false)
         viewModelScope.launch {
             try {

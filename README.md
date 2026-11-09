@@ -1,12 +1,19 @@
 # Iris
 
+This work branch is based exclusively on `brain/v1` at `417508dc`. New work:
+[`codex/brain-v1-lumo-cloud-providers`](https://github.com/madebycli/Iris/tree/codex/brain-v1-lumo-cloud-providers).
+See [cloud settings, implementation and verification](docs/BRAIN_V1_CLOUD_SETTINGS.md).
+The local Brain/model/training remain unchanged; no older Iris branch was merged.
+
 A private, offline-first voice assistant for Android (English and German), built on the
 **AniSync** app shell (Material 3 Expressive) with **Marmalade** speech engines.
 
 This is the current **AniSync-based** implementation on `main` and `claude/anisync-base`.
 The old architecture remains on `legacy/main-before-anisync` and is not used here.
 
-## Test APK and verification
+## Earlier AniSync test APK (historical)
+
+The APK below predates this brain/v1 work. Use the new branch build linked in the cloud-settings document when available.
 
 **[Current Pixel test APK: iris-anisync-e4cffe75](https://github.com/madebycli/Iris/releases/tag/iris-anisync-e4cffe75)**
 (5 November 2026): `Iris-Pixel-arm64.apk`, 59,547,483 bytes. GitHub sign-in with repository

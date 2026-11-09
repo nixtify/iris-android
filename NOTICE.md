@@ -67,3 +67,11 @@ AndroidX (Compose, Material 3, Navigation, Lifecycle, DataStore, Room, Media), K
 ## Not shipped on purpose
 Vosk, TensorFlow Lite (wake word), Open JTalk (Japanese), the baked-in 50 MB Kitten voice, Marmalade's own UI
 and the Readability4J/SLF4J reader dependencies.
+
+## Kai remote backend reference
+Remote provider endpoint metadata and text API request formats in `provider/CloudCatalog.kt` and
+`RemoteProtocol.kt` are adapted from Simon Schubert's Kai (Apache-2.0), snapshot
+`a055ad416a41911d64cc17de6cd53a494c07765d`: https://github.com/SimonSchubert/Kai.
+Full license: `licenses/Apache-2.0-Kai.txt`. Iris modifications: Android/OkHttp adapters,
+provider-isolated encrypted settings and local proposal validation. No Kai UI, local inference,
+LocalAI, agent, MCP, automation or background service is included.

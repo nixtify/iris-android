@@ -58,20 +58,32 @@ fun AiProviderScreen(
     viewModel: AiProviderViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { viewModel.refreshPreferences() }
     var modelSheet by rememberSaveable { mutableStateOf(false) }
     var providerSheet by rememberSaveable { mutableStateOf(false) }
-    var keyText by rememberSaveable { mutableStateOf("") }
+    var keyText by androidx.compose.runtime.remember { mutableStateOf("") }
     var keyDialog by rememberSaveable { mutableStateOf(false) }
     var customDialog by rememberSaveable { mutableStateOf(false) }
     var cUrl by rememberSaveable { mutableStateOf("") }
     var cModel by rememberSaveable { mutableStateOf("") }
-    var cKey by rememberSaveable { mutableStateOf("") }
+    var cKey by androidx.compose.runtime.remember { mutableStateOf("") }
 
     SettingsScreenScaffold(
         title = stringResource(R.string.ai_title),
         onBackClick = onBackClick,
         modifier = modifier,
     ) {
+        SettingsSectionLabel(stringResource(R.string.ai_section_provider))
+        SettingsGroup {
+            SettingsItem(
+                icon = Icons.Outlined.AutoAwesome,
+                title = stringResource(R.string.ai_provider),
+                subtitle = providerName(state.provider),
+                onClick = { providerSheet = true },
+            )
+        }
+
+        // Only the chosen provider's settings are shown; they change when another provider is picked.
         SettingsSectionLabel(stringResource(R.string.ai_section_online))
         SettingsGroup {
             SwitchSettingsItem(
@@ -84,23 +96,14 @@ fun AiProviderScreen(
             SwitchSettingsItem(
                 icon = Icons.Outlined.PrivacyTip,
                 title = stringResource(R.string.ai_consent),
-                subtitle = stringResource(R.string.ai_consent_desc),
+                subtitle = stringResource(R.string.cloud_consent_detail, providerName(state.provider), org.stypox.dicio.iris.provider.CloudCatalog.find(state.provider)?.chat?.let { java.net.URI(it).host } ?: when(state.provider) {
+                    CloudProviderId.LUMO -> "lumo.proton.me"; CloudProviderId.OPENROUTER -> "openrouter.ai"; else -> state.customUrl
+                }),
                 checked = state.consent,
                 onCheckedChange = viewModel::setConsent,
             )
         }
 
-        SettingsSectionLabel(stringResource(R.string.ai_section_provider))
-        SettingsGroup {
-            SettingsItem(
-                icon = Icons.Outlined.AutoAwesome,
-                title = stringResource(R.string.ai_provider),
-                subtitle = providerName(state.provider),
-                onClick = { providerSheet = true },
-            )
-        }
-
-        // Only the chosen provider's settings are shown; they change when another provider is picked.
         androidx.compose.animation.AnimatedContent(
             targetState = state.provider,
             transitionSpec = {
@@ -111,7 +114,7 @@ fun AiProviderScreen(
             label = "provider-settings",
         ) { provider ->
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                when (provider) {
+                if (provider == state.provider) when (provider) {
                     CloudProviderId.OPENROUTER -> {
             SettingsSectionLabel(stringResource(R.string.ai_section_openrouter))
             SettingsGroup {
@@ -129,7 +132,7 @@ fun AiProviderScreen(
                     title = stringResource(R.string.ai_model),
                     subtitle = state.model.ifBlank { stringResource(R.string.ai_model_none) },
                     onClick = { modelSheet = true; viewModel.loadModels() },
-                    enabled = state.hasKey,
+                    enabled = state.enabled && state.consent && state.hasKey,
                 )
                 SwitchSettingsItem(
                     icon = Icons.Outlined.Payments,
@@ -154,11 +157,12 @@ fun AiProviderScreen(
                                 icon = Icons.Outlined.Memory,
                                 title = state.customModel.ifBlank { stringResource(R.string.ai_custom_setup) },
                                 subtitle = state.customUrl.ifBlank { null },
-                                onClick = { customDialog = true },
+                                onClick = { cUrl=state.customUrl;cModel=state.customModel;cKey="";customDialog = true },
                             )
                         }
                     }
                     CloudProviderId.LUMO -> LumoSettings(state, viewModel, onOpenLumoSignIn)
+                    else -> RemoteProviderSettings(state,viewModel)
                 }
             }
         }
@@ -170,7 +174,7 @@ fun AiProviderScreen(
             confirmLabel = stringResource(R.string.ai_key_save), cancelLabel = stringResource(android.R.string.cancel),
             confirmEnabled = keyText.isNotBlank(),
             onConfirm = { viewModel.saveKey(keyText); keyText = ""; keyDialog = false },
-            onDismiss = { keyDialog = false },
+            onDismiss = { keyText="";keyDialog = false },
         ) {
             com.anisync.android.presentation.settings.components.IrisTextField(keyText, { keyText = it }, stringResource(R.string.ai_key_label), secret = true, isError = state.keyError)
             if (state.keyError) Text(stringResource(R.string.ai_key_invalid), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -182,7 +186,7 @@ fun AiProviderScreen(
             confirmLabel = stringResource(R.string.ai_key_save), cancelLabel = stringResource(android.R.string.cancel),
             confirmEnabled = cUrl.isNotBlank() && cModel.isNotBlank(),
             onConfirm = { viewModel.saveCustom(cUrl, cModel, cKey); cKey = ""; customDialog = false },
-            onDismiss = { customDialog = false },
+            onDismiss = { cKey="";customDialog = false },
         ) {
             com.anisync.android.presentation.settings.components.IrisTextField(cUrl, { cUrl = it }, stringResource(R.string.ai_custom_url), isError = state.customError)
             com.anisync.android.presentation.settings.components.IrisTextField(cModel, { cModel = it }, stringResource(R.string.ai_model))
@@ -192,13 +196,19 @@ fun AiProviderScreen(
 
     if (providerSheet) {
         ModalBottomSheet(onDismissRequest = { providerSheet = false }, sheetState = rememberModalBottomSheetState()) {
-            Column(Modifier.padding(horizontal = 8.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                CloudProviderId.entries.forEach { p ->
+            androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp)) {
+                items(CloudProviderId.entries.size) { index ->
+                    val p = CloudProviderId.entries[index]
                     val available = true
                     SettingsItem(
                         icon = Icons.Outlined.AutoAwesome,
                         title = providerName(p),
-                        subtitle = stringResource(when (p) { CloudProviderId.OPENROUTER -> R.string.ai_provider_openrouter_desc; CloudProviderId.CUSTOM -> R.string.ai_provider_custom_desc; else -> R.string.ai_provider_lumo_desc }),
+                        subtitle = when(p) {
+                            CloudProviderId.OPENROUTER -> stringResource(R.string.ai_provider_openrouter_desc)
+                            CloudProviderId.CUSTOM -> stringResource(R.string.ai_provider_custom_desc)
+                            CloudProviderId.LUMO -> stringResource(R.string.ai_provider_lumo_desc)
+                            else -> org.stypox.dicio.iris.provider.CloudCatalog.find(p)?.chat?.let { java.net.URI(it).host }
+                        },
                         enabled = available,
                         onClick = { viewModel.setProvider(p); providerSheet = false },
                         trailingContent = {
@@ -212,22 +222,18 @@ fun AiProviderScreen(
 
     if (modelSheet) {
         ModalBottomSheet(onDismissRequest = { modelSheet = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-            Column(Modifier.padding(horizontal = 8.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth(),contentPadding=androidx.compose.foundation.layout.PaddingValues(12.dp)) {
                 when {
-                    state.modelsLoading -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp))
-                    state.modelsFailed -> Text(stringResource(R.string.ai_models_failed), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error)
+                    state.modelsLoading -> item { LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp)) }
+                    state.modelsFailed -> item { Text(stringResource(R.string.ai_models_failed),Modifier.padding(16.dp),color=MaterialTheme.colorScheme.error) }
                     else -> {
-                        val shown = state.models.filter { state.allowPaid || it.free }.take(60)
-                        if (shown.isEmpty()) Text(stringResource(R.string.ai_models_empty), Modifier.padding(16.dp))
-                        shown.forEach { m ->
-                            SettingsItem(
-                                title = m.name,
-                                subtitle = m.label(),
-                                onClick = { viewModel.selectModel(m); modelSheet = false },
-                                trailingContent = {
-                                    if (m.id == state.model) Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
-                                },
-                            )
+                        val shown=org.stypox.dicio.iris.provider.OpenRouterCatalog.selectable(state.models,state.allowPaid)
+                        if(shown.isEmpty()) item { Text(stringResource(R.string.ai_models_empty),Modifier.padding(16.dp)) }
+                        items(shown.size) { index ->
+                            val model=shown[index]
+                            SettingsItem(title=model.name,subtitle=stringResource(if(model.free) R.string.cloud_model_free else R.string.cloud_model_paid),onClick={viewModel.selectModel(model);modelSheet=false},trailingContent={
+                                if(model.id==state.model) Icon(Icons.Filled.CheckCircle,null,tint=MaterialTheme.colorScheme.primary)
+                            })
                         }
                     }
                 }
@@ -235,12 +241,3 @@ fun AiProviderScreen(
         }
     }
 }
-
-@Composable
-private fun providerName(p: CloudProviderId): String = stringResource(
-    when (p) {
-        CloudProviderId.OPENROUTER -> R.string.ai_provider_openrouter
-        CloudProviderId.LUMO -> R.string.ai_provider_lumo
-        CloudProviderId.CUSTOM -> R.string.ai_provider_custom
-    }
-)
