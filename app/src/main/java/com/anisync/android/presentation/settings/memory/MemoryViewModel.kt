@@ -23,8 +23,6 @@ data class MemoryUiState(
 @HiltViewModel
 class MemoryViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val manager: app.marmalade.stt.speech.SpeechEngineManager,
-    private val settings: app.marmalade.tts.data.SettingsRepository,
 ) : ViewModel() {
     private val _state = MutableStateFlow(read())
     val state: StateFlow<MemoryUiState> = _state
@@ -42,14 +40,10 @@ class MemoryViewModel @Inject constructor(
     fun setLogEnabled(on: Boolean) { ConversationLog.setEnabled(context, on); refresh() }
     fun clearLog() { ConversationLog.clear(context); refresh() }
     fun exportMarkdown(): String {
-        val (stt, tts, contract) = kotlinx.coroutines.runBlocking {
-            kotlinx.coroutines.withTimeoutOrNull(1500) {
-                Triple(
-                    runCatching { manager.activeEngine.first()?.toString() }.getOrNull(),
-                    runCatching { settings.defaultVoiceId.first() }.getOrNull(),
-                    runCatching { app.iris.skills.TrackerService(context).capabilities().version }.getOrNull(),
-                )
-            } ?: Triple(null, null, null)
+        val stt = app.iris.voice.SpeechChoice.recognizerName(context)
+        val tts = app.iris.voice.SpeechChoice.engineName(context)
+        val contract = kotlinx.coroutines.runBlocking {
+            kotlinx.coroutines.withTimeoutOrNull(1500) { runCatching { app.iris.skills.TrackerService(context).capabilities().version }.getOrNull() }
         }
         return ConversationLogFormat.markdown(ConversationLog.read(context), versions = org.stypox.dicio.iris.memory.VersionInfo.block(context, stt, tts, contract))
     }

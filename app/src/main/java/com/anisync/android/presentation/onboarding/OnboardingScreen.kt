@@ -142,18 +142,7 @@ fun OnboardingScreen(
                     primaryText = stringResource(R.string.onboarding_continue),
                     onPrimary = viewModel::next,
                 ) {
-                    state.listenOffer?.let { o ->
-                        ModelCard(
-                            icon = Icons.Outlined.Mic,
-                            name = o.engine.displayName,
-                            sizeBytes = o.engine.sizeBytes,
-                            installed = o.installed,
-                            downloading = o.downloading,
-                            progress = o.progress,
-                            failed = o.failed,
-                            onDownload = viewModel::downloadListen,
-                        )
-                    }
+                    OnboardingNote((if (state.listenAvailable) "" else stringResource(R.string.onb_none_found) + "\n") + state.listenName)
                     androidx.compose.material3.TextButton(onClick = { finishTo(OnboardingTarget.SPEECH_MODELS) }) { Text(stringResource(R.string.onb_other_models)) }
                     OnboardingNote(stringResource(R.string.onb_models_note))
                 }
@@ -166,19 +155,7 @@ fun OnboardingScreen(
                     primaryText = stringResource(R.string.onboarding_continue),
                     onPrimary = viewModel::next,
                 ) {
-                    val offer = state.speakOffer
-                    if (offer != null) {
-                        ModelCard(
-                            icon = Icons.Outlined.RecordVoiceOver,
-                            name = offer.engine.displayName,
-                            sizeBytes = offer.engine.downloadSizeBytes,
-                            installed = offer.installed,
-                            downloading = offer.downloading,
-                            progress = offer.progress,
-                            failed = offer.failed,
-                            onDownload = viewModel::downloadSpeak,
-                        )
-                    }
+                    OnboardingNote((if (state.speakAvailable) "" else stringResource(R.string.onb_none_found) + "\n") + state.speakName)
                     androidx.compose.material3.TextButton(onClick = { finishTo(OnboardingTarget.VOICE_ENGINES) }) { Text(stringResource(R.string.onb_other_models)) }
                     OnboardingNote(stringResource(R.string.onb_voice_note))
                 }
@@ -244,8 +221,8 @@ fun OnboardingScreen(
                     OnboardingNote(stringResource(R.string.onb_ai_note))
                 }
                 OnboardingStep.DONE -> DoneStep(
-                    listenReady = state.listenOffer?.installed == true,
-                    speakReady = state.speakOffer?.installed == true,
+                    listenReady = state.listenAvailable,
+                    speakReady = state.speakAvailable,
                     micReady = state.micGranted,
                     onFinish = finish,
                 )

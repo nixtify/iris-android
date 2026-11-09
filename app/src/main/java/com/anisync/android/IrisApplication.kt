@@ -25,12 +25,6 @@ class IrisApplication : Application(), SingletonImageLoader.Factory {
     lateinit var imageLoader: ImageLoader
 
     @Inject
-    lateinit var marmaladeStt: app.marmalade.stt.MarmaladeSttApplication
-
-    @Inject
-    lateinit var marmaladeTts: app.marmalade.tts.MarmaladeTtsApplication
-
-    @Inject
     lateinit var appIconManager: com.anisync.android.data.AppIconManager
 
     override fun newImageLoader(context: PlatformContext): ImageLoader = imageLoader
@@ -65,8 +59,6 @@ class IrisApplication : Application(), SingletonImageLoader.Factory {
     @Synchronized fun initializeVisibleSpeech() {
         if (speechInitialized) return
         speechInitialized = true
-        marmaladeStt.initialize()
-        marmaladeTts.initialize()
     }
 
     private fun currentProcessName(): String = try {

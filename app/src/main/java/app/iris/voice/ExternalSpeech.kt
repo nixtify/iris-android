@@ -1,0 +1,121 @@
+package app.iris.voice
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.speech.RecognitionListener
+import android.speech.RecognitionService
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import app.iris.log.IrisLog
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.withContext
+
+/** What the speech recogniser reported. */
+sealed interface SttEvent {
+    data object Listening : SttEvent
+    data class Partial(val text: String) : SttEvent
+    data class Final(val text: String) : SttEvent
+    data object NoSpeech : SttEvent
+    data class Error(val message: String) : SttEvent
+}
+
+/** A speech service installed on the phone: recogniser or text-to-speech engine. [id] is the component (recogniser) or the package (engine). */
+data class SpeechService(val id: String, val label: String, val packageName: String)
+
+/** Which external services Iris uses. Iris contains no speech engine of its own: both are the phone's own services, installed separately (for example Marmalade, or the system ones). */
+object SpeechChoice {
+    private const val PREFS = "iris-speech"
+    private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    fun recognizers(c: Context): List<SpeechService> {
+        val pm = c.packageManager
+        return pm.queryIntentServices(Intent(RecognitionService.SERVICE_INTERFACE), 0).mapNotNull { r ->
+            val s = r.serviceInfo ?: return@mapNotNull null
+            SpeechService(ComponentName(s.packageName, s.name).flattenToString(), r.loadLabel(pm).toString() + " (" + s.packageName + ")", s.packageName)
+        }.sortedBy { it.label.lowercase() }
+    }
+
+    fun engines(c: Context): List<SpeechService> {
+        val pm = c.packageManager
+        return pm.queryIntentServices(Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE), 0).mapNotNull { r ->
+            val s = r.serviceInfo ?: return@mapNotNull null
+            SpeechService(s.packageName, r.loadLabel(pm).toString() + " (" + s.packageName + ")", s.packageName)
+        }.distinctBy { it.id }.sortedBy { it.label.lowercase() }
+    }
+
+    /** The chosen recogniser's component, or null for the phone's default. */
+    fun recognizer(c: Context): String? = prefs(c).getString("recognizer", null)?.takeIf { it.isNotBlank() }
+    fun setRecognizer(c: Context, id: String?) { prefs(c).edit().putString("recognizer", id.orEmpty()).apply() }
+    fun engine(c: Context): String? = prefs(c).getString("engine", null)?.takeIf { it.isNotBlank() }
+    fun setEngine(c: Context, id: String?) { prefs(c).edit().putString("engine", id.orEmpty()).apply() }
+    /** Speaking speed, 0.5 to 2.0. */
+    fun rate(c: Context): Float = prefs(c).getFloat("rate", 1.0f)
+    fun setRate(c: Context, v: Float) { prefs(c).edit().putFloat("rate", v.coerceIn(0.5f, 2.0f)).apply() }
+    /** Ask the recogniser to work offline when it can (nothing leaves the phone then). */
+    fun preferOffline(c: Context): Boolean = prefs(c).getBoolean("offline", true)
+    fun setPreferOffline(c: Context, v: Boolean) { prefs(c).edit().putBoolean("offline", v).apply() }
+
+    fun recognizerName(c: Context): String = recognizers(c).firstOrNull { it.id == recognizer(c) }?.label ?: "Phone default"
+    fun engineName(c: Context): String = engines(c).firstOrNull { it.id == engine(c) }?.label ?: "Phone default"
+}
+
+/** Speech input through the chosen external recogniser (Android's SpeechRecognizer API). */
+@Singleton
+class SpeechInput @Inject constructor(@ApplicationContext private val context: Context) {
+    @Volatile private var current: SpeechRecognizer? = null
+
+    /** True when some recogniser exists on the phone. */
+    fun isReady(): Boolean = SpeechRecognizer.isRecognitionAvailable(context) || SpeechChoice.recognizers(context).isNotEmpty()
+
+    /** Nothing to load: the recogniser belongs to another app. */
+    suspend fun warmUp() = Unit
+
+    fun stop() { val r = current; if (r != null) android.os.Handler(android.os.Looper.getMainLooper()).post { runCatching { r.stopListening() } } }
+
+    fun listen(pauseSeconds: Float? = null): Flow<SttEvent> = callbackFlow {
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        var rec: SpeechRecognizer? = null
+        main.post {
+            val chosen = SpeechChoice.recognizer(context)?.let { ComponentName.unflattenFromString(it) }
+            rec = try { if (chosen != null) SpeechRecognizer.createSpeechRecognizer(context, chosen) else SpeechRecognizer.createSpeechRecognizer(context) } catch (e: Exception) { null }
+            val r = rec
+            if (r == null) { trySend(SttEvent.Error("No speech recogniser could be started. Install one and choose it under Speech recognition.")); close(); return@post }
+            current = r
+            r.setRecognitionListener(object : RecognitionListener {
+                override fun onReadyForSpeech(params: Bundle?) { trySend(SttEvent.Listening) }
+                override fun onBeginningOfSpeech() {}
+                override fun onRmsChanged(rmsdB: Float) {}
+                override fun onBufferReceived(buffer: ByteArray?) {}
+                override fun onEndOfSpeech() {}
+                override fun onPartialResults(partial: Bundle?) { partial?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let { trySend(SttEvent.Partial(it)) } }
+                override fun onEvent(eventType: Int, params: Bundle?) {}
+                override fun onResults(results: Bundle?) {
+                    val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                    trySend(if (text.isBlank()) SttEvent.NoSpeech else SttEvent.Final(text)); close()
+                }
+                override fun onError(error: Int) {
+                    IrisLog.d("Speech", "recogniser error $error")
+                    trySend(if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) SttEvent.NoSpeech else SttEvent.Error("Speech recogniser error $error")); close()
+                }
+            })
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
+                .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, SpeechChoice.preferOffline(context))
+            pauseSeconds?.let { intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, (it * 1000).toLong()) }
+            r.startListening(intent)
+        }
+        awaitClose { main.post { runCatching { rec?.cancel() }; runCatching { rec?.destroy() }; if (current === rec) current = null } }
+    }.flowOn(Dispatchers.Main)
+}

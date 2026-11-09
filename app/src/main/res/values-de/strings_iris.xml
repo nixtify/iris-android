@@ -100,12 +100,6 @@
     <string name="onb_welcome_title">Hi, ich bin Iris.</string>
     <string name="onb_welcome_body">Ein Sprachassistent, der auf deinem Telefon läuft. Er hört und spricht mit Modellen, die du einmal lädst, und geht nur online, wenn du es einschaltest.</string>
     <string name="onb_welcome_cta">Los geht\'s</string>
-    <string name="onb_listen_title">Bring mir das Zuhören bei</string>
-    <string name="onb_listen_body">Iris braucht ein Sprachmodell. Dieses passt am besten zu deinem Telefon und deiner Sprache. Du kannst es später ändern.</string>
-    <string name="onb_speak_title">Gib mir eine Stimme</string>
-    <string name="onb_speak_body">Mit einer Stimm-Engine liest Iris ihre Antworten vor. Ohne antwortet sie nur als Text.</string>
-    <string name="onb_models_note">Wird einmal geladen, danach läuft die Erkennung offline.</string>
-    <string name="onb_voice_note">Stimmen laufen auf dem Telefon. Du kannst sie jederzeit in den Einstellungen wechseln.</string>
     <string name="onb_perm_title">Ein paar Berechtigungen</string>
     <string name="onb_perm_body">Nur, was Iris jetzt braucht. Für weitere fragt sie, wenn du eine Funktion einschaltest.</string>
     <string name="onb_perm_mic">Mikrofon</string>
@@ -218,7 +212,6 @@
     <string name="voice_engines_desc">Engines laden, entfernen und vergleichen</string>
     <string name="voice_none_desc2">Installiere zuerst eine Stimm-Engine (Sprachausgabe, Stimm-Engines).</string>
     <string name="voice_section_speech">Sprechweise</string>
-    <string name="voice_speed">Sprechtempo</string>
     <string name="voice_tone">Tonfall</string>
     <string name="voice_tone_calm">Ruhig</string>
     <string name="voice_tone_lively">Lebhaft</string>
@@ -290,7 +283,6 @@
     <string name="tracker_none_desc">Installiere eine Tracker-App, die ihre Liste teilt.</string>
     <string name="tracker_needs_permission">Gefunden. Zum Erlauben tippen.</string>
     <string name="tracker_ready">Verbunden</string>
-    <string name="onb_other_models">Anderes wählen</string>
     <string name="onb_perm_calendar">Kalender</string>
     <string name="onb_perm_calendar_desc">Um Termine zu lesen und anzulegen.</string>
     <string name="onb_perm_listener">Zugriff auf Benachrichtigungen</string>

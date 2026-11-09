@@ -1,38 +1,46 @@
 package com.anisync.android.presentation.settings.speech
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.iris.voice.SpeechChoice
 import com.anisync.android.R
+import com.anisync.android.presentation.settings.SettingsGroup
+import com.anisync.android.presentation.settings.SettingsItem
 import com.anisync.android.presentation.settings.SettingsScreenScaffold
+import com.anisync.android.presentation.settings.SettingsSectionLabel
 
-/** The speech models: download, choose, remove. Its own page so the recognition settings stay short. */
+/** Which speech recogniser Iris uses: one of the services installed on the phone (Iris brings none of its own). */
 @Composable
-fun SpeechModelsScreen(
-    onBackClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    viewModel: SpeechRecognitionViewModel = hiltViewModel(),
-) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
-    SettingsScreenScaffold(title = stringResource(R.string.speech_section_models), onBackClick = onBackClick, modifier = modifier) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            state.engines.forEach { row ->
-                SttEngineCard(
-                    row = row,
-                    ratingLanguage = state.ratingLanguage,
-                    onDownload = { viewModel.download(row.engine.id) },
-                    onCancel = { viewModel.cancelDownload(row.engine.id) },
-                    onUse = { viewModel.select(row.engine.id) },
-                    onRemove = { viewModel.remove(row.engine.id) },
-                    onDiscard = { viewModel.discard(row.engine.id) },
+fun SpeechModelsScreen(onBackClick: () -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    var chosen by remember { mutableStateOf(SpeechChoice.recognizer(context)) }
+    val services = remember { SpeechChoice.recognizers(context) }
+    SettingsScreenScaffold(title = stringResource(R.string.speech_services_title), onBackClick = onBackClick, modifier = modifier) {
+        SettingsSectionLabel(stringResource(R.string.speech_services_installed))
+        SettingsGroup {
+            SettingsItem(
+                icon = if (chosen == null) Icons.Outlined.CheckCircle else Icons.Outlined.Mic,
+                title = stringResource(R.string.speech_services_default),
+                subtitle = stringResource(R.string.speech_services_default_desc),
+                onClick = { SpeechChoice.setRecognizer(context, null); chosen = null },
+            )
+            services.forEach { s ->
+                SettingsItem(
+                    icon = if (chosen == s.id) Icons.Outlined.CheckCircle else Icons.Outlined.Mic,
+                    title = s.label,
+                    onClick = { SpeechChoice.setRecognizer(context, s.id); chosen = s.id },
                 )
             }
         }
+        if (services.isEmpty()) SettingsSectionLabel(stringResource(R.string.speech_services_none))
     }
 }

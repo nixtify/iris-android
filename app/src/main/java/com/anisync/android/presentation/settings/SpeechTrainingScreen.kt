@@ -27,9 +27,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import app.marmalade.stt.speech.ListenSurface
-import app.marmalade.stt.speech.SpeechEngineManager
-import app.marmalade.stt.speech.SttEvent
+import app.iris.voice.SpeechInput
+import app.iris.voice.SttEvent
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.Locale
@@ -48,7 +47,7 @@ import kotlinx.coroutines.launch
  */
 @HiltViewModel
 class SpeechTrainingViewModel @Inject constructor(
-    private val speech: SpeechEngineManager,
+    private val speech: SpeechInput,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
     data class Item(val lang: String, val kind: String, val text: String)
@@ -93,7 +92,7 @@ class SpeechTrainingViewModel @Inject constructor(
             _heard.value = ""; _state.value = "listening"
             var final: String? = null
             try {
-                speech.listen(ListenSurface.APPS, language = null, shortCommand = true).collect { e ->
+                speech.listen().collect { e ->
                     when (e) {
                         is SttEvent.Partial -> _heard.value = e.text
                         is SttEvent.Final -> { if (e.text.isNotBlank()) final = e.text; speech.stop() }

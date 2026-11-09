@@ -228,8 +228,6 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
-        // The speech modules and the ONNX Runtime AAR each carry libonnxruntime.so (same version).
-        jniLibs.pickFirsts += "lib/*/libonnxruntime.so"
     }
 
     lint {
@@ -291,8 +289,8 @@ dependencies {
     implementation(libs.coil.network.okhttp)
     implementation(libs.materialkolor)
     implementation(libs.jsoup)
-    implementation(project(":marmalade-stt"))
-    implementation(project(":marmalade-tts"))
+    // The Iris Brain runs on ONNX Runtime. Speech recognition and voice output are NOT part of this app: they are external services chosen in Settings.
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.28.0")
     implementation("androidx.webkit:webkit:1.14.0")
     implementation("net.objecthunter:exp4j:0.4.8")
     implementation(libs.security.crypto)

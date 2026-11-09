@@ -31,21 +31,15 @@ fun AcknowledgmentsScreen(
         "Based on" to listOf(
             Quad("AniSync", "App shell: interface, theme, navigation, settings structure (modified; media features removed)", "GPL-3.0", "https://github.com/Marco-9456/AniSync"),
             Quad("Dicio", "Assistant logic ported into Iris (chat, language helpers, alarm and clock plans)", "GPL-3.0", "https://github.com/DicioTeam/dicio-android"),
-            Quad("Marmalade STT", "Speech recognition engine", "MIT", "https://github.com/maxwhipw/marmalade-stt-android"),
-            Quad("Marmalade TTS", "Voice output engine", "MIT (the built engine is GPL because of espeak-ng)", "https://github.com/maxwhipw/marmalade-tts-android"),
             Quad("Audile and SongRec", "Song recognition: fingerprint core, recording and result card ideas (no Audile app code)", "GPL-3.0-or-later", "https://github.com/AudileTeam/Audile"),
             Quad("Kvaesitso", "Reference for the Tasks.org interface (Iris has its own adapter)", "GPL-3.0", "https://github.com/MM2-0/Kvaesitso"),
         ),
-        "Speech, models and the network" to listOf(
+        "The network" to listOf(
             Quad("paraphrase-multilingual-MiniLM-L12-v2", "Starting point of the Iris Brain, the network that understands your sentences (pruned to 6 layers, then trained further)", "Apache-2.0", "https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"),
-            Quad("ONNX Runtime", "Runs the Brain and the speech models on the phone", "MIT", "https://onnxruntime.ai"),
-            Quad("sherpa-onnx", "Speech recognition runtime", "Apache-2.0", "https://github.com/k2-fsa/sherpa-onnx"),
-            Quad("espeak-ng", "Pronunciation for voice output", "GPL-3.0-or-later", "https://github.com/espeak-ng/espeak-ng"),
-            Quad("Silero VAD", "Detects when you speak", "MIT", "https://github.com/snakers4/silero-vad"),
-            Quad("Pipecat Smart Turn", "Detects when you have finished a sentence", "BSD-2-Clause", "https://github.com/pipecat-ai/smart-turn"),
-            Quad("NVIDIA Parakeet", "Speech models you download yourself (the license requires attribution)", "CC-BY-4.0", "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3"),
+            Quad("ONNX Runtime", "Runs the Brain (the network that understands your sentences) on the phone", "MIT", "https://onnxruntime.ai"),
         ),
         "Works with" to listOf(
+            Quad("Marmalade STT and TTS", "Speech recognition and voice output: installed separately, Iris uses them through Android (not part of Iris)", "MIT", "https://github.com/maxwhipw/marmalade-stt-android"),
             Quad("Kiyori", "Anime tracker: your list, airing times, changes (own project)", "see its repository", "https://github.com/animine-ai/Anihyou"),
             Quad("Breezy Weather", "Source of the weather forecast", "LGPL-3.0", "https://github.com/breezy-weather/breezy-weather"),
             Quad("Tasks.org", "Task app that receives reminders and tasks", "GPL-3.0", "https://github.com/tasks/tasks"),

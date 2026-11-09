@@ -6,9 +6,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
-import app.marmalade.stt.speech.ListenSurface
-import app.marmalade.stt.speech.SpeechEngineManager
-import app.marmalade.stt.speech.SttEvent
+import app.iris.voice.SpeechInput
+import app.iris.voice.SttEvent
 import androidx.lifecycle.viewModelScope
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -34,7 +33,7 @@ class Line(
  */
 @HiltViewModel
 class HomeViewModel @Inject constructor(
-    private val speech: SpeechEngineManager,
+    private val speech: SpeechInput,
     private val assistant: app.iris.assistant.Assistant,
     private val voice: app.iris.assistant.VoiceOutput,
     @dagger.hilt.android.qualifiers.ApplicationContext private val appContext: android.content.Context,
@@ -118,7 +117,7 @@ class HomeViewModel @Inject constructor(
                 try {
                     // Other audio pauses while Iris listens; the bar shows a dot until the first words arrive (the first start loads the model).
                     focus.take(); _heard.value = "…"
-                    speech.listen(ListenSurface.APPS, language = null, pauseSeconds = app.iris.voice.ListenEnvironment.pauseSeconds(appContext), shortCommand = true).collect { event ->
+                    speech.listen(pauseSeconds = app.iris.voice.ListenEnvironment.pauseSeconds(appContext)).collect { event ->
                         when (event) {
                             SttEvent.Listening -> _listening.value = true
                             is SttEvent.Partial -> _heard.value = event.text

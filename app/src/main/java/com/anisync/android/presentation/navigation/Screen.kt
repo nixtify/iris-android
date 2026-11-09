@@ -26,14 +26,8 @@ object SettingsSpeechRecognition
 @Serializable
 object SettingsVoiceOutput
 
-@Serializable
-object SettingsVoiceStyle
 
-@Serializable
-object SettingsVoiceProfiles
 
-@Serializable
-object SettingsVoiceSounds
 
 @Serializable
 object SettingsVoiceEngines
