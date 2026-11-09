@@ -76,7 +76,7 @@
     <string name="ai_section_openrouter" translatable="false">OpenRouter</string>
     <string name="cloud_lumo_lite" translatable="false">Lumo Lite</string>
     <string name="cloud_lumo_max" translatable="false">Lumo Max</string>
-    <string name="cloud_lumo_apertus" translatable="false">Apertus 1.5</string>
+    <string name="cloud_lumo_apertus" translatable="false">Apertus</string>
     <string name="cloud_lumo_preview" translatable="false">Lumo Preview</string>
     <string name="cloud_brand_free" translatable="false">Kai</string>
     <string name="cloud_brand_atlascloud" translatable="false">Atlas Cloud</string>
@@ -107,4 +107,5 @@
     <string name="cloud_brand_aihorde" translatable="false">AI Horde</string>
     <string name="cloud_brand_1minai" translatable="false">1min.AI</string>
     <string name="cloud_brand_perplexity" translatable="false">Perplexity</string>
+    <string name="cloud_provider_failed">The provider did not answer. Check its status and try again.</string>
 </resources>

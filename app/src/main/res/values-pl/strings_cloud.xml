@@ -70,4 +70,5 @@
     <string name="cloud_confirm_action">Wykonać: %1$s?</string>
     <string name="cloud_proposal_expired">Ta propozycja wygasła. Zapytaj ponownie.</string>
     <string name="cloud_proposal_refused">Lokalny Brain nie potwierdził propozycji. Niczego nie wykonano.</string>
+    <string name="cloud_provider_failed">Dostawca nie odpowiedział. Sprawdź jego stan i spróbuj ponownie.</string>
 </resources>

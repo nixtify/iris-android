@@ -947,6 +947,8 @@ class Assistant @Inject constructor(
         say: (Situation, Map<String, String>) -> String,
     ): Reply {
         val de = lang == "de"
+        val failureText=if(org.stypox.dicio.iris.provider.IrisCloudPreferences.provider(context)==org.stypox.dicio.iris.provider.CloudProviderId.LUMO)
+            com.anisync.android.R.string.cloud_session_failed else com.anisync.android.R.string.cloud_provider_failed
         route = "ai"; reason = "no_local_match"
         // One consent covers whichever provider is chosen: nothing leaves the phone without it.
         if (!org.stypox.dicio.iris.provider.IrisCloudPreferences.openRouterConsent(context)) {
@@ -974,20 +976,20 @@ class Assistant @Inject constructor(
         } catch (e: LumoUnavailable) {
             route = "ai_failed"
             IrisLog.d("Assistant", "provider unavailable: ${e.message}")
-            Reply(cloudText(if(de) Locale.GERMAN else Locale.ENGLISH,com.anisync.android.R.string.cloud_session_failed), ok = false)
+            Reply(cloudText(if(de) Locale.GERMAN else Locale.ENGLISH,failureText), ok = false)
         } catch (e: CloudException) {
             route = "ai_failed"
             IrisLog.w("Assistant", "provider failure: ${e.failure}")
             Reply(
                 when (e.failure) {
                     CloudFailure.SETUP, CloudFailure.NO_MODEL -> cloudText(if(de) Locale.GERMAN else Locale.ENGLISH,com.anisync.android.R.string.cloud_settings_error)
-                    else -> cloudText(if(de) Locale.GERMAN else Locale.ENGLISH,com.anisync.android.R.string.cloud_session_failed)
+                    else -> cloudText(if(de) Locale.GERMAN else Locale.ENGLISH,failureText)
                 },
                 ok = false,
             )
         } catch (e: Exception) {
             IrisLog.w("Assistant", "provider error: ${e.javaClass.simpleName}")
-            Reply(cloudText(if(de) Locale.GERMAN else Locale.ENGLISH,com.anisync.android.R.string.cloud_session_failed), ok = false)
+            Reply(cloudText(if(de) Locale.GERMAN else Locale.ENGLISH,failureText), ok = false)
         }
     }
 

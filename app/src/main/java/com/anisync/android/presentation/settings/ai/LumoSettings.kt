@@ -30,7 +30,7 @@ fun LumoSettings(state:AiProviderUiState,viewModel:AiProviderViewModel,onSignIn:
     val modelLabels=listOf(stringResource(R.string.cloud_lumo_lite),stringResource(R.string.cloud_lumo_max),stringResource(R.string.cloud_lumo_apertus),stringResource(R.string.cloud_lumo_preview))
     val responseLabels=listOf(stringResource(R.string.cloud_response_fast),stringResource(R.string.cloud_response_thinking))
     fun run(work:suspend ()->Unit) {
-        if(!idle) return
+        if(action || state.lumoApplying || phase!=LumoPhase.IDLE) return
         action=true;message=0
         scope.launch { try { work() } catch(e:CancellationException) { throw e } catch(_:Exception) { message=R.string.cloud_session_failed } finally { action=false } }
     }

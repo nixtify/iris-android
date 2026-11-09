@@ -70,4 +70,5 @@
     <string name="cloud_confirm_action">是否執行：%1$s？</string>
     <string name="cloud_proposal_expired">此提議已過期，請重新提問。</string>
     <string name="cloud_proposal_refused">本機 Brain 無法驗證此提議，未執行任何操作。</string>
+    <string name="cloud_provider_failed">服務商未回覆，請檢查狀態後重試。</string>
 </resources>

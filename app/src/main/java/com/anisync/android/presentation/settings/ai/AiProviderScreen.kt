@@ -173,7 +173,7 @@ fun AiProviderScreen(
             title = stringResource(R.string.ai_key_label),
             confirmLabel = stringResource(R.string.ai_key_save), cancelLabel = stringResource(android.R.string.cancel),
             confirmEnabled = keyText.isNotBlank(),
-            onConfirm = { viewModel.saveKey(keyText); keyText = ""; keyDialog = false },
+            onConfirm = { if(viewModel.saveKey(keyText)) { keyText = ""; keyDialog = false } },
             onDismiss = { keyText="";keyDialog = false },
         ) {
             com.anisync.android.presentation.settings.components.IrisTextField(keyText, { keyText = it }, stringResource(R.string.ai_key_label), secret = true, isError = state.keyError)
@@ -185,7 +185,7 @@ fun AiProviderScreen(
             title = stringResource(R.string.ai_provider_custom),
             confirmLabel = stringResource(R.string.ai_key_save), cancelLabel = stringResource(android.R.string.cancel),
             confirmEnabled = cUrl.isNotBlank() && cModel.isNotBlank(),
-            onConfirm = { viewModel.saveCustom(cUrl, cModel, cKey); cKey = ""; customDialog = false },
+            onConfirm = { if(viewModel.saveCustom(cUrl, cModel, cKey)) { cKey = ""; customDialog = false } },
             onDismiss = { cKey="";customDialog = false },
         ) {
             com.anisync.android.presentation.settings.components.IrisTextField(cUrl, { cUrl = it }, stringResource(R.string.ai_custom_url), isError = state.customError)

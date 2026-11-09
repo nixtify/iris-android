@@ -70,4 +70,5 @@
     <string name="cloud_confirm_action">اجرا کنم: %1$s؟</string>
     <string name="cloud_proposal_expired">این پیشنهاد منقضی شده است. دوباره بپرسید.</string>
     <string name="cloud_proposal_refused">Brain محلی نتوانست پیشنهاد را تأیید کند. هیچ عملی انجام نشد.</string>
+    <string name="cloud_provider_failed">ارائه‌دهنده پاسخ نداد. وضعیت آن را بررسی و دوباره تلاش کنید.</string>
 </resources>

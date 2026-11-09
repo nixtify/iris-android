@@ -70,4 +70,5 @@
     <string name="cloud_confirm_action">Eseguire: %1$s?</string>
     <string name="cloud_proposal_expired">Questa proposta è scaduta. Ripeti la richiesta.</string>
     <string name="cloud_proposal_refused">Il Brain locale non ha convalidato la proposta. Nessuna azione eseguita.</string>
+    <string name="cloud_provider_failed">Il fornitore non ha risposto. Controlla lo stato e riprova.</string>
 </resources>

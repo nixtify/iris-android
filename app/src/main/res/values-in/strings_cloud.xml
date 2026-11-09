@@ -70,4 +70,5 @@
     <string name="cloud_confirm_action">Jalankan: %1$s?</string>
     <string name="cloud_proposal_expired">Usulan ini kedaluwarsa. Silakan tanyakan lagi.</string>
     <string name="cloud_proposal_refused">Brain lokal tidak dapat memvalidasi usulan ini. Tidak ada tindakan dijalankan.</string>
+    <string name="cloud_provider_failed">Penyedia tidak menjawab. Periksa statusnya dan coba lagi.</string>
 </resources>

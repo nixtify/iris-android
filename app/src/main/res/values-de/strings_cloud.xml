@@ -70,4 +70,5 @@
     <string name="cloud_confirm_action">Soll ich ausführen: %1$s?</string>
     <string name="cloud_proposal_expired">Dieser Vorschlag ist abgelaufen. Bitte erneut fragen.</string>
     <string name="cloud_proposal_refused">Das lokale Brain konnte den Vorschlag nicht bestätigen. Es wurde nichts ausgeführt.</string>
+    <string name="cloud_provider_failed">Der Anbieter hat nicht geantwortet. Prüfe seinen Status und versuche es erneut.</string>
 </resources>

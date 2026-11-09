@@ -70,4 +70,5 @@
     <string name="cloud_confirm_action">இதைச் செயல்படுத்தவா: %1$s?</string>
     <string name="cloud_proposal_expired">இந்த முன்மொழிவு காலாவதியானது. மீண்டும் கேட்கவும்.</string>
     <string name="cloud_proposal_refused">உள்ளூர் Brain முன்மொழிவைச் சரிபார்க்க முடியவில்லை. எந்தச் செயலும் செய்யப்படவில்லை.</string>
+    <string name="cloud_provider_failed">வழங்குநர் பதிலளிக்கவில்லை. அதன் நிலையைச் சரிபார்த்து மீண்டும் முயலவும்.</string>
 </resources>

@@ -25,7 +25,7 @@ global. Revocation removes the Lumo host and stops pending preparation; changing
 stateless history and cancels HTTP requests. API keys in unsaved forms are not placed in saved
 instance state. HTTP tests use synthetic interceptors, never real account keys.
 
-Lumo supports Fast (Lite/fast), Balanced (Apertus1.5/fast), Thinking (Max/thinking), individual model
+Lumo supports Fast (Lite/fast), Balanced (Apertus/fast), Thinking (Max/thinking), individual model
 and response-mode selection, current WebView, sign-in, connection test, new chat, reload, clear
 local web data and automatic guest cleanup. Choices are desired settings until the actual page
 confirms them. Unsupported/account-limited choices block preparation rather than silently using
@@ -45,7 +45,7 @@ Lumo keeps its once-per-conversation preparation and compact subsequent inputs.
 
 UI uses the existing AniSync SettingsGroup/SettingsItem, dialogs, surfaces and scrollable sheets;
 no Kai screen is copied. The WebView uses the measured native toolbar height and system/IME
-insets. Only the selected provider's settings accept input during transitions. The70 affected
+insets. Only the selected provider's settings accept input during transitions. The71 affected
 UI/dialog texts live in strings_cloud.xml for all16 existing locales; source and translations
 are separate Android resources suitable for Weblate. Provider brands/model IDs are not prose.
 
@@ -53,7 +53,7 @@ are separate Android resources suitable for Weblate. Provider brands/model IDs a
 
 Locally:90 production protocol checks passed using Kotlin CLI and the exact provider enum
 extracted unchanged from the Android preferences file; no HTTP or Android execution.
-`tools/check-cloud-locales.py`:70texts x16locales, placeholders, XML and uniqueness passed.
+`tools/check-cloud-locales.py`:71cloud texts plus1voice label x16locales, placeholders, XML and uniqueness passed.
 `tools/check-brain-scope.py`:88files and3local routing sections match the pinned brain/v1 base.
 Full Gradle/optimized APK verification is pending CI and must not be inferred from these probes.
 
@@ -97,3 +97,7 @@ normal silence, interrupted final decode, follow-up questions, overlay and keybo
 The preceding run42596614869 passed its JVM step, but its native build is superseded to include
 this additional request. A history-boundary regression test also ensures Claude/Sonar receive a
 user-first message history after trimming. The final run must validate the entire combined source.
+
+Final UI checks keep invalid key/endpoint dialogs open with inline errors instead of silently
+closing them, avoid a guessed Apertus version label (the wire ID remains apertus-15), and
+use provider-appropriate error messages. These are settings polish, not local Brain changes.

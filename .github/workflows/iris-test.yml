@@ -106,7 +106,7 @@ jobs:
 
           Neu: Force Send neben dem Live-Transkript in Home und Overlay. Stoppt die Aufnahme ohne Stille-Erkennung und wartet auf die finale Transkription; gegen doppelte/leere/späte Übermittlung abgesichert.
 
-          Lokales Brain, Modell, Training und lokale Routingabschnitte unverändert (automatischer Hash-Abgleich). Ein Cloud-Aktionsvorschlag wird erneut vom lokalen Brain geprüft und erst nach Bestätigung ausgeführt. 70 Einstellungs-/Dialogtexte plus Sprach-Senden-Beschriftung in allen16 vorhandenen Sprachvarianten als Android-Ressourcen.
+          Lokales Brain, Modell, Training und lokale Routingabschnitte unverändert (automatischer Hash-Abgleich). Ein Cloud-Aktionsvorschlag wird erneut vom lokalen Brain geprüft und erst nach Bestätigung ausgeführt. 71 Einstellungs-/Dialogtexte plus Sprach-Senden-Beschriftung in allen16 vorhandenen Sprachvarianten als Android-Ressourcen.
 
           Tests, Rohberichte, Signaturprüfung und Prüfsumme als Assets. Optimierte, temporär debug-signierte Testfassung; bei Signaturkonflikt Daten/Modelle vor einer nötigen Neuinstallation sichern. Keine Geräteprüfung und kein Live-Nachweis aller Anbieter mit echten Zugangsdaten; HTTP-Tests verwenden synthetische Transporte.
 

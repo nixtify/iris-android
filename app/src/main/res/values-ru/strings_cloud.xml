@@ -70,4 +70,5 @@
     <string name="cloud_confirm_action">Выполнить: %1$s?</string>
     <string name="cloud_proposal_expired">Предложение устарело. Задайте вопрос заново.</string>
     <string name="cloud_proposal_refused">Локальный Brain не подтвердил предложение. Ничего не выполнено.</string>
+    <string name="cloud_provider_failed">Провайдер не ответил. Проверьте его состояние и повторите попытку.</string>
 </resources>

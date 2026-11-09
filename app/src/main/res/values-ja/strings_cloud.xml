@@ -70,4 +70,5 @@
     <string name="cloud_confirm_action">次を実行しますか：%1$s</string>
     <string name="cloud_proposal_expired">提案の有効期限が切れました。もう一度質問してください。</string>
     <string name="cloud_proposal_refused">ローカルのBrainで提案を検証できませんでした。何も実行していません。</string>
+    <string name="cloud_provider_failed">提供元から応答がありません。状態を確認して再試行してください。</string>
 </resources>

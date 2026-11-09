@@ -70,4 +70,5 @@
     <string name="cloud_confirm_action">هل أنفّذ: %1$s؟</string>
     <string name="cloud_proposal_expired">انتهت صلاحية هذا الاقتراح. اسأل مجددًا.</string>
     <string name="cloud_proposal_refused">تعذّر على Brain المحلي التحقّق من الاقتراح. لم يُنفّذ أي إجراء.</string>
+    <string name="cloud_provider_failed">لم يُجب المزوّد. تحقّق من حالته وحاول مجددًا.</string>
 </resources>

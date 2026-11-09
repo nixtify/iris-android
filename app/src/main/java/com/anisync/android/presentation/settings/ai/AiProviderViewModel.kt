@@ -87,10 +87,10 @@ class AiProviderViewModel @Inject constructor(
     private fun refresh() { _state.value = read(_state.value) }
 
     fun refreshPreferences() { refresh() }
-    fun saveRemote(model: String, key: String = "") {
-        try { IrisCloudPreferences.saveRemote(context,_state.value.provider,model,key); refresh(); _state.value=_state.value.copy(remoteError=false) }
-        catch (_:Exception) { _state.value = _state.value.copy(remoteError=true) }
-    }
+    fun saveRemote(model: String, key: String = ""):Boolean = try {
+        IrisCloudPreferences.saveRemote(context,_state.value.provider,model,key)
+        refresh(); _state.value=_state.value.copy(remoteError=false);true
+    } catch (_:Exception) { _state.value = _state.value.copy(remoteError=true);false }
     fun clearRemoteKey() { IrisCloudPreferences.clearRemoteKey(context); refresh() }
     fun loadRemoteModels() {
         val provider=_state.value.provider
@@ -130,19 +130,12 @@ class AiProviderViewModel @Inject constructor(
 
     fun setConsent(on: Boolean) { IrisCloudPreferences.setConsent(context, on); refresh() }
 
-    fun saveKey(key: String) {
-        try {
-            IrisCloudPreferences.setApiKey(context, key)
-            refresh()
-        } catch (_: IllegalArgumentException) {
-            _state.value = _state.value.copy(keyError = true)
-        }
-    }
-
-    fun saveCustom(url: String, model: String, key: String) {
-        try { IrisCloudPreferences.setCustom(context, url, model, key); refresh() }
-        catch (_: IllegalArgumentException) { _state.value = _state.value.copy(customError = true) }
-    }
+    fun saveKey(key: String):Boolean = try {
+        IrisCloudPreferences.setApiKey(context,key);refresh();true
+    } catch (_:Exception) { _state.value=_state.value.copy(keyError=true);false }
+    fun saveCustom(url: String, model: String, key: String):Boolean = try {
+        IrisCloudPreferences.setCustom(context,url,model,key);refresh();true
+    } catch (_:Exception) { _state.value=_state.value.copy(customError=true);false }
     fun clearCustomKey() { IrisCloudPreferences.clearCustomKey(context); refresh() }
 
     fun clearKey() { IrisCloudPreferences.clearApiKey(context); refresh() }

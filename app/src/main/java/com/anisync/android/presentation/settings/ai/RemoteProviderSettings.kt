@@ -36,11 +36,13 @@ fun RemoteProviderSettings(state:AiProviderUiState,viewModel:AiProviderViewModel
         if(state.remoteBusy) SettingsBlock { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         if(state.remoteError) SettingsBlock { Text(stringResource(R.string.cloud_settings_error),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall) }
     }
-    if(keyDialog) IrisDialog(title=stringResource(R.string.ai_key_label),confirmLabel=stringResource(R.string.ai_key_save),cancelLabel=stringResource(android.R.string.cancel),confirmEnabled=key.isNotBlank(),onConfirm={viewModel.saveRemote(state.remoteModel,key.trim());key="";keyDialog=false},onDismiss={key="";keyDialog=false}) {
-        IrisTextField(key,{key=it},stringResource(R.string.ai_key_label),secret=true)
+    if(keyDialog) IrisDialog(title=stringResource(R.string.ai_key_label),confirmLabel=stringResource(R.string.ai_key_save),cancelLabel=stringResource(android.R.string.cancel),confirmEnabled=key.isNotBlank(),onConfirm={if(viewModel.saveRemote(state.remoteModel,key.trim())) { key="";keyDialog=false }},onDismiss={key="";keyDialog=false}) {
+        IrisTextField(key,{key=it},stringResource(R.string.ai_key_label),secret=true,isError=state.remoteError)
+        if(state.remoteError) Text(stringResource(R.string.cloud_settings_error),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
     }
-    if(modelDialog) IrisDialog(title=stringResource(R.string.ai_model),confirmLabel=stringResource(R.string.ai_key_save),cancelLabel=stringResource(android.R.string.cancel),confirmEnabled=model.isNotBlank() && model.length<=200,onConfirm={viewModel.saveRemote(model);modelDialog=false},onDismiss={modelDialog=false}) {
-        IrisTextField(model,{model=it},stringResource(R.string.cloud_model_id))
+    if(modelDialog) IrisDialog(title=stringResource(R.string.ai_model),confirmLabel=stringResource(R.string.ai_key_save),cancelLabel=stringResource(android.R.string.cancel),confirmEnabled=model.isNotBlank() && model.length<=200,onConfirm={if(viewModel.saveRemote(model)) modelDialog=false},onDismiss={modelDialog=false}) {
+        IrisTextField(model,{model=it},stringResource(R.string.cloud_model_id),isError=state.remoteError)
+        if(state.remoteError) Text(stringResource(R.string.cloud_settings_error),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
         Text(stringResource(R.string.cloud_model_id_detail),style=MaterialTheme.typography.bodySmall)
     }
     if(models && !state.remoteBusy) {

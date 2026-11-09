@@ -70,4 +70,5 @@
     <string name="cloud_confirm_action">Executar: %1$s?</string>
     <string name="cloud_proposal_expired">Esta proposta expirou. Faça a pergunta novamente.</string>
     <string name="cloud_proposal_refused">O Brain local não validou a proposta. Nenhuma ação foi executada.</string>
+    <string name="cloud_provider_failed">O fornecedor não respondeu. Verifique o estado e tente novamente.</string>
 </resources>
