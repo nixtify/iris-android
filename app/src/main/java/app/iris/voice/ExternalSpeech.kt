@@ -86,37 +86,59 @@ class SpeechInput @Inject constructor(@ApplicationContext private val context: C
     fun listen(pauseSeconds: Float? = null): Flow<SttEvent> = callbackFlow {
         val main = android.os.Handler(android.os.Looper.getMainLooper())
         var rec: SpeechRecognizer? = null
-        main.post {
+        var attempts = 0
+        var finished = false
+        fun release() { runCatching { rec?.cancel() }; runCatching { rec?.destroy() }; if (current === rec) current = null; rec = null }
+        fun end(event: SttEvent) { if (finished) return; finished = true; trySend(event); close() }
+        lateinit var begin: () -> Unit
+        begin = {
+            release()
             val chosen = SpeechChoice.recognizer(context)?.let { ComponentName.unflattenFromString(it) }
+            IrisLog.d("Speech", "recognisers=${SpeechChoice.recognizers(context).joinToString(",") { it.packageName }} chosen=${chosen?.packageName ?: "default"} attempt=${attempts + 1}")
             rec = try { if (chosen != null) SpeechRecognizer.createSpeechRecognizer(context, chosen) else SpeechRecognizer.createSpeechRecognizer(context) } catch (e: Exception) { null }
             val r = rec
-            if (r == null) { trySend(SttEvent.Error("No speech recogniser could be started. Install one and choose it under Speech recognition.")); close(); return@post }
-            current = r
-            r.setRecognitionListener(object : RecognitionListener {
-                override fun onReadyForSpeech(params: Bundle?) { trySend(SttEvent.Listening) }
-                override fun onBeginningOfSpeech() {}
-                override fun onRmsChanged(rmsdB: Float) {}
-                override fun onBufferReceived(buffer: ByteArray?) {}
-                override fun onEndOfSpeech() {}
-                override fun onPartialResults(partial: Bundle?) { partial?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let { trySend(SttEvent.Partial(it)) } }
-                override fun onEvent(eventType: Int, params: Bundle?) {}
-                override fun onResults(results: Bundle?) {
-                    val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-                    trySend(if (text.isBlank()) SttEvent.NoSpeech else SttEvent.Final(text)); close()
-                }
-                override fun onError(error: Int) {
-                    IrisLog.d("Speech", "recogniser error $error")
-                    trySend(if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) SttEvent.NoSpeech else SttEvent.Error("Speech recogniser error $error")); close()
-                }
-            })
-            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-                .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
-                .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, SpeechChoice.preferOffline(context))
-            pauseSeconds?.let { intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, (it * 1000).toLong()) }
-            r.startListening(intent)
+            if (r == null) { end(SttEvent.Error("No speech recogniser could be started. Install one and choose it under Speech recognition.")) }
+            else {
+                current = r
+                r.setRecognitionListener(object : RecognitionListener {
+                    override fun onReadyForSpeech(params: Bundle?) { IrisLog.d("Speech", "recogniser ready"); trySend(SttEvent.Listening) }
+                    override fun onBeginningOfSpeech() { IrisLog.d("Speech", "speech began") }
+                    override fun onRmsChanged(rmsdB: Float) {}
+                    override fun onBufferReceived(buffer: ByteArray?) {}
+                    override fun onEndOfSpeech() { IrisLog.d("Speech", "speech ended") }
+                    override fun onPartialResults(partial: Bundle?) { partial?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let { trySend(SttEvent.Partial(it)) } }
+                    override fun onEvent(eventType: Int, params: Bundle?) {}
+                    override fun onResults(results: Bundle?) {
+                        val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                        IrisLog.d("Speech", "result chars=${text.length}")
+                        end(if (text.isBlank()) SttEvent.NoSpeech else SttEvent.Final(text))
+                    }
+                    override fun onError(error: Int) {
+                        IrisLog.d("Speech", "recogniser error $error")
+                        // 8 = the service is still busy with the session before: give it a moment and try again, a few times.
+                        if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY && attempts < 3 && !finished) {
+                            attempts++; release(); main.postDelayed({ if (!finished) begin() }, 700L * attempts)
+                        } else end(
+                            when (error) {
+                                SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> SttEvent.NoSpeech
+                                SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> SttEvent.Error("The microphone is not allowed for Iris. Allow it in the Android app settings.")
+                                SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> SttEvent.Error("The speech recogniser is busy. Try again in a moment, or choose another one under Speech recognition.")
+                                SpeechRecognizer.ERROR_CLIENT -> SttEvent.Error("The speech recogniser stopped. Try again.")
+                                else -> SttEvent.Error("Speech recogniser error $error")
+                            },
+                        )
+                    }
+                })
+                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                    .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
+                    .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, SpeechChoice.preferOffline(context))
+                pauseSeconds?.let { intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, (it * 1000).toLong()) }
+                r.startListening(intent)
+            }
         }
-        awaitClose { main.post { runCatching { rec?.cancel() }; runCatching { rec?.destroy() }; if (current === rec) current = null } }
+        main.post { begin() }
+        awaitClose { main.post { finished = true; release() } }
     }.flowOn(Dispatchers.Main)
 }
