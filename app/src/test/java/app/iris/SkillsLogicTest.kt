@@ -3,8 +3,6 @@ package app.iris
 import app.iris.skills.CalDavTasks
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
-import org.stypox.dicio.iris.music.AuddClientForTest
-import org.stypox.dicio.iris.music.MusicResult
 
 class SkillsLogicTest : StringSpec({
     "CalDAV text is escaped for iCalendar" {
