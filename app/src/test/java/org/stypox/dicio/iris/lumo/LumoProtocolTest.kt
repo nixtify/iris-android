@@ -6,7 +6,6 @@ import io.kotest.matchers.shouldBe
 import org.json.JSONObject
 import org.stypox.dicio.iris.nlu.IntentKind
 import org.stypox.dicio.iris.nlu.IntentRouter
-import org.stypox.dicio.iris.language.CommandParaphrases
 import java.time.ZonedDateTime
 
 class LumoProtocolTest : StringSpec({
@@ -100,6 +99,6 @@ class LumoProtocolTest : StringSpec({
     }
     "the actual initial Lumo command is understood by the local time router" {
         val command = "Hallo, kannst du mir sagen wie spät es gerade ist?"
-        IntentRouter.route(CommandParaphrases.prepare(command), "de")?.kind shouldBe IntentKind.TIME
+        IntentRouter.route(command, "de")?.kind shouldBe IntentKind.TIME
     }
 })

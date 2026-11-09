@@ -3,7 +3,6 @@ package org.stypox.dicio.iris.lumo
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 import org.json.JSONArray
-import org.stypox.dicio.iris.language.CommandParaphrases
 import org.stypox.dicio.iris.nlu.IntentKind
 import org.stypox.dicio.iris.nlu.IntentRouter
 import java.time.LocalDate
@@ -21,13 +20,13 @@ class LumoRecordedFramesTest : StringSpec({
                 0 -> {
                     val tool = reply as LumoReply.Tool
                     tool.skill shouldBe "current_time"
-                    IntentRouter.route(CommandParaphrases.prepare(tool.command), "de")!!.kind shouldBe IntentKind.TIME
+                    IntentRouter.route(tool.command, "de")!!.kind shouldBe IntentKind.TIME
                     sample.getBoolean("native_function_call") shouldBe true
                 }
                 1 -> {
                     val tool = reply as LumoReply.Tool
                     tool.skill shouldBe "weather"
-                    val route = IntentRouter.route(CommandParaphrases.prepare(tool.command), "de", LocalDate.of(2026,11,3))!!
+                    val route = IntentRouter.route(tool.command, "de", LocalDate.of(2026,11,3))!!
                     route.kind shouldBe IntentKind.WEATHER
                     route.place shouldBe "Paris"
                     route.date!!.date shouldBe LocalDate.of(2026,11,4)

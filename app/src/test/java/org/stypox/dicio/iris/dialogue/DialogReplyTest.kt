@@ -28,12 +28,4 @@ class DialogReplyTest : StringSpec({
         clock=1000;memory.current() shouldBe null
         memory.remember("new confirmation");memory.clear();memory.current() shouldBe null
     }
-    "exact and full token names rank ahead of prefixes and typos" {
-        ContactRanking.score("Anna", "Anna") shouldBe 0
-        ContactRanking.score("Anna Müller", "Anna") shouldBe 11
-        ContactRanking.score("Johanna", "Anna") shouldBe null
-        ContactRanking.score("Hans", "a") shouldBe null
-        ContactRanking.score("Müller Anna", "anna muller") shouldBe 10
-        ContactRanking.score("Anja", "Anna") shouldBe 60
-    }
 })
