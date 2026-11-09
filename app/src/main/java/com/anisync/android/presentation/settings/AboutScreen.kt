@@ -345,7 +345,7 @@ private fun AboutHero(
             label = "TitleSwap"
         ) { isRevealed ->
             Text(
-                text = if (isRevealed) "Made by madebycli" else stringResource(R.string.app_name),
+                text = if (isRevealed) stringResource(R.string.about_made_by) else stringResource(R.string.app_name),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground,

@@ -5,7 +5,7 @@
       background is the app surface (not the AppCompat default white) so the cold-start window and any
       brief pre-Compose frame match the theme instead of flashing bright in dark mode (issue #84).
     -->
-    <style name="Base.Theme.AniSync" parent="Theme.AppCompat.DayNight.NoActionBar">
+    <style name="Base.Theme.Iris" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="android:windowBackground">@color/splash_background</item>
         <!--
           The bar icon appearance has to live in the theme, not only in code. core-splashscreen
@@ -17,7 +17,7 @@
         <item name="android:windowLightStatusBar">@bool/light_system_bars</item>
     </style>
 
-    <style name="Theme.AniSync" parent="Base.Theme.AniSync" />
+    <style name="Theme.Iris" parent="Base.Theme.Iris" />
 
     <!-- The assistant overlay: see-through window, no dimming of its own (the screen draws its scrim). -->
     <style name="Theme.Iris.Overlay" parent="Theme.AppCompat.DayNight.NoActionBar">
@@ -31,12 +31,12 @@
 
     <!--
       Cold-start splash theme (androidx core-splashscreen). The launcher activity boots into this; it
-      draws the app surface + centered brand icon, then installSplashScreen() hands off to Theme.AniSync.
+      draws the app surface + centered brand icon, then installSplashScreen() hands off to Theme.Iris.
       windowSplashScreenBackground shares splash_background, so the splash is dark on a dark device.
     -->
-    <style name="Theme.AniSync.Starting" parent="Theme.SplashScreen">
+    <style name="Theme.Iris.Starting" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/splash_background</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
-        <item name="postSplashScreenTheme">@style/Theme.AniSync</item>
+        <item name="postSplashScreenTheme">@style/Theme.Iris</item>
     </style>
 </resources>

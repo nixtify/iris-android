@@ -7,5 +7,4 @@
 -->
 <full-backup-content>
     <include domain="sharedpref" path="." />
-    <include domain="database" path="anisync.db" />
 </full-backup-content>

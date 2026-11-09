@@ -49,7 +49,7 @@ fun TimetableCard(card: ChatCard.Timetable, modifier: Modifier = Modifier) {
                             is ChatCard.Timetable.Row.Pause -> Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.width(56.dp))
                                 Box(Modifier.weight(1f).height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
-                                Text("  ${row.minutes} min  ", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("  " + stringResource(R.string.school_break_minutes, row.minutes) + "  ", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Box(Modifier.weight(1f).height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
                             }
                             is ChatCard.Timetable.Row.Lesson -> Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

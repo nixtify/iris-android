@@ -307,11 +307,17 @@ private fun WelcomeStep(onStart: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(32.dp))
+            // One line only: shrink the text until it fits instead of wrapping onto a second line.
+            var titleScale by remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
+            val titleStyle = MaterialTheme.typography.displaySmall
             Text(
                 stringResource(R.string.onb_welcome_title),
-                style = MaterialTheme.typography.displaySmall,
+                style = titleStyle.copy(fontSize = titleStyle.fontSize * titleScale),
                 fontWeight = FontWeight.ExtraBold,
                 textAlign = TextAlign.Center,
+                maxLines = 1,
+                softWrap = false,
+                onTextLayout = { if (it.hasVisualOverflow && titleScale > 0.4f) titleScale *= 0.92f },
                 modifier = Modifier.graphicsLayer { alpha = pop.value },
             )
             Spacer(Modifier.height(12.dp))

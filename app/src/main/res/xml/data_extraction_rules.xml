@@ -10,11 +10,9 @@
 <data-extraction-rules>
     <cloud-backup>
         <include domain="sharedpref" path="." />
-        <include domain="database" path="anisync.db" />
     </cloud-backup>
     <device-transfer>
         <include domain="sharedpref" path="." />
-        <include domain="database" path="anisync.db" />
         <include domain="file" path="." />
     </device-transfer>
 </data-extraction-rules>

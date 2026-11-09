@@ -31,7 +31,7 @@
     <!--
       Package visibility (Android 11+): declare that we interact with web browsers so the app can
       resolve and explicitly target one when opening links externally (see AppLinksUtil.openInBrowser).
-      Without this, queryIntentActivities returns nothing and anilist.co links loop back into the app.
+      Without this, queryIntentActivities returns nothing and web links loop back into the app.
     -->
     <queries>
         <!-- External speech services (recogniser and text-to-speech engines) the user can choose from. -->
@@ -75,7 +75,7 @@
         android:localeConfig="@xml/locales_config"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.AniSync"
+        android:theme="@style/Theme.Iris"
         tools:targetApi="31">
         <!-- uiMode is handled in Compose: theme-mode switches and system dark flips swap the theme
              in place instead of recreating the activity. -->
@@ -85,13 +85,12 @@
             android:launchMode="singleTask"
             android:label="@string/app_name"
             android:configChanges="uiMode"
-            android:theme="@style/Theme.AniSync.Starting"
+            android:theme="@style/Theme.Iris.Starting"
             android:windowSoftInputMode="adjustResize">
-            <!-- AniList URL deep links for sharing -->
         </activity>
 
         <!-- The launcher entry, one alias per app icon. Exactly one is enabled at a time, which
-             AppIconManager switches at runtime. The deep links stay on MainActivity itself. -->
+             AppIconManager switches at runtime. The launcher alias targets MainActivity. -->
         <activity-alias
             android:name=".LauncherIconInk"
             android:enabled="true"
@@ -204,7 +203,7 @@
             android:taskAffinity=""
             android:excludeFromRecents="true"
             android:launchMode="singleInstance"
-            android:theme="@style/Theme.AniSync" />
+            android:theme="@style/Theme.Iris" />
 
         <provider
             android:name="androidx.startup.InitializationProvider"

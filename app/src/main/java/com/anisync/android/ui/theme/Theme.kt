@@ -347,7 +347,7 @@ fun ThemeMode.resolveDarkTheme(configuration: Configuration): Boolean = when (th
  *
  * Anything that can overwrite the window's appearance has to be followed by a call to this, because
  * the appearance is window state with no owner: the last writer wins and nothing re-asserts it.
- * core-splashscreen is one such writer (see Theme.AniSync), and so is enableEdgeToEdge(), which
+ * core-splashscreen is one such writer (see Theme.Iris), and so is enableEdgeToEdge(), which
  * re-runs on every configuration change and styles the bars from the device theme rather than the
  * app's.
  */
