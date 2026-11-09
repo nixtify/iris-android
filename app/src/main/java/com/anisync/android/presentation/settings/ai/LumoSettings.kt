@@ -48,7 +48,7 @@ fun LumoSettings(state:AiProviderUiState,viewModel:AiProviderViewModel,onSignIn:
         SettingsBlock {
             Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 if(state.lumoApplying || action || phase!=LumoPhase.IDLE) LinearProgressIndicator(Modifier.fillMaxWidth())
-                Text(stringResource(when { state.lumoApplied==true -> R.string.cloud_choice_applied; state.lumoApplied==false || conversation.restorePending -> R.string.cloud_choice_pending; else -> R.string.cloud_choice_detail }),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(when { LumoOptions.confirmed(state.lumoModel,state.lumoResponse,connection.pageReady,connection.controls) -> R.string.cloud_choice_applied; state.lumoApplied!=null || conversation.restorePending -> R.string.cloud_choice_pending; else -> R.string.cloud_choice_detail }),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

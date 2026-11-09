@@ -9,5 +9,7 @@ object LumoOptions {
     val selectableModels = models.filterNot { it == "lumo-preview" }
     val responses = listOf("fast", "thinking")
     val presets = listOf(LumoChoice("lumo-lite", "fast"), LumoChoice("apertus-15", "fast"), LumoChoice("lumo-max", "thinking"))
+    fun confirmed(model:String,response:String,pageReady:Boolean,state:LumoWebState):Boolean =
+        model in models && response in responses && pageReady && state.confirms("model",model) && state.confirms("response",response)
     fun preset(model: String, response: String): Int = presets.indexOfFirst { it.model == model && it.response == response }
 }

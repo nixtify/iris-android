@@ -107,3 +107,8 @@ the older Gemini role-conversion fixture beginning with an orphan assistant turn
 user-first history guard removes that turn. The fixture now contains a valid user/assistant pair
 to test role conversion, while a separate regression case still proves orphan removal. The seven
 voice capture tests passed. No native APK success is claimed for that failed run.
+
+Live confirmation regression: a previously successful selection is not confirmation after
+reload/clear/sign-out. The applied status now requires the current ready page to report BOTH
+the desired model and response mode; stale page controls or a partial match cannot show applied.
+A separate regression test covers these transitions.
