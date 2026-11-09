@@ -18,7 +18,8 @@ class LumoPersonaAndSearchTest : StringSpec({
         full shouldContain "Never start a reply with a product or provider name"
         full shouldContain "\"persona_style\":\"Sei ein souveräner Sekretär\""
         // transparency stays: the truthful answer to "which AI is behind Iris" is allowed
-        full shouldContain "Lumo by Proton"
+        full shouldContain "online AI service chosen by the user in Iris settings"
+        full shouldNotContain "Lumo by Proton"
     }
 
     "compact follow-up requests carry the persona so a style change applies without new rules" {

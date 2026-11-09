@@ -64,3 +64,17 @@ try all available presets, unavailable Max, manual page selection, return withou
 popups, keyboard/header clipping, reconnect and clear data while enabled and disabled. Compare
 saved versus confirmed model/mode. Check non-English and RTL screens with large text. Live paid
 provider/account behavior, Android Keystore, WebView and device speech are not verified by JVM tests.
+
+Initial CI42595440483 compiled the app and executed353 tests: one old provider-identity
+assertion expected all providers to identify their backend as Lumo/Proton. The prompt and test
+now remain provider-neutral while preserving truthful disclosure of the chosen service. This
+failed run produced no APK. The brain/v1 suite differs from the former722-test keyword branch;
+CI now requires the actual Brain/Tokenizer tests and the new provider tests, not removed old
+keyword-test classes. A new complete run is required.
+
+Further settings checks: confirmation is tied to a monotonically changing configuration revision
+(also rejects switch-away-and-back); removing custom API credentials cancels requests/history.
+The OpenRouter paid-model switch is enforced on requests using provider.max_price zero ceilings
+for prompt/completion/request, independently of cached model prices. Schema reference read from
+OpenRouterTeam/typescript-sdk, src/models/providerpreferences.ts (blob3c13a925) and
+docs/models/maxprice.mdx (blob97f83463), alongside Kai metadata; no SDK dependency was added.

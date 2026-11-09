@@ -28,7 +28,7 @@ object OpenRouterProtocol {
      * @param useTools offer the one controlled function `iris_skill`; only for models that list "tools"
      * @param denyDataCollection ask OpenRouter to route only to providers that do not collect/train on prompts
      */
-    fun requestBody(model: String, system: String, history: List<Message>, user: String, skillIds: List<String>, useTools: Boolean, denyDataCollection: Boolean): String {
+    fun requestBody(model: String, system: String, history: List<Message>, user: String, skillIds: List<String>, useTools: Boolean, denyDataCollection: Boolean, freeOnly: Boolean = false): String {
         val messages = JSONArray().put(JSONObject().put("role", "system").put("content", system))
         history.takeLast(8).forEach { messages.put(JSONObject().put("role", it.role).put("content", it.content.take(1500))) }
         messages.put(JSONObject().put("role", "user").put("content", user))
@@ -43,7 +43,11 @@ object OpenRouterProtocol {
             body.put("tools", JSONArray().put(JSONObject().put("type", "function").put("function", function))).put("tool_choice", "auto")
         }
         // Documented provider routing preference; "allow" is OpenRouter's default and is simply not sent.
-        if (denyDataCollection) body.put("provider", JSONObject().put("data_collection", "deny"))
+        val routing=JSONObject()
+        if (denyDataCollection) routing.put("data_collection", "deny")
+        // OpenRouter SDK ProviderPreferences.max_price: USD/million tokens and per-request ceiling.
+        if (freeOnly) routing.put("max_price",JSONObject().put("prompt","0").put("completion","0").put("request","0"))
+        if (routing.length()>0) body.put("provider",routing)
         return body.toString()
     }
 

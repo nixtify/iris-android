@@ -108,7 +108,7 @@ class Assistant @Inject constructor(
         data class Draft(val draft: CalendarDraft) : Pending
         data class Choose(val draft: CalendarDraft, val calendars: List<DeviceCalendar>, val start: Instant) : Pending
         data class RunAction(val action: UserAction) : Pending
-        data class CloudProposal(val frame: org.stypox.dicio.iris.dialog.Frame, val command: String, val provider: org.stypox.dicio.iris.provider.CloudProviderId, val created: Long) : Pending
+        data class CloudProposal(val frame: org.stypox.dicio.iris.dialog.Frame, val command: String, val provider: org.stypox.dicio.iris.provider.CloudProviderId, val created: Long, val revision: Long) : Pending
         /** Asked once before the first online lookup (lyrics, translation); a yes is remembered. [rerun] is the original sentence. */
         data class Online(val rerun: String) : Pending
         /** Filen fork: "remind me to X" without a time; the next sentence is the time and both go to the task app. */
@@ -836,7 +836,7 @@ class Assistant @Inject constructor(
                 org.stypox.dicio.iris.dialog.PickTalk.pick(input, open.entries.map { org.stypox.dicio.iris.dialog.Entity("contact", it.name, mapOf("label" to it.label.orEmpty())) })
                     ?.let { callEntry(open.entries[it], de) }
             is Pending.CloudProposal -> if (no) cancelled() else if (!yes) null else {
-                if (!org.stypox.dicio.iris.provider.CloudActionPolicy.fresh(open.created,android.os.SystemClock.elapsedRealtime()) ||
+                if (!org.stypox.dicio.iris.provider.CloudActionPolicy.confirmable(open.created,android.os.SystemClock.elapsedRealtime(),open.revision,CloudBrain.configurationRevision) ||
                     open.provider != org.stypox.dicio.iris.provider.IrisCloudPreferences.provider(context) ||
                     !org.stypox.dicio.iris.provider.IrisCloudPreferences.consent(context) ||
                     !org.stypox.dicio.iris.lumo.LumoPreferences.isEnabled(context))
@@ -965,7 +965,7 @@ class Assistant @Inject constructor(
                     else {
                         val heads=understood.heads.filterValues { it.p>=0.5f && it.label!="none" }.mapValues { it.value.label }
                         val frame=org.stypox.dicio.iris.dialog.FrameBuilder.fill(org.stypox.dicio.iris.dialog.FrameBuilder.build(r.skill,r.command,LocalDate.now(),heads),dialog)
-                        pending=Pending.CloudProposal(frame,r.command,org.stypox.dicio.iris.provider.IrisCloudPreferences.provider(context),android.os.SystemClock.elapsedRealtime())
+                        pending=Pending.CloudProposal(frame,r.command,org.stypox.dicio.iris.provider.IrisCloudPreferences.provider(context),android.os.SystemClock.elapsedRealtime(),CloudBrain.configurationRevision)
                         Reply(cloudText(locale,com.anisync.android.R.string.cloud_confirm_action,r.command))
                     }
                 }

@@ -17,6 +17,7 @@ object CloudBrain {
     private val lock = Any()
     private val history = ArrayDeque<OpenRouterProtocol.Message>()
     private val generation = java.util.concurrent.atomic.AtomicLong()
+    val configurationRevision: Long get() = generation.get()
     private val remoteHolder=lazy { RemoteClient() }
     private val clientHolder=lazy { OpenRouterClient() }
     private val remote get()=remoteHolder.value
@@ -80,7 +81,7 @@ object CloudBrain {
         val skillIds = capabilities.take(40).map { it.id }
         return LumoPlanner.plan(input, language, capabilities, receipt, nativeTools = useTools, compact = false, persona = persona, currentInfo = false) { prompt, request ->
             val (system, user) = OpenRouterProtocol.split(prompt)
-            val body = OpenRouterProtocol.requestBody(model, system, snapshot(), user, skillIds, useTools, deny)
+            val body = OpenRouterProtocol.requestBody(model, system, snapshot(), user, skillIds, useTools, deny, freeOnly = !IrisCloudPreferences.allowPaid(context))
             OpenRouterProtocol.toProtocol(client.complete(key, body), request)
         }
     }

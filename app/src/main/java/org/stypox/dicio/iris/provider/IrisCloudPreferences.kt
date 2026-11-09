@@ -70,7 +70,7 @@ object IrisCloudPreferences {
             .apply { if (!key.isNullOrBlank()) putString("custom-key", secrets.encrypt(key.trim())) }.apply()
         CloudBrain.forgetConversation()
     }
-    fun clearCustomKey(context: Context) { prefs(context).edit().remove("custom-key").apply() }
+    fun clearCustomKey(context: Context) { prefs(context).edit().remove("custom-key").apply(); CloudBrain.forgetConversation() }
 
     fun hasKey(context: Context): Boolean = prefs(context).contains("or-key")
     fun apiKey(context: Context): String? = prefs(context).getString("or-key", null)?.let { secrets.decrypt(it) }?.takeIf { it.isNotBlank() }

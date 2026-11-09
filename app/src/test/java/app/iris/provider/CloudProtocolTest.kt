@@ -75,6 +75,13 @@ class CloudProtocolTest : StringSpec({
         RemoteProtocol.models(service(CloudProviderId.GROQ),"""{"data":[{"id":"off","active":false},{"id":"on","active":true}]}""").map { it.id } shouldBe listOf("on")
         RemoteProtocol.models(service(CloudProviderId.OPEN_AI),"""{"data":[{"id":"text-embedding-example"},{"id":"gpt-example"}]}""").map { it.id } shouldBe listOf("gpt-example")
     }
+    "disabling paid OpenRouter models also sets a server-side zero-price ceiling" {
+        val body=JSONObject(OpenRouterProtocol.requestBody("example","rules",emptyList(),"hello",emptyList(),false,true,freeOnly=true))
+        val routing=body.getJSONObject("provider")
+        routing.getString("data_collection") shouldBe "deny"
+        for(field in listOf("prompt","completion","request")) routing.getJSONObject("max_price").getString(field) shouldBe "0"
+        JSONObject(OpenRouterProtocol.requestBody("example","rules",emptyList(),"hello",emptyList(),false,false)).has("provider") shouldBe false
+    }
     "provider errors and empty or malformed results never become success" {
         for(s in CloudCatalog.services) {
             shouldThrow<CloudException> { RemoteProtocol.parse(s,429,"{}","25") }.failure shouldBe CloudFailure.RATE
