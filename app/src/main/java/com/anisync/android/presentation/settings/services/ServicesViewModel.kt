@@ -13,8 +13,6 @@ import app.iris.skills.TaskResult
 import app.iris.skills.UntisService
 import app.iris.skills.WeatherService
 import kotlinx.coroutines.launch
-import org.stypox.dicio.iris.music.MusicPrefs
-import org.stypox.dicio.iris.music.SongProvider
 import org.stypox.dicio.iris.untis.UntisFailure
 import org.stypox.dicio.iris.untis.UntisSchool
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -34,9 +32,6 @@ data class ServicesUiState(
     val weatherPlaces: List<String> = emptyList(),
     val weatherReceivedAt: Long? = null,
     val defaultCity: String = "",
-    val songProvider: SongProvider = SongProvider.OFF,
-    val auddTokenSet: Boolean = false,
-    val auddTokenInvalid: Boolean = false,
     val trackerApp: String? = null,
     val trackerPermission: String? = null,
     val trackerPermitted: Boolean = false,
@@ -93,8 +88,6 @@ class ServicesViewModel @Inject constructor(
             weatherPlaces = w.places,
             weatherReceivedAt = w.receivedAtMillis,
             defaultCity = weather.defaultCity(),
-            songProvider = MusicPrefs.provider(context),
-            auddTokenSet = MusicPrefs.auddToken(context) != null,
             trackerApp = tracker.appLabel(),
             trackerPermission = tracker.permission(),
             trackerPermitted = tracker.permitted,
@@ -172,14 +165,7 @@ class ServicesViewModel @Inject constructor(
 
     fun clearUntis() { untis.clear(); _state.value = read().copy(untisResult = null, untisSchools = emptyList()) }
 
-    fun setSongProvider(p: SongProvider) { MusicPrefs.setProvider(context, p); refresh() }
 
-    fun saveAuddToken(token: String) {
-        try { MusicPrefs.setAuddToken(context, token); refresh() }
-        catch (_: IllegalArgumentException) { _state.value = _state.value.copy(auddTokenInvalid = true) }
-    }
-
-    fun clearAuddToken() { MusicPrefs.clearAuddToken(context); refresh() }
 
     fun setWeatherEnabled(on: Boolean) { weather.setEnabled(on); refresh() }
     fun setDefaultCity(city: String) { weather.setDefaultCity(city); refresh() }

@@ -8,7 +8,6 @@ per-component notes in [`docs/licenses-notes/`](docs/licenses-notes/)). It is no
 ## Why the whole app is GPL-3.0
 - The app shell (UI) is derived from AniSync, **GPL-3.0**.
 - Assistant logic ported from Dicio is **GPL-3.0**.
-- The song-recognition fingerprint core (SongRec/Audile) is **GPL-3.0-or-later**.
 - Everything else linked in is GPL-compatible (MIT, BSD, Apache-2.0, MPL-2.0, Unicode license).
 
 **Source offer (GPL-3.0 section 6):** the complete corresponding source of every APK is this repository
@@ -21,11 +20,14 @@ is private, you must provide the source to recipients on request.
 |---|---|---|---|
 | **AniSync** (Marco-9456) https://github.com/Marco-9456/AniSync, upstream commit `0547dad` | The whole app shell: Material 3 Expressive UI components, theming, navigation and motion, settings structure, build setup. Iris is a modified version; AniList/media features were removed. | GPL-3.0 | everything under `app/`; see `UPSTREAM.md` |
 | **Dicio** (Stypox, DicioTeam) https://github.com/DicioTeam/dicio-android, commit `3d1c1543` | Assistant/skill logic ported into `org.stypox.dicio.iris.*` (chat, language helpers, alarm/clock plans and related) | GPL-3.0 | `app/src/main/java/org/stypox/dicio/iris/` |
-| Audile / SongRec fingerprint core https://github.com/AudileTeam/Audile commit `ad381a12` (from SongRec https://github.com/marin-m/SongRec tag 0.7.3) | Song-recognition fingerprinting (`libsongrecfp`), Rust source in `third_party/audile-songrecfp/`, prebuilt arm64 library in `app/src/main/jniLibs/` (rebuild with `tools/build-songrecfp.sh`). Only the fingerprint core, no Audile app code. | GPL-3.0-or-later | `third_party/audile-songrecfp/` |
 | paraphrase-multilingual-MiniLM-L12-v2 (sentence-transformers) https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 | Starting point of the Iris Brain (pruned to 6 layers and trained further, `nlu/brain/`) | Apache-2.0 | `app/src/main/assets/brain/` |
 | ONNX Runtime 1.28.0 (Maven AAR) https://onnxruntime.ai | Runs the Iris Brain on the phone | MIT; third-party notices in the AAR | Gradle dependency |
 
 Tasks.org provider integration follows the public interface used by [Kvaesitso](https://github.com/MM2-0/Kvaesitso), GPL-3.0; reference commit `c4805f3f18d5bcf071c5287f81466efd79169b20`. Iris uses its own adapter, not the launcher UI. See `docs/TASKS_ORG.md`.
+
+## Song recognition is NOT part of Iris
+Iris recognises no songs itself (earlier builds embedded the SongRec/Audile fingerprint core, GPL-3.0-or-later, and a Shazam client; both were removed in build #89). The question "what song is this" starts the external
+app Audile (https://github.com/AudileTeam/Audile, GPL-3.0-or-later), which does the listening. Its license and privacy terms belong to that app.
 
 ## Speech recognition and voice output are NOT part of Iris
 Iris contains no speech engine. Recognition goes through Android's `SpeechRecognizer` API and voice output through Android's `TextToSpeech` API, to whatever services are installed on the phone and chosen in Settings

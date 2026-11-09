@@ -1,6 +1,5 @@
 package app.iris.assistant
 
-import org.stypox.dicio.iris.music.RecognizedTrack
 
 /**
  * What an answer can show besides its sentence. Cards carry only data (never UI), so the assistant stays free of screens
@@ -10,7 +9,6 @@ sealed interface ChatCard {
     data class Tasks(val title: String, val items: List<Item>, val more: Int = 0) : ChatCard {
         data class Item(val id: Long, val title: String, val list: String?, val due: String?)
     }
-    data class Song(val track: RecognizedTrack, val source: String?) : ChatCard
 
     /** A short list of shows (airing today, still to watch ...). Opening an item goes to [Item.url]. */
     data class MediaList(val title: String, val items: List<Item>, val more: Int = 0) : ChatCard {
@@ -47,9 +45,6 @@ sealed interface ChatCard {
     data class Apps(val items: List<Item>) : ChatCard {
         data class Item(val name: String, val phrase: String?, val packageName: String?, val url: String?)
     }
-
-    /** Shown while Iris listens to a song: the chat draws a waving, turning shape that later turns into the cover. */
-    data class SongListening(val phase: String? = null) : ChatCard
 
     /** Lyrics over the blurred cover of the song. */
     data class Lyrics(val title: String, val artist: String, val cover: String?, val text: String) : ChatCard

@@ -166,6 +166,13 @@ fun IrisNavHost(
                 exitTransition = { sharedAxisZExit() },
             ) {
                 com.anisync.android.presentation.onboarding.OnboardingScreen(
+                    onOpen = { target ->
+                        when (target) {
+                            com.anisync.android.presentation.onboarding.OnboardingTarget.SPEECH_MODELS -> navController.navigate(SettingsSpeechModels)
+                            com.anisync.android.presentation.onboarding.OnboardingTarget.VOICE_ENGINES -> navController.navigate(SettingsVoiceEngines)
+                            com.anisync.android.presentation.onboarding.OnboardingTarget.AI -> navController.navigate(SettingsAiProvider)
+                        }
+                    },
                     onFinished = { target ->
                         navController.navigate(Home) { popUpTo<Onboarding> { inclusive = true } }
                         when (target) {

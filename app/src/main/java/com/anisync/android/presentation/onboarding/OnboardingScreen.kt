@@ -88,6 +88,8 @@ private const val TOTAL_STEPS = 4
 @Composable
 fun OnboardingScreen(
     onFinished: (OnboardingTarget?) -> Unit,
+    /** Opens a settings page from the welcome flow WITHOUT ending it: going back returns to the step the user was on. */
+    onOpen: (OnboardingTarget) -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: OnboardingViewModel = hiltViewModel(),
 ) {
@@ -100,7 +102,7 @@ fun OnboardingScreen(
         mic = granted(Manifest.permission.RECORD_AUDIO),
         notifications = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || granted(Manifest.permission.POST_NOTIFICATIONS),
     )
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh(); viewModel.refresh() }
     val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { refresh() }
     val notificationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { refresh() }
 
@@ -143,7 +145,7 @@ fun OnboardingScreen(
                     onPrimary = viewModel::next,
                 ) {
                     OnboardingNote((if (state.listenAvailable) "" else stringResource(R.string.onb_none_found) + "\n") + state.listenName)
-                    androidx.compose.material3.TextButton(onClick = { finishTo(OnboardingTarget.SPEECH_MODELS) }) { Text(stringResource(R.string.onb_other_models)) }
+                    androidx.compose.material3.TextButton(onClick = { onOpen(OnboardingTarget.SPEECH_MODELS) }) { Text(stringResource(R.string.onb_other_models)) }
                     OnboardingNote(stringResource(R.string.onb_models_note))
                 }
                 OnboardingStep.SPEAK -> StepScaffold(
@@ -156,7 +158,7 @@ fun OnboardingScreen(
                     onPrimary = viewModel::next,
                 ) {
                     OnboardingNote((if (state.speakAvailable) "" else stringResource(R.string.onb_none_found) + "\n") + state.speakName)
-                    androidx.compose.material3.TextButton(onClick = { finishTo(OnboardingTarget.VOICE_ENGINES) }) { Text(stringResource(R.string.onb_other_models)) }
+                    androidx.compose.material3.TextButton(onClick = { onOpen(OnboardingTarget.VOICE_ENGINES) }) { Text(stringResource(R.string.onb_other_models)) }
                     OnboardingNote(stringResource(R.string.onb_voice_note))
                 }
                 OnboardingStep.PERMISSIONS -> StepScaffold(
@@ -216,8 +218,8 @@ fun OnboardingScreen(
                     primaryText = stringResource(R.string.onb_ai_later),
                     onPrimary = viewModel::next,
                 ) {
-                    InfoCard(Icons.Outlined.AutoAwesome, stringResource(R.string.ai_provider_openrouter), stringResource(R.string.ai_provider_openrouter_desc), stringResource(R.string.onb_ai_setup)) { finishTo(OnboardingTarget.AI) }
-                    InfoCard(Icons.Outlined.AutoAwesome, stringResource(R.string.ai_provider_lumo), stringResource(R.string.ai_provider_lumo_desc), stringResource(R.string.onb_ai_setup)) { finishTo(OnboardingTarget.AI) }
+                    InfoCard(Icons.Outlined.AutoAwesome, stringResource(R.string.ai_provider_openrouter), stringResource(R.string.ai_provider_openrouter_desc), stringResource(R.string.onb_ai_setup)) { onOpen(OnboardingTarget.AI) }
+                    InfoCard(Icons.Outlined.AutoAwesome, stringResource(R.string.ai_provider_lumo), stringResource(R.string.ai_provider_lumo_desc), stringResource(R.string.onb_ai_setup)) { onOpen(OnboardingTarget.AI) }
                     OnboardingNote(stringResource(R.string.onb_ai_note))
                 }
                 OnboardingStep.DONE -> DoneStep(

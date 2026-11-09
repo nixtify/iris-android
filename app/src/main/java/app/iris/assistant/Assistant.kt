@@ -7,7 +7,6 @@ import app.iris.log.IrisLog
 import app.iris.skills.CalendarService
 import org.stypox.dicio.iris.nlu.Fallback
 import app.iris.skills.DeviceService
-import app.iris.skills.SongService
 import app.iris.skills.TrackerService
 import app.iris.skills.SystemService
 import app.iris.skills.FavoritesService
@@ -88,7 +87,6 @@ class Assistant @Inject constructor(
     private val calendar = CalendarService(context)
     private val untis = UntisService(context)
     private val device = DeviceService(context)
-    val songs = SongService(context)
     private val tracker = TrackerService(context)
     private val system = SystemService(context)
     private val favorites = FavoritesService(context)
@@ -495,28 +493,18 @@ class Assistant @Inject constructor(
 
     // --- dialogs ---------------------------------------------------------------------------------
 
-    /** "What song is this?": records 8 seconds and asks the provider chosen in Settings. */
-    private suspend fun songReply(lang: String, locale: Locale): Reply {
-        announce.tryEmit(if (lang == "de") "Ich höre zu." else "Listening.")
-        progress.value = ChatCard.SongListening()
-        IrisLog.d("Song", "recognition requested")
-        val watcher = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main.immediate).let { sc -> sc.launch {
-            org.stypox.dicio.iris.music.MusicRecognition.phase.collect { ph ->
-                IrisLog.d("Song", "phase $ph")
-                progress.value = ChatCard.SongListening(ph.name)
-            }
-        } }
-        val r = try {
-            // A hard limit, so a stuck microphone or network can never leave the chat waiting for ever.
-            kotlinx.coroutines.withTimeoutOrNull(30_000) { songs.recognize(locale) }
-                ?: app.iris.skills.SongOutcome(
-                    if (lang == "de") "Die Songerkennung hat nicht rechtzeitig geantwortet (Phase ${org.stypox.dicio.iris.music.MusicRecognition.phase.value}). Prüfe Mikrofon und Verbindung."
-                    else "Song recognition did not answer in time (phase ${org.stypox.dicio.iris.music.MusicRecognition.phase.value}). Check microphone and connection.",
-                    ok = false,
-                )
-        } finally { watcher.cancel(); progress.value = null; org.stypox.dicio.iris.music.MusicRecognition.cancel() }
-        IrisLog.d("Song", "recognition done ok=${r.ok}")
-        return Reply(r.text, r.ok, r.track?.let { ChatCard.Song(it, r.source) })
+    /**
+     * "What song is this?": Iris recognises nothing itself. The same question starts the external app Audile (found by its name among the installed apps),
+     * which listens and shows the result. More recognition apps may be added later.
+     */
+    private suspend fun songReply(lang: String): Reply {
+        val de = lang == "de"
+        val installed = favorites.launchableApps().any { it.first.contains("audile", ignoreCase = true) }
+        if (!installed) return Reply(
+            if (de) "Iris erkennt Lieder nicht selbst. Dafür nutze ich die App Audile, die ist aber auf diesem Handy nicht installiert."
+            else "Iris does not recognise songs itself. I use the app Audile for that, but it is not installed on this phone.", ok = false,
+        )
+        return openApp("Audile", de)
     }
 
     private fun navigateReply(dest: String, de: Boolean): Reply {
@@ -609,8 +597,7 @@ class Assistant @Inject constructor(
             "open_app" -> { skill = "open_app"; openApp(frame.slots["app"].orEmpty(), de).also { r -> if (r.ok) dialog.remember(org.stypox.dicio.iris.dialog.Entity("app", frame.slots["app"].orEmpty())) } }
             "call" -> { skill = "call"; callRequest(frame.slots["person"].orEmpty(), de) }
             "navigation" -> { skill = "navigation"; navigateReply(frame.slots["dest"].orEmpty(), de) }
-            "song_recognize" -> { skill = "song"
-                songReply(lang, locale).also { r -> (r.card as? ChatCard.Song)?.let { c -> dialog.remember(org.stypox.dicio.iris.dialog.Entity("song", listOfNotNull(c.track.title, c.track.artist).joinToString(" "))) } } }
+            "song_recognize" -> { skill = "song"; songReply(lang) }
             "lyrics" -> { skill = "lyrics"
                 val song = frame.slots["song"]?.takeIf { it.isNotBlank() }?.let { app.iris.skills.LyricsCommands.parse(it, lang) ?: app.iris.skills.LyricsCommands.parse("lyrics $it", lang) ?: it } ?: dialog.recent("song")?.title
                 if (song == null) Reply(if (de) "Von welchem Lied soll ich den Text suchen?" else "Which song's lyrics should I look up?", ok = false)

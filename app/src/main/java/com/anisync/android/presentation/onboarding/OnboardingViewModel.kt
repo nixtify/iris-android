@@ -50,8 +50,9 @@ class OnboardingViewModel @Inject constructor(
 
     private val step = MutableStateFlow(OnboardingStep.WELCOME)
     private val perms = MutableStateFlow(false to false)
+    private val tick = MutableStateFlow(0)
 
-    val state: StateFlow<OnboardingUiState> = combine(step, perms) { s, p ->
+    val state: StateFlow<OnboardingUiState> = combine(step, perms, tick) { s, p, _ ->
         OnboardingUiState(
             step = s,
             listenName = app.iris.voice.SpeechChoice.recognizerName(context),
@@ -66,5 +67,7 @@ class OnboardingViewModel @Inject constructor(
     fun next() = step.update { it.next ?: it }
     fun back() = step.update { it.previous ?: it }
     fun refreshPermissions(mic: Boolean, notifications: Boolean) { perms.value = mic to notifications }
+    /** Reads the chosen speech services again (after coming back from the page where they are chosen). */
+    fun refresh() = tick.update { it + 1 }
     fun finish() = appSettings.setOnboardingDone(true)
 }

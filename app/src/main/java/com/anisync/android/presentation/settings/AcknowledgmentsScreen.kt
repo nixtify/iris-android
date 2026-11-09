@@ -31,7 +31,6 @@ fun AcknowledgmentsScreen(
         "Based on" to listOf(
             Quad("AniSync", "App shell: interface, theme, navigation, settings structure (modified; media features removed)", "GPL-3.0", "https://github.com/Marco-9456/AniSync"),
             Quad("Dicio", "Assistant logic ported into Iris (chat, language helpers, alarm and clock plans)", "GPL-3.0", "https://github.com/DicioTeam/dicio-android"),
-            Quad("Audile and SongRec", "Song recognition: fingerprint core, recording and result card ideas (no Audile app code)", "GPL-3.0-or-later", "https://github.com/AudileTeam/Audile"),
             Quad("Kvaesitso", "Reference for the Tasks.org interface (Iris has its own adapter)", "GPL-3.0", "https://github.com/MM2-0/Kvaesitso"),
         ),
         "The network" to listOf(
@@ -39,12 +38,12 @@ fun AcknowledgmentsScreen(
             Quad("ONNX Runtime", "Runs the Brain (the network that understands your sentences) on the phone", "MIT", "https://onnxruntime.ai"),
         ),
         "Works with" to listOf(
+            Quad("Audile", "Song recognition: Iris starts this app when you ask what song is playing (it does the listening)", "GPL-3.0-or-later", "https://github.com/AudileTeam/Audile"),
             Quad("Marmalade STT and TTS", "Speech recognition and voice output: installed separately, Iris uses them through Android (not part of Iris)", "MIT", "https://github.com/maxwhipw/marmalade-stt-android"),
             Quad("Kiyori", "Anime tracker: your list, airing times, changes (own project)", "see its repository", "https://github.com/animine-ai/Anihyou"),
             Quad("Breezy Weather", "Source of the weather forecast", "LGPL-3.0", "https://github.com/breezy-weather/breezy-weather"),
             Quad("Tasks.org", "Task app that receives reminders and tasks", "GPL-3.0", "https://github.com/tasks/tasks"),
             Quad("WebUntis", "School timetable, homework and exams from your own school account", "service", "https://www.webuntis.com"),
-            Quad("Shazam", "Song recognition (only the fingerprint is sent, after you chose it)", "service", "https://www.shazam.com"),
             Quad("Odesli (song.link), Genius, Lingva", "Music links, lyrics and translation, only after you agreed to online lookups", "services", "https://odesli.co"),
         ),
     )

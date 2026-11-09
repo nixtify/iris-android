@@ -15,15 +15,4 @@ class SkillsLogicTest : StringSpec({
             "<d:response><c:calendar-data>BEGIN:VTODO\r\nSUMMARY;LANGUAGE=de:Eier &amp; Käse\r\nEND:VTODO</c:calendar-data></d:response>"
         CalDavTasks.parseTitles(xml) shouldBe listOf("Milch, Brot", "Eier & Käse")
     }
-    "AudD: a success with no result is no match, a result is found, garbage is a response failure" {
-        AuddClientForTest.parse("""{"status":"success","result":null}""") shouldBe MusicResult.NoMatch
-        (AuddClientForTest.parse("""{"status":"success","result":{"artist":"A","title":"T","song_link":"https://x.example/s"}}""") as MusicResult.Found).track.title shouldBe "T"
-        (AuddClientForTest.parse("nope") is MusicResult.Failed) shouldBe true
-    }
-    "AudD wav header is a valid 16 kHz mono 16-bit header" {
-        val wav = AuddClientForTest.wav(ShortArray(100))
-        String(wav, 0, 4) shouldBe "RIFF"
-        String(wav, 8, 4) shouldBe "WAVE"
-        wav.size shouldBe 44 + 200
-    }
 })

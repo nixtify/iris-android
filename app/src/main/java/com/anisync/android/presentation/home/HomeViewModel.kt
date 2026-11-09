@@ -57,18 +57,8 @@ class HomeViewModel @Inject constructor(
     /** Opens an app or website from a card. */
     fun launch(pkg: String?, url: String?): Boolean = assistant.launch(pkg, url)
 
-    /** Shows the lyrics the provider sent with a recognised song, as a card. */
-    fun showLyrics(track: org.stypox.dicio.iris.music.RecognizedTrack) {
-        val text = track.lyrics ?: return
-        add(Speaker.IRIS, "", fresh = true, card = app.iris.assistant.ChatCard.Lyrics(track.title, track.artist.orEmpty(), track.cover, text))
-    }
-
     /** Opens the dialer with a chosen contact's number. */
     fun dial(number: String): Boolean = assistant.contacts.dial(number)
-
-    /** Opens a music app's search for a recognised track. */
-    fun openTrack(track: org.stypox.dicio.iris.music.RecognizedTrack, destination: org.stypox.dicio.iris.music.MusicDestination): Boolean =
-        assistant.songs.openIn(track, destination)
 
     /** What the recogniser has understood so far in voice mode; shown in the input bar, not editable. */
     private val _heard = MutableStateFlow("")

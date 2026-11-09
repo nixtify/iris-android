@@ -32,24 +32,6 @@ class SecondDeviceLogTest : StringSpec({
 class ThirdDeviceLogTest : StringSpec({
 })
 
-class SongDetailsTest : StringSpec({
-    "shazam answer keeps album, year, isrc, lyrics and the Apple Music link" {
-        val json = """{"track":{"title":"Atemlos","subtitle":"Helene Fischer","isrc":"DEUM71300001","images":{"coverarthq":"https://is1-ssl.mzstatic.com/image/thumb/Music/400x400cc.jpg"},
-          "sections":[{"type":"SONG","metadata":[{"title":"Album","text":"Farbenspiel"},{"title":"Released","text":"2013"}]},{"type":"LYRICS","text":["Zeile eins","Zeile zwei"]}],
-          "hub":{"options":[{"type":"OPEN","providername":"applemusic","actions":[{"name":"hub:applemusic:deeplink","uri":"music://music.apple.com/de/album/atemlos/1?i=2&app=music"}]}]}}}"""
-        val r = org.stypox.dicio.iris.music.ShazamProtocol.parse(json) as org.stypox.dicio.iris.music.MusicResult.Found
-        r.track.album shouldBe "Farbenspiel"
-        r.track.year shouldBe 2013
-        r.track.isrc shouldBe "DEUM71300001"
-        r.track.lyrics shouldBe "Zeile eins\nZeile zwei"
-        r.track.cover shouldBe "https://is1-ssl.mzstatic.com/image/thumb/Music/1000x1000cc.jpg"
-        r.track.links["Apple Music"] shouldBe "https://music.apple.com/de/album/atemlos/1?i=2"
-    }
-    "song.link answer becomes named links" {
-        val links = org.stypox.dicio.iris.music.TrackLinks.parse("""{"linksByPlatform":{"spotify":{"url":"https://open.spotify.com/track/1"},"deezer":{"url":"https://deezer.com/track/2"},"x":{"url":"http://bad"}}}""")
-        links shouldBe mapOf("Spotify" to "https://open.spotify.com/track/1", "Deezer" to "https://deezer.com/track/2")
-    }
-})
 
 class FourthDeviceLogTest : StringSpec({
 })
