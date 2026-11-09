@@ -41,6 +41,7 @@ object SpeechChoice {
         val pm = c.packageManager
         return pm.queryIntentServices(Intent(RecognitionService.SERVICE_INTERFACE), 0).mapNotNull { r ->
             val s = r.serviceInfo ?: return@mapNotNull null
+            if (s.packageName == c.packageName) return@mapNotNull null   // Iris's own stub (needed for the assistant role) is not a recogniser
             SpeechService(ComponentName(s.packageName, s.name).flattenToString(), r.loadLabel(pm).toString() + " (" + s.packageName + ")", s.packageName)
         }.sortedBy { it.label.lowercase() }
     }
@@ -75,7 +76,7 @@ class SpeechInput @Inject constructor(@ApplicationContext private val context: C
     @Volatile private var current: SpeechRecognizer? = null
 
     /** True when some recogniser exists on the phone. */
-    fun isReady(): Boolean = SpeechRecognizer.isRecognitionAvailable(context) || SpeechChoice.recognizers(context).isNotEmpty()
+    fun isReady(): Boolean = SpeechChoice.recognizers(context).isNotEmpty()
 
     /** Nothing to load: the recogniser belongs to another app. */
     suspend fun warmUp() = Unit

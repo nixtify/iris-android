@@ -55,7 +55,7 @@ class OnboardingViewModel @Inject constructor(
         OnboardingUiState(
             step = s,
             listenName = app.iris.voice.SpeechChoice.recognizerName(context),
-            listenAvailable = android.speech.SpeechRecognizer.isRecognitionAvailable(context) || app.iris.voice.SpeechChoice.recognizers(context).isNotEmpty(),
+            listenAvailable = app.iris.voice.SpeechChoice.recognizers(context).isNotEmpty(),
             speakName = app.iris.voice.SpeechChoice.engineName(context),
             speakAvailable = app.iris.voice.SpeechChoice.engines(context).isNotEmpty(),
             micGranted = p.first,
