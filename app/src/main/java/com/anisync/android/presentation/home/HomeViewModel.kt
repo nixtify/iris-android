@@ -47,6 +47,17 @@ class HomeViewModel @Inject constructor(
     val voiceSession: StateFlow<Boolean> = _voiceSession
     val listening: StateFlow<Boolean> = _listening
     private var listenJob: Job? = null
+    private var activeVoiceTurn: app.iris.voice.VoiceTurnCapture? = null
+    private val _forceSending=MutableStateFlow(false)
+    val forceSending:StateFlow<Boolean> = _forceSending
+
+    /** Finish the current utterance without waiting for VAD. Do NOT cancel the flow: stop() flushes its final decode. */
+    fun forceSend() {
+        val turn=activeVoiceTurn ?: return
+        if(!_voiceSession.value || !_listening.value || !turn.requestForceSend()) return
+        _forceSending.value=true
+        speech.stop()
+    }
 
     /** Why a listen attempt did not produce text; the screen words it. */
     sealed interface ListenProblem {
@@ -103,6 +114,7 @@ class HomeViewModel @Inject constructor(
     }
 
     private fun stopVoice() {
+        activeVoiceTurn?.cancel()
         speech.stop(); voice.stop(); answerJob?.cancel(); listenJob?.cancel()
         _voiceSession.value = false
     }
@@ -114,35 +126,40 @@ class HomeViewModel @Inject constructor(
                 again = false
                 _voiceSession.value = true
                 app.iris.log.IrisLog.d("Speech", "listen start")
-                var finalText: String? = null
+                val turn=app.iris.voice.VoiceTurnCapture()
+                activeVoiceTurn=turn
+                _forceSending.value=false
                 try {
                     // Other audio pauses while Iris listens; the bar shows a dot until the first words arrive (the first start loads the model).
                     focus.take(); _heard.value = "…"
                     speech.listen(ListenSurface.APPS, language = null, pauseSeconds = app.iris.voice.ListenEnvironment.pauseSeconds(appContext), shortCommand = true).collect { event ->
                         when (event) {
                             SttEvent.Listening -> _listening.value = true
-                            is SttEvent.Partial -> _heard.value = event.text
+                            is SttEvent.Partial -> { turn.recordPartial(event.text); if(!_forceSending.value) _heard.value = event.text }
                             is SttEvent.Final -> {
-                                if (event.text.isNotBlank()) finalText = event.text
+                                turn.recordFinal(event.text)
                                 speech.stop()
                             }
-                            SttEvent.NoSpeech -> onProblem(ListenProblem.NoSpeech)
-                            is SttEvent.Error -> onProblem(ListenProblem.Failed(event.message))
+                            SttEvent.NoSpeech -> if(!turn.hasForcedFallback()) onProblem(ListenProblem.NoSpeech)
+                            is SttEvent.Error -> if(!turn.hasForcedFallback()) onProblem(ListenProblem.Failed(event.message))
                             else -> Unit
                         }
                     }
                 } catch (e: CancellationException) {
-                    throw e
+                    turn.cancel(); throw e
                 } catch (e: Exception) {
-                    onProblem(ListenProblem.Failed(e.message ?: e.javaClass.simpleName))
+                    if(!turn.hasForcedFallback()) onProblem(ListenProblem.Failed(e.message ?: e.javaClass.simpleName))
                 } finally {
+                    speech.stop()
+                    if(activeVoiceTurn===turn) activeVoiceTurn=null
+                    _forceSending.value=false
                     focus.give()
                     _listening.value = false
                     _heard.value = ""
                     _voiceSession.value = false // the bar is free again while she thinks and speaks
                     app.iris.log.IrisLog.d("Speech", "listen end")
                 }
-                finalText?.let { text ->
+                turn.finish()?.let { text ->
                     // Send by itself and wait for the whole answer (and its spoken form) before deciding what next.
                     answer(text).join()
                     again = assistant.awaitingAnswer
@@ -154,6 +171,8 @@ class HomeViewModel @Inject constructor(
     }
 
     fun pauseInteraction() {
+        activeVoiceTurn?.cancel()
+        _forceSending.value=false
         listenJob?.cancel()
         answerJob?.cancel()
         speech.stop()

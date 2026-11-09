@@ -82,6 +82,13 @@ class CloudProtocolTest : StringSpec({
         for(field in listOf("prompt","completion","request")) routing.getJSONObject("max_price").getString(field) shouldBe "0"
         JSONObject(OpenRouterProtocol.requestBody("example","rules",emptyList(),"hello",emptyList(),false,false)).has("provider") shouldBe false
     }
+    "trimmed history is user-first even when the size cap discarded the leading user turn" {
+        for(service in CloudCatalog.services) {
+            val body=JSONObject(RemoteProtocol.body(service,"example-model","rules",listOf(OpenRouterProtocol.Message("assistant","orphan"),OpenRouterProtocol.Message("user","previous question"),OpenRouterProtocol.Message("assistant","previous answer")),"next question"))
+            val turns=body.getJSONArray(if(service.wire==Wire.GEMINI) "contents" else "messages")
+            turns.getJSONObject(if(service.wire==Wire.OPENAI) 1 else 0).getString("role") shouldBe "user"
+        }
+    }
     "provider errors and empty or malformed results never become success" {
         for(s in CloudCatalog.services) {
             shouldThrow<CloudException> { RemoteProtocol.parse(s,429,"{}","25") }.failure shouldBe CloudFailure.RATE

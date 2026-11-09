@@ -78,3 +78,22 @@ The OpenRouter paid-model switch is enforced on requests using provider.max_pric
 for prompt/completion/request, independently of cached model prices. Schema reference read from
 OpenRouterTeam/typescript-sdk, src/models/providerpreferences.ts (blob3c13a925) and
 docs/models/maxprice.mdx (blob97f83463), alongside Kai metadata; no SDK dependency was added.
+
+## Added request: force-send while speaking
+
+Home and overlay keep a send arrow beside the live transcript in voice mode. It calls the public
+Marmalade stop/flush API, not coroutine cancellation: audio capture stops without waiting for VAD,
+and the final transcription is allowed to complete. The arrow becomes a disabled progress indicator
+while finishing; microphone mode switching remains separate. If an engine finishes without a final,
+only the partial visible when tapped is used. Later background-noise partials are ignored. Empty
+text/loading dots never become a request. Each turn submits once; leaving voice mode/foreground
+cancels submission. The normal final-only silence flow and existing follow-up voice behavior remain.
+No speech-engine/module code was changed. The new accessibility label is translated in all16locales
+in strings_voice.xml. Local Kotlin probe:13capture checks passed; no microphone/device execution.
+Seven JVM capture tests cover final-over-partial, force-before-first-partial, fallback, empty input,
+double taps, late results and cancellation. Add device tests with continuous background speech,
+normal silence, interrupted final decode, follow-up questions, overlay and keyboard input.
+
+The preceding run42596614869 passed its JVM step, but its native build is superseded to include
+this additional request. A history-boundary regression test also ensures Claude/Sonar receive a
+user-first message history after trimming. The final run must validate the entire combined source.

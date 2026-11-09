@@ -77,8 +77,8 @@ jobs:
               root=E.parse(p).getroot()
               classes.add(root.get('name',''))
               for k in totals: totals[k]+=int(root.get(k,0))
-          assert totals['tests']>=355 and not any(totals[k] for k in ('failures','errors','skipped')),totals
-          required={'app.iris.TasksOrgTest','app.iris.SchoolScheduleTest','app.iris.AssistantInvocationTest','app.iris.ForegroundHostsTest','app.iris.brain.BrainLogicTest','app.iris.brain.TokenizerGoldenTest','app.iris.TrackerCoverPolicyTest','app.iris.provider.CloudProtocolTest','app.iris.provider.CloudClientTest','app.iris.provider.CloudActionPolicyTest','org.stypox.dicio.iris.lumo.LumoOptionsTest'}
+          assert totals['tests']>=363 and not any(totals[k] for k in ('failures','errors','skipped')),totals
+          required={'app.iris.TasksOrgTest','app.iris.SchoolScheduleTest','app.iris.AssistantInvocationTest','app.iris.ForegroundHostsTest','app.iris.brain.BrainLogicTest','app.iris.brain.TokenizerGoldenTest','app.iris.TrackerCoverPolicyTest','app.iris.voice.VoiceTurnCaptureTest','app.iris.provider.CloudProtocolTest','app.iris.provider.CloudClientTest','app.iris.provider.CloudActionPolicyTest','org.stypox.dicio.iris.lumo.LumoOptionsTest'}
           assert required <= classes, (required-classes)
           apks=list(Path('app/build/outputs/apk/stable/perf').glob('*arm64-v8a*.apk'))
           assert len(apks)==1,apks
@@ -104,7 +104,9 @@ jobs:
 
           Unter Assets Iris-Pixel-arm64.apk herunterladen. Lumo: native Modell-/Antwortmodus-Presets, WebView-Zugang mit Platz unter der Titelleiste, Sitzungsaktionen und Gastdaten-Einstellungen. Alle Einstellungen verbleiben unter dem gewählten Anbieter. Kai-Webanbieter als reine API-Adapter, getrennte verschlüsselte Schlüssel und Zustimmung; kein LocalAI, keine Kai-Oberfläche oder lokale Inferenz.
 
-          Lokales Brain, Modell, Training und lokale Routingabschnitte unverändert (automatischer Hash-Abgleich). Ein Cloud-Aktionsvorschlag wird erneut vom lokalen Brain geprüft und erst nach Bestätigung ausgeführt. 70 Einstellungs-/Dialogtexte in allen16 vorhandenen Sprachvarianten als Android-Ressourcen.
+          Neu: Force Send neben dem Live-Transkript in Home und Overlay. Stoppt die Aufnahme ohne Stille-Erkennung und wartet auf die finale Transkription; gegen doppelte/leere/späte Übermittlung abgesichert.
+
+          Lokales Brain, Modell, Training und lokale Routingabschnitte unverändert (automatischer Hash-Abgleich). Ein Cloud-Aktionsvorschlag wird erneut vom lokalen Brain geprüft und erst nach Bestätigung ausgeführt. 70 Einstellungs-/Dialogtexte plus Sprach-Senden-Beschriftung in allen16 vorhandenen Sprachvarianten als Android-Ressourcen.
 
           Tests, Rohberichte, Signaturprüfung und Prüfsumme als Assets. Optimierte, temporär debug-signierte Testfassung; bei Signaturkonflikt Daten/Modelle vor einer nötigen Neuinstallation sichern. Keine Geräteprüfung und kein Live-Nachweis aller Anbieter mit echten Zugangsdaten; HTTP-Tests verwenden synthetische Transporte.
 

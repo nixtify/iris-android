@@ -110,6 +110,7 @@ fun HomeScreen(
     val lines = viewModel.lines
     val heard by viewModel.heard.collectAsStateWithLifecycle()
     val voiceSession by viewModel.voiceSession.collectAsStateWithLifecycle()
+    val forceSending by viewModel.forceSending.collectAsStateWithLifecycle()
     val glance by viewModel.glance.collectAsStateWithLifecycle()
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { viewModel.refreshGlance() }
     val draft = viewModel.draft
@@ -273,7 +274,9 @@ fun HomeScreen(
                         text = if (voiceSession) heard else draft,
                         voiceActive = voiceSession,
                         onTextChange = { viewModel.draft = it },
-                        onSend = send,
+                        onSend = { if(voiceSession) viewModel.forceSend() else send() },
+                        voiceSendEnabled = listening && !forceSending,
+                        forceSendPending = forceSending,
                         style = navStyle,
                         cornerRadius = cornerRadius,
                         modifier = m.graphicsLayer {

@@ -28,7 +28,7 @@ object RemoteProtocol {
         }
     }
     fun body(service: CloudService, model: String, system: String, history: List<OpenRouterProtocol.Message>, user: String): String {
-        val turns=history.takeLast(8).map { OpenRouterProtocol.Message(it.role,it.content.take(1500)) }+OpenRouterProtocol.Message("user",user)
+        val turns=history.takeLast(8).dropWhile { it.role!="user" }.map { OpenRouterProtocol.Message(it.role,it.content.take(1500)) }+OpenRouterProtocol.Message("user",user)
         return when {
             service.wire==Wire.ANTHROPIC -> JSONObject().put("model",model).put("system",system).put("max_tokens",4096)
                 .put("messages",JSONArray(turns.map { JSONObject().put("role",it.role).put("content",it.content) })).toString()

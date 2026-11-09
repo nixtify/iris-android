@@ -49,6 +49,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -118,9 +120,13 @@ fun FloatingComposer(
     cornerRadius: Float,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    /** Voice mode: the bar shows what was heard and cannot be typed into or sent by hand. */
+    /** Voice mode locks typing; the send arrow asks the recogniser to finish the current utterance. */
     voiceActive: Boolean = false,
+    voiceSendEnabled: Boolean = false,
+    forceSendPending: Boolean = false,
 ) {
+    val sendLabel=stringResource(if(voiceActive) R.string.home_force_send else R.string.home_send)
+    val sendHaptic=androidx.compose.ui.platform.LocalHapticFeedback.current
     val radius = cornerRadius.dp
     val shape = when (style) {
         NavBarStyle.FLOATING -> RoundedCornerShape(radius)
@@ -172,15 +178,20 @@ fun FloatingComposer(
             // Fixed slot so the field never jumps; the arrow has no background of its own.
             Box(modifier = Modifier.size(44.dp), contentAlignment = Alignment.Center) {
                 androidx.compose.animation.AnimatedVisibility(
-                    visible = text.isNotBlank() && !voiceActive,
+                    visible = voiceActive || text.isNotBlank(),
                     enter = scaleIn(spring(bounceDamping(0.6f))) + fadeIn(),
                     exit = scaleOut() + fadeOut(),
                 ) {
-                    androidx.compose.material3.IconButton(onClick = onSend) {
+                    androidx.compose.material3.IconButton(onClick = {
+                        if(voiceActive) sendHaptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                        onSend()
+                    }, enabled = enabled && (!voiceActive || voiceSendEnabled), modifier=Modifier.semantics { contentDescription=sendLabel }) {
+                        if(voiceActive && forceSendPending) androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp)
+                        else
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.Send,
-                            contentDescription = stringResource(R.string.home_send),
-                            tint = MaterialTheme.colorScheme.primary,
+                            contentDescription = null,
+                            tint = if(enabled && (!voiceActive || voiceSendEnabled)) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha=0.38f),
                         )
                     }
                 }

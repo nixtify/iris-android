@@ -154,6 +154,7 @@ private fun OverlayScreen(listenOnOpen: Boolean, invocationId: Long, onClose: ()
     }
     val listening by viewModel.listening.collectAsStateWithLifecycle()
     val voiceSession by viewModel.voiceSession.collectAsStateWithLifecycle()
+    val forceSending by viewModel.forceSending.collectAsStateWithLifecycle()
     val heard by viewModel.heard.collectAsStateWithLifecycle()
     val noModel = stringResource(R.string.home_mic_no_model)
     val noSpeech = stringResource(R.string.home_mic_no_speech)
@@ -231,7 +232,9 @@ private fun OverlayScreen(listenOnOpen: Boolean, invocationId: Long, onClose: ()
                     text = if (voiceSession) heard else viewModel.draft,
                     voiceActive = voiceSession,
                     onTextChange = { viewModel.draft = it },
-                    onSend = { viewModel.send(viewModel.draft) },
+                    onSend = { if(voiceSession) viewModel.forceSend() else viewModel.send(viewModel.draft) },
+                    voiceSendEnabled = listening && !forceSending,
+                        forceSendPending = forceSending,
                     style = NavBarStyle.FLOATING, cornerRadius = 28f,
                     modifier = Modifier.weight(1f),
                 )
