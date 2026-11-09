@@ -38,8 +38,8 @@ class CloudProtocolTest : StringSpec({
         RemoteProtocol.headers(s,"fixture-key").keys shouldBe setOf("x-goog-api-key")
         RemoteProtocol.endpoint(s,"models/example-model") shouldBe s.chat+"example-model:generateContent"
         shouldThrow<IllegalArgumentException> { RemoteProtocol.endpoint(s,"../../other-host?key=bad") }
-        val body=JSONObject(RemoteProtocol.body(s,"example-model","rules",listOf(OpenRouterProtocol.Message("assistant","prior")),"question"))
-        body.getJSONArray("contents").getJSONObject(0).getString("role") shouldBe "model"
+        val body=JSONObject(RemoteProtocol.body(s,"example-model","rules",listOf(OpenRouterProtocol.Message("user","prior question"),OpenRouterProtocol.Message("assistant","prior")),"question"))
+        body.getJSONArray("contents").getJSONObject(1).getString("role") shouldBe "model"
         body.getJSONObject("systemInstruction").getJSONArray("parts").getJSONObject(0).getString("text") shouldBe "rules"
         RemoteProtocol.parse(s,200,"""{"candidates":[{"content":{"parts":[{"thought":true,"text":"private"},{"text":"answer"}]}}]}""") shouldBe OpenRouterResult.Content("answer")
     }

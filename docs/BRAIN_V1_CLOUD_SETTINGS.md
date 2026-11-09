@@ -101,3 +101,9 @@ user-first message history after trimming. The final run must validate the entir
 Final UI checks keep invalid key/endpoint dialogs open with inline errors instead of silently
 closing them, avoid a guessed Apertus version label (the wire ID remains apertus-15), and
 use provider-appropriate error messages. These are settings polish, not local Brain changes.
+
+Combined run42598919205 compiled all voice/UI changes and ran363tests; the sole failure was
+the older Gemini role-conversion fixture beginning with an orphan assistant turn. The intentional
+user-first history guard removes that turn. The fixture now contains a valid user/assistant pair
+to test role conversion, while a separate regression case still proves orphan removal. The seven
+voice capture tests passed. No native APK success is claimed for that failed run.
