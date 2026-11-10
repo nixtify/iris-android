@@ -17,6 +17,10 @@ plugins {
 
 // Map unique integers to each architecture for dynamic version codes
 val abiCodes = mapOf("armeabi-v7a" to 1, "arm64-v8a" to 2, "x86" to 3, "x86_64" to 4)
+// Optional targeted local build; default distribution outputs stay unchanged.
+val irisBuildAbis = providers.gradleProperty("iris.abis").orNull?.split(',')?.map { it.trim() }?.also { requested ->
+    require(requested.isNotEmpty() && requested.all { it in abiCodes }) { "Unsupported iris.abis value" }
+}
 
 abstract class RenameApksTask : DefaultTask() {
     @get:InputDirectory
@@ -92,9 +96,9 @@ android {
         abi {
             isEnable = true
             reset()
-            include("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+            include(*(irisBuildAbis ?: listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")).toTypedArray())
             isUniversalApk =
-                true // Creates a fat APK with all ABIs for users who don't know their phone's specs
+                irisBuildAbis == null // Full distributions also include a universal APK.
         }
     }
 

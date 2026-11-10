@@ -64,3 +64,7 @@ GPL-3.0, see [`LICENSE`](LICENSE). The app is a combined work; what it is based 
 component is listed in [`NOTICE.md`](NOTICE.md) (AniSync GPL-3.0, Dicio GPL-3.0, Marmalade MIT, espeak-ng
 GPL-3.0-or-later, sherpa-onnx and others Apache-2.0, and more). Full texts are in [`licenses/`](licenses/).
 Iris is not affiliated with AniSync, Dicio, Marmalade or any of the projects above.
+
+## Native entries and command ideas
+
+Iris now has on-device reminders, timers, notes and named lists, managed in the existing Iris interface. Floating command ideas above the input can be tapped or dismissed with a downward swipe. Audio/display controls, notification replies with confirmation, app choices and unit conversions are described in [Native skills](docs/NATIVE_SKILLS.md).

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_library">Deine Einträge</string>
+    <string name="local_reminders">Erinnerungen</string>
+    <string name="local_timers">Timer</string>
+    <string name="local_notes">Notizen</string>
+    <string name="local_lists">Listen</string>
+    <string name="local_reminder">Erinnerung</string>
+    <string name="local_timer_finished">Timer abgelaufen</string>
+    <string name="local_add">Eintrag hinzufügen</string>
+    <string name="local_edit">Eintrag bearbeiten</string>
+    <string name="local_delete">Eintrag löschen</string>
+    <string name="local_title">Was möchtest du speichern?</string>
+    <string name="local_when">Wann? z. B. morgen um 8 Uhr</string>
+    <string name="local_collection">Listenname</string>
+    <string name="local_save">Speichern</string>
+    <string name="local_cancel">Abbrechen</string>
+    <string name="local_empty">Hier erscheinen deine Einträge.</string>
+    <string name="local_done">Zugestellt</string>
+    <string name="local_invalid_time">Bitte gib einen eindeutigen zukünftigen Zeitpunkt an.</string>
+    <string name="local_required">Bitte gib einen Text ein.</string>
+    <string name="local_delete_question">„%1$s“ löschen?</string>
+    <string name="local_deleted">Eintrag gelöscht</string>
+    <string name="local_undo">Rückgängig</string>
+    <string name="local_notifications_blocked">Erlaube Benachrichtigungen, damit Iris Erinnerungen und Timer zustellen kann.</string>
+    <string name="local_allow_notifications">Benachrichtigungen erlauben</string>
+    <string name="local_exact_info">Ohne Zugriff auf genaue Alarme kann Android Benachrichtigungen verzögern.</string>
+    <string name="local_allow_exact">Genaue Alarme erlauben</string>
+    <string name="local_schedule_failed">Gespeichert, aber die Planung ist fehlgeschlagen. Bitte versuche es erneut.</string>
+    <string name="local_manage">Einträge verwalten</string>
+    <string name="local_show_suggestions">Befehlsideen anzeigen</string>
+    <string name="local_hide_suggestions">Befehlsideen ausblenden</string>
+    <string name="local_ideas">Befehlsideen. Zum Ausblenden nach unten wischen.</string>
+    <string name="local_repeat_daily">täglich</string>
+    <string name="local_repeat_weekdays">werktags</string>
+    <string name="local_repeat_weekly">wöchentlich</string>
+    <string name="local_storage_error">Der Eintrag konnte nicht gespeichert werden. Bitte versuche es erneut.</string>
+    <string name="local_timer_hint">Starte einen Timer im Chat, zum Beispiel: Timer für 5 Minuten.</string>
+</resources>

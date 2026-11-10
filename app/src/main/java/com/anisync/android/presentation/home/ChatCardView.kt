@@ -7,6 +7,7 @@ import app.iris.assistant.ChatCard
 @Composable
 fun ChatCardView(card: ChatCard, viewModel: HomeViewModel) {
     when (card) {
+        is ChatCard.LocalItems -> com.anisync.android.presentation.home.cards.LocalItemsCard(card) { viewModel.localLibraryKind = app.iris.local.EntryKind.valueOf(card.kind); viewModel.localLibraryOpen = true }
         is ChatCard.Tasks -> com.anisync.android.presentation.home.cards.TasksCard(card)
         is ChatCard.MediaList -> com.anisync.android.presentation.home.cards.MediaListCard(card)
         is ChatCard.Weather -> com.anisync.android.presentation.home.cards.WeatherCard(card)

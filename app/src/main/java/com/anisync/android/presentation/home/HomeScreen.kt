@@ -32,6 +32,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -111,7 +113,7 @@ fun HomeScreen(
     val heard by viewModel.heard.collectAsStateWithLifecycle()
     val voiceSession by viewModel.voiceSession.collectAsStateWithLifecycle()
     val glance by viewModel.glance.collectAsStateWithLifecycle()
-    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { viewModel.refreshGlance() }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { viewModel.refreshGlance(); viewModel.replanLocalEntries() }
     val draft = viewModel.draft
     val greeting = remember {
         val lang = if (java.util.Locale.getDefault().language == "de") "de" else "en"
@@ -120,10 +122,15 @@ fun HomeScreen(
             ?: if (lang == "de") "Hallo, ich bin Iris." else "Hello, I am Iris."
     }
     LaunchedEffect(Unit) { viewModel.ensureWelcome(greeting) }
+    var ideasEnabled by rememberSaveable { mutableStateOf(true) }
+    val showIdeas = ideasEnabled && !voiceSession && !viewModel.awaitingAnswer && lines.lastOrNull()?.text != "…"
+    if (viewModel.localLibraryOpen) LocalLibrarySheet(initialKind = viewModel.localLibraryKind, onDismiss = { viewModel.localLibraryOpen = false })
     val density = androidx.compose.ui.platform.LocalDensity.current
     // Measured height of the floating controls (incl. keyboard): the list keeps its end clear of it.
     var controlsPx by remember { mutableStateOf(0) }
     val controlsDp = with(density) { controlsPx.toDp() }
+    var thoughtsPx by remember { mutableStateOf(0) }
+    val thoughtsDp = if (showIdeas) with(density) { thoughtsPx.toDp() } else 0.dp
     val listState = rememberLazyListState()
 
     // The bar's bottom inset (navigation bar or, with the keyboard, the keyboard), spring-animated.
@@ -142,7 +149,7 @@ fun HomeScreen(
         following = if (imeVisible) !listState.canScrollForward else true
     }
     // Extra end padding only while following, and a matching scroll so the newest line rides up.
-    val listPad = if (following) controlsDp else controlsDp - extraDp
+    val listPad = (if (following) controlsDp else controlsDp - extraDp) + thoughtsDp
     LaunchedEffect(Unit) {
         var last = 0f
         snapshotFlow { extraPx }.collect { now ->
@@ -206,6 +213,13 @@ fun HomeScreen(
         scrollableState = listState,
         pinnedTitle = true,
         actions = {
+            IconButton(onClick = { viewModel.localLibraryOpen = true }) {
+                Icon(Icons.Outlined.Bookmarks, stringResource(R.string.local_library))
+            }
+            IconButton(onClick = { ideasEnabled = !ideasEnabled }) {
+                Icon(Icons.Outlined.AutoAwesome, stringResource(if (ideasEnabled) R.string.local_hide_suggestions else R.string.local_show_suggestions),
+                    tint = if (ideasEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             IconButton(onClick = onOpenSettings) {
                 Icon(
                     imageVector = Icons.Outlined.Settings,
@@ -260,6 +274,18 @@ fun HomeScreen(
                         )
                     )
             )
+
+            androidx.compose.animation.AnimatedVisibility(
+                visible = showIdeas,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = controlsDp),
+                enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.slideInVertically { it / 3 },
+                exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.slideOutVertically { it / 2 },
+            ) {
+                CommandThoughts(draft, bounceOn,
+                    onPick = { text -> haptic.performHapticFeedback(HapticFeedbackType.Confirm); viewModel.send(text) },
+                    onDismiss = { ideasEnabled = false },
+                    modifier = Modifier.onSizeChanged { thoughtsPx = it.height })
+            }
 
             FloatingControls(
                 style = navStyle,

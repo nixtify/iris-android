@@ -6,6 +6,11 @@ package app.iris.assistant
  * and the chat decides how to draw each one. What is shown need not be what is said: [Reply.spoken] may be shorter.
  */
 sealed interface ChatCard {
+    /** Iris-owned entries; opening this card never hands private data to an external task app. */
+    data class LocalItems(val title: String, val items: List<Item>, val more: Int = 0, val kind: String = "REMINDER") : ChatCard {
+        data class Item(val id: String, val title: String, val detail: String)
+    }
+
     data class Tasks(val title: String, val items: List<Item>, val more: Int = 0) : ChatCard {
         data class Item(val id: Long, val title: String, val list: String?, val due: String?)
     }

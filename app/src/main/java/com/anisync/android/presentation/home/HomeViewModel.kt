@@ -160,6 +160,11 @@ class HomeViewModel @Inject constructor(
 
     init { viewModelScope.launch { runCatching { voice.warmUp() } }; viewModelScope.launch { runCatching { speech.warmUp() } }; assistant.warmUpNlu(); refreshGlance() }
 
+    var localLibraryOpen by mutableStateOf(false)
+    var localLibraryKind by mutableStateOf(app.iris.local.EntryKind.REMINDER)
+    val awaitingAnswer: Boolean get() = assistant.awaitingAnswer
+    fun replanLocalEntries() { viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { app.iris.local.ReminderScheduler(appContext).replan() } }
+
     val lines = mutableStateListOf<Line>()
     var draft by mutableStateOf("")
     private var nextId = 0L

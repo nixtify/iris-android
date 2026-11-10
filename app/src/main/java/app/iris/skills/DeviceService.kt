@@ -136,20 +136,8 @@ class DeviceService(private val context: Context) {
         else (if (en) "No app could open $target." else "Keine App konnte $target öffnen.")
     }
 
-    private fun media(action: String, en: Boolean): String {
-        val key = when (action) {
-            "pause" -> KeyEvent.KEYCODE_MEDIA_PAUSE
-            "play" -> KeyEvent.KEYCODE_MEDIA_PLAY
-            "next" -> KeyEvent.KEYCODE_MEDIA_NEXT
-            "previous" -> KeyEvent.KEYCODE_MEDIA_PREVIOUS
-            else -> return if (en) "Android does not tell Iris what is playing in this version." else "Android sagt Iris in dieser Version nicht, was gerade läuft."
-        }
-        val audio = context.getSystemService(AudioManager::class.java)
-        audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, key))
-        audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, key))
-        // A media key has no receipt: the player either reacts or it does not.
-        return if (en) "Sent the media command to the player. Android does not confirm it." else "Den Medienbefehl an den Player gesendet. Android bestätigt ihn nicht."
-    }
+    private fun media(action: String, en: Boolean): String =
+        app.iris.local.DeviceControls(context).media(action, !en).text
 
     private fun music(query: String, en: Boolean): String {
         if (query.isBlank()) return media("play", en)

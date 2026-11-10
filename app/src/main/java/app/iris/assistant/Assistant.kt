@@ -82,6 +82,7 @@ class Assistant @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
     private val alarms = AlarmActions(context)
+    private val localActions = app.iris.local.LocalActions(context)
 
     private val weather = WeatherService(context)
     private val calendar = CalendarService(context)
@@ -116,18 +117,19 @@ class Assistant @Inject constructor(
         data class ConfirmAction(val action: app.iris.skills.TrackerContract.Action, val title: String) : Pending
         /** A bare "remind me": the next sentence says what. */
         object ReminderWhat : Pending
+        data class AppChoose(val heard: String, val apps: List<Pair<String, String>>) : Pending
         data class CallChoose(val entries: List<ChatCard.Contacts.Entry>) : Pending
         data class Confirm(val draft: CalendarDraft, val calendar: DeviceCalendar, val start: Instant, val zone: ZoneId) : Pending
     }
     private var pending: Pending? = null
 
     /** True while Iris has asked something back and waits for the answer (so voice mode can reopen the microphone). */
-    val awaitingAnswer: Boolean get() = pending != null
+    val awaitingAnswer: Boolean get() = pending != null || localActions.awaitingAnswer
 
     /** The answer to one line, also noted in the short shared memory and (only if the user turned it on) the on-device log. */
     suspend fun respond(input: String): Reply {
         route = "local"; reason = ""; skill = ""; places.clear(); netTop = ""; netPlan = ""; netPath = ""; netHeads = ""
-        val inDialog = pending != null
+        val inDialog = awaitingAnswer
         val reply = try {
             respondInternal(input)
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -259,7 +261,7 @@ class Assistant @Inject constructor(
         is Pending.Draft -> "slot" to when { open.draft.date == null -> "date"; open.draft.time == null -> "time"; else -> "title" }
         is Pending.ReminderWhat -> "slot" to "title"
         is Pending.ReminderWhen -> "slot" to "time"
-        is Pending.Choose, is Pending.Choose2, is Pending.CallChoose -> "choice" to ""
+        is Pending.Choose, is Pending.Choose2, is Pending.CallChoose, is Pending.AppChoose -> "choice" to ""
         is Pending.ConfirmAction, is Pending.Confirm, is Pending.RunAction, is Pending.Online -> "confirm" to ""
     }
 
@@ -369,7 +371,7 @@ class Assistant @Inject constructor(
         is Pending.Draft -> say(when { open.draft.date == null -> Situation.CALENDAR_ASK_DATE; open.draft.time == null -> Situation.ASK_TIME; else -> Situation.CALENDAR_ASK_TITLE }, emptyMap())
         is Pending.ReminderWhat -> if (de) "Woran soll ich dich erinnern?" else "What should I remind you of?"
         is Pending.ReminderWhen -> if (de) "Wann soll ich dich daran erinnern?" else "When should I remind you?"
-        is Pending.Choose, is Pending.Choose2, is Pending.CallChoose -> if (de) "Welche meinst du? Sag zum Beispiel „die zweite“." else "Which one do you mean? Say for example “the second one”."
+        is Pending.Choose, is Pending.Choose2, is Pending.CallChoose, is Pending.AppChoose -> if (de) "Welche meinst du? Sag zum Beispiel „die zweite“." else "Which one do you mean? Say for example “the second one”."
         else -> if (de) "Sag bitte ja oder nein." else "Please say yes or no."
     }
 
@@ -385,6 +387,7 @@ class Assistant @Inject constructor(
         // The user's own phrases (favorites) are exact data, not language: they run before the network decides.
         if (favoritesList.matches(text.trim().trimEnd('.', '!', '?'))) {
             pending = null
+            localActions.clearQuestion()
             skill = "favorites"
             val all = favorites.all()
             if (all.isEmpty()) return Reply(say(Situation.FAVORITES_EMPTY))
@@ -395,12 +398,15 @@ class Assistant @Inject constructor(
             return Reply(spoken, card = ChatCard.Apps(items), spoken = spoken, quiet = true)
         }
         if (pending == null) favorites.match(text)?.let { m ->
+            localActions.clearQuestion()
             skill = "favorite"
             if (!m.action.confirm) return runFavorite(m.action, ::say)
             pending = Pending.RunAction(m.action)
             return Reply(say(Situation.USER_ACTION_CONFIRM, mapOf("action" to m.action.name)))
         }
 
+        // Additional native skills have their own value/confirmation questions; the existing Brain remains unchanged.
+        if (pending == null) localActions.handle(input.trim(), locale)?.let { skill = "local"; return it }
         return brainTurn(text, lang, locale, ::say)
     }
 
@@ -457,11 +463,7 @@ class Assistant @Inject constructor(
                 val d = intent.duration ?: return ask(intent, say(Situation.ASK_DURATION, emptyMap()))
                 setTimer(d.seconds.toInt().coerceAtLeast(1), intent.timerName, lang)
             }
-            IntentKind.TIMER_QUERY, IntentKind.TIMER_CANCEL -> Reply(
-                if (lang == "de") "Android lässt mich laufende Timer weder lesen noch beenden. Bitte öffne die Uhr-App."
-                else "Android does not let me read or cancel running timers. Please open the clock app.",
-                ok = false,
-            )
+            IntentKind.TIMER_QUERY, IntentKind.TIMER_CANCEL -> localActions.timers(intent.kind == IntentKind.TIMER_CANCEL, locale)
             IntentKind.WEATHER -> {
                 val card = weather.card(intent, locale)
                 if (card != null) { val say = weather.spoken(card, locale.language != "de"); dialog.remember(org.stypox.dicio.iris.dialog.Entity("weather", card.city, mapOf("period" to card.period, "condition" to card.condition, "temperature" to card.temperature, "range" to card.range.orEmpty(), "rain" to (card.rainChance?.toString().orEmpty())))); Reply(say, card = card, spoken = say, quiet = true) }
@@ -748,12 +750,10 @@ class Assistant @Inject constructor(
         return Reply(app.iris.skills.TrackerContract.describe(action, target.title, de))
     }
 
-    /** Reminder as a task: no title -> ask what, no time -> ask when, otherwise hand title and time to the task app. */
+    /** Reminder data and delivery belong to Iris; task integrations remain separate. */
     private suspend fun reminderStep(title: String, whenText: String?, lang: String, locale: Locale): Reply {
-        val de = lang == "de"
-        if (title.isBlank()) { pending = Pending.ReminderWhat; return Reply(if (de) "Woran soll ich dich erinnern?" else "What should I remind you of?") }
-        if (whenText == null) { pending = Pending.ReminderWhen(title); return Reply(if (de) "Wann soll ich dich daran erinnern?" else "When should I remind you?") }
-        return Reply(device.run(org.stypox.dicio.iris.actions.ExtraCommand(org.stypox.dicio.iris.actions.ExtraKind.TASK, "$title – $whenText"), locale))
+        skill = "local"
+        return localActions.createReminder(title, whenText, locale)
     }
 
     /**
@@ -816,8 +816,13 @@ class Assistant @Inject constructor(
             is Pending.ReminderWhat -> if (no) cancelled() else if (!answer || input.length > 120) null
                 else app.iris.skills.ReminderTask.parse(input).let { r -> reminderStep(r?.title?.takeIf { it.isNotBlank() } ?: input.trim().trimEnd('.', '!'), r?.whenText, lang, locale) }
             is Pending.ReminderWhen -> if (no) cancelled() else if (!answer || input.length > 60) null
-                else Reply(device.run(org.stypox.dicio.iris.actions.ExtraCommand(org.stypox.dicio.iris.actions.ExtraKind.TASK, open.title + " – " + input.trim().trimEnd('.', '!')), locale))
+                else localActions.createReminder(open.title, input.trim(), locale)
             is Pending.Online -> if (yes) { setOnlineAllowed(true); respondInternal(open.rerun) } else if (no) cancelled() else null
+            is Pending.AppChoose -> if (no) cancelled() else if (!pick) null else
+                org.stypox.dicio.iris.dialog.PickTalk.pick(input, open.apps.map { org.stypox.dicio.iris.dialog.Entity("app", it.first) })?.let { index ->
+                    val chosen = open.apps[index]
+                    openChosenApp(chosen.first, chosen.second, de).also { if (it.ok) app.iris.skills.AppMatch.learn(context, open.heard, chosen.first) }
+                }
             is Pending.CallChoose -> if (no) cancelled() else if (!pick) null else
                 org.stypox.dicio.iris.dialog.PickTalk.pick(input, open.entries.map { org.stypox.dicio.iris.dialog.Entity("contact", it.name, mapOf("label" to it.label.orEmpty())) })
                     ?.let { callEntry(open.entries[it], de) }
@@ -885,24 +890,9 @@ class Assistant @Inject constructor(
         else Reply(say(Situation.CALENDAR_UNCONFIRMED, mapOf("title" to c.draft.title!!)), ok = false)
     }
 
-    private fun setTimer(seconds: Int, name: String?, lang: String): Reply {
-        val intent = Intent(AlarmClock.ACTION_SET_TIMER)
-            .putExtra(AlarmClock.EXTRA_LENGTH, seconds)
-            .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
-            .putExtra(AlarmClock.EXTRA_MESSAGE, name ?: "Iris")
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        return try {
-            context.startActivity(intent)
-            // The clock app gives no receipt for timers, so say exactly that.
-            Reply(
-                if (lang == "de") "Timer für ${durationText(seconds, lang)} an die Uhr-App übergeben. Eine Bestätigung gibt Android nicht zurück."
-                else "Timer for ${durationText(seconds, lang)} sent to the clock app. Android gives no confirmation.",
-                card = ChatCard.Status(StatusKind.TIMER, durationText(seconds, lang), if (lang == "de") "an die Uhr-App übergeben" else "handed to the clock app"),
-            )
-        } catch (e: Exception) {
-            IrisLog.w("Assistant", "timer request failed: ${e.javaClass.simpleName}")
-            Reply(if (lang == "de") "Die Uhr-App hat den Timer nicht angenommen." else "The clock app did not accept the timer.", ok = false)
-        }
+    private suspend fun setTimer(seconds: Int, name: String?, lang: String): Reply {
+        skill = "local"
+        return localActions.createTimer(seconds, name, if (lang == "de") Locale.GERMAN else Locale.ENGLISH)
     }
 
     private fun durationText(seconds: Int, lang: String): String {
@@ -964,18 +954,23 @@ class Assistant @Inject constructor(
 
     private suspend fun openApp(name: String, de: Boolean): Reply {
         val apps = favorites.launchableApps()
-        val names = apps.map { it.first }
         // 1. what this phone learned in the speech training, 2. sounds alike, 3. the ordinary forgiving match.
-        val best = app.iris.skills.AppMatch.alias(context, name)?.takeIf { it in names }
-            ?: app.iris.skills.AppMatch.best(name, names)
-            ?: app.iris.skills.FuzzyTitle.rank(name, names, limit = 1, threshold = 0.62).firstOrNull()
-            ?: return Reply(
-                listOf(
-                    if (de) "Eine App wie \"$name\" finde ich nicht." else "I cannot find an app like \"$name\".",
-                    if (de) "Zu \"$name\" habe ich keine App gefunden." else "No app called \"$name\" here.",
-                ).random(), ok = false,
-            )
-        val pkg = apps.first { it.first == best }.second
+        val alias = app.iris.skills.AppMatch.alias(context, name)
+        val exact = apps.filter { it.first.equals(alias ?: name, true) }
+        val scored = apps.map { candidate -> candidate to maxOf(app.iris.skills.FuzzyTitle.score(name, candidate.first), app.iris.skills.AppMatch.soundScore(name, candidate.first) * .97) }.sortedByDescending { it.second }
+        val top = scored.firstOrNull()?.second ?: 0.0
+        val candidates = if (exact.isNotEmpty()) exact else scored.filter { it.second >= .62 && top - it.second < .07 }.map { it.first }.take(5)
+        if (candidates.isEmpty()) return Reply(if (de) "Eine App wie \"$name\" finde ich nicht." else "I cannot find an app like \"$name\".", ok = false)
+        if (candidates.size > 1) {
+            pending = Pending.AppChoose(name, candidates)
+            val prompt = if (de) "Welche App meinst du?" else "Which app do you mean?"
+            return Reply(prompt + " " + candidates.mapIndexed { i, app -> "${i + 1}. ${app.first}" }.joinToString(", "), ok = false,
+                card = ChatCard.Apps(candidates.map { ChatCard.Apps.Item(it.first, null, it.second, null) }))
+        }
+        return openChosenApp(candidates.single().first, candidates.single().second, de)
+    }
+
+    private suspend fun openChosenApp(best: String, pkg: String, de: Boolean): Reply {
         val said = if (de) listOf("Ich öffne $best.", "Okay, $best.", "Klar, $best kommt.").random() else listOf("Opening $best.", "Okay, $best.", "Sure, $best coming up.").random()
         // Said first: the other app takes the screen (and the voice) the moment it opens.
         announce.tryEmit(said)
