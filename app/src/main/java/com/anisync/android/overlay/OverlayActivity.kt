@@ -229,6 +229,7 @@ private fun OverlayScreen(listenOnOpen: Boolean, invocationId: Long, onClose: ()
                 FloatingComposer(
                     text = if (voiceSession) heard else viewModel.draft,
                     voiceActive = voiceSession,
+                    voiceReady = listening,
                     onTextChange = { viewModel.draft = it },
                     onSend = { viewModel.send(viewModel.draft) },
                     style = NavBarStyle.FLOATING, cornerRadius = 28f,

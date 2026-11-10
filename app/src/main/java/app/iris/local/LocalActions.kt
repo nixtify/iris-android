@@ -13,8 +13,6 @@ import app.iris.assistant.Reply
 import app.iris.skills.IrisNotificationListener
 import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -38,13 +36,14 @@ class LocalActions(private val context: Context) {
         val q = question
         if (q != null && !awaitingAnswer) question = null
         if (q != null && awaitingAnswer && (command == null || command == LocalCommand.Cancel)) {
-            if (command == LocalCommand.Cancel || Regex("(?iu)^(?:nein|no|nein danke|no thanks)$").matches(raw.trim())) {
+            if (command == LocalCommand.Cancel || NO.matches(raw.trim().trimEnd('.', '!'))) {
                 question = null; return@withContext reply(de, "Abgebrochen.", "Cancelled.")
             }
             val index = choice(raw, q.labels)
             return@withContext q.answer(raw, index)
         }
-        if (command == null) return@withContext null
+        // "Stopp" or "Abbrechen" with nothing open is not ours: the Brain decides what it stops.
+        if (command == null || command == LocalCommand.Cancel) return@withContext null
         question = null
         when (command) {
             is LocalCommand.Timer -> timer(command.duration, de)
@@ -56,13 +55,25 @@ class LocalActions(private val context: Context) {
             } else add(LocalEntry(kind = EntryKind.NOTE, title = command.text.take(500)), de)
             is LocalCommand.AddItem -> add(LocalEntry(kind = EntryKind.LIST_ITEM, title = command.text.take(500), collection = command.collection), de)
             is LocalCommand.Read -> read(command.kind, command.collection, de)
-            is LocalCommand.Delete -> select(command.kind, command.text, command.collection, de) { entry ->
-                confirm(say(de, "„${entry.title}“ wirklich löschen?", "Delete “${entry.title}”?"), de) {
-                    if (store.get(entry.id) == null) reply(de, "Der Eintrag existiert nicht mehr.", "The entry no longer exists.", false)
-                    else { scheduler.cancel(entry); store.delete(entry.id); rememberUndo {
-                        if (store.get(entry.id) != null) reply(de, "Der Eintrag wurde inzwischen verändert.", "The entry has changed since then.", false)
-                        else { store.put(entry); if (entry.pending && entry.dueAt != null) scheduler.schedule(entry); reply(de, "Eintrag wiederhergestellt.", "Entry restored.") }
-                    }; reply(de, "Gelöscht. Du kannst das rückgängig machen.", "Deleted. You can undo that.") }
+            is LocalCommand.Delete -> select(command.kind, command.text, command.collection, de, includeDone = true) { entry ->
+                if (entry.kind == EntryKind.LIST_ITEM) remove(entry, de)
+                else confirm(say(de, "„${entry.title}“ wirklich löschen?", "Delete “${entry.title}”?"), de) { remove(entry, de) }
+            }
+            is LocalCommand.Check -> select(EntryKind.LIST_ITEM, command.text, command.collection, de) { entry ->
+                store.put(entry.copy(pending = false))
+                rememberUndo {
+                    if (store.get(entry.id) != entry.copy(pending = false)) reply(de, "Der Eintrag wurde inzwischen verändert.", "The entry has changed since then.", false)
+                    else { store.put(entry); reply(de, "„${entry.title}“ ist wieder offen.", "“${entry.title}” is open again.") }
+                }
+                reply(de, "„${entry.title}“ abgehakt.", "Ticked off “${entry.title}”.")
+            }
+            is LocalCommand.ClearList -> {
+                val list = store.all(EntryKind.LIST_ITEM).filter { LocalCommands.collectionName(it.collection).equals(command.collection, true) }
+                if (list.isEmpty()) reply(de, "Die Liste „${command.collection}“ ist leer.", "The list “${command.collection}” is empty.")
+                else confirm(say(de, "Alle ${list.size} Einträge der Liste „${list.first().collection}“ löschen?", "Delete all ${list.size} entries of the list “${list.first().collection}”?"), de) {
+                    list.forEach { store.delete(it.id) }
+                    rememberUndo { list.forEach { if (store.get(it.id) == null) store.put(it) }; reply(de, "Liste wiederhergestellt.", "List restored.") }
+                    reply(de, "Liste geleert. Du kannst das rückgängig machen.", "List emptied. You can undo that.")
                 }
             }
             is LocalCommand.MoveReminder -> select(EntryKind.REMINDER, command.text, "", de) { entry ->
@@ -71,7 +82,8 @@ class LocalActions(private val context: Context) {
                 else saveScheduled(entry.copy(dueAt = time.at, repeat = time.repeat, zone = ZoneId.systemDefault().id, pending = true, atTime = Instant.ofEpochMilli(time.at).atZone(ZoneId.systemDefault()).toLocalTime().toString()), de, entry)
             }
             is LocalCommand.Stopwatch -> stopwatch(command.action, de)
-            is LocalCommand.Volume, is LocalCommand.Brightness, is LocalCommand.Tone, is LocalCommand.Media -> controls.run(command, de).let { r ->
+            is LocalCommand.Media -> controls.run(command, de).let { r -> if (r.ok) Reply(r.text) else return@withContext null }
+            is LocalCommand.Volume, is LocalCommand.Brightness, is LocalCommand.Tone -> controls.run(command, de).let { r ->
                 r.undo?.let { operation -> rememberUndo { operation(); reply(de, "Vorherigen Zustand wiederhergestellt.", "Previous setting restored.") } }
                 Reply(r.text, r.ok)
             }
@@ -90,9 +102,12 @@ class LocalActions(private val context: Context) {
                 if (action == null || SystemClock.elapsedRealtime() - action.first > 300_000) reply(de, "Es gibt keine aktuelle Aktion zum Rückgängigmachen.", "There is no recent action to undo.", false)
                 else try { action.second() } catch (_: RuntimeException) { reply(de, "Das Rückgängigmachen ist fehlgeschlagen.", "Undo failed.", false) }
             }
-            LocalCommand.Help -> reply(de,
-                "Zum Beispiel: Erinnere mich morgen um 8 Uhr an die Blumen. Zeig meine Erinnerungen. Notiere die Paketnummer. Setze Milch auf die Einkaufsliste. Lies die Einkaufsliste. Starte die Stoppuhr. Lautstärke auf 40 Prozent. Was läuft gerade? Du findest deine Einträge auch über das Notizsymbol oben.",
-                "Try: Remind me tomorrow at 8 am to water the plants. Show my reminders. Note the parcel number. Add milk to my shopping list. Read my shopping list. Start the stopwatch. Volume to 40 percent. What is playing? You can also manage entries with the notebook button above.")
+            LocalCommand.Help -> say(de,
+                "Zum Beispiel:\n• Erinnere mich morgen um 8 Uhr an die Blumen\n• Timer für 10 Minuten\n• Notiere die Paketnummer 12345\n• Setze Milch auf die Einkaufsliste\n• Hake Milch ab\n• Starte die Stoppuhr\n• Lautstärke auf 40 Prozent\n• Fünf Meilen in Kilometern\nDeine Einträge findest du über das Listensymbol oben.",
+                "For example:\n• Remind me tomorrow at 8 am to water the plants\n• Timer for 10 minutes\n• Note the parcel number 12345\n• Add milk to my shopping list\n• Tick off milk\n• Start the stopwatch\n• Volume to 40 percent\n• Five miles in kilometres\nYour entries are behind the list button at the top.").let { text ->
+                // Read aloud as sentences, without the bullet signs.
+                Reply(text, spoken = text.replace("• ", "").replace("\n", ". "))
+            }
             LocalCommand.Cancel -> reply(de, "Abgebrochen.", "Cancelled.")
         }
     }
@@ -134,10 +149,16 @@ class LocalActions(private val context: Context) {
     suspend fun timers(cancel: Boolean, locale: Locale): Reply = withContext(Dispatchers.IO) {
         val de = locale.language == "de"
         if (!cancel) return@withContext read(EntryKind.TIMER, "", de)
-        select(EntryKind.TIMER, "", "", de) { entry -> confirm(say(de, "Timer „${entry.title}“ beenden?", "Cancel timer “${entry.title}”?"), de) {
+        val ringing = scheduler.ringing()
+        if (ringing.isNotEmpty()) { ringing.forEach { scheduler.done(it.id) }; return@withContext reply(de, "Timer gestoppt.", "Timer stopped.") }
+        select(EntryKind.TIMER, "", "", de) { entry ->
             scheduler.cancel(entry); store.delete(entry.id)
+            rememberUndo {
+                if (store.get(entry.id) != null || (entry.dueAt ?: 0) <= System.currentTimeMillis()) reply(de, "Der Timer lässt sich nicht mehr fortsetzen.", "The timer can no longer be resumed.", false)
+                else { store.put(entry); scheduler.schedule(entry); reply(de, "Timer läuft wieder.", "Timer is running again.") }
+            }
             reply(de, "Timer beendet.", "Timer cancelled.")
-        } }
+        }
     }
     private fun saveScheduled(entry: LocalEntry, de: Boolean, previous: LocalEntry? = null): Reply {
         previous?.let(scheduler::cancel)
@@ -151,13 +172,17 @@ class LocalActions(private val context: Context) {
         }
         val detail = when {
             !scheduled -> say(de, " Die Planung ist fehlgeschlagen. Öffne die Einträge und versuche es erneut.", " Scheduling failed. Open your entries and try again.")
-            !scheduler.notificationsAllowed(entry.kind) -> say(de, " Benachrichtigungen sind noch gesperrt. Erlaube sie über das Notizsymbol oben; erst dann kann Iris dich benachrichtigen.", " Notifications are blocked. Allow them using the notebook button above so Iris can notify you.")
+            !scheduler.notificationsAllowed(entry.kind) -> say(de, " Benachrichtigungen sind noch gesperrt. Erlaube sie über das Listensymbol oben; erst dann kann Iris dich benachrichtigen.", " Notifications are blocked. Allow them with the list button at the top so Iris can notify you.")
             !scheduler.exactAllowed() -> say(de, " Ohne Zugriff auf genaue Alarme kann Android die Benachrichtigung verzögern.", " Without exact alarm access, Android may delay the notification.")
             else -> ""
         }
-        val whenLabel = timeLabel(entry, de)
-        return Reply(say(de, "In Iris gespeichert: „${entry.title}“, $whenLabel.", "Saved in Iris: “${entry.title}”, $whenLabel.") + detail,
-            ok = scheduled && scheduler.notificationsAllowed(entry.kind), card = card(listOf(entry), de))
+        val said = when {
+            entry.kind == EntryKind.TIMER -> LocalFormat.duration(((entry.dueAt ?: 0) - System.currentTimeMillis() + 500) / 1000, de).let { say(de, "Timer läuft: $it.", "Timer started: $it.") }
+            previous != null -> say(de, "Verschoben: „${entry.title}“, ${timeLabel(entry, de)}.", "Moved: “${entry.title}”, ${timeLabel(entry, de)}.")
+            else -> say(de, "Erinnerung gespeichert: „${entry.title}“, ${timeLabel(entry, de)}.", "Reminder saved: “${entry.title}”, ${timeLabel(entry, de)}.")
+        }
+        // Without a warning the card says it all; the sentence is only spoken.
+        return Reply(said + detail, ok = scheduled && scheduler.notificationsAllowed(entry.kind), card = card(listOf(entry), de), spoken = said + detail, quiet = detail.isEmpty())
     }
     private fun add(entry: LocalEntry, de: Boolean): Reply {
         store.put(entry)
@@ -165,22 +190,49 @@ class LocalActions(private val context: Context) {
             if (store.get(entry.id) != entry) reply(de, "Der Eintrag wurde inzwischen verändert.", "The entry has changed since then.", false)
             else { store.delete(entry.id); reply(de, "Eintrag entfernt.", "Entry removed.") }
         }
-        return Reply(say(de, "In Iris gespeichert: „${entry.title}“.", "Saved in Iris: “${entry.title}”."), card = card(listOf(entry), de))
+        val said = if (entry.kind == EntryKind.LIST_ITEM) say(de, "„${entry.title}“ steht auf der Liste „${entry.collection}“.", "“${entry.title}” is on the list “${entry.collection}”.")
+            else say(de, "Notiert: „${entry.title}“.", "Noted: “${entry.title}”.")
+        return Reply(said, card = card(listOf(entry), de), spoken = said, quiet = true)
     }
-    private fun entries(kind: EntryKind, collection: String) = store.all(kind).filter { (kind !in setOf(EntryKind.REMINDER, EntryKind.TIMER) || it.pending) && (collection.isBlank() || LocalCommands.collectionName(it.collection).equals(LocalCommands.collectionName(collection), true)) }
+    private fun entries(kind: EntryKind, collection: String, all: Boolean = false) = store.all(kind).filter { (all && kind != EntryKind.TIMER || kind == EntryKind.NOTE || it.pending) && (collection.isBlank() || LocalCommands.collectionName(it.collection).equals(LocalCommands.collectionName(collection), true)) }
     private fun read(kind: EntryKind, collection: String, de: Boolean): Reply {
         val list = entries(kind, collection)
-        if (list.isEmpty()) return reply(de, "Hier gibt es noch keine Einträge.", "There are no entries here yet.")
-        val text = list.take(20).mapIndexed { i, e -> "${i + 1}. ${e.title}${e.dueAt?.let { if (kind == EntryKind.TIMER) {
-            val seconds = ((it - System.currentTimeMillis()) / 1000).coerceAtLeast(0)
-            say(de, " — noch ${seconds / 60} Min. ${seconds % 60} Sek.", " — ${seconds / 60} min ${seconds % 60} sec left")
-        } else " — ${timeLabel(e, de)}" }.orEmpty()}" }.joinToString("\n")
-        return Reply(text, card = card(list, de), spoken = text, quiet = true)
+        if (list.isEmpty()) return when (kind) {
+            EntryKind.TIMER -> reply(de, "Gerade läuft kein Timer.", "No timer is running.")
+            EntryKind.REMINDER -> reply(de, "Du hast keine offenen Erinnerungen.", "You have no open reminders.")
+            EntryKind.NOTE -> reply(de, "Du hast noch keine Notizen.", "You have no notes yet.")
+            EntryKind.LIST_ITEM -> reply(de, if (collection.isBlank()) "Deine Listen sind leer." else "Auf der Liste „$collection“ steht nichts Offenes.", if (collection.isBlank()) "Your lists are empty." else "Nothing is open on the list “$collection”.")
+        }
+        // Spoken without numbers and dashes; the card shows the same entries.
+        val spoken = list.take(20).joinToString(". ") { e -> e.title + e.dueAt?.let { if (kind == EntryKind.TIMER) say(de, ", noch ", ", ") + LocalFormat.duration((it - System.currentTimeMillis()) / 1000, de) + say(de, "", " left") else ", ${timeLabel(e, de)}" }.orEmpty() } + "."
+        return Reply(spoken, card = card(list, de, collection), spoken = spoken, quiet = true)
     }
-    private fun card(entries: List<LocalEntry>, de: Boolean) = ChatCard.LocalItems(
-        say(de, "In Iris", "In Iris"), entries.take(20).map { ChatCard.LocalItems.Item(it.id, it.title, listOf(it.collection, timeLabel(it, de)).filter { s -> s.isNotBlank() }.joinToString(" · ")) }, (entries.size - 20).coerceAtLeast(0), entries.firstOrNull()?.kind?.name ?: "REMINDER")
-    private fun select(kind: EntryKind, name: String, collection: String, de: Boolean, selected: (LocalEntry) -> Reply): Reply {
-        val all = entries(kind, collection)
+    private fun card(entries: List<LocalEntry>, de: Boolean, collection: String = ""): ChatCard.LocalItems {
+        val kind = entries.firstOrNull()?.kind ?: EntryKind.REMINDER
+        val oneList = entries.map { it.collection }.distinct().singleOrNull()?.takeIf { kind == EntryKind.LIST_ITEM }
+        val title = when (kind) {
+            EntryKind.REMINDER -> if (entries.size == 1) say(de, "Erinnerung", "Reminder") else say(de, "Erinnerungen", "Reminders")
+            EntryKind.TIMER -> "Timer"
+            EntryKind.NOTE -> if (entries.size == 1) say(de, "Notiz", "Note") else say(de, "Notizen", "Notes")
+            EntryKind.LIST_ITEM -> oneList ?: collection.ifBlank { say(de, "Listen", "Lists") }
+        }
+        return ChatCard.LocalItems(title, entries.take(8).map {
+            ChatCard.LocalItems.Item(it.id, it.title,
+                listOf(if (oneList == null) it.collection else "", if (kind == EntryKind.TIMER) "" else timeLabel(it, de)).filter { s -> s.isNotBlank() }.joinToString(" · "),
+                dueAt = it.dueAt.takeIf { _ -> kind == EntryKind.TIMER }, startedAt = it.createdAt, done = !it.pending)
+        }, (entries.size - 8).coerceAtLeast(0), kind.name)
+    }
+    private fun remove(entry: LocalEntry, de: Boolean): Reply {
+        if (store.get(entry.id) == null) return reply(de, "Der Eintrag existiert nicht mehr.", "The entry no longer exists.", false)
+        scheduler.cancel(entry); store.delete(entry.id)
+        rememberUndo {
+            if (store.get(entry.id) != null) reply(de, "Der Eintrag wurde inzwischen verändert.", "The entry has changed since then.", false)
+            else { store.put(entry); if (entry.pending && entry.dueAt != null) scheduler.schedule(entry); reply(de, "Eintrag wiederhergestellt.", "Entry restored.") }
+        }
+        return reply(de, "„${entry.title}“ gelöscht. Du kannst das rückgängig machen.", "Deleted “${entry.title}”. You can undo that.")
+    }
+    private fun select(kind: EntryKind, name: String, collection: String, de: Boolean, includeDone: Boolean = false, selected: (LocalEntry) -> Reply): Reply {
+        val all = entries(kind, collection, includeDone)
         val index = name.toIntOrNull()?.minus(1)
         val matches = if (index != null) all.getOrNull(index)?.let(::listOf).orEmpty() else {
             val exact = all.filter { it.title.equals(name, true) }
@@ -195,7 +247,7 @@ class LocalActions(private val context: Context) {
     }
     private fun confirm(text: String, de: Boolean, execute: () -> Reply): Reply {
         question = Question { answer, _ ->
-            if (Regex("(?iu)^(?:ja|ja bitte|bestätigen|yes|yes please|confirm)$").matches(answer.trim().trimEnd('.', '!'))) {
+            if (YES.matches(answer.trim().trimEnd('.', '!'))) {
                 question = null; execute()
             } else reply(de, "Bitte bestätige mit Ja oder brich mit Nein ab.", "Please confirm with yes or cancel with no.", false)
         }
@@ -208,9 +260,12 @@ class LocalActions(private val context: Context) {
     }
     private fun rememberUndo(operation: () -> Reply) { undo = SystemClock.elapsedRealtime() to operation }
     private fun timeLabel(entry: LocalEntry, de: Boolean): String = entry.dueAt?.let {
-        Instant.ofEpochMilli(it).atZone(ZoneId.of(entry.zone)).format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(if (de) Locale.GERMAN else Locale.ENGLISH)) +
-            when(entry.repeat) { "daily" -> say(de, " · täglich", " · daily"); "weekdays" -> say(de, " · werktags", " · weekdays"); "weekly" -> say(de, " · wöchentlich", " · weekly"); else -> "" }
+        LocalFormat.whenLabel(it, entry.zone, if (de) Locale.GERMAN else Locale.ENGLISH) + LocalFormat.repeatLabel(entry.repeat, de).let { r -> if (r.isEmpty()) "" else " · $r" }
     }.orEmpty()
+    private companion object {
+        val YES = Regex("(?iu)^(?:ja|jo|jep|jup|ja bitte|ja gerne|gerne|klar|genau|richtig|okay|ok|mach das|mach|bestätigen|yes|yeah|yep|yes please|sure|do it|confirm)$")
+        val NO = Regex("(?iu)^(?:nein|nö|nee|nein danke|lieber nicht|doch nicht|no|nope|no thanks)$")
+    }
     private fun stopwatch(action: String, de: Boolean): Reply {
         val prefs = context.getSharedPreferences("iris-stopwatch", Context.MODE_PRIVATE)
         val boot = android.provider.Settings.Global.getInt(context.contentResolver, android.provider.Settings.Global.BOOT_COUNT, -1)

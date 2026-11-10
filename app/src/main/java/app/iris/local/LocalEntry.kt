@@ -18,6 +18,8 @@ data class LocalEntry(
     val repeat: String = "",
     val pending: Boolean = true,
     val atTime: String = dueAt?.let { Instant.ofEpochMilli(it).atZone(ZoneId.of(zone)).toLocalTime().toString() }.orEmpty(),
+    /** When the entry was made; a timer's progress is measured from here. 0 for entries from before this was stored. */
+    val createdAt: Long = System.currentTimeMillis(),
 ) {
     fun nextAfter(now: Long): LocalEntry? {
         if (repeat !in setOf("daily", "weekdays", "weekly") || dueAt == null) return null

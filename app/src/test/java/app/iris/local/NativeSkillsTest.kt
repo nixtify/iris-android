@@ -129,4 +129,53 @@ class NativeSkillsTest : StringSpec({
         Privacy.question("local", "Erinnere mich an meinen Arzt", false, emptyList()) shouldBe Privacy.HIDDEN
         Privacy.answer("local", "Medical reminder", false) shouldBe Privacy.HIDDEN
     }
+    "plain help, stop and song questions stay with the Brain" {
+        listOf("Hilfe", "Was kannst du", "Welches Lied läuft gerade", "What song is playing").forEach { LocalCommands.parse(it).shouldBeNull() }
+        LocalCommands.parse("Befehle") shouldBe LocalCommand.Help
+        LocalCommands.parse("Was läuft gerade?") shouldBe LocalCommand.Media("info")
+    }
+    "list entries can be ticked off and a whole list emptied only by its name" {
+        LocalCommands.parse("Hake Milch auf der Einkaufsliste ab") shouldBe LocalCommand.Check("Milch", "Einkauf")
+        LocalCommands.parse("Hake Milch ab") shouldBe LocalCommand.Check("Milch", "")
+        LocalCommands.parse("Tick off milk on my shopping list") shouldBe LocalCommand.Check("milk", "shopping")
+        LocalCommands.parse("Leere die Einkaufsliste") shouldBe LocalCommand.ClearList("Einkauf")
+        LocalCommands.parse("Clear my shopping list") shouldBe LocalCommand.ClearList("shopping")
+        LocalCommands.parse("Was steht auf der Einkaufsliste") shouldBe LocalCommand.Read(EntryKind.LIST_ITEM, "Einkauf")
+        // Removing one entry never turns into emptying the list.
+        LocalCommands.parse("Lösche Milch von der Einkaufsliste") shouldBe LocalCommand.Delete(EntryKind.LIST_ITEM, "Milch", "Einkauf")
+    }
+    "times are worded relative to today" {
+        val de = java.util.Locale.GERMAN
+        fun label(at: ZonedDateTime, locale: java.util.Locale = de) = LocalFormat.whenLabel(at.toInstant().toEpochMilli(), now.zone.id, locale, now)
+        label(now.withHour(18)) shouldBe "heute, 18:00"
+        label(now.plusDays(1).withHour(8)) shouldBe "morgen, 08:00"
+        label(now.plusDays(3).withHour(8)) shouldBe "Freitag, 08:00"
+        label(now.plusDays(20).withHour(8)) shouldBe "30. Nov., 08:00"
+        label(now.plusDays(1).withHour(8), java.util.Locale.ENGLISH).startsWith("tomorrow, 8:00") shouldBe true
+        LocalFormat.repeatLabel("weekdays", true) shouldBe "werktags"
+        LocalFormat.repeatLabel("", true) shouldBe ""
+    }
+    "durations and clocks read naturally" {
+        LocalFormat.duration(300, true) shouldBe "5 Minuten"
+        LocalFormat.duration(4200, true) shouldBe "1 Stunde 10 Minuten"
+        LocalFormat.duration(61, false) shouldBe "1 minute 1 second"
+        LocalFormat.duration(0, true) shouldBe "0 Sekunden"
+        LocalFormat.clock(252) shouldBe "04:12"
+        LocalFormat.clock(3852) shouldBe "1:04:12"
+        LocalFormat.clock(-5) shouldBe "00:00"
+    }
+    "ideas follow the time of day only while nothing is typed" {
+        CommandIdeas.suggest("", true, hour = 7).first().id shouldBe "weather"
+        CommandIdeas.suggest("", true, hour = 20).first().id shouldBe "alarm"
+        CommandIdeas.suggest("Timer", true, hour = 7).first().id shouldBe "timer"
+        CommandIdeas.suggest("", true).first().id shouldBe "reminder"
+    }
+    "a long dictation keeps its newest words in the bar" {
+        com.anisync.android.presentation.home.newestWords("kurz") shouldBe "kurz"
+        val long = (1..40).joinToString(" ") { "wort$it" }
+        val shown = com.anisync.android.presentation.home.newestWords(long)
+        shown.startsWith("… wort") shouldBe true
+        shown.endsWith("wort40") shouldBe true
+        (shown.length <= 98) shouldBe true
+    }
 })

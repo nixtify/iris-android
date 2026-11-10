@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -120,6 +121,8 @@ fun FloatingComposer(
     enabled: Boolean = true,
     /** Voice mode: the bar shows what was heard and cannot be typed into or sent by hand. */
     voiceActive: Boolean = false,
+    /** In voice mode: the recogniser has really started. Until then the bar says that the microphone is starting. */
+    voiceReady: Boolean = true,
 ) {
     val radius = cornerRadius.dp
     val shape = when (style) {
@@ -137,54 +140,133 @@ fun FloatingComposer(
         else if (imeWasShown) { imeWasShown = false; focusManager.clearFocus() }
         if (voiceActive) focusManager.clearFocus()
     }
+    // While Iris really listens the bar wears a thin accent outline; it is not there while the microphone still starts.
+    val outline by animateColorAsState(
+        targetValue = if (voiceActive && voiceReady) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.tertiary.copy(alpha = 0f),
+        animationSpec = tween(350),
+        label = "composer-outline",
+    )
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = shape,
         tonalElevation = 3.dp,
         shadowElevation = 6.dp,
+        border = androidx.compose.foundation.BorderStroke(1.5.dp, outline),
         modifier = modifier,
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-        ) {
-            Box(modifier = Modifier.weight(1f).padding(vertical = 8.dp)) {
-                if (text.isEmpty()) {
-                    Text(
-                        text = stringResource(if (voiceActive) R.string.home_listening_hint else R.string.home_input_hint),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        AnimatedContent(
+            targetState = voiceActive,
+            transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+            label = "composer-mode",
+        ) { voice ->
+            if (voice) {
+                VoiceLine(heard = text, ready = voiceReady)
+            } else Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            ) {
+                Box(modifier = Modifier.weight(1f).padding(vertical = 8.dp)) {
+                    if (text.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.home_input_hint),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                    }
+                    BasicTextField(
+                        value = text,
+                        onValueChange = onTextChange,
+                        enabled = enabled,
+                        maxLines = 4,
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(
+                            color = MaterialTheme.colorScheme.onSurface
+                        ),
+                        cursorBrush = SolidColor(if (focused && imeVisible) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent),
+                        modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
                     )
                 }
-                BasicTextField(
-                    value = text,
-                    onValueChange = onTextChange,
-                    enabled = enabled && !voiceActive,
-                    maxLines = 4,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(
-                        color = MaterialTheme.colorScheme.onSurface
-                    ),
-                    cursorBrush = SolidColor(if (focused && imeVisible) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent),
-                    modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
-                )
-            }
-            // Fixed slot so the field never jumps; the arrow has no background of its own.
-            Box(modifier = Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = text.isNotBlank() && !voiceActive,
-                    enter = scaleIn(spring(bounceDamping(0.6f))) + fadeIn(),
-                    exit = scaleOut() + fadeOut(),
-                ) {
-                    androidx.compose.material3.IconButton(onClick = onSend) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Send,
-                            contentDescription = stringResource(R.string.home_send),
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
+                // Fixed slot so the field never jumps while the send button comes and goes.
+                Box(modifier = Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = text.isNotBlank(),
+                        enter = scaleIn(spring(bounceDamping(0.6f))) + fadeIn(),
+                        exit = scaleOut() + fadeOut(),
+                    ) {
+                        androidx.compose.material3.FilledIconButton(onClick = onSend, modifier = Modifier.size(40.dp)) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.Send,
+                                contentDescription = stringResource(R.string.home_send),
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * The bar in voice mode. It says what is really happening: a spinner and "starting" until the recogniser is ready,
+ * moving bars and "listening" once it is, then the words as they are understood (the newest stay visible).
+ */
+@Composable
+private fun VoiceLine(heard: String, ready: Boolean) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).heightIn(min = 44.dp),
+    ) {
+        Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
+            if (ready) VoiceBars(MaterialTheme.colorScheme.tertiary)
+            else androidx.compose.material3.CircularProgressIndicator(
+                modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        val words = heard.trim()
+        Text(
+            text = when {
+                !ready -> stringResource(R.string.home_voice_starting)
+                words.isEmpty() -> stringResource(R.string.home_listening_hint)
+                else -> newestWords(words)
+            },
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (ready && words.isNotEmpty()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 3,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(vertical = 8.dp),
+        )
+    }
+}
+
+/** A long sentence keeps its end in view: the beginning gives way to an ellipsis at a word boundary. */
+internal fun newestWords(text: String, limit: Int = 96): String {
+    if (text.length <= limit) return text
+    val tail = text.takeLast(limit)
+    return "… " + tail.substringAfter(' ', tail)
+}
+
+/** Three bars that rise and fall out of step: the sign that the microphone is open. */
+@Composable
+private fun VoiceBars(color: androidx.compose.ui.graphics.Color) {
+    val phase by rememberInfiniteTransition(label = "voice-bars").animateFloat(
+        initialValue = 0f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Restart),
+        label = "phase",
+    )
+    Canvas(Modifier.size(22.dp)) {
+        val bar = size.width / 5f
+        repeat(3) { i ->
+            val wave = kotlin.math.sin((phase + i / 3f) * 2f * Math.PI.toFloat())
+            val height = size.height * (0.45f + 0.35f * wave)
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(bar * (i * 2f), (size.height - height) / 2f),
+                size = androidx.compose.ui.geometry.Size(bar, height),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(bar / 2f),
+            )
         }
     }
 }

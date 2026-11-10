@@ -4,11 +4,17 @@ Iris stores reminders, timers, notes and list entries on the phone. They do not 
 
 ## Using the interface
 
-- The notebook button at the top of Home opens **Your entries**. Its reminders, timers, notes and lists use Iris cards, its modal sheet and its alert dialogs.
-- Add, edit and delete entries there. Deleting asks for confirmation and offers Undo. A timer is started in the conversation and can be removed in the sheet.
-- Four command ideas float directly above the input field as thought clouds. Suggestions respond locally to the draft. Tapping a cloud sends its displayed command; an incomplete reminder starts a question rather than saving a placeholder.
-- Swipe the cloud area down to hide it. The sparkle button shows it again. Suggestions hide during voice mode, thinking and an open follow-up question.
+- The list button at the top of Home opens **Your entries**: one sheet with the tabs Reminders, Timers, Notes and Lists.
+- **New** opens the editor inside the same sheet. A reminder's time is chosen, not typed: Today, Tomorrow or a date from the calendar, the clock time, and Once/Daily/Weekdays/Weekly. A list entry names its list; existing lists are one tap away. Tapping an entry edits it.
+- Deleting is immediate and offers Undo in the bar at the bottom. List entries have a tick box; ticked entries stay, struck through, until **Remove ticked**. Reminders are grouped into Upcoming and Done. A running timer shows its time left and a stop button.
+- In the conversation, saved or requested entries appear as a card; a timer card counts down live and says when the timer was stopped. Tapping the card opens the sheet on the matching tab.
+- Four command ideas float directly above the input bar as small thought clouds, each only as wide as its words. While nothing is typed they follow the time of day; otherwise they respond locally to the draft. Tapping a cloud sends its command; an incomplete reminder starts a question rather than saving a placeholder.
+- Swipe the cloud area down to hide it. The sparkle button shows it again; the choice is remembered. Suggestions hide during voice mode, thinking and an open follow-up question.
 - Floating motion follows the existing animation preference. Dismissal also has an accessibility action.
+
+## The input bar in voice mode
+
+The bar says what is really happening. After a tap on the microphone it shows a spinner and "Starting the microphone…" until the recogniser reports that it is ready. Only then do the moving bars, the accent outline and "Listening…" appear, followed by the words as they are understood. A long sentence keeps its newest words in view.
 
 ## Reminders and timers
 
@@ -29,7 +35,11 @@ A missing title or time causes a follow-up question. Ambiguous alternatives, imp
 
 The SQLite record contains an ID, entry kind, title, list, due instant, zone, recurrence, original local time and pending/delivered state. AlarmManager schedules a private PendingIntent; a private receiver publishes a notification and advances recurrence only after a successful notify call. A stale broadcast cannot finish an edited/deleted entry. Repeated delivery uses a stable notification tag. Boot, package replacement, clock/zone changes and exact-alarm grants replan pending records. Existing occurrences keep their saved instant and zone when the device zone changes; subsequent recurring occurrences use the saved zone.
 
-Allow notifications in **Your entries**. If exact-alarm access is missing, Iris uses Android's inexact scheduling and says that delivery may be delayed. A blocked reminder remains pending and is replanned after returning to Iris. Notification channels can also be blocked separately in Android settings. Timers produce a notification; this feature does not implement an indefinitely ringing foreground alarm. Force-stopping an app prevents Android background delivery until the app is opened again.
+Allow notifications in **Your entries**. If exact-alarm access is missing, Iris uses Android's inexact scheduling and says that delivery may be delayed. A blocked reminder remains pending and is replanned after returning to Iris. Notification channels can also be blocked separately in Android settings. Force-stopping an app prevents Android background delivery until the app is opened again.
+
+A reminder notification has the actions **Done** and **In 10 minutes**; the second creates a new single reminder, so a repeating one keeps its rhythm. Delivered single reminders stay under Done for 30 days.
+
+A running timer shows a silent countdown notification with **Stop**. When it ends it rings on the alarm volume, repeating, until it is stopped (on the notification, in the sheet, or with "Stoppe den Timer") or five minutes have passed. The ringing uses a notification channel, not a foreground service: Do Not Disturb and a muted alarm volume silence it like other alarms of that kind.
 
 Iris controls its own timers. It does not claim to inspect or cancel arbitrary timers created by other clock apps. Recurring clock alarms and dismissal still use Android's clock-app intents, with an explicit handoff response rather than a claim that the clock saved the change.
 
@@ -43,7 +53,9 @@ Iris controls its own timers. It does not claim to inspect or cancel arbitrary t
 - `Add milk to my shopping list.`
 - `Starte die Stoppuhr.`, `Stoppe die Stoppuhr.`, `Stoppuhr zurücksetzen.`, `Stoppuhr ablesen.`
 
-Named lists and their entries are stored locally. A spoken deletion selects a specific entry and asks for confirmation; ambiguous matches ask which entry. Note and reminder deletion work the same way. Entry creation, supported edits/deletions and device settings have a five-minute, one-action Undo. An Undo does not overwrite an entry that has since changed. The UI has its own deletion Undo.
+- `Hake Milch ab.`, `Leere die Einkaufsliste.`, `Was steht auf der Einkaufsliste?`
+
+Named lists and their entries are stored locally. Removing or ticking off a list entry happens at once and can be undone; ambiguous matches ask which entry. Deleting a note or a reminder and emptying a whole list ask for confirmation first. Reading a list aloud names only the entries that are still open. Entry creation, supported edits/deletions and device settings have a five-minute, one-action Undo. An Undo does not overwrite an entry that has since changed. The UI has its own deletion Undo.
 
 The stopwatch uses monotonic elapsed time and survives process recreation on the same boot. After reboot it resumes paused with its previously accumulated value; it does not guess an uncheckpointed running interval.
 
@@ -69,9 +81,11 @@ App opening retains phonetic matching and learned aliases. A close group of cand
 - `70 Grad Fahrenheit in Celsius.`
 - `36 km/h in m/s.`
 - `Suche im Web nach Zugverbindungen.`
-- `Rückgängig.`, `Abbrechen.`, `Hilfe.`
+- `Rückgängig.`, `Befehle.`
 
 Notification replies require an existing free-text RemoteInput action, conversation selection where needed, and confirmation of both recipient and message. At confirmation the notification must still have the same key and post time. Iris reports the handoff to the messaging app, not delivery to the recipient. No general SMS/new-chat sender is added.
+
+"Hilfe", "Was kannst du", a bare "Stopp"/"Abbrechen" with no open question, and "Welches Lied läuft gerade?" are not handled here: they stay with the Brain (its own help, stopping, and song recognition through Audile). "Was läuft gerade?" answers from the active player when it names a title and otherwise also goes to the Brain. Stopping a timer by voice needs no confirmation and can be undone while its time has not passed.
 
 Unit conversions cover length, mass, temperature, volume, speed and time. Gallon and cup mean US measures. German `Pfund` means 500 g; `lb`/`pound` means the international pound. Unsupported or dimensionally incompatible units are rejected. Explicit web-search commands open a browser locally; existing online-answer functionality remains available separately.
 

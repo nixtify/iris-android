@@ -11,6 +11,9 @@ sealed interface LocalCommand {
     data class Note(val text: String) : LocalCommand
     data class AddItem(val collection: String, val text: String) : LocalCommand
     data class Delete(val kind: EntryKind, val text: String, val collection: String = "") : LocalCommand
+    /** Ticking an entry off a list keeps it, struck through, until the list is tidied up. */
+    data class Check(val text: String, val collection: String) : LocalCommand
+    data class ClearList(val collection: String) : LocalCommand
     data class MoveReminder(val text: String, val whenText: String) : LocalCommand
     data class Stopwatch(val action: String) : LocalCommand
     data class Volume(val ring: Boolean, val value: Int?, val operation: String) : LocalCommand
@@ -39,7 +42,7 @@ object LocalCommands {
         val n = Normalizer.normalize(t)
         if (rx("^(?:abbrechen|abbruch|stopp|cancel|never mind)$").matches(t)) return LocalCommand.Cancel
         if (rx("^(?:rückgängig|mach das rückgängig|undo|undo that)$").matches(t)) return LocalCommand.Undo
-        if (rx("^(?:hilfe|befehle|was kannst du|help|show commands)$").matches(t)) return LocalCommand.Help
+        if (rx("^(?:befehle|befehlsliste|zeig(?:e)? (?:mir )?(?:die )?befehle|commands|show commands)$").matches(t)) return LocalCommand.Help
         rx("^(?:(?:stell(?:e)?|setz(?:e)?|start(?:e)?|set|start) (?:einen |a )?)?timer(?: (?:für|for|auf))?(?: (.*))?$").matchEntire(t)?.let { return LocalCommand.Timer(it.groupValues[1]) }
         if (rx("^(?:wie lange läuft (?:mein |der )?timer noch|wie lange noch|welche timer laufen|timerstatus|show (?:my )?timers|how long is left on (?:my |the )?timer)$").matches(t)) return LocalCommand.Timers(false)
         if (rx("^(?:beende|stoppe|stop|cancel) (?:meinen |den |my |the )?timer$").matches(t)) return LocalCommand.Timers(true)
@@ -55,9 +58,18 @@ object LocalCommands {
         rx("^(?:setz(?:e)?|schreib(?:e)?|pack(?:e)?) (.+?) auf (?:meine |die )?(.+?)(?:liste| list)$").matchEntire(t)?.let { return LocalCommand.AddItem(listName(it.groupValues[2]), it.groupValues[1]) }
         rx("^add (.+?) to (?:my |the )?(.+?)(?: list)?$").matchEntire(t)?.let { return LocalCommand.AddItem(listName(it.groupValues[2]), it.groupValues[1]) }
         rx("^(?:zeig(?:e)?|lies) (?:mir )?(?:meine |die )?(.+?)(?:liste| list)(?: vor)?$").matchEntire(t)?.let { return LocalCommand.Read(EntryKind.LIST_ITEM, listName(it.groupValues[1])) }
+        rx("^was steht auf (?:meiner |der )?(.+?)(?:liste| list)$").matchEntire(t)?.let { return LocalCommand.Read(EntryKind.LIST_ITEM, listName(it.groupValues[1])) }
+        rx("^what is on (?:my |the )?(.+?) list$").matchEntire(t)?.let { return LocalCommand.Read(EntryKind.LIST_ITEM, listName(it.groupValues[1])) }
+        rx("^hak(?:e)? (.+?) (?:auf|von|in) (?:meiner |der )?(.+?)(?:liste| list) ab$").matchEntire(t)?.let { return LocalCommand.Check(it.groupValues[1], listName(it.groupValues[2])) }
+        rx("^(?:check|tick) off (.+?) (?:on|from) (?:my |the )?(.+?)(?: list)?$").matchEntire(t)?.let { return LocalCommand.Check(it.groupValues[1], listName(it.groupValues[2])) }
+        rx("^hak(?:e)? (.+?) ab$").matchEntire(t)?.let { return LocalCommand.Check(it.groupValues[1], "") }
+        rx("^(?:check|tick) off (.+)$").matchEntire(t)?.let { return LocalCommand.Check(it.groupValues[1], "") }
         rx("^(?:show|read) (?:my |the )?(.+?) list$").matchEntire(t)?.let { return LocalCommand.Read(EntryKind.LIST_ITEM, listName(it.groupValues[1])) }
         rx("^(?:entferne|streich(?:e)?|lösche) (.+?) (?:von|aus) (?:meiner |der )?(.+?)(?:liste| list)$").matchEntire(t)?.let { return LocalCommand.Delete(EntryKind.LIST_ITEM, it.groupValues[1], listName(it.groupValues[2])) }
         rx("^remove (.+?) from (?:my |the )?(.+?)(?: list)?$").matchEntire(t)?.let { return LocalCommand.Delete(EntryKind.LIST_ITEM, it.groupValues[1], listName(it.groupValues[2])) }
+        // Emptying a whole list is asked back before it happens; a single entry never matches here.
+        rx("^(?:leere|lösche) (?:meine |die )?(\\S+?)(?:liste| list)$").matchEntire(t)?.let { return LocalCommand.ClearList(listName(it.groupValues[1])) }
+        rx("^(?:clear|empty) (?:my |the )?(\\S+) list$").matchEntire(t)?.let { return LocalCommand.ClearList(listName(it.groupValues[1])) }
         rx("^(?:lösche|entferne|delete|remove) (?:die |the )?(erinnerung|reminder|notiz|note) (.+)$").matchEntire(t)?.let {
             return LocalCommand.Delete(if (it.groupValues[1].lowercase() in setOf("erinnerung", "reminder")) EntryKind.REMINDER else EntryKind.NOTE, it.groupValues[2])
         }
@@ -81,7 +93,7 @@ object LocalCommands {
         rx("^(?:(?:stell(?:e)?|schalte|set|turn) (?:das handy |das telefon |phone )?(?:auf )?)?(lautlos|vibration|vibrieren|klingeln|silent|vibrate|ring)(?: (?:an|ein|on))?$").matchEntire(n)?.let {
             return LocalCommand.Tone(when (it.groupValues[1]) { "lautlos", "silent" -> "silent"; "vibration", "vibrieren", "vibrate" -> "vibrate"; else -> "ring" })
         }
-        if (rx("^(?:was läuft(?: gerade)?|welches lied läuft(?: gerade)?|what is playing|what song is playing)$").matches(t)) return LocalCommand.Media("info")
+        if (rx("^(?:was läuft(?: gerade)?|was spielt(?: gerade)?|what is playing|what is playing right now)$").matches(t)) return LocalCommand.Media("info")
         rx("^(?:lies (?:mir )?(?:meine |die )?(?:benachrichtigungen|nachrichten)(?: von (.+?))?(?: vor)?|read (?:my )?(?:notifications|messages)(?: from (.+))?)$").matchEntire(t)?.let { return LocalCommand.Notifications(it.groupValues[1].ifBlank { it.groupValues[2] }) }
         rx("^(?:antworte (?:auf|bei)|reply to) (.+?) (?:mit|with) (.+)$").matchEntire(t)?.let { return LocalCommand.NotificationReply(it.groupValues[1], it.groupValues[2]) }
         if (rx("^(?:verwirf|beende|dismiss|stop) (?:den |the )?(?:nächsten |next )?(?:wecker|alarm)$").matches(t)) return LocalCommand.DismissAlarm

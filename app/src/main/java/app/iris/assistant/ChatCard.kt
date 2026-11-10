@@ -8,7 +8,8 @@ package app.iris.assistant
 sealed interface ChatCard {
     /** Iris-owned entries; opening this card never hands private data to an external task app. */
     data class LocalItems(val title: String, val items: List<Item>, val more: Int = 0, val kind: String = "REMINDER") : ChatCard {
-        data class Item(val id: String, val title: String, val detail: String)
+        /** [dueAt] is set for timers only: the card then counts down, measured from [startedAt]. */
+        data class Item(val id: String, val title: String, val detail: String, val dueAt: Long? = null, val startedAt: Long = 0, val done: Boolean = false)
     }
 
     data class Tasks(val title: String, val items: List<Item>, val more: Int = 0) : ChatCard {

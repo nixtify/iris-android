@@ -33,7 +33,7 @@ import androidx.compose.foundation.background
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.Bookmarks
+import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -122,7 +122,7 @@ fun HomeScreen(
             ?: if (lang == "de") "Hallo, ich bin Iris." else "Hello, I am Iris."
     }
     LaunchedEffect(Unit) { viewModel.ensureWelcome(greeting) }
-    var ideasEnabled by rememberSaveable { mutableStateOf(true) }
+    val ideasEnabled = viewModel.ideasEnabled
     val showIdeas = ideasEnabled && !voiceSession && !viewModel.awaitingAnswer && lines.lastOrNull()?.text != "…"
     if (viewModel.localLibraryOpen) LocalLibrarySheet(initialKind = viewModel.localLibraryKind, onDismiss = { viewModel.localLibraryOpen = false })
     val density = androidx.compose.ui.platform.LocalDensity.current
@@ -214,9 +214,9 @@ fun HomeScreen(
         pinnedTitle = true,
         actions = {
             IconButton(onClick = { viewModel.localLibraryOpen = true }) {
-                Icon(Icons.Outlined.Bookmarks, stringResource(R.string.local_library))
+                Icon(Icons.Outlined.Checklist, stringResource(R.string.local_library))
             }
-            IconButton(onClick = { ideasEnabled = !ideasEnabled }) {
+            IconButton(onClick = { viewModel.showIdeas(!ideasEnabled) }) {
                 Icon(Icons.Outlined.AutoAwesome, stringResource(if (ideasEnabled) R.string.local_hide_suggestions else R.string.local_show_suggestions),
                     tint = if (ideasEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -283,7 +283,7 @@ fun HomeScreen(
             ) {
                 CommandThoughts(draft, bounceOn,
                     onPick = { text -> haptic.performHapticFeedback(HapticFeedbackType.Confirm); viewModel.send(text) },
-                    onDismiss = { ideasEnabled = false },
+                    onDismiss = { viewModel.showIdeas(false) },
                     modifier = Modifier.onSizeChanged { thoughtsPx = it.height })
             }
 
@@ -298,6 +298,7 @@ fun HomeScreen(
                     FloatingComposer(
                         text = if (voiceSession) heard else draft,
                         voiceActive = voiceSession,
+                        voiceReady = listening,
                         onTextChange = { viewModel.draft = it },
                         onSend = send,
                         style = navStyle,

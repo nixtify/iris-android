@@ -106,7 +106,7 @@ class HomeViewModel @Inject constructor(
                 var finalText: String? = null
                 try {
                     // Other audio pauses while Iris listens; the bar shows a dot until the first words arrive (the first start loads the model).
-                    focus.take(); _heard.value = "…"
+                    focus.take(); _heard.value = ""
                     speech.listen(pauseSeconds = app.iris.voice.ListenEnvironment.pauseSeconds(appContext)).collect { event ->
                         when (event) {
                             SttEvent.Listening -> _listening.value = true
@@ -159,6 +159,12 @@ class HomeViewModel @Inject constructor(
     fun refreshGlance() { viewModelScope.launch { _glance.value = runCatching { assistant.glance() }.getOrNull() } }
 
     init { viewModelScope.launch { runCatching { voice.warmUp() } }; viewModelScope.launch { runCatching { speech.warmUp() } }; assistant.warmUpNlu(); refreshGlance() }
+
+    private val homePrefs = appContext.getSharedPreferences("iris-home", android.content.Context.MODE_PRIVATE)
+    /** Whether the command ideas float above the input bar; remembered across starts. */
+    var ideasEnabled by mutableStateOf(homePrefs.getBoolean("ideas", true))
+        private set
+    fun showIdeas(on: Boolean) { ideasEnabled = on; homePrefs.edit().putBoolean("ideas", on).apply() }
 
     var localLibraryOpen by mutableStateOf(false)
     var localLibraryKind by mutableStateOf(app.iris.local.EntryKind.REMINDER)
