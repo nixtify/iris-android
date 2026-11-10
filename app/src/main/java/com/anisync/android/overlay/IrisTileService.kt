@@ -19,8 +19,12 @@ class IrisTileService : TileService() {
         if (Build.VERSION.SDK_INT >= 34) {
             startActivityAndCollapse(PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         } else {
-            @Suppress("DEPRECATION")
-            startActivityAndCollapse(intent)
+            launchLegacy(intent)
         }
     }
+
+    // The PendingIntent overload is API 34+. This path is only used on Android 28–33.
+    @android.annotation.SuppressLint("StartActivityAndCollapseDeprecated")
+    @Suppress("DEPRECATION")
+    private fun launchLegacy(intent: Intent) { startActivityAndCollapse(intent) }
 }

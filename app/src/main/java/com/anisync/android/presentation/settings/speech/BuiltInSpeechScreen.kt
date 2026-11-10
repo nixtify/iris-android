@@ -275,13 +275,15 @@ private fun EngineSheet(
 @Composable
 private fun languageName(code: String): String =
     if (code == SpeechRecognitionViewModel.AUTO) stringResource(R.string.speech_language_auto)
-    else Locale.forLanguageTag(code).getDisplayLanguage(Locale.getDefault())
+    else Locale.forLanguageTag(code).getDisplayLanguage(androidx.compose.ui.platform.LocalConfiguration.current.locales[0])
         .replaceFirstChar { it.uppercase() }.ifBlank { code }
 
 @Composable
-private fun languageList(codes: List<String>): String =
-    if ("mul" in codes) stringResource(R.string.speech_many_languages)
-    else codes.joinToString(", ") { Locale.forLanguageTag(it).getDisplayLanguage(Locale.getDefault()) }
+private fun languageList(codes: List<String>): String {
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    return if ("mul" in codes) stringResource(R.string.speech_many_languages)
+    else codes.joinToString(", ") { Locale.forLanguageTag(it).getDisplayLanguage(locale) }
+}
 
 @Composable
 private fun endName(mode: EndOfDictation): String = when (mode) {

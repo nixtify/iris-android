@@ -89,7 +89,7 @@ fun EngineSpecBlock(
 @Composable
 private fun SpecRow(label: String, value: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(label.uppercase(Locale.getDefault()), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(label.uppercase(androidx.compose.ui.platform.LocalConfiguration.current.locales[0]), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         value()
     }
 }
@@ -104,7 +104,8 @@ private fun SpecCaption(text: String) =
 
 @Composable
 private fun LanguagesValue(codes: Set<String>) {
-    if (codes.size == 1) { SpecText(languageName(codes.single())); return }
+    val displayLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    if (codes.size == 1) { SpecText(languageName(codes.single(), displayLocale)); return }
     var open by rememberSaveable { mutableStateOf(false) }
     val spoken = pluralStringResource(Stt.plurals.engine_languages_count, codes.size, codes.size)
     Row(
@@ -122,13 +123,13 @@ private fun LanguagesValue(codes: Set<String>) {
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
     }
     if (open) {
-        val locale = Locale.getDefault()
+        val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
         AlertDialog(
             onDismissRequest = { open = false },
             title = { Text(stringResource(Stt.string.engine_detail_languages)) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    codes.map { languageName(it) }.sortedWith(Collator.getInstance(locale)).forEach {
+                    codes.map { languageName(it, locale) }.sortedWith(Collator.getInstance(locale)).forEach {
                         Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 4.dp))
                     }
                 }

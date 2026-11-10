@@ -60,6 +60,7 @@ fun LocalLibrarySheet(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: ()
     val deletedMessage = stringResource(R.string.local_deleted)
     val undoLabel = stringResource(R.string.local_undo)
     val storageError = stringResource(R.string.local_storage_error)
+    val scheduleFailed = stringResource(R.string.local_schedule_failed)
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         notifications = scheduler.notificationsAllowed()
         scope.launch(Dispatchers.IO) { scheduler.replan() }
@@ -128,7 +129,7 @@ fun LocalLibrarySheet(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: ()
                     entry.dueAt == null || scheduler.schedule(entry)
                 }
                 creating = false
-                if (!scheduled) snackbar.showSnackbar(context.getString(R.string.local_schedule_failed))
+                if (!scheduled) snackbar.showSnackbar(scheduleFailed)
             } catch (_: RuntimeException) { snackbar.showSnackbar(storageError) }
         }
     }

@@ -30,7 +30,7 @@ import com.anisync.android.R
 /** Floating thought clouds, painted with Iris theme colours. Tap chooses; a downward swipe dismisses. */
 @Composable
 fun CommandThoughts(draft: String, motion: Boolean, onPick: (String) -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
-    val de = java.util.Locale.getDefault().language == "de"
+    val de = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "de"
     val ideas = remember(draft, de) { CommandIdeas.suggest(draft, de) }
     val density = LocalDensity.current
     val threshold = with(density) { 48.dp.toPx() }

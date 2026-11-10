@@ -213,22 +213,22 @@ object LumoSession {
     }
     private suspend fun clearWebDataLocked(prepare: Boolean) {
         if (!foreground) throw LumoUnavailable("connect")
-            _resetting.value = true
-            LumoPreferences.setCleanupPending(true) // if the process ends now, the next start finishes the cleanup
-            try {
-                val view = web
-                invalidateConversation(insidePreparation = true); clearReceipt(); restorePreferences = true
-                if (view != null) {
-                    view.stopLoading(); view.loadUrl("about:blank")
-                    withTimeout(5_000) { while (view.url != "about:blank" || view.progress < 100) { if (!foreground) throw LumoUnavailable("connect"); delay(50) } }
-                    view.clearCache(true)
-                }
-                clearBrowsingData() // returns only after cookies and web storage are really gone
-                conversation.freshChat(); LumoPreferences.rememberMessageCount(0); publishConversation(prepared = false)
-                LumoPreferences.setCleanupPending(false)
-                prepareAutomatically = prepare && !conversation.limitBlocked
-                if (foreground && LumoPreferences.enabled.value) view?.loadUrl("https://lumo.proton.me/")
-            } finally { _resetting.value = false }
+        _resetting.value = true
+        LumoPreferences.setCleanupPending(true) // if the process ends now, the next start finishes the cleanup
+        try {
+            val view = web
+            invalidateConversation(insidePreparation = true); clearReceipt(); restorePreferences = true
+            if (view != null) {
+                view.stopLoading(); view.loadUrl("about:blank")
+                withTimeout(5_000) { while (view.url != "about:blank" || view.progress < 100) { if (!foreground) throw LumoUnavailable("connect"); delay(50) } }
+                view.clearCache(true)
+            }
+            clearBrowsingData() // returns only after cookies and web storage are really gone
+            conversation.freshChat(); LumoPreferences.rememberMessageCount(0); publishConversation(prepared = false)
+            LumoPreferences.setCleanupPending(false)
+            prepareAutomatically = prepare && !conversation.limitBlocked
+            if (foreground && LumoPreferences.enabled.value) view?.loadUrl("https://lumo.proton.me/")
+        } finally { _resetting.value = false }
     }
     /**
      * Cookies, local storage and caches of the embedded web client. The new session must not load before

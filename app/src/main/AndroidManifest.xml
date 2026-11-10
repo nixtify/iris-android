@@ -38,6 +38,8 @@
       resolve and explicitly target one when opening links externally (see AppLinksUtil.openInBrowser).
       Without this, queryIntentActivities returns nothing and web links loop back into the app.
     -->
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
+
     <queries>
         <!-- External speech services (recogniser and text-to-speech engines) the user can choose from. -->
         <intent><action android:name="android.speech.RecognitionService" /></intent>
