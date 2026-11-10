@@ -62,8 +62,15 @@
     <string name="local_schedule_failed">Saved, but Android did not accept the alarm. Please try again.</string>
     <string name="local_manage">Open</string>
     <string name="local_more">+%1$d more</string>
-    <string name="local_show_suggestions">Show command ideas</string>
-    <string name="local_hide_suggestions">Hide command ideas</string>
+    <string name="local_hide_suggestions">Hide suggestions</string>
+    <string name="clarify_title">Did you mean</string>
     <string name="local_storage_error">The entry could not be saved. Please try again.</string>
     <string name="home_voice_starting">Starting the microphone…</string>
+    <string name="local_timer_paused">Paused</string>
+    <string name="local_timer_paused_at">Paused at %1$s</string>
+    <string name="local_timer_pause">Pause</string>
+    <string name="local_timer_resume">Resume</string>
+    <string name="local_timer_add_minute">+1 min</string>
+    <string name="local_timer_restart">Start again</string>
+    <string name="local_timer_minutes">%1$d min</string>
 </resources>

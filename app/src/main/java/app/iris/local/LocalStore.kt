@@ -31,6 +31,8 @@ class LocalStore(context: Context) {
                     pending = c.getInt(c.getColumnIndexOrThrow("pending")) != 0,
                     atTime = c.getString(c.getColumnIndexOrThrow("anchor_time")),
                     createdAt = c.getLong(c.getColumnIndexOrThrow("created_at")),
+                    remainingMs = c.getLong(c.getColumnIndexOrThrow("remaining_ms")),
+                    durationMs = c.getLong(c.getColumnIndexOrThrow("duration_ms")),
                 ))
             }
         }
@@ -41,7 +43,7 @@ class LocalStore(context: Context) {
         val v = ContentValues().apply {
             put("id", entry.id); put("kind", entry.kind.name); put("title", entry.title)
             put("collection_name", entry.collection); put("due_at", entry.dueAt)
-            put("anchor_time", entry.atTime); put("zone", entry.zone); put("repeat_rule", entry.repeat); put("pending", if (entry.pending) 1 else 0); put("created_at", entry.createdAt)
+            put("anchor_time", entry.atTime); put("zone", entry.zone); put("repeat_rule", entry.repeat); put("pending", if (entry.pending) 1 else 0); put("created_at", entry.createdAt); put("remaining_ms", entry.remainingMs); put("duration_ms", entry.durationMs)
         }
         val writable = db.writableDatabase
         if (writable.update("entries", v, "id=?", arrayOf(entry.id)) == 0) writable.insertOrThrow("entries", null, v)
@@ -51,14 +53,19 @@ class LocalStore(context: Context) {
         (db.writableDatabase.delete("entries", "id=?", arrayOf(id)) > 0).also { if (it) changes.value += 1 }
     }
 
-    private class Database(context: Context) : SQLiteOpenHelper(context, "iris-local.db", null, 2) {
+    private class Database(context: Context) : SQLiteOpenHelper(context, "iris-local.db", null, 3) {
         override fun onCreate(db: SQLiteDatabase) {
-            db.execSQL("CREATE TABLE entries(id TEXT PRIMARY KEY NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL, collection_name TEXT NOT NULL, due_at INTEGER, zone TEXT NOT NULL, repeat_rule TEXT NOT NULL, pending INTEGER NOT NULL, anchor_time TEXT NOT NULL, created_at INTEGER NOT NULL DEFAULT 0)")
+            db.execSQL("CREATE TABLE entries(id TEXT PRIMARY KEY NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL, collection_name TEXT NOT NULL, due_at INTEGER, zone TEXT NOT NULL, repeat_rule TEXT NOT NULL, pending INTEGER NOT NULL, anchor_time TEXT NOT NULL, created_at INTEGER NOT NULL DEFAULT 0, remaining_ms INTEGER NOT NULL DEFAULT 0, duration_ms INTEGER NOT NULL DEFAULT 0)")
             db.execSQL("CREATE INDEX entries_due ON entries(pending, due_at)")
         }
         override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
             // Version 2 adds the creation time; existing entries keep everything else.
             if (oldVersion < 2) db.execSQL("ALTER TABLE entries ADD COLUMN created_at INTEGER NOT NULL DEFAULT 0")
+            // Version 3 lets a timer be paused and started again.
+            if (oldVersion < 3) {
+                db.execSQL("ALTER TABLE entries ADD COLUMN remaining_ms INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE entries ADD COLUMN duration_ms INTEGER NOT NULL DEFAULT 0")
+            }
         }
     }
     companion object {

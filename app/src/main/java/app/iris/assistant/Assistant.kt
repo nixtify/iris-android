@@ -66,6 +66,8 @@ data class Reply(
     val quiet: Boolean = false,
     /** The language to read [spoken] in when it is not the phone's (German subject names under an English phone). */
     val spokenLanguage: String? = null,
+    /** Readings of the sentence Iris was not sure about, to tap instead of saying it again. Sent back word for word, they run directly. */
+    val suggestions: List<String> = emptyList(),
 )
 
 /**
@@ -166,6 +168,13 @@ class Assistant @Inject constructor(
 
     /** Below this the network is not sure enough to act: a question back, or the online AI (only with the user's consent). */
     private val NET_MIN_CONFIDENCE = 0.60f
+    /** Above this a function simply runs; between the two it runs and the nearest other readings are offered as well. */
+    private val NET_SURE = 0.85f
+    /** The readings offered with the last answer; one of them sent back word for word runs without asking the network again. */
+    private var offers: List<Clarifier.Offer> = emptyList()
+    /** The network's decisions for the sentence the offers belong to; a picked reading runs with them. */
+    private var offerHeads: Map<String, String> = emptyMap()
+    private fun offer(found: List<Clarifier.Offer>, reply: Reply): Reply { offers = found; return if (found.isEmpty()) reply else reply.copy(suggestions = found.map { it.display }) }
     /** Everything the conversation remembers between turns: last request, shown lists (lessons), recent contact / song / place. */
     private val dialog = org.stypox.dicio.iris.dialog.DialogState()
 
@@ -296,6 +305,7 @@ class Assistant @Inject constructor(
             ?: return Reply(if (de) "Das Netz konnte nicht geladen werden." else "The network could not be loaded.", ok = false).also { route = "error"; reason = "net_unavailable"; netPath = "net unavailable" }
         netTop = u.acts.joinToString(" ") { "${it.label}@${(it.p * 100).toInt()}" }
         val heads = u.heads.filterValues { it.p >= 0.5f && it.label != "none" }.mapValues { it.value.label }
+        offerHeads = heads
         netHeads = (if (exp.isNotEmpty()) "expect=$exp${if (slot.isNotEmpty()) ":$slot" else ""} " else "") + heads.entries.joinToString(" ") { "${it.key}=${it.value}" } + " | ctx: " + dialog.summary(exp, slot)
         netPath = "net"
         val online = org.stypox.dicio.iris.provider.IrisCloudPreferences.openRouterConsent(context)
@@ -322,7 +332,9 @@ class Assistant @Inject constructor(
             else -> {
                 val frame = org.stypox.dicio.iris.dialog.Carry.apply(org.stypox.dicio.iris.dialog.FrameBuilder.fill(org.stypox.dicio.iris.dialog.FrameBuilder.build(act.label, text, today, heads), dialog), dialog)
                 netPlan = "Run ${act.label}"
-                runStep(frame, text, lang, locale, say) ?: Reply((if (de) "Das Netz hat „${act.label}“ erkannt, dafür kann ich noch nichts ausführen." else "The network recognised “${act.label}”, but I cannot run that yet."), ok = false)
+                // Understood, but not by a wide margin: the answer comes, and the nearest other readings stay one tap away.
+                val others = if (act.p < NET_SURE) Clarifier.offers(u.acts.map { org.stypox.dicio.iris.nlu.Prediction(it.label, it.p) }, text, de, skip = act.label) else emptyList()
+                runStep(frame, text, lang, locale, say)?.let { offer(others, it) } ?: Reply((if (de) "Das Netz hat „${act.label}“ erkannt, dafür kann ich noch nichts ausführen." else "The network recognised “${act.label}”, but I cannot run that yet."), ok = false)
             }
         }
     }
@@ -333,13 +345,14 @@ class Assistant @Inject constructor(
         val top = u.acts.filter { !it.label.startsWith("op_") }.map { org.stypox.dicio.iris.nlu.Prediction(it.label, it.p) }
         val last = dialog.lastFrameFresh()?.label
         val plan = Fallback.plan(top, text, last)
+        val readings = Clarifier.offers(top, text, de)
         netPlan = when (plan) { is Fallback.Plan.Clarify -> "Clarify ${plan.first}/${plan.second}"; is Fallback.Plan.Suggest -> "Suggest ${plan.labels.joinToString("/")}"; is Fallback.Plan.Knowledge -> "Knowledge"; is Fallback.Plan.Fragment -> "Fragment"; is Fallback.Plan.Unknown -> "Unknown"; is Fallback.Plan.Run -> "Run" }
         return when (plan) {
-            is Fallback.Plan.Clarify -> { pending = Pending.Choose2(plan.first, plan.second, text); Reply(Fallback.message(plan, de, online), ok = false) }
+            is Fallback.Plan.Clarify -> { pending = Pending.Choose2(plan.first, plan.second, text); offer(readings, Reply(Fallback.message(plan, de, online), ok = false)) }
             is Fallback.Plan.Knowledge, is Fallback.Plan.Unknown, is Fallback.Plan.Suggest ->
-                if (online) askProvider(text, lang, say).also { netPath = "online AI" }
-                else Reply(Fallback.message(plan, de, false, last), ok = false).also { route = "no_online"; reason = "no_local_match" }
-            else -> Reply(Fallback.message(plan, de, online, last), ok = false).also { route = "no_local"; reason = "unsure" }
+                if (online) askProvider(text, lang, say).also { netPath = "online AI" }.let { if (plan is Fallback.Plan.Suggest) offer(readings, it) else it }
+                else offer(readings, Reply(Fallback.message(plan, de, false, last), ok = false)).also { route = "no_online"; reason = "no_local_match" }
+            else -> offer(readings, Reply(Fallback.message(plan, de, online, last), ok = false)).also { route = "no_local"; reason = "unsure" }
         }
     }
 
@@ -383,6 +396,17 @@ class Assistant @Inject constructor(
         val persona = PersonaDefaults.pack(lang)
         fun say(situation: Situation, slots: Map<String, String> = emptyMap()): String =
             persona.render(situation, slots) ?: ""
+
+        // A tapped reading of the last, unclear sentence: it names the function, the values come from that sentence.
+        val picked = offers.firstOrNull { it.display.equals(input.trim(), ignoreCase = true) }
+        offers = emptyList()
+        if (picked != null) {
+            pending = null; localActions.clearQuestion()
+            netPath = "picked reading"; netPlan = "Run ${picked.label}"
+            val heads = if (picked.dayAdded) offerHeads + ("src_date" to "utt") else offerHeads
+            val frame = org.stypox.dicio.iris.dialog.FrameBuilder.fill(org.stypox.dicio.iris.dialog.FrameBuilder.build(picked.label, picked.text, LocalDate.now(), heads), dialog)
+            return runStep(frame, picked.text, lang, locale, ::say) ?: Reply(Fallback.message(Fallback.Plan.Unknown, lang == "de", false), ok = false)
+        }
 
         // The user's own phrases (favorites) are exact data, not language: they run before the network decides.
         if (favoritesList.matches(text.trim().trimEnd('.', '!', '?'))) {

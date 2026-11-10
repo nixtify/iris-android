@@ -56,6 +56,8 @@ class ReminderScheduler(private val context: Context) {
 
     fun schedule(entry: LocalEntry): Boolean {
         if (!entry.pending || entry.dueAt == null) return false
+        // A paused timer has no alarm; its notification says where it stands.
+        if (entry.paused) { alarms.cancel(operation(entry)); showRunning(entry); return true }
         val at = entry.dueAt.coerceAtLeast(System.currentTimeMillis() + 1000)
         val planned = try {
             if (exactAllowed()) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, operation(entry))
@@ -78,11 +80,17 @@ class ReminderScheduler(private val context: Context) {
             manager.notify(entry.id, NOTIFICATION, NotificationCompat.Builder(context, TIMER_RUNNING)
                 .setSmallIcon(R.drawable.ic_local_reminder)
                 .setContentTitle(entry.title)
-                .setContentText(context.getString(R.string.local_timer_running))
-                .setWhen(entry.dueAt ?: return).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true)
                 .setOngoing(true).setOnlyAlertOnce(true).setSilent(true)
                 .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
                 .setContentIntent(openIris())
+                .apply {
+                    if (entry.paused) setContentText(context.getString(R.string.local_timer_paused_at, LocalFormat.clock((entry.remainingMs + 999) / 1000))).setShowWhen(false)
+                        .addAction(0, context.getString(R.string.local_timer_resume), action(ACTION_RESUME, entry.id))
+                    else setContentText(context.getString(R.string.local_timer_running))
+                        .setWhen(entry.dueAt ?: 0).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true)
+                        .addAction(0, context.getString(R.string.local_timer_pause), action(ACTION_PAUSE, entry.id))
+                        .addAction(0, context.getString(R.string.local_timer_add_minute), action(ACTION_ADD, entry.id))
+                }
                 .addAction(0, context.getString(R.string.local_timer_stop), action(ACTION_DONE, entry.id))
                 .build())
         } catch (_: RuntimeException) { /* the timer itself is planned; only its countdown is not shown */ }
@@ -109,7 +117,7 @@ class ReminderScheduler(private val context: Context) {
 
     fun deliver(id: String, dueAt: Long) = synchronized(LocalStore.lock) {
         val store = LocalStore(context)
-        val entry = store.get(id)?.takeIf { it.pending && it.dueAt == dueAt } ?: return@synchronized
+        val entry = store.get(id)?.takeIf { it.pending && !it.paused && it.dueAt == dueAt } ?: return@synchronized
         if (dueAt > System.currentTimeMillis() + 1000) { schedule(entry); return@synchronized }
         // Keep blocked reminders pending: returning to Iris after granting access replans them.
         if (!notificationsAllowed(entry.kind)) return@synchronized
@@ -126,6 +134,7 @@ class ReminderScheduler(private val context: Context) {
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setDeleteIntent(action(ACTION_DONE, entry.id))
         if (timer) builder.setTimeoutAfter(RING_MILLIS).addAction(0, context.getString(R.string.local_timer_stop), action(ACTION_DONE, entry.id))
+            .apply { if (entry.durationMs > 0) addAction(0, context.getString(R.string.local_timer_restart), action(ACTION_RESTART, entry.id)) }
         else builder.setStyle(NotificationCompat.BigTextStyle().bigText(entry.title))
             .addAction(0, context.getString(R.string.local_done_action), action(ACTION_DONE, entry.id))
             .addAction(0, context.getString(R.string.local_snooze), action(ACTION_SNOOZE, entry.id))
@@ -156,6 +165,45 @@ class ReminderScheduler(private val context: Context) {
         schedule(again)
     }
 
+    // --- Timer controls: the same four steps for the voice, the card, the list and the notification. Each returns the timer as it now is, or null when it is gone. ---
+
+    fun startTimer(seconds: Long, title: String): LocalEntry = synchronized(LocalStore.lock) {
+        LocalEntry(kind = EntryKind.TIMER, title = title, dueAt = System.currentTimeMillis() + seconds * 1000, durationMs = seconds * 1000).also { LocalStore(context).put(it); schedule(it) }
+    }
+
+    fun pause(id: String): LocalEntry? = synchronized(LocalStore.lock) {
+        val store = LocalStore(context)
+        val entry = store.get(id)?.takeIf { it.kind == EntryKind.TIMER && it.pending && !it.paused } ?: return@synchronized null
+        val left = entry.leftAt(System.currentTimeMillis())
+        if (left <= 0) return@synchronized null
+        entry.copy(remainingMs = left).also { store.put(it); schedule(it) }
+    }
+
+    fun resume(id: String): LocalEntry? = synchronized(LocalStore.lock) {
+        val store = LocalStore(context)
+        val entry = store.get(id)?.takeIf { it.paused } ?: return@synchronized null
+        entry.copy(dueAt = System.currentTimeMillis() + entry.remainingMs, remainingMs = 0).also { store.put(it); schedule(it) }
+    }
+
+    /** Makes a running or paused timer longer (or, with a negative [millis], shorter; never below one second). */
+    fun extend(id: String, millis: Long): LocalEntry? = synchronized(LocalStore.lock) {
+        val store = LocalStore(context)
+        val entry = store.get(id)?.takeIf { it.kind == EntryKind.TIMER && it.pending } ?: return@synchronized null
+        val now = System.currentTimeMillis()
+        val left = (entry.leftAt(now) + millis).coerceAtLeast(1000)
+        val longer = (entry.durationMs + millis).coerceAtLeast(left)
+        (if (entry.paused) entry.copy(remainingMs = left, durationMs = longer) else entry.copy(dueAt = now + left, durationMs = longer)).also { store.put(it); schedule(it) }
+    }
+
+    /** Starts a timer from the top with its whole length: a running one, a paused one, or one that has just rung. */
+    fun restart(id: String): LocalEntry? = synchronized(LocalStore.lock) {
+        val store = LocalStore(context)
+        val entry = store.get(id)?.takeIf { it.kind == EntryKind.TIMER && it.durationMs > 0 } ?: return@synchronized null
+        manager.cancel(id, NOTIFICATION)
+        val now = System.currentTimeMillis()
+        entry.copy(dueAt = now + entry.durationMs, remainingMs = 0, pending = true, createdAt = now).also { store.put(it); schedule(it) }
+    }
+
     /** Timers that have ended and still ring. */
     fun ringing(): List<LocalEntry> = LocalStore(context).all(EntryKind.TIMER).filter { !it.pending }
 
@@ -177,6 +225,10 @@ class ReminderScheduler(private val context: Context) {
         const val ACTION_DUE = "app.iris.REMINDER"
         const val ACTION_DONE = "app.iris.LOCAL_DONE"
         const val ACTION_SNOOZE = "app.iris.LOCAL_SNOOZE"
+        const val ACTION_PAUSE = "app.iris.TIMER_PAUSE"
+        const val ACTION_RESUME = "app.iris.TIMER_RESUME"
+        const val ACTION_ADD = "app.iris.TIMER_ADD"
+        const val ACTION_RESTART = "app.iris.TIMER_RESTART"
         private const val REMINDERS = "iris-reminders"
         private const val TIMER_RING = "iris-timer-alarm"
         private const val TIMER_RUNNING = "iris-timer-running"
@@ -191,7 +243,8 @@ class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val system = setOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED, Intent.ACTION_TIME_CHANGED,
             Intent.ACTION_TIMEZONE_CHANGED, AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED)
-        val own = setOf(ReminderScheduler.ACTION_DUE, ReminderScheduler.ACTION_DONE, ReminderScheduler.ACTION_SNOOZE)
+        val own = setOf(ReminderScheduler.ACTION_DUE, ReminderScheduler.ACTION_DONE, ReminderScheduler.ACTION_SNOOZE,
+            ReminderScheduler.ACTION_PAUSE, ReminderScheduler.ACTION_RESUME, ReminderScheduler.ACTION_ADD, ReminderScheduler.ACTION_RESTART)
         val action = intent.action
         if (action !in system && action !in own) return
         val id = intent.getStringExtra("id")
@@ -205,6 +258,10 @@ class ReminderReceiver : BroadcastReceiver() {
                     action == ReminderScheduler.ACTION_DUE -> scheduler.deliver(id, intent.getLongExtra("dueAt", 0L))
                     action == ReminderScheduler.ACTION_DONE -> scheduler.done(id)
                     action == ReminderScheduler.ACTION_SNOOZE -> scheduler.snooze(id)
+                    action == ReminderScheduler.ACTION_PAUSE -> scheduler.pause(id)
+                    action == ReminderScheduler.ACTION_RESUME -> scheduler.resume(id)
+                    action == ReminderScheduler.ACTION_ADD -> scheduler.extend(id, 60_000)
+                    action == ReminderScheduler.ACTION_RESTART -> scheduler.restart(id)
                 }
             } catch (e: RuntimeException) {
                 app.iris.log.IrisLog.w("Reminder", "delivery failed: ${e.javaClass.simpleName}")

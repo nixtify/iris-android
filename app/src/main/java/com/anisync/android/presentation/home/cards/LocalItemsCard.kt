@@ -95,40 +95,19 @@ fun LocalItemsCard(card: ChatCard.LocalItems, onManage: () -> Unit) {
     }
 }
 
-/** A timer on the card: the time left in large figures, a bar that empties, and an honest word once it is over or was stopped. */
+/** A timer on the card: live, with its controls, while it exists; afterwards one honest word about how it ended. */
 @Composable
 private fun TimerRow(item: ChatCard.LocalItems.Item, named: Boolean) {
     val due = item.dueAt ?: return
-    val context = LocalContext.current.applicationContext
-    val changes by LocalStore.changes.collectAsStateWithLifecycle()
-    // Stopped by voice, in the list or on the notification: the entry is gone before its time.
-    val exists by produceState(true, changes, item.id) { value = withContext(Dispatchers.IO) { runCatching { LocalStore(context).get(item.id) != null }.getOrDefault(true) } }
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    val stopped = !exists && now < due
-    LaunchedEffect(due, stopped) {
-        while (!stopped && now < due) { delay(250); now = System.currentTimeMillis() }
-    }
-    val left = (due - now).coerceAtLeast(0)
-    val total = (due - item.startedAt).takeIf { item.startedAt in 1 until due } ?: 0
-    Column(Modifier.padding(end = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                when {
-                    stopped -> stringResource(R.string.local_timer_stopped)
-                    left == 0L -> stringResource(R.string.local_timer_ended)
-                    else -> LocalFormat.clock((left + 999) / 1000)
-                },
-                style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = "tnum"),
-                fontWeight = FontWeight.SemiBold,
-                color = if (stopped) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-            )
-            if (named) Text(item.title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(bottom = 6.dp))
-        }
-        if (total > 0 && !stopped) LinearProgressIndicator(
-            progress = { (left.toFloat() / total).coerceIn(0f, 1f) },
-            modifier = Modifier.fillMaxWidth(),
-            strokeCap = StrokeCap.Round,
-            drawStopIndicator = {},
-        )
-    }
+    val timer by rememberTimer(item.id)
+    val entry = timer.entry
+    if (entry != null) { TimerPanel(entry, showTitle = named, modifier = Modifier.padding(end = 4.dp)); return }
+    Text(
+        // Gone before its time: stopped. Gone after it: it ran out.
+        if (!timer.loaded) LocalFormat.clock(((due - System.currentTimeMillis()).coerceAtLeast(0) + 999) / 1000)
+        else stringResource(if (System.currentTimeMillis() < due) R.string.local_timer_stopped else R.string.local_timer_ended),
+        style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = "tnum"),
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }

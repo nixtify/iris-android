@@ -7,10 +7,13 @@ Iris stores reminders, timers, notes and list entries on the phone. They do not 
 - The list button at the top of Home opens **Your entries**: one sheet with the tabs Reminders, Timers, Notes and Lists.
 - **New** opens the editor inside the same sheet. A reminder's time is chosen, not typed: Today, Tomorrow or a date from the calendar, the clock time, and Once/Daily/Weekdays/Weekly. A list entry names its list; existing lists are one tap away. Tapping an entry edits it.
 - Deleting is immediate and offers Undo in the bar at the bottom. List entries have a tick box; ticked entries stay, struck through, until **Remove ticked**. Reminders are grouped into Upcoming and Done. A running timer shows its time left and a stop button.
-- In the conversation, saved or requested entries appear as a card; a timer card counts down live and says when the timer was stopped. Tapping the card opens the sheet on the matching tab.
-- Four command ideas float directly above the input bar as small thought clouds, each only as wide as its words. While nothing is typed they follow the time of day; otherwise they respond locally to the draft. Tapping a cloud sends its command; an incomplete reminder starts a question rather than saving a placeholder.
-- Swipe the cloud area down to hide it. The sparkle button shows it again; the choice is remembered. Suggestions hide during voice mode, thinking and an open follow-up question.
-- Floating motion follows the existing animation preference. Dismissal also has an accessibility action.
+- In the conversation, saved or requested entries appear as a card; a timer card counts down live, carries the timer controls and says when the timer was stopped. Tapping the card opens the sheet on the matching tab.
+
+## One thought cloud when Iris is not sure
+
+There are no standing suggestions. Only when the network is not sure what a sentence meant (or understood it by a narrow margin) one thought cloud rises from the left end of the input bar. It lists up to three readings of that sentence in clear type, each a whole request such as "Raum für morgen". They are the network's own nearest guesses for this sentence; a guess that needs a day and was said without one is offered for today and for tomorrow. Small talk, far-off guesses and context operations are never offered.
+
+A tap runs the reading directly, with the values of the original sentence; saying the reading works too. The words stand still, only the cloud's outline breathes (not at all with reduced motion). The cloud leaves with the next message, with a downward swipe or through its accessibility action.
 
 ## The input bar in voice mode
 
@@ -39,7 +42,9 @@ Allow notifications in **Your entries**. If exact-alarm access is missing, Iris 
 
 A reminder notification has the actions **Done** and **In 10 minutes**; the second creates a new single reminder, so a repeating one keeps its rhythm. Delivered single reminders stay under Done for 30 days.
 
-A running timer shows a silent countdown notification with **Stop**. When it ends it rings on the alarm volume, repeating, until it is stopped (on the notification, in the sheet, or with "Stoppe den Timer") or five minutes have passed. The ringing uses a notification channel, not a foreground service: Do Not Disturb and a muted alarm volume silence it like other alarms of that kind.
+A timer can be paused, resumed, made a minute longer, started again and stopped: with the buttons on its card in the conversation, in the sheet, on its notification, or by voice (`Pausiere den Timer.`, `Timer fortsetzen.`, `Verlängere den Timer um zwei Minuten.`, `Starte den Timer neu.`, `Stoppe den Timer.`). The Timers tab starts common lengths with one tap. A paused timer keeps its rest across restarts of the phone.
+
+A running timer shows a silent countdown notification with **Pause**, **+1 min** and **Stop**. When it ends it rings on the alarm volume, repeating, until it is stopped (on the notification, in the sheet, or with "Stoppe den Timer") or five minutes have passed. The ringing uses a notification channel, not a foreground service: Do Not Disturb and a muted alarm volume silence it like other alarms of that kind.
 
 Iris controls its own timers. It does not claim to inspect or cancel arbitrary timers created by other clock apps. Recurring clock alarms and dismissal still use Android's clock-app intents, with an explicit handoff response rather than a claim that the clock saved the change.
 

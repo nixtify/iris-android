@@ -218,7 +218,6 @@ fun LocalLibrarySheet(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: ()
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 72.dp),
                     ) {
-                        if (loaded && entries.isEmpty()) item(key = "empty") { EmptyState(kind) }
                         when (kind) {
                             EntryKind.LIST_ITEM -> entries.groupBy { it.collection }.forEach { (name, group) ->
                                 item(key = "list:$name") {
@@ -236,9 +235,28 @@ fun LocalLibrarySheet(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: ()
                                 if (done.isNotEmpty()) item(key = "done") { SectionHeader(stringResource(R.string.local_done), "${done.size}", null) {} }
                                 items(done, key = { it.id }) { entry -> EntryRow(entry, Modifier.animateItem(), onOpen = { editing = Editing(kind, entry, "") }, onDelete = { delete(entry) }, onToggle = null) }
                             }
-                            EntryKind.TIMER -> items(entries.sortedBy { !it.pending }, key = { it.id }) { entry -> EntryRow(entry, Modifier.animateItem(), onOpen = null, onDelete = { delete(entry) }, onToggle = null) }
+                            EntryKind.TIMER -> {
+                                item(key = "quick") {
+                                    // A timer in one tap; any other length is said or typed in the conversation.
+                                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        listOf(1, 3, 5, 10, 15, 30, 60).forEach { minutes ->
+                                            androidx.compose.material3.AssistChip(
+                                                onClick = { scope.launch(Dispatchers.IO) { runCatching { scheduler.startTimer(minutes * 60L, "Timer") } } },
+                                                label = { Text(stringResource(R.string.local_timer_minutes, minutes)) },
+                                                leadingIcon = { Icon(Icons.Outlined.Add, null, Modifier.size(18.dp)) },
+                                            )
+                                        }
+                                    }
+                                }
+                                items(entries.sortedBy { !it.pending }, key = { it.id }) { entry ->
+                                    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.animateItem().fillMaxWidth()) {
+                                        com.anisync.android.presentation.home.cards.TimerPanel(entry, showTitle = !entry.title.equals("Timer", true), modifier = Modifier.padding(start = 18.dp, end = 12.dp, top = 14.dp, bottom = 12.dp))
+                                    }
+                                }
+                            }
                             EntryKind.NOTE -> items(entries, key = { it.id }) { entry -> EntryRow(entry, Modifier.animateItem(), onOpen = { editing = Editing(kind, entry, "") }, onDelete = { delete(entry) }, onToggle = null) }
                         }
+                        if (loaded && entries.isEmpty()) item(key = "empty") { EmptyState(kind) }
                     }
                 }
             }

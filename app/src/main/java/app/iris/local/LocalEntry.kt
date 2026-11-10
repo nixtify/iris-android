@@ -20,7 +20,16 @@ data class LocalEntry(
     val atTime: String = dueAt?.let { Instant.ofEpochMilli(it).atZone(ZoneId.of(zone)).toLocalTime().toString() }.orEmpty(),
     /** When the entry was made; a timer's progress is measured from here. 0 for entries from before this was stored. */
     val createdAt: Long = System.currentTimeMillis(),
+    /** Timers: more than 0 means paused with this much time left; [dueAt] is then not planned. */
+    val remainingMs: Long = 0,
+    /** Timers: the whole length, for the progress bar and for starting again. */
+    val durationMs: Long = 0,
 ) {
+    val paused: Boolean get() = kind == EntryKind.TIMER && pending && remainingMs > 0
+
+    /** Time left on a timer at [now]: the stored rest while paused, otherwise up to [dueAt]. */
+    fun leftAt(now: Long): Long = if (paused) remainingMs else ((dueAt ?: now) - now).coerceAtLeast(0)
+
     fun nextAfter(now: Long): LocalEntry? {
         if (repeat !in setOf("daily", "weekdays", "weekly") || dueAt == null) return null
         var next = Instant.ofEpochMilli(dueAt).atZone(ZoneId.of(zone))

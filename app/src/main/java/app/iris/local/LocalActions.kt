@@ -48,6 +48,7 @@ class LocalActions(private val context: Context) {
         when (command) {
             is LocalCommand.Timer -> timer(command.duration, de)
             is LocalCommand.Timers -> timers(command.cancel, locale)
+            is LocalCommand.TimerControl -> timerControl(command, de)
             is LocalCommand.Remind -> reminder(command.title, command.whenText, de)
             is LocalCommand.Note -> if (command.text.isBlank()) {
                 question = Question { input, _ -> question = null; add(LocalEntry(kind = EntryKind.NOTE, title = input.trim().take(500)), de) }
@@ -121,7 +122,48 @@ class LocalActions(private val context: Context) {
             return reply(de, "Wie lange soll der Timer laufen? Zum Beispiel fünf Minuten.", "How long should the timer run? For example, five minutes.", false)
         }
         question = null
-        return saveScheduled(LocalEntry(kind = EntryKind.TIMER, title = say(de, "Timer", "Timer"), dueAt = System.currentTimeMillis() + seconds * 1000), de)
+        return saveScheduled(LocalEntry(kind = EntryKind.TIMER, title = say(de, "Timer", "Timer"), dueAt = System.currentTimeMillis() + seconds * 1000, durationMs = seconds * 1000), de)
+    }
+    /** Pause, resume, restart or lengthen: with one timer it is that one, with several Iris asks which. */
+    private fun timerControl(c: LocalCommand.TimerControl, de: Boolean): Reply {
+        val millis = if (c.action != "extend") 0L else {
+            val normalized = org.stypox.dicio.iris.nlu.Normalizer.normalize(c.duration)
+            org.stypox.dicio.iris.nlu.DurationExtractor.extract(normalized)?.seconds?.takeIf { it in 1..86_400 }?.times(1000)
+                ?: return reply(de, "Um wie viel soll ich den Timer verlängern? Sag zum Beispiel: Timer um zwei Minuten verlängern.", "By how much should I extend the timer? Say for example: extend the timer by two minutes.", false)
+        }
+        // A timer that has just rung can be started again; everything else needs one that is still on.
+        val all = store.all(EntryKind.TIMER)
+        val fitting = when (c.action) {
+            "pause" -> all.filter { it.pending && !it.paused }
+            "resume" -> all.filter { it.paused }
+            "restart" -> all.filter { it.durationMs > 0 }
+            else -> all.filter { it.pending }
+        }
+        if (fitting.isEmpty()) return when (c.action) {
+            "pause" -> reply(de, if (all.any { it.paused }) "Der Timer ist schon pausiert." else "Gerade läuft kein Timer.", if (all.any { it.paused }) "The timer is already paused." else "No timer is running.", false)
+            "resume" -> reply(de, "Es ist kein Timer pausiert.", "No timer is paused.", false)
+            else -> reply(de, "Gerade läuft kein Timer.", "No timer is running.", false)
+        }
+        fun apply(entry: LocalEntry): Reply {
+            val now = when (c.action) {
+                "pause" -> scheduler.pause(entry.id)
+                "resume" -> scheduler.resume(entry.id)
+                "restart" -> scheduler.restart(entry.id)
+                else -> scheduler.extend(entry.id, millis)
+            } ?: return reply(de, "Der Timer ist inzwischen abgelaufen.", "The timer has ended in the meantime.", false)
+            val left = LocalFormat.duration((now.leftAt(System.currentTimeMillis()) + 500) / 1000, de)
+            val said = when (c.action) {
+                "pause" -> say(de, "Timer pausiert bei $left.", "Timer paused at $left.")
+                "resume" -> say(de, "Timer läuft weiter: noch $left.", "Timer resumed: $left left.")
+                "restart" -> say(de, "Timer neu gestartet: $left.", "Timer restarted: $left.")
+                else -> say(de, "Timer verlängert: noch $left.", "Timer extended: $left left.")
+            }
+            return Reply(said, card = card(listOf(now), de), spoken = said, quiet = true)
+        }
+        if (fitting.size == 1) return apply(fitting.single())
+        val labels = fitting.take(20).map { it.title + " — " + LocalFormat.clock((it.leftAt(System.currentTimeMillis()) + 999) / 1000) }
+        question = Question(labels = labels) { _, i -> if (i == null) reply(de, "Bitte wähle eine Nummer aus der Liste.", "Please choose a number from the list.", false) else { question = null; apply(fitting[i]) } }
+        return Reply(say(de, "Welchen Timer meinst du?", "Which timer do you mean?") + "\n" + labels.mapIndexed { i, s -> "${i + 1}. $s" }.joinToString("\n"), false)
     }
     private fun reminder(title: String, whenText: String?, de: Boolean): Reply {
         if (title.isBlank()) {
@@ -144,7 +186,7 @@ class LocalActions(private val context: Context) {
     suspend fun createTimer(seconds: Int, title: String?, locale: Locale): Reply = withContext(Dispatchers.IO) {
         val de = locale.language == "de"
         if (seconds !in 1..604800) return@withContext reply(de, "Bitte wähle eine Dauer zwischen einer Sekunde und sieben Tagen.", "Choose a duration between one second and seven days.", false)
-        saveScheduled(LocalEntry(kind = EntryKind.TIMER, title = title?.takeIf { it.isNotBlank() }?.take(500) ?: say(de, "Timer", "Timer"), dueAt = System.currentTimeMillis() + seconds * 1000L), de)
+        saveScheduled(LocalEntry(kind = EntryKind.TIMER, title = title?.takeIf { it.isNotBlank() }?.take(500) ?: say(de, "Timer", "Timer"), dueAt = System.currentTimeMillis() + seconds * 1000L, durationMs = seconds * 1000L), de)
     }
     suspend fun timers(cancel: Boolean, locale: Locale): Reply = withContext(Dispatchers.IO) {
         val de = locale.language == "de"
@@ -154,7 +196,7 @@ class LocalActions(private val context: Context) {
         select(EntryKind.TIMER, "", "", de) { entry ->
             scheduler.cancel(entry); store.delete(entry.id)
             rememberUndo {
-                if (store.get(entry.id) != null || (entry.dueAt ?: 0) <= System.currentTimeMillis()) reply(de, "Der Timer lässt sich nicht mehr fortsetzen.", "The timer can no longer be resumed.", false)
+                if (store.get(entry.id) != null || (!entry.paused && (entry.dueAt ?: 0) <= System.currentTimeMillis())) reply(de, "Der Timer lässt sich nicht mehr fortsetzen.", "The timer can no longer be resumed.", false)
                 else { store.put(entry); scheduler.schedule(entry); reply(de, "Timer läuft wieder.", "Timer is running again.") }
             }
             reply(de, "Timer beendet.", "Timer cancelled.")
@@ -177,7 +219,7 @@ class LocalActions(private val context: Context) {
             else -> ""
         }
         val said = when {
-            entry.kind == EntryKind.TIMER -> LocalFormat.duration(((entry.dueAt ?: 0) - System.currentTimeMillis() + 500) / 1000, de).let { say(de, "Timer läuft: $it.", "Timer started: $it.") }
+            entry.kind == EntryKind.TIMER -> LocalFormat.duration((entry.leftAt(System.currentTimeMillis()) + 500) / 1000, de).let { say(de, "Timer läuft: $it.", "Timer started: $it.") }
             previous != null -> say(de, "Verschoben: „${entry.title}“, ${timeLabel(entry, de)}.", "Moved: “${entry.title}”, ${timeLabel(entry, de)}.")
             else -> say(de, "Erinnerung gespeichert: „${entry.title}“, ${timeLabel(entry, de)}.", "Reminder saved: “${entry.title}”, ${timeLabel(entry, de)}.")
         }
@@ -204,7 +246,7 @@ class LocalActions(private val context: Context) {
             EntryKind.LIST_ITEM -> reply(de, if (collection.isBlank()) "Deine Listen sind leer." else "Auf der Liste „$collection“ steht nichts Offenes.", if (collection.isBlank()) "Your lists are empty." else "Nothing is open on the list “$collection”.")
         }
         // Spoken without numbers and dashes; the card shows the same entries.
-        val spoken = list.take(20).joinToString(". ") { e -> e.title + e.dueAt?.let { if (kind == EntryKind.TIMER) say(de, ", noch ", ", ") + LocalFormat.duration((it - System.currentTimeMillis()) / 1000, de) + say(de, "", " left") else ", ${timeLabel(e, de)}" }.orEmpty() } + "."
+        val spoken = list.take(20).joinToString(". ") { e -> e.title + e.dueAt?.let { if (kind == EntryKind.TIMER) (if (e.paused) say(de, ", pausiert bei ", ", paused at ") else say(de, ", noch ", ", ")) + LocalFormat.duration(e.leftAt(System.currentTimeMillis()) / 1000, de) + (if (e.paused) "" else say(de, "", " left")) else ", ${timeLabel(e, de)}" }.orEmpty() } + "."
         return Reply(spoken, card = card(list, de, collection), spoken = spoken, quiet = true)
     }
     private fun card(entries: List<LocalEntry>, de: Boolean, collection: String = ""): ChatCard.LocalItems {

@@ -160,11 +160,10 @@ class HomeViewModel @Inject constructor(
 
     init { viewModelScope.launch { runCatching { voice.warmUp() } }; viewModelScope.launch { runCatching { speech.warmUp() } }; assistant.warmUpNlu(); refreshGlance() }
 
-    private val homePrefs = appContext.getSharedPreferences("iris-home", android.content.Context.MODE_PRIVATE)
-    /** Whether the command ideas float above the input bar; remembered across starts. */
-    var ideasEnabled by mutableStateOf(homePrefs.getBoolean("ideas", true))
+    /** Readings of the last sentence Iris was not sure about; shown as one thought cloud until one is tapped or the next line is sent. */
+    var suggestions by mutableStateOf<List<String>>(emptyList())
         private set
-    fun showIdeas(on: Boolean) { ideasEnabled = on; homePrefs.edit().putBoolean("ideas", on).apply() }
+    fun dismissSuggestions() { suggestions = emptyList() }
 
     var localLibraryOpen by mutableStateOf(false)
     var localLibraryKind by mutableStateOf(app.iris.local.EntryKind.REMINDER)
@@ -199,6 +198,7 @@ class HomeViewModel @Inject constructor(
         lines += thinking
         val askedAt = android.os.SystemClock.elapsedRealtime()
         draft = ""
+        suggestions = emptyList()
         answerJob = viewModelScope.launch {
             // A long task (listening to a song) shows its own card while the answer is being made.
             val watcher = launch { assistant.progress.collect { c -> thinking.card = c; thinking.text = if (c == null) "…" else "" } }
@@ -216,6 +216,7 @@ class HomeViewModel @Inject constructor(
             if (!reply.quiet) kotlinx.coroutines.delay((MIN_THINKING_MS - (android.os.SystemClock.elapsedRealtime() - askedAt)).coerceAtLeast(0L))
             lines.remove(thinking)
             add(Speaker.IRIS, if (reply.quiet) "" else reply.text, fresh = true, card = reply.card)
+            suggestions = reply.suggestions
             (reply.spoken ?: reply.text).takeIf { it.isNotBlank() }?.let { voice.speak(it, reply.spokenLanguage) }
         }
         return answerJob!!

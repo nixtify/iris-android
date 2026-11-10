@@ -6,6 +6,8 @@ import org.stypox.dicio.iris.nlu.Normalizer
 sealed interface LocalCommand {
     data class Timer(val duration: String) : LocalCommand
     data class Timers(val cancel: Boolean) : LocalCommand
+    /** [action]: pause, resume, restart or extend (then [duration] says by how much). */
+    data class TimerControl(val action: String, val duration: String = "") : LocalCommand
     data class Remind(val title: String, val whenText: String?) : LocalCommand
     data class Read(val kind: EntryKind, val collection: String = "") : LocalCommand
     data class Note(val text: String) : LocalCommand
@@ -43,6 +45,13 @@ object LocalCommands {
         if (rx("^(?:abbrechen|abbruch|stopp|cancel|never mind)$").matches(t)) return LocalCommand.Cancel
         if (rx("^(?:rückgängig|mach das rückgängig|undo|undo that)$").matches(t)) return LocalCommand.Undo
         if (rx("^(?:befehle|befehlsliste|zeig(?:e)? (?:mir )?(?:die )?befehle|commands|show commands)$").matches(t)) return LocalCommand.Help
+        // Steering a timer comes before "timer <length>", which would take "pausieren" for a length.
+        if (rx("^(?:(?:pausiere|pause|halte|stopp(?:e)? kurz) (?:den |meinen |the |my )?timer(?: an)?|(?:den |the )?timer (?:pausieren|anhalten|pause))$").matches(t)) return LocalCommand.TimerControl("pause")
+        if (rx("^(?:setz(?:e)? (?:den |meinen )?timer fort|(?:den |the )?timer (?:fortsetzen|weiter|weiterlaufen lassen|weitermachen)|lass (?:den |meinen )?timer weiterlaufen|(?:resume|continue|unpause) (?:the |my )?timer)$").matches(t)) return LocalCommand.TimerControl("resume")
+        if (rx("^(?:start(?:e)? (?:den |meinen )?timer (?:neu|nochmal|noch einmal|von vorn(?:e)?)|(?:den |the )?timer (?:neu starten|nochmal|neustarten|zurücksetzen)|setz(?:e)? (?:den |meinen )?timer zurück|(?:restart|reset) (?:the |my )?timer)$").matches(t)) return LocalCommand.TimerControl("restart")
+        rx("^(?:verlänger(?:e)? (?:den |meinen )?timer um (.+)|(?:den )?timer um (.+) verlängern|(.+) (?:mehr|länger|dazu) (?:auf den|für den|beim) timer|add (.+) to (?:the |my )?timer|extend (?:the |my )?timer by (.+))$").matchEntire(t)?.let { m ->
+            return LocalCommand.TimerControl("extend", m.groupValues.drop(1).first { it.isNotBlank() })
+        }
         rx("^(?:(?:stell(?:e)?|setz(?:e)?|start(?:e)?|set|start) (?:einen |a )?)?timer(?: (?:für|for|auf))?(?: (.*))?$").matchEntire(t)?.let { return LocalCommand.Timer(it.groupValues[1]) }
         if (rx("^(?:wie lange läuft (?:mein |der )?timer noch|wie lange noch|welche timer laufen|timerstatus|show (?:my )?timers|how long is left on (?:my |the )?timer)$").matches(t)) return LocalCommand.Timers(false)
         if (rx("^(?:beende|stoppe|stop|cancel) (?:meinen |den |my |the )?timer$").matches(t)) return LocalCommand.Timers(true)

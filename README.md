@@ -67,4 +67,4 @@ Iris is not affiliated with AniSync, Dicio, Marmalade or any of the projects abo
 
 ## Native entries and command ideas
 
-Iris has on-device reminders, ringing timers, notes and named lists with tick boxes, managed in one sheet of the Iris interface. Floating command ideas above the input can be tapped or dismissed with a downward swipe. Audio/display controls, notification replies with confirmation, app choices and unit conversions are described in [Native skills](docs/NATIVE_SKILLS.md).
+Iris has on-device reminders, ringing timers, notes and named lists with tick boxes, managed in one sheet of the Iris interface. When Iris is not sure what was meant, one thought cloud offers up to three readings of the sentence to tap. Audio/display controls, notification replies with confirmation, app choices and unit conversions are described in [Native skills](docs/NATIVE_SKILLS.md).

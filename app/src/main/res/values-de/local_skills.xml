@@ -62,8 +62,15 @@
     <string name="local_schedule_failed">Gespeichert, aber Android hat den Alarm nicht angenommen. Bitte versuche es erneut.</string>
     <string name="local_manage">Öffnen</string>
     <string name="local_more">+%1$d weitere</string>
-    <string name="local_show_suggestions">Befehlsideen anzeigen</string>
-    <string name="local_hide_suggestions">Befehlsideen ausblenden</string>
+    <string name="local_hide_suggestions">Vorschläge ausblenden</string>
+    <string name="clarify_title">Meintest du</string>
     <string name="local_storage_error">Der Eintrag konnte nicht gespeichert werden. Bitte versuche es erneut.</string>
     <string name="home_voice_starting">Mikrofon startet …</string>
+    <string name="local_timer_paused">Pausiert</string>
+    <string name="local_timer_paused_at">Pausiert bei %1$s</string>
+    <string name="local_timer_pause">Pause</string>
+    <string name="local_timer_resume">Weiter</string>
+    <string name="local_timer_add_minute">+1 Min</string>
+    <string name="local_timer_restart">Neu starten</string>
+    <string name="local_timer_minutes">%1$d Min</string>
 </resources>

@@ -119,12 +119,6 @@ class NativeSkillsTest : StringSpec({
         UnitConversion.convert(1.0, "gal", "liter") shouldBe 3.785411784
         UnitConversion.convert(1.0, "yd", "meter") shouldBe .9144
     }
-    "suggestions are limited and respond to the draft without networking" {
-        CommandIdeas.suggest("Erinnerung", true).first().id shouldBe "reminder"
-        CommandIdeas.suggest("Lautstärke", true).first().id shouldBe "volume"
-        CommandIdeas.suggest("", false).size shouldBe 4
-        CommandIdeas.suggest("", true, 100).size shouldBe 8
-    }
     "native private data never enters logs or cloud recent turns" {
         Privacy.question("local", "Erinnere mich an meinen Arzt", false, emptyList()) shouldBe Privacy.HIDDEN
         Privacy.answer("local", "Medical reminder", false) shouldBe Privacy.HIDDEN
@@ -164,11 +158,23 @@ class NativeSkillsTest : StringSpec({
         LocalFormat.clock(3852) shouldBe "1:04:12"
         LocalFormat.clock(-5) shouldBe "00:00"
     }
-    "ideas follow the time of day only while nothing is typed" {
-        CommandIdeas.suggest("", true, hour = 7).first().id shouldBe "weather"
-        CommandIdeas.suggest("", true, hour = 20).first().id shouldBe "alarm"
-        CommandIdeas.suggest("Timer", true, hour = 7).first().id shouldBe "timer"
-        CommandIdeas.suggest("", true).first().id shouldBe "reminder"
+    "an unclear sentence is offered as up to three readings from the network's own guesses" {
+        fun p(label: String, v: Float) = org.stypox.dicio.iris.nlu.Prediction(label, v)
+        val day = java.time.LocalDate.of(2026, 11, 10)
+        // One day-bound guess without a day: offered for today and tomorrow, then the runner-up.
+        app.iris.assistant.Clarifier.offers(listOf(p("school_room", .41f), p("school_timetable", .30f), p("none", .2f)), "Welcher Raum", true, today = day).map { it.display } shouldBe
+            listOf("Raum für heute", "Raum für morgen", "Stundenplan")
+        // The day was said: nothing is added to the sentence.
+        app.iris.assistant.Clarifier.offers(listOf(p("school_room", .41f), p("calendar_query", .30f)), "Welcher Raum morgen", true, today = day).map { it.display to it.dayAdded } shouldBe
+            listOf("Raum" to false, "Termine" to false)
+        // Far-off guesses, small talk and context operations are never offered.
+        app.iris.assistant.Clarifier.offers(listOf(p("none", .7f), p("smalltalk_help", .2f), p("op_repeat", .2f), p("weather", .03f)), "bla", true, today = day) shouldBe emptyList()
+        // After a function has run, only the alternatives to it are offered.
+        val others = app.iris.assistant.Clarifier.offers(listOf(p("timer_set", .7f), p("alarm_set", .2f)), "Stell fünf Minuten", false, skip = "timer_set", today = day)
+        others.map { it.display } shouldBe listOf("Set an alarm")
+        others.single().text shouldBe "Stell fünf Minuten"
+        // A reading with an added day carries it in the sentence the values are read from.
+        app.iris.assistant.Clarifier.offers(listOf(p("weather", .5f)), "Wie wird es", true, today = day).map { it.text } shouldBe listOf("Wie wird es heute", "Wie wird es morgen")
     }
     "a long dictation keeps its newest words in the bar" {
         com.anisync.android.presentation.home.newestWords("kurz") shouldBe "kurz"
@@ -177,5 +183,27 @@ class NativeSkillsTest : StringSpec({
         shown.startsWith("… wort") shouldBe true
         shown.endsWith("wort40") shouldBe true
         (shown.length <= 98) shouldBe true
+    }
+    "a timer is steered by its own commands, not mistaken for a new one" {
+        LocalCommands.parse("Pausiere den Timer") shouldBe LocalCommand.TimerControl("pause")
+        LocalCommands.parse("Timer pausieren") shouldBe LocalCommand.TimerControl("pause")
+        LocalCommands.parse("Timer fortsetzen") shouldBe LocalCommand.TimerControl("resume")
+        LocalCommands.parse("Resume the timer") shouldBe LocalCommand.TimerControl("resume")
+        LocalCommands.parse("Starte den Timer neu") shouldBe LocalCommand.TimerControl("restart")
+        LocalCommands.parse("Verlängere den Timer um zwei Minuten") shouldBe LocalCommand.TimerControl("extend", "zwei Minuten")
+        LocalCommands.parse("Add 30 seconds to the timer") shouldBe LocalCommand.TimerControl("extend", "30 seconds")
+        LocalCommands.parse("Timer für 5 Minuten") shouldBe LocalCommand.Timer("5 Minuten")
+        LocalCommands.parse("Stoppe den Timer") shouldBe LocalCommand.Timers(true)
+    }
+    "a paused timer keeps its rest; a running one counts towards its end" {
+        val running = LocalEntry(kind = EntryKind.TIMER, title = "t", dueAt = 100_000, durationMs = 60_000)
+        running.paused shouldBe false
+        running.leftAt(70_000) shouldBe 30_000
+        running.leftAt(200_000) shouldBe 0
+        val paused = running.copy(remainingMs = 25_000)
+        paused.paused shouldBe true
+        paused.leftAt(999_999) shouldBe 25_000
+        // Only timers pause: the field means nothing on other entries.
+        LocalEntry(kind = EntryKind.NOTE, title = "n", remainingMs = 5).paused shouldBe false
     }
 })
