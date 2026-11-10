@@ -54,8 +54,12 @@ object SpeechChoice {
         }.distinctBy { it.id }.sortedBy { it.label.lowercase() }
     }
 
-    /** The chosen recogniser's component, or null for the phone's default. */
-    fun recognizer(c: Context): String? = prefs(c).getString("recognizer", null)?.takeIf { it.isNotBlank() }
+    /** Stored instead of a component when the recogniser built into Iris (Marmalade STT) is chosen. */
+    const val INTERNAL = "iris:internal"
+    fun useInternal(c: Context): Boolean = prefs(c).getString("recognizer", null) == INTERNAL
+
+    /** The chosen external recogniser's component, or null for the phone's default (also null when the built-in one is chosen). */
+    fun recognizer(c: Context): String? = prefs(c).getString("recognizer", null)?.takeIf { it.isNotBlank() && it != INTERNAL }
     fun setRecognizer(c: Context, id: String?) { prefs(c).edit().putString("recognizer", id.orEmpty()).apply() }
     fun engine(c: Context): String? = prefs(c).getString("engine", null)?.takeIf { it.isNotBlank() }
     fun setEngine(c: Context, id: String?) { prefs(c).edit().putString("engine", id.orEmpty()).apply() }
@@ -66,28 +70,52 @@ object SpeechChoice {
     fun preferOffline(c: Context): Boolean = prefs(c).getBoolean("offline", true)
     fun setPreferOffline(c: Context, v: Boolean) { prefs(c).edit().putBoolean("offline", v).apply() }
 
-    fun recognizerName(c: Context): String = recognizers(c).firstOrNull { it.id == recognizer(c) }?.label ?: "Phone default"
+    fun recognizerName(c: Context): String = if (useInternal(c)) "Built-in (Marmalade STT)" else recognizers(c).firstOrNull { it.id == recognizer(c) }?.label ?: "Phone default"
     fun engineName(c: Context): String = engines(c).firstOrNull { it.id == engine(c) }?.label ?: "Phone default"
 }
 
 /** Speech input through the chosen external recogniser (Android's SpeechRecognizer API). */
 @Singleton
-class SpeechInput @Inject constructor(@ApplicationContext private val context: Context) {
+class SpeechInput @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val builtIn: app.marmalade.stt.speech.SpeechEngineManager,
+) {
     @Volatile private var current: SpeechRecognizer? = null
 
     /** True when some recogniser exists on the phone. */
-    fun isReady(): Boolean = SpeechChoice.recognizers(context).isNotEmpty()
+    fun isReady(): Boolean = if (SpeechChoice.useInternal(context)) builtIn.isReady() else SpeechChoice.recognizers(context).isNotEmpty()
 
-    /** Nothing to load: the recogniser belongs to another app. */
-    suspend fun warmUp() = Unit
+    /** The built-in recogniser loads its model ahead of the first sentence; an external one belongs to another app. */
+    suspend fun warmUp() { if (SpeechChoice.useInternal(context)) builtIn.warmUp() }
 
-    fun stop() { val r = current; if (r != null) android.os.Handler(android.os.Looper.getMainLooper()).post { runCatching { r.stopListening() } } }
+    fun stop() { if (SpeechChoice.useInternal(context)) builtIn.stop(); val r = current; if (r != null) android.os.Handler(android.os.Looper.getMainLooper()).post { runCatching { r.stopListening() } } }
 
-    fun listen(pauseSeconds: Float? = null): Flow<SttEvent> = callbackFlow {
+    fun listen(pauseSeconds: Float? = null): Flow<SttEvent> =
+        if (SpeechChoice.useInternal(context)) listenBuiltIn(pauseSeconds) else listenExternal(pauseSeconds)
+
+    /** The recogniser built into Iris, mapped to the same events as an external one. */
+    private fun listenBuiltIn(pauseSeconds: Float?): Flow<SttEvent> = kotlinx.coroutines.flow.flow {
+        val t0 = android.os.SystemClock.elapsedRealtime()
+        builtIn.listen(app.marmalade.stt.speech.ListenSurface.APPS, language = null, pauseSeconds = pauseSeconds, shortCommand = true).collect { e ->
+            when (e) {
+                app.marmalade.stt.speech.SttEvent.Listening -> emit(SttEvent.Listening)
+                app.marmalade.stt.speech.SttEvent.Ready -> IrisLog.d("Speech", "built-in ready after ${android.os.SystemClock.elapsedRealtime() - t0} ms")
+                is app.marmalade.stt.speech.SttEvent.Partial -> emit(SttEvent.Partial(e.text))
+                is app.marmalade.stt.speech.SttEvent.Final -> emit(SttEvent.Final(e.text))
+                app.marmalade.stt.speech.SttEvent.NoSpeech -> emit(SttEvent.NoSpeech)
+                is app.marmalade.stt.speech.SttEvent.Error -> emit(SttEvent.Error(e.message))
+                else -> Unit
+            }
+        }
+    }
+
+    private fun listenExternal(pauseSeconds: Float?): Flow<SttEvent> = callbackFlow {
         val main = android.os.Handler(android.os.Looper.getMainLooper())
         var rec: SpeechRecognizer? = null
         var attempts = 0
         var finished = false
+        val t0 = android.os.SystemClock.elapsedRealtime()
+        fun ms() = android.os.SystemClock.elapsedRealtime() - t0
         fun release() { runCatching { rec?.cancel() }; runCatching { rec?.destroy() }; if (current === rec) current = null; rec = null }
         fun end(event: SttEvent) { if (finished) return; finished = true; trySend(event); close() }
         lateinit var begin: () -> Unit
@@ -101,20 +129,20 @@ class SpeechInput @Inject constructor(@ApplicationContext private val context: C
             else {
                 current = r
                 r.setRecognitionListener(object : RecognitionListener {
-                    override fun onReadyForSpeech(params: Bundle?) { IrisLog.d("Speech", "recogniser ready"); trySend(SttEvent.Listening) }
-                    override fun onBeginningOfSpeech() { IrisLog.d("Speech", "speech began") }
+                    override fun onReadyForSpeech(params: Bundle?) { IrisLog.d("Speech", "recogniser ready after ${ms()} ms (from the start of listening, incl. the other app starting and loading its model)"); trySend(SttEvent.Listening) }
+                    override fun onBeginningOfSpeech() { IrisLog.d("Speech", "speech began at ${ms()} ms") }
                     override fun onRmsChanged(rmsdB: Float) {}
                     override fun onBufferReceived(buffer: ByteArray?) {}
-                    override fun onEndOfSpeech() { IrisLog.d("Speech", "speech ended") }
+                    override fun onEndOfSpeech() { IrisLog.d("Speech", "speech ended at ${ms()} ms") }
                     override fun onPartialResults(partial: Bundle?) { partial?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let { trySend(SttEvent.Partial(it)) } }
                     override fun onEvent(eventType: Int, params: Bundle?) {}
                     override fun onResults(results: Bundle?) {
                         val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-                        IrisLog.d("Speech", "result chars=${text.length}")
+                        IrisLog.d("Speech", "result chars=${text.length} at ${ms()} ms")
                         end(if (text.isBlank()) SttEvent.NoSpeech else SttEvent.Final(text))
                     }
                     override fun onError(error: Int) {
-                        IrisLog.d("Speech", "recogniser error $error")
+                        IrisLog.d("Speech", "recogniser error $error at ${ms()} ms")
                         // 8 = the service is still busy with the session before: give it a moment and try again, a few times.
                         if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY && attempts < 3 && !finished) {
                             attempts++; release(); main.postDelayed({ if (!finished) begin() }, 700L * attempts)

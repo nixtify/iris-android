@@ -26,12 +26,13 @@ import com.anisync.android.presentation.settings.SwitchSettingsItem
 
 /** Speech recognition: which external recogniser, how long Iris waits at the end of a sentence, and whether it should work offline. */
 @Composable
-fun SpeechRecognitionScreen(onBackClick: () -> Unit, onOpenModels: () -> Unit, modifier: Modifier = Modifier) {
+fun SpeechRecognitionScreen(onBackClick: () -> Unit, onOpenModels: () -> Unit, onOpenBuiltIn: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     SettingsScreenScaffold(title = stringResource(R.string.speech_title), onBackClick = onBackClick, modifier = modifier) {
         SettingsSectionLabel(stringResource(R.string.speech_services_title))
         SettingsGroup {
             SettingsItem(icon = Icons.Outlined.Mic, title = stringResource(R.string.speech_services_title), subtitle = SpeechChoice.recognizerName(context), onClick = onOpenModels)
+            if (SpeechChoice.useInternal(context)) SettingsItem(icon = Icons.Outlined.GraphicEq, title = stringResource(R.string.speech_builtin_settings), subtitle = stringResource(R.string.speech_builtin_settings_desc), onClick = onOpenBuiltIn)
             SettingsItem(
                 icon = Icons.Outlined.Settings, title = stringResource(R.string.speech_open_system), subtitle = stringResource(R.string.speech_open_system_desc),
                 onClick = {

@@ -180,8 +180,10 @@ private fun SettingsDetailPane(
         },
     ) {
         composable<SettingsSpeechRecognition> {
-            com.anisync.android.presentation.settings.speech.SpeechRecognitionScreen(onBackClick = popOrClose, onOpenModels = { paneNav.navigate(com.anisync.android.presentation.navigation.SettingsSpeechModels) })
+            com.anisync.android.presentation.settings.speech.SpeechRecognitionScreen(onBackClick = popOrClose, onOpenModels = { paneNav.navigate(com.anisync.android.presentation.navigation.SettingsSpeechModels) }, onOpenBuiltIn = { paneNav.navigate(com.anisync.android.presentation.navigation.SettingsSpeechBuiltIn) })
         }
+        composable<com.anisync.android.presentation.navigation.SettingsSpeechBuiltIn> { com.anisync.android.presentation.settings.speech.BuiltInSpeechScreen(onBackClick = popOrClose, onOpenModels = { paneNav.navigate(com.anisync.android.presentation.navigation.SettingsSpeechBuiltInModels) }) }
+        composable<com.anisync.android.presentation.navigation.SettingsSpeechBuiltInModels> { com.anisync.android.presentation.settings.speech.BuiltInModelsScreen(onBackClick = popOrClose) }
         composable<SettingsVoiceOutput> {
             com.anisync.android.presentation.settings.voice.VoiceOutputScreen(
                 onBackClick = popOrClose,
