@@ -1,0 +1,18 @@
+--- a/java/app/marmalade/stt/data/DataStoreTextProcSettings.kt
++++ b/java/app/marmalade/stt/data/DataStoreTextProcSettings.kt
+@@ -1,5 +1,6 @@
+ package app.marmalade.stt.data
+ 
++import javax.inject.Named
+ import androidx.datastore.core.DataStore
+ import androidx.datastore.preferences.core.Preferences
+ import androidx.datastore.preferences.core.booleanPreferencesKey
+@@ -27,7 +28,7 @@
+  */
+ @Singleton
+ class DataStoreTextProcSettings @Inject constructor(
+-    private val dataStore: DataStore<Preferences>,
++    @Named("marmaladeStt") private val dataStore: DataStore<Preferences>,
+     speechSettings: SpeechSettings,
+ ) : TextProcSettings {
+ 

@@ -1,0 +1,109 @@
+name: Iris tests and Pixel test APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - 'gradle/**'
+      - 'gradlew'
+      - '*.gradle.kts'
+      - '.github/workflows/iris-test.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: iris-pixel-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      CMAKE_BUILD_PARALLEL_LEVEL: '2'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+      - name: Install SDK and native toolchains
+        shell: bash
+        run: |
+          set -euo pipefail
+          if command -v android >/dev/null; then
+            android sdk install platforms/android-37.0
+          else
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37'
+          fi
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;26.3.11579264' 'cmake;3.22.1'
+          printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+      - name: JVM regression tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew :app:testStableDebugUnitTest --console=plain --no-daemon --max-workers=2 \
+            -Dorg.gradle.jvmargs=-Xmx4g -Pkotlin.compiler.execution.strategy=in-process
+      - name: Optimized ARM64 APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew :app:assembleStablePerf --console=plain --no-daemon --max-workers=2 \
+            -Dorg.gradle.jvmargs=-Xmx4g -Pkotlin.compiler.execution.strategy=in-process
+      - name: Verify test results and package
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          python3 - <<'PY'
+          import glob,json,shutil,zipfile,xml.etree.ElementTree as E
+          from pathlib import Path
+          totals={k:0 for k in ('tests','failures','errors','skipped')}
+          classes=set()
+          for p in glob.glob('app/build/test-results/testStableDebugUnitTest/TEST-*.xml'):
+              root=E.parse(p).getroot()
+              classes.add(root.get('name',''))
+              for k in totals: totals[k]+=int(root.get(k,0))
+          assert totals['tests']>=722 and not any(totals[k] for k in ('failures','errors','skipped')),totals
+          required={'app.iris.TasksOrgTest','app.iris.SchoolScheduleTest','app.iris.AssistantInvocationTest','app.iris.ForegroundHostsTest','app.iris.UntisNextLessonTest','app.iris.TrackerCoverPolicyTest'}
+          assert required <= classes, (required-classes)
+          apks=list(Path('app/build/outputs/apk/stable/perf').glob('*arm64-v8a*.apk'))
+          assert len(apks)==1,apks
+          shutil.copyfile(apks[0],'dist/Iris-Pixel-arm64.apk')
+          Path('dist/TEST_RESULTS.json').write_text(json.dumps(dict(totals,device_tests=False),indent=2)+'\n')
+          with zipfile.ZipFile('dist/UNIT_TEST_REPORTS.zip','w',zipfile.ZIP_DEFLATED) as z:
+              for p in glob.glob('app/build/test-results/testStableDebugUnitTest/TEST-*.xml'): z.write(p,Path(p).name)
+          print(totals)
+          PY
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs dist/Iris-Pixel-arm64.apk > dist/APK_VERIFICATION.txt
+          (cd dist && sha256sum Iris-Pixel-arm64.apk > SHA256SUMS)
+      # Release assets are the distribution channel; an exhausted Actions artifact quota must not block the APK.
+      - name: Publish test APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IRIS_REPOSITORY: ${{ github.repository }}
+          IRIS_COMMIT: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > dist/NOTES.md <<'TEXT'
+          Iris preview build. Download `Iris-Pixel-arm64.apk` from the assets.
+
+          This is an optimised test build signed with a temporary debug key. It has not been tested on every device, gesture, provider or audio setup.
+          The test report and the checksum are attached. If the signature changes, back up your data and models before reinstalling.
+
+          Iris is free software under the GPL-3.0. The complete source of this build is this repository at the tagged commit (see NOTICE.md for the projects Iris builds on).
+          TEXT
+          iris_tag="iris-preview-${IRIS_COMMIT:0:8}"
+          if ! gh release view "$iris_tag" --repo "$IRIS_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$iris_tag" --repo "$IRIS_REPOSITORY" --target "$IRIS_COMMIT" --prerelease \
+              --title "Iris preview ${IRIS_COMMIT:0:8}" --notes-file dist/NOTES.md \
+              dist/Iris-Pixel-arm64.apk dist/SHA256SUMS dist/TEST_RESULTS.json dist/APK_VERIFICATION.txt dist/UNIT_TEST_REPORTS.zip
+          fi

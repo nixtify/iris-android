@@ -1,0 +1,30 @@
+ob ich morgen den schirm einpacken sollte	weather	0.7133
+kannst du mir sagen ob es am wochenende regnet	weather	0.9640
+wie viel uhr haben wir jetzt	time	0.9612
+weck mich morgen früh um sieben	alarm_set	0.9970
+um wie viel uhr klingelt der wecker morgen	alarm_next	0.9986
+do i have any alarms set	alarm_list	0.9994
+start a timer for twenty seconds	timer_set	0.9991
+hör auf mit dem timer	timer_cancel	0.9452
+do i have anything on saturday	calendar_query	0.9774
+was habe ich morgen für unterricht	school_timetable	0.9693
+kannst du mir die nächste lesson sagen	school_next_lesson	0.9331
+was ist der nächste raum wo ich hin muss	school_room	0.9999
+wann schreibe ich meine nächste arbeit	school_exams	0.9945
+gibt es ausfall oder vertretung	school_cancelled	0.9997
+what homework is due tomorrow	school_homework	0.9998
+flashlight off	flashlight_off	0.9992
+wie viel saft hat mein handy noch	battery	0.9973
+kannst du anna anrufen	call	0.9985
+get me directions to the nearest pharmacy	navigation	0.9988
+identify the music	song_recognize	0.9841
+übersetze guten tag ins französische	translate	0.9998
+play the next track	music_next	0.9890
+launch youtube	open_app	0.9996
+was sind 15 mal 8	calculator	0.9964
+öffne bluetooth	system_settings	0.9913
+what are my open tasks	tasks_list	0.9969
+what anime should i watch next	anime_next	0.9987
+merk dir bitte meine schuhgröße ist 43	memory_remember	0.9914
+hey	smalltalk_greeting	0.9953
+wie funktioniert eine dampfmaschine	none	0.9294

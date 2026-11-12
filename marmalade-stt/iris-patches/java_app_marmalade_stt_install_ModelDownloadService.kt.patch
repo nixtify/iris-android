@@ -1,0 +1,20 @@
+--- a/java/app/marmalade/stt/install/ModelDownloadService.kt
++++ b/java/app/marmalade/stt/install/ModelDownloadService.kt
+@@ -15,7 +15,6 @@
+ import android.util.Log
+ import androidx.core.app.ServiceCompat
+ import androidx.core.content.ContextCompat
+-import app.marmalade.stt.MainActivity
+ import app.marmalade.stt.R
+ import app.marmalade.stt.ui.byteProgress
+ import dagger.hilt.android.AndroidEntryPoint
+@@ -136,7 +135,8 @@
+         val open = PendingIntent.getActivity(
+             this,
+             0,
+-            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
++            // Iris: upstream opens its own MainActivity; here the host app's launcher activity.
++            (packageManager.getLaunchIntentForPackage(packageName) ?: Intent()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+             PendingIntent.FLAG_IMMUTABLE,
+         )
+         val builder = Notification.Builder(this, CHANNEL)

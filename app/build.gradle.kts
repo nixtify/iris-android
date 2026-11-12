@@ -1,0 +1,370 @@
+@file:Suppress("UnstableApiUsage")
+
+import com.android.build.api.artifact.ArtifactTransformationRequest
+import com.android.build.api.artifact.SingleArtifact
+import com.android.build.api.variant.FilterConfiguration
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.io.FileInputStream
+import java.util.Properties
+
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.dagger.hilt)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.kotlin.serialization)
+}
+
+// Map unique integers to each architecture for dynamic version codes
+val abiCodes = mapOf("armeabi-v7a" to 1, "arm64-v8a" to 2, "x86" to 3, "x86_64" to 4)
+// Optional targeted local build; default distribution outputs stay unchanged.
+val irisBuildAbis = providers.gradleProperty("iris.abis").orNull?.split(',')?.map { it.trim() }?.also { requested ->
+    require(requested.isNotEmpty() && requested.all { it in abiCodes }) { "Unsupported iris.abis value" }
+}
+
+abstract class RenameApksTask : DefaultTask() {
+    @get:InputDirectory
+    abstract val inputApkFolder: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val outputApkFolder: DirectoryProperty
+
+    @get:Input
+    abstract val appName: Property<String>
+
+    @get:Input
+    abstract val flavorSuffix: Property<String>
+
+    @get:Input
+    abstract val buildTypeName: Property<String>
+
+    @get:Input
+    abstract val fallbackVersionName: Property<String>
+
+    @get:Internal
+    abstract val apkTransformationRequest: Property<ArtifactTransformationRequest<RenameApksTask>>
+
+    @TaskAction
+    fun renameApks() {
+        apkTransformationRequest.get().submit(this) { builtArtifact ->
+            val sourceFile = builtArtifact.path.toFile()
+            val abi =
+                builtArtifact.filters
+                    .firstOrNull { it.filterType == FilterConfiguration.FilterType.ABI }
+                    ?.identifier ?: "universal"
+            val versionName = builtArtifact.versionName ?: fallbackVersionName.get()
+            val renamedFileName =
+                "${appName.get()}${flavorSuffix.get()}-v${versionName}-${abi}-${buildTypeName.get()}.apk"
+            val outputFile = outputApkFolder.file(renamedFileName).get().asFile
+            sourceFile.copyTo(outputFile, overwrite = true)
+            outputFile
+        }
+    }
+}
+
+android {
+    namespace = "com.anisync.android"
+    ndkVersion = "26.3.11579264" // same NDK as the speech modules, so native libs get stripped
+    compileSdk = 37
+
+    defaultConfig {
+        applicationId = "app.iris"
+        minSdk = 28
+        targetSdk = 37
+        versionCode = 22
+        versionName = "0.9.0-beta"
+        // Filen fork: one running number per delivered APK (bumped by hand), shown in the exported conversation log.
+        buildConfigField("String", "BUILD_NUMBER", "\"${file("build-number.txt").readText().trim()}\"")
+
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        vectorDrawables {
+            useSupportLibrary = true
+        }
+
+        resValue("string", "app_name", "Iris")
+    }
+
+    // Strip AGP-injected dependency-metadata signing block so F-Droid's
+    // Binaries reproducibility check accepts the upstream-signed APK.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
+    // Split configuration to create a separate APK for each ABI
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include(*(irisBuildAbis ?: listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")).toTypedArray())
+            isUniversalApk =
+                irisBuildAbis == null // Full distributions also include a universal APK.
+        }
+    }
+
+    // Automatically handle Version Code math for ABI splits
+    androidComponents {
+        onVariants { variant ->
+            variant.outputs.forEach { output ->
+                val abiFilter =
+                    output.filters.find { it.filterType == FilterConfiguration.FilterType.ABI }?.identifier
+                val baseAbiCode = abiCodes[abiFilter]
+                if (baseAbiCode != null) {
+                    // E.g., if versionCode is 1, arm64 (2) becomes 12.
+                    // This ensures the device always prefers the optimized split over the universal APK.
+                    output.versionCode.set((output.versionCode.get() ?: 0) * 10 + baseAbiCode)
+                }
+            }
+
+            val channelFlavor = variant.productFlavors.firstOrNull { it.first == "channel" }?.second
+            val flavorSuffixValue =
+                channelFlavor
+                    ?.takeIf { it != "stable" }
+                    ?.let { "-$it" }
+                    ?: ""
+            val versionNameFallback = variant.outputs.firstOrNull()?.versionName?.orNull ?: "unknown"
+            val variantNameTitle =
+                variant.name.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+
+            val renameApksTask = tasks.register<RenameApksTask>("rename${variantNameTitle}Apks") {
+                appName.set("Iris")
+                flavorSuffix.set(flavorSuffixValue)
+                buildTypeName.set(variant.buildType)
+                fallbackVersionName.set(versionNameFallback)
+            }
+
+            val renameRequest =
+                variant.artifacts
+                    .use(renameApksTask)
+                    .wiredWithDirectories(
+                        RenameApksTask::inputApkFolder,
+                        RenameApksTask::outputApkFolder,
+                    ).toTransformMany(SingleArtifact.APK)
+
+            renameApksTask.configure {
+                apkTransformationRequest.set(renameRequest)
+            }
+        }
+    }
+
+    signingConfigs {
+        create("release") {
+            val keystorePropertiesFile = rootProject.file("keystore.properties")
+            if (keystorePropertiesFile.exists()) {
+                val keystoreProperties = Properties()
+                keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+                storeFile = file(keystoreProperties["storeFile"] as String)
+                storePassword = keystoreProperties["storePassword"] as String
+                keyAlias = keystoreProperties["keyAlias"] as String
+                keyPassword = keystoreProperties["keyPassword"] as String
+            } else {
+                storeFile = file(System.getenv("KEYSTORE_FILE") ?: "release.keystore")
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KEY_ALIAS")
+                keyPassword = System.getenv("KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+            buildConfigField("Boolean", "IS_DEBUG_BUILD", "false")
+            buildConfigField("Boolean", "FULL_LOGS", "false")
+            signingConfig = signingConfigs.getByName("release")
+            vcsInfo { include = false }
+        }
+        // "Performance + full logs": optimised like a release build (R8, resource shrinking, not
+        // debuggable, so Compose runs at release speed) but signed with the debug key and with
+        // every Iris log line switched on. This is the build for testing on a device.
+        create("perf") {
+            initWith(getByName("release"))
+            matchingFallbacks += listOf("release")
+            isDebuggable = false
+            signingConfig = signingConfigs.getByName("debug")
+            buildConfigField("Boolean", "IS_DEBUG_BUILD", "true")
+            buildConfigField("Boolean", "FULL_LOGS", "true")
+            versionNameSuffix = "-perf"
+            resValue("string", "app_name", "Iris")
+        }
+        // Installs beside Stable with its own UID, data, providers and component settings.
+        create("v2beta") {
+            initWith(getByName("perf"))
+            matchingFallbacks += listOf("release")
+            applicationIdSuffix = ".v2beta"
+            versionNameSuffix = "-v2beta"
+            resValue("string", "app_name", "Iris V2 Beta")
+        }
+        debug {
+            versionNameSuffix = "-debug"
+            isDebuggable = true
+            buildConfigField("Boolean", "FULL_LOGS", "true")
+            resValue("string", "app_name", "Iris Debug")
+            if (providers.gradleProperty("iris.uiInspection").orNull == "true") {
+                applicationIdSuffix = ".uiinspection"
+                versionNameSuffix = "-uiinspection"
+                resValue("string", "app_name", "Iris UI Preview")
+            }
+            buildConfigField("Boolean", "IS_DEBUG_BUILD", "true")
+        }
+    }
+
+    // Set up Product Flavors
+    flavorDimensions += "channel"
+
+    productFlavors {
+        create("stable") {
+            dimension = "channel"
+            isDefault = true
+        }
+
+        create("preview") {
+            dimension = "channel"
+            applicationIdSuffix = ".preview"
+            versionNameSuffix = "-preview"
+            // This renames the app on the phone's home screen so you can tell them apart!
+            resValue("string", "app_name", "Iris Preview")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    testOptions { unitTests.isIncludeAndroidResources = true }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+        resValues = true
+    }
+    packaging {
+        resources {
+            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        }
+        // The speech module and the ONNX Runtime AAR each carry libonnxruntime.so (same version).
+        jniLibs.pickFirsts += "lib/*/libonnxruntime.so"
+    }
+
+    lint {
+        // Weblate owns the translated locales and they land incomplete by design, so a string
+        // missing from one of them is never a defect in this repo.
+        disable += "MissingTranslation"
+        // Every layout here is a RemoteViews widget, and RemoteViews inflates a plain ImageView.
+        // app:tint would resolve to nothing, so android:tint is the only one that paints.
+        disable += "UseAppTint"
+    }
+
+    // Ships the exported Room schemas into the androidTest APK. Without them MigrationTestHelper
+    // fails on FileNotFoundException before it ever reaches a migration, which is why the migration
+    // tests have never actually guarded anything. They matter here more than in most projects,
+    // because DatabaseModule still builds with fallbackToDestructiveMigration, so a missing
+    // migration wipes user data instead of crashing.
+}
+
+tasks.withType<Test>().configureEach {
+    if (providers.gradleProperty("iris.uiTests").orNull == "true") {
+        useJUnit()
+        include("**/V2UiRenderTest*", "**/ChatFollowTest*", "**/GuidedListTest*", "**/FeatureStormTest*", "**/BrainSmokeTest*", "**/EndToEndTest*")
+        systemProperty("iris.screenshotDir", layout.buildDirectory.dir("reports/ui").get().asFile.absolutePath); System.getProperty("iris.only")?.let { systemProperty("iris.only", it) }
+        systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
+        // Preserve the developer environment's proxy and CA configuration in the test worker.
+        listOf("http.proxyHost", "http.proxyPort", "https.proxyHost", "https.proxyPort", "http.nonProxyHosts", "javax.net.ssl.trustStore").forEach { name ->
+            System.getProperty(name)?.let { systemProperty(name, it) }
+        }
+    } else useJUnitPlatform()
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
+    }
+}
+
+
+
+dependencies {
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.core.splashscreen)
+    implementation(libs.androidx.appcompat)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.lifecycle.process)
+    implementation(libs.androidx.activity.compose)
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.ui)
+    implementation(libs.androidx.ui.graphics)
+    implementation(libs.androidx.ui.tooling.preview)
+    implementation(libs.androidx.material3)
+    implementation(libs.androidx.material.icons.extended)
+    implementation(libs.androidx.navigation.compose)
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.hilt.android)
+    implementation(libs.androidx.compose.animation)
+    implementation(libs.androidx.compose.runtime)
+    implementation(libs.androidx.compose.material3)
+    ksp(libs.hilt.compiler)
+    implementation(libs.androidx.hilt.navigation.compose)
+    implementation(libs.androidx.material3.adaptive.navigation.suite)
+    implementation(libs.androidx.material3.adaptive)
+    implementation(libs.androidx.material3.adaptive.layout)
+    implementation(libs.androidx.material3.adaptive.navigation)
+    implementation(libs.coil.compose)
+    implementation(libs.coil.gif)
+    implementation(libs.coil.svg)
+    implementation(libs.coil.network.okhttp)
+    implementation(libs.materialkolor)
+    implementation(libs.jsoup)
+    // Optional built-in speech recognition (Marmalade STT). The recogniser can also be an external app, chosen in Settings.
+    implementation(project(":marmalade-stt"))
+    // The Iris Brain runs on ONNX Runtime. Speech recognition and voice output are NOT part of this app: they are external services chosen in Settings.
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.28.0")
+    implementation("androidx.webkit:webkit:1.14.0")
+    implementation("net.objecthunter:exp4j:0.4.8")
+    implementation(libs.security.crypto)
+    implementation(libs.kotlinx.collections.immutable)
+    implementation(libs.reorderable)
+    implementation(libs.okhttp)
+    implementation(libs.androidx.biometric)
+    implementation(libs.androidx.biometric.compose)
+
+    testImplementation(libs.junit)
+    testImplementation("org.robolectric:robolectric:4.16.1")
+    testImplementation(libs.androidx.ui.test.junit4)
+    testImplementation("org.json:json:20240303") // JVM unit tests need a real org.json
+    testImplementation("io.kotest:kotest-runner-junit5:6.0.3")
+    testImplementation("io.kotest:kotest-assertions-core:6.0.3")
+    testImplementation("io.kotest:kotest-property:6.0.3")
+    testImplementation(libs.kotlinx.coroutines.test)
+    // End-to-end tests run the real Brain on the host: the desktop build of ONNX Runtime (same Java API, native libraries for Linux) stands in
+    // for the Android one. Not committed (43 MB): put onnxruntime-1.28.0.jar from Maven Central into app/libs-test/ to run them.
+    if (file("libs-test/onnxruntime-1.28.0.jar").exists()) testImplementation(files("libs-test/onnxruntime-1.28.0.jar"))
+    androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.espresso.core)
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.ui.test.junit4)
+    debugImplementation(libs.androidx.ui.tooling)
+    debugImplementation(libs.androidx.ui.test.manifest)
+    debugImplementation(libs.leakcanary)
+}
+
+
+// A distributable assistant beta must carry its trained Brain, not just tokenizer metadata.
+val verifyBetaBrain by tasks.registering {
+    doLast {
+        val model = file("src/main/assets/brain/brain.onnx")
+        check(model.isFile && model.length() > 1024) {
+            "Beta blocked: compatible trained src/main/assets/brain/brain.onnx is missing. Restore and validate the trained export before distributing an assistant APK."
+        }
+    }
+}
+tasks.matching { it.name == "preStableV2betaBuild" || it.name == "prePreviewV2betaBuild" }.configureEach { dependsOn(verifyBetaBrain) }
+
+// The Android flavour of ONNX Runtime has no host libraries; the unit tests use the desktop jar when it is there.
+if (file("libs-test/onnxruntime-1.28.0.jar").exists()) {
+    configurations.matching { it.name.endsWith("UnitTestRuntimeClasspath") }.configureEach { exclude(group = "com.microsoft.onnxruntime", module = "onnxruntime-android") }
+}

@@ -1,0 +1,87 @@
+weather	brauche ich morgen früh einen Schirm
+weather	is it going to be sunny this weekend
+alarm_set	weck mich bitte um halb sieben
+alarm_set	set an alarm for quarter past five tomorrow
+alarm_list	welche Wecker habe ich gerade gestellt
+alarm_next	wann klingelt mein nächster Wecker
+timer_set	stell einen Timer auf zwölf Minuten
+timer_set	start a ten minute countdown
+timer_cancel	den Timer bitte wieder ausmachen
+timer_query	wie lange läuft der Timer noch
+time	wie spät ist es eigentlich
+date	welcher Tag ist heute
+day_overview	what does my day look like
+calendar_create	trag am Freitag um drei Zahnarzt in den Kalender ein
+calendar_create	add dinner with Sam on Saturday at eight to my calendar
+calendar_query	was steht nächste Woche im Kalender
+calendar_query	do I have anything on Thursday afternoon
+call	ruf meine Mutter an
+call	please phone the pharmacy
+navigation	navigier mich zum Hauptbahnhof
+navigation	how do I get to the nearest gas station
+music_play	spiel etwas Entspannendes
+music_play	put on some jazz
+music_pause	mach die Musik kurz aus
+music_next	überspring das Lied
+music_previous	go back to the last song
+song_recognize	welches Lied läuft da gerade
+song_recognize	what is this song playing right now
+lyrics	zeig mir den Text von dem Lied
+battery	wie voll ist der Akku noch
+flashlight_on	mach mal die Taschenlampe an
+flashlight_off	you can turn the torch off now
+calculator	was ist siebzehn mal vierundzwanzig
+calculator	what is 15 percent of 240
+translate	wie sagt man Entschuldigung auf Spanisch
+translate	translate good morning into French
+open_app	öffne die Kamera
+open_app	launch the settings app
+system_settings	schalte das WLAN aus
+system_settings	turn the brightness down
+search_web	such mal nach Rezepten für Linsensuppe
+search_web	look up how tall the Eiffel Tower is
+joke	erzähl mir einen Witz
+joke	got any good jokes
+smalltalk	wie geht es dir heute
+smalltalk	who made you
+tasks_create	erinner mich daran Milch zu kaufen
+tasks_create	add call the landlord to my to-do list
+tasks_list	was muss ich noch erledigen
+tasks_list	show me my open tasks
+memory_remember	merk dir dass mein Schlüssel im Flur liegt
+memory_recall	wo habe ich meinen Schlüssel hingelegt
+memory_recall	what did I ask you to remember
+anime_next	welche Folge kommt als nächstes
+anime_airing	was läuft diese Saison an Anime
+anime_behind	bei welchen Serien hänge ich hinterher
+anime_title	wie heißt der Anime mit dem Notizbuch
+school_next_lesson	was habe ich als nächstes in der Schule
+school_timetable	zeig mir den Stundenplan für morgen
+school_room	in welchem Raum ist die nächste Stunde
+school_cancelled	fällt morgen etwas aus
+school_homework	welche Hausaufgaben sind aufgegeben
+school_exams	wann schreibe ich die nächste Klausur
+school_messages	hat die Schule mir was geschrieben
+none	asdf qwer
+weather	hätte ich wohl besser einen Mantel anziehen sollen bei dem Wetter
+weather	wird es wohl noch vor dem Abend aufklaren
+alarm_set	könntest du mich eventuell um sieben aus dem Bett holen
+timer_set	lass uns doch mal eine Viertelstunde stoppen
+time	darf ich fragen wie viel Uhr wir haben
+date	wäre es möglich zu erfahren den wievielten wir heute haben
+call	wäre es denkbar dass du Lisa für mich anrufst
+music_pause	es wäre schön wenn die Musik jetzt stoppen würde
+music_next	wird das Lied nicht langsam langweilig, nimm das nächste
+battery	ist der Saft im Handy bald alle
+flashlight_on	es ist stockdunkel hier, kannst du Licht machen
+navigation	wurde die Route zum Flughafen schon berechnet
+calendar_query	ist am Montag nicht irgendwas eingetragen
+calendar_create	wäre es drin dass du Sonntag um zehn Brunch einträgst
+tasks_create	nicht vergessen Zeitung abbestellen oder
+school_homework	gab es nicht Hausaufgaben für Mathe
+school_cancelled	fällt nicht morgen die erste Stunde aus
+anime_next	kommt nicht bald die nächste Folge raus
+song_recognize	wurde dieser Song nicht von jemand Bekanntem gesungen, welcher ist das
+translate	wie würde man das wohl auf Italienisch sagen: guten Abend
+search_web	könntest du nachschauen wer den Film gedreht hat
+smalltalk	hättest du Lust ein bisschen zu plaudern

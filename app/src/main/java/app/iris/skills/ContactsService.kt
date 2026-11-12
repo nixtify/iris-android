@@ -1,0 +1,87 @@
+package app.iris.skills
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.ContactsContract
+import androidx.core.content.ContextCompat
+import app.iris.assistant.ChatCard
+import app.iris.log.IrisLog
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** Finds people in the phone's contacts for "call X". Reads only while asked; nothing is stored or sent. */
+class ContactsService(private val context: Context) {
+    val permitted: Boolean get() = ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+
+    private data class Row(val contactId: Long, val name: String, val number: String, val type: Int, val label: String?, val photo: String?)
+
+    /** Numbers of contacts whose name resembles [query] (fuzzy: speech recognition garbles names), best matches first. */
+    suspend fun find(query: String): List<ChatCard.Contacts.Entry> = withContext(Dispatchers.IO) {
+        val rows = mutableListOf<Row>()
+        try {
+            context.contentResolver.query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                arrayOf(
+                    ContactsContract.CommonDataKinds.Phone.CONTACT_ID, ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                    ContactsContract.CommonDataKinds.Phone.NUMBER, ContactsContract.CommonDataKinds.Phone.TYPE,
+                    ContactsContract.CommonDataKinds.Phone.LABEL, ContactsContract.CommonDataKinds.Phone.PHOTO_THUMBNAIL_URI,
+                ),
+                null, null, null,
+            )?.use { c ->
+                while (c.moveToNext() && rows.size < 20_000) {
+                    val number = c.getString(2).orEmpty()
+                    if (number.isBlank()) continue
+                    rows += Row(c.getLong(0), c.getString(1).orEmpty(), number, c.getInt(3), c.getString(4), c.getString(5))
+                }
+            }
+        } catch (e: SecurityException) {
+            IrisLog.w("Contacts", "no permission")
+            return@withContext emptyList()
+        }
+        val byContact = rows.groupBy { it.contactId }
+        val names = byContact.values.map { it.first().name }.distinct()
+        val ranked = FuzzyTitle.rank(query, names, limit = 3)
+        ranked.flatMap { name ->
+            byContact.values.filter { it.first().name == name }.flatMap { list ->
+                list.distinctBy { it.number.filter(Char::isDigit).takeLast(9) }.map {
+                    ChatCard.Contacts.Entry(it.name, it.number, typeLabel(it.type, it.label), it.photo)
+                }
+            }
+        }.take(6)
+    }
+
+    private fun typeLabel(type: Int, custom: String?): String? = when (type) {
+        ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE -> "Mobil"
+        ContactsContract.CommonDataKinds.Phone.TYPE_HOME -> "Privat"
+        ContactsContract.CommonDataKinds.Phone.TYPE_WORK -> "Arbeit"
+        ContactsContract.CommonDataKinds.Phone.TYPE_CUSTOM -> custom
+        else -> null
+    }
+
+    val canCallDirectly: Boolean get() = ContextCompat.checkSelfPermission(context, Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
+
+    /**
+     * Places the call right away when Android's CALL_PHONE permission was given (the user said "call X", which is the request); otherwise the
+     * dialer opens with the number filled in. Returns how it went: DIRECT, DIALER or FAILED.
+     */
+    fun call(number: String): CallResult {
+        if (canCallDirectly) {
+            try {
+                context.startActivity(Intent(Intent.ACTION_CALL, Uri.fromParts("tel", number, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                return CallResult.DIRECT
+            } catch (e: SecurityException) { IrisLog.w("Contacts", "call not allowed, using dialer") } catch (e: Exception) { IrisLog.w("Contacts", "call failed: ${e.javaClass.simpleName}") }
+        }
+        return if (dial(number)) CallResult.DIALER else CallResult.FAILED
+    }
+
+    enum class CallResult { DIRECT, DIALER, FAILED }
+
+    /** Opens the dialer with the number filled in. Iris does not place the call by itself: you press call. */
+    fun dial(number: String): Boolean = try {
+        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        true
+    } catch (e: Exception) { IrisLog.w("Contacts", "dialer not opened: ${e.javaClass.simpleName}"); false }
+}

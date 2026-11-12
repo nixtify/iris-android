@@ -1,0 +1,125 @@
+school_room	in welchem Raum habe ich als Nächstes Unterricht
+school_room	which classroom is my next lesson in
+school_room	wohin muss ich als nächstes
+school_next_lesson	was für eine Stunde habe ich gleich
+school_next_lesson	what lesson do I have after this one
+school_next_lesson	wann beginnt meine nächste Unterrichtsstunde
+school_timetable	was steht am Mittwoch auf meinem Stundenplan
+school_timetable	show me tomorrow's timetable
+school_timetable	wann habe ich am Donnerstag frei
+school_timetable	when does school finish on Tuesday
+school_timetable	wie viele Stunden habe ich am Freitag
+school_timetable	habe ich Dienstag eine Freistunde
+school_homework	welche Hausaufgaben muss ich für Englisch machen
+school_homework	do I have homework in physics
+school_homework	was haben wir in Geschichte auf
+school_homework	what homework is due this week
+school_homework	gibt es Hausaufgaben für morgen
+school_exams	wann schreibe ich die nächste Arbeit in Chemie
+school_exams	which exams do I have next week
+school_exams	steht eine Klausur an
+school_exams	when is my next test
+school_cancelled	fällt morgen etwas aus
+school_cancelled	is any lesson cancelled today
+school_cancelled	gibt es Vertretung am Montag
+school_messages	gibt es neue Nachrichten von der Schule
+school_messages	any new school messages
+anime_airing	welche Anime laufen heute
+anime_airing	was kommt am Sonntag an Anime raus
+anime_airing	which of my shows air tomorrow
+anime_airing	kommt heute Abend noch eine Folge
+anime_airing	welche Folgen sind gestern erschienen
+anime_next	welche Folge kommt als nächstes raus
+anime_next	what is my next anime episode
+anime_behind	bei welchen Anime bin ich hinterher
+anime_behind	which shows am I behind on
+anime_title	wann kommt Frieren Staffel zwei
+anime_title	when does Jujutsu Kaisen come back
+anime_title	läuft Dandadan noch
+anime_progress	ich habe Folge zwölf von Bleach geschaut
+anime_progress	mark episode 5 of Naruto as watched
+anime_progress	bei Haikyuu eine Folge weiter
+anime_status	setze Death Note auf abgeschlossen
+anime_status	put Blue Lock on hold
+anime_status	ich schaue Oshi no Ko nicht mehr
+anime_refresh	Kiyori soll die Anime Liste aktualisieren
+anime_refresh	please sync the anime tracker
+anime_changes	wurde irgendeine Folge verschoben
+anime_changes	did the airing times change
+calendar_query	was habe ich morgen für Termine
+calendar_query	when is my next appointment
+calendar_query	wann ist mein nächster Termin
+calendar_query	do I have anything on Saturday
+calendar_query	bin ich Mittwochabend frei
+calendar_create	trag am Freitag um zehn einen Termin beim Zahnarzt ein
+calendar_create	add a meeting with Sam on Monday at 3 pm
+calendar_create	leg einen Termin für übermorgen an
+tasks_create	erinner mich daran, die Wäsche aufzuhängen
+tasks_create	remind me to take out the trash
+tasks_create	setz Milch auf meine Einkaufsliste
+tasks_list	welche Aufgaben stehen noch offen
+tasks_list	what is on my to do list
+alarm_set	weck mich morgen um sechs Uhr dreißig
+alarm_set	set an alarm for 7 am
+alarm_next	wann klingelt mein nächster Wecker
+alarm_list	zeig mir alle meine Wecker
+timer_set	stell einen Timer auf zwölf Minuten
+timer_set	timer for 45 seconds
+timer_query	wie lange läuft der Timer noch
+timer_cancel	brich den Timer ab
+weather	wie wird das Wetter am Wochenende
+weather	is it going to rain tomorrow in Hamburg
+weather	brauche ich heute eine Mütze
+weather	what's the temperature outside
+call	ruf Mama an
+call	call my brother
+call	ich möchte mit Tim telefonieren
+navigation	navigiere mich zum nächsten Supermarkt
+navigation	how do I get to the train station
+music_play	spiel etwas Entspannendes
+music_play	play some rock music
+music_pause	mach die Musik mal leiser aus
+music_pause	pause the song
+music_next	nächstes Lied bitte
+music_previous	go back to the previous track
+song_recognize	welches Lied läuft gerade
+song_recognize	what song is this
+lyrics	zeig mir den Text von Bohemian Rhapsody
+lyrics	lyrics for Bohemian Rhapsody
+flashlight_on	mach die Taschenlampe an
+flashlight_on	turn on the torch
+flashlight_off	Taschenlampe ausschalten
+flashlight_off	switch the flashlight off
+battery	wie voll ist mein Akku
+battery	how much battery do I have left
+open_app	öffne die Kamera
+open_app	launch Spotify
+open_app	ich möchte YouTube Music
+search_web	such im Internet nach günstigen Flügen
+search_web	search for the best hiking trails
+translate	übersetze guten Morgen ins Englische
+translate	translate thank you into French
+time	wie spät ist es
+time	what time is it
+date	welcher Tag ist heute
+date	what is the date today
+joke	erzähl mir einen Witz
+joke	tell me something funny
+memory_remember	merk dir, dass mein Schlüssel im Flur liegt
+memory_recall	was weißt du über mich
+system_settings	schalte das WLAN aus
+system_settings	turn bluetooth on
+day_overview	was steht heute alles an
+day_overview	give me an overview of my day
+calculator	wie viel ist 17 mal 23
+calculator	what is 15 percent of 80
+smalltalk_greeting	guten Tag Iris
+smalltalk_thanks	vielen Dank für deine Hilfe
+smalltalk_farewell	bis später Iris
+smalltalk_identity	wer hat dich gebaut
+smalltalk_compliment	das war richtig stark von dir
+smalltalk_feeling_good	ich habe heute richtig gute Laune
+none	wie hoch ist der Mount Everest
+none	who painted the Mona Lisa
+none	was ist die Hauptstadt von Australien
+none	how many people live in Berlin

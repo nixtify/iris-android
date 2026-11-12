@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and general discussion
+    url: https://github.com/madebycli/Iris/discussions
+    about: Ask questions or share ideas here instead of opening an issue.
+  - name: Latest release
+    url: https://github.com/madebycli/Iris/releases/latest
+    about: Make sure you are on the latest version before filing a bug.

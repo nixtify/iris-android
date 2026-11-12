@@ -1,0 +1,21 @@
+<resources>
+    <string name="setup_selected">Selected</string>
+    <string name="setup_internal_detail">Offline in Iris. Choose a language and download a speech model.</string>
+    <string name="setup_system_detail">Use the recognizer selected in Android.</string>
+    <string name="setup_tts_system">Use the voice engine selected in Android. Iris includes no built-in TTS engine.</string>
+    <string name="setup_tts_settings">Choose a voice and language, or install missing voice data.</string>
+    <string name="setup_models">Choose speech model</string>
+    <string name="setup_model_needed">A model download is required before recognition can run.</string>
+    <string name="setup_test">Try it</string>
+    <string name="setup_testing">Testing …</string>
+    <string name="setup_test_ok">Test completed</string>
+    <string name="setup_test_failed">The test did not finish successfully. Check the service, language and downloaded data.</string>
+    <string name="setup_test_phrase">Hello, I am Iris. This is your selected voice.</string>
+    <string name="setup_assistant">Default assistant</string>
+    <string name="setup_assistant_detail">Open Iris over other apps with the system assistant gesture.</string>
+    <string name="setup_exact">Precise reminders</string>
+    <string name="setup_exact_detail">Allow Android to deliver reminders at the selected time.</string>
+    <string name="orion_credit">Orion Store · UI components</string>
+    <string name="orion_credit_detail">RookieEnough and contributors · GPL-3.0. Adapted motion, grouped controls and swipe interactions.</string>
+    <string name="setup_selected_unchecked">Selected, not tested yet</string>
+</resources>

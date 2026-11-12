@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="clarify_accessibility_title">Passende Aktionen</string>
+    <string name="clarify_settings_section">Verstehen</string>
+    <string name="clarify_settings_title">Schwebende Auswahl</string>
+    <string name="clarify_settings_desc">Bei einer unklaren Anfrage erscheinen bis zu drei passende Aktionen über dem Eingabefeld. Antippen setzt die Anfrage fort, nach unten wischen blendet die Auswahl aus.</string>
+    <string name="library_plans">Erinnerungen &amp; Timer</string>
+    <string name="library_notes">Listen &amp; Notizen</string>
+    <string name="settings_personal_title">Iris, wie du es magst</string>
+    <string name="settings_personal_desc">Deine Stimme. Dein Look. Dein Alltag.</string>
+    <string name="settings_group_conversation">Stimme &amp; Verstehen</string>
+    <string name="settings_group_personal">Dein Alltag</string>
+    <string name="settings_group_experience">Look &amp; App</string>
+    <string name="settings_beta_badge">V2 Beta</string>
+    <string name="library_loading">Wird geladen …</string>
+    <plurals name="library_entry_count"><item quantity="one">%d Eintrag</item><item quantity="other">%d Einträge</item></plurals>
+    <plurals name="timer_start_duration"><item quantity="one">Timer für %1$d Minute starten</item><item quantity="other">Timer für %1$d Minuten starten</item></plurals>
+    <string name="library_notifications">Benachrichtigungen</string>
+    <string name="speech_source_title">Iris hört zu mit</string>
+    <string name="speech_source_external">Extern</string>
+    <string name="speech_source_builtin_hint">In Iris eingebaut und offline. Sprache und Modell stellst du unten ein.</string>
+    <string name="speech_source_external_hint">Ein auf dem Handy installierter Sprachdienst. Welcher, wählst du unten.</string>
+    <string name="ai_section_routing">Was an die Online-KI geht</string>
+    <string name="ai_knowledge_title">Wissens- und Webfragen</string>
+    <string name="ai_knowledge_desc">Fragen wie „Wer war der zweite Präsident von Uganda?“ oder „Suche nach …“ gehen direkt an die Online-KI, ohne vorher nachzufragen.</string>
+    <string name="ai_followups_title">Folgefragen</string>
+    <string name="ai_followups_desc">Eine kurze Folgefrage zu einer Antwort der Online-KI, etwa „und der fünfte?“, bleibt bei ihr.</string>
+</resources>

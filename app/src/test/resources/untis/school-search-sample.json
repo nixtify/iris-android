@@ -1,0 +1,45 @@
+{
+ "result": {
+  "size": 0,
+  "schools": [
+   {
+    "server": "example-gym.webuntis.com",
+    "useMobileServiceUrlAndroid": false,
+    "address": "12345, Musterstadt, Beispielweg 1",
+    "displayName": "Example Gymnasium",
+    "loginName": "example-gym",
+    "schoolId": 1000000,
+    "useMobileServiceUrlIos": false,
+    "serverUrl": "https://example-gym.webuntis.com/WebUntis/?school=example-gym",
+    "tenantId": "1000000",
+    "mobileServiceUrl": null
+   },
+   {
+    "server": "sample-school.webuntis.com",
+    "useMobileServiceUrlAndroid": false,
+    "address": "54321, Beispielstadt, Probestr. 2",
+    "displayName": "Sample Secondary School",
+    "loginName": "sample-school",
+    "schoolId": 1000001,
+    "useMobileServiceUrlIos": false,
+    "serverUrl": "https://sample-school.webuntis.com/WebUntis/?school=sample-school",
+    "tenantId": "1000001",
+    "mobileServiceUrl": null
+   },
+   {
+    "server": "demo-school.webuntis.com",
+    "useMobileServiceUrlAndroid": false,
+    "address": "11111, Testdorf, Demoallee 3",
+    "displayName": "Demo Comprehensive School",
+    "loginName": "demo-school",
+    "schoolId": 1000002,
+    "useMobileServiceUrlIos": false,
+    "serverUrl": "https://demo-school.webuntis.com/WebUntis/?school=demo-school",
+    "tenantId": "1000002",
+    "mobileServiceUrl": null
+   }
+  ]
+ },
+ "id": "iris",
+ "jsonrpc": "2.0"
+}

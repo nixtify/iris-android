@@ -1,0 +1,184 @@
+weather	gibts nachher Pflotsch draußen
+weather	do I want sandals or a raincoat today
+weather	wird's morgen so richtig sommerlich
+weather	is it sweater weather
+time	yo Iris how far along is the clock
+time	wie viel hat es auf der Uhr
+time	am I still early, whats the clock showing
+time	Zeit mal kurz durchsagen
+date	den wievielten schreiben wir denn heute
+date	is today the end of the month already
+date	welcher Tag im Kalender ist es heute
+date	remind me of today's calendar day
+alarm_set	reiß mich morgen um fünf aus dem Schlaf
+alarm_set	I want the phone to shout at me at 6:15
+alarm_set	ein Weckton für sieben Uhr bitte
+alarm_set	could you arrange my morning wake up for 5:40
+alarm_next	wann werde ich morgen aus dem Bett geklingelt
+alarm_next	which hour does the buzzer go off tomorrow
+alarm_next	ist der Wecker vor sechs gestellt
+alarm_next	how early will I be dragged out of bed
+alarm_list	was für Weckrufe habe ich eingestellt
+alarm_list	give me a rundown of the wake up times on my phone
+alarm_list	läuft bei mir mehr als ein Wecker
+alarm_list	enumerate my morning alarms
+timer_set	lass in zehn Minuten die Uhr piepen
+timer_set	ding me after a quarter of an hour
+timer_set	Küchenuhr auf vier Minuten
+timer_set	buzz me when 20 minutes are over
+timer_query	ist die Küchenuhr bald durch
+timer_query	how much longer until the buzzer
+timer_query	wie lange tickt der Countdown noch
+timer_query	has the timer run out yet
+timer_cancel	die Küchenuhr kannst du vergessen
+timer_cancel	never mind the countdown
+timer_cancel	Uhr zurücksetzen und nicht mehr zählen
+timer_cancel	forget about that timer
+calendar_query	hab ich Freitagabend schon was vor
+calendar_query	am I double booked tomorrow
+calendar_query	wo steht was in meinem Terminplaner
+calendar_query	is Thursday evening taken in my diary
+calendar_create	merk dir einen Termin für Montag zehn Uhr im Kalender
+calendar_create	pencil in a haircut for Friday at four
+calendar_create	setz mir was in den Terminplaner für Dienstag Abend
+calendar_create	log a meeting with the landlord next Wednesday
+school_timetable	wie schaut mein Schultag morgen aus
+school_timetable	which subjects are on tomorrow's agenda at school
+school_timetable	Plan für den Unterricht übermorgen
+school_timetable	what does my class schedule say for next Monday
+school_next_lesson	was steht als Nächstes im Unterricht an
+school_next_lesson	which class is after this one
+school_next_lesson	in welcher Stunde sitze ich gleich
+school_next_lesson	what subject do I have in the following period
+school_room	wohin muss ich fürs nächste Fach
+school_room	which hall is the following lesson in
+school_room	wo steigt die nächste Stunde
+school_room	what is the room code of my coming lesson
+school_exams	wann muss ich zur nächsten Arbeit antreten
+school_exams	when is the next written assessment
+school_exams	stehen Prüfungen in der Woche an
+school_exams	any tests I should be studying for
+school_cancelled	darf ich morgen länger pennen weil Unterricht fehlt
+school_cancelled	which periods got swapped for a substitute
+school_cancelled	fällt Sport diese Woche weg
+school_cancelled	is the teacher sick tomorrow so class is off
+school_homework	was muss ich bis Montag abgeben
+school_homework	which assignments do I owe
+school_homework	was ist bei den Hausis für Mathe angesagt
+school_homework	any school work due tomorrow
+school_messages	hat mir die Lehrerin geschrieben
+school_messages	what's new in my Untis mailbox
+school_messages	gibts Neuigkeiten aus dem Sekretariat
+school_messages	did the school send a letter
+day_overview	was liegt heute alles bei mir an
+day_overview	walk me through my whole day
+day_overview	kannst du mir den Tag kurz aufdröseln
+day_overview	catch me up on today
+flashlight_on	gib mir Licht
+flashlight_on	could you illuminate things with my phone
+flashlight_on	ich seh die Hand vor Augen nicht, Lampe an
+flashlight_on	light the way please
+flashlight_off	Lampe kann wieder weg
+flashlight_off	you can cut the light now
+flashlight_off	genug geleuchtet, mach sie aus
+flashlight_off	I'm done with the torch, off please
+battery	wie lange hält mein Handy noch durch
+battery	am I about to run flat
+battery	wie viel Prozent hat das Handy noch
+battery	do I need a charger soon
+call	hol mir bitte Papa ans Telefon
+call	can you reach out to Anna by phone
+call	ich muss kurz mit Lisa sprechen, ruf sie an
+call	patch me through to Tom
+navigation	lotse mich zum Hauptbahnhof
+navigation	I need to get to the clinic as fast as possible
+navigation	wo geht es zur nächsten Tankstelle
+navigation	set the route to my mother's place
+song_recognize	wie heißt der Song der da dudelt
+song_recognize	whats the title of the song in the background
+song_recognize	welche Band spielt das gerade
+song_recognize	can you catch the name of this song
+lyrics	was singen die da gerade
+lyrics	pull up the words to this track
+lyrics	ich will den Text mitlesen
+lyrics	let me sing along, show me the words
+translate	wie heißt Danke in Spanisch
+translate	how would a French person say good evening
+translate	übersetz mir bitte Haus ins Englische
+translate	what's the Italian word for bread
+music_play	Musik bitte weiter
+music_play	keep the tunes rolling
+music_play	lass das Lied wieder laufen
+music_play	pick up the music where it stopped
+music_pause	Musik stumm bitte
+music_pause	hold the tunes
+music_pause	halt mal kurz das Lied an
+music_pause	quiet please pause the song
+music_next	weiter zum nächsten Stück
+music_next	move on to the next piece
+music_next	den Song überspringen
+music_next	not this one, the next song
+music_previous	das Lied von vorhin bitte nochmal
+music_previous	rewind to the song before
+music_previous	einen Titel zurück
+music_previous	go to the track before this
+open_app	bring mir Instagram auf den Schirm
+open_app	I want to look at my photos, open the gallery
+open_app	mach die Karten App auf
+open_app	bring up the settings
+search_web	schau mal im Netz nach dem besten Handy
+search_web	can you dig up info about volcanoes online
+search_web	such mir ein Rezept für Gulasch raus
+search_web	find out online what the weather history of Spain is
+calculator	wie viel macht 91 minus 38
+calculator	whats 12 times 12 times 2
+calculator	rechne mir 750 durch 15 aus
+calculator	calculate twenty percent of 340
+system_settings	mach das Funknetz aus
+system_settings	could you turn my hotspot on
+system_settings	Flugmodus bitte einschalten
+system_settings	adjust the screen brightness in settings
+tasks_list	was ist noch zu erledigen
+tasks_list	read out my chores
+tasks_list	zeig mir was auf der Liste steht
+tasks_list	what's still pending on my plate
+tasks_create	schreib auf die Liste Blumen gießen
+tasks_create	could you note down a task to renew my ID
+tasks_create	merk dir als Aufgabe Auto waschen
+tasks_create	add call the plumber to what I need to do
+anime_airing	was läuft heute Neues bei meinen Serien
+anime_airing	any fresh anime episodes landing today
+anime_airing	welche Folgen sind heute draußen
+anime_airing	which shows drop a new episode tonight
+anime_next	welche Serie ist als Nächstes bei mir dran
+anime_next	what do I pick up next in anime
+anime_next	mit welchem Anime geht es weiter
+anime_next	next one in my anime queue
+anime_behind	wo habe ich noch Folgen offen
+anime_behind	which anime have I neglected
+anime_behind	bei welchen Serien bin ich hinten dran
+anime_behind	where have unseen episodes piled up
+anime_title	wo stehe ich bei Beispielanime
+anime_title	did I already see all of Sample Anime
+anime_title	zeig mir meinen Fortschritt bei Demo Show
+anime_title	how's my progress in Demo Show
+joke	reiß mal einen Spruch
+joke	make me grin with something silly
+joke	kennst du einen schlechten Witz
+joke	I need a laugh, say something funny
+memory_remember	schreib dir auf dass ich Montag Besuch bekomme
+memory_remember	store that Max is vegetarian
+memory_remember	vergiss nicht dass ich Pilze nicht mag
+memory_remember	please remember I'm allergic to cats
+memory_recall	was ist bei dir über mich vermerkt
+memory_recall	read me the facts you stored about me
+memory_recall	sag mir was du dir gemerkt hast
+memory_recall	which notes of mine do you have
+smalltalk	na du alter Freund
+smalltalk	hey buddy what's going on
+smalltalk	ein schönes Wochenende noch
+smalltalk	thanks a bunch
+none	wann wurde die Mauer gebaut
+none	how do whales communicate
+none	erkläre mir wie Inflation entsteht
+none	who composed the Four Seasons

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="clarify_accessibility_title">Possible actions</string>
+    <string name="clarify_settings_section">Understanding</string>
+    <string name="clarify_settings_title">Floating interpretations</string>
+    <string name="clarify_settings_desc">When a request is unclear, show up to three matching actions above the input. Tap an action to continue; swipe down to dismiss.</string>
+    <string name="library_plans">Reminders &amp; timers</string>
+    <string name="library_notes">Lists &amp; notes</string>
+    <string name="settings_personal_title">Make Iris yours</string>
+    <string name="settings_personal_desc">A voice, a look, your way.</string>
+    <string name="settings_group_conversation">Voice &amp; understanding</string>
+    <string name="settings_group_personal">Your everyday</string>
+    <string name="settings_group_experience">Appearance &amp; app</string>
+    <string name="settings_beta_badge">V2 Beta</string>
+    <string name="library_loading">Loading …</string>
+    <plurals name="library_entry_count"><item quantity="one">%d entry</item><item quantity="other">%d entries</item></plurals>
+    <plurals name="timer_start_duration"><item quantity="one">Start a %1$d minute timer</item><item quantity="other">Start a %1$d minute timer</item></plurals>
+    <string name="library_notifications">Notifications</string>
+    <string name="speech_source_title">Iris listens with</string>
+    <string name="speech_source_external">External</string>
+    <string name="speech_source_builtin_hint">Built into Iris and offline. Language and model are set below.</string>
+    <string name="speech_source_external_hint">A speech service installed on the phone. Choose which one below.</string>
+    <string name="ai_section_routing">What goes to the online AI</string>
+    <string name="ai_knowledge_title">Knowledge and web questions</string>
+    <string name="ai_knowledge_desc">Questions like “who was the second president of Uganda?” or “search for …” go straight to the online AI, without asking back first.</string>
+    <string name="ai_followups_title">Follow-up questions</string>
+    <string name="ai_followups_desc">A short follow-up to an answer of the online AI, like “and the fifth one?”, stays with it.</string>
+</resources>

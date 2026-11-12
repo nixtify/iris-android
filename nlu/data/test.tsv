@@ -1,0 +1,150 @@
+weather	ob ich morgen den schirm einpacken sollte
+weather	wie sieht es draußen aus mit dem wetter
+weather	gibt es heute noch gewitter
+weather	what's it like outside right now
+weather	is it freezing in vienna tonight
+weather	kannst du mir sagen ob es am wochenende regnet
+time	sag mal wie spät es gerade ist
+time	hast du die uhrzeit
+time	what time do we have
+time	do you know what time it is
+time	wie viel uhr haben wir jetzt
+date	der wievielte ist heute
+date	welcher wochentag ist heute
+date	tell me today's date
+date	what day of the week is it
+alarm_set	weck mich morgen früh um sieben
+alarm_set	ich brauche einen wecker für halb sechs
+alarm_set	please wake me at 6 tomorrow
+alarm_set	set the alarm clock for seven thirty
+alarm_next	wann geht mein wecker los
+alarm_next	um wie viel uhr klingelt der wecker morgen
+alarm_next	what time will i be woken tomorrow
+alarm_next	when's the next alarm going off
+alarm_list	zeig mir meine wecker
+alarm_list	was für wecker sind eingestellt
+alarm_list	do i have any alarms set
+alarm_list	list all alarms
+timer_set	timer auf drei minuten
+timer_set	mach mir einen countdown von zehn minuten
+timer_set	set a timer to fifteen minutes
+timer_set	start a timer for twenty seconds
+timer_query	wie viel zeit bleibt noch beim timer
+timer_query	wie lange noch bis der timer fertig ist
+timer_query	how long till the timer ends
+timer_cancel	timer löschen
+timer_cancel	hör auf mit dem timer
+timer_cancel	cancel my timer please
+calendar_query	was steht diese woche bei mir an
+calendar_query	hab ich morgen was im kalender
+calendar_query	what's coming up in my calendar
+calendar_query	do i have anything on saturday
+calendar_create	setz einen termin für übermorgen um drei ein
+calendar_create	ich brauche einen neuen termin am donnerstag
+calendar_create	put a meeting in my calendar for monday
+calendar_create	add event dentist tomorrow
+school_timetable	was habe ich morgen für unterricht
+school_timetable	zeig mir mein time table
+school_timetable	stundenplan für morgen bitte
+school_timetable	what lessons are there tomorrow
+school_timetable	show me my time table
+school_next_lesson	kannst du mir die nächste lesson sagen
+school_next_lesson	nächste lesson
+school_next_lesson	was habe ich als nächstes in der schule
+school_next_lesson	which lesson is coming up next
+school_next_lesson	my next class
+school_room	was ist der nächste raum wo ich hin muss
+school_room	wie finde ich den nächsten raum
+school_room	wo ist mein nächster unterricht
+school_room	what room do i need to go to
+school_room	which room is the next lesson in
+school_exams	wann schreibe ich meine nächste arbeit
+school_exams	stehen klausuren an
+school_exams	when do i have my next exam
+school_exams	any tests this week
+school_cancelled	fällt morgen unterricht aus
+school_cancelled	gibt es ausfall oder vertretung
+school_cancelled	is anything cancelled tomorrow
+school_cancelled	any lessons off this week
+school_homework	was müssen wir für morgen machen in mathe
+school_homework	habe ich noch hausaufgaben
+school_homework	what homework is due tomorrow
+school_messages	was gibt es neues von der schule
+school_messages	lies mir die schulnachrichten vor
+school_messages	check my school messages
+flashlight	mach mal licht mit dem handy an
+flashlight	flashlight off
+flashlight	flash light off
+flashlight	taschenlampe ausmachen
+flashlight	turn the flashlight on please
+flashlight	schalte die lampe ein
+battery	wie viel saft hat mein handy noch
+battery	akku prozent
+battery	how much power do i have left
+battery	what is the battery at
+call	ruf meine mutter an
+call	kannst du anna anrufen
+call	call dad
+call	i want to phone max
+navigation	wie komme ich zum hauptbahnhof
+navigation	starte die navigation nach hause
+navigation	get me directions to the nearest pharmacy
+navigation	navigate home
+song_recognize	welches lied läuft gerade
+song_recognize	höre mal rein was ist das für ein song
+song_recognize	can you tell me what song is playing
+song_recognize	identify the music
+lyrics	zeig mir den text zu diesem lied
+lyrics	was wird in dem song gesungen
+lyrics	show lyrics
+translate	wie heißt hund auf englisch
+translate	übersetze guten tag ins französische
+translate	how do i say thank you in spanish
+translate	translate good evening to german
+music_control	spiel das nächste lied
+music_control	musik stoppen
+music_control	play the next track
+music_control	pause
+open_app	öffne die kamera
+open_app	starte spotify
+open_app	open the calculator
+open_app	launch youtube
+search_web	such nach katzenbildern
+search_web	suche im internet nach pizza rezepten
+search_web	search for cheap flights
+search_web	google the weather in tokyo history
+calculator	was sind 15 mal 8
+calculator	wie viel ist 100 minus 37
+calculator	what is 9 plus 16
+calculator	calculate 20 percent of 150
+system_settings	schalte das wlan aus
+system_settings	öffne bluetooth
+system_settings	turn off wifi
+system_settings	is airplane mode on
+tasks	was steht auf meiner aufgabenliste
+tasks	welche aufgaben sind heute fällig
+tasks	what are my open tasks
+tasks	show tasks for tomorrow
+anime	welche anime erscheinen heute
+anime	was läuft diese woche an neuen folgen
+anime	which episodes drop today
+anime	what anime should i watch next
+joke	kennst du einen witz
+joke	erheitere mich mal
+joke	tell me something funny
+memory_remember	denk dran dass ich dienstags schwimmen gehe
+memory_remember	merk dir bitte meine schuhgröße ist 43
+memory_remember	remember that my favorite band is a demo band
+memory_recall	was hast du über mich gespeichert
+memory_recall	woran kannst du dich erinnern
+memory_recall	what have you saved about me
+smalltalk	hey
+smalltalk	na du
+smalltalk	hi there
+smalltalk	schönen tag noch
+smalltalk	cheers
+none	wie funktioniert eine dampfmaschine
+none	wer gewann die fußball wm 1990
+none	explain how a rocket engine works
+none	what is the capital of australia
+none	schreib mir eine geschichte über einen drachen

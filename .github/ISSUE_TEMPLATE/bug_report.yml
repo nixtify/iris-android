@@ -1,0 +1,45 @@
+name: Bug report
+description: Something in Iris is broken, crashes or behaves incorrectly.
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search [existing issues](https://github.com/madebycli/Iris/issues?q=is%3Aissue) first and make sure you are on the [latest release](https://github.com/madebycli/Iris/releases/latest).
+        **Do not paste personal data** (timetables, contacts, tokens, school or account names). Remove it from logs and screenshots first.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected and what you saw instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Say or tap ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Iris version and build
+      description: Settings, About.
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and Android version
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log (optional)
+      description: The conversation log or a logcat excerpt, with personal data removed.
+      render: text

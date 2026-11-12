@@ -1,0 +1,91 @@
+package org.stypox.dicio.iris.provider
+
+import android.content.Context
+import android.content.SharedPreferences
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+
+enum class CloudProviderId { LUMO, OPENROUTER, CUSTOM }
+
+/**
+ * Which online AI answers questions Iris cannot solve locally, and its settings. The cloud switch itself
+ * (consent, on/off) stays in LumoPreferences.enabled for every provider. The OpenRouter key is encrypted with an
+ * Android Keystore key; it is never logged, never exported and never part of a prompt.
+ */
+object IrisCloudPreferences {
+    private var store: SharedPreferences? = null
+    private val secrets by lazy { SecretStore.keystore() }
+    private val _provider = MutableStateFlow(CloudProviderId.OPENROUTER)
+    val provider: StateFlow<CloudProviderId> = _provider
+
+    @Synchronized fun initialize(context: Context) {
+        if (store == null) {
+            store = context.applicationContext.getSharedPreferences("iris-cloud", Context.MODE_PRIVATE)
+            _provider.value = runCatching { CloudProviderId.valueOf(store!!.getString("provider", "OPENROUTER").orEmpty()) }.getOrDefault(CloudProviderId.OPENROUTER)
+        }
+    }
+    private fun prefs(context: Context): SharedPreferences { initialize(context); return store!! }
+
+    fun provider(context: Context): CloudProviderId { initialize(context); return _provider.value }
+    fun setProvider(context: Context, value: CloudProviderId) { prefs(context).edit().putString("provider", value.name).apply(); _provider.value = value; CloudBrain.forgetConversation() }
+
+    fun model(context: Context): String = prefs(context).getString("or-model", "").orEmpty()
+    /** Whether the chosen model listed tool calling when it was selected (models change; the list is re-read on demand). */
+    fun modelTools(context: Context): Boolean = prefs(context).getBoolean("or-model-tools", false)
+    fun setModel(context: Context, id: String, tools: Boolean) { prefs(context).edit().putString("or-model", id).putBoolean("or-model-tools", tools).apply(); CloudBrain.forgetConversation() }
+
+    /** Paid models can only be chosen after the user switched this on. Off by default. */
+    fun allowPaid(context: Context): Boolean = prefs(context).getBoolean("or-paid", false)
+    fun setAllowPaid(context: Context, value: Boolean) { prefs(context).edit().putBoolean("or-paid", value).apply() }
+
+    /** Ask OpenRouter to use only providers that do not collect prompts. Default on; it can hide some (free) models. */
+    fun denyDataCollection(context: Context): Boolean = prefs(context).getBoolean("or-deny", true)
+    fun setDenyDataCollection(context: Context, value: Boolean) { prefs(context).edit().putBoolean("or-deny", value).apply() }
+
+    /** The user confirmed that questions and short local results go to OpenRouter and the model provider behind it. */
+    fun openRouterConsent(context: Context): Boolean = prefs(context).getBoolean("or-consent", false)
+    fun setOpenRouterConsent(context: Context, value: Boolean) { prefs(context).edit().putBoolean("or-consent", value).apply() }
+
+    /** Knowledge and web questions go to the online AI at once instead of being asked back first. Needs the consent above. On by default. */
+    fun knowledgeToAi(context: Context): Boolean = prefs(context).getBoolean("knowledge-to-ai", true)
+    fun setKnowledgeToAi(context: Context, value: Boolean) { prefs(context).edit().putBoolean("knowledge-to-ai", value).apply() }
+
+    /** A short follow-up to an answer of the online AI ("and the fifth?") stays with the AI. On by default. */
+    fun followUpsToAi(context: Context): Boolean = prefs(context).getBoolean("followups-to-ai", true)
+    fun setFollowUpsToAi(context: Context, value: Boolean) { prefs(context).edit().putBoolean("followups-to-ai", value).apply() }
+
+    /** Any OpenAI-compatible server (OpenAI, Groq, Mistral, a server of your own ...): address, model and optional key. */
+    fun customUrl(context: Context): String = prefs(context).getString("custom-url", "").orEmpty()
+    fun customModel(context: Context): String = prefs(context).getString("custom-model", "").orEmpty()
+    fun customKey(context: Context): String? = prefs(context).getString("custom-key", null)?.let { secrets.decrypt(it) }?.takeIf { it.isNotBlank() }
+    /** True for https addresses, and for plain http only on this phone or a private network (a local server). */
+    fun validCustomUrl(url: String): Boolean {
+        val u = url.trim().toHttpUrlOrNull() ?: return false
+        if (u.isHttps) return true
+        val h = u.host
+        return h == "localhost" || h == "127.0.0.1" || h.startsWith("192.168.") || h.startsWith("10.") || Regex("172\\.(1[6-9]|2\\d|3[01])\\..*").matches(h)
+    }
+    fun setCustom(context: Context, url: String, model: String, key: String?) {
+        require(validCustomUrl(url) && model.isNotBlank() && model.length <= 200) { "invalid" }
+        prefs(context).edit().putString("custom-url", url.trim().trimEnd('/')).putString("custom-model", model.trim())
+            .apply { if (!key.isNullOrBlank()) putString("custom-key", secrets.encrypt(key.trim())) }.apply()
+        CloudBrain.forgetConversation()
+    }
+    fun clearCustomKey(context: Context) { prefs(context).edit().remove("custom-key").apply() }
+
+    fun hasKey(context: Context): Boolean = apiKey(context) != null
+    fun apiKey(context: Context): String? = prefs(context).getString("or-key", null)?.let { secrets.decrypt(it) }?.takeIf { it.isNotBlank() }
+    fun setApiKey(context: Context, key: String) {
+        val clean = key.trim()
+        require(clean.length in 8..400 && clean.none { it.isWhitespace() || it.isISOControl() }) { "invalid key" }
+        prefs(context).edit().putString("or-key", secrets.encrypt(clean)).apply()
+    }
+    /** Skill ids (media, search, weather, calendar, alarm, timer) that the online AI decides even though Iris understood them. */
+    fun cloudFirst(context: Context): Set<String> = prefs(context).getString("cloud-first", "").orEmpty().split(',').filter { it.isNotBlank() }.toSet()
+    fun setCloudFirst(context: Context, id: String, on: Boolean) {
+        val next = (cloudFirst(context) - id).let { if (on) it + id else it }
+        prefs(context).edit().putString("cloud-first", next.joinToString(",")).apply()
+    }
+    fun clearApiKey(context: Context) { prefs(context).edit().remove("or-key").apply(); CloudBrain.forgetConversation() }
+}

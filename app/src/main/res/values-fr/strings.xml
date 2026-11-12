@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="retry">Réessayer</string>
+    <string name="cancel">Annuler</string>
+    <string name="settings">Paramètres</string>
+    <string name="theme_light">Clair</string>
+    <string name="theme_dark">Sombre</string>
+    <string name="theme_system">Système</string>
+    <string name="custom_color">Couleur personnalisée</string>
+    <string name="preview">Aperçu</string>
+    <string name="apply">Appliquer</string>
+    <string name="setting_haptic_feedback">Retour haptique</string>
+    <string name="settings_app_language">Langue de l\'application</string>
+</resources>

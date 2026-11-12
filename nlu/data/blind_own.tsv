@@ -1,0 +1,145 @@
+list_add	Füge Milch zur Einkaufsliste hinzu
+list_add	Setze Hund auf die Liste
+list_add	Ich bräuchte noch eine Packung Milch auf meinem Einkaufszettel
+list_add	Schreib mir bitte Brot auf die Einkaufsliste
+list_add	Auf meiner Einkaufsliste fehlt noch Käse
+list_add	Vergiss nicht Eier auf die Liste zu setzen
+list_add	Pack Äpfel auf meinen Einkaufszettel
+list_add	Setz Butter auf die Todo Liste
+list_add	Füge zur Todo Liste Wäsche hinzu
+list_add	Notiere Milch auf der Einkaufsliste
+list_add	Kannst du Joghurt zur Einkaufsliste hinzufügen
+list_add	Erstelle einen neuen Eintrag für Einkauf
+list_add	Ich muss noch Zahnpasta kaufen
+list_add	Setze Zelda auf die Spieleliste
+list_add	und noch Bananen auf die Liste
+list_add	Trag Kaffee in die Einkaufsliste ein
+list_add	Add bananas to my shopping list
+list_add	Put eggs on the list please
+list_add	füge milch zu meiner einkaufs liste hinzu
+list_add	Fuege Tomaten zur Einkaufsliste hinzu
+list_add	Setze Käse, Wurst und Schinken auf die Einkaufsliste
+list_add	Kannst du mir Nudeln auf die Liste schreiben
+list_read	Was steht auf meiner Einkaufsliste
+list_read	Was steht alles auf der Liste Einkauf
+list_read	Zeig mir meine Einkaufsliste
+list_read	Was muss ich einkaufen
+list_read	Sag mir was auf meiner Einkaufsliste steht
+list_read	Gib mir mal meine Liste
+list_read	Habe ich noch was auf meiner Liste
+list_read	Meine Einkaufsliste bitte
+list_read	Lies mir die Spieleliste vor
+list_read	Welche Listen habe ich
+list_read	Was ist auf meiner Einkaufsliste
+list_read	Was fehlt noch auf der Einkaufsliste
+list_read	What is on my shopping list
+list_read	Show me my list
+list_read	Was steht eigentlich auf meiner Liste
+list_read	Einkaufsliste
+list_remove	Lösche Milch von der Einkaufsliste
+list_remove	Streich Milch von meinem Einkaufszettel
+list_remove	Entferne Brot aus der Einkaufsliste
+list_remove	Nimm Eier von der Einkaufsliste
+list_remove	Lösche alle Einträge in der Liste Einkauf
+list_remove	Bitte lösche alle Einträge in der Liste Einkauf
+list_remove	Leere die Einkaufsliste
+list_remove	Lösche alles auf der Einkaufsliste
+list_remove	Lösche die Einkaufsliste
+list_remove	Alles von der Einkaufsliste löschen
+list_remove	Lösche alle Einträge von heute
+list_remove	Remove milk from my shopping list
+list_remove	Clear my shopping list
+list_remove	Streich Käse von der Liste
+list_remove	Lösche Zelda von der Spieleliste
+list_check	Hake Milch ab
+list_check	Hacke Milch ab
+list_check	Hake Milch auf der Einkaufsliste ab
+list_check	Milch abhaken
+list_check	Milch ist erledigt
+list_check	Ich habe die Milch gekauft, hake sie ab
+list_check	Hake alles ab
+list_check	Hake alle Einträge auf der Einkaufsliste ab
+list_check	Hake die Einkaufsliste ab
+list_check	Hake alles auf der Liste Einkauf ab
+list_check	Hake, bitte, lösche alles auf der Liste Einkauf ab
+list_check	Hake alle Einträge von heute ab
+list_check	Ich habe meine Hausaufgaben für heute schon erledigt, hake sie ab
+list_check	Tick off milk
+list_check	I bought the eggs
+list_check	Brot habe ich gekauft
+reminder_create	Erinnere mich morgen um 8 Uhr an den Zahnarzt
+reminder_create	Erinnere mich um 16:30 Uhr, dass ich den Hund rausbringen muss
+reminder_create	Kannst du mich um 17 Uhr an Oma erinnern
+reminder_create	Erstelle eine Erinnerung für 16:30 Uhr Hund rausbringen
+reminder_create	Stelle mir eine Erinnerung für 18 Uhr Wäsche ein
+reminder_create	Vergiss nicht den Hund um halb fünf rauszubringen
+reminder_create	Ich muss um 17 Uhr zum Zahnarzt, sag mir Bescheid
+reminder_create	Sag mir um 16:30 Bescheid dass ich den Hund rausbringen muss
+reminder_create	Erinner mich in 20 Minuten an die Wäsche
+reminder_create	Erstelle eine Aufgabe um 16:30 Uhr Hund rausbringen
+reminder_create	Erinnere mich
+reminder_create	Erinnerung
+reminder_create	Erstelle eine Aufgabe
+reminder_create	Erinner mich dran Hund
+reminder_create	Ja, stelle mir eine Erinnerung oder erinnere mich an morgen 19.30 Uhr Döner essen gehen
+reminder_create	Ich möchte um 18 Uhr an den Einkauf erinnert werden
+reminder_create	Setze eine Erinnerung für 17 Uhr: Mama anrufen
+reminder_create	Erinnerung: Zahnarzt morgen um 9
+reminder_create	Remind me to call mom tomorrow at 9
+reminder_create	Create a reminder
+reminder_create	Erinnere mich heute Abend um acht an die Wäsche
+reminder_create	Erinnere mich jeden Tag um 8 Uhr an die Tabletten
+note_add	Notiere Milch kaufen
+note_add	Füge zu meinen Notizen hinzu Milch kaufen
+note_add	Leg eine Notiz an Zahnarzt Termin verschieben
+note_add	Schreib das auf Milch kaufen
+note_add	Notiz
+note_add	Neue Notiz
+note_add	Ich will etwas notieren
+note_add	Ich möchte eine Notiz machen
+note_add	Mach eine Notiz Milch kaufen
+note_add	Notiere dir Milch kaufen
+note_add	Schreib in meine Notizen Milch kaufen
+note_add	Erstelle eine Notiz
+note_add	Take a note buy milk
+note_add	Write this down call the dentist
+note_add	Füge eine Notiz hinzu
+note_read	Ich möchte meine Notizen sehen
+note_read	Zeig mir was ich notiert habe
+note_read	Lies mir meine Notizen vor
+note_read	Zeig meine Notizen
+note_read	Was steht in meinen Notizen
+note_read	Welche Notizen habe ich
+note_read	Show my notes
+note_read	What notes do I have
+timer_set	Timer für 5 Minuten
+timer_set	Stell nen Timer auf zehn Minuten
+timer_set	Mach mir einen Zeitgeber für fünf Minuten
+timer_set	Stelle einen Timer auf 10 Minuten
+timer_set	Timer
+timer_set	Erstelle einen Timer
+timer_set	Timer für Nudeln 10 Minuten
+timer_set	Ein Timer für 3 Minuten
+timer_set	Timer auf 10 Min
+timer_set	Kannst du einen Timer für 5 Minuten stellen
+timer_set	Set a timer for ten minutes
+timer_set	Timer für eine halbe Stunde
+weather	Wie wird das Wetter morgen
+time	Wie spät ist es
+alarm_set	Stelle einen Wecker auf 7 Uhr
+alarm_set	Wecker für morgen 18.30 Uhr
+school_timetable	Zeig mir meinen Stundenplan für morgen
+school_homework	Zeige mir die Hausaufgaben
+calendar_query	Was habe ich heute für Termine
+music_play	Spiel Musik
+call	Rufe Anna an
+school_room	Wo muss ich als nächstes hin
+flashlight_on	Taschenlampe an
+smalltalk_howareyou	Wie geht es dir
+calculator	Was ist 5 mal 7
+anime_status	Setze Dandadan auf meine Planungsliste
+anime_next	Welcher Anime ist als Nächstes auf meiner Liste
+alarm_list	Liste meine Wecker auf
+tasks_list	Was steht auf meiner Aufgabenliste
+memory_remember	Merk dir dass der Schlüssel im Auto liegt
+memory_recall	Woran erinnerst du dich

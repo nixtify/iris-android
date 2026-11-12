@@ -1,0 +1,8 @@
+# Iris' own code is compiled ahead of time on the device (the libraries bring their own profiles), so opening a page for the first time
+# does not run through the interpreter.
+HSPLcom/anisync/android/**;->**(**)**
+HSPLapp/iris/**;->**(**)**
+HSPLorg/stypox/dicio/iris/**;->**(**)**
+Lcom/anisync/android/**;
+Lapp/iris/**;
+Lorg/stypox/dicio/iris/**;

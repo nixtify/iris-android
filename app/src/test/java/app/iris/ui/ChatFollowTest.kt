@@ -1,0 +1,120 @@
+package app.iris.ui
+
+import android.app.Application
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import com.anisync.android.presentation.home.followNewest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The conversation list follows its newest line the way a chat does, and never fights the reader. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = Application::class, qualifiers = "w393dp-h850dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class ChatFollowTest {
+    @get:Rule val compose = createComposeRule()
+
+    private class Msg(val id: Int, height: Int, val mine: Boolean) { var height by mutableIntStateOf(height) }
+    private val lines = mutableStateListOf<Msg>()
+    private lateinit var state: LazyListState
+    private var next = 0
+
+    private fun start(count: Int) {
+        repeat(count) { lines.add(Msg(next++, 60, it % 2 == 0)) }
+        compose.setContent {
+            state = rememberLazyListState()
+            LazyColumn(
+                state = state, reverseLayout = true, contentPadding = PaddingValues(bottom = 80.dp),
+                modifier = Modifier.size(300.dp, 500.dp).testTag("list").followNewest(state, lines.size, lines.lastOrNull()?.mine == true),
+            ) { items(lines.asReversed(), key = { it.id }) { Box(Modifier.fillMaxWidth().height(it.height.dp)) } }
+        }
+        compose.waitForIdle()
+    }
+    private fun add(height: Int, mine: Boolean) = compose.runOnUiThread { lines.add(Msg(next++, height, mine)) }
+    private fun atBottom() = !state.canScrollBackward
+    private fun firstVisibleKey() = state.layoutInfo.visibleItemsInfo.first().key
+
+    @Test fun staysAtTheBottomWhileLinesComeAndGrow() {
+        start(30)
+        assertTrue(atBottom())
+        repeat(6) { round ->
+            add(50, mine = true)
+            add(40, mine = false)                       // the working bubble
+            compose.runOnUiThread { lines.last().height = 40 + 60 * (round % 3) } // the reply replaces it, in place and of any size
+            compose.waitForIdle()
+            assertTrue("round $round: the newest line is at the bottom edge", atBottom())
+        }
+    }
+
+    @Test fun aReplyThatGrowsAfterwardsStaysInView() {
+        start(30)
+        add(50, true); add(40, false)
+        compose.waitForIdle()
+        compose.runOnUiThread { lines.last().height = 300 }
+        compose.waitForIdle()
+        assertTrue(atBottom())
+    }
+
+    @Test fun readingOlderLinesIsNotInterrupted() {
+        start(40)
+        compose.onNodeWithTag("list").performTouchInput { swipeDown(); swipeDown() }
+        compose.waitForIdle()
+        assertTrue("the reader scrolled up", state.canScrollBackward)
+        val key = firstVisibleKey()
+        add(50, false); add(120, false)
+        compose.runOnUiThread { lines.last().height = 200 }
+        compose.waitForIdle()
+        assertTrue("still reading where they were", state.canScrollBackward)
+        assertTrue("the line they read is still on screen", state.layoutInfo.visibleItemsInfo.any { it.key == key })
+    }
+
+    @Test fun aSentLineBringsTheReaderBackToTheBottom() {
+        start(40)
+        compose.onNodeWithTag("list").performTouchInput { swipeDown(); swipeDown() }
+        compose.waitForIdle()
+        assertTrue(state.canScrollBackward)
+        add(50, mine = true)
+        compose.waitForIdle()
+        assertTrue(atBottom())
+        add(40, false); compose.runOnUiThread { lines.last().height = 150 }
+        compose.waitForIdle()
+        assertTrue("and keeps following", atBottom())
+    }
+
+    @Test fun comingBackToTheBottomByHandFollowsAgain() {
+        start(40)
+        compose.onNodeWithTag("list").performTouchInput { swipeDown(); swipeDown() }
+        compose.waitForIdle()
+        repeat(6) { compose.onNodeWithTag("list").performTouchInput { swipeUp() }; compose.waitForIdle() }
+        assertTrue("back at the bottom by hand", atBottom())
+        add(40, false); compose.runOnUiThread { lines.last().height = 160 }
+        compose.waitForIdle()
+        assertTrue(atBottom())
+    }
+}
