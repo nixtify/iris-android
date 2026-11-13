@@ -66,3 +66,11 @@ Iris © 2026 madebycli and contributors, GPL-3.0. Code taken from the projects a
 ## Not shipped on purpose
 Vosk, TensorFlow Lite (wake word), Open JTalk (Japanese), the baked-in 50 MB Kitten voice, Marmalade's own UI
 and the Readability4J/SLF4J reader dependencies.
+
+## Ari (design reference for the Rust core)
+
+The skill contract of `core/` — one trait per skill, a manifest with patterns and declared
+capabilities, replies as data the frontend renders, one language file per skill — follows the
+design of [Ari](https://github.com/ari-digital-assistant) by Keith Vassallo
+(`ari-engine` and `ari-android`: GPL-3.0; `ari-skills`: Apache-2.0, skills MIT).
+No Ari source code is included in Iris.
