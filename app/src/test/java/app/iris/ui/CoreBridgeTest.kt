@@ -49,6 +49,7 @@ class CoreBridgeTest {
         // a guided flow keeps its question inside the core
         say(assistant, "Erstelle einen Timer")
         say(assistant, "10 Minuten")
+        say(assistant, "ohne Namen")
         assertEquals(600_000L, store.all(EntryKind.TIMER).single().durationMs)
 
         // the core also answers the time, and sets an alarm through the host
