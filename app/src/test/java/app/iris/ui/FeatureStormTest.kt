@@ -36,9 +36,19 @@ class FeatureStormTest {
     private val core = System.getProperty("iris.core") == "true"
     private fun waiting() = if (core) app.iris.core.CoreBridge.awaitingAnswer() else actions.awaitingAnswer
     private fun reset() { app.iris.core.CoreBridge.reset(); EntryKind.entries.forEach { k -> store.all(k).forEach { store.delete(it.id) } }; actions = LocalActions(context) }
-    private fun say(text: String): app.iris.assistant.Reply? = if (core) {
+    private fun say(text: String): app.iris.assistant.Reply? = if (core) onOwnThread {
         app.iris.core.CoreBridge.ask(context, text, "de")?.let { r -> app.iris.assistant.Reply(r.text, ok = r.ok, card = r.entries.takeIf { it.isNotEmpty() }?.let { actions.card(it, true, r.cardTitle) }) }
     } else runBlocking { actions.handle(text, Locale.GERMAN) }
+
+    /** The core calls into Android code that needs the main looper: run it on another thread and keep the main looper turning meanwhile. */
+    private fun <T> onOwnThread(block: () -> T?): T? {
+        val out = java.util.concurrent.atomic.AtomicReference<Any?>()
+        val t = Thread { out.set(block()) }
+        t.start()
+        val end = System.currentTimeMillis() + 30_000
+        while (t.isAlive && System.currentTimeMillis() < end) { org.robolectric.shadows.ShadowLooper.idleMainLooper(20, java.util.concurrent.TimeUnit.MILLISECONDS); t.join(5) }
+        @Suppress("UNCHECKED_CAST") return out.get() as T?
+    }
     private fun titles(kind: EntryKind, list: String? = null) = store.all(kind).filter { list == null || app.iris.local.LocalCommands.sameList(it.collection, list) }.map { it.title }.sorted()
     private fun open(list: String) = store.all(EntryKind.LIST_ITEM).filter { it.pending && app.iris.local.LocalCommands.sameList(it.collection, list) }.map { it.title }.sorted()
     private fun cardTitles(r: app.iris.assistant.Reply?) = (r?.card as? ChatCard.LocalItems)?.items?.map { it.title }.orEmpty().sorted()
