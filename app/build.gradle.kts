@@ -71,8 +71,8 @@ android {
         applicationId = "app.iris"
         minSdk = 28
         targetSdk = 37
-        versionCode = 22
-        versionName = "0.9.0-beta"
+        versionCode = 100
+        versionName = "1.0.0"
         // Filen fork: one running number per delivered APK (bumped by hand), shown in the exported conversation log.
         buildConfigField("String", "BUILD_NUMBER", "\"${file("build-number.txt").readText().trim()}\"")
 
@@ -363,11 +363,12 @@ val verifyBetaBrain by tasks.registering {
     doLast {
         val model = file("src/main/assets/brain/brain.onnx")
         check(model.isFile && model.length() > 1024) {
-            "Beta blocked: compatible trained src/main/assets/brain/brain.onnx is missing. Restore and validate the trained export before distributing an assistant APK."
+            "Release blocked: the trained src/main/assets/brain/brain.onnx is missing. Restore and validate the trained export before distributing an assistant APK."
         }
     }
 }
-tasks.matching { it.name == "preStableV2betaBuild" || it.name == "prePreviewV2betaBuild" }.configureEach { dependsOn(verifyBetaBrain) }
+// A build that is handed to people must carry the trained network: release builds stop without it.
+tasks.matching { it.name == "preStableV2betaBuild" || it.name == "prePreviewV2betaBuild" || it.name == "preStableReleaseBuild" }.configureEach { dependsOn(verifyBetaBrain) }
 
 // The Android flavour of ONNX Runtime has no host libraries; the unit tests use the desktop jar when it is there.
 if (file("libs-test/onnxruntime-1.28.0.jar").exists()) {

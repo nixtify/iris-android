@@ -11,7 +11,7 @@ per-component notes in [`docs/licenses-notes/`](docs/licenses-notes/)). It is no
 - Everything else linked in is GPL-compatible (MIT, BSD, Apache-2.0, MPL-2.0, Unicode license).
 
 **Source offer (GPL-3.0 section 6):** the complete corresponding source of every APK is this repository
-(`https://github.com/madebycli/Iris`) at the tagged/branch commit it was built from. Whoever receives an APK must be able to get that source. If this repository
+(`https://github.com/madebycli/iris-android`) at the tagged/branch commit it was built from. Whoever receives an APK must be able to get that source. If this repository
 is private, you must provide the source to recipients on request.
 
 ## Projects Iris is based on
@@ -23,6 +23,10 @@ is private, you must provide the source to recipients on request.
 | **Dicio** (Stypox, DicioTeam) https://github.com/DicioTeam/dicio-android, commit `3d1c1543` | Assistant/skill logic ported into `org.stypox.dicio.iris.*` (chat, language helpers, alarm/clock plans and related) | GPL-3.0 | `app/src/main/java/org/stypox/dicio/iris/` |
 | paraphrase-multilingual-MiniLM-L12-v2 (sentence-transformers) https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 | Starting point of the Iris Brain (pruned to 6 layers and trained further, `nlu/brain/`) | Apache-2.0 | `app/src/main/assets/brain/` |
 | ONNX Runtime 1.28.0 (Maven AAR) https://onnxruntime.ai | Runs the Iris Brain on the phone | MIT; third-party notices in the AAR | Gradle dependency |
+| **iris-core** https://github.com/madebycli/iris-core | The Rust core: understanding, dialogue, timers, reminders, lists, notes, alarms, clock (`libiris_ffi.so`) | GPL-3.0-or-later (same author as Iris) | git submodule `core/` |
+| JNA 5.17.0 https://github.com/java-native-access/jna | Loads the Rust core from Kotlin (used by the UniFFI bindings) | Apache-2.0 (dual-licensed Apache-2.0 / LGPL-2.1+; used under Apache-2.0) | Gradle dependency |
+| UniFFI https://github.com/mozilla/uniffi-rs | Generates the Kotlin bindings of the Rust core and its runtime glue | MPL-2.0 | Rust crates in `libiris_ffi.so`, generated code |
+| Rust crates of the core: serde, serde_json, regex (+ regex-automata, regex-syntax, aho-corasick, memchr), jiff, toml, once_cell, log and their dependencies | Data formats, patterns, time zones | MIT OR Apache-2.0, Unlicense OR MIT (aho-corasick, memchr, jiff), MIT, Unicode-3.0 (unicode-ident); the exact list is `core/Cargo.lock` | `libiris_ffi.so` |
 
 Tasks.org provider integration follows the public interface used by [Kvaesitso](https://github.com/MM2-0/Kvaesitso), GPL-3.0; reference commit `c4805f3f18d5bcf071c5287f81466efd79169b20`. Iris uses its own adapter, not the launcher UI. See `docs/TASKS_ORG.md`.
 
