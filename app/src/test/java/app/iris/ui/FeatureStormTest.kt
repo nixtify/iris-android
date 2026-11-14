@@ -4,7 +4,6 @@ import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import app.iris.assistant.ChatCard
 import app.iris.local.EntryKind
-import app.iris.local.LocalActions
 import app.iris.local.LocalEntry
 import app.iris.local.LocalStore
 import java.time.Instant
@@ -19,28 +18,23 @@ import org.robolectric.annotation.Config
 
 /**
  * Many rounds of many ways of asking for the four own features (timers, reminders, lists, notes): adding, reading, deleting, ticking
- * off, cancelling, with the mistakes speech recognition makes. Everything goes through the same entry point the assistant uses
- * before the network is asked; a sentence it does not take is reported as "falls through".
+ * off, cancelling, with the mistakes speech recognition makes. Everything goes through the Rust core, the assistant's first stop.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
 class FeatureStormTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)
-    private var actions = LocalActions(context)
     private val failures = mutableListOf<String>()
     private var checks = 0
     private var round = ""
 
-    /** With -Piris.core=true the same sentences go through the Rust core instead of the Kotlin rules. */
-    private val core = System.getProperty("iris.core") == "true"
-    private fun waiting() = if (core) app.iris.core.CoreBridge.awaitingAnswer() || actions.awaitingAnswer else actions.awaitingAnswer
-    private fun reset() { app.iris.core.CoreBridge.reset(); EntryKind.entries.forEach { k -> store.all(k).forEach { store.delete(it.id) } }; actions = LocalActions(context) }
-    /** As in the app: the core answers first, whatever it does not claim goes the Kotlin way. */
-    private fun say(text: String): app.iris.assistant.Reply? = if (core) onOwnThread {
-        app.iris.core.CoreBridge.ask(context, text, "de")?.let { r -> app.iris.assistant.Reply(r.text, ok = r.ok, card = r.entries.takeIf { it.isNotEmpty() }?.let { actions.card(it, true, r.cardTitle) }) }
-            ?: runBlocking { actions.handle(text, Locale.GERMAN) }
-    } else runBlocking { actions.handle(text, Locale.GERMAN) }
+    private fun waiting() = app.iris.core.CoreBridge.awaitingAnswer()
+    private fun reset() { app.iris.core.CoreBridge.reset(); EntryKind.entries.forEach { k -> store.all(k).forEach { store.delete(it.id) } } }
+    /** Everything goes through the Rust core, as in the app. */
+    private fun say(text: String): app.iris.assistant.Reply? = onOwnThread {
+        app.iris.core.CoreBridge.ask(context, text, "de")?.let { r -> app.iris.assistant.Reply(r.text, ok = r.ok, card = r.entries.takeIf { it.isNotEmpty() }?.let { app.iris.core.EntryCards.card(context, it, true, r.cardTitle) }) }
+    }
 
     /** The core calls into Android code that needs the main looper: run it on another thread and keep the main looper turning meanwhile. */
     private fun <T> onOwnThread(block: () -> T?): T? {
@@ -51,8 +45,13 @@ class FeatureStormTest {
         while (t.isAlive && System.currentTimeMillis() < end) { org.robolectric.shadows.ShadowLooper.idleMainLooper(20, java.util.concurrent.TimeUnit.MILLISECONDS); t.join(5) }
         @Suppress("UNCHECKED_CAST") return out.get() as T?
     }
-    private fun titles(kind: EntryKind, list: String? = null) = store.all(kind).filter { list == null || app.iris.local.LocalCommands.sameList(it.collection, list) }.map { it.title }.sorted()
-    private fun open(list: String) = store.all(EntryKind.LIST_ITEM).filter { it.pending && app.iris.local.LocalCommands.sameList(it.collection, list) }.map { it.title }.sorted()
+    /** "Einkauf", "Einkaufs" and "Einkaufsliste" are one list. */
+    private fun sameList(a: String, b: String): Boolean {
+        fun key(x: String) = app.iris.core.EntryCards.collectionName(x).lowercase().trim().removeSuffix("s")
+        return key(a) == key(b)
+    }
+    private fun titles(kind: EntryKind, list: String? = null) = store.all(kind).filter { list == null || sameList(it.collection, list) }.map { it.title }.sorted()
+    private fun open(list: String) = store.all(EntryKind.LIST_ITEM).filter { it.pending && sameList(it.collection, list) }.map { it.title }.sorted()
     private fun cardTitles(r: app.iris.assistant.Reply?) = (r?.card as? ChatCard.LocalItems)?.items?.map { it.title }.orEmpty().sorted()
     private fun check(what: String, ok: Boolean, detail: () -> String = { "" }) { checks++; if (!ok) failures += "[$round] $what ${detail()}" }
     private fun case(name: String, setup: () -> Any? = {}, body: () -> Unit) { reset(); setup(); try { body() } catch (e: Exception) { failures += "[$round] $name crashed: ${e.javaClass.simpleName} ${e.message}" } }
@@ -263,7 +262,7 @@ class FeatureStormTest {
         case("add a note, guided") { say("Füge eine Notiz hinzu"); say("Milch kaufen"); check("saved", titles(EntryKind.NOTE) == listOf("Milch kaufen")) { "${titles(EntryKind.NOTE)}" } }
         listOf("Stell mir einen Timer auf zehn Minuten" to 600, "Timer auf 10 Min" to 600, "Timer zehn Minuten" to 600, "Ein Timer für 3 Minuten" to 180, "Starte Timer 2 Minuten" to 120, "Stelle den Timer auf 20 Minuten" to 1200,
             "Kannst du mir einen Timer von 10 Minuten stellen" to 600, "Timer anderthalb Stunden" to 5400, "Timer für 45 Minuten" to 2700, "Timer 30 Sekunden" to 30).forEach { (u, secs) ->
-            case(u) { val r = say(u); val t = store.all(EntryKind.TIMER).singleOrNull(); check("“$u” runs $secs s", t != null && Math.abs((t.durationMs / 1000).toInt() - secs) <= 1) { "${store.all(EntryKind.TIMER).map { it.durationMs / 1000 }} parse=${app.iris.local.LocalCommands.parse(u)} reply=${r?.text}" } }
+            case(u) { val r = say(u); val t = store.all(EntryKind.TIMER).singleOrNull(); check("“$u” runs $secs s", t != null && Math.abs((t.durationMs / 1000).toInt() - secs) <= 1) { "${store.all(EntryKind.TIMER).map { it.durationMs / 1000 }} reply=${r?.text}" } }
         }
         case("timer with a name") { say("Timer für Nudeln 10 Minuten"); val t = store.all(EntryKind.TIMER).singleOrNull(); check("Nudeln 600", t?.title == "Nudeln" && t.durationMs == 600_000L) { "${store.all(EntryKind.TIMER).map { it.title to it.durationMs }}" } }
         val items = { fill("Milch", "Brot") }

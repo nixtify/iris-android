@@ -15,15 +15,9 @@ import uniffi.iris_ffi.IrisCore
 import uniffi.iris_ffi.Phone
 import java.time.ZoneId
 
-/**
- * Whether the Rust core answers first. On by default: the core is the assistant's front door. Switching it off falls back to the
- * old Kotlin rules (LocalCommands, LocalActions), which are deprecated and will be removed once the core has run on phones.
- */
+/** Where a reminder is kept: "local" (Iris), "tasks" (CalDAV list), "calendar", or "both". The core reads it as the setting `reminder.destination`. */
 object CoreChoice {
     private fun prefs(context: Context) = context.getSharedPreferences("iris-local", Context.MODE_PRIVATE)
-    fun enabled(context: Context): Boolean = prefs(context).getBoolean("rust_core", true)
-    fun set(context: Context, value: Boolean) { prefs(context).edit().putBoolean("rust_core", value).apply() }
-    /** Where a reminder is kept: "local" (Iris), "tasks" (CalDAV list), "calendar", or "both". The core reads it as the setting `reminder.destination`. */
     fun destination(context: Context): String = prefs(context).getString("reminder.destination", "local") ?: "local"
     fun setDestination(context: Context, value: String) { prefs(context).edit().putString("reminder.destination", value).apply() }
 }
@@ -43,7 +37,7 @@ object CoreBridge {
     /** A reminder just rang (the app's scheduler did it): the core remembers it for "erinnere mich in 10 Minuten nochmal". */
     @Synchronized
     fun rang(context: Context, id: String) {
-        if (broken || !CoreChoice.enabled(context)) return
+        if (broken) return
         try {
             (core ?: IrisCore(AndroidPhone(context.applicationContext)).also { core = it }).rang(id)
         } catch (e: Throwable) {
@@ -135,12 +129,90 @@ private class AndroidPhone(private val context: Context) : Phone {
 
     override fun setAlarm(alarm: String): Boolean? {
         val a = JSONObject(alarm)
+        val days = a.optJSONArray("days")?.let { d -> (0 until d.length()).map { d.getInt(it) } }.orEmpty()
+        if (days.isNotEmpty()) {
+            // a repeating alarm: the clock app repeats it on these days (ISO Monday = 1, Android's Calendar Sunday = 1)
+            val intent = android.content.Intent(android.provider.AlarmClock.ACTION_SET_ALARM)
+                .putExtra(android.provider.AlarmClock.EXTRA_HOUR, a.getInt("hour")).putExtra(android.provider.AlarmClock.EXTRA_MINUTES, a.getInt("minute"))
+                .putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, "Iris")
+                .putIntegerArrayListExtra(android.provider.AlarmClock.EXTRA_DAYS, ArrayList(days.map { it % 7 + 1 }))
+            return if (start(intent)) false else null
+        }
         val result = runBlocking { alarms.set(a.getInt("hour"), a.getInt("minute")) }
         // AlarmActions says "sent to the clock app, unconfirmed" with status text; only a confirmed alarm is reported as such.
         return if (!result.ok) null else result.status?.contains("next alarm", ignoreCase = true) == true || result.status?.contains("nächste", ignoreCase = true) == true
     }
     override fun nextAlarm(): Long? = alarms.nextAlarm()?.toInstant()?.toEpochMilli()
     override fun showAlarms(): Boolean = runBlocking { alarms.showAll(java.util.Locale.getDefault()).ok }
+
+    override fun keep(key: String, value: String?) {
+        context.getSharedPreferences("iris-local", Context.MODE_PRIVATE).edit().apply { if (value == null) remove(key) else putString(key, value) }.apply()
+    }
+
+    // ---- the phone itself, for the core's device skill ----
+    private val controls by lazy { app.iris.local.DeviceControls(context) }
+    /** Ways back for "rückgängig", by token; they only live as long as the process, the core forgets them after ten minutes anyway. */
+    private val undos = java.util.concurrent.ConcurrentHashMap<String, () -> Unit>()
+
+    override fun device(action: String): String {
+        val a = JSONObject(action)
+        val percent = if (a.isNull("percent")) null else a.optInt("percent")
+        val change = when (a.getString("action")) {
+            "volume" -> controls.volume(a.optBoolean("ring"), a.optString("change"), percent)
+            "brightness" -> controls.brightness(a.optString("change"), percent)
+            "sound_mode" -> controls.soundMode(a.optString("mode"))
+            "do_not_disturb" -> controls.doNotDisturb(a.optBoolean("on"))
+            "web_search" -> if (start(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://duckduckgo.com/?q=" + android.net.Uri.encode(a.optString("query")))))) app.iris.local.DeviceControls.Change.Done() else return """{"ok":false,"error":"missing"}"""
+            "dismiss_alarm" -> if (start(android.content.Intent(android.provider.AlarmClock.ACTION_DISMISS_ALARM).putExtra(android.provider.AlarmClock.EXTRA_ALARM_SEARCH_MODE, android.provider.AlarmClock.ALARM_SEARCH_MODE_NEXT))) app.iris.local.DeviceControls.Change.Done() else return """{"ok":false,"error":"missing"}"""
+            else -> return """{"ok":false,"error":"missing"}"""
+        }
+        return when (change) {
+            is app.iris.local.DeviceControls.Change.Done -> JSONObject().put("ok", true).apply {
+                change.percent?.let { put("percent", it) }
+                change.undo?.let { undo -> val token = java.util.UUID.randomUUID().toString(); undos[token] = undo; put("restore", token) }
+            }.toString()
+            app.iris.local.DeviceControls.Change.Denied -> """{"ok":false,"error":"denied"}"""
+            app.iris.local.DeviceControls.Change.Failed -> """{"ok":false,"error":"failed"}"""
+        }
+    }
+
+    override fun restore(token: String): Boolean = undos.remove(token)?.let { runCatching { it() }.isSuccess } ?: false
+
+    override fun nowPlaying(): String? = controls.nowPlaying()?.let { (title, artist) -> if (title.isBlank()) "{}" else JSONObject().put("title", title).put("artist", artist).toString() }
+
+    private fun matching(from: String): List<android.service.notification.StatusBarNotification>? = app.iris.skills.IrisNotificationListener.current()?.filter { n ->
+        val label = appName(n.packageName)
+        n.packageName != context.packageName && !n.isOngoing && (from.isBlank() || label.contains(from, true) || n.notification.extras.getCharSequence("android.title")?.contains(from, true) == true)
+    }?.sortedByDescending { it.postTime }
+
+    private fun appName(pkg: String) = runCatching { context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
+    private fun replyAction(n: android.service.notification.StatusBarNotification) = n.notification.actions?.firstOrNull { a -> a.remoteInputs?.any { it.allowFreeFormInput } == true }
+
+    override fun notifications(from: String): String? = matching(from)?.let { list ->
+        JSONArray(list.map { n ->
+            JSONObject().put("key", n.key + "|" + n.postTime).put("app", appName(n.packageName))
+                .put("title", n.notification.extras.getCharSequence("android.title")?.toString().orEmpty())
+                .put("text", n.notification.extras.getCharSequence("android.text")?.toString().orEmpty())
+                .put("can_reply", replyAction(n) != null)
+        }).toString()
+    }
+
+    override fun replyTo(key: String, message: String): Boolean {
+        // the notification must still be the one that was shown: same key, same time
+        val fresh = app.iris.skills.IrisNotificationListener.current()?.firstOrNull { it.key + "|" + it.postTime == key } ?: return false
+        val action = replyAction(fresh) ?: return false
+        return try {
+            val data = android.content.Intent()
+            val inputs = action.remoteInputs.filter { it.allowFreeFormInput }.toTypedArray()
+            android.app.RemoteInput.addResultsToIntent(inputs, data, android.os.Bundle().apply { inputs.forEach { putCharSequence(it.resultKey, message) } })
+            action.actionIntent.send(context, 0, data)
+            true
+        } catch (_: android.app.PendingIntent.CanceledException) { false }
+    }
+
+    private fun start(intent: android.content.Intent): Boolean = try {
+        context.startActivity(intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); true
+    } catch (_: RuntimeException) { false }
 
     override fun entries(kind: String?): String = JSONArray(store.all(kind?.let(EntryKind::valueOf)).map(CoreBridge::json)).toString()
     override fun entry(id: String): String? = store.get(id)?.let { CoreBridge.json(it).toString() }

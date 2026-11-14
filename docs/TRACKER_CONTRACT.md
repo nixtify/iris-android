@@ -37,7 +37,7 @@ Next known episodes in the half-open range `[from,to)`, at most31 days. `mine=1`
 
 ## How Iris uses it
 - Iris finds an installed tracker by the authority `<package>.tracker` (known packages are listed in `TrackerService.KNOWN_PACKAGES`)
-  and asks for the read permission in Settings, Services, Anime tracker.
+  and asks for the read permission in Settings, Skills, Anime tracker.
 - "Which anime comes out today?" reads `airing`, "what am I behind on?" reads `watching` (`latest_episode - progress`),
   "when does X air?" matches the spoken title against both lists with a forgiving fuzzy match.
 - Answers are drawn as a list with covers; tapping a row opens `site_url`, which the tracker app handles itself.

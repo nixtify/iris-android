@@ -48,7 +48,7 @@ class CalendarService(private val context: Context) {
     /** "When is my next appointment": the first appointment that has not ended yet, looking up to 60 days ahead. */
     suspend fun nextAppointment(locale: Locale): Result {
         if (!canRead) return Result.NeedsPermission(
-            if (en(locale)) "I need calendar access for that. Allow it in Settings, Services." else "Dafür brauche ich Zugriff auf den Kalender. Erlaube ihn unter Einstellungen, Dienste.", write = false,
+            if (en(locale)) "I need calendar access for that. Allow it in Settings, Skills." else "Dafür brauche ich Zugriff auf den Kalender. Erlaube ihn unter Einstellungen, Fähigkeiten.", write = false,
         )
         return try {
             val calendars = withContext(Dispatchers.IO) { store.calendars() }
@@ -70,7 +70,7 @@ class CalendarService(private val context: Context) {
 
     suspend fun agenda(request: RoutedIntent, locale: Locale): Result {
         if (!canRead) return Result.NeedsPermission(
-            if (en(locale)) "I need calendar access for that. Allow it in Settings, Services." else "Dafür brauche ich Zugriff auf den Kalender. Erlaube ihn unter Einstellungen, Dienste.",
+            if (en(locale)) "I need calendar access for that. Allow it in Settings, Skills." else "Dafür brauche ich Zugriff auf den Kalender. Erlaube ihn unter Einstellungen, Fähigkeiten.",
             write = false,
         )
         return try {

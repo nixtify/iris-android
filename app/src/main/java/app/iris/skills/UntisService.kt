@@ -111,8 +111,8 @@ class UntisService(private val context: Context) {
     }
 
     fun failureText(f: UntisFailure, en: Boolean): String = when (f) {
-        UntisFailure.SETUP -> if (en) "Untis is not set up yet. Enter server, school, user and password in Settings, Services." else "Untis ist noch nicht eingerichtet. Trage Server, Schule, Benutzer und Passwort unter Einstellungen, Dienste ein."
-        UntisFailure.LOGIN -> if (en) "Untis rejected the login. Check school, user and password in Settings, Services." else "Untis hat die Anmeldung abgelehnt. Prüfe Schule, Benutzer und Passwort unter Einstellungen, Dienste."
+        UntisFailure.SETUP -> if (en) "Untis is not set up yet. Enter server, school, user and password in Settings, Skills." else "Untis ist noch nicht eingerichtet. Trage Server, Schule, Benutzer und Passwort unter Einstellungen, Fähigkeiten ein."
+        UntisFailure.LOGIN -> if (en) "Untis rejected the login. Check school, user and password in Settings, Skills." else "Untis hat die Anmeldung abgelehnt. Prüfe Schule, Benutzer und Passwort unter Einstellungen, Fähigkeiten."
         UntisFailure.NETWORK -> if (en) "I could not reach the Untis server. Check your connection." else "Ich habe den Untis-Server nicht erreicht. Prüfe deine Verbindung."
         UntisFailure.BLOCKED -> if (en) "This school does not allow this kind of access." else "Diese Schule erlaubt diesen Zugriff nicht."
         UntisFailure.NO_RIGHT -> if (en) "Untis does not give this account access to that data." else "Untis gibt diesem Konto für diese Daten keinen Zugriff."

@@ -39,8 +39,8 @@ class DeviceService(private val context: Context) {
     /** Reads aloud the notifications of the app [app] (matched by its name), if Notification access is on. */
     private fun notifications(app: String, en: Boolean): String {
         val list = IrisNotificationListener.current()
-            ?: return if (en) "I need Notification access for that. Switch it on for Iris in Settings, Services."
-            else "Dafür brauche ich den Benachrichtigungszugriff. Schalte ihn für Iris unter Einstellungen, Dienste ein."
+            ?: return if (en) "I need Notification access for that. Switch it on for Iris in Settings, Skills."
+            else "Dafür brauche ich den Benachrichtigungszugriff. Schalte ihn für Iris unter Einstellungen, Fähigkeiten ein."
         val pm = context.packageManager
         val wanted = app.trim().lowercase(Locale.ROOT)
         val matching = list.filter { n ->
@@ -162,12 +162,12 @@ class DeviceService(private val context: Context) {
         }
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text).setPackage("org.tasks")
         val ok = start(send) || start(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
-        return if (ok) (if (en) "Handed \"$text\" to your task app. I cannot see whether it was saved. Set up a CalDAV server in Settings, Services to have Iris save it for real." else "\"$text\" an deine Aufgaben-App übergeben. Ob es gespeichert wurde, kann ich nicht sehen. Mit einem CalDAV-Server unter Einstellungen, Dienste speichert Iris es wirklich.")
+        return if (ok) (if (en) "Handed \"$text\" to your task app. I cannot see whether it was saved. Set up a CalDAV server in Settings, Skills to have Iris save it for real." else "\"$text\" an deine Aufgaben-App übergeben. Ob es gespeichert wurde, kann ich nicht sehen. Mit einem CalDAV-Server unter Einstellungen, Fähigkeiten speichert Iris es wirklich.")
         else (if (en) "No task app was found." else "Es wurde keine Aufgaben-App gefunden.")
     }
 
     suspend fun openTasks(en: Boolean): String {
-        if (!tasks.configured) return if (en) "No task server is set up. Add one in Settings, Services." else "Es ist kein Aufgabenserver eingerichtet. Richte einen unter Einstellungen, Dienste ein."
+        if (!tasks.configured) return if (en) "No task server is set up. Add one in Settings, Skills." else "Es ist kein Aufgabenserver eingerichtet. Richte einen unter Einstellungen, Fähigkeiten ein."
         return when (val r = tasks.open()) {
             is TaskResult.Ok -> if (r.value.isEmpty()) (if (en) "No open tasks on the server." else "Keine offenen Aufgaben auf dem Server.")
                 else r.value.joinToString("\n") { "• $it" }

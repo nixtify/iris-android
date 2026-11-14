@@ -57,7 +57,7 @@ sealed interface UntisResult {
     data class Failed(val failure: UntisFailure) : UntisResult
 }
 
-/** Backs Settings, Services: each service the assistant can use, with the permission it needs and its state. */
+/** Backs Settings, Skills: each service the assistant can use, with the permission it needs and its state. */
 @HiltViewModel
 class ServicesViewModel @Inject constructor(
     @ApplicationContext private val context: Context,

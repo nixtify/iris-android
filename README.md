@@ -78,7 +78,7 @@ cargo install cargo-ndk --version '^4'
 ```
 
 Gradle builds the core before the app. `cd core && cargo test` runs the core's own tests without Android.
-UI and end-to-end tests run with `-Piris.uiTests=true`; add `-Piris.core=true` to send the old test suites through the core. Build types: `debug`, `release`, `perf`.
+UI and end-to-end tests run with `-Piris.uiTests=true`; they go through the core, which answers every sentence first. Build types: `debug`, `release`, `perf`.
 A signed release: push a tag `vX.Y.Z` and the workflow `build-release.yml` builds and publishes it (it needs the signing secrets listed at its top).
 The training pipeline of the Brain is in [`nlu/`](nlu/README.md); its architecture is described in [`docs/ARCHITECTURE_BRAIN.md`](docs/ARCHITECTURE_BRAIN.md).
 

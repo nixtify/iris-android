@@ -64,8 +64,12 @@
     <string name="onb_done_later">Noch nicht eingerichtet, in den Einstellungen nachholen</string>
     <string name="onb_done_note">Iris hört nie im Hintergrund zu, nur nachdem du das Mikrofon antippst.</string>
     <string name="onb_done_cta">Iris benutzen</string>
-    <string name="services_title">Dienste</string>
-    <string name="services_desc">Kalender, Wetter, Wecker und Berechtigungen</string>
+    <string name="services_title">Fähigkeiten</string>
+    <string name="services_desc">Was Iris für dich tun kann: Erinnerungen, Kalender, Wetter, Schule und mehr</string>
+    <string name="skills_section_reminders">Erinnerungen</string>
+    <string name="settings_group_assistant">Assistent</string>
+    <string name="settings_group_skills">Was Iris kann</string>
+    <string name="settings_group_app">App</string>
     <string name="services_section_voice">Zuhören</string>
     <string name="services_section_calendar">Kalender</string>
     <string name="services_calendar_read">Kalender lesen</string>
@@ -175,7 +179,7 @@
     <string name="onb_perm_calendar_desc">Um Termine zu lesen und anzulegen.</string>
     <string name="onb_perm_listener">Zugriff auf Benachrichtigungen</string>
     <string name="onb_perm_listener_desc">Um Benachrichtigungen vorzulesen, wenn du fragst.</string>
-    <string name="onb_perm_more">Wetter, Aufgaben, Schule und Lieder richtest du unter Einstellungen, Dienste ein.</string>
+    <string name="onb_perm_more">Wetter, Aufgaben, Schule und Lieder richtest du unter Einstellungen, Fähigkeiten ein.</string>
     <string name="onb_ai_setup">Einrichten</string>
     <string name="ai_provider_custom">Eigener Server (OpenAI-kompatibel)</string>
     <string name="ai_provider_custom_desc">OpenAI, Groq, Mistral oder ein eigener Server</string>
@@ -203,7 +207,7 @@
     <string name="tasks_org_day">Aufgaben für %1$s</string>
     <string name="tasks_org_empty">Keine offenen Aufgaben für diese Auswahl.</string>
     <string name="tasks_org_missing">Installiere Tasks.org, um lokale Aufgaben zu lesen.</string>
-    <string name="tasks_org_permission_needed">Erlaube den Tasks.org-Zugriff unter Einstellungen, Dienste, Aufgaben.</string>
+    <string name="tasks_org_permission_needed">Erlaube den Tasks.org-Zugriff unter Einstellungen, Fähigkeiten, Aufgaben.</string>
     <string name="tasks_org_unavailable">Tasks.org hat keine lesbare Aufgabenliste geliefert.</string>
     <string name="tasks_org_date_invalid">Für welchen Tag soll ich deine Aufgaben lesen?</string>
     <string name="tasks_org_ready">Lokaler Lesezugriff erlaubt. Kein Server nötig.</string>

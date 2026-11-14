@@ -4,18 +4,20 @@ The first stable version. Iris now has a core written in Rust ([iris-core](https
 
 ## New
 
-- **Rust core.** Timers, reminders, lists, notes, alarms and the clock are answered by the core first. The old Kotlin rules stay only as a fallback when the core is switched off (Settings › Services › Rust core).
+- **Rust core.** Timers, reminders, lists, notes, alarms, the clock, the phone's own settings (volume, brightness, sound mode, Do Not Disturb), what is playing, notifications (read, answer), stopwatch, unit conversion, web search and the command examples are answered by the core first. The old Kotlin rules are removed; there is nothing to switch back to.
 - **Reminders:** one sentence or step by step (time first, then the name), short titles ("Hund rausbringen", not the whole sentence), "um fünf" means the next five o'clock, move ("verschiebe die Erinnerung Oma auf 18 Uhr"), snooze the reminder that just rang ("erinnere mich in 10 Minuten nochmal"), "Was muss ich heute tun?", repetition (daily, weekdays, every Monday), and as destination Iris, the CalDAV task list, the calendar, or both.
 - **Lists:** named by what is on them ("Einkaufsliste", "Einkaufszettel" and "Liste Einkauf" are one list), several entries in one sentence, "und noch Brot", "Auf welche Liste?" when none is named, tick, remove, empty (asks first), today's entries, all lists at once.
 - **Notes:** every phrasing ("Schreib auf: …", "Füge … zu meinen Notizen hinzu"), read, delete by part of the title.
 - **Timers:** named, several at once, until a clock time ("Timer bis 16:30"), asks for a name when built step by step.
-- **Alarms** through the clock app, honest when Android gives no receipt; **time and date**.
+- **Alarms** through the clock app, also repeating ("weck mich werktags um 6:30") and dismissing the next one (asks first), honest when Android gives no receipt; **time and date**.
+- **Settings** in three groups: the assistant (general, speech, voice, AI, memory), what Iris can do (**Skills**, formerly Services, ordered by skill: reminders, tasks, calendar, weather, contacts, school, anime tracker, alarms, web search, notifications; and favorites), and the app (look, storage, about). The microphone permission moved to speech recognition.
+- **Undo** also takes back a change to the phone ("Lautstärke auf 40 Prozent", then "rückgängig").
 - **Everywhere:** undo ("Rückgängig"), "sag das nochmal", "wiederhole das", backing out of any question in any words ("Nein, abbrechen", "Stopp vergiss es", "Halt").
 - **The network** is told what was said and asked before, for better follow-ups.
 
 ## Checked
 
-- 700 conversation checks in the core, and the app's 641 storm checks and 144 end-to-end checks (with the real network) pass through the core.
+- 795 conversation checks in the core, and the app's 641 storm checks and 144 end-to-end checks (with the real network) pass through the core.
 - Not checked on many devices: please report sentences that go wrong.
 
 ## Notes

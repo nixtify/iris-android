@@ -85,7 +85,6 @@ class Assistant @Inject constructor(
     private val appSettings: com.anisync.android.data.AppSettings = com.anisync.android.data.AppSettings(context),
 ) {
     private val alarms = AlarmActions(context)
-    private val localActions = app.iris.local.LocalActions(context)
 
     private val weather = WeatherService(context)
     private val calendar = CalendarService(context)
@@ -114,14 +113,10 @@ class Assistant @Inject constructor(
         data class RunAction(val action: UserAction) : Pending
         /** Asked once before the first online lookup (lyrics, translation); a yes is remembered. [rerun] is the original sentence. */
         data class Online(val rerun: String) : Pending
-        /** Filen fork: "remind me to X" without a time; the next sentence is the time and both go to the task app. */
-        data class ReminderWhen(val title: String) : Pending
         /** The network could not decide between two functions; the next sentence picks one ("the first", "Timer", "yes"). */
         data class Choose2(val first: String, val second: String, val text: String) : Pending
         /** An anime list change waits for the user's yes; nothing is sent before. */
         data class ConfirmAction(val action: app.iris.skills.TrackerContract.Action, val title: String) : Pending
-        /** A bare "remind me": the next sentence says what. */
-        object ReminderWhat : Pending
         data class AppChoose(val heard: String, val apps: List<Pair<String, String>>) : Pending
         data class CallChoose(val entries: List<ChatCard.Contacts.Entry>) : Pending
         data class Confirm(val draft: CalendarDraft, val calendar: DeviceCalendar, val start: Instant, val zone: ZoneId) : Pending
@@ -129,7 +124,7 @@ class Assistant @Inject constructor(
     private var pending: Pending? = null
 
     /** True while Iris has asked something back and waits for the answer (so voice mode can reopen the microphone). */
-    val awaitingAnswer: Boolean get() = pending != null || localActions.awaitingAnswer
+    val awaitingAnswer: Boolean get() = pending != null || app.iris.core.CoreBridge.awaitingAnswer()
 
     /** The answer to one line, also noted in the short shared memory and (only if the user turned it on) the on-device log. */
     suspend fun respond(input: String): Reply = respondTurn(input, null)
@@ -290,8 +285,6 @@ class Assistant @Inject constructor(
         }
         is Pending.Fill -> "slot" to when (open.slot) { "dest" -> "place"; "query", "text" -> "text"; "song", "fact" -> "title"; else -> open.slot }
         is Pending.Draft -> "slot" to when { open.draft.date == null -> "date"; open.draft.time == null -> "time"; else -> "title" }
-        is Pending.ReminderWhat -> "slot" to "title"
-        is Pending.ReminderWhen -> "slot" to "time"
         is Pending.Choose, is Pending.Choose2, is Pending.CallChoose, is Pending.AppChoose -> "choice" to ""
         is Pending.ConfirmAction, is Pending.Confirm, is Pending.RunAction, is Pending.Online -> "confirm" to ""
     }
@@ -332,16 +325,6 @@ class Assistant @Inject constructor(
         val online = org.stypox.dicio.iris.provider.IrisCloudPreferences.openRouterConsent(context)
         val lastLabel = dialog.lastFrameFresh()?.label
         val act = u.act
-        // The Brain knows the own features: it decided, the lists, reminders and notes carry it out (and ask for what is missing).
-        if (open == null && act.label in OWN_ACTS && act.p >= NET_MIN_CONFIDENCE) {
-            localActions.byAct(act.label, originalInput, locale)?.let { skill = "local"; netPath = "own feature ${act.label}"; netPlan = "Run ${act.label}"; return it }
-        }
-        // The Brain predates notes and lists and mixes them up with memory, alarms and the anime tracker: key words decide when it did.
-        if (open == null && !act.label.startsWith("op_") && act.label !in setOf("tasks_create", "tasks_list", "timer_set", "timer_cancel", "timer_query") + OWN_ACTS && !act.label.startsWith("smalltalk")) {
-            app.iris.local.LocalCommands.guessKind(originalInput)?.let { kind ->
-                localActions.fallback(kind, originalInput, locale)?.let { skill = "local"; netPath = "own feature ($kind), the network said ${act.label}"; return it }
-            }
-        }
         IrisLog.d("Brain", "act=${act.label} p=${"%.2f".format(act.p)} exp=$exp")
         val ranking = u.acts.map { org.stypox.dicio.iris.nlu.Prediction(it.label, it.p) }
         // A follow-up to an answer of the online AI ("and the fifth one?") belongs to that conversation, not to a local list or a question back.
@@ -435,8 +418,6 @@ class Assistant @Inject constructor(
             Clarification.TIME, Clarification.INVALID_TIME -> say(Situation.ASK_TIME, emptyMap()); Clarification.DURATION -> say(Situation.ASK_DURATION, emptyMap()); else -> say(Situation.ASK_PLACE, emptyMap())
         }
         is Pending.Draft -> say(when { open.draft.date == null -> Situation.CALENDAR_ASK_DATE; open.draft.time == null -> Situation.ASK_TIME; else -> Situation.CALENDAR_ASK_TITLE }, emptyMap())
-        is Pending.ReminderWhat -> if (de) "Woran soll ich dich erinnern?" else "What should I remind you of?"
-        is Pending.ReminderWhen -> if (de) "Wann soll ich dich daran erinnern?" else "When should I remind you?"
         is Pending.Choose, is Pending.Choose2, is Pending.CallChoose, is Pending.AppChoose -> if (de) "Welche meinst du? Sag zum Beispiel „die zweite“." else "Which one do you mean? Say for example “the second one”."
         else -> if (de) "Sag bitte ja oder nein." else "Please say yes or no."
     }
@@ -450,15 +431,16 @@ class Assistant @Inject constructor(
         fun say(situation: Situation, slots: Map<String, String> = emptyMap()): String =
             persona.render(situation, slots) ?: ""
 
-        // The Rust core answers first when it is switched on; what it does not claim goes the Kotlin way below.
-        if (app.iris.core.CoreChoice.enabled(context) && pending == null && !localActions.awaitingAnswer) {
+        // The Rust core answers first: timers, reminders, lists, notes, alarms, the clock, undo and its own questions.
+        // What it does not claim goes to the services below (weather, calendar, school, calls, the online AI, ...).
+        if (pending == null) {
             app.iris.core.CoreBridge.ask(context, input, lang)?.let { r ->
                 skill = "core"; netPath = "rust core ${r.skill}/${r.intent}"
-                return Reply(r.text, ok = r.ok, card = r.entries.takeIf { it.isNotEmpty() }?.let { localActions.card(it, lang == "de", r.cardTitle) })
+                return Reply(r.text, ok = r.ok, card = r.entries.takeIf { it.isNotEmpty() }?.let { app.iris.core.EntryCards.card(context, it, lang == "de", r.cardTitle) })
             }
         }
         // Backing out works everywhere: whatever the network was waiting for is dropped (a question of the lists has its own, gentler ending).
-        if (pending != null && !localActions.awaitingAnswer && org.stypox.dicio.iris.nlu.Fallback.wordCount(input) <= 4 && app.iris.local.LocalCommands.isCancelWord(input)) {
+        if (pending != null && org.stypox.dicio.iris.nlu.Fallback.wordCount(input) <= 4 && app.iris.core.EntryCards.isCancelWord(input)) {
             pending = null; offers = emptyList()
             return Reply(if (lang == "de") "Abgebrochen." else "Cancelled.")
         }
@@ -467,7 +449,7 @@ class Assistant @Inject constructor(
         selectedOffer = null
         offers = emptyList()
         if (picked != null) {
-            pending = null; localActions.clearQuestion()
+            pending = null
             netPath = "picked reading"; netPlan = "Run ${picked.label}"
             val frame = Clarifier.frame(picked)
             return runStep(frame, picked.text, lang, locale, ::say) ?: Reply(Fallback.message(Fallback.Plan.Unknown, lang == "de", false), ok = false)
@@ -476,7 +458,6 @@ class Assistant @Inject constructor(
         // The user's own phrases (favorites) are exact data, not language: they run before the network decides.
         if (favoritesList.matches(text.trim().trimEnd('.', '!', '?'))) {
             pending = null
-            localActions.clearQuestion()
             skill = "favorites"
             val all = favorites.all()
             if (all.isEmpty()) return Reply(say(Situation.FAVORITES_EMPTY))
@@ -487,15 +468,12 @@ class Assistant @Inject constructor(
             return Reply(spoken, card = ChatCard.Apps(items), spoken = spoken, quiet = true)
         }
         if (pending == null) favorites.match(text)?.let { m ->
-            localActions.clearQuestion()
             skill = "favorite"
             if (!m.action.confirm) return runFavorite(m.action, ::say)
             pending = Pending.RunAction(m.action)
             return Reply(say(Situation.USER_ACTION_CONFIRM, mapOf("action" to m.action.name)))
         }
 
-        // Additional native skills have their own value/confirmation questions; the existing Brain remains unchanged.
-        if (pending == null) localActions.handle(input.trim(), locale)?.let { skill = "local"; return it }
         return brainTurn(text, lang, locale, ::say, originalInput = input.trim())
     }
 
@@ -503,8 +481,6 @@ class Assistant @Inject constructor(
     private val WEB_REQUEST = Regex("(?iu)\\b(such\\w*|googl\\w*|recherch\\w*|find\\w* heraus|im (?:internet|web|netz)|online|nachschlag\\w*|search|look up|google|find out)\\b")
     private var lastAiAt = 0L
     private val FOLLOW_UP_MS = 5 * 60 * 1000L
-
-    private val OWN_ACTS = setOf("list_add", "list_read", "list_remove", "list_check", "reminder_create", "note_add", "note_read")
 
     private val favoritesList = Regex("(?iu)^(?:(?:welche|was sind|zeig mir|nenn mir|nenne mir|liste|lies mir)\\s+(?:mir\\s+)?(?:meine\\s+|deine\\s+)?(?:favoriten|favoriten apps|favoriten app|lieblings apps|lieblingsapps|lieblings app|eigenen aktionen|aktionen)(?:\\s+auf|\\s+vor|\\s+habe ich|\\s+hab ich|\\s+gibt es)?|(?:hast|kennst) du meine (?:app )?(?:favoriten|lieblings apps)|what are my (?:favorites|favourites|favorite apps|actions)|show (?:me )?my (?:favorites|favourites|actions)|list my (?:favorites|favourites|actions)|which favorites do i have)$")
 
@@ -555,11 +531,8 @@ class Assistant @Inject constructor(
             }
             IntentKind.ALARM_NEXT -> alarms.describeNext().let { Reply(it.text, it.ok) }
             IntentKind.ALARM_LIST -> alarms.showAll(locale).let { Reply(it.text, it.ok) }
-            IntentKind.TIMER_SET -> {
-                val d = intent.duration ?: return ask(intent, say(Situation.ASK_DURATION, emptyMap()))
-                setTimer(d.seconds.toInt().coerceAtLeast(1), intent.timerName, lang)
-            }
-            IntentKind.TIMER_QUERY, IntentKind.TIMER_CANCEL -> localActions.timers(intent.kind == IntentKind.TIMER_CANCEL, locale)
+            // Timers are the Rust core's: a sentence that reaches this point is one the core did not understand.
+            IntentKind.TIMER_SET, IntentKind.TIMER_QUERY, IntentKind.TIMER_CANCEL -> notUnderstood(lang)
             IntentKind.WEATHER -> {
                 val card = weather.card(intent, locale)
                 if (card != null) { val say = weather.spoken(card, locale.language != "de"); dialog.remember(org.stypox.dicio.iris.dialog.Entity("weather", card.city, mapOf("period" to card.period, "condition" to card.condition, "temperature" to card.temperature, "range" to card.range.orEmpty(), "rain" to (card.rainChance?.toString().orEmpty())))); Reply(say, card = card, spoken = say, quiet = true) }
@@ -728,15 +701,14 @@ class Assistant @Inject constructor(
             "system_settings" -> { skill = "system"; SystemCommands.parse(text, lang)?.let { Reply(system.run(it, locale)) }
                 ?: Reply(if (de) "Welche Einstellung meinst du?" else "Which setting do you mean?", ok = false) }
             // Iris' own lists come first. The Tasks app is only used when the user switched it on in the settings and names it ("in Tasks", "Tasks-App").
-            "tasks_list" -> if (!(app.iris.skills.TasksChoice.enabled(context) && namesTasksApp(text))) { skill = "local"; localActions.readList(listIn(text), locale) } else { skill = "tasks"
+            // Lists are the Rust core's; the Tasks app is used only when it is switched on in the settings and named ("in Tasks", "Tasks-App").
+            "tasks_list" -> if (!(app.iris.skills.TasksChoice.enabled(context) && namesTasksApp(text))) notUnderstood(lang) else { skill = "tasks"
                 val request = app.iris.skills.TaskCommands.read(text) ?: app.iris.skills.TaskReadRequest(null)
                 val localTasks = app.iris.skills.TasksOrg(context)
                 if (localTasks.installed || request.invalidDate || request.day != null) localTasks.answer(request, locale) else Reply(device.openTasks(!de)) }
             "tasks_create" -> { skill = "tasks"
-                val r = app.iris.skills.ReminderTask.parse(text)
-                if (r != null) reminderStep(r.title, r.whenText, lang, locale)
-                else if (app.iris.skills.TasksChoice.enabled(context) && namesTasksApp(text)) Reply(device.run(extra(org.stypox.dicio.iris.actions.ExtraKind.TASK, frame.slots["title"].orEmpty()), locale))
-                else { skill = "local"; localActions.createItem(frame.slots["title"].orEmpty(), listIn(text), locale) } }
+                if (app.iris.skills.TasksChoice.enabled(context) && namesTasksApp(text)) Reply(device.run(extra(org.stypox.dicio.iris.actions.ExtraKind.TASK, frame.slots["title"].orEmpty()), locale))
+                else notUnderstood(lang) }
             "memory_remember" -> { skill = "memory"
                 val fact = frame.slots["fact"]
                 if (fact.isNullOrBlank()) Reply(if (de) "Was soll ich mir merken?" else "What should I remember?", ok = false)
@@ -873,21 +845,6 @@ class Assistant @Inject constructor(
     /** True when the sentence asks for the Tasks app itself rather than for a list or an entry. */
     private fun namesTasksApp(text: String) = Regex("(?iu)\\b(?:tasks(?:[ .-]?org)?|tasks-?app|aufgaben-?app)\\b").containsMatchIn(text)
 
-    /** The list a sentence names ("auf die Einkaufsliste", "shopping list"), or blank so that Iris asks which. */
-    private fun listIn(text: String): String =
-        (Regex("(?iu)\\b([\\p{L}-]+?)-?liste\\b").find(text)?.groupValues?.get(1) ?: Regex("(?iu)\\b([\\p{L}]+) list\\b").find(text)?.groupValues?.get(1))
-            ?.takeIf { it.lowercase() !in setOf("meine", "meiner", "die", "der", "eine", "einer", "my", "the", "a", "to", "do") }
-            ?.let { app.iris.local.LocalCommands.collectionName(it).replaceFirstChar(Char::titlecase) }.orEmpty()
-
-    private suspend fun reminderStep(title: String, whenText: String?, lang: String, locale: Locale): Reply {
-        skill = "local"
-        return localActions.createReminder(title, whenText, locale)
-    }
-
-    /**
-     * The answer to the question Iris asked. The network already said what kind of answer it is ([op]: confirm, deny, answer a value, pick one of several);
-     * here the answer is applied. Null = it did not fit this question (Iris asks again).
-     */
     private suspend fun continueDialog(
         open: Pending, op: String, input: String, lang: String, locale: Locale,
         say: (Situation, Map<String, String>) -> String,
@@ -941,10 +898,6 @@ class Assistant @Inject constructor(
                     runStep(frame, open.text, lang, locale, say) ?: Reply(Fallback.message(Fallback.Plan.Unknown, de, false), ok = false)
                 }
             }
-            is Pending.ReminderWhat -> if (no) cancelled() else if (!answer || input.length > 120) null
-                else app.iris.skills.ReminderTask.parse(input).let { r -> reminderStep(r?.title?.takeIf { it.isNotBlank() } ?: input.trim().trimEnd('.', '!'), r?.whenText, lang, locale) }
-            is Pending.ReminderWhen -> if (no) cancelled() else if (!answer || input.length > 60) null
-                else localActions.createReminder(open.title, input.trim(), locale)
             is Pending.Online -> if (yes) { setOnlineAllowed(true); respondInternal(open.rerun) } else if (no) cancelled() else null
             is Pending.AppChoose -> if (no) cancelled() else if (!pick) null else
                 org.stypox.dicio.iris.dialog.PickTalk.pick(input, open.apps.map { org.stypox.dicio.iris.dialog.Entity("app", it.first) })?.let { index ->
@@ -976,8 +929,8 @@ class Assistant @Inject constructor(
         if (missing != null) { pending = Pending.Draft(draft); return Reply(say(missing, emptyMap())) }
 
         if (!calendar.canWrite) return Reply(
-            if (en) "I need permission to write to your calendar. Allow it in Settings, Services."
-            else "Ich brauche die Erlaubnis, in deinen Kalender zu schreiben. Erlaube sie unter Einstellungen, Dienste.", ok = false,
+            if (en) "I need permission to write to your calendar. Allow it in Settings, Skills."
+            else "Ich brauche die Erlaubnis, in deinen Kalender zu schreiben. Erlaube sie unter Einstellungen, Fähigkeiten.", ok = false,
         )
         val zone = ZoneId.systemDefault()
         val start = org.stypox.dicio.iris.alarm.AlarmPlan.resolve(draft.date!!, draft.time!!, ZonedDateTime.now(zone))
@@ -1018,10 +971,9 @@ class Assistant @Inject constructor(
         else Reply(say(Situation.CALENDAR_UNCONFIRMED, mapOf("title" to c.draft.title!!)), ok = false)
     }
 
-    private suspend fun setTimer(seconds: Int, name: String?, lang: String): Reply {
-        skill = "local"
-        return localActions.createTimer(seconds, name, if (lang == "de") Locale.GERMAN else Locale.ENGLISH)
-    }
+    /** A sentence for one of the core's features that the core did not understand: say so instead of guessing. */
+    private fun notUnderstood(lang: String): Reply =
+        Reply(if (lang == "de") "Das habe ich nicht verstanden. Sag es bitte noch einmal anders." else "I did not understand that. Please say it another way.", ok = false)
 
     private fun durationText(seconds: Int, lang: String): String {
         val h = seconds / 3600; val m = seconds % 3600 / 60; val s = seconds % 60
@@ -1159,8 +1111,8 @@ class Assistant @Inject constructor(
     private suspend fun callRequest(who: String, de: Boolean): Reply {
         if (!contacts.permitted) {
             return Reply(
-                if (de) "Zum Anrufen brauche ich Zugriff auf deine Kontakte. Du kannst ihn in den Einstellungen unter Dienste erlauben."
-                else "To call someone I need access to your contacts. You can allow it in Settings, Services.",
+                if (de) "Zum Anrufen brauche ich Zugriff auf deine Kontakte. Du kannst ihn in den Einstellungen unter Fähigkeiten erlauben."
+                else "To call someone I need access to your contacts. You can allow it in Settings, Skills.",
                 ok = false,
             )
         }
@@ -1192,8 +1144,8 @@ class Assistant @Inject constructor(
             app.iris.skills.ContactsService.CallResult.FAILED -> if (de) "Die Telefon-App hat sich nicht öffnen lassen." else "I could not open the phone app."
             app.iris.skills.ContactsService.CallResult.DIRECT -> if (de) listOf("Ich rufe ${e.name} an.", "${e.name} wird angerufen.").random() else listOf("Calling ${e.name}.", "Dialling ${e.name} now.").random()
             // No call permission: the dialer opens with the number; the settings offer direct calling.
-            app.iris.skills.ContactsService.CallResult.DIALER -> if (de) "Ich öffne die Telefon-App mit ${e.name}. Du musst noch auf Anrufen drücken. Direktes Anrufen kannst du unter Einstellungen, Dienste erlauben."
-                else "Opening the phone app with ${e.name}. You still have to press call. You can allow direct calling under Settings, Services."
+            app.iris.skills.ContactsService.CallResult.DIALER -> if (de) "Ich öffne die Telefon-App mit ${e.name}. Du musst noch auf Anrufen drücken. Direktes Anrufen kannst du unter Einstellungen, Fähigkeiten erlauben."
+                else "Opening the phone app with ${e.name}. You still have to press call. You can allow direct calling under Settings, Skills."
         }
         return Reply(say, ok = result != app.iris.skills.ContactsService.CallResult.FAILED, card = ChatCard.Contacts(listOf(e)), quiet = true, spoken = say)
     }

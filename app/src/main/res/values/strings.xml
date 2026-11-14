@@ -200,8 +200,12 @@
     <string name="onb_done_later">Not set up yet, finish it in Settings</string>
     <string name="onb_done_note">Iris never listens in the background. She only hears you after you tap the microphone.</string>
     <string name="onb_done_cta">Start using Iris</string>
-    <string name="services_title">Services</string>
-    <string name="services_desc">Calendar, weather, alarms and their permissions</string>
+    <string name="services_title">Skills</string>
+    <string name="services_desc">What Iris can do for you: reminders, calendar, weather, school and more</string>
+    <string name="skills_section_reminders">Reminders</string>
+    <string name="settings_group_assistant">Assistant</string>
+    <string name="settings_group_skills">What Iris can do</string>
+    <string name="settings_group_app">App</string>
     <string name="services_section_voice">Listening</string>
     <string name="services_section_calendar">Calendar</string>
     <string name="services_calendar_read">Read calendar</string>
@@ -311,7 +315,7 @@
     <string name="onb_perm_calendar_desc">To read and add appointments.</string>
     <string name="onb_perm_listener">Notification access</string>
     <string name="onb_perm_listener_desc">To read out notifications when you ask.</string>
-    <string name="onb_perm_more">Weather, tasks, school and songs are set up in Settings, Services.</string>
+    <string name="onb_perm_more">Weather, tasks, school and songs are set up in Settings, Skills.</string>
     <string name="onb_ai_setup">Set up</string>
     <string name="ai_provider_custom">Own server (OpenAI-compatible)</string>
     <string name="ai_provider_custom_desc">OpenAI, Groq, Mistral or a server of your own</string>
@@ -339,7 +343,7 @@
     <string name="tasks_org_day">Tasks for %1$s</string>
     <string name="tasks_org_empty">No open tasks for this selection.</string>
     <string name="tasks_org_missing">Install Tasks.org to read local tasks.</string>
-    <string name="tasks_org_permission_needed">Allow Tasks.org access in Settings, Services, Tasks.</string>
+    <string name="tasks_org_permission_needed">Allow Tasks.org access in Settings, Skills, Tasks.</string>
     <string name="tasks_org_unavailable">Tasks.org did not provide a readable task list.</string>
     <string name="tasks_org_date_invalid">For which day should I read your tasks?</string>
     <string name="tasks_org_ready">Local read access allowed. No server needed.</string>
@@ -462,8 +466,6 @@
     <string name="card_title_messages">School messages</string>
     <string name="tasks_org_use_title">Use the Tasks.org app</string>
     <string name="tasks_org_use_desc">Off: reminders, lists and notes stay inside Iris. On: say “in Tasks” to use the Tasks app.</string>
-    <string name="core_use_title">Rust core (new engine)</string>
-    <string name="core_use_desc">Timers, reminders, lists, notes, alarms and the clock are handled by the Rust core. Switch off only to fall back to the old rules, which are being removed.</string>
     <string name="reminder_dest_local">Reminders stay in Iris</string>
     <string name="reminder_dest_tasks">Reminders go to the task list (CalDAV)</string>
     <string name="reminder_dest_calendar">Reminders go to the calendar</string>

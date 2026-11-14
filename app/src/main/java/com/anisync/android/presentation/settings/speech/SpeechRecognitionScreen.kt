@@ -7,6 +7,7 @@ import androidx.compose.material3.MaterialTheme
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.BubbleChart
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -38,7 +39,24 @@ fun SpeechRecognitionScreen(onBackClick: () -> Unit, onOpenModels: () -> Unit, o
     val appSettings = LocalAppSettings.current
     val clouds by appSettings.clarificationClouds.collectAsStateWithLifecycle()
     var builtInTab by rememberSaveable { mutableStateOf(SpeechChoice.useInternal(context)) }
+    // Listening needs the microphone; the permission sits here, with the recogniser that uses it.
+    var micGranted by remember { mutableStateOf(androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) }
+    val micLauncher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { micGranted = it }
     SettingsScreenScaffold(title = stringResource(R.string.speech_title), onBackClick = onBackClick, modifier = modifier) {
+        SettingsSectionLabel(stringResource(R.string.services_section_voice))
+        SettingsGroup {
+            SettingsItem(
+                icon = Icons.Outlined.Mic, title = stringResource(R.string.onb_perm_mic),
+                onClick = {
+                    if (micGranted) context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    else micLauncher.launch(android.Manifest.permission.RECORD_AUDIO)
+                },
+                trailingContent = {
+                    if (micGranted) androidx.compose.material3.Icon(Icons.Filled.CheckCircle, stringResource(R.string.onb_perm_granted), tint = MaterialTheme.colorScheme.primary)
+                    else androidx.compose.material3.Button(onClick = { micLauncher.launch(android.Manifest.permission.RECORD_AUDIO) }) { Text(stringResource(R.string.onb_perm_allow)) }
+                },
+            )
+        }
         // The tab is the choice itself: the side that is open is the recogniser Iris listens with.
         SettingsSectionLabel(stringResource(R.string.speech_source_title))
         com.anisync.android.presentation.components.SegmentedTabGroup(

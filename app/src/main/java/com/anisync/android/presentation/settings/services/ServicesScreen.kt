@@ -84,92 +84,19 @@ fun ServicesScreen(
         onBackClick = onBackClick,
         modifier = modifier,
     ) {
-        SettingsSectionLabel(stringResource(R.string.services_section_voice))
+        // Reminders: where they are kept. Iris keeps them itself unless a task list or the calendar is chosen.
+        SettingsSectionLabel(stringResource(R.string.skills_section_reminders))
         SettingsGroup {
-            PermissionItem(
-                icon = Icons.Outlined.Mic,
-                title = stringResource(R.string.onb_perm_mic),
-                subtitle = "",
-                granted = state.micGranted,
-                onAllow = { micLauncher.launch(Manifest.permission.RECORD_AUDIO) },
-                onSettings = openAppSettings,
-            )
-        }
-
-        SettingsSectionLabel(stringResource(R.string.services_section_notifications))
-        SettingsGroup {
-            SettingsItem(
-                icon = Icons.Outlined.Notifications,
-                title = stringResource(R.string.services_notifications_title),
-                subtitle = stringResource(if (state.notificationAccess) R.string.services_notifications_on else R.string.services_notifications_desc),
-                onClick = {
-                    context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                },
-                trailingContent = {
-                    if (state.notificationAccess) Icon(Icons.Filled.CheckCircle, stringResource(R.string.onb_perm_granted), tint = MaterialTheme.colorScheme.primary)
-                },
-            )
-        }
-
-        SettingsSectionLabel(stringResource(R.string.services_section_search))
-        SettingsGroup {
-            val prefs = context.getSharedPreferences("iris-search", android.content.Context.MODE_PRIVATE)
-            var engine by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(prefs.getString("engine", null)) }
-            var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-            SettingsItem(
-                icon = Icons.Outlined.Search,
-                title = stringResource(R.string.services_search_engine),
-                subtitle = org.stypox.dicio.iris.actions.SearchProvider.find(engine)?.label ?: stringResource(R.string.services_search_default),
-                onClick = { open = true },
-            )
-            val online = context.getSharedPreferences("iris-online", android.content.Context.MODE_PRIVATE)
-            var lookups by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(online.getBoolean("lookups", false)) }
-            SwitchSettingsItem(
-                icon = Icons.Outlined.Search,
-                title = stringResource(R.string.services_online_lookups),
-                subtitle = stringResource(R.string.services_online_lookups_desc),
-                checked = lookups,
-                onCheckedChange = { lookups = it; online.edit().putBoolean("lookups", it).apply() },
-            )
-            if (open) {
-                @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class) androidx.compose.material3.ModalBottomSheet(onDismissRequest = { open = false }) {
-                    Column(Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
-                        SettingsItem(
-                            title = stringResource(R.string.services_search_default),
-                            onClick = { prefs.edit().remove("engine").apply(); engine = null; open = false },
-                            trailingContent = { if (engine == null) Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.primary) },
-                        )
-                        org.stypox.dicio.iris.actions.SearchProvider.entries.forEach { p ->
-                            SettingsItem(
-                                title = p.label,
-                                onClick = { prefs.edit().putString("engine", p.name).apply(); engine = p.name; open = false },
-                                trailingContent = { if (engine == p.name) Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.primary) },
-                            )
-                        }
-                    }
-                }
+            var destination by rememberSaveable { mutableStateOf(app.iris.core.CoreChoice.destination(context)) }
+            listOf("local" to R.string.reminder_dest_local, "tasks" to R.string.reminder_dest_tasks, "calendar" to R.string.reminder_dest_calendar, "both" to R.string.reminder_dest_both).forEach { (code, label) ->
+                com.anisync.android.presentation.settings.RadioSettingsItem(
+                    title = stringResource(label), selected = destination == code,
+                    onClick = { destination = code; app.iris.core.CoreChoice.setDestination(context, code) },
+                )
             }
         }
 
-        SettingsSectionLabel(stringResource(R.string.services_section_contacts))
-        SettingsGroup {
-            PermissionItem(
-                icon = Icons.Outlined.Contacts,
-                title = stringResource(R.string.services_contacts),
-                subtitle = "",
-                granted = state.contactsGranted,
-                onAllow = { micLauncher.launch(Manifest.permission.READ_CONTACTS) },
-                onSettings = openAppSettings,
-            )
-            PermissionItem(
-                icon = Icons.Outlined.Contacts,
-                title = stringResource(R.string.services_call_direct),
-                subtitle = stringResource(R.string.services_call_direct_desc),
-                granted = state.callGranted,
-                onAllow = { micLauncher.launch(Manifest.permission.CALL_PHONE) },
-                onSettings = openAppSettings,
-            )
-        }
+        TasksSection(state, viewModel)
 
         SettingsSectionLabel(stringResource(R.string.services_section_calendar))
         SettingsGroup {
@@ -232,6 +159,28 @@ fun ServicesScreen(
             ) { com.anisync.android.presentation.settings.components.IrisTextField(city, { city = it }, stringResource(R.string.services_weather_city)) }
         }
 
+        SettingsSectionLabel(stringResource(R.string.services_section_contacts))
+        SettingsGroup {
+            PermissionItem(
+                icon = Icons.Outlined.Contacts,
+                title = stringResource(R.string.services_contacts),
+                subtitle = "",
+                granted = state.contactsGranted,
+                onAllow = { micLauncher.launch(Manifest.permission.READ_CONTACTS) },
+                onSettings = openAppSettings,
+            )
+            PermissionItem(
+                icon = Icons.Outlined.Contacts,
+                title = stringResource(R.string.services_call_direct),
+                subtitle = stringResource(R.string.services_call_direct_desc),
+                granted = state.callGranted,
+                onAllow = { micLauncher.launch(Manifest.permission.CALL_PHONE) },
+                onSettings = openAppSettings,
+            )
+        }
+
+        UntisSection(state, viewModel)
+
         SettingsSectionLabel(stringResource(R.string.services_section_tracker))
         SettingsGroup {
             val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { viewModel.refresh() }
@@ -269,10 +218,6 @@ fun ServicesScreen(
             )
         }
 
-        TasksSection(state, viewModel)
-
-        UntisSection(state, viewModel)
-
         SettingsSectionLabel(stringResource(R.string.services_section_clock))
         SettingsGroup {
             SettingsItem(
@@ -281,6 +226,62 @@ fun ServicesScreen(
                 subtitle = stringResource(R.string.services_clock_desc),
                 onClick = {},
                 enabled = false,
+            )
+        }
+
+        SettingsSectionLabel(stringResource(R.string.services_section_search))
+        SettingsGroup {
+            val prefs = context.getSharedPreferences("iris-search", android.content.Context.MODE_PRIVATE)
+            var engine by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(prefs.getString("engine", null)) }
+            var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+            SettingsItem(
+                icon = Icons.Outlined.Search,
+                title = stringResource(R.string.services_search_engine),
+                subtitle = org.stypox.dicio.iris.actions.SearchProvider.find(engine)?.label ?: stringResource(R.string.services_search_default),
+                onClick = { open = true },
+            )
+            val online = context.getSharedPreferences("iris-online", android.content.Context.MODE_PRIVATE)
+            var lookups by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(online.getBoolean("lookups", false)) }
+            SwitchSettingsItem(
+                icon = Icons.Outlined.Search,
+                title = stringResource(R.string.services_online_lookups),
+                subtitle = stringResource(R.string.services_online_lookups_desc),
+                checked = lookups,
+                onCheckedChange = { lookups = it; online.edit().putBoolean("lookups", it).apply() },
+            )
+            if (open) {
+                @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class) androidx.compose.material3.ModalBottomSheet(onDismissRequest = { open = false }) {
+                    Column(Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
+                        SettingsItem(
+                            title = stringResource(R.string.services_search_default),
+                            onClick = { prefs.edit().remove("engine").apply(); engine = null; open = false },
+                            trailingContent = { if (engine == null) Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.primary) },
+                        )
+                        org.stypox.dicio.iris.actions.SearchProvider.entries.forEach { p ->
+                            SettingsItem(
+                                title = p.label,
+                                onClick = { prefs.edit().putString("engine", p.name).apply(); engine = p.name; open = false },
+                                trailingContent = { if (engine == p.name) Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.primary) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Reading notifications (and what is playing) needs Android's notification access.
+        SettingsSectionLabel(stringResource(R.string.services_section_notifications))
+        SettingsGroup {
+            SettingsItem(
+                icon = Icons.Outlined.Notifications,
+                title = stringResource(R.string.services_notifications_title),
+                subtitle = stringResource(if (state.notificationAccess) R.string.services_notifications_on else R.string.services_notifications_desc),
+                onClick = {
+                    context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                },
+                trailingContent = {
+                    if (state.notificationAccess) Icon(Icons.Filled.CheckCircle, stringResource(R.string.onb_perm_granted), tint = MaterialTheme.colorScheme.primary)
+                },
             )
         }
     }

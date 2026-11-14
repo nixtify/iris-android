@@ -273,7 +273,7 @@ tasks.withType<Test>().configureEach {
         include("**/V2UiRenderTest*", "**/ChatFollowTest*", "**/GuidedListTest*", "**/FeatureStormTest*", "**/BrainSmokeTest*", "**/EndToEndTest*", "**/CoreBridgeTest*")
         // the Rust core as a desktop library, built by core/build-android.sh
         systemProperty("jna.library.path", rootProject.file("core/target/debug").absolutePath)
-        systemProperty("iris.screenshotDir", layout.buildDirectory.dir("reports/ui").get().asFile.absolutePath); System.getProperty("iris.only")?.let { systemProperty("iris.only", it) }; providers.gradleProperty("iris.core").orNull?.let { systemProperty("iris.core", it) }
+        systemProperty("iris.screenshotDir", layout.buildDirectory.dir("reports/ui").get().asFile.absolutePath); System.getProperty("iris.only")?.let { systemProperty("iris.only", it) }
         systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
         // Preserve the developer environment's proxy and CA configuration in the test worker.
         listOf("http.proxyHost", "http.proxyPort", "https.proxyHost", "https.proxyPort", "http.nonProxyHosts", "javax.net.ssl.trustStore").forEach { name ->

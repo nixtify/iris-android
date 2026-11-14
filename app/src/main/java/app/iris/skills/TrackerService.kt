@@ -363,10 +363,10 @@ class TrackerService(private val context: Context) {
 
     private fun failure(r: TrackerData<*>, en: Boolean): Answer = Answer(
         when (r) {
-            TrackerData.NoApp -> if (en) "I do not see an anime tracker app that shares its data with me. See Settings, Services, Anime tracker."
-            else "Ich sehe keine Anime-Tracker-App, die ihre Daten mit mir teilt. Siehe Einstellungen, Dienste, Anime-Tracker."
-            TrackerData.NoPermission -> if (en) "The tracker app needs your permission to share its data with Iris. Allow it in Settings, Services, Anime tracker."
-            else "Die Tracker-App braucht deine Erlaubnis, ihre Daten mit Iris zu teilen. Erlaube sie unter Einstellungen, Dienste, Anime-Tracker."
+            TrackerData.NoApp -> if (en) "I do not see an anime tracker app that shares its data with me. See Settings, Skills, Anime tracker."
+            else "Ich sehe keine Anime-Tracker-App, die ihre Daten mit mir teilt. Siehe Einstellungen, Fähigkeiten, Anime-Tracker."
+            TrackerData.NoPermission -> if (en) "The tracker app needs your permission to share its data with Iris. Allow it in Settings, Skills, Anime tracker."
+            else "Die Tracker-App braucht deine Erlaubnis, ihre Daten mit Iris zu teilen. Erlaube sie unter Einstellungen, Fähigkeiten, Anime-Tracker."
             TrackerData.CacheMissing -> {
                 val locale = if (en) Locale.ENGLISH else Locale.GERMAN
                 context.createConfigurationContext(android.content.res.Configuration(context.resources.configuration).apply { setLocale(locale) })

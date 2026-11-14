@@ -3,7 +3,6 @@ package app.iris.ui
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import app.iris.assistant.Assistant
-import app.iris.core.CoreChoice
 import app.iris.local.EntryKind
 import app.iris.local.LocalStore
 import kotlinx.coroutines.runBlocking
@@ -32,9 +31,8 @@ class CoreBridgeTest {
         return out.get()
     }
 
-    @Test fun theCoreAnswersWhenSwitchedOn() {
+    @Test fun theCoreAnswersFirst() {
         java.util.Locale.setDefault(java.util.Locale.GERMAN)
-        CoreChoice.set(context, true)
         val assistant = Assistant(context)
 
         val reminder = say(assistant, "Erinnere mich morgen um 8 Uhr an den Zahnarzt")
@@ -61,11 +59,24 @@ class CoreBridgeTest {
         assertTrue(other.text, other.text.isNotBlank() && !assistant.lastLogNote().contains("rust core"))
     }
 
-    @Test fun switchedOffNothingChanges() {
-        java.util.Locale.setDefault(java.util.Locale.GERMAN)
-        CoreChoice.set(context, false)
+    /** The old Kotlin fallback rules are gone: what they knew is answered by the core's skills, through AndroidPhone. */
+    @Test fun formerFallbacksAreCoreSkills() {
         val assistant = Assistant(context)
-        say(assistant, "Erinnere mich morgen um 8 Uhr an den Zahnarzt")
-        assertTrue(assistant.lastLogNote(), !assistant.lastLogNote().contains("rust core"))
+        val watch = say(assistant, "Starte die Stoppuhr")
+        assertTrue(watch.text, watch.text.contains("läuft") && assistant.lastLogNote().contains("rust core stopwatch/start"))
+        // the stopwatch keeps its start where the host keeps values across restarts
+        assertTrue(context.getSharedPreferences("iris-local", android.content.Context.MODE_PRIVATE).contains("stopwatch.started"))
+        val stopped = say(assistant, "Stoppe die Stoppuhr")
+        assertTrue(stopped.text, stopped.text.contains("angehalten"))
+
+        val miles = say(assistant, "Fünf Meilen in Kilometer")
+        assertTrue(miles.text, miles.text.contains("8,04672 Kilometer") && assistant.lastLogNote().contains("rust core convert/convert"))
+
+        val help = say(assistant, "Befehle")
+        assertTrue(help.text, help.text.contains("Stoppuhr") && assistant.lastLogNote().contains("rust core help/examples"))
+
+        // a device change reaches Android: the media volume is set and reported back
+        val volume = say(assistant, "Lautstärke auf 100 Prozent")
+        assertTrue(volume.text, assistant.lastLogNote().contains("rust core device/volume"))
     }
 }

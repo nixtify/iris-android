@@ -80,7 +80,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.iris.local.EntryKind
-import app.iris.local.LocalCommands
 import app.iris.local.LocalEntry
 import app.iris.skills.ClockFormat
 import com.anisync.android.R
@@ -140,7 +139,7 @@ private class EditorFields(page: Editing, lists: List<String>, defaultList: Stri
             if (length <= 0 || m > 59 || s > 59) return fail(R.string.timer_invalid_duration)
             return listOf(LocalEntry(kind = kind, title = text.ifBlank { "Timer" }, dueAt = now + length * 1000, createdAt = now, durationMs = length * 1000))
         }
-        val listName = LocalCommands.collectionName(list)
+        val listName = app.iris.core.EntryCards.collectionName(list)
         if (text.isEmpty() || (kind == EntryKind.LIST_ITEM && listName.isEmpty())) return fail(R.string.local_required)
         if (kind == EntryKind.LIST_ITEM && entry == null) {
             return text.lines().map(String::trim).filter(String::isNotEmpty).map { LocalEntry(kind = kind, title = it, collection = listName) }

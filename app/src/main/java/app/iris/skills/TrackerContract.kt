@@ -97,10 +97,10 @@ object TrackerContract {
         "beyond_total" -> if (de) "Die Serie hat weniger Folgen." else "The show has fewer episodes than that."
         "bad_status" -> if (de) "Diesen Status kann ich nicht setzen." else "I cannot set that status."
         "rate_limit" -> if (de) "Das waren zu viele Änderungen in kurzer Zeit. Versuche es in einer Stunde noch einmal." else "That was too many changes in a short time. Try again in an hour."
-        "disabled" -> if (de) "Änderungen an der Anime-Liste sind ausgeschaltet. Du kannst sie unter Einstellungen, Dienste, Anime-Tracker erlauben." else "Changes to the anime list are switched off. You can allow them under Settings, Services, Anime tracker."
-        "no_permission" -> if (de) "Kiyori hat Iris das Ändern noch nicht erlaubt. Erlaube es unter Einstellungen, Dienste, Anime-Tracker." else "The tracker has not allowed Iris to change anything yet. Allow it under Settings, Services, Anime tracker."
+        "disabled" -> if (de) "Änderungen an der Anime-Liste sind ausgeschaltet. Du kannst sie unter Einstellungen, Fähigkeiten, Anime-Tracker erlauben." else "Changes to the anime list are switched off. You can allow them under Settings, Skills, Anime tracker."
+        "no_permission" -> if (de) "Kiyori hat Iris das Ändern noch nicht erlaubt. Erlaube es unter Einstellungen, Fähigkeiten, Anime-Tracker." else "The tracker has not allowed Iris to change anything yet. Allow it under Settings, Skills, Anime tracker."
         "unsupported" -> if (de) "Deine Version der Tracker-App unterstützt das Ändern noch nicht." else "Your version of the tracker app does not support changes yet."
-        "no_app" -> if (de) "Ich sehe keine Anime-Tracker-App, die mit mir sprechen darf. Siehe Einstellungen, Dienste, Anime-Tracker." else "I do not see an anime tracker app that may talk to me. See Settings, Services, Anime tracker."
+        "no_app" -> if (de) "Ich sehe keine Anime-Tracker-App, die mit mir sprechen darf. Siehe Einstellungen, Fähigkeiten, Anime-Tracker." else "I do not see an anime tracker app that may talk to me. See Settings, Skills, Anime tracker."
         else -> if (de) "Das hat nicht geklappt." else "That did not work."
     }
 }

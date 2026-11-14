@@ -55,21 +55,6 @@ fun TasksSection(state: ServicesUiState, viewModel: ServicesViewModel) {
             checked = useTasks,
             onCheckedChange = { useTasks = it; app.iris.skills.TasksChoice.set(context, it) },
         )
-        var destination by rememberSaveable { mutableStateOf(app.iris.core.CoreChoice.destination(context)) }
-        listOf("local" to R.string.reminder_dest_local, "tasks" to R.string.reminder_dest_tasks, "calendar" to R.string.reminder_dest_calendar, "both" to R.string.reminder_dest_both).forEach { (code, label) ->
-            com.anisync.android.presentation.settings.RadioSettingsItem(
-                title = stringResource(label), selected = destination == code,
-                onClick = { destination = code; app.iris.core.CoreChoice.setDestination(context, code) },
-            )
-        }
-        var useCore by rememberSaveable { mutableStateOf(app.iris.core.CoreChoice.enabled(context)) }
-        com.anisync.android.presentation.settings.SwitchSettingsItem(
-            icon = Icons.Outlined.Checklist,
-            title = stringResource(R.string.core_use_title),
-            subtitle = stringResource(R.string.core_use_desc),
-            checked = useCore,
-            onCheckedChange = { useCore = it; app.iris.core.CoreChoice.set(context, it) },
-        )
     }
     SettingsGroup {
         SettingsItem(

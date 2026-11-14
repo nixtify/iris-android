@@ -20,7 +20,7 @@ import org.stypox.dicio.iris.weather.WeatherStore
 /**
  * Weather from Breezy Weather. Iris has no weather network code, no location access and no key: Breezy Weather
  * (a separate app) shares its forecast with Iris through Android's weather broadcast, and Iris only reads what
- * it was sent. The connection is off until the user turns it on in Settings, Services.
+ * it was sent. The connection is off until the user turns it on in Settings, Skills.
  */
 class WeatherService(private val context: Context) {
     data class Status(val enabled: Boolean, val places: List<String>, val receivedAtMillis: Long?)

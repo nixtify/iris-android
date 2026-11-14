@@ -252,8 +252,8 @@ internal fun SettingsHub(onCategorySelected: (SettingsCategory) -> Unit, onBackC
                 )
             }
         } else {
-            // The bento of Orion ui/Settings.kt Hub: one wide tile, a tall one beside two small ones, one wide, two small; the
-            // pattern repeats for Iris' ten categories. A search lays the matches out two across.
+            // Three groups: the assistant itself, what it can do, and the app around it. Each group is laid out as the bento of
+            // Orion ui/Settings.kt Hub (one wide tile, a tall one beside two small ones, one wide); a search lays the matches out two across.
             @Composable fun Slot(category: CategoryData, modifier: Modifier, compact: Boolean = false) {
                 val look = settingsLook(category.key)
                 OrionBento(category.title, category.subtitle, category.icon, look.accent, look.shape, category.onClick, modifier, compact,
@@ -265,24 +265,32 @@ internal fun SettingsHub(onCategorySelected: (SettingsCategory) -> Unit, onBackC
                         pair.forEach { Slot(it, Modifier.weight(1f).fillMaxHeight(), compact = true) }
                         if (pair.size == 1) Spacer(Modifier.weight(1f))
                     }
-                } else filteredCategories.chunked(7).forEach { slots ->
-                    fun at(i: Int) = slots.getOrNull(i)
-                    at(0)?.let { Slot(it, Modifier.fillMaxWidth().height(156.dp)) }
-                    // A short last chunk ends in two small tiles side by side, like Services and Memory, not a tall one.
-                    if (slots.size == 3) Row(Modifier.height(132.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Slot(slots[1], Modifier.weight(1f).fillMaxHeight(), compact = true)
-                        Slot(slots[2], Modifier.weight(1f).fillMaxHeight(), compact = true)
-                    } else if (at(1) != null) Row(Modifier.height(268.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Slot(slots[1], Modifier.weight(1f).fillMaxHeight())
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            at(2)?.let { Slot(it, Modifier.fillMaxWidth().weight(1f), compact = true) }
-                            at(3)?.let { Slot(it, Modifier.fillMaxWidth().weight(1f), compact = true) }
+                } else listOf(
+                    R.string.settings_group_assistant to listOf("general", "speech", "voice", "ai", "memory"),
+                    R.string.settings_group_skills to listOf("services", "favorites"),
+                    R.string.settings_group_app to listOf("lookandfeel", "storage", "about"),
+                ).forEach { (label, keys) ->
+                    val slots = keys.mapNotNull { key -> filteredCategories.firstOrNull { it.key == key } }
+                    if (slots.isEmpty()) return@forEach
+                    SettingsSectionLabel(stringResource(label))
+                    Slot(slots[0], Modifier.fillMaxWidth().height(156.dp))
+                    when (slots.size) {
+                        1 -> {}
+                        2 -> Slot(slots[1], Modifier.fillMaxWidth().height(140.dp))
+                        3 -> Row(Modifier.height(132.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Slot(slots[1], Modifier.weight(1f).fillMaxHeight(), compact = true)
+                            Slot(slots[2], Modifier.weight(1f).fillMaxHeight(), compact = true)
                         }
-                    }
-                    at(4)?.let { Slot(it, Modifier.fillMaxWidth().height(140.dp)) }
-                    if (at(5) != null) Row(Modifier.height(132.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Slot(slots[5], Modifier.weight(1f).fillMaxHeight(), compact = true)
-                        at(6)?.let { Slot(it, Modifier.weight(1f).fillMaxHeight(), compact = true) } ?: Spacer(Modifier.weight(1f))
+                        else -> {
+                            Row(Modifier.height(268.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Slot(slots[1], Modifier.weight(1f).fillMaxHeight())
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Slot(slots[2], Modifier.fillMaxWidth().weight(1f), compact = true)
+                                    Slot(slots[3], Modifier.fillMaxWidth().weight(1f), compact = true)
+                                }
+                            }
+                            slots.drop(4).forEach { Slot(it, Modifier.fillMaxWidth().height(140.dp)) }
+                        }
                     }
                 }
             }
