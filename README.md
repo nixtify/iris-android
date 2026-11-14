@@ -104,7 +104,7 @@ Iris is free software and exists because of these projects. Each keeps its own l
 | [UniFFI](https://github.com/mozilla/uniffi-rs), [JNA](https://github.com/java-native-access/jna) and the Rust crates of the core (serde, regex, jiff, toml) | Linking the Rust core into the app | MPL-2.0, Apache-2.0, MIT / Apache-2.0 |
 | [Ari](https://github.com/ari-digital-assistant) by Keith Vassallo | Design reference for the core's skill contract (no code taken) | GPL-3.0 / Apache-2.0 |
 | [paraphrase-multilingual-MiniLM-L12-v2](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2) | Starting point of the Brain (pruned to 6 layers, trained further) | Apache-2.0 |
-| [Google Sans Flex](https://github.com/googlefonts/googlesansflex) | App typeface | OFL-1.1 |
+| [Google Sans Flex](https://github.com/googlefonts/googlesans-flex) | App typeface | OFL-1.1 |
 | Jetpack Compose, Material 3, Navigation, Hilt, Coil, OkHttp, kotlinx, MaterialKolor, Reorderable, jsoup, exp4j and more | Libraries | Apache-2.0 / MIT, see **Settings, About, Open source licenses** |
 
 **Works with (separate apps and services, not included):** [Audile](https://github.com/AudileTeam/Audile) (song recognition, GPL-3.0-or-later), [Breezy Weather](https://github.com/breezy-weather/breezy-weather) (weather, LGPL-3.0), [Tasks.org](https://github.com/tasks/tasks) (tasks, GPL-3.0), [WebUntis](https://www.webuntis.com), [Lumo by Proton](https://lumo.proton.me), [OpenRouter](https://openrouter.ai), Genius, Odesli and Lingva (online features, only after your consent).

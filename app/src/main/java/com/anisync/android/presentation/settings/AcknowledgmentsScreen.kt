@@ -41,7 +41,7 @@ fun AcknowledgmentsScreen(
             Credit(R.string.ack_role_minilm, "paraphrase-multilingual-MiniLM-L12-v2", "Apache-2.0", null, "https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"),
             Credit(R.string.ack_role_onnx, "ONNX Runtime", "MIT", null, "https://onnxruntime.ai"),
             Credit(R.string.ack_role_sherpa, "sherpa-onnx, Silero VAD, Smart Turn", "Apache-2.0, MIT, BSD-2-Clause", null, "https://github.com/k2-fsa/sherpa-onnx"),
-            Credit(R.string.ack_role_font, "Google Sans Flex", "OFL-1.1", null, "https://github.com/googlefonts/googlesansflex"),
+            Credit(R.string.ack_role_font, "Google Sans Flex", "OFL-1.1", null, "https://github.com/googlefonts/googlesans-flex"),
         ),
         R.string.ack_section_works_with to listOf(
             Credit(R.string.ack_role_audile, "Audile", "GPL-3.0-or-later", null, "https://github.com/AudileTeam/Audile"),

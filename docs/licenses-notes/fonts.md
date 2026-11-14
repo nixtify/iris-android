@@ -2,7 +2,7 @@
 
 One font ships inside the APK (`app/src/main/res/font/google_sans_flex.ttf`): **Google Sans Flex**, a variable font.
 
-- **Upstream:** https://github.com/googlefonts/googlesansflex
+- **Upstream:** https://github.com/googlefonts/googlesans-flex
 - **License:** SIL Open Font License, Version 1.1. Full text: [`../../licenses/OFL-1.1.txt`](../../licenses/OFL-1.1.txt)
 - **Copyright:** The Google Sans Flex Project Authors
 
