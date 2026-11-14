@@ -363,7 +363,7 @@ val verifyBetaBrain by tasks.registering {
     doLast {
         val model = file("src/main/assets/brain/brain.onnx")
         check(model.isFile && model.length() > 1024) {
-            "Release blocked: the trained src/main/assets/brain/brain.onnx is missing. Restore and validate the trained export before distributing an assistant APK."
+            "Release blocked: src/main/assets/brain/brain.onnx is missing. The irisCore task copies it from core/models/brain; run the build through Gradle."
         }
     }
 }
@@ -378,9 +378,10 @@ if (file("libs-test/onnxruntime-1.28.0.jar").exists()) {
 // The Rust core (git submodule `core`, repository madebycli/iris-core): native library and Kotlin bindings are generated into app/src/main.
 val irisCore = tasks.register<Exec>("irisCore") {
     val core = rootProject.file("core")
-    inputs.files(fileTree(core) { include("crates/**/*.rs", "crates/**/*.toml", "lang/*.toml", "Cargo.toml", "Cargo.lock", "build-android.sh") })
+    inputs.files(fileTree(core) { include("crates/**/*.rs", "crates/**/*.toml", "lang/*.toml", "Cargo.toml", "Cargo.lock", "build-android.sh", "models/brain/*") })
     outputs.dir("src/main/jniLibs/arm64-v8a")
     outputs.dir("src/main/java/uniffi")
+    outputs.dir("src/main/assets/brain") // the trained network, copied from the core
     outputs.file(core.resolve("target/debug/libiris_ffi.so")) // the desktop library the JVM tests load
     val ndk = System.getenv("ANDROID_NDK_HOME") ?: (System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT") ?: rootProject.file("local.properties").takeIf { it.exists() }?.readLines()?.firstOrNull { it.startsWith("sdk.dir=") }?.substringAfter("="))?.let { File(it, "ndk") }?.listFiles()?.filter { it.isDirectory }?.maxByOrNull { it.name }?.absolutePath
     if (ndk != null) environment("ANDROID_NDK_HOME", ndk)

@@ -7,7 +7,7 @@ from spec import HEADS
 from tok import Unigram
 from model import IrisBrain, Flat, encode
 HERE = os.path.dirname(__file__); ROOT = os.path.dirname(os.path.dirname(HERE))
-ASSETS = os.path.join(ROOT, "app/src/main/assets/brain"); GOLD = os.path.join(ROOT, "app/src/test/resources/brain")
+ASSETS = os.path.join(ROOT, "core/models/brain")  # the network lives in the core repository; the app copies it at build time; GOLD = os.path.join(ROOT, "app/src/test/resources/brain")
 
 
 def main():
