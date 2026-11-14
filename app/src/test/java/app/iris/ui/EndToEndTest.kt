@@ -18,8 +18,8 @@ import org.robolectric.annotation.Config
 class EndToEndTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)
-    private var assistant = Assistant(context)
-    private fun fresh() { java.util.Locale.setDefault(java.util.Locale.GERMAN); EntryKind.entries.forEach { k -> store.all(k).forEach { store.delete(it.id) } }; assistant = Assistant(context) }
+    private var assistant = Assistant(context).also { app.iris.core.CoreChoice.set(context, System.getProperty("iris.core") == "true") }
+    private fun fresh() { app.iris.core.CoreBridge.reset(); java.util.Locale.setDefault(java.util.Locale.GERMAN); EntryKind.entries.forEach { k -> store.all(k).forEach { store.delete(it.id) } }; assistant = Assistant(context) }
     /** The assistant runs on its own thread, as in the app; this thread keeps the main looper turning so work that needs the main thread can finish. */
     private fun say(text: String): app.iris.assistant.Reply {
         val out = java.util.concurrent.atomic.AtomicReference<app.iris.assistant.Reply>()
@@ -63,6 +63,9 @@ class EndToEndTest {
     private fun fill(vararg items: String, list: String = "Einkauf") { store.putAll(items.map { app.iris.local.LocalEntry(kind = EntryKind.LIST_ITEM, title = it, collection = list) }) }
 
     @Test fun theWholeSetup() {
+        // with -Piris.core=true every sentence of this class goes through the Rust core first: prove it is really on
+        fresh(); say("Timer für 5 Minuten")
+        check("the core answers when it is switched on", System.getProperty("iris.core") != "true" || assistant.lastLogNote().contains("rust core")) { "prop=${System.getProperty("iris.core")} enabled=${app.iris.core.CoreChoice.enabled(context)} " + assistant.lastLogNote() }
         // adding to a list: with the list named, without it, in loose words
         listOf("Füge Milch zur Einkaufsliste hinzu", "Setze Milch auf die Einkaufsliste", "Schreib mir bitte Milch auf die Einkaufsliste", "Packe Milch auf die Liste Einkauf", "Ich bräuchte noch Milch auf meinem Einkaufszettel",
             "Auf meiner Einkaufsliste fehlt noch Milch", "Vergiss nicht Milch auf die Liste zu setzen", "Ich muss Milch kaufen", "Kannst du Milch zur Einkaufsliste hinzufügen", "Milch auf die Einkaufsliste", "Pack Milch auf meinen Einkaufszettel",

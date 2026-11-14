@@ -33,6 +33,14 @@ object CoreBridge {
     private var core: IrisCore? = null
     private var broken = false
 
+    /** Whether a skill of the core is waiting for an answer (the microphone should open again). */
+    @Synchronized
+    fun awaitingAnswer(): Boolean = core?.awaitsAnswer() ?: false
+
+    /** Drops the loaded core and everything it remembers (open questions, the list talked about last). For tests. */
+    @Synchronized
+    internal fun reset() { core = null }
+
     /** The core's answer, or null when it is not available or did not claim the sentence. */
     @Synchronized
     fun ask(context: Context, text: String, lang: String): CoreReply? {
@@ -124,8 +132,10 @@ private class AndroidPhone(private val context: Context) : Phone {
     override fun putEntry(entry: String) { store.put(CoreBridge.entryOf(JSONObject(entry))) }
     override fun deleteEntry(id: String): Boolean = store.delete(id)
 
-    override fun classify(text: String, lang: String): String = runBlocking {
-        val acts = BrainRuntime.understand(context, BrainContext(), text)?.acts.orEmpty()
+    override fun classify(text: String, lang: String, context: String): String = runBlocking {
+        val c = JSONObject(context)
+        val ctx = BrainContext(last = c.optString("last"), last2 = c.optString("last2"), expect = c.optString("expect"), slot = c.optString("slot"), age = c.optInt("age"))
+        val acts = BrainRuntime.understand(this@AndroidPhone.context, ctx, text)?.acts.orEmpty()
         JSONArray(acts.take(3).map { JSONObject().put("label", it.label).put("p", it.p.toDouble()) }).toString()
     }
 }

@@ -32,8 +32,13 @@ class FeatureStormTest {
     private var checks = 0
     private var round = ""
 
-    private fun reset() { EntryKind.entries.forEach { k -> store.all(k).forEach { store.delete(it.id) } }; actions = LocalActions(context) }
-    private fun say(text: String) = runBlocking { actions.handle(text, Locale.GERMAN) }
+    /** With -Piris.core=true the same sentences go through the Rust core instead of the Kotlin rules. */
+    private val core = System.getProperty("iris.core") == "true"
+    private fun waiting() = if (core) app.iris.core.CoreBridge.awaitingAnswer() else actions.awaitingAnswer
+    private fun reset() { app.iris.core.CoreBridge.reset(); EntryKind.entries.forEach { k -> store.all(k).forEach { store.delete(it.id) } }; actions = LocalActions(context) }
+    private fun say(text: String): app.iris.assistant.Reply? = if (core) {
+        app.iris.core.CoreBridge.ask(context, text, "de")?.let { r -> app.iris.assistant.Reply(r.text, ok = r.ok, card = r.entries.takeIf { it.isNotEmpty() }?.let { actions.card(it, true, r.cardTitle) }) }
+    } else runBlocking { actions.handle(text, Locale.GERMAN) }
     private fun titles(kind: EntryKind, list: String? = null) = store.all(kind).filter { list == null || app.iris.local.LocalCommands.sameList(it.collection, list) }.map { it.title }.sorted()
     private fun open(list: String) = store.all(EntryKind.LIST_ITEM).filter { it.pending && app.iris.local.LocalCommands.sameList(it.collection, list) }.map { it.title }.sorted()
     private fun cardTitles(r: app.iris.assistant.Reply?) = (r?.card as? ChatCard.LocalItems)?.items?.map { it.title }.orEmpty().sorted()
@@ -171,7 +176,7 @@ class FeatureStormTest {
                 say(word)
                 val after = store.all(EntryKind.LIST_ITEM).size + store.all(EntryKind.NOTE).size + store.all(EntryKind.REMINDER).size + store.all(EntryKind.TIMER).size
                 val stray = store.all(EntryKind.LIST_ITEM).any { it.title.equals(word, true) } || store.all(EntryKind.NOTE).any { it.title.equals(word, true) } || store.all(EntryKind.REMINDER).any { it.title.equals(word, true) }
-                check("“$word” closes the question of “$flow”", !actions.awaitingAnswer) { "still open" }
+                check("“$word” closes the question of “$flow”", !waiting()) { "still open" }
                 check("“$word” saves nothing in “$flow”", after <= before && !stray) { "before $before after $after stray=$stray" }
             }
         } }
@@ -192,7 +197,7 @@ class FeatureStormTest {
         case("guided list: many answers") {
             say("Erstelle einen neuen Eintrag"); say("Spiele"); say("Zelda"); say("Und noch Mario auf die Liste"); say("ja"); say("Tetris und Pong"); say("Das war's")
             check("all games, no filler", open("Spiele") == listOf("Mario", "Pong", "Tetris", "Zelda")) { "${open("Spiele")}" }
-            check("ended", !actions.awaitingAnswer)
+            check("ended", !waiting())
         }
         case("mixed features in a row") {
             say("Timer für 5 Minuten"); say("Notiere Milch kaufen"); say("Erinnere mich in 10 Minuten an die Wäsche"); say("Füge Brot zur Einkaufsliste hinzu")
@@ -234,7 +239,7 @@ class FeatureStormTest {
         case("to be reminded") { say("Ich möchte um 18 Uhr an den Einkauf erinnert werden"); check("18:00 Einkauf", one()?.title == "Einkauf" && hm(one()) == (18 to 0)) { "${store.all(EntryKind.REMINDER).map { it.title }} ${hm(one())}" } }
         case("colon") { say("Setze eine Erinnerung für 17 Uhr: Mama anrufen"); check("17:00 Mama anrufen", one()?.title == "Mama anrufen" && hm(one()) == (17 to 0)) { "${store.all(EntryKind.REMINDER).map { it.title }} ${hm(one())}" } }
         case("label first") { say("Erinnerung: Zahnarzt morgen um 9"); check("9:00 Zahnarzt", one()?.title == "Zahnarzt" && hm(one()) == (9 to 0)) { "${store.all(EntryKind.REMINDER).map { it.title }} ${hm(one())}" } }
-        case("tomorrow early") { say("Mach mir eine Erinnerung für morgen früh Müll rausbringen"); check("Müll rausbringen planned or asked", one()?.title == "Müll rausbringen" || actions.awaitingAnswer) { "${store.all(EntryKind.REMINDER).map { it.title }}" } }
+        case("tomorrow early") { say("Mach mir eine Erinnerung für morgen früh Müll rausbringen"); check("Müll rausbringen planned or asked", one()?.title == "Müll rausbringen" || waiting()) { "${store.all(EntryKind.REMINDER).map { it.title }}" } }
         case("an 16:30") { say("Erinnere mich an 16:30 Uhr Hund"); check("Hund 16:30", one()?.title == "Hund" && hm(one()) == (16 to 30)) { "${store.all(EntryKind.REMINDER).map { it.title }} ${hm(one())}" } }
         case("spoken numbers") { say("Erinnere mich um sechzehn Uhr dreißig an den Hund"); check("Hund 16:30", one()?.title == "Hund" && hm(one()) == (16 to 30)) { "${store.all(EntryKind.REMINDER).map { it.title }} ${hm(one())}" } }
         case("time only, then name") { say("Erinnere mich in 5 Minuten"); say("an die Pizza"); check("Pizza in 5", one()?.title == "Pizza") { "${store.all(EntryKind.REMINDER).map { it.title }}" } }
@@ -254,8 +259,8 @@ class FeatureStormTest {
         listOf("Streich Milch", "Nimm Milch von der Einkaufsliste", "Lösche die Milch von der Einkaufsliste", "Entferne die Milch", "Lösche Milch bitte").forEach { u -> case(u, items) { say(u); check("“$u” removes Milch", titles(EntryKind.LIST_ITEM) == listOf("Brot")) { "got ${titles(EntryKind.LIST_ITEM)}" } } }
         case("everything from the list", items) { say("Alles von der Einkaufsliste abhaken"); check("all ticked", open("Einkauf").isEmpty()) { "${open("Einkauf")}" } }
         listOf("Brich ab", "Lass das", "Nee doch nicht", "Stopp vergiss es", "Okay stopp", "Abbrechen bitte", "Lass mal", "Vergiss das").forEach { u ->
-            case("$u in a reminder") { say("Erstelle eine Erinnerung"); say(u); check("“$u” ends it", !actions.awaitingAnswer && store.all(EntryKind.REMINDER).isEmpty()) { "open=${actions.awaitingAnswer}" } }
-            case("$u in a list") { say("Setze Hund auf die Liste"); say(u); check("“$u” ends the list question", !actions.awaitingAnswer && store.all(EntryKind.LIST_ITEM).isEmpty()) { "open=${actions.awaitingAnswer} ${titles(EntryKind.LIST_ITEM)}" } }
+            case("$u in a reminder") { say("Erstelle eine Erinnerung"); say(u); check("“$u” ends it", !waiting() && store.all(EntryKind.REMINDER).isEmpty()) { "open=${waiting()}" } }
+            case("$u in a list") { say("Setze Hund auf die Liste"); say(u); check("“$u” ends the list question", !waiting() && store.all(EntryKind.LIST_ITEM).isEmpty()) { "open=${waiting()} ${titles(EntryKind.LIST_ITEM)}" } }
         }
     }
 
@@ -270,7 +275,7 @@ class FeatureStormTest {
         foreign.forEach { u -> case("foreign: $u") { val r = say(u); val any = EntryKind.entries.any { store.all(it).isNotEmpty() }
             // A few of these are ours by design (Wecker/Termine are the device's or the calendar's); what must not happen is that a list, note, reminder or timer is made or changed.
             check("“$u” makes nothing of ours", !any) { "made ${EntryKind.entries.map { k -> store.all(k).map { it.title } }} reply=${r?.text}" }
-            check("“$u” leaves no question open", !actions.awaitingAnswer || r == null) { "open: ${r?.text}" } } }
+            check("“$u” leaves no question open", !waiting() || r == null) { "open: ${r?.text}" } } }
     }
 
     private fun round14() { round = "R14 random conversations"
