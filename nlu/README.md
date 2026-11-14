@@ -31,3 +31,13 @@ for open questions. Held-out sets in `data/` (`test`, `blind` … `blind9`, `mus
 ## Rules
 No real personal data (lessons, teachers, rooms, places, contacts, accounts); no secrets or APKs in git; honest numbers only (say which sets are development sets).
 Labels and heads are a contract with the app: do not rename or add one without the matching change in `Assistant.kt` / `FrameBuilder.kt`.
+
+## Training from the skills, and the gate
+
+- `brain/skill_templates.py` reads the `[training]` templates of every skill of the Rust core
+  (`core/crates/iris-skills/data/<skill>/<lang>.toml`; the manifest says which act an intent means) and
+  `brain/build_data.py` adds them to the training data. A new skill or language brings its own sentences.
+  `python skill_templates.py` checks that every act it names exists in `build/acts.json`.
+- `brain/gate.py` is the check a retrained network has to pass: `python gate.py --write-baseline` stores the
+  measurement of the shipped network in `data/baseline.json`; `python gate.py` fails (exit 1) when a held-out
+  set loses more than 2 points of right-when-sure accuracy (3 of plain accuracy) or a context or follow-up case.
