@@ -18,6 +18,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** Additional native skills. Own short-lived questions never alter the neural model or its contract. */
+/**
+ * Deprecated: timers, reminders, lists and notes are carried out by the Rust core (core/) first; this class is the fallback while it is
+ * switched off or cannot load, and goes away with [LocalCommands] (see core/docs/MIGRATION.md). Do not add behaviour here.
+ */
 class LocalActions(private val context: Context) {
     private val store = LocalStore(context)
     private val scheduler = ReminderScheduler(context)

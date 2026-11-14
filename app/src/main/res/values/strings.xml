@@ -462,8 +462,8 @@
     <string name="card_title_messages">School messages</string>
     <string name="tasks_org_use_title">Use the Tasks.org app</string>
     <string name="tasks_org_use_desc">Off: reminders, lists and notes stay inside Iris. On: say “in Tasks” to use the Tasks app.</string>
-    <string name="core_use_title">New engine (experimental)</string>
-    <string name="core_use_desc">Timers, reminders, lists and notes are answered by the new Rust core. Switch off if something behaves worse.</string>
+    <string name="core_use_title">Rust core (new engine)</string>
+    <string name="core_use_desc">Timers, reminders, lists, notes, alarms and the clock are handled by the Rust core. Switch off only to fall back to the old rules, which are being removed.</string>
     <string name="reminder_dest_local">Reminders stay in Iris</string>
     <string name="reminder_dest_tasks">Reminders go to the task list (CalDAV)</string>
     <string name="reminder_dest_calendar">Reminders go to the calendar</string>

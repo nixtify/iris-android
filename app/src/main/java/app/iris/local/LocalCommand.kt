@@ -37,6 +37,11 @@ sealed interface LocalCommand {
     data object Cancel : LocalCommand
 }
 
+/**
+ * Deprecated: the Rust core (core/, repository madebycli/iris-core) understands these sentences now and runs first. This grammar is only the
+ * fallback while the core is switched off or cannot load, and is deleted once the core has run on phones (see core/docs/MIGRATION.md).
+ * Do not add rules here: add a spec line and fix the core.
+ */
 object LocalCommands {
     private fun rx(s: String) = Regex(s, setOf(RegexOption.IGNORE_CASE))
     private fun clean(input: String): String = input.trim().trimEnd('.', '!', '?').trim().replace(rx("[, ]+bitte[, ]+"), " ").replace(rx("^(?:(?:äh+m*|ähm|öh|hmm+|uh+m*|um)[, ]+)+"), "").replace(rx("[, ]+(?:bitte|danke(?:schön)?|vielen dank|bitte schön)$"), "").let(::speechRepairs)

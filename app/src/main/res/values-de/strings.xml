@@ -110,8 +110,8 @@
     <string name="onb_other_models">Andere wählen</string>
     <string name="settings_general">Allgemein</string>
     <string name="settings_general_desc">Sprache, Zeitformat und Bedienung</string>
-    <string name="core_use_title">Neuer Kern (experimentell)</string>
-    <string name="core_use_desc">Timer, Erinnerungen, Listen und Notizen beantwortet der neue Rust-Kern. Ausschalten, wenn etwas schlechter läuft.</string>
+    <string name="core_use_title">Rust-Kern (neue Engine)</string>
+    <string name="core_use_desc">Timer, Erinnerungen, Listen, Notizen, Wecker und Uhrzeit beantwortet der Rust-Kern. Nur ausschalten, um auf die alten Regeln zurückzufallen, die entfernt werden.</string>
     <string name="reminder_dest_local">Erinnerungen bleiben in Iris</string>
     <string name="reminder_dest_tasks">Erinnerungen in die Aufgabenliste (CalDAV)</string>
     <string name="reminder_dest_calendar">Erinnerungen in den Kalender</string>

@@ -15,10 +15,13 @@ import uniffi.iris_ffi.IrisCore
 import uniffi.iris_ffi.Phone
 import java.time.ZoneId
 
-/** Whether the Rust core answers first. Off by default while it is being tried on real phones. */
+/**
+ * Whether the Rust core answers first. On by default: the core is the assistant's front door. Switching it off falls back to the
+ * old Kotlin rules (LocalCommands, LocalActions), which are deprecated and will be removed once the core has run on phones.
+ */
 object CoreChoice {
     private fun prefs(context: Context) = context.getSharedPreferences("iris-local", Context.MODE_PRIVATE)
-    fun enabled(context: Context): Boolean = prefs(context).getBoolean("rust_core", false)
+    fun enabled(context: Context): Boolean = prefs(context).getBoolean("rust_core", true)
     fun set(context: Context, value: Boolean) { prefs(context).edit().putBoolean("rust_core", value).apply() }
     /** Where a reminder is kept: "local" (Iris), "tasks" (CalDAV list), "calendar", or "both". The core reads it as the setting `reminder.destination`. */
     fun destination(context: Context): String = prefs(context).getString("reminder.destination", "local") ?: "local"
