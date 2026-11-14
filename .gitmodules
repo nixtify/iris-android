@@ -25,3 +25,6 @@
 [submodule "marmalade-stt/third_party/simple-sentencepiece"]
 	path = marmalade-stt/third_party/simple-sentencepiece
 	url = https://github.com/pkufool/simple-sentencepiece.git
+[submodule "core"]
+	path = core
+	url = https://github.com/madebycli/iris-core

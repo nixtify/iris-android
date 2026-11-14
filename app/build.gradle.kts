@@ -374,7 +374,7 @@ if (file("libs-test/onnxruntime-1.28.0.jar").exists()) {
     configurations.matching { it.name.endsWith("UnitTestRuntimeClasspath") }.configureEach { exclude(group = "com.microsoft.onnxruntime", module = "onnxruntime-android") }
 }
 
-// The Rust core: native library and Kotlin bindings are generated into app/src/main by core/build-android.sh.
+// The Rust core (git submodule `core`, repository madebycli/iris-core): native library and Kotlin bindings are generated into app/src/main.
 val irisCore = tasks.register<Exec>("irisCore") {
     val core = rootProject.file("core")
     inputs.files(fileTree(core) { include("crates/**/*.rs", "crates/**/*.toml", "lang/*.toml", "Cargo.toml", "Cargo.lock", "build-android.sh") })
@@ -382,6 +382,6 @@ val irisCore = tasks.register<Exec>("irisCore") {
     outputs.dir("src/main/java/uniffi")
     val ndk = System.getenv("ANDROID_NDK_HOME") ?: (System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT") ?: rootProject.file("local.properties").takeIf { it.exists() }?.readLines()?.firstOrNull { it.startsWith("sdk.dir=") }?.substringAfter("="))?.let { File(it, "ndk") }?.listFiles()?.filter { it.isDirectory }?.maxByOrNull { it.name }?.absolutePath
     if (ndk != null) environment("ANDROID_NDK_HOME", ndk)
-    commandLine("bash", core.resolve("build-android.sh").absolutePath)
+    commandLine("bash", core.resolve("build-android.sh").absolutePath, file("src/main").absolutePath)
 }
 tasks.named("preBuild") { dependsOn(irisCore) }

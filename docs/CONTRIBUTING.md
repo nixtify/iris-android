@@ -27,7 +27,8 @@ Describe what changed and why, and mention how you tested it (device, Android ve
 
 ## The Rust core
 
-The assistant's logic is moving into `core/` (see `docs/ARCHITECTURE_CORE.md`). Building the
-app builds the core, so you need Rust (`rustup target add aarch64-linux-android`),
-`cargo install cargo-ndk` and an Android NDK. `cd core && cargo test` runs the core's tests
-on your machine without Android.
+The assistant's logic is moving into [iris-core](https://github.com/madebycli/iris-core), a git
+submodule at `core/` (`git submodule update --init core`). Building the app builds the core, so
+you need Rust (`rustup target add aarch64-linux-android`), `cargo install cargo-ndk` and an
+Android NDK. `cd core && cargo test` runs the core's tests on your machine without Android.
+See `docs/ARCHITECTURE_CORE.md`.
