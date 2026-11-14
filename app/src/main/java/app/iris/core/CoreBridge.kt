@@ -20,6 +20,9 @@ object CoreChoice {
     private fun prefs(context: Context) = context.getSharedPreferences("iris-local", Context.MODE_PRIVATE)
     fun enabled(context: Context): Boolean = prefs(context).getBoolean("rust_core", false)
     fun set(context: Context, value: Boolean) { prefs(context).edit().putBoolean("rust_core", value).apply() }
+    /** Where a reminder is kept: "local" (Iris), "tasks" (CalDAV list), "calendar", or "both". The core reads it as the setting `reminder.destination`. */
+    fun destination(context: Context): String = prefs(context).getString("reminder.destination", "local") ?: "local"
+    fun setDestination(context: Context, value: String) { prefs(context).edit().putString("reminder.destination", value).apply() }
 }
 
 /** What the core answered, in the app's own types. */
@@ -78,10 +81,31 @@ private class AndroidPhone(private val context: Context) : Phone {
     override fun schedule(entry: String): Boolean = scheduler.schedule(CoreBridge.entryOf(JSONObject(entry)))
     override fun unschedule(id: String) { store.get(id)?.let(scheduler::cancel) }
 
-    // The task app and the calendar are not connected to the core yet: a reminder then stays in Iris and the reply says so.
-    override fun taskLists(): String? = null
-    override fun createTask(task: String): String? = null
-    override fun createEvent(event: String): String? = null
+    // Where a reminder may go besides Iris itself: the CalDAV task list and the device calendar. The destination is a setting.
+    private val caldav by lazy { app.iris.skills.CalDavTasks(context) }
+
+    override fun taskLists(): String? =
+        if (caldav.configured) JSONArray().put(JSONObject().put("id", "caldav").put("name", "CalDAV")).toString() else null
+
+    override fun createTask(task: String): String? {
+        if (!caldav.configured) return null
+        val t = JSONObject(task)
+        val due = if (t.isNull("due_at")) null else java.time.Instant.ofEpochMilli(t.getLong("due_at")).atZone(ZoneId.systemDefault()).toLocalDate()
+        val result = runBlocking { caldav.add(t.getString("title"), due) }
+        return if (result is app.iris.skills.TaskResult.Ok<*>) "CalDAV" else null
+    }
+
+    override fun createEvent(event: String): String? {
+        val e = JSONObject(event)
+        return runBlocking {
+            val service = app.iris.skills.CalendarService(context)
+            val calendar = service.writableCalendars().firstOrNull() ?: return@runBlocking null
+            val title = e.getString("title")
+            val start = java.time.Instant.ofEpochMilli(e.getLong("start_at"))
+            val draft = org.stypox.dicio.iris.calendar.CalendarDraft(title = title, minutes = e.optLong("minutes", 30))
+            if (service.create(draft, calendar, start)) calendar.name else null
+        }
+    }
 
     override fun entries(kind: String?): String = JSONArray(store.all(kind?.let(EntryKind::valueOf)).map(CoreBridge::json)).toString()
     override fun entry(id: String): String? = store.get(id)?.let { CoreBridge.json(it).toString() }
