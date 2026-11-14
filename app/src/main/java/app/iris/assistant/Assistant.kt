@@ -450,6 +450,13 @@ class Assistant @Inject constructor(
         fun say(situation: Situation, slots: Map<String, String> = emptyMap()): String =
             persona.render(situation, slots) ?: ""
 
+        // The Rust core answers first when it is switched on; what it does not claim goes the Kotlin way below.
+        if (app.iris.core.CoreChoice.enabled(context) && pending == null && !localActions.awaitingAnswer) {
+            app.iris.core.CoreBridge.ask(context, input, lang)?.let { r ->
+                skill = "core"; netPath = "rust core ${r.skill}/${r.intent}"
+                return Reply(r.text, ok = r.ok, card = r.entries.takeIf { it.isNotEmpty() }?.let { localActions.card(it, lang == "de", r.cardTitle) })
+            }
+        }
         // Backing out works everywhere: whatever the network was waiting for is dropped (a question of the lists has its own, gentler ending).
         if (pending != null && !localActions.awaitingAnswer && org.stypox.dicio.iris.nlu.Fallback.wordCount(input) <= 4 && app.iris.local.LocalCommands.isCancelWord(input)) {
             pending = null; offers = emptyList()

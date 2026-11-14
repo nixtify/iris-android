@@ -1,0 +1,66 @@
+package app.iris.ui
+
+import android.app.Application
+import androidx.test.core.app.ApplicationProvider
+import app.iris.assistant.Assistant
+import app.iris.core.CoreChoice
+import app.iris.local.EntryKind
+import app.iris.local.LocalStore
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** The Rust core inside the app: a sentence goes through the assistant into the core, and what the core stores is in the app's own database. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = Application::class)
+class CoreBridgeTest {
+    private val context = ApplicationProvider.getApplicationContext<Application>()
+    private val store = LocalStore(context)
+
+    @org.junit.Before fun empty() { EntryKind.entries.forEach { k -> store.all(k).forEach { store.delete(it.id) } } }
+
+    private fun say(assistant: Assistant, text: String): app.iris.assistant.Reply {
+        val out = java.util.concurrent.atomic.AtomicReference<app.iris.assistant.Reply>()
+        val t = Thread { out.set(runBlocking { assistant.respond(text) }) }
+        t.start()
+        val end = System.currentTimeMillis() + 30_000
+        while (t.isAlive && System.currentTimeMillis() < end) { org.robolectric.shadows.ShadowLooper.idleMainLooper(50, java.util.concurrent.TimeUnit.MILLISECONDS); t.join(10) }
+        return out.get()
+    }
+
+    @Test fun theCoreAnswersWhenSwitchedOn() {
+        java.util.Locale.setDefault(java.util.Locale.GERMAN)
+        CoreChoice.set(context, true)
+        val assistant = Assistant(context)
+
+        val reminder = say(assistant, "Erinnere mich morgen um 8 Uhr an den Zahnarzt")
+        assertTrue(reminder.text, reminder.text.contains("Zahnarzt") && reminder.text.contains("8:00"))
+        assertTrue(assistant.lastLogNote(), assistant.lastLogNote().contains("rust core reminder/create"))
+        assertEquals(listOf("Zahnarzt"), store.all(EntryKind.REMINDER).map { it.title })
+
+        say(assistant, "Füge Milch und Brot zur Einkaufsliste hinzu")
+        assertEquals(setOf("Milch", "Brot"), store.all(EntryKind.LIST_ITEM).map { it.title }.toSet())
+        assertEquals("Einkauf", store.all(EntryKind.LIST_ITEM).first().collection)
+
+        // a guided flow keeps its question inside the core
+        say(assistant, "Erstelle einen Timer")
+        say(assistant, "10 Minuten")
+        assertEquals(600_000L, store.all(EntryKind.TIMER).single().durationMs)
+
+        // what the core does not claim still gets the app's own answer
+        val other = say(assistant, "Wie spät ist es")
+        assertTrue(other.text, other.text.isNotBlank() && !assistant.lastLogNote().contains("rust core"))
+    }
+
+    @Test fun switchedOffNothingChanges() {
+        java.util.Locale.setDefault(java.util.Locale.GERMAN)
+        CoreChoice.set(context, false)
+        val assistant = Assistant(context)
+        say(assistant, "Erinnere mich morgen um 8 Uhr an den Zahnarzt")
+        assertTrue(assistant.lastLogNote(), !assistant.lastLogNote().contains("rust core"))
+    }
+}

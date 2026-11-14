@@ -462,4 +462,6 @@
     <string name="card_title_messages">School messages</string>
     <string name="tasks_org_use_title">Use the Tasks.org app</string>
     <string name="tasks_org_use_desc">Off: reminders, lists and notes stay inside Iris. On: say “in Tasks” to use the Tasks app.</string>
+    <string name="core_use_title">New engine (experimental)</string>
+    <string name="core_use_desc">Timers, reminders, lists and notes are answered by the new Rust core. Switch off if something behaves worse.</string>
 </resources>

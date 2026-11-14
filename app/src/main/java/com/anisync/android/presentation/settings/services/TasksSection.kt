@@ -55,6 +55,14 @@ fun TasksSection(state: ServicesUiState, viewModel: ServicesViewModel) {
             checked = useTasks,
             onCheckedChange = { useTasks = it; app.iris.skills.TasksChoice.set(context, it) },
         )
+        var useCore by rememberSaveable { mutableStateOf(app.iris.core.CoreChoice.enabled(context)) }
+        com.anisync.android.presentation.settings.SwitchSettingsItem(
+            icon = Icons.Outlined.Checklist,
+            title = stringResource(R.string.core_use_title),
+            subtitle = stringResource(R.string.core_use_desc),
+            checked = useCore,
+            onCheckedChange = { useCore = it; app.iris.core.CoreChoice.set(context, it) },
+        )
     }
     SettingsGroup {
         SettingsItem(

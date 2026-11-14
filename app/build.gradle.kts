@@ -270,7 +270,9 @@ android {
 tasks.withType<Test>().configureEach {
     if (providers.gradleProperty("iris.uiTests").orNull == "true") {
         useJUnit()
-        include("**/V2UiRenderTest*", "**/ChatFollowTest*", "**/GuidedListTest*", "**/FeatureStormTest*", "**/BrainSmokeTest*", "**/EndToEndTest*")
+        include("**/V2UiRenderTest*", "**/ChatFollowTest*", "**/GuidedListTest*", "**/FeatureStormTest*", "**/BrainSmokeTest*", "**/EndToEndTest*", "**/CoreBridgeTest*")
+        // the Rust core as a desktop library, built by core/build-android.sh
+        systemProperty("jna.library.path", rootProject.file("core/target/debug").absolutePath)
         systemProperty("iris.screenshotDir", layout.buildDirectory.dir("reports/ui").get().asFile.absolutePath); System.getProperty("iris.only")?.let { systemProperty("iris.only", it) }
         systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
         // Preserve the developer environment's proxy and CA configuration in the test worker.
@@ -323,6 +325,8 @@ dependencies {
     implementation(project(":marmalade-stt"))
     // The Iris Brain runs on ONNX Runtime. Speech recognition and voice output are NOT part of this app: they are external services chosen in Settings.
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.28.0")
+    // The Rust core (core/) is called through UniFFI's generated Kotlin, which uses JNA.
+    implementation("net.java.dev.jna:jna:5.17.0@aar")
     implementation("androidx.webkit:webkit:1.14.0")
     implementation("net.objecthunter:exp4j:0.4.8")
     implementation(libs.security.crypto)
@@ -335,6 +339,7 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation("org.robolectric:robolectric:4.16.1")
     testImplementation(libs.androidx.ui.test.junit4)
+    testImplementation("net.java.dev.jna:jna:5.17.0") // the desktop JNA, for tests that load the Rust core
     testImplementation("org.json:json:20240303") // JVM unit tests need a real org.json
     testImplementation("io.kotest:kotest-runner-junit5:6.0.3")
     testImplementation("io.kotest:kotest-assertions-core:6.0.3")
@@ -368,3 +373,15 @@ tasks.matching { it.name == "preStableV2betaBuild" || it.name == "prePreviewV2be
 if (file("libs-test/onnxruntime-1.28.0.jar").exists()) {
     configurations.matching { it.name.endsWith("UnitTestRuntimeClasspath") }.configureEach { exclude(group = "com.microsoft.onnxruntime", module = "onnxruntime-android") }
 }
+
+// The Rust core: native library and Kotlin bindings are generated into app/src/main by core/build-android.sh.
+val irisCore = tasks.register<Exec>("irisCore") {
+    val core = rootProject.file("core")
+    inputs.files(fileTree(core) { include("crates/**/*.rs", "crates/**/*.toml", "lang/*.toml", "Cargo.toml", "Cargo.lock", "build-android.sh") })
+    outputs.dir("src/main/jniLibs/arm64-v8a")
+    outputs.dir("src/main/java/uniffi")
+    val ndk = System.getenv("ANDROID_NDK_HOME") ?: (System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT") ?: rootProject.file("local.properties").takeIf { it.exists() }?.readLines()?.firstOrNull { it.startsWith("sdk.dir=") }?.substringAfter("="))?.let { File(it, "ndk") }?.listFiles()?.filter { it.isDirectory }?.maxByOrNull { it.name }?.absolutePath
+    if (ndk != null) environment("ANDROID_NDK_HOME", ndk)
+    commandLine("bash", core.resolve("build-android.sh").absolutePath)
+}
+tasks.named("preBuild") { dependsOn(irisCore) }

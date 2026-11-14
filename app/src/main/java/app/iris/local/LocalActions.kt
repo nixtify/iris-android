@@ -439,7 +439,7 @@ class LocalActions(private val context: Context) {
         val spoken = list.take(20).joinToString(". ") { e -> e.title + e.dueAt?.let { if (kind == EntryKind.TIMER) (if (e.paused) say(de, ", pausiert bei ", ", paused at ") else say(de, ", noch ", ", ")) + LocalFormat.duration(e.leftAt(System.currentTimeMillis()) / 1000, de) + (if (e.paused) "" else say(de, "", " left")) else ", ${timeLabel(e, de)}" }.orEmpty() } + "."
         return Reply(spoken, card = card(list, de, collection), spoken = spoken, quiet = true)
     }
-    private fun card(entries: List<LocalEntry>, de: Boolean, collection: String = ""): ChatCard.LocalItems {
+    internal fun card(entries: List<LocalEntry>, de: Boolean, collection: String = ""): ChatCard.LocalItems {
         val kind = entries.firstOrNull()?.kind ?: EntryKind.REMINDER
         val oneList = entries.map { it.collection }.distinct().singleOrNull()?.takeIf { kind == EntryKind.LIST_ITEM }
         val title = when (kind) {

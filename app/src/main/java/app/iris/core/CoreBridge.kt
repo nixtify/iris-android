@@ -1,0 +1,95 @@
+package app.iris.core
+
+import android.content.Context
+import app.iris.brain.BrainContext
+import app.iris.brain.BrainRuntime
+import app.iris.local.EntryKind
+import app.iris.local.LocalEntry
+import app.iris.local.LocalStore
+import app.iris.local.ReminderScheduler
+import app.iris.log.IrisLog
+import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
+import org.json.JSONObject
+import uniffi.iris_ffi.IrisCore
+import uniffi.iris_ffi.Phone
+import java.time.ZoneId
+
+/** Whether the Rust core answers first. Off by default while it is being tried on real phones. */
+object CoreChoice {
+    private fun prefs(context: Context) = context.getSharedPreferences("iris-local", Context.MODE_PRIVATE)
+    fun enabled(context: Context): Boolean = prefs(context).getBoolean("rust_core", false)
+    fun set(context: Context, value: Boolean) { prefs(context).edit().putBoolean("rust_core", value).apply() }
+}
+
+/** What the core answered, in the app's own types. */
+class CoreReply(val text: String, val ok: Boolean, val skill: String, val intent: String, val entries: List<LocalEntry>, val cardTitle: String)
+
+/** The Rust core (core/ in this repository), loaded on first use. */
+object CoreBridge {
+    private var core: IrisCore? = null
+    private var broken = false
+
+    /** The core's answer, or null when it is not available or did not claim the sentence. */
+    @Synchronized
+    fun ask(context: Context, text: String, lang: String): CoreReply? {
+        if (broken) return null
+        return try {
+            val engine = core ?: IrisCore(AndroidPhone(context.applicationContext)).also { core = it }
+            val json = JSONObject(engine.process(text, lang))
+            if (json.getString("kind") == "unhandled") return null
+            val card = json.optJSONObject("card")
+            val entries = when (card?.optString("type")) {
+                "entries" -> card.getJSONArray("items").let { a -> List(a.length()) { entryOf(a.getJSONObject(it)) } }
+                "timer" -> listOf(entryOf(card.getJSONObject("entry")))
+                else -> emptyList()
+            }
+            CoreReply(json.getString("text"), json.getString("kind") != "failed", json.optString("skill"), json.optString("intent"), entries, card?.optString("title").orEmpty())
+        } catch (e: Throwable) {
+            // A missing or broken native library must never take the assistant down: the Kotlin path answers.
+            IrisLog.w("Core", "rust core unavailable: ${e.javaClass.simpleName}: ${e.message?.take(120)}")
+            if (e is LinkageError) broken = true
+            null
+        }
+    }
+
+    internal fun entryOf(o: JSONObject) = LocalEntry(
+        id = o.getString("id"), kind = EntryKind.valueOf(o.getString("kind")), title = o.getString("title"),
+        collection = o.optString("collection"), dueAt = if (o.isNull("due_at")) null else o.getLong("due_at"),
+        zone = o.optString("zone").ifBlank { ZoneId.systemDefault().id }, repeat = o.optString("repeat"), pending = o.optBoolean("pending", true),
+        createdAt = o.optLong("created_at"), remainingMs = o.optLong("remaining_ms"), durationMs = o.optLong("duration_ms"),
+    )
+
+    internal fun json(e: LocalEntry): JSONObject = JSONObject()
+        .put("id", e.id).put("kind", e.kind.name).put("title", e.title).put("collection", e.collection)
+        .put("due_at", e.dueAt ?: JSONObject.NULL).put("zone", e.zone).put("repeat", e.repeat).put("pending", e.pending)
+        .put("created_at", e.createdAt).put("remaining_ms", e.remainingMs).put("duration_ms", e.durationMs)
+}
+
+/** The phone, as the core sees it. */
+private class AndroidPhone(private val context: Context) : Phone {
+    private val store = LocalStore(context)
+    private val scheduler = ReminderScheduler(context)
+
+    override fun nowMs(): Long = System.currentTimeMillis()
+    override fun zone(): String = ZoneId.systemDefault().id
+    override fun setting(key: String): String? = context.getSharedPreferences("iris-local", Context.MODE_PRIVATE).getString(key, null)
+
+    override fun schedule(entry: String): Boolean = scheduler.schedule(CoreBridge.entryOf(JSONObject(entry)))
+    override fun unschedule(id: String) { store.get(id)?.let(scheduler::cancel) }
+
+    // The task app and the calendar are not connected to the core yet: a reminder then stays in Iris and the reply says so.
+    override fun taskLists(): String? = null
+    override fun createTask(task: String): String? = null
+    override fun createEvent(event: String): String? = null
+
+    override fun entries(kind: String?): String = JSONArray(store.all(kind?.let(EntryKind::valueOf)).map(CoreBridge::json)).toString()
+    override fun entry(id: String): String? = store.get(id)?.let { CoreBridge.json(it).toString() }
+    override fun putEntry(entry: String) { store.put(CoreBridge.entryOf(JSONObject(entry))) }
+    override fun deleteEntry(id: String): Boolean = store.delete(id)
+
+    override fun classify(text: String, lang: String): String = runBlocking {
+        val acts = BrainRuntime.understand(context, BrainContext(), text)?.acts.orEmpty()
+        JSONArray(acts.take(3).map { JSONObject().put("label", it.label).put("p", it.p.toDouble()) }).toString()
+    }
+}

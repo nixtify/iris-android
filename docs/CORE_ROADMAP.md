@@ -7,37 +7,39 @@ counterpart of a feature is deleted only after its sentences pass in the core.
 
 ## Done
 
-- `iris-core`: pipeline with four tiers, language packs (de, en), time expressions (relative,
-  clock, half/quarter, parts of the day, weekdays, dates, repetition), `Skill` / `Host` /
-  `Store` contracts, replies with cards, dialogue state as data, repeating entries.
-- `iris-skills`: **timer** (set, named, several at once, query, cancel, guided) and
-  **reminder** (one sentence or guided time-first, list, next, per day, delete one / all with
-  confirmation, repetition, destination Iris / task app / calendar / both with named task
-  list and fallback to Iris when the app cannot be reached).
-- `iris-cli`: terminal, fake phone, spec runner. 117 spec checks and 6 pipeline tests pass.
+- `iris-core`: pipeline with four tiers, language packs (de, en), time expressions, `Skill` /
+  `Host` / `Store` contracts, replies with cards, dialogue state as data, small per-skill
+  memory, repeating entries.
+- `iris-skills`: **timer**, **reminder** (one sentence or guided, list, next, per day, delete,
+  repetition, destination Iris / task app / calendar / both), **lists** (named by content,
+  several entries per sentence, "und noch …", guided with "Noch etwas?", tick, remove, empty,
+  today's entries) and **notes**. 241 spec checks and 6 pipeline tests pass.
+- `iris-ffi`: UniFFI boundary (`IrisCore`, `Phone`). `core/build-android.sh` builds the
+  arm64 library and the Kotlin bindings; Gradle runs it before every build (task `irisCore`),
+  so building the app needs a Rust toolchain with `aarch64-linux-android` and `cargo-ndk`.
+- In the app: `app/iris/core/CoreBridge.kt` implements `Phone` on the app's own database,
+  scheduler and network. Behind the switch **Settings › Services › New engine (experimental)**,
+  off by default, the core answers first and the Kotlin assistant takes what it leaves.
+  `CoreBridgeTest` proves the round trip on the JVM. **Nothing was run on a phone.**
 
-Not done, and nothing in the app uses the core yet: the Android app still runs the Kotlin
-assistant. Nothing here was run on a phone.
+Decided differently than first planned: there is no SQLite store in Rust for Android; the
+app's table is the store (see `adr/0006`).
 
 ## Next, in this order
 
 Each task is self-contained. "Source" is the Kotlin that defines today's behaviour.
 
-### 1. Lists and notes skill
-Source: `app/src/main/java/app/iris/local/LocalCommand.kt`, `LocalActions.kt`; sentences in
-`EndToEndTest.kt` and `FeatureStormTest.kt`. Start from `core/specs/pending/lists_de.spec` and
-port the list and note sentences of those two tests into specs.
-Must hold: "Einkaufsliste", "Einkaufszettel" and "Liste Einkauf" are one list named
-"Einkauf"; "Spieleliste" is "Spiele"; several items in one sentence; "und noch X" continues
-the last list for ten minutes; the "Noch etwas?" flow ends on a done-word and never stores
-one; tick one / all / today's; delete one / all (asks first); read a list; notes add / read.
-Done when: every such sentence of the two Kotlin tests passes as a spec.
+### 1. On a phone
+Switch the core on, try timers, reminders, lists and notes by voice. Every sentence that goes
+wrong becomes a line in `core/specs/` before it is fixed. Check that alarms ring (the core
+plans them through `ReminderScheduler`) and that the release build's code shrinking left the
+bridge intact (keep rules are in `app/proguard-rules.pro`).
 
-### 2. SQLite store
-A `SqliteStore` implementing `Store` (`rusqlite`, feature `bundled`) in a new crate
-`iris-store`, reading and writing the table the app already has
-(`app/src/main/java/app/iris/local/LocalStore.kt` defines it). Done when: the store tests of
-`MemoryStore` behaviour pass against it and a database file written by the app is read.
+### 2. Task app and calendar on Android
+`AndroidPhone.taskLists / createTask / createEvent` return nothing yet. Connect them to
+`TasksOrg.kt` / `CalDavTasks.kt` and `CalendarService.kt`, and add the setting
+`reminder.destination` (local, tasks, calendar, both) to the settings screen. Until then a
+reminder always stays in Iris.
 
 ### 3. The network in Rust (`iris-brain`)
 Source: `app/src/main/java/app/iris/brain/*.kt` (tokenizer 52 lines, context features,
@@ -49,14 +51,10 @@ with a context argument and have the engine pass what the last reply was about.
 Done when: the golden vectors match and `nlu/brain/eval.py`'s sets score as the Kotlin
 runtime does. `brain.onnx` is never committed.
 
-### 4. The boundary (`iris-ffi`) and the Android host
-UniFFI crate exposing `process`, `fired`, registration of a host callback interface; Gradle
-builds it with `cargo ndk` for `arm64-v8a`. Kotlin implements `Host` with what exists:
-`ReminderScheduler.kt` (schedule), `TasksOrg.kt` / `CalDavTasks.kt` (tasks), `CalendarService.kt`
-(calendar), settings. `Assistant.kt` asks the core first for the skills the core has and keeps
-its own path for the rest, so the move is one skill at a time.
-Done when: a timer and a reminder set by voice on a phone come from the core, and the
-existing Kotlin tests still pass.
+### 4. Make the core the only path
+Once task 1 holds on a phone: switch the core on by default, port `EndToEndTest` and
+`FeatureStormTest` expectations that differ on purpose (bare hours, reply wording), then
+delete `LocalCommand.kt`, `LocalActions.kt` and the own-feature branches of `Assistant.kt`.
 
 ### 5. The remaining skills, one at a time
 Alarms (`HalfDay::AsSaid`), calendar, weather, Untis / school, anime tracker, device controls,

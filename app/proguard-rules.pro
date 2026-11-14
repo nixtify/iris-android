@@ -33,3 +33,9 @@
 -dontwarn org.brotli.dec.**
 -dontwarn org.osgi.**
 -dontwarn org.objectweb.asm.**
+
+# The Rust core is reached through JNA, which finds classes, fields and callbacks by name.
+-keep class com.sun.jna.** { *; }
+-keep class * implements com.sun.jna.** { *; }
+-keep class uniffi.iris_ffi.** { *; }
+-dontwarn java.awt.**

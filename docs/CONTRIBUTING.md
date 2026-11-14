@@ -24,3 +24,10 @@ Requirements: JDK 21, Android SDK (compileSdk 37), NDK 26.3.11579264, CMake 3.22
 
 ## Pull requests
 Describe what changed and why, and mention how you tested it (device, Android version). Do not include generated files, keystores or build output.
+
+## The Rust core
+
+The assistant's logic is moving into `core/` (see `docs/ARCHITECTURE_CORE.md`). Building the
+app builds the core, so you need Rust (`rustup target add aarch64-linux-android`),
+`cargo install cargo-ndk` and an Android NDK. `cd core && cargo test` runs the core's tests
+on your machine without Android.
