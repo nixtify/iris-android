@@ -69,6 +69,8 @@ class DialogState(private val clock: () -> Long = { System.currentTimeMillis() }
     fun shownFresh(): ShownList? = shown?.takeIf { clock() - shownAt <= ttlMs }
     fun recent(type: String): Entity? = recent[type]?.takeIf { clock() - it.second <= 4 * ttlMs }?.first
     fun replyFresh(): String? = lastReplyText?.takeIf { clock() - lastReplyAt <= ttlMs }
+    /** Every answer, whoever gave it, is what "sag das nochmal" repeats. */
+    fun said(text: String) { if (text.isNotBlank()) { lastReplyText = text; lastReplyAt = clock() } }
 
     /** True once a list was put on screen during the current turn; a turn that shows no list takes the old one off the screen (it is no longer what "the second one" refers to). */
     private var shownThisTurn = false

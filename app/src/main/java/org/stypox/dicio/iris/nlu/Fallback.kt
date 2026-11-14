@@ -60,8 +60,8 @@ object Fallback {
         }
         Plan.Knowledge ->
             if (onlineConfigured) (if (de) "Das ist eine Wissensfrage, ich frage dafür die Online-KI." else "That is a knowledge question, so I ask the online AI.")
-            else if (de) "Das ist eine Wissensfrage. Dafür brauche ich die Online-KI, die ist aber nicht eingerichtet (Einstellungen, KI-Assistent). Offline kann ich Wecker, Timer, Wetter, Kalender, Aufgaben, Stundenplan, Anime, Musik, Anrufe, Navigation und mehr."
-            else "That is a knowledge question. I need the online AI for those and it is not set up (Settings, AI assistant). Offline I can do alarms, timers, weather, calendar, tasks, timetable, anime, music, calls, navigation and more."
+            else if (de) "Das ist eine Wissensfrage. Dafür brauche ich die Online-KI, die ist aber nicht eingerichtet (Einstellungen, KI-Assistent). Offline kann ich Erinnerungen, Listen, Notizen, Timer, Wecker, Wetter, Kalender, Stundenplan, Anime, Musik, Anrufe, Navigation und mehr. Sag „Befehle“ für Beispiele."
+            else "That is a knowledge question. I need the online AI for those and it is not set up (Settings, AI assistant). Offline I can do reminders, lists, notes, timers, alarms, weather, calendar, timetable, anime, music, calls, navigation and more. Say “commands” for examples."
         Plan.Fragment ->
             if (lastTopic != null) (if (de) "Das habe ich nur halb verstanden. Meinst du das zu „${name(lastTopic, true)}“? Sag zum Beispiel „und morgen?“ oder die ganze Frage." else "I only half got that. Do you mean it about “${name(lastTopic, false)}”? Say for example “and tomorrow?” or the whole question.")
             else if (de) "Das war mir zu kurz. Worum geht es? Zum Beispiel: „Stell einen Timer auf zehn Minuten“ oder „Wie wird das Wetter morgen?“."

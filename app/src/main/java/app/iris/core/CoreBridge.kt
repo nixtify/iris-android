@@ -34,6 +34,12 @@ object CoreBridge {
     @Synchronized
     fun awaitingAnswer(): Boolean = core?.awaitsAnswer() ?: false
 
+    /** Something other than the core answered: its "say that again" and "do that again" must not reach back past it. */
+    @Synchronized
+    fun answeredElsewhere() {
+        try { core?.answeredElsewhere() } catch (e: Throwable) { if (e is LinkageError) broken = true }
+    }
+
     /** A reminder just rang (the app's scheduler did it): the core remembers it for "erinnere mich in 10 Minuten nochmal". */
     @Synchronized
     fun rang(context: Context, id: String) {
@@ -163,7 +169,14 @@ private class AndroidPhone(private val context: Context) : Phone {
             "sound_mode" -> controls.soundMode(a.optString("mode"))
             "do_not_disturb" -> controls.doNotDisturb(a.optBoolean("on"))
             "web_search" -> if (start(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://duckduckgo.com/?q=" + android.net.Uri.encode(a.optString("query")))))) app.iris.local.DeviceControls.Change.Done() else return """{"ok":false,"error":"missing"}"""
-            "dismiss_alarm" -> if (start(android.content.Intent(android.provider.AlarmClock.ACTION_DISMISS_ALARM).putExtra(android.provider.AlarmClock.EXTRA_ALARM_SEARCH_MODE, android.provider.AlarmClock.ALARM_SEARCH_MODE_NEXT))) app.iris.local.DeviceControls.Change.Done() else return """{"ok":false,"error":"missing"}"""
+            "dismiss_alarm" -> {
+                // with a time: the alarm at that time; without: the next one
+                val intent = android.content.Intent(android.provider.AlarmClock.ACTION_DISMISS_ALARM)
+                if (a.has("hour")) intent.putExtra(android.provider.AlarmClock.EXTRA_ALARM_SEARCH_MODE, android.provider.AlarmClock.ALARM_SEARCH_MODE_TIME)
+                    .putExtra(android.provider.AlarmClock.EXTRA_HOUR, a.getInt("hour")).putExtra(android.provider.AlarmClock.EXTRA_MINUTES, a.optInt("minute"))
+                else intent.putExtra(android.provider.AlarmClock.EXTRA_ALARM_SEARCH_MODE, android.provider.AlarmClock.ALARM_SEARCH_MODE_NEXT)
+                if (start(intent)) app.iris.local.DeviceControls.Change.Done() else return """{"ok":false,"error":"missing"}"""
+            }
             else -> return """{"ok":false,"error":"missing"}"""
         }
         return when (change) {

@@ -137,7 +137,7 @@ class Assistant @Inject constructor(
         status.value = null
         route = "local"; reason = ""; skill = ""; places.clear(); netTop = ""; netPlan = ""; netPath = ""; netHeads = ""
         val inDialog = awaitingAnswer
-        val reply = try {
+        val answered = try {
             if (pickedToken != null) {
                 val chosen = offers.firstOrNull { it.token == pickedToken }
                 if (chosen == null || android.os.SystemClock.elapsedRealtime() - offeredAt > 120_000L || !cloudsEnabled()) {
@@ -156,6 +156,12 @@ class Assistant @Inject constructor(
         } finally {
             progress.value = null
         }
+        // Never an empty bubble without anything else to show (offers to tap are shown instead of text).
+        val reply = if (answered.text.isBlank() && answered.suggestions.isEmpty() && answered.card == null)
+            answered.copy(text = notUnderstood(if (Locale.getDefault().language == "de") "de" else "en").text, ok = false, quiet = false, spoken = null) else answered
+        // "Sag das nochmal" repeats this answer, whoever gave it; the core forgets its own last answer when someone else spoke
+        dialog.said(reply.spoken ?: reply.text)
+        if (skill != "core") app.iris.core.CoreBridge.answeredElsewhere()
         if (skill.isNotBlank()) lastTopic.remember(skill)
         val lang = Locale.getDefault().language
         // Personal answers (school, places, calendar, ...) reach neither the on-device log nor the online AI's recent-turns context.
@@ -316,8 +322,15 @@ class Assistant @Inject constructor(
         val today = LocalDate.now()
         val open = pending; pending = null
         val (exp, slot) = expectation(open)
-        val u = app.iris.brain.BrainRuntime.understand(context, dialog.brainContext(exp, slot), text)
+        var u = app.iris.brain.BrainRuntime.understand(context, dialog.brainContext(exp, slot), text)
             ?: return Reply(if (de) "Das Netz konnte nicht geladen werden." else "The network could not be loaded.", ok = false).also { route = "error"; reason = "net_unavailable"; netPath = "net unavailable" }
+        // A whole new question while one of ours is open ("Brauche ich heute einen Regenschirm?" after "Für welche Stadt?"):
+        // the network, asked without the open question, knows what it is; then the question is dropped.
+        if (open != null && u.act.label.startsWith("op_") && u.act.label !in setOf("op_confirm", "op_deny", "op_answer", "op_pick")) {
+            app.iris.brain.BrainRuntime.understand(context, dialog.brainContext(), text)
+                ?.takeIf { !it.act.label.startsWith("op_") && it.act.label != "none" && it.act.p >= NET_MIN_CONFIDENCE }
+                ?.let { u = it; netPath = "question dropped for a new request" }
+        }
         netTop = u.acts.joinToString(" ") { "${it.label}@${(it.p * 100).toInt()}" }
         val heads = u.heads.filterValues { it.p >= 0.5f && it.label != "none" }.mapValues { it.value.label }
         netHeads = (if (exp.isNotEmpty()) "expect=$exp${if (slot.isNotEmpty()) ":$slot" else ""} " else "") + heads.entries.joinToString(" ") { "${it.key}=${it.value}" } + " | ctx: " + dialog.summary(exp, slot)
