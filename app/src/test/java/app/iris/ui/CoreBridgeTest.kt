@@ -20,7 +20,8 @@ class CoreBridgeTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)
 
-    @org.junit.Before fun empty() { EntryKind.entries.forEach { k -> store.all(k).forEach { store.delete(it.id) } } }
+    // Robolectric makes a new Application per test: the core must talk to this one
+    @org.junit.Before fun empty() { app.iris.core.CoreBridge.reset(); EntryKind.entries.forEach { k -> store.all(k).forEach { store.delete(it.id) } } }
 
     private fun say(assistant: Assistant, text: String): app.iris.assistant.Reply {
         val out = java.util.concurrent.atomic.AtomicReference<app.iris.assistant.Reply>()
@@ -61,6 +62,8 @@ class CoreBridgeTest {
 
     /** The old Kotlin fallback rules are gone: what they knew is answered by the core's skills, through AndroidPhone. */
     @Test fun formerFallbacksAreCoreSkills() {
+        // a German phone: short sentences with English-looking words ("in") are taken as German there
+        java.util.Locale.setDefault(java.util.Locale.GERMAN)
         val assistant = Assistant(context)
         val watch = say(assistant, "Starte die Stoppuhr")
         assertTrue(watch.text, watch.text.contains("läuft") && assistant.lastLogNote().contains("rust core stopwatch/start"))
