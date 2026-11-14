@@ -142,6 +142,7 @@ class ReminderScheduler(private val context: Context) {
         // A timer keeps ringing until someone reacts, like a clock's.
         if (timer) notification.flags = notification.flags or Notification.FLAG_INSISTENT
         try { manager.notify(entry.id, NOTIFICATION, notification) } catch (_: SecurityException) { return@synchronized }
+        if (!timer) app.iris.core.CoreBridge.rang(context, entry.id)
         val next = entry.nextAfter(System.currentTimeMillis())
         store.put(next ?: entry.copy(pending = false))
         if (next != null) schedule(next)

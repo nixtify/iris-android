@@ -40,6 +40,18 @@ object CoreBridge {
     @Synchronized
     fun awaitingAnswer(): Boolean = core?.awaitsAnswer() ?: false
 
+    /** A reminder just rang (the app's scheduler did it): the core remembers it for "erinnere mich in 10 Minuten nochmal". */
+    @Synchronized
+    fun rang(context: Context, id: String) {
+        if (broken || !CoreChoice.enabled(context)) return
+        try {
+            (core ?: IrisCore(AndroidPhone(context.applicationContext)).also { core = it }).rang(id)
+        } catch (e: Throwable) {
+            IrisLog.w("Core", "rust core unavailable: ${e.javaClass.simpleName}")
+            if (e is LinkageError) broken = true
+        }
+    }
+
     /** Drops the loaded core and everything it remembers (open questions, the list talked about last). For tests. */
     @Synchronized
     internal fun reset() { core = null }
