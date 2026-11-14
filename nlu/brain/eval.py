@@ -38,16 +38,21 @@ class OrtModel:
         return lg[:, :len(self.acts)], {k: lg[:, a:b] for k, (a, b) in self.off.items() if k != "act"}
 
 
+SETS = ["test.tsv", "blind.tsv", "blind2.tsv", "blind3.tsv", "blind4.tsv", "blind5.tsv", "blind6.tsv", "blind7.tsv", "blind8.tsv", "blind9.tsv", "must_work.tsv", "blind10.tsv", "blind11.tsv", "blind_own.tsv"]
+
+
 def main():
+    scores = {}
     m, tok, acts, ai = load_model()
     if os.environ.get("ONNX"): m = OrtModel(acts); print("evaluating the shipped int8 ONNX file")
     print(f"{'set':18} {'n':>4} {'argmax':>7} {'answers@'+str(CUT):>11} {'right@'+str(CUT):>10}")
-    for name in ["test.tsv", "blind.tsv", "blind2.tsv", "blind3.tsv", "blind4.tsv", "blind5.tsv", "blind6.tsv", "blind7.tsv", "blind8.tsv", "blind9.tsv", "must_work.tsv", "blind10.tsv", "blind11.tsv", "blind_own.tsv"]:
+    for name in SETS:
         rows = read(name)
         if not rows: continue
         res = evaluate(m, tok, acts, ai, [{"ctx": {}, "text": t, "act": l, "heads": {}} for l, t in rows])
         ok = [r[0] == l for (l, _), r in zip(rows, res)]; conf = [(r[0] == l) for (l, _), r in zip(rows, res) if r[1] >= CUT]
         print(f"{name:18} {len(rows):>4} {sum(ok)/len(rows):>7.1%} {len(conf)/len(rows):>11.0%} {sum(conf)/max(1,len(conf)):>10.1%}")
+        scores[name] = {"n": len(rows), "argmax": sum(ok) / len(rows), "right": sum(conf) / max(1, len(conf))}
     # context cases
     rows = [l.rstrip("\n").split("\t") for l in open(os.path.join(D, "ctx_eval.tsv"), encoding="utf-8") if l.strip() and not l.startswith("#")]
     exp = {"ctx_list": "op_list", "ctx_pick": "op_pick", "ctx_again": "op_repeat", "ctx_say_again": "op_say_again", "ctx_change": "op_revise"}
@@ -60,11 +65,14 @@ def main():
             nl += 1; nav += hs["nav"] == r[3]; attr += hs["attr"] == r[4]
         if not good or (r[2] == "ctx_list" and (hs["nav"] != r[3] or hs["attr"] != r[4])): print("   CTX MISS:", r[1], "->", a, round(p, 2), hs["nav"], hs["attr"], "| expected", want, r[3:])
     print(f"context cases: {ok}/{len(rows)}; list navigation {nav}/{nl}, attribute {attr}/{nl}")
+    scores["ctx"] = {"n": len(rows), "argmax": ok / len(rows), "right": ok / len(rows)}
     # follow-up fragments without any context: must not be confidently wrong
     fu = [l.rstrip("\n").split("\t") for l in open(os.path.join(D, "followups.tsv"), encoding="utf-8") if l.strip() and not l.startswith("#")]
     res = evaluate(m, tok, acts, ai, [{"ctx": {}, "text": r[0], "act": "none", "heads": {}} for r in fu])
     bad = [(r[0], a, round(p, 2)) for r, (a, p, _) in zip(fu, res) if p >= CUT and a not in r[1].split(",")]
     print(f"follow-up fragments without context: {len(fu) - len(bad)}/{len(fu)} fine"); [print("   CONFIDENT WRONG:", b) for b in bad]
+    scores["followups"] = {"n": len(fu), "argmax": (len(fu) - len(bad)) / len(fu), "right": (len(fu) - len(bad)) / len(fu)}
+    return scores
 
 
 if __name__ == "__main__":

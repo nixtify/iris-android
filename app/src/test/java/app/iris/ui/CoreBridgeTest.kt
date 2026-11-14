@@ -51,8 +51,12 @@ class CoreBridgeTest {
         say(assistant, "10 Minuten")
         assertEquals(600_000L, store.all(EntryKind.TIMER).single().durationMs)
 
+        // the core also answers the time, and sets an alarm through the host
+        val time = say(assistant, "Wie spät ist es")
+        assertTrue(time.text, time.text.startsWith("Es ist ") && assistant.lastLogNote().contains("rust core clock/time"))
+
         // what the core does not claim still gets the app's own answer
-        val other = say(assistant, "Wie spät ist es")
+        val other = say(assistant, "Taschenlampe an")
         assertTrue(other.text, other.text.isNotBlank() && !assistant.lastLogNote().contains("rust core"))
     }
 

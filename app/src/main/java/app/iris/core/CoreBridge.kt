@@ -107,6 +107,18 @@ private class AndroidPhone(private val context: Context) : Phone {
         }
     }
 
+    // Alarms go through the clock app, exactly as the Kotlin assistant does it (AlarmActions).
+    private val alarms by lazy { org.stypox.dicio.iris.classic.AlarmActions(context) }
+
+    override fun setAlarm(alarm: String): Boolean? {
+        val a = JSONObject(alarm)
+        val result = runBlocking { alarms.set(a.getInt("hour"), a.getInt("minute")) }
+        // AlarmActions says "sent to the clock app, unconfirmed" with status text; only a confirmed alarm is reported as such.
+        return if (!result.ok) null else result.status?.contains("next alarm", ignoreCase = true) == true || result.status?.contains("nächste", ignoreCase = true) == true
+    }
+    override fun nextAlarm(): Long? = alarms.nextAlarm()?.toInstant()?.toEpochMilli()
+    override fun showAlarms(): Boolean = runBlocking { alarms.showAll(java.util.Locale.getDefault()).ok }
+
     override fun entries(kind: String?): String = JSONArray(store.all(kind?.let(EntryKind::valueOf)).map(CoreBridge::json)).toString()
     override fun entry(id: String): String? = store.get(id)?.let { CoreBridge.json(it).toString() }
     override fun putEntry(entry: String) { store.put(CoreBridge.entryOf(JSONObject(entry))) }
