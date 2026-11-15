@@ -379,12 +379,13 @@ if (file("libs-test/onnxruntime-1.28.0.jar").exists()) {
 val irisCore = tasks.register<Exec>("irisCore") {
     val core = rootProject.file("core")
     inputs.files(fileTree(core) { include("crates/**/*.rs", "crates/**/*.toml", "lang/*.toml", "Cargo.toml", "Cargo.lock", "build-android.sh", "models/brain/*") })
-    outputs.dir("src/main/jniLibs/arm64-v8a")
+    outputs.dir("src/main/jniLibs")
     outputs.dir("src/main/java/uniffi")
     outputs.dir("src/main/assets/brain") // the trained network, copied from the core
     outputs.file(core.resolve("target/debug/libiris_ffi.so")) // the desktop library the JVM tests load
     val ndk = System.getenv("ANDROID_NDK_HOME") ?: (System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT") ?: rootProject.file("local.properties").takeIf { it.exists() }?.readLines()?.firstOrNull { it.startsWith("sdk.dir=") }?.substringAfter("="))?.let { File(it, "ndk") }?.listFiles()?.filter { it.isDirectory }?.maxByOrNull { it.name }?.absolutePath
     if (ndk != null) environment("ANDROID_NDK_HOME", ndk)
+    environment("IRIS_ABIS", (irisBuildAbis ?: listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")).joinToString(" "))
     commandLine("bash", core.resolve("build-android.sh").absolutePath, file("src/main").absolutePath)
 }
 tasks.named("preBuild") { dependsOn(irisCore) }

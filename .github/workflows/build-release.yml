@@ -1,7 +1,8 @@
 name: Build Signed Release
 
-# Push a tag such as v1.0.0 to build a signed arm64 APK and publish it as a GitHub release,
-# or start it by hand (then the APK is only kept as a workflow artifact).
+# Push a tag such as v1.0.0 to build the signed APKs (one per ABI plus a universal APK) and publish
+# them as a GitHub release. Started by hand, the APKs are kept as a workflow artifact, and a
+# release is published only when a version tag is given.
 #
 # Repository secrets it needs:
 #   SIGNING_KEY        the release keystore, base64-encoded (base64 -w0 release.jks)
@@ -19,7 +20,7 @@ jobs:
   build:
     name: Build release APK
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 180
     permissions:
       contents: write
     env:
@@ -54,7 +55,7 @@ jobs:
           set -euo pipefail
           rustup toolchain install stable --profile minimal
           rustup default stable
-          rustup target add aarch64-linux-android
+          rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
           cargo install cargo-ndk --locked --version '^4'
 
       - name: Set up Gradle
@@ -67,7 +68,7 @@ jobs:
           test -n "$SIGNING_KEY" || { echo "The SIGNING_KEY secret is missing."; exit 1; }
           echo "$SIGNING_KEY" | base64 -d > ./app/release.keystore
 
-      - name: Build release APK (arm64)
+      - name: Build release APKs (all ABIs and universal)
         env:
           KEYSTORE_FILE: release.keystore
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -75,7 +76,7 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleStableRelease -Piris.abis=arm64-v8a --no-daemon --max-workers=2 \
+          ./gradlew :app:assembleStableRelease --no-daemon --max-workers=2 \
             -Dorg.gradle.jvmargs=-Xmx4g -Pkotlin.compiler.execution.strategy=in-process
 
       - name: Checksums
