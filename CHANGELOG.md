@@ -1,3 +1,13 @@
+# Iris 1.1.0
+
+More of Iris now lives in its Rust core ([iris-core](https://github.com/madebycli/iris-core)).
+
+- **The trained network runs in the core.** Tokenizer, context and decoding are Rust; inference uses ONNX Runtime 1.28, the library the app already ships for speech. Same speed as before (about 2 ms per sentence) at half the CPU time (one thread instead of two), so less battery. The answers are the same as in 1.0.0 (381 test sentences, no decision changed). The app's own copy of the network is gone.
+- **Reading requests moved into the core:** dates, clock times, durations, places, names to call, apps to open, anime details, the fallback when Iris is unsure, the readings offered to tap, language detection and the filler-word filter. Filler words such as "äh" and "ähm" at the start of a sentence are now removed as intended.
+- **Fixed:** "Show my alarms" no longer freezes the app.
+
+The 1.0.0 notes follow.
+
 # Iris 1.0.0
 
 The first stable release. Iris has a core written in Rust ([iris-core](https://github.com/madebycli/iris-core)) that understands and carries out everyday requests. The trained network that routes requests is part of that core. The Android app draws the interface, listens, speaks and reaches the services on the phone.
