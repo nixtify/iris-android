@@ -5,9 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.provider.AlarmClock
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -34,8 +32,10 @@ class AlarmActions(private val context: Context, private val clock: () -> ZonedD
             .putExtra(AlarmClock.EXTRA_HOUR, hour).putExtra(AlarmClock.EXTRA_MINUTES, minute)
             .putExtra(AlarmClock.EXTRA_SKIP_UI, true).putExtra(AlarmClock.EXTRA_MESSAGE, "Iris")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        // No hop to the main thread here: the core calls this from inside a blocking callback that runs on the
+        // main thread, so waiting for the main thread would deadlock. startActivity works from any thread.
         try {
-            withContext(Dispatchers.Main) { context.startActivity(intent) }
+            context.startActivity(intent)
         } catch (_: ActivityNotFoundException) {
             return ActionResult(false, if(en) "Google Clock is not installed or does not accept alarm requests." else "Google Uhr ist nicht installiert oder nimmt keine Weckeranfragen an.")
         } catch (_: SecurityException) {
@@ -54,7 +54,8 @@ class AlarmActions(private val context: Context, private val clock: () -> ZonedD
     }
 
     suspend fun showAll(locale: Locale): ActionResult = try {
-        withContext(Dispatchers.Main) { context.startActivity(Intent(AlarmClock.ACTION_SHOW_ALARMS).also { clockPackage()?.let { pkg -> it.setPackage(pkg) } }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        // Same as in set(): called from the core's blocking callback, so it must not wait for the main thread.
+        context.startActivity(Intent(AlarmClock.ACTION_SHOW_ALARMS).also { clockPackage()?.let { pkg -> it.setPackage(pkg) } }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         ActionResult(true,if(locale.language=="en") "The alarm list was requested in Google Clock. Android only exposes the next system alarm to Iris."
             else "Die Weckerliste wurde in Google Uhr angefordert. Android gibt Iris nur den nächsten Systemwecker frei.")
     } catch (_: ActivityNotFoundException) { ActionResult(false,if(locale.language=="en")"Google Clock is not available." else "Google Uhr ist nicht verfügbar.") }
