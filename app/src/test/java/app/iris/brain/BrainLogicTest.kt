@@ -14,23 +14,9 @@ import org.stypox.dicio.iris.nlu.Clarification
 import org.stypox.dicio.iris.nlu.IntentKind
 import org.stypox.dicio.iris.nlu.RoutedIntent
 
-/** Everything around the network that is plain logic: context text, output decoding, and the typed readers the network's decisions are applied with. */
+/** The typed readers the network's decisions are applied with. The context text and the output decoding are the core's (iris-brain tests). */
 class BrainLogicTest : StringSpec({
     val today = LocalDate.of(2026, 11, 6)   // a Friday
-
-    "an empty conversation is described as nothing yet" { BrainContext().compose() shouldBe "nothing yet" }
-
-    "the context names the last function, the list on screen with its focus, and what Iris waits for" {
-        val c = BrainContext(last = "school_next_lesson", shown = "lesson", titles = listOf("Mathe", "Englisch"), focus = 0, expect = "slot", slot = "time")
-        c.compose() shouldBe "last: next lesson; screen: lesson list: Mathe, Englisch; focus 1; waiting: slot time"
-    }
-
-    "the output layout (labels and offsets per head) is read from meta.txt" {
-        val meta = BrainMeta.parse(listOf("act:0:a,b,c", "nav:3:none,after", "total: 5"))
-        meta.total shouldBe 5
-        meta.labels.getValue("act") shouldBe listOf("a", "b", "c")
-        meta.offsets.getValue("nav") shouldBe 3
-    }
 
     "typed readers: the nth lesson, a subject on screen, a day after a subject" {
         val items = listOf(Entity("lesson", "Mathematik"), Entity("lesson", "Englisch"), Entity("lesson", "Sport"))

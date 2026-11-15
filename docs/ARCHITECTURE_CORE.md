@@ -7,7 +7,8 @@ decision records are in that repository (`docs/`).
 What this app contributes:
 
 - `app/src/main/java/app/iris/core/CoreBridge.kt` implements the core's `Phone` on the app's own
-  database (`LocalStore`), scheduler (`ReminderScheduler`) and trained network (`BrainRuntime`).
+  database (`LocalStore`) and scheduler (`ReminderScheduler`). The trained network is the core's own (`iris-brain`); `BrainRuntime` only
+  says when to load and release it.
 - Settings › Services › **New engine (experimental)** switches the core on. Off by default.
   With it on, `Assistant.respondInternal` asks the core first; whatever the core does not claim
   goes the Kotlin way.

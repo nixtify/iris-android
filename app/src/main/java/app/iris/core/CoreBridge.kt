@@ -1,7 +1,6 @@
 package app.iris.core
 
 import android.content.Context
-import app.iris.brain.BrainContext
 import app.iris.brain.BrainRuntime
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
@@ -40,16 +39,51 @@ object CoreBridge {
         try { core?.answeredElsewhere() } catch (e: Throwable) { if (e is LinkageError) broken = true }
     }
 
+    /** The one core of the app, made on first use and told where the trained network is. */
+    private fun engine(context: Context): IrisCore = core ?: IrisCore(AndroidPhone(context.applicationContext)).also {
+        core = it
+        BrainFiles.dir(context.applicationContext)?.let { dir -> it.setBrain(dir.absolutePath, BrainFiles.library()) }
+    }
+
     /** A reminder just rang (the app's scheduler did it): the core remembers it for "erinnere mich in 10 Minuten nochmal". */
     @Synchronized
     fun rang(context: Context, id: String) {
         if (broken) return
         try {
-            (core ?: IrisCore(AndroidPhone(context.applicationContext)).also { core = it }).rang(id)
+            engine(context).rang(id)
         } catch (e: Throwable) {
             IrisLog.w("Core", "rust core unavailable: ${e.javaClass.simpleName}")
             if (e is LinkageError) broken = true
         }
+    }
+
+    /** What the network makes of a sentence (JSON of `IrisCore.understand`), or null when it cannot run. */
+    @Synchronized
+    fun understand(context: Context, brainContext: String, text: String): String? {
+        if (broken) return null
+        return try { engine(context).understand(text, brainContext) } catch (e: Throwable) { unavailable(e); null }
+    }
+
+    /** Loads the network now. False when it cannot be loaded. */
+    @Synchronized
+    fun warmUp(context: Context): Boolean {
+        if (broken) return false
+        return try { engine(context).warmUp() } catch (e: Throwable) { unavailable(e); false }
+    }
+
+    @Synchronized
+    fun releaseBrain() { try { core?.releaseBrain() } catch (e: Throwable) { unavailable(e) } }
+
+    @Synchronized
+    fun brainLoaded(): Boolean = try { core?.brainLoaded() ?: false } catch (e: Throwable) { unavailable(e); false }
+
+    /** Why the network could not be loaded, if it could not (no sentence content, only the kind of failure). */
+    @Synchronized
+    fun brainError(context: Context): String? = if (broken) "core unavailable" else try { engine(context).brainError() } catch (e: Throwable) { unavailable(e); e.javaClass.simpleName }
+
+    private fun unavailable(e: Throwable) {
+        IrisLog.w("Core", "rust core unavailable: ${e.javaClass.simpleName}: ${e.message?.take(120)}")
+        if (e is LinkageError) broken = true
     }
 
     /** Drops the loaded core and everything it remembers (open questions, the list talked about last). For tests. */
@@ -61,8 +95,10 @@ object CoreBridge {
     fun ask(context: Context, text: String, lang: String): CoreReply? {
         if (broken) return null
         return try {
-            val engine = core ?: IrisCore(AndroidPhone(context.applicationContext)).also { core = it }
+            val engine = engine(context)
             val json = JSONObject(engine.process(text, lang))
+            // the core's own classifier may have loaded the network for this sentence: its idle time starts again
+            if (engine.brainLoaded()) BrainRuntime.used()
             if (json.getString("kind") == "unhandled") return null
             val card = json.optJSONObject("card")
             val entries = when (card?.optString("type")) {
@@ -232,10 +268,4 @@ private class AndroidPhone(private val context: Context) : Phone {
     override fun putEntry(entry: String) { store.put(CoreBridge.entryOf(JSONObject(entry))) }
     override fun deleteEntry(id: String): Boolean = store.delete(id)
 
-    override fun classify(text: String, lang: String, context: String): String = runBlocking {
-        val c = JSONObject(context)
-        val ctx = BrainContext(last = c.optString("last"), last2 = c.optString("last2"), expect = c.optString("expect"), slot = c.optString("slot"), age = c.optInt("age"))
-        val acts = BrainRuntime.understand(this@AndroidPhone.context, ctx, text)?.acts.orEmpty()
-        JSONArray(acts.take(3).map { JSONObject().put("label", it.label).put("p", it.p.toDouble()) }).toString()
-    }
 }

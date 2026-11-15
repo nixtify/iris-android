@@ -18,4 +18,14 @@ class BrainSmokeTest {
         val r = runBlocking { a.respond("Wie spät ist es") }
         println("SMOKE " + r.text + " | " + a.lastLogNote())
     }
+
+    /** The network runs in the Rust core: a sentence only it can place shows its act in the log note. */
+    @Test fun theCoresNetworkUnderstands() {
+        val a = Assistant(context)
+        runBlocking { a.respond("Taschenlampe an") }
+        val note = a.lastLogNote()
+        println("NET $note")
+        org.junit.Assert.assertTrue(note, note.contains("top3: flashlight_on@"))
+        org.junit.Assert.assertTrue(note, app.iris.brain.BrainRuntime.loaded)
+    }
 }

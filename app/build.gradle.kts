@@ -247,7 +247,7 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
-        // The speech module and the ONNX Runtime AAR each carry libonnxruntime.so (same version).
+        // The speech module brings ONNX Runtime twice (its native build and the AAR): the same libonnxruntime.so, which the core's network uses too.
         jniLibs.pickFirsts += "lib/*/libonnxruntime.so"
     }
 
@@ -271,8 +271,10 @@ tasks.withType<Test>().configureEach {
     if (providers.gradleProperty("iris.uiTests").orNull == "true") {
         useJUnit()
         include("**/V2UiRenderTest*", "**/ChatFollowTest*", "**/FeatureStormTest*", "**/BrainSmokeTest*", "**/EndToEndTest*", "**/CoreBridgeTest*")
-        // the Rust core as a desktop library, built by core/build-android.sh
+        // the Rust core as a desktop library, built by core/build-android.sh, and ONNX Runtime for its network
         systemProperty("jna.library.path", rootProject.file("core/target/debug").absolutePath)
+        dependsOn("ortHostLib")
+        systemProperty("iris.ortLib", layout.buildDirectory.file("ort-host/libonnxruntime.so").get().asFile.absolutePath)
         systemProperty("iris.screenshotDir", layout.buildDirectory.dir("reports/ui").get().asFile.absolutePath); System.getProperty("iris.only")?.let { systemProperty("iris.only", it) }
         systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
         // Preserve the developer environment's proxy and CA configuration in the test worker.
@@ -324,7 +326,6 @@ dependencies {
     // Optional built-in speech recognition (Marmalade STT). The recogniser can also be an external app, chosen in Settings.
     implementation(project(":marmalade-stt"))
     // The Iris Brain runs on ONNX Runtime. Speech recognition and voice output are NOT part of this app: they are external services chosen in Settings.
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.28.0")
     // The Rust core (core/) is called through UniFFI's generated Kotlin, which uses JNA.
     implementation("net.java.dev.jna:jna:5.17.0@aar")
     implementation("androidx.webkit:webkit:1.14.0")
@@ -345,9 +346,6 @@ dependencies {
     testImplementation("io.kotest:kotest-assertions-core:6.0.3")
     testImplementation("io.kotest:kotest-property:6.0.3")
     testImplementation(libs.kotlinx.coroutines.test)
-    // End-to-end tests run the real Brain on the host: the desktop build of ONNX Runtime (same Java API, native libraries for Linux) stands in
-    // for the Android one. Not committed (43 MB): put onnxruntime-1.28.0.jar from Maven Central into app/libs-test/ to run them.
-    if (file("libs-test/onnxruntime-1.28.0.jar").exists()) testImplementation(files("libs-test/onnxruntime-1.28.0.jar"))
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))
@@ -370,9 +368,17 @@ val verifyBetaBrain by tasks.registering {
 // A build that is handed to people must carry the trained network: release builds stop without it.
 tasks.matching { it.name == "preStableV2betaBuild" || it.name == "prePreviewV2betaBuild" || it.name == "preStableReleaseBuild" }.configureEach { dependsOn(verifyBetaBrain) }
 
-// The Android flavour of ONNX Runtime has no host libraries; the unit tests use the desktop jar when it is there.
-if (file("libs-test/onnxruntime-1.28.0.jar").exists()) {
-    configurations.matching { it.name.endsWith("UnitTestRuntimeClasspath") }.configureEach { exclude(group = "com.microsoft.onnxruntime", module = "onnxruntime-android") }
+// The JVM tests that run the core's network need ONNX Runtime for the desktop: the native library of the desktop build of the version the
+// app ships (1.28), taken out of the Maven jar. The core loads it from the path in `iris.ortLib`.
+val ortDesktop: Configuration by configurations.creating { isCanBeConsumed = false; isTransitive = false }
+dependencies { add(ortDesktop.name, "com.microsoft.onnxruntime:onnxruntime:1.28.0") }
+val ortHostLib = tasks.register<Copy>("ortHostLib") {
+    from({ zipTree(ortDesktop.singleFile) }) {
+        include("ai/onnxruntime/native/linux-x64/libonnxruntime.so")
+        eachFile { path = name }
+        includeEmptyDirs = false
+    }
+    into(layout.buildDirectory.dir("ort-host"))
 }
 
 // The Rust core (git submodule `core`, repository madebycli/iris-core): native library and Kotlin bindings are generated into app/src/main.

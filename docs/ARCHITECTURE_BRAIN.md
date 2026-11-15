@@ -11,11 +11,11 @@ executor, nothing else.
  Polite.clean ── favorites (the user's own phrases: exact data, run first)
         │
         ▼
- DialogState ──► BrainContext.compose()  "last: next lesson; screen: lesson list: Mathe, Englisch; focus 1; waiting: slot time; known: date"
+ DialogState ──► BrainContext ──► core: Context::compose()  "last: next lesson; screen: lesson list: Mathe, Englisch; focus 1; waiting: slot time; known: date"
         │                         │
         │            context text + sentence
         │                         ▼
-        │            BrainModel (ONNX int8, ≈23 MB, pruned multilingual MiniLM, 6 layers)
+        │            iris-brain in the Rust core (ONNX int8, ≈23 MB, pruned multilingual MiniLM, 6 layers, ONNX Runtime 1.28)
         │                         │
         │      act + heads (each with confidence)
         │                         ▼
@@ -58,9 +58,12 @@ which value goes where.
 
 ## Loading and speed
 
-`BrainRuntime` loads the model on the first sentence (< 1 s), keeps it only while it is used and releases it after three minutes of silence. A forward pass is
-tens of milliseconds on a phone CPU. Nothing runs in the background. The tokenizer is a Unigram Viterbi over the pruned vocabulary (`pieces.tsv`), identical in Python and
-Kotlin (`TokenizerGoldenTest` compares ids for the same sentences).
+The network lives in the Rust core (`core/crates/iris-brain`): tokenizer, context text and decoding in Rust, inference on ONNX Runtime 1.28, the library the app
+already ships for speech (loaded at run time, so the APK does not grow). `BrainRuntime` asks the core to load it when the assistant opens or on the first sentence
+(about 0.1 s on a desktop CPU), and to release it after three minutes of silence. One forward pass is about 2 ms on a desktop CPU. It runs on one thread without
+spinning: as fast as two threads for one short sentence, at half the CPU time. A pure-Rust runtime (tract) was measured and not taken: about five times slower and
+five times the CPU time. Nothing runs in the background. The tokenizer is a Unigram Viterbi over the pruned vocabulary (`pieces.tsv`), identical in Python and Rust
+(the core's golden test compares ids and answers for the same sentences).
 
 ## Training (`nlu/brain/`)
 

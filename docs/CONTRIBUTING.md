@@ -12,7 +12,8 @@ git submodule update --init --recursive
 ./gradlew :app:testStableDebugUnitTest
 ./gradlew :app:testStableDebugUnitTest -Piris.uiTests=true   # also the UI render tests
 ```
-The end-to-end tests (`EndToEndTest`, real Brain, no UI) need the desktop ONNX Runtime: put `onnxruntime-1.28.0.jar` from Maven Central into `app/libs-test/` (not committed) and run with `-Piris.uiTests=true`.
+The end-to-end tests (`EndToEndTest`, real Brain, no UI) run with `-Piris.uiTests=true`. They load the Rust core as a desktop library and ONNX Runtime 1.28 for
+its network; Gradle takes the desktop library out of the Maven artifact `com.microsoft.onnxruntime:onnxruntime:1.28.0` (task `ortHostLib`), nothing to install by hand.
 Requirements: JDK 21, Android SDK (compileSdk 37), NDK 26.3.11579264, CMake 3.22.1.
 
 ## Rules
