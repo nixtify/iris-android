@@ -268,13 +268,14 @@ android {
 }
 
 tasks.withType<Test>().configureEach {
+    // Every JVM test can reach the Rust core (the language readers and the network live there): its desktop library, built by
+    // core/build-android.sh, and ONNX Runtime for the network.
+    systemProperty("jna.library.path", rootProject.file("core/target/debug").absolutePath)
+    dependsOn("ortHostLib")
+    systemProperty("iris.ortLib", layout.buildDirectory.file("ort-host/libonnxruntime.so").get().asFile.absolutePath)
     if (providers.gradleProperty("iris.uiTests").orNull == "true") {
         useJUnit()
         include("**/V2UiRenderTest*", "**/ChatFollowTest*", "**/FeatureStormTest*", "**/BrainSmokeTest*", "**/EndToEndTest*", "**/CoreBridgeTest*")
-        // the Rust core as a desktop library, built by core/build-android.sh, and ONNX Runtime for its network
-        systemProperty("jna.library.path", rootProject.file("core/target/debug").absolutePath)
-        dependsOn("ortHostLib")
-        systemProperty("iris.ortLib", layout.buildDirectory.file("ort-host/libonnxruntime.so").get().asFile.absolutePath)
         systemProperty("iris.screenshotDir", layout.buildDirectory.dir("reports/ui").get().asFile.absolutePath); System.getProperty("iris.only")?.let { systemProperty("iris.only", it) }
         systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
         // Preserve the developer environment's proxy and CA configuration in the test worker.
