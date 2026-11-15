@@ -32,5 +32,6 @@ internal object NluCore {
         )
     }
 
-    fun predictions(top: List<Prediction>): String = JSONArray(top.map { JSONObject().put("label", it.label).put("p", it.probability.toDouble()) }).toString()
+    /** Non-finite scores cannot travel as JSON; the core drops them anyway (offers and ambiguity read only finite ones). */
+    fun predictions(top: List<Prediction>): String = JSONArray(top.filter { it.probability.isFinite() }.map { JSONObject().put("label", it.label).put("p", it.probability.toDouble()) }).toString()
 }
