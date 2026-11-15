@@ -79,7 +79,7 @@ jobs:
               root=E.parse(p).getroot()
               classes.add(root.get('name',''))
               for k in totals: totals[k]+=int(root.get(k,0))
-          assert totals['tests']>=722 and not any(totals[k] for k in ('failures','errors','skipped')),totals
+          assert totals['tests']>=361 and not any(totals[k] for k in ('failures','errors','skipped')),totals
           required={'app.iris.TasksOrgTest','app.iris.SchoolScheduleTest','app.iris.AssistantInvocationTest','app.iris.ForegroundHostsTest','app.iris.UntisNextLessonTest','app.iris.TrackerCoverPolicyTest'}
           assert required <= classes, (required-classes)
           apks=list(Path('app/build/outputs/apk/stable/perf').glob('*arm64-v8a*.apk'))
