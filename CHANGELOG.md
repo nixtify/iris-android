@@ -1,3 +1,9 @@
+# Iris 1.1.1
+
+The app now reports its real version (1.1.1, version code 111); 1.0.1 and 1.1.0 still said 1.0.0. Otherwise the same as 1.1.0.
+
+If Android refuses the update with a signature conflict, the installed Iris came from a preview build signed with a test key: back up, uninstall it once, then install this release. Later releases update normally.
+
 # Iris 1.1.0
 
 More of Iris now lives in its Rust core ([iris-core](https://github.com/madebycli/iris-core)).
