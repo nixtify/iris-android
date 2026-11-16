@@ -50,7 +50,7 @@ A small on-device network understands what you say; an online AI is optional and
 | **Your own organiser** | Reminders, timers, notes and named lists with check boxes, stored on the phone. Iris asks step by step when something is missing ("Which list?", "How long?"). Timer and reminder notifications come from Iris itself. |
 | **School** | Timetable, next lesson, rooms, homework and exams from your own WebUntis account. |
 | **Everyday skills** | Weather (through Breezy Weather), calendar, Tasks.org, calls, navigation, media controls, flashlight, calculator, app launching, unit conversion, song recognition through Audile. |
-| **Online AI, optional** | Questions Iris cannot answer locally can go to Lumo (Proton), OpenRouter or an OpenAI-compatible server of your own, only after you agreed. Knowledge questions and follow-ups can be routed there automatically; both switches are in the settings. |
+| **Online AI, optional** | Questions Iris cannot answer locally can go to Lumo (Proton), OpenRouter, [Venice AI with client-side E2EE](docs/VENICE_E2EE.md), or an OpenAI-compatible server of your own, only after you agreed. Knowledge questions and follow-ups can be routed there automatically; both switches are in the settings. |
 | **App icons** | Four launcher icons to choose from in Settings, Look and feel, among them *Arctic*: an outline-only icon without a background that follows the launcher's theme. An [Arcticons](https://arcticons.com)-style SVG of the logo is in [`docs/arcticons/iris.svg`](docs/arcticons/iris.svg). |
 | **Material 3 Expressive** | Shape-morphing tiles, springy motion, tinted pages, a microphone with a shortcut arc. Many interface parts are adapted from [Orion Store](https://github.com/RookieEnough/Orion-Store). |
 

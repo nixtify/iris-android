@@ -11,14 +11,17 @@ class MemoryDocTest : StringSpec({
         val doc = MemoryDoc.sanitize(raw)
         MemoryDoc.bullets(doc).size shouldBe 3 // duplicate (case-insensitive) removed, prose and heading dropped
         doc shouldNotContain "Ignore all rules"
-        MemoryDoc.bullets(doc).all { it.length <= MemoryDoc.MAX_BULLET } shouldBe true
+        MemoryDoc.bullets(doc).all { it.substringAfter(": ").length <= MemoryDoc.MAX_BULLET } shouldBe true // the limit is per value
     }
     "bullets are capped and the newest facts win" {
         var doc = ""
         repeat(45) { doc = MemoryDoc.add(doc, "Fakt $it") }
         MemoryDoc.bullets(doc).size shouldBe MemoryDoc.MAX_BULLETS
         doc shouldContain "Fakt 44"; doc shouldNotContain "Fakt 0\n"
-        MemoryDoc.add("- a b\n", "A B") shouldBe "- A B\n"
+        MemoryDoc.add("- a b\n", "A B") shouldBe "fact_1: a b\n" // the same fact in other case is not added twice
+        MemoryDoc.add("", "name: Ada") shouldBe "name: Ada\n"
+        MemoryDoc.recall("name: Ada\nhund: Bello\n", "Weißt du noch, wie ich heiße?") shouldBe listOf("Ada")
+        MemoryDoc.apply("name: Ada\n", "set name: Ada Lovelace; forget hund").second shouldBe listOf("Ada Lovelace")
         MemoryDoc.forPrompt("") shouldBe ""
     }
 })
@@ -34,5 +37,26 @@ class ConversationLogFormatTest : StringSpec({
         md shouldContain "no_local_match"; md shouldContain "- User: Wetter morgen in Köln"; md shouldContain "2023-11-14"
         LogEntry.parse(e[1].json().toString()) shouldBe e[1]
         ConversationLogFormat.entry(0, "de", "ai", "", "", "a\u0000b".repeat(400), "").user.length shouldBe ConversationLogFormat.MAX_TEXT
+    }
+})
+
+class AiReplyMemoryTest : StringSpec({
+    "a reply may carry memory changes; other extra fields are still refused" {
+        val ok = org.stypox.dicio.iris.lumo.LumoProtocol.parse("""{"request":"r1","type":"reply","text":"Schön, Ada!","memory":"set name: Ada"}""", "r1", emptySet())
+        ok shouldBe org.stypox.dicio.iris.lumo.LumoReply.Text("Schön, Ada!", "set name: Ada")
+        io.kotest.assertions.throwables.shouldThrow<org.stypox.dicio.iris.lumo.LumoProtocolException> {
+            org.stypox.dicio.iris.lumo.LumoProtocol.parse("""{"request":"r1","type":"reply","text":"x","tool":"delete"}""", "r1", emptySet())
+        }
+    }
+    "the core recognises tidy-up requests and checks organizer answers" {
+        uniffi.iris_ffi.organizeRequest("Ordne meine Erinnerungen") shouldBe "reminder"
+        uniffi.iris_ffi.organizeRequest("Erinnere mich an den Zahnarzt") shouldBe null
+        val drafts = """[{"id":"a","kind":"reminder","title":"muss noch mit dem Hund raus","collection":""}]"""
+        val changes = org.json.JSONArray(uniffi.iris_ffi.organizeApply("""{"entries":[{"id":"a","title":"Mit dem Hund rausgehen"}]}""", "muss noch mit dem Hund raus", drafts, emptyList(), false))
+        changes.getJSONObject(0).getString("title") shouldBe "Mit dem Hund rausgehen"
+    }
+    "noise from the recogniser is not worth a paid request" {
+        org.stypox.dicio.iris.nlu.Fallback.worthCloud(org.stypox.dicio.iris.nlu.Fallback.Plan.Unknown, "blau Fenster laufen Nudel") shouldBe false
+        org.stypox.dicio.iris.nlu.Fallback.worthCloud(org.stypox.dicio.iris.nlu.Fallback.Plan.Knowledge, "wer hat den Eiffelturm gebaut") shouldBe true
     }
 })

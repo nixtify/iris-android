@@ -140,8 +140,8 @@
     <string name="lumo_new_chat">Neues Gespräch</string>
     <string name="lumo_reload">Lumo-Seite neu laden</string>
     <string name="lumo_clear">Lokale Webdaten löschen</string>
-    <string name="lumo_test_ok">Lumo hat geantwortet.</string>
-    <string name="lumo_test_failed">Lumo hat nicht geantwortet. Melde dich an und versuche es erneut.</string>
+    <string name="lumo_test_ok">Die Lumo-Seite ist bereit. Fragen gehen als normale Nachrichten in den Chat.</string>
+    <string name="lumo_test_failed">Die Lumo-Seite ist nicht bereit. Melde dich an und versuche es erneut.</string>
     <string name="lumo_sign_in_title">Bei Proton anmelden</string>
     <string name="lumo_sign_in_done">Fertig</string>
     <string name="fav_title">Favoriten</string>

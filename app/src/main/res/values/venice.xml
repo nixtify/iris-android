@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ai_provider_venice">Venice AI · E2EE</string>
+    <string name="ai_provider_venice_desc">Encrypted text inference, with cryptography and Intel TDX verification in the Rust core.</string>
+    <string name="venice_consent">Use Venice for encrypted AI requests</string>
+    <string name="venice_consent_detail">Send encrypted questions and short conversation context to the approved runtime. Usage is billed to your Venice API account. Web search, uploads and server memories stay off.</string>
+    <string name="venice_account">Sign in to Venice / create an API key</string>
+    <string name="venice_account_detail">Opens Venice in your browser. Iris stores only your API key, encrypted with Android Keystore.</string>
+    <string name="venice_verify">Verify connection and enclave</string>
+    <string name="venice_trust_missing">No runtime approved. Verification sends no question.</string>
+    <string name="venice_trust_saved">A runtime fingerprint is pinned. Each request checks it again.</string>
+    <string name="venice_forget_trust">Forget approved runtime</string>
+    <string name="venice_failed">The connection or security check failed. Check the API key, model access and network. No plaintext fallback is used.</string>
+    <string name="venice_models_empty">No verified E2EE-capable models were returned.</string>
+    <string name="venice_privacy_scope">Iris verifies Intel TDX evidence, freshness and key binding locally. GPU verification additionally relies on Venice. Approving a runtime establishes trust in its software; hardware attestation alone is not a software audit. Changed measurements, unencrypted replies and unsupported signatures are rejected.</string>
+    <string name="venice_trust_explanation">The Intel attestation is valid. Venice publishes no reference values to compare with: approving records this runtime on first use, and Iris reports any later change before a question is sent. It does not prove which model weights or software the runtime runs.</string>
+    <string name="venice_trust_approve">Approve this runtime</string>
+    <string name="venice_trust_title">Approve verified runtime?</string>
+    <string name="venice_measurements">Verified measurements</string>
+</resources>

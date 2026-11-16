@@ -42,6 +42,7 @@ fun MainScreen(toastManager: ToastManager = hiltViewModel<ToastViewModel>().toas
         }
         val lumoOn by org.stypox.dicio.iris.lumo.LumoPreferences.enabled.collectAsStateWithLifecycle()
         val provider by org.stypox.dicio.iris.provider.IrisCloudPreferences.provider.collectAsStateWithLifecycle()
+        val research by org.stypox.dicio.iris.provider.IrisCloudPreferences.research.collectAsStateWithLifecycle()
         val route by navController.currentBackStackEntryAsState()
         val onSignIn = route?.destination?.route?.contains("LumoSignIn") == true
         // Settings pages (except the AI one) need no live web page: it is paused there and wakes for the next question.
@@ -63,7 +64,7 @@ fun MainScreen(toastManager: ToastManager = hiltViewModel<ToastViewModel>().toas
             }
         }
         androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
-            if (lumoOn && provider == org.stypox.dicio.iris.provider.CloudProviderId.LUMO) {
+            if (lumoOn && (provider == org.stypox.dicio.iris.provider.CloudProviderId.LUMO || research == org.stypox.dicio.iris.provider.CloudProviderId.LUMO)) {
                 app.iris.lumo.LumoHost(showPage = onSignIn, modifier = androidx.compose.ui.Modifier.fillMaxSize().zIndex(0f))
             }
             IrisNavHost(navController = navController, startDestination = start, modifier = androidx.compose.ui.Modifier.zIndex(1f))

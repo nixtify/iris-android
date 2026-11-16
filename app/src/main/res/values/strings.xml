@@ -276,8 +276,8 @@
     <string name="lumo_new_chat">Start a new conversation</string>
     <string name="lumo_reload">Reload Lumo page</string>
     <string name="lumo_clear">Delete local web data</string>
-    <string name="lumo_test_ok">Lumo answered.</string>
-    <string name="lumo_test_failed">Lumo did not answer. Sign in and try again.</string>
+    <string name="lumo_test_ok">The Lumo page is ready. Questions go into the chat as ordinary messages.</string>
+    <string name="lumo_test_failed">The Lumo page is not ready. Sign in and try again.</string>
     <string name="lumo_sign_in_title">Sign in to Proton</string>
     <string name="lumo_sign_in_done">Done</string>
     <string name="fav_title">Favorites</string>

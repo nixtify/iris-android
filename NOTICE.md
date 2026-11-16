@@ -56,13 +56,17 @@ SIL Open Font License 1.1 (full text: [`licenses/OFL-1.1.txt`](licenses/OFL-1.1.
 extend to the app's code. See [`docs/licenses-notes/fonts.md`](docs/licenses-notes/fonts.md).
 
 ## Online services (optional, only after your consent)
-Iris can talk to **Lumo** (Proton AG) through its web page, to **OpenRouter** with your own key, to an OpenAI-compatible server of your own,
+Iris can talk to **Lumo** (Proton AG) through its web page, to **OpenRouter** with your own key, to **Venice AI** with your own API key and encrypted text requests, to an OpenAI-compatible server of your own,
 to **WebUntis** (your own school account), to **Genius**, **Odesli** and **Lingva** (lyrics, song links, translation). These are services
 with their own terms and privacy policies; Iris does not include or redistribute them, and nothing leaves the phone without your consent.
 
 ## Trademarks and independence
 Iris is an independent project. It is not affiliated with, endorsed by or sponsored by Proton, WebUntis, OpenRouter, Genius, Odesli, Tasks.org,
 AniList or any other project or company named here. Names and logos belong to their owners and are used only to say what Iris works with.
+
+The optional Venice integration uses RustCrypto and Phala Network's `dcap-qvl`
+(MIT) through the Rust core. Its dependencies and licenses are recorded in
+`core/Cargo.lock` and `core/NOTICE.md`. No Venice SDK source is embedded.
 
 ## Copyright
 Iris © 2026 madebycli and contributors, GPL-3.0. Code taken from the projects above keeps its original copyright and license headers.

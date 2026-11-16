@@ -1,0 +1,161 @@
+package org.stypox.dicio.iris.provider
+
+import kotlinx.coroutines.suspendCancellableCoroutine
+import okhttp3.Call
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.MediaType.Companion.toMediaType
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.SynchronousQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import uniffi.iris_ffi.VeniceConnection
+import uniffi.iris_ffi.VeniceHeader
+import uniffi.iris_ffi.VeniceHttp
+import uniffi.iris_ffi.VeniceRequest
+import uniffi.iris_ffi.VeniceResponse
+
+data class VeniceModel(val id: String, val name: String)
+data class VeniceEnclave(val model: String, val fingerprint: String, val mrtd: String, val rtmrs: List<String>)
+
+/** Fixed origins: Rust owns the protocol, while the existing Android HTTP stack owns TLS,
+ * cancellation and the API key. Collateral requests NEVER receive that credential. */
+internal object VeniceOrigins {
+    fun authenticated(url: HttpUrl): Boolean = url.isHttps && url.host == "api.venice.ai" && url.port == 443 &&
+        url.username.isEmpty() && url.password.isEmpty() && url.encodedPath.startsWith("/api/v1/")
+    fun allowed(url: HttpUrl, method: String): Boolean {
+        if (authenticated(url)) return when (url.encodedPath) {
+            "/api/v1/models", "/api/v1/tee/attestation", "/api/v1/tee/signature" -> method == "GET"
+            "/api/v1/chat/completions" -> method == "POST"
+            else -> false
+        }
+        return url.isHttps && url.host == "pccs.phala.network" && url.port == 443 && method == "GET" &&
+            url.username.isEmpty() && url.password.isEmpty() &&
+            (url.encodedPath.startsWith("/sgx/certification/v4/") || url.encodedPath.startsWith("/tdx/certification/v4/"))
+    }
+}
+
+private class VeniceTransport(private val key: String, private val allowed: () -> Boolean) : VeniceHttp {
+    private val cancelled = AtomicBoolean(false)
+    private val calls = ConcurrentHashMap.newKeySet<Call>()
+    private val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(180)
+    fun cancel() { cancelled.set(true); calls.forEach(Call::cancel) }
+
+    override fun execute(request: VeniceRequest): VeniceResponse {
+        fun failed() = VeniceResponse(if (cancelled.get()) 499u else 0u, emptyList(), byteArrayOf())
+        if (cancelled.get() || System.nanoTime() >= deadline) return failed()
+        return try {
+            if (!allowed()) { cancel(); return failed() }
+            val url = request.url.toHttpUrlOrNull() ?: return failed()
+            if (!VeniceOrigins.allowed(url, request.method) || request.body.size > 512 * 1024) return failed()
+            val builder = Request.Builder().url(url)
+            // Never honor a caller-supplied Authorization header or arbitrary HTTP method.
+            request.headers.forEach { h ->
+                if (h.name in setOf("Content-Type", "Accept", "X-Venice-TEE-Client-Pub-Key", "X-Venice-TEE-Model-Pub-Key", "X-Venice-TEE-Signing-Algo")) builder.header(h.name, h.value)
+            }
+            if (VeniceOrigins.authenticated(url)) builder.header("Authorization", "Bearer $key")
+            if (request.method == "POST") builder.post(request.body.toRequestBody("application/json".toMediaType())) else builder.get()
+            val call = http.newCall(builder.build())
+            val remaining = deadline - System.nanoTime()
+            if (remaining <= 0) return failed()
+            call.timeout().timeout(minOf(remaining, TimeUnit.SECONDS.toNanos(90)), TimeUnit.NANOSECONDS)
+            calls.add(call)
+            try {
+                if (cancelled.get()) { call.cancel(); return failed() }
+                call.execute().use { response ->
+                    val source = response.body
+                    if (source.contentLength() > MAX_BYTES) return failed()
+                    val output = ByteArrayOutputStream()
+                    source.byteStream().use { input ->
+                        val buffer = ByteArray(8192)
+                        while (true) {
+                            val n = input.read(buffer)
+                            if (n < 0) break
+                            if (cancelled.get() || output.size() + n > MAX_BYTES) return failed()
+                            output.write(buffer, 0, n)
+                        }
+                    }
+                    val headers = response.headers.names().take(100).map { VeniceHeader(it, response.header(it).orEmpty().take(32_768)) }
+                    VeniceResponse(response.code.toUShort(), headers, output.toByteArray())
+                }
+            } finally { calls.remove(call) }
+        } catch (_: Exception) { failed() }
+    }
+
+    companion object {
+        private const val MAX_BYTES = 8 * 1024 * 1024
+        private val http = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
+            .connectTimeout(20, TimeUnit.SECONDS).callTimeout(90, TimeUnit.SECONDS).build()
+    }
+}
+
+/** No network request runs on the UI thread. Cancelling the coroutine cancels the active
+ * OkHttp calls and prevents subsequent Rust protocol steps from issuing requests. */
+object VeniceClient {
+    const val DEFAULT_MODEL = "e2ee-gemma-4-26b-a4b-uncensored-p"
+    private val workers = ThreadPoolExecutor(0, 2, 30, TimeUnit.SECONDS, SynchronousQueue()) { r ->
+        Thread(r, "iris-venice").apply { isDaemon = true }
+    }
+
+    private val active = ConcurrentHashMap.newKeySet<VeniceTransport>()
+    fun cancelActive() { active.forEach(VeniceTransport::cancel) }
+
+    private suspend fun <T> withConnection(key: String, allowed: () -> Boolean = { true }, block: (VeniceConnection) -> T): T = suspendCancellableCoroutine { continuation ->
+        val transport = VeniceTransport(key, allowed)
+        active.add(transport)
+        val task = try { workers.submit {
+            try {
+                VeniceConnection(transport).use { connection ->
+                    val value = block(connection)
+                    if (continuation.isActive) continuation.resume(value)
+                }
+            } catch (e: Exception) {
+                if (continuation.isActive) continuation.resumeWithException(failure(e))
+            } catch (_: LinkageError) {
+                if (continuation.isActive) continuation.resumeWithException(CloudException(CloudFailure.FAILED))
+            } finally { transport.cancel(); active.remove(transport) }
+        } } catch (_: java.util.concurrent.RejectedExecutionException) {
+            active.remove(transport); transport.cancel()
+            continuation.resumeWithException(CloudException(CloudFailure.FAILED)); return@suspendCancellableCoroutine
+        }
+        continuation.invokeOnCancellation { transport.cancel(); active.remove(transport); task.cancel(true) }
+    }
+
+    suspend fun models(key: String): List<VeniceModel> = withConnection(key) { connection ->
+        val array = JSONArray(connection.models())
+        (0 until array.length()).map { i -> array.getJSONObject(i).let { VeniceModel(it.getString("id"), it.getString("name")) } }
+    }
+    suspend fun inspect(key: String, model: String): VeniceEnclave = withConnection(key) { connection ->
+        val value = JSONObject(connection.inspect(model))
+        val rtmrs = value.getJSONArray("rtmrs")
+        VeniceEnclave(value.getString("model"), value.getString("fingerprint"), value.getString("mrtd"), (0 until rtmrs.length()).map(rtmrs::getString))
+    }
+    suspend fun complete(key: String, model: String, fingerprint: String, system: String, history: List<OpenRouterProtocol.Message>, user: String, allowed: () -> Boolean): String = withConnection(key, allowed) { connection ->
+        val context = JSONArray().apply { history.takeLast(8).forEach { put(JSONObject().put("role", it.role).put("content", it.content.take(1500))) } }
+        JSONObject(connection.complete(model, fingerprint, system, context.toString(), user)).getString("text")
+    }
+
+    private fun failure(e: Exception): CloudException {
+        // UniFFI transports a fixed Rust error code, never provider text. Fail closed for
+        // unknown exceptions (including malformed bindings or response JSON).
+        val code = (e as? uniffi.iris_ffi.VeniceException.Failed)?.code
+        return CloudException(when (code) {
+            "authentication" -> CloudFailure.KEY
+            "credits" -> CloudFailure.CREDITS
+            "rate_limit" -> CloudFailure.RATE
+            "model" -> CloudFailure.NO_MODEL
+            "trust_required" -> CloudFailure.SETUP
+            "attestation", "enclave_changed", "encryption", "decryption", "signature", "protocol" -> CloudFailure.SECURITY
+            else -> CloudFailure.FAILED
+        })
+    }
+}

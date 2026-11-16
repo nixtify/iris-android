@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ai_conversations_title">Conversations</string>
+    <string name="ai_conversations_desc">Real conversation, like “I feel awful today because …”, goes to the online AI with what it remembers about you. Short phrases like “hi” or “thanks” are answered by Iris itself.</string>
+    <string name="ai_section_organize">Reminders, tasks and lists</string>
+    <string name="ai_organize_title">Tidy up with the online AI</string>
+    <string name="ai_organize_desc">New reminders, tasks, notes and list items get a clean title and the right list. Date and time stay exactly as you said them. Also: “Sort my reminders”.</string>
+    <string name="ai_organize_confirm_title">Ask before changing</string>
+    <string name="ai_organize_confirm_desc">Iris reads the proposal and changes nothing before your yes. Off: it takes the proposal over and tells you; “undo” still works.</string>
+    <string name="ai_new_lists_title">Allow new lists</string>
+    <string name="ai_new_lists_desc">If no existing list fits, the AI may propose a new one, like “Leisure”.</string>
+    <string name="ai_rules_title">My sorting rules</string>
+    <string name="ai_rules_desc">Optional, in your own words, for example “Döner → Food, cinema → Leisure”.</string>
+    <string name="ai_rules_hint">Rules for the AI</string>
+    <string name="ai_rules_save">Save</string>
+    <string name="memory_use_title">Use memory</string>
+    <string name="memory_use_desc">What Iris remembers goes to the online AI once per conversation. Off: nothing is sent, nothing is deleted.</string>
+    <string name="memory_learn_title">Learn from conversations</string>
+    <string name="memory_learn_desc">The online AI may add lasting facts you mention (“I’m called Ada”). Iris says what it noted; every entry can be deleted here.</string>
+    <string name="ai_section_research">Research AI</string>
+    <string name="ai_research_provider">Research AI for knowledge questions</string>
+    <string name="ai_research_off">Off: the assistant AI answers</string>
+    <string name="ai_research_off_desc">Knowledge questions go to the AI chosen below, as before.</string>
+    <string name="ai_research_model">Research model</string>
+    <string name="ai_research_model_default">The provider\'s own model</string>
+    <string name="ai_research_model_hint">Model id (empty: the provider\'s model)</string>
+    <string name="ai_research_lumo_sign_in">Sign in to Lumo</string>
+    <string name="ai_research_lumo_sign_in_desc">Lumo answers research questions through its web page; a Proton account gives it the stronger models.</string>
+    <string name="ai_research_explain_desc">Knowledge questions (“Who was the 17th US president?”) go to this stronger model, with nothing but the question and a request for a short answer: no app rules, no memory. The assistant AI only gets a note that you looked it up, without an extra request. If the research AI fails, Iris says so and does not ask a weaker model instead. Its key or sign-in is set up with the provider below.</string>
+    <string name="ai_research_venice_note">Venice: the research model must be the Venice model approved in the Venice settings, because each runtime is approved for its model. Knowledge questions get only the question and a request for a short answer.</string>
+</resources>

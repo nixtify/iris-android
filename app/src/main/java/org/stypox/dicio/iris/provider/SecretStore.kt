@@ -14,17 +14,19 @@ fun interface SecretKeyProvider { fun key(): SecretKey }
 
 /** Encrypts small secrets (an API key) for SharedPreferences. Never logs, never stores the clear text. */
 class SecretStore(private val keys: SecretKeyProvider) {
-    fun encrypt(clear: String): String {
+    fun encrypt(clear: String, context: String? = null): String {
         val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, keys.key()) }
+        context?.let { cipher.updateAAD(it.toByteArray(Charsets.UTF_8)) }
         val data = cipher.doFinal(clear.toByteArray(Charsets.UTF_8))
         return java.util.Base64.getEncoder().encodeToString(cipher.iv + data)
     }
 
     /** Returns null for missing, tampered or foreign data (for example after the key was lost). */
-    fun decrypt(stored: String): String? = try {
+    fun decrypt(stored: String, context: String? = null): String? = try {
         val raw = java.util.Base64.getDecoder().decode(stored)
         require(raw.size > IV_BYTES)
         val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.DECRYPT_MODE, keys.key(), GCMParameterSpec(128, raw, 0, IV_BYTES)) }
+        context?.let { cipher.updateAAD(it.toByteArray(Charsets.UTF_8)) }
         String(cipher.doFinal(raw, IV_BYTES, raw.size - IV_BYTES), Charsets.UTF_8)
     } catch (_: Exception) { null }
 

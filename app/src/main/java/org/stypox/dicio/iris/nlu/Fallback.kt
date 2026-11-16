@@ -31,6 +31,12 @@ object Fallback {
     fun plan(top0: List<Prediction>, text: String, last: String? = null): Plan =
         parse(org.json.JSONObject(uniffi.iris_ffi.nluFallbackPlan(NluCore.predictions(top0), text, last)))
 
+    /** Whether an unsure sentence is worth a paid request to the online AI: noise from the recogniser is not (the core's rule). */
+    fun worthCloud(plan: Plan, text: String): Boolean = uniffi.iris_ffi.nluWorthCloud(json(plan), text)
+
+    /** A real conversation for the online AI ("ich fühle mich heute mies, weil ..."), not a set phrase like "hi". */
+    fun conversation(label: String, text: String): Boolean = uniffi.iris_ffi.nluConversation(label, text)
+
     /** Plain names of what a label does, for questions back to the user. */
     fun name(label: String, de: Boolean): String = uniffi.iris_ffi.nluFunctionName(label, de)
 

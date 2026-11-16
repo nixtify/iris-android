@@ -83,6 +83,8 @@ object LumoSession {
         }
     }
     private fun queueAutomaticPreparation() {
+        // As the research AI only, Lumo's chat needs no preparation: each research question starts a new chat.
+        if (!assistant()) return
         if (!foreground || operations.running() || LumoPreferences.cleanupPending() || maintenance?.isActive == true || !prepareAutomatically || configuration == null || !_connection.value.pageReady || conversation.limitBlocked || _resetting.value || automaticPreparation?.isActive == true) return
         prepareAutomatically = false
         automaticPreparation = hostScope?.launch {
@@ -97,8 +99,10 @@ object LumoSession {
         catch (_: TimeoutCancellationException) { throw LumoUnavailable("timeout") }
         catch (e: CancellationException) { if (currentCoroutineContext().isActive) throw LumoUnavailable("cancelled") else throw e }
     }
-    private fun authorized() = LumoPreferences.enabled.value &&
-        org.stypox.dicio.iris.provider.IrisCloudPreferences.provider.value == org.stypox.dicio.iris.provider.CloudProviderId.LUMO &&
+    /** Lumo answers conversation turns only as the assistant AI; as the research AI it gets knowledge questions alone. */
+    private fun assistant() = org.stypox.dicio.iris.provider.IrisCloudPreferences.provider.value == org.stypox.dicio.iris.provider.CloudProviderId.LUMO
+    private fun researcher() = org.stypox.dicio.iris.provider.IrisCloudPreferences.research.value == org.stypox.dicio.iris.provider.CloudProviderId.LUMO
+    private fun authorized() = LumoPreferences.enabled.value && (assistant() || researcher()) &&
         (web?.context?.let { org.stypox.dicio.iris.provider.IrisCloudPreferences.openRouterConsent(it) } == true)
     private fun requireCloud() {
         if (!foreground || web == null) throw LumoUnavailable("connect")
@@ -185,10 +189,10 @@ object LumoSession {
                 ensureBudget(2); readyState(); restoreSelection()
                 if (_conversationInfo.value.restorePending) throw LumoUnavailable("selection")
                 if (conversation.ready(key, contextStamp)) return@ensure
+                // No rules message any more: Lumo refuses a chat message that sets up another assistant's protocol or persona
+                // ("Ich bin Lumo und bleibe Lumo"), and that refusal left Iris without an answer. Lumo's chat is a web page, not
+                // an API: it gets plain questions (see plan) and this only marks the chat as Iris's.
                 val request = java.util.UUID.randomUUID().toString()
-                val raw = ask(LumoProtocol.bootstrap(request, config.language, config.capabilities, nativeTools), request, onSent = { preparation.markBootstrapSent() })
-                val reply = LumoProtocol.parse(raw, request, emptySet())
-                if (reply !is LumoReply.Text) { rejectNative("initialization_only"); throw LumoProtocolException("bootstrap") }
                 val view = web ?: throw LumoUnavailable("connect")
                 val marked = json(view, "window.__irisLumo.markPrepared(" + JSONObject.quote(request) + ")")
                 if (marked.optString("status") != "ready") throw LumoUnavailable("bootstrap")
@@ -228,9 +232,57 @@ object LumoSession {
             preparation.joinRunning(); ensureBudget(3)
             prepareLocked(LumoConfiguration(language, capabilities))
             _timings.value = _timings.value.copy(waitForPreparationMs = android.os.SystemClock.elapsedRealtime() - queued)
-            LumoPlanner.plan(input, language, capabilities, receipt, nativeTools = nativeTools, compact = true, persona = persona, currentInfo = currentInfo, knowledge = knowledge) { prompt, id -> ask(prompt, id, search = currentInfo) }
+            // A plain question in the user's voice: no Iris protocol, no persona, no phone tools (those stay with the local
+            // assistant). The memory goes along once, in a chat's first message.
+            val memory = if (conversation.sent == 0) org.stypox.dicio.iris.memory.MemoryContext.current() else ""
+            val prompt = if (knowledge) uniffi.iris_ffi.researchPrompt(language, input) else uniffi.iris_ffi.researchChat(language, input, memory)
+            val id = "iris-" + java.util.UUID.randomUUID().toString().take(8)
+            val raw = ask("$prompt\n\n($id)", id, search = currentInfo)
+            LumoReply.Text(uniffi.iris_ffi.researchClean(raw) ?: throw LumoProtocolException("invalid_text"))
         }
     }
+    /** One plain exchange outside the Iris protocol (tidying up entries): the answer text as Lumo gives it. */
+    suspend fun askText(prompt: String): String {
+        if (web == null || !foreground) kotlinx.coroutines.withTimeoutOrNull(15_000) { while (web == null || !foreground) kotlinx.coroutines.delay(100) }
+        return operation {
+            requireCloud()
+            preparation.joinRunning(); ensureBudget(1)
+            // The page finds its own message by this id (iris-lumo.js read()); without it the reply is never picked up.
+            val id = "iris-text-" + java.util.UUID.randomUUID().toString().take(8)
+            ask("Answer with one JSON code block only.\n\n$prompt\n\n($id)", id)
+        }
+    }
+
+    /**
+     * A research question as the research AI: a new chat (no rules, no earlier context), the chosen model and mode, the web
+     * search where Lumo offers it, and the bare [prompt]. Afterwards the assistant's chat is prepared anew when it is needed.
+     */
+    suspend fun research(prompt: String, choice: LumoChoice?): String {
+        if (web == null || !foreground) kotlinx.coroutines.withTimeoutOrNull(15_000) { while (web == null || !foreground) kotlinx.coroutines.delay(100) }
+        withContext(Dispatchers.Main.immediate) { setIdle(false) }
+        if (LumoPreferences.cleanupPending()) { scheduleCleanup(); maintenance?.join(); if (LumoPreferences.cleanupPending()) throw LumoUnavailable("resetting") }
+        return operation {
+            requireCloud()
+            preparation.cancelRunning()
+            readyState()
+            if (_connection.value.controls.guest && LumoPreferences.automaticGuestCleanup() && conversation.needsFreshChat(1)) { clearWebDataLocked(prepare = false); readyState() }
+            else if (conversation.sent > 0) freshConversation()
+            if (choice != null) {
+                for ((kind, value) in listOf("model" to choice.model, "response" to choice.response)) {
+                    val state = refresh()
+                    if (!state.confirms(kind, value) && !(state.permits(kind, value) && select(kind, value, remember = false))) diagnostic("research_selection_unavailable_$kind")
+                }
+                // the assistant's own model and mode come back before its next turn
+                restorePreferences = true
+            }
+            // The page finds its own message by this id (iris-lumo.js read()).
+            val id = "iris-research-" + java.util.UUID.randomUUID().toString().take(8)
+            val search = _connection.value.controls.search
+            diagnostic("research_sent_search_$search")
+            ask("$prompt\n\n($id)", id, search = search)
+        }
+    }
+
     /** Optional: lets the app save a memory update from the finished conversation before a new one starts. */
     @Volatile var beforeReset: (suspend () -> Unit)? = null
     suspend fun newConversation() {
