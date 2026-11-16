@@ -174,6 +174,10 @@ class Assistant @Inject constructor(
         val loggedReply = Privacy.answer(skill, reply.text, inDialog)
         SharedTurns.add(if (route == "ai") TurnRoute.CLOUD else TurnRoute.LOCAL, loggedInput, loggedReply)
         ConversationLog.append(context, ConversationLogFormat.entry(System.currentTimeMillis(), lang, route, reason.trim(), skill, loggedInput, loggedReply, netInfo))
+        // Which way the turn went and why, for a shared log: no question, no answer.
+        IrisLog.d("Assistant", "turn route=$route reason=${reason.trim()} skill=$skill path=$netPath plan=$netPlan ai_on=${org.stypox.dicio.iris.lumo.LumoPreferences.isEnabled(context)}" +
+            " sending_allowed=${org.stypox.dicio.iris.provider.IrisCloudPreferences.openRouterConsent(context)} provider=${org.stypox.dicio.iris.provider.IrisCloudPreferences.provider(context)}" +
+            " research=${org.stypox.dicio.iris.provider.IrisCloudPreferences.researchProvider(context)}")
         return reply
     }
 
@@ -1078,9 +1082,9 @@ class Assistant @Inject constructor(
         val de = lang == "de"
         route = "ai"; reason = "no_local_match"
         // One consent covers whichever provider is chosen: nothing leaves the phone without it.
-        if (!org.stypox.dicio.iris.provider.IrisCloudPreferences.openRouterConsent(context)) {
-            route = "ai_failed"
-            return Reply(notConfigured(de), ok = false)
+        if (!org.stypox.dicio.iris.provider.IrisCloudPreferences.openRouterConsent(context) || !org.stypox.dicio.iris.lumo.LumoPreferences.isEnabled(context)) {
+            route = "ai_failed"; reason = "ai_off"
+            return Reply(notConfigured(de, Unready.OFF), ok = false)
         }
         // A knowledge question with a research AI set up: the strong model answers, the assistant AI only gets a note.
         if (research && CloudBrain.researchEnabled(context)) return askResearch(text, lang)
@@ -1109,13 +1113,13 @@ class Assistant @Inject constructor(
         } catch (e: LumoUnavailable) {
             route = "ai_failed"
             IrisLog.d("Assistant", "provider unavailable: ${e.message}")
-            Reply(notConfigured(de), ok = false)
+            Reply(notConfigured(de, when (e.code) { "disabled" -> Unready.OFF; "login" -> Unready.LOGIN; "limit" -> Unready.LIMIT; else -> Unready.UNREACHABLE }), ok = false)
         } catch (e: CloudException) {
             route = "ai_failed"
             IrisLog.w("Assistant", "provider failure: ${e.failure}")
             Reply(
                 when (e.failure) {
-                    CloudFailure.SETUP, CloudFailure.NO_MODEL -> notConfigured(de)
+                    CloudFailure.SETUP, CloudFailure.NO_MODEL -> notConfigured(de, Unready.SETUP)
                     CloudFailure.SECURITY -> if (de) "Die Sicherheitsprüfung für Venice AI ist fehlgeschlagen. Bitte prüfe die KI-Einstellungen." else "The Venice AI security check failed. Please check the AI settings."
                     else -> if (de) "${providerName()} hat nicht geantwortet. Versuche es später noch einmal."
                     else "${providerName()} did not answer. Try again later."
@@ -1288,46 +1292,26 @@ class Assistant @Inject constructor(
     }
 
     private var lastHint = false
-    private var lastDeny = -1
+
+    private enum class Unready { OFF, SETUP, LOGIN, LIMIT, UNREACHABLE }
 
     /**
-     * Friendly "I cannot do that" without an AI set up. Many variants so it never sounds like an error; only now and
-     * then (never twice in a row) does it mention that an AI model in Settings would be able to answer.
+     * Why the online AI could not answer, said plainly with where to fix it. Never a made-up "I don't know": that would
+     * pass off a missing setting as Iris's own answer.
      */
-    private fun notConfigured(de: Boolean): String {
-        val plain = if (de) DENY_DE else DENY_EN
-        var i = kotlin.random.Random.nextInt(plain.size)
-        if (i == lastDeny) i = (i + 1) % plain.size
-        lastDeny = i
-        return plain[i]
-    }
-
-    private companion object {
-        val DENY_DE = listOf(
-            "Dabei kann ich dir leider nicht helfen.", "Hm, da muss ich passen.", "Das ist nicht mein Gebiet, tut mir leid.",
-            "Da bin ich überfragt.", "Das weiß ich leider nicht.", "Dafür fehlt mir gerade das Wissen.", "Puh, da kann ich dir nichts zu sagen.",
-            "Tut mir leid, damit kann ich nicht dienen.", "Das liegt außerhalb dessen, was ich gerade kann.", "Da komme ich nicht weiter, sorry.",
-            "Keine Ahnung, ehrlich gesagt.", "Oh, das kann ich nicht beantworten.", "Hier muss ich leider aussteigen.", "Dazu fällt mir nichts ein.",
-            "Das übersteigt mich gerade. Frag mich gern etwas anderes.", "Schade, da kann ich dir nicht weiterhelfen.", "Das habe ich leider nicht drauf.",
-            "Damit kenne ich mich nicht aus.", "Sorry, das ist mir ein Rätsel.", "Da muss ich dich enttäuschen.",
-        )
-        val DENY_EN = listOf(
-            "I am afraid I cannot help with that.", "Hm, I have to pass on that one.", "That is not my area, sorry.",
-            "You have got me there.", "I do not know that, sorry.", "I do not have the knowledge for that right now.", "Phew, I cannot tell you anything about that.",
-            "Sorry, I cannot help with this one.", "That is outside what I can do at the moment.", "I am stuck there, sorry.",
-            "No idea, honestly.", "Oh, I cannot answer that.", "This is where I have to get off.", "Nothing comes to mind.",
-            "That is beyond me right now. Ask me something else.", "Too bad, I cannot help you with that.", "That is not something I know.",
-            "I am not familiar with that.", "Sorry, that is a mystery to me.", "I have to disappoint you there.",
-        )
-        val HINT_DE = listOf(
-            "Dafür bräuchte ich ein KI-Modell. Du kannst eins in den Einstellungen aktivieren.",
-            "Das könnte ein KI-Modell beantworten. Aktivieren kannst du es in den Einstellungen.",
-            "Mit einem KI-Modell wüsste ich mehr. Schau in den Einstellungen unter KI-Assistent.",
-        )
-        val HINT_EN = listOf(
-            "I would need an AI model for that. You can turn one on in Settings.",
-            "An AI model could answer that. You can enable one in Settings.",
-            "I would know more with an AI model. Have a look at AI assistant in Settings.",
-        )
+    private fun notConfigured(de: Boolean, why: Unready): String {
+        val who = providerName()
+        return when (why) {
+            Unready.OFF -> if (de) "Das kann ich nur mit der Online-KI beantworten, und die ist aus. Einschalten kannst du sie unter Einstellungen, KI-Assistent."
+                else "I can only answer that with the online AI, and it is off. You can turn it on in Settings, AI assistant."
+            Unready.SETUP -> if (de) "$who ist noch nicht fertig eingerichtet, es fehlt ein Schlüssel, ein Modell oder eine Freigabe. Schau unter Einstellungen, KI-Assistent."
+                else "$who is not fully set up yet: a key, a model or an approval is missing. See Settings, AI assistant."
+            Unready.LOGIN -> if (de) "Lumo ist nicht verbunden. Melde dich unter Einstellungen, KI-Assistent, Lumo-Verbindung an."
+                else "Lumo is not connected. Sign in under Settings, AI assistant, Lumo connection."
+            Unready.LIMIT -> if (de) "$who hat sein Tageslimit erreicht. Morgen geht es wieder, oder du wählst einen anderen Anbieter."
+                else "$who has reached its daily limit. It works again tomorrow, or choose another provider."
+            Unready.UNREACHABLE -> if (de) "$who antwortet gerade nicht. Versuch es gleich noch einmal."
+                else "$who is not answering right now. Try again in a moment."
+        }
     }
 }

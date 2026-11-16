@@ -243,6 +243,7 @@ fun IrisNavHost(
                 com.anisync.android.presentation.settings.ai.AiProviderScreen(
                     onBackClick = { navController.popBackStack() },
                     onOpenLumoSignIn = { navController.navigate(LumoSignIn) },
+                    onOpenMemory = { navController.navigate(SettingsMemory) },
                 )
                 }
             }

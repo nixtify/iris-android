@@ -196,6 +196,7 @@ private fun SettingsDetailPane(
             com.anisync.android.presentation.settings.ai.AiProviderScreen(
                 onBackClick = popOrClose,
                 onOpenLumoSignIn = { navController.navigate(com.anisync.android.presentation.navigation.LumoSignIn) },
+                onOpenMemory = { paneNav.navigate(SettingsMemory) },
             )
         }
         composable<SettingsServices> {

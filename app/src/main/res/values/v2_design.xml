@@ -20,9 +20,9 @@
     <string name="speech_source_external">External</string>
     <string name="speech_source_builtin_hint">Built into Iris and offline. Language and model are set below.</string>
     <string name="speech_source_external_hint">A speech service installed on the phone. Choose which one below.</string>
-    <string name="ai_section_routing">What goes to the online AI</string>
-    <string name="ai_knowledge_title">Knowledge and web questions</string>
-    <string name="ai_knowledge_desc">Questions like “who was the second president of Uganda?” or “search for …” go straight to the online AI, without asking back first.</string>
-    <string name="ai_followups_title">Follow-up questions</string>
-    <string name="ai_followups_desc">A short follow-up to an answer of the online AI, like “and the fifth one?”, stays with it.</string>
+    <string name="ai_section_routing">What the online AI takes on</string>
+    <string name="ai_knowledge_title">Knowledge questions</string>
+    <string name="ai_knowledge_desc">“Who was the 17th US president?” goes straight to the AI, without asking back.</string>
+    <string name="ai_followups_title">Follow-ups</string>
+    <string name="ai_followups_desc">“And the 18th?” stays with the AI that answered last.</string>
 </resources>

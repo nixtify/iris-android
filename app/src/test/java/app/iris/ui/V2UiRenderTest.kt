@@ -181,9 +181,18 @@ class V2UiRenderTest {
     }
     @Test fun renderLumoSettingsAndTheModelPickerWithoutANetworkSession() {
         val vm = com.anisync.android.presentation.settings.ai.AiProviderViewModel(context)
-        compose.setContent { Theme { Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(16.dp)) {
-            com.anisync.android.presentation.settings.ai.LumoSettings(com.anisync.android.presentation.settings.ai.AiProviderUiState(), vm, {})
-        } } }
+        val lumo = org.stypox.dicio.iris.provider.CloudProviderId.LUMO
+        val ui = com.anisync.android.presentation.settings.ai.AiProviderUiState()
+        compose.setContent { Theme {
+            var sheet by remember { mutableStateOf<com.anisync.android.presentation.settings.ai.AiSheet?>(null) }
+            Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(16.dp)) {
+                SettingsGroup {
+                    com.anisync.android.presentation.settings.ai.ProviderAccess(lumo, ui, vm, {}) { sheet = it }
+                    com.anisync.android.presentation.settings.ai.ProviderModel(lumo, ui, vm) { sheet = it }
+                }
+            }
+            com.anisync.android.presentation.settings.ai.ProviderSheets(sheet, ui, vm) { sheet = null }
+        } }
         capture("lumo-settings")
         compose.onNodeWithText(context.getString(R.string.ai_model)).performClick()
         capture("lumo-model-picker", compose.onNodeWithTag("choice-sheet"))

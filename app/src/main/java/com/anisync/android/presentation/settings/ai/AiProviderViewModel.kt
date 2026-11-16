@@ -49,7 +49,13 @@ data class AiProviderUiState(
     val veniceFailed: Boolean = false,
     val veniceKeyError: Boolean = false,
     val veniceInspection: VeniceEnclave? = null,
-)
+    /** The research AI for knowledge questions; null: the assistant AI answers them. */
+    val research: CloudProviderId? = null,
+    val researchModel: String = "",
+) {
+    /** One switch for the person: on means the online AI is used and sending was allowed. */
+    val online: Boolean get() = enabled && consent
+}
 
 /**
  * Backs the AI assistant screen: the optional online AI that answers what Iris cannot do on the phone.
@@ -93,6 +99,8 @@ class AiProviderViewModel @Inject constructor(
         veniceBusy = old?.veniceBusy ?: false,
         veniceFailed = old?.veniceFailed ?: false,
         veniceInspection = old?.veniceInspection,
+        research = IrisCloudPreferences.researchProvider(context),
+        researchModel = IrisCloudPreferences.researchModel(context),
     )
 
     init { viewModelScope.launch { LumoPreferences.desiredSelection.collect { refresh() } } }
@@ -162,6 +170,19 @@ class AiProviderViewModel @Inject constructor(
     }
 
     fun setConsent(on: Boolean) { IrisCloudPreferences.setOpenRouterConsent(context, on); refresh() }
+
+    /** The page's single switch: on after the person allowed sending in the dialog; off stops and withdraws both. */
+    fun setOnline(on: Boolean) {
+        if (on) { IrisCloudPreferences.setOpenRouterConsent(context, true); setEnabled(true) }
+        else { setEnabled(false); IrisCloudPreferences.setOpenRouterConsent(context, false); refresh() }
+    }
+
+    /** Venice research uses the approved Venice model, so only OpenRouter, a custom server and Lumo keep a model of their own. */
+    fun setResearch(provider: CloudProviderId?, model: String = "") {
+        val m = when (provider) { CloudProviderId.LUMO -> model.ifBlank { "lumo-max:thinking" }; CloudProviderId.VENICE, null -> ""; else -> model }
+        runCatching { IrisCloudPreferences.setResearch(context, provider, m) }
+        refresh()
+    }
 
     fun saveKey(key: String) {
         try {
