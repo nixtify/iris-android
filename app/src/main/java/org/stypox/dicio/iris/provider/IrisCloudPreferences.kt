@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
-enum class CloudProviderId { LUMO, OPENROUTER, CUSTOM }
+enum class CloudProviderId { LUMO, OPENROUTER, CUSTOM, VENICE }
 
 /**
  * Which online AI answers questions Iris cannot solve locally, and its settings. The cloud switch itself
@@ -14,6 +14,7 @@ enum class CloudProviderId { LUMO, OPENROUTER, CUSTOM }
  * Android Keystore key; it is never logged, never exported and never part of a prompt.
  */
 object IrisCloudPreferences {
+    private const val VENICE_KEY_CONTEXT = "iris-cloud/venice-key/v1"
     private var store: SharedPreferences? = null
     private val secrets by lazy { SecretStore.keystore() }
     private val _provider = MutableStateFlow(CloudProviderId.OPENROUTER)
@@ -28,7 +29,7 @@ object IrisCloudPreferences {
     private fun prefs(context: Context): SharedPreferences { initialize(context); return store!! }
 
     fun provider(context: Context): CloudProviderId { initialize(context); return _provider.value }
-    fun setProvider(context: Context, value: CloudProviderId) { prefs(context).edit().putString("provider", value.name).apply(); _provider.value = value; CloudBrain.forgetConversation() }
+    fun setProvider(context: Context, value: CloudProviderId) { VeniceClient.cancelActive(); prefs(context).edit().putString("provider", value.name).apply(); _provider.value = value; CloudBrain.forgetConversation() }
 
     fun model(context: Context): String = prefs(context).getString("or-model", "").orEmpty()
     /** Whether the chosen model listed tool calling when it was selected (models change; the list is re-read on demand). */
@@ -45,7 +46,7 @@ object IrisCloudPreferences {
 
     /** The user confirmed that questions and short local results go to OpenRouter and the model provider behind it. */
     fun openRouterConsent(context: Context): Boolean = prefs(context).getBoolean("or-consent", false)
-    fun setOpenRouterConsent(context: Context, value: Boolean) { prefs(context).edit().putBoolean("or-consent", value).apply() }
+    fun setOpenRouterConsent(context: Context, value: Boolean) { if (!value) VeniceClient.cancelActive(); prefs(context).edit().putBoolean("or-consent", value).apply() }
 
     /** Knowledge and web questions go to the online AI at once instead of being asked back first. Needs the consent above. On by default. */
     fun knowledgeToAi(context: Context): Boolean = prefs(context).getBoolean("knowledge-to-ai", true)
@@ -88,4 +89,29 @@ object IrisCloudPreferences {
         prefs(context).edit().putString("cloud-first", next.joinToString(",")).apply()
     }
     fun clearApiKey(context: Context) { prefs(context).edit().remove("or-key").apply(); CloudBrain.forgetConversation() }
+
+    fun veniceKey(context: Context): String? = prefs(context).getString("venice-key", null)?.let { secrets.decrypt(it, VENICE_KEY_CONTEXT) }?.takeIf(String::isNotBlank)
+    fun setVeniceKey(context: Context, key: String) {
+        VeniceClient.cancelActive()
+        val clean = key.trim()
+        require(clean.length in 8..400 && clean.none { it.isWhitespace() || it.isISOControl() })
+        prefs(context).edit().putString("venice-key", secrets.encrypt(clean, VENICE_KEY_CONTEXT)).apply()
+        CloudBrain.forgetConversation()
+    }
+    fun clearVeniceKey(context: Context) { VeniceClient.cancelActive(); prefs(context).edit().remove("venice-key").apply(); CloudBrain.forgetConversation() }
+    fun veniceConsent(context: Context): Boolean = prefs(context).getBoolean("venice-consent", false)
+    fun setVeniceConsent(context: Context, on: Boolean) { VeniceClient.cancelActive(); prefs(context).edit().putBoolean("venice-consent", on).apply(); CloudBrain.forgetConversation() }
+    fun veniceModel(context: Context): String = prefs(context).getString("venice-model", VeniceClient.DEFAULT_MODEL).orEmpty()
+    fun setVeniceModel(context: Context, id: String) {
+        VeniceClient.cancelActive()
+        require(id.startsWith("e2ee-") && id.length <= 200 && id.all { it.isLetterOrDigit() || it in "._-" })
+        prefs(context).edit().putString("venice-model", id).apply(); CloudBrain.forgetConversation()
+    }
+    fun veniceTrust(context: Context, model: String = veniceModel(context)): String = prefs(context).getString("venice-trust-$model", "").orEmpty()
+    fun trustVenice(context: Context, model: String, fingerprint: String) {
+        VeniceClient.cancelActive()
+        require(model == veniceModel(context) && fingerprint.matches(Regex("[0-9a-f]{64}")))
+        prefs(context).edit().putString("venice-trust-$model", fingerprint).apply(); CloudBrain.forgetConversation()
+    }
+    fun clearVeniceTrust(context: Context) { VeniceClient.cancelActive(); prefs(context).edit().remove("venice-trust-${veniceModel(context)}").apply(); CloudBrain.forgetConversation() }
 }

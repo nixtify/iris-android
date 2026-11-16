@@ -15,6 +15,9 @@ import org.stypox.dicio.iris.provider.CloudException
 import org.stypox.dicio.iris.provider.CloudProviderId
 import org.stypox.dicio.iris.provider.IrisCloudPreferences
 import org.stypox.dicio.iris.provider.OpenRouterModel
+import org.stypox.dicio.iris.provider.VeniceClient
+import org.stypox.dicio.iris.provider.VeniceModel
+import org.stypox.dicio.iris.provider.VeniceEnclave
 
 data class AiProviderUiState(
     val provider: CloudProviderId = CloudProviderId.OPENROUTER,
@@ -37,6 +40,15 @@ data class AiProviderUiState(
     val lumoCleanup: Boolean = true,
     val lumoApplying: Boolean = false,
     val lumoApplied: Boolean? = null,
+    val veniceHasKey: Boolean = false,
+    val veniceConsent: Boolean = false,
+    val veniceModel: String = VeniceClient.DEFAULT_MODEL,
+    val veniceTrust: String = "",
+    val veniceModels: List<VeniceModel> = emptyList(),
+    val veniceBusy: Boolean = false,
+    val veniceFailed: Boolean = false,
+    val veniceKeyError: Boolean = false,
+    val veniceInspection: VeniceEnclave? = null,
 )
 
 /**
@@ -50,6 +62,8 @@ class AiProviderViewModel @Inject constructor(
 ) : ViewModel() {
     private val _state = MutableStateFlow(read())
     val state: StateFlow<AiProviderUiState> = _state
+    private var veniceJob: kotlinx.coroutines.Job? = null
+    private var veniceGeneration = 0
 
     private fun read(old: AiProviderUiState? = null) = AiProviderUiState(
         provider = IrisCloudPreferences.provider(context),
@@ -71,6 +85,14 @@ class AiProviderViewModel @Inject constructor(
         models = old?.models.orEmpty(),
         modelsLoading = old?.modelsLoading ?: false,
         modelsFailed = old?.modelsFailed ?: false,
+        veniceHasKey = IrisCloudPreferences.veniceKey(context) != null,
+        veniceConsent = IrisCloudPreferences.veniceConsent(context),
+        veniceModel = IrisCloudPreferences.veniceModel(context),
+        veniceTrust = IrisCloudPreferences.veniceTrust(context),
+        veniceModels = old?.veniceModels.orEmpty(),
+        veniceBusy = old?.veniceBusy ?: false,
+        veniceFailed = old?.veniceFailed ?: false,
+        veniceInspection = old?.veniceInspection,
     )
 
     init { viewModelScope.launch { LumoPreferences.desiredSelection.collect { refresh() } } }
@@ -93,9 +115,48 @@ class AiProviderViewModel @Inject constructor(
         }
     }
 
-    fun setProvider(p: CloudProviderId) { IrisCloudPreferences.setProvider(context, p); refresh() }
+    fun setProvider(p: CloudProviderId) { cancelVenice(); IrisCloudPreferences.setProvider(context, p); refresh() }
+
+    private fun cancelVenice() {
+        veniceGeneration++
+        veniceJob?.cancel(); veniceJob = null
+        _state.value = _state.value.copy(veniceBusy = false, veniceInspection = null, veniceFailed = false, veniceKeyError = false)
+    }
+    fun saveVeniceKey(key: String): Boolean {
+        cancelVenice()
+        return try { IrisCloudPreferences.setVeniceKey(context, key); refresh(); true }
+        catch (_: IllegalArgumentException) { _state.value = _state.value.copy(veniceKeyError = true); false }
+    }
+    fun clearVeniceKey() { cancelVenice(); IrisCloudPreferences.clearVeniceKey(context); refresh() }
+    fun setVeniceConsent(on: Boolean) { cancelVenice(); IrisCloudPreferences.setVeniceConsent(context, on); refresh() }
+    fun selectVeniceModel(model: String) { cancelVenice(); IrisCloudPreferences.setVeniceModel(context, model); refresh() }
+    fun clearVeniceTrust() { cancelVenice(); IrisCloudPreferences.clearVeniceTrust(context); refresh() }
+    fun dismissVeniceInspection() { _state.value = _state.value.copy(veniceInspection = null) }
+    fun trustVeniceInspection() {
+        val inspection = _state.value.veniceInspection ?: return
+        if (inspection.model == IrisCloudPreferences.veniceModel(context)) IrisCloudPreferences.trustVenice(context, inspection.model, inspection.fingerprint)
+        dismissVeniceInspection(); refresh()
+    }
+    fun loadVeniceModels() = runVenice(false)
+    fun inspectVenice() = runVenice(true)
+    private fun runVenice(inspect: Boolean) {
+        cancelVenice()
+        val key = IrisCloudPreferences.veniceKey(context) ?: return
+        val model = IrisCloudPreferences.veniceModel(context)
+        val generation = veniceGeneration
+        _state.value = _state.value.copy(veniceBusy = true)
+        veniceJob = viewModelScope.launch {
+            try {
+                if (inspect) _state.value = _state.value.copy(veniceInspection = VeniceClient.inspect(key, model))
+                else _state.value = _state.value.copy(veniceModels = VeniceClient.models(key))
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { _state.value = _state.value.copy(veniceFailed = true) }
+            finally { if (generation == veniceGeneration) _state.value = _state.value.copy(veniceBusy = false) }
+        }
+    }
 
     fun setEnabled(on: Boolean) {
+        if (!on) VeniceClient.cancelActive()
         LumoPreferences.setEnabled(context, on)
         refresh()
     }

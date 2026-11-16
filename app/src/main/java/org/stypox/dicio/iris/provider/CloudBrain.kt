@@ -31,6 +31,7 @@ object CloudBrain {
             CloudProviderId.LUMO -> LumoSession.plan(input, language, capabilities, receipt, persona, currentInfo, knowledge)
             CloudProviderId.OPENROUTER -> planOpenRouter(context, input, language, capabilities, receipt, persona, currentInfo, knowledge)
             CloudProviderId.CUSTOM -> planCustom(context, input, language, capabilities, receipt, persona, currentInfo, knowledge)
+            CloudProviderId.VENICE -> planVenice(context, input, language, capabilities, receipt, persona, currentInfo, knowledge)
         }
 
     private suspend fun planOpenRouter(context: Context, input: String, language: String, capabilities: List<LumoCapability>, receipt: String?, persona: String, currentInfo: Boolean, knowledge: Boolean = false): LumoReply {
@@ -68,4 +69,26 @@ object CloudBrain {
     }
 
     suspend fun listModels(context: Context): List<OpenRouterModel> = client.models(IrisCloudPreferences.apiKey(context))
+
+    private suspend fun planVenice(context: Context, input: String, language: String, capabilities: List<LumoCapability>, receipt: String?, persona: String, currentInfo: Boolean, knowledge: Boolean): LumoReply {
+        if (!LumoPreferences.isEnabled(context)) throw LumoUnavailable("disabled")
+        if (!IrisCloudPreferences.openRouterConsent(context) || !IrisCloudPreferences.veniceConsent(context)) throw CloudException(CloudFailure.SETUP)
+        val key = IrisCloudPreferences.veniceKey(context) ?: throw CloudException(CloudFailure.SETUP)
+        val model = IrisCloudPreferences.veniceModel(context)
+        val fingerprint = IrisCloudPreferences.veniceTrust(context, model)
+        if (fingerprint.isBlank()) throw CloudException(CloudFailure.SETUP)
+        // Web search, function definitions, uploads and server-side memories would expose
+        // conversation data outside the enclave. The encrypted planner protocol stays text-only.
+        if (currentInfo) throw LumoUnavailable("no_search")
+        return LumoPlanner.plan(input, language, capabilities, receipt, nativeTools = false, compact = false, persona = persona, currentInfo = false, knowledge = knowledge) { prompt, request ->
+            val (system, user) = OpenRouterProtocol.split(prompt)
+            fun allowed() = LumoPreferences.isEnabled(context) && IrisCloudPreferences.openRouterConsent(context) && IrisCloudPreferences.provider(context) == CloudProviderId.VENICE && IrisCloudPreferences.veniceConsent(context) &&
+                IrisCloudPreferences.veniceModel(context) == model && IrisCloudPreferences.veniceTrust(context, model) == fingerprint && IrisCloudPreferences.veniceKey(context) == key
+            val text = VeniceClient.complete(key, model, fingerprint, system, snapshot(), user, ::allowed)
+            if (!allowed()) {
+                throw kotlinx.coroutines.CancellationException("Provider settings changed")
+            }
+            OpenRouterProtocol.toProtocol(OpenRouterResult.Content(text), request)
+        }
+    }
 }

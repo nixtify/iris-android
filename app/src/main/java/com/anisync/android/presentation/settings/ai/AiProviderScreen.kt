@@ -182,6 +182,7 @@ fun AiProviderScreen(
                         }
                     }
                     CloudProviderId.LUMO -> LumoSettings(state, viewModel, onOpenLumoSignIn)
+                    CloudProviderId.VENICE -> VeniceSettings(state, viewModel)
                 }
             }
         }
@@ -221,7 +222,7 @@ fun AiProviderScreen(
                     SettingsItem(
                         icon = Icons.Outlined.AutoAwesome,
                         title = providerName(p),
-                        subtitle = stringResource(when (p) { CloudProviderId.OPENROUTER -> R.string.ai_provider_openrouter_desc; CloudProviderId.CUSTOM -> R.string.ai_provider_custom_desc; else -> R.string.ai_provider_lumo_desc }),
+                        subtitle = stringResource(when (p) { CloudProviderId.OPENROUTER -> R.string.ai_provider_openrouter_desc; CloudProviderId.CUSTOM -> R.string.ai_provider_custom_desc; CloudProviderId.VENICE -> R.string.ai_provider_venice_desc; else -> R.string.ai_provider_lumo_desc }),
                         enabled = available,
                         onClick = { viewModel.setProvider(p); providerSheet = false },
                         trailingContent = {
@@ -265,5 +266,6 @@ private fun providerName(p: CloudProviderId): String = stringResource(
         CloudProviderId.OPENROUTER -> R.string.ai_provider_openrouter
         CloudProviderId.LUMO -> R.string.ai_provider_lumo
         CloudProviderId.CUSTOM -> R.string.ai_provider_custom
+        CloudProviderId.VENICE -> R.string.ai_provider_venice
     }
 )

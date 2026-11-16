@@ -6,7 +6,7 @@ import org.json.JSONObject
 /** Failure kinds the user can act on; mapped to spoken texts in the evaluator. */
 enum class CloudFailure(val code: String) {
     KEY("or_key"), CREDITS("or_credits"), FORBIDDEN("or_forbidden"), TIMEOUT("timeout"), RATE("or_rate"),
-    MODEL_DOWN("or_model_down"), NO_PROVIDER("or_no_provider"), NO_MODEL("or_no_model"), SETUP("or_setup"), FAILED("failed"),
+    MODEL_DOWN("or_model_down"), NO_PROVIDER("or_no_provider"), NO_MODEL("or_no_model"), SETUP("or_setup"), SECURITY("ai_security"), FAILED("failed"),
 }
 
 class CloudException(val failure: CloudFailure, val retryAfterSeconds: Int? = null) : Exception(failure.code)

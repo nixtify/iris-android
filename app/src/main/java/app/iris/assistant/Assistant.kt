@@ -639,6 +639,7 @@ class Assistant @Inject constructor(
         org.stypox.dicio.iris.provider.CloudProviderId.LUMO -> "Lumo"
         org.stypox.dicio.iris.provider.CloudProviderId.OPENROUTER -> "OpenRouter"
         org.stypox.dicio.iris.provider.CloudProviderId.CUSTOM -> "dein KI-Server"
+        org.stypox.dicio.iris.provider.CloudProviderId.VENICE -> "Venice AI"
     }
 
     private suspend fun runFrame(frame: org.stypox.dicio.iris.dialog.Frame, text: String, lang: String, locale: Locale, say: (Situation, Map<String, String>) -> String): Reply? {
@@ -1034,6 +1035,7 @@ class Assistant @Inject constructor(
             Reply(
                 when (e.failure) {
                     CloudFailure.SETUP, CloudFailure.NO_MODEL -> notConfigured(de)
+                    CloudFailure.SECURITY -> if (de) "Die Sicherheitsprüfung für Venice AI ist fehlgeschlagen. Bitte prüfe die KI-Einstellungen." else "The Venice AI security check failed. Please check the AI settings."
                     else -> if (de) "${providerName()} hat nicht geantwortet. Versuche es später noch einmal."
                     else "${providerName()} did not answer. Try again later."
                 },
