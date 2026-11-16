@@ -30,6 +30,14 @@ object CloudBrain {
         while (history.size > 8 || history.sumOf { it.content.length } > OpenRouterProtocol.MAX_HISTORY_CHARS) history.removeFirst()
     }
     fun forgetConversation() = synchronized(lock) { history.clear(); sessionMemory = null }
+    /** The memory changed (an entry deleted, learned, switched off): the next request pins the current one. Lumo's chat starts anew, so it
+     * does not keep the old memory from its setup message. */
+    fun memoryChanged() {
+        synchronized(lock) { sessionMemory = null }
+        lumoMemoryStale = true
+    }
+    /** Lumo's chat still holds a memory that has changed since; the next Lumo question starts a new chat first. */
+    @Volatile private var lumoMemoryStale = false
 
     /** Starts a new session after a long pause; the memory is read once for it. */
     private fun touchSession() = synchronized(lock) {
@@ -49,6 +57,7 @@ object CloudBrain {
         touchSession()
         // Lumo's own chat carries the memory from its setup message on; stateless APIs get it pinned in the history.
         org.stypox.dicio.iris.memory.MemoryContext.inPrompt = IrisCloudPreferences.provider(context) == CloudProviderId.LUMO
+        if (lumoMemoryStale && IrisCloudPreferences.provider(context) == CloudProviderId.LUMO) { lumoMemoryStale = false; try { LumoSession.newConversation() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { } }
         return when (IrisCloudPreferences.provider(context)) {
             CloudProviderId.LUMO -> LumoSession.plan(input, language, capabilities, receipt, persona, currentInfo, knowledge)
             CloudProviderId.OPENROUTER -> planOpenRouter(context, input, language, capabilities, receipt, persona, currentInfo, knowledge)

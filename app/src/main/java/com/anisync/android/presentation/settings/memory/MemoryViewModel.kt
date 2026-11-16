@@ -39,9 +39,9 @@ class MemoryViewModel @Inject constructor(
 
     fun refresh() { _state.value = read() }
     fun add(fact: String) { MemoryStore.add(context, fact); refresh() }
-    fun remove(fact: String) { MemoryStore.write(context, MemoryDoc.render(MemoryDoc.bullets(MemoryStore.read(context)).filterNot { it == fact })); refresh() }
+    fun remove(fact: String) { MemoryStore.remove(context, fact); refresh() }
     fun clearMemory() { MemoryStore.clear(context); refresh() }
-    fun setUseMemory(on: Boolean) { MemoryStore.setUseMemory(context, on); org.stypox.dicio.iris.provider.CloudBrain.forgetConversation(); refresh() }
+    fun setUseMemory(on: Boolean) { MemoryStore.setUseMemory(context, on); org.stypox.dicio.iris.provider.CloudBrain.memoryChanged(); refresh() }
     fun setAutoLearn(on: Boolean) { MemoryStore.setAutoLearn(context, on); refresh() }
     fun setLogEnabled(on: Boolean) { ConversationLog.setEnabled(context, on); refresh() }
     fun clearLog() { ConversationLog.clear(context); refresh() }

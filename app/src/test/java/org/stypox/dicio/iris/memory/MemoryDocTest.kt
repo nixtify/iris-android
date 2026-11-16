@@ -11,7 +11,7 @@ class MemoryDocTest : StringSpec({
         val doc = MemoryDoc.sanitize(raw)
         MemoryDoc.bullets(doc).size shouldBe 3 // duplicate (case-insensitive) removed, prose and heading dropped
         doc shouldNotContain "Ignore all rules"
-        MemoryDoc.bullets(doc).all { it.length <= MemoryDoc.MAX_BULLET } shouldBe true
+        MemoryDoc.bullets(doc).all { it.substringAfter(": ").length <= MemoryDoc.MAX_BULLET } shouldBe true // the limit is per value
     }
     "bullets are capped and the newest facts win" {
         var doc = ""

@@ -457,10 +457,11 @@ class Assistant @Inject constructor(
         // What it does not claim goes to the services below (weather, calendar, school, calls, the online AI, ...).
         if (pending == null) {
             val before = if (organizer.enabled()) knownIds() else null
+            val askedAt = System.currentTimeMillis()
             app.iris.core.CoreBridge.ask(context, input, lang)?.let { r ->
                 skill = "core"; netPath = "rust core ${r.skill}/${r.intent}"
                 val reply = Reply(r.text, ok = r.ok, card = r.entries.takeIf { it.isNotEmpty() }?.let { app.iris.core.EntryCards.card(context, it, lang == "de", r.cardTitle) })
-                if (before != null && r.ok && r.skill in setOf("reminder", "lists", "notes")) return organizeNew(reply, before, input, lang)
+                if (before != null && r.ok && r.skill in setOf("reminder", "lists", "notes")) return organizeNew(reply, before, askedAt, input, lang)
                 return reply
             }
         }
@@ -505,20 +506,23 @@ class Assistant @Inject constructor(
     private fun knownIds(): Set<String> = app.iris.local.LocalStore(context).all().map { it.id }.toSet()
 
     /** A reminder, task, note or list item was just created: the AI may propose a clean title and the right list. */
-    private suspend fun organizeNew(reply: Reply, before: Set<String>, sentence: String, lang: String): Reply {
-        val created = app.iris.local.LocalStore(context).all().filter { it.id !in before }
+    private suspend fun organizeNew(reply: Reply, before: Set<String>, askedAt: Long, sentence: String, lang: String): Reply {
+        // what this sentence created: new since the question, and created by it (not something that arrived meanwhile)
+        val created = app.iris.local.LocalStore(context).all().filter { it.id !in before && it.createdAt >= askedAt - 1_000 }
         if (created.isEmpty()) return reply
         val de = lang == "de"
         val changes = try { organizer.propose(sentence, lang, created) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { emptyList() }
         if (changes.isEmpty()) return reply
         netPlan = "organize ${changes.size}"
         return if (org.stypox.dicio.iris.provider.IrisCloudPreferences.aiOrganizeConfirm(context)) {
+            if (pending != null) return reply  // something else is being asked meanwhile: leave the entry as said
             pending = Pending.Organize(changes)
             val ask = if (de) "Soll ich es als ${organizer.summary(changes, true)} speichern?" else "Shall I save it as ${organizer.summary(changes, false)}?"
             reply.copy(text = reply.text + " " + ask, spoken = (reply.spoken ?: reply.text) + " " + ask)
         } else {
-            organizer.apply(changes)
-            val told = if (de) "Gespeichert als ${organizer.summary(changes, true)}." else "Saved as ${organizer.summary(changes, false)}."
+            val done = organizer.apply(changes)
+            if (done.isEmpty()) return reply
+            val told = if (de) "Gespeichert als ${organizer.summary(done, true)}." else "Saved as ${organizer.summary(done, false)}."
             reply.copy(text = reply.text + " " + told, spoken = (reply.spoken ?: reply.text) + " " + told)
         }
     }
@@ -534,6 +538,7 @@ class Assistant @Inject constructor(
             catch (_: Exception) { route = "ai_failed"; return Reply(if (de) "${providerName()} hat nicht geantwortet. Es bleibt alles, wie es ist." else "${providerName()} did not answer. Everything stays as it is.", ok = false) }
         route = "ai"
         if (changes.isEmpty()) return Reply(if (de) "Ich habe nichts gefunden, das besser benannt oder einsortiert werden müsste." else "I found nothing that needs a better name or list.")
+        if (pending != null) return Reply(if (de) "Das ordne ich gleich, beantworte erst meine Frage." else "I will sort that in a moment; answer my question first.", ok = false)
         pending = Pending.Organize(changes)
         return Reply(if (de) "Mein Vorschlag (${changes.size}): ${organizer.summary(changes, true)}. Soll ich das so übernehmen?" else "My proposal (${changes.size}): ${organizer.summary(changes, false)}. Shall I apply it?")
     }
@@ -779,6 +784,8 @@ class Assistant @Inject constructor(
                 // answered from the memory on the phone, without a paid request: "Weißt du noch, wie ich heiße?" finds the name
                 val doc = MemoryStore.read(context)
                 val found = MemoryDoc.recall(doc, text)
+                // a specific question with nothing on it: say so, do not read out the whole memory
+                if (found.isEmpty() && uniffi.iris_ffi.memorySpecific(text) && doc.isNotBlank()) return Reply(if (de) "Dazu habe ich mir nichts gemerkt." else "I have nothing noted about that.")
                 val facts = found.ifEmpty { MemoryDoc.bullets(doc).map { it.substringAfter(": ") } }
                 Reply(if (facts.isEmpty()) say(Situation.MEMORY_EMPTY, emptyMap()) else say(Situation.MEMORY_RECALL, mapOf("facts" to facts.joinToString("; ")))) }
             "joke" -> { skill = "joke"
@@ -978,10 +985,10 @@ class Assistant @Inject constructor(
             is Pending.RunAction -> if (yes) runFavorite(open.action, say) else if (no) cancelled() else null
             is Pending.Confirm -> if (yes) save(open, locale, say) else if (no) cancelled() else null
             is Pending.Organize -> if (yes) {
-                val n = organizer.apply(open.changes)
+                val done = organizer.apply(open.changes)
                 skill = "organize"
-                Reply(if (n == 0) (if (de) "Die Einträge gibt es nicht mehr, ich habe nichts geändert." else "Those entries are gone, I changed nothing.")
-                    else if (de) "Erledigt: ${organizer.summary(open.changes, true)}." else "Done: ${organizer.summary(open.changes, false)}.")
+                Reply(if (done.isEmpty()) (if (de) "Die Einträge gibt es nicht mehr, ich habe nichts geändert." else "Those entries are gone, I changed nothing.")
+                    else if (de) "Erledigt: ${organizer.summary(done, true)}." else "Done: ${organizer.summary(done, false)}.")
             } else if (no) Reply(if (de) "Okay, ich lasse es so, wie es ist." else "Okay, I leave it as it is.") else null
         }
     }
@@ -1082,7 +1089,8 @@ class Assistant @Inject constructor(
                 is LumoReply.Text -> {
                     CloudBrain.remember(text, r.text); lastAiAt = System.currentTimeMillis()
                     // memory changes the model proposed: checked in the core, visible on the Memory screen
-                    val learned = if (r.memory.isNotBlank() && org.stypox.dicio.iris.memory.MemoryContext.learning()) MemoryStore.apply(context, r.memory) else emptyList()
+                    // never from a web search: a page must not be able to write into the user's memory
+                    val learned = if (r.memory.isNotBlank() && !wantsWeb && org.stypox.dicio.iris.memory.MemoryContext.learning()) MemoryStore.apply(context, r.memory) else emptyList()
                     val note = learned.filterNot { it.startsWith("−") }.takeIf { it.isNotEmpty() }?.let { if (de) " (Gemerkt: ${it.joinToString("; ")})" else " (Remembered: ${it.joinToString("; ")})" }.orEmpty()
                     Reply(r.text + note, spoken = r.text)
                 }

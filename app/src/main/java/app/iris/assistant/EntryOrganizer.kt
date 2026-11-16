@@ -46,24 +46,25 @@ class EntryOrganizer(private val context: Context) {
         val lists = lists()
         val allowNew = IrisCloudPreferences.aiNewLists(context)
         val prompt = JSONObject(uniffi.iris_ffi.organizePrompt(language, sentence, drafts, lists, IrisCloudPreferences.aiRules(context), allowNew))
-        val answer = kotlinx.coroutines.withTimeoutOrNull(25_000) { CloudBrain.completeText(context, prompt.getString("system"), prompt.getString("user")) } ?: return emptyList()
+        val answer = kotlinx.coroutines.withTimeoutOrNull(12_000) { CloudBrain.completeText(context, prompt.getString("system"), prompt.getString("user")) } ?: return emptyList()
         val changes = JSONArray(uniffi.iris_ffi.organizeApply(answer, sentence, drafts, lists, allowNew))
         return List(changes.length()) { i -> changes.getJSONObject(i) }.mapNotNull { c ->
             relevant.firstOrNull { it.id == c.getString("id") }?.let { Change(it, c.getString("title"), c.getString("collection")) }
         }
     }
 
-    /** Takes the changes over; reminders keep their alert, now with the new title. Returns how many were applied. */
-    fun apply(changes: List<Change>): Int {
-        var n = 0
+    /** Takes the changes over; reminders keep their alert, now with the new title. Returns the changes actually applied. */
+    fun apply(changes: List<Change>): List<Change> = synchronized(EntryOrganizer::class) {
+        val done = ArrayList<Change>()
         for (c in changes) {
             val now = store.get(c.before.id) ?: continue  // deleted meanwhile: nothing to change
             val updated = now.copy(title = c.title, collection = c.collection)
             store.put(updated)
-            if (updated.kind == EntryKind.REMINDER && updated.pending && updated.dueAt != null) ReminderScheduler(context).schedule(updated)
-            n++
+            // only a reminder still to come is planned again (with its new title); one that already rang must not ring twice
+            if (updated.kind == EntryKind.REMINDER && updated.pending && (updated.dueAt ?: 0L) > System.currentTimeMillis()) ReminderScheduler(context).schedule(updated)
+            done += c
         }
-        return n
+        done
     }
 
     /** How a change sounds: „Mit dem Hund rausgehen“ (Liste Haushalt). */
