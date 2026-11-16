@@ -19,11 +19,15 @@ object IrisCloudPreferences {
     private val secrets by lazy { SecretStore.keystore() }
     private val _provider = MutableStateFlow(CloudProviderId.OPENROUTER)
     val provider: StateFlow<CloudProviderId> = _provider
+    private val _research = MutableStateFlow<CloudProviderId?>(null)
+    /** Read by the screens that host the Lumo page: Lumo is needed when it is the assistant or the research AI. */
+    val research: StateFlow<CloudProviderId?> = _research
 
     @Synchronized fun initialize(context: Context) {
         if (store == null) {
             store = context.applicationContext.getSharedPreferences("iris-cloud", Context.MODE_PRIVATE)
             _provider.value = runCatching { CloudProviderId.valueOf(store!!.getString("provider", "OPENROUTER").orEmpty()) }.getOrDefault(CloudProviderId.OPENROUTER)
+            _research.value = store!!.getString("research-provider", "").orEmpty().let { n -> CloudProviderId.entries.firstOrNull { it.name == n } }
         }
     }
     private fun prefs(context: Context): SharedPreferences { initialize(context); return store!! }
@@ -60,6 +64,23 @@ object IrisCloudPreferences {
     /** The user's own sorting rules, given to the AI as they are ("Döner → Essen"). */
     fun aiRules(context: Context): String = prefs(context).getString("ai-rules", "").orEmpty()
     fun setAiRules(context: Context, value: String) { prefs(context).edit().putString("ai-rules", value.take(600)).apply() }
+
+    /**
+     * A second, stronger AI only for knowledge questions ("Wer war der 17. Präsident der USA?"). It gets the bare question with
+     * a short answer instruction, no app context and no memory; the assistant AI only gets a note that the user looked it up.
+     * Null: off, the assistant AI answers as before. It uses the chosen provider's own key and address.
+     */
+    fun researchProvider(context: Context): CloudProviderId? = prefs(context).getString("research-provider", "").orEmpty().let { n -> CloudProviderId.entries.firstOrNull { it.name == n } }
+    /** The model for research: an OpenRouter or custom model id, a Venice E2EE model, or for Lumo "model:response" (lumo-max:thinking). Empty: the provider's own model. */
+    fun researchModel(context: Context): String = prefs(context).getString("research-model", "").orEmpty()
+    fun setResearch(context: Context, provider: CloudProviderId?, model: String) {
+        val m = model.trim()
+        require(m.length <= 200 && m.all { it.isLetterOrDigit() || it in "._-:/@" })
+        if (provider == CloudProviderId.LUMO && m.isNotEmpty()) require(m.substringBefore(':') in org.stypox.dicio.iris.lumo.LumoOptions.models && m.substringAfter(':', "fast") in org.stypox.dicio.iris.lumo.LumoOptions.responses)
+        if (provider == CloudProviderId.VENICE && m.isNotEmpty()) require(m.startsWith("e2ee-"))
+        prefs(context).edit().putString("research-provider", provider?.name.orEmpty()).putString("research-model", m).apply()
+        _research.value = provider
+    }
 
     /** Real conversations ("ich fühle mich heute mies, weil ...") go to the online AI, with the memory; set phrases stay local. On by default. */
     fun conversationsToAi(context: Context): Boolean = prefs(context).getBoolean("conversations-to-ai", true)

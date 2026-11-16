@@ -46,7 +46,9 @@ class EntryOrganizer(private val context: Context) {
         val lists = lists()
         val allowNew = IrisCloudPreferences.aiNewLists(context)
         val prompt = JSONObject(uniffi.iris_ffi.organizePrompt(language, sentence, drafts, lists, IrisCloudPreferences.aiRules(context), allowNew))
-        val answer = kotlinx.coroutines.withTimeoutOrNull(12_000) { CloudBrain.completeText(context, prompt.getString("system"), prompt.getString("user")) } ?: return emptyList()
+        // Lumo answers through its web page and thinks first (measured: about 18 s); the APIs answer within a few seconds.
+        val limit = if (IrisCloudPreferences.provider(context) == org.stypox.dicio.iris.provider.CloudProviderId.LUMO) 40_000L else 12_000L
+        val answer = kotlinx.coroutines.withTimeoutOrNull(limit) { CloudBrain.completeText(context, prompt.getString("system"), prompt.getString("user")) } ?: return emptyList()
         val changes = JSONArray(uniffi.iris_ffi.organizeApply(answer, sentence, drafts, lists, allowNew))
         return List(changes.length()) { i -> changes.getJSONObject(i) }.mapNotNull { c ->
             relevant.firstOrNull { it.id == c.getString("id") }?.let { Change(it, c.getString("title"), c.getString("collection")) }

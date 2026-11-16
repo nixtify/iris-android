@@ -17,4 +17,15 @@
     <string name="memory_use_desc">Was Iris sich gemerkt hat, geht einmal pro Gespräch an die Online-KI. Aus: Es wird nichts gesendet und nichts gelöscht.</string>
     <string name="memory_learn_title">Aus Gesprächen lernen</string>
     <string name="memory_learn_desc">Die Online-KI darf dauerhafte Dinge übernehmen, die du erwähnst („Ich heiße Ada“). Iris sagt, was sie sich gemerkt hat; jeder Eintrag lässt sich hier löschen.</string>
+    <string name="ai_section_research">Recherche-KI</string>
+    <string name="ai_research_provider">Recherche-KI für Wissensfragen</string>
+    <string name="ai_research_off">Aus: die Assistenz-KI antwortet</string>
+    <string name="ai_research_off_desc">Wissensfragen gehen wie bisher an die unten gewählte KI.</string>
+    <string name="ai_research_model">Recherche-Modell</string>
+    <string name="ai_research_model_default">Das Modell des Anbieters</string>
+    <string name="ai_research_model_hint">Modell-ID (leer: Modell des Anbieters)</string>
+    <string name="ai_research_lumo_sign_in">Bei Lumo anmelden</string>
+    <string name="ai_research_lumo_sign_in_desc">Lumo beantwortet Recherchefragen über seine Webseite; mit einem Proton-Konto stehen die stärkeren Modelle bereit.</string>
+    <string name="ai_research_explain_desc">Wissensfragen („Wer war der 17. Präsident der USA?“) gehen an dieses stärkere Modell, nur mit der Frage und der Bitte um eine kurze Antwort: keine App-Regeln, kein Gedächtnis. Die Assistenz-KI bekommt nur einen Vermerk, dass du es nachgeschlagen hast, ohne eigene Anfrage. Antwortet die Recherche-KI nicht, sagt Iris das und fragt kein schwächeres Modell. Schlüssel oder Anmeldung richtest du beim Anbieter unten ein.</string>
+    <string name="ai_research_venice_note">Venice: Das Recherche-Modell muss das in den Venice-Einstellungen geprüfte Modell sein, weil jede Laufzeit für ihr Modell freigegeben wird. Wissensfragen bekommen nur die Frage und die Bitte um eine kurze Antwort.</string>
 </resources>

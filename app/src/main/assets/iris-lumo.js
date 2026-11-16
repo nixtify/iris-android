@@ -2,7 +2,7 @@
 (function () {
     'use strict';
     if (window.top !== window || location.origin !== 'https://lumo.proton.me') return 'wrong_origin';
-    if (window.__irisLumo && window.__irisLumo.version === 3) return 'ready';
+    if (window.__irisLumo && window.__irisLumo.version === 4) return 'ready';
     var pending = null;
     var prepared = null;
     var newChatPending = false;
@@ -32,7 +32,7 @@
             maxAvailability: s ? String(s.maxModelAvailability || (s.isMaxModelAvailable === true ? 'available' : 'unknown')) : 'unknown'};
     }
     window.__irisLumo = {
-        version: 3,
+        version: 4,
         status: status,
         select: function (kind, value) {
             var current = status();
@@ -51,13 +51,16 @@
         markPrepared: function(token) { prepared={token:token,path:location.pathname};return {status:'ready'}; },
         newChat: function() {
             if (pending || status().busy) return {status:'busy'};
-            var button = Array.from(document.querySelectorAll('[aria-label="New chat"], [aria-label="Neuer Chat"], [aria-label="Nouvelle discussion"]')).map(function(n){return n.closest('button') || n;}).find(function(n){return !n.disabled && !n.closest('[inert]') && n.getClientRects().length > 0;});
+            var button = Array.from(document.querySelectorAll('[aria-label="New chat"], [aria-label="Neuer Chat"], [aria-label="Nouvelle discussion"]')).map(function(n){return n.closest('button') || n;}).filter(function(n){return !n.disabled && !n.closest('[inert]') && n.getClientRects().length > 0;})
+                // the header button on a phone; the copy in the collapsed sidebar lies outside the screen and does nothing
+                .sort(function(a,b){function on(n){var r=n.getBoundingClientRect();return r.width>0&&r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight?0:1;}return on(a)-on(b);})[0];
             if (!button) return {status:'unavailable'};
             prepared=null;newChatPending=true;button.click();return {status:'requested'};
         },
         finishNewChat: function() {
             if (!newChatPending) return {status:'unavailable'};
-            var dialogs=Array.from(document.querySelectorAll('[role="dialog"],[role="alertdialog"]'));
+            // Proton's modals are <dialog> elements without a role or an open attribute: count the ones that are shown
+            var dialogs=Array.from(document.querySelectorAll('[role="dialog"],[role="alertdialog"],dialog')).filter(function(d){return d.getClientRects().length>0;});
             var disclaimer=dialogs.find(function(d){return !!d.querySelector('a[href*="account.proton.me/lumo"]');});
             if(disclaimer) {
                 var next=Array.from(disclaimer.querySelectorAll('button')).find(function(b){return ['Continue','Weiter','Fortfahren','Continuer'].indexOf(b.textContent.trim())>=0;});

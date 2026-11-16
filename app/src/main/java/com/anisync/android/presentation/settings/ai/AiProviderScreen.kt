@@ -121,6 +121,8 @@ fun AiProviderScreen(
             )
         }
 
+        ResearchSettings(onOpenLumoSignIn)
+
         SettingsSectionLabel(stringResource(R.string.ai_section_organize))
         SettingsGroup {
             val context = androidx.compose.ui.platform.LocalContext.current

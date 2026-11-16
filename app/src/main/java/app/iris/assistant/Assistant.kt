@@ -349,6 +349,9 @@ class Assistant @Inject constructor(
         val vague = act.label == "none" || act.p < NET_MIN_CONFIDENCE || act.label in setOf("op_list", "op_revise", "op_repeat", "op_say_again", "op_pick", "op_answer") || act.label.startsWith("smalltalk")
         if (open == null && online && aiTurn && vague && org.stypox.dicio.iris.provider.IrisCloudPreferences.followUpsToAi(context)) {
             netPath = "online AI (follow-up)"; netPlan = "follow-up of the AI turn"
+            // a follow-up to a researched answer goes to the research AI again, with the question it refers to
+            val prev = lastResearch?.takeIf { System.currentTimeMillis() - lastAiAt < FOLLOW_UP_MS && CloudBrain.researchEnabled(context) }
+            if (prev != null) return askResearch(originalInput, lang, previous = prev).also { reason = "follow_up_research" }
             return askProvider(originalInput, lang, say).also { route = if (route == "ai_failed") route else "ai"; reason = "follow_up" }
         }
         if (open == null && !act.label.startsWith("op_") && (act.p < NET_MIN_CONFIDENCE || act.label == "none" || Clarifier.ambiguous(ranking))) {
@@ -391,12 +394,12 @@ class Assistant @Inject constructor(
         netPlan = when (plan) { is Fallback.Plan.Clarify -> "Clarify ${plan.first}/${plan.second}"; is Fallback.Plan.Suggest -> "Suggest ${plan.labels.joinToString("/")}"; is Fallback.Plan.Knowledge -> "Knowledge"; is Fallback.Plan.Fragment -> "Fragment"; is Fallback.Plan.Unknown -> "Unknown"; is Fallback.Plan.Run -> "Run" }
         // Knowledge and web questions: with the online AI allowed they go there straight away, whatever the near misses were.
         if (online && org.stypox.dicio.iris.provider.IrisCloudPreferences.knowledgeToAi(context) && plan !is Fallback.Plan.Run && askedKnowledge(text))
-            return askProvider(text, lang, say).also { netPath = "online AI (knowledge)"; reason = "ai_knowledge" }
+            return askProvider(text, lang, say, research = true).also { netPath = "online AI (knowledge)"; reason = "ai_knowledge" }
         return when (plan) {
             is Fallback.Plan.Clarify -> { pending = Pending.Choose2(plan.first, plan.second, text); offer(readings, Reply(Fallback.message(plan, de, online), ok = false)) }
             // Paid requests only for what is worth one: noise from the recogniser is asked back locally.
             is Fallback.Plan.Knowledge, is Fallback.Plan.Unknown, is Fallback.Plan.Suggest ->
-                if (online && Fallback.worthCloud(plan, text)) askProvider(text, lang, say).also { netPath = "online AI" }.let { if (plan is Fallback.Plan.Suggest) offer(readings, it) else it }
+                if (online && Fallback.worthCloud(plan, text)) askProvider(text, lang, say, research = plan is Fallback.Plan.Knowledge).also { netPath = "online AI" }.let { if (plan is Fallback.Plan.Suggest) offer(readings, it) else it }
                 else if (online) offer(readings, Reply(Fallback.message(plan, de, false, last), ok = false)).also { route = "local"; reason = "not_worth_cloud" }
                 else offer(readings, Reply(Fallback.message(plan, de, false, last), ok = false)).also { route = "no_online"; reason = "no_local_match" }
             else -> offer(readings, Reply(Fallback.message(plan, de, online, last), ok = false)).also { route = "no_local"; reason = "unsure" }
@@ -746,7 +749,7 @@ class Assistant @Inject constructor(
             "calculator" -> extraReply(extra(org.stypox.dicio.iris.actions.ExtraKind.CALCULATE, org.stypox.dicio.iris.nlu.NetCommands.clean(text)), locale)
             // Searching is the online AI's job (it answers instead of opening a browser); without it Iris says what is missing.
             "search_web" -> { skill = "search"
-                if (org.stypox.dicio.iris.provider.IrisCloudPreferences.openRouterConsent(context)) askProvider(frame.slots["query"] ?: text, lang, say)
+                if (org.stypox.dicio.iris.provider.IrisCloudPreferences.openRouterConsent(context)) askProvider(frame.slots["query"] ?: text, lang, say, research = true)
                 else Reply(if (de) "Für die Websuche brauche ich die Online-KI. Sie ist noch nicht eingerichtet: Einstellungen, KI-Assistent, Online-KI erlauben." else "For a web search I need the online AI. It is not set up yet: Settings, AI assistant, allow the online AI.", ok = false) }
             "music_pause" -> extraReply(extra(org.stypox.dicio.iris.actions.ExtraKind.MEDIA, "pause"), locale)
             "music_next" -> extraReply(extra(org.stypox.dicio.iris.actions.ExtraKind.MEDIA, "next"), locale)
@@ -1070,6 +1073,7 @@ class Assistant @Inject constructor(
         text: String,
         lang: String,
         say: (Situation, Map<String, String>) -> String,
+        research: Boolean = false,
     ): Reply {
         val de = lang == "de"
         route = "ai"; reason = "no_local_match"
@@ -1078,10 +1082,13 @@ class Assistant @Inject constructor(
             route = "ai_failed"
             return Reply(notConfigured(de), ok = false)
         }
+        // A knowledge question with a research AI set up: the strong model answers, the assistant AI only gets a note.
+        if (research && CloudBrain.researchEnabled(context)) return askResearch(text, lang)
+        lastResearch = null
         return try {
             // Lumo can search the web when its connection offers it; a web request asks for that, and falls back to its own knowledge.
             val wantsWeb = WEB_REQUEST.containsMatchIn(text) || org.stypox.dicio.iris.lumo.LumoClaims.needsCurrentInfo(text)
-            suspend fun ask(web: Boolean) = CloudBrain.plan(context, text, lang, emptyList(), SharedTurns.withReceipt(null), persona = "", currentInfo = web, knowledge = true)
+            suspend fun ask(web: Boolean) = CloudBrain.plan(context, text, lang, emptyList(), SharedTurns.withReceipt(null), persona = "", currentInfo = web, knowledge = true, factual = research || wantsWeb)
             val who = providerName()
             status.value = if (wantsWeb) (if (de) "$who sucht im Web …" else "$who is searching the web …") else (if (de) "Anfrage wird an $who gesendet …" else "Sending the question to $who …")
             val answer = if (wantsWeb) try { ask(true) } catch (e: LumoUnavailable) { if (e.message == "no_search") ask(false) else throw e } else ask(false)
@@ -1119,6 +1126,47 @@ class Assistant @Inject constructor(
             IrisLog.w("Assistant", "provider error: ${e.javaClass.simpleName}")
             Reply(if (de) "${providerName()} hat geantwortet, aber ich konnte die Antwort nicht lesen. Frag bitte noch einmal." else "${providerName()} answered, but I could not read the answer. Please ask again.", ok = false)
         }
+    }
+
+    /** The question last answered by the research AI, for a follow-up such as "und der 18.?". */
+    private var lastResearch: String? = null
+
+    /**
+     * The research AI answers in a few sentences; nothing else is sent (no app rules, no memory). If it fails, Iris says so
+     * honestly and does not hand the question to the weaker assistant model instead.
+     */
+    private suspend fun askResearch(text: String, lang: String, previous: String? = null): Reply {
+        val de = lang == "de"
+        route = "ai"; reason = "ai_research"; netPath = "research AI"
+        val who = researchName()
+        val question = if (previous == null) text else if (de) "$text (Bezug auf die vorige Frage: „$previous“)" else "$text (referring to the previous question: \"$previous\")"
+        status.value = if (de) "$who recherchiert …" else "$who is researching …"
+        return try {
+            val answer = CloudBrain.research(context, question, lang)
+            if (org.stypox.dicio.iris.provider.IrisCloudPreferences.provider(context) != org.stypox.dicio.iris.provider.CloudProviderId.LUMO) CloudBrain.noteResearch(question, de)
+            lastAiAt = System.currentTimeMillis(); lastResearch = question.take(300)
+            Reply(answer)
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e
+        } catch (e: Exception) {
+            route = "ai_failed"; lastResearch = null
+            IrisLog.w("Assistant", "research failure: ${(e as? CloudException)?.failure ?: (e as? LumoUnavailable)?.code ?: e.javaClass.simpleName}")
+            val setup = (e as? CloudException)?.failure in setOf(CloudFailure.SETUP, CloudFailure.NO_MODEL) || (e as? LumoUnavailable)?.code in setOf("disabled", "login", "connect")
+            Reply(when {
+                setup && de -> "Die Recherche-KI ($who) ist nicht fertig eingerichtet. Prüfe die KI-Einstellungen, Abschnitt Recherche-KI."
+                setup -> "The research AI ($who) is not fully set up. Check the AI settings, section research AI."
+                (e as? LumoUnavailable)?.code == "limit" -> if (de) "$who hat sein Tageslimit erreicht. Ich frage dafür kein schwächeres Modell." else "$who has reached its daily limit. I will not ask a weaker model instead."
+                de -> "$who hat gerade nicht geantwortet. Ich frage dafür kein schwächeres Modell; versuch es gleich noch einmal."
+                else -> "$who did not answer just now. I will not ask a weaker model instead; try again in a moment."
+            }, ok = false)
+        }
+    }
+
+    private fun researchName(): String = when (org.stypox.dicio.iris.provider.IrisCloudPreferences.researchProvider(context)) {
+        org.stypox.dicio.iris.provider.CloudProviderId.LUMO -> "Lumo"
+        org.stypox.dicio.iris.provider.CloudProviderId.OPENROUTER -> "OpenRouter"
+        org.stypox.dicio.iris.provider.CloudProviderId.CUSTOM -> "dein KI-Server"
+        org.stypox.dicio.iris.provider.CloudProviderId.VENICE -> "Venice AI"
+        null -> providerName()
     }
 
     fun launch(pkg: String?, url: String?): Boolean = when {
