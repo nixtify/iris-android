@@ -20,9 +20,9 @@
     <string name="speech_source_external">Extern</string>
     <string name="speech_source_builtin_hint">In Iris eingebaut und offline. Sprache und Modell stellst du unten ein.</string>
     <string name="speech_source_external_hint">Ein auf dem Handy installierter Sprachdienst. Welcher, wählst du unten.</string>
-    <string name="ai_section_routing">Was an die Online-KI geht</string>
-    <string name="ai_knowledge_title">Wissens- und Webfragen</string>
-    <string name="ai_knowledge_desc">Fragen wie „Wer war der zweite Präsident von Uganda?“ oder „Suche nach …“ gehen direkt an die Online-KI, ohne vorher nachzufragen.</string>
-    <string name="ai_followups_title">Folgefragen</string>
-    <string name="ai_followups_desc">Eine kurze Folgefrage zu einer Antwort der Online-KI, etwa „und der fünfte?“, bleibt bei ihr.</string>
+    <string name="ai_section_routing">Was die Online-KI übernimmt</string>
+    <string name="ai_knowledge_title">Wissensfragen</string>
+    <string name="ai_knowledge_desc">„Wer war der 17. Präsident der USA?“ geht direkt an die KI, ohne Rückfrage.</string>
+    <string name="ai_followups_title">Nachfragen</string>
+    <string name="ai_followups_desc">„Und der 18.?“ bleibt bei der KI, die zuletzt geantwortet hat.</string>
 </resources>

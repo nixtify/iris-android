@@ -1,22 +1,14 @@
 <resources>
-  <string name="cloud_session_failed">Session unavailable. Check the webpage.</string>
-  <string name="cloud_preset">Preset</string>
-  <string name="cloud_preset_fast">Fast</string>
-  <string name="cloud_preset_balanced">Balanced</string>
-  <string name="cloud_preset_thinking">Thinking</string>
-  <string name="cloud_preset_custom">Custom</string>
+  <string name="cloud_session_failed">The Lumo page does not respond. Tap to show it.</string>
   <string name="cloud_response">Response mode</string>
-  <string name="cloud_response_fast">Fast response</string>
-  <string name="cloud_response_thinking">Thinking response</string>
-  <string name="cloud_choice_applied">Selection confirmed by Lumo.</string>
-  <string name="cloud_choice_pending">Saved; not confirmed by Lumo. Availability depends on your account. Open the webpage to check.</string>
-  <string name="cloud_choice_detail">Saved choices are restored when the session is ready.</string>
-  <string name="cloud_lumo_web">Lumo webpage and session</string>
-  <string name="cloud_show_webview">Show WebView</string>
-  <string name="cloud_show_webview_detail">Open the current page without signing out.</string>
-  <string name="cloud_guest_cleanup">Automatic guest cleanup</string>
-  <string name="cloud_guest_cleanup_detail">Clear guest web data after limits. Provider limits still apply.</string>
-  <string name="cloud_clear_detail">Signs out of Lumo. Iris settings and saved model choices remain.</string>
+  <string name="cloud_response_fast">Fast</string>
+  <string name="cloud_response_thinking">With thinking</string>
+  <string name="cloud_choice_pending">Saved, but not yet confirmed by Lumo. Some models need an account.</string>
+  <string name="cloud_show_webview">Show the Lumo page</string>
+  <string name="cloud_show_webview_detail">To sign in or have a look.</string>
+  <string name="cloud_guest_cleanup">Delete guest data automatically</string>
+  <string name="cloud_guest_cleanup_detail">Without an account: delete web data when Lumo\'s daily limit is reached.</string>
+  <string name="cloud_clear_detail">Signs you out of Lumo. Your Iris settings stay.</string>
   <string name="cloud_lumo_lite" translatable="false">Lumo Lite</string>
   <string name="cloud_lumo_max" translatable="false">Lumo Max</string>
   <string name="cloud_lumo_apertus" translatable="false">Apertus</string>

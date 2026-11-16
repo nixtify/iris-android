@@ -2,7 +2,7 @@
 (function () {
     'use strict';
     if (window.top !== window || location.origin !== 'https://lumo.proton.me') return 'wrong_origin';
-    if (window.__irisLumo && window.__irisLumo.version === 4) return 'ready';
+    if (window.__irisLumo && window.__irisLumo.version === 5) return 'ready';
     var pending = null;
     var prepared = null;
     var newChatPending = false;
@@ -29,10 +29,12 @@
             aperture: flags.isApertusModelEnabled === true,
             webSearch: !!s && typeof api().setWebSearch === 'function',
             context: prepared && prepared.path === location.pathname ? prepared.token : '', messages: messages().filter(function(n){return n.getAttribute('data-message-role')==='user';}).length,
-            maxAvailability: s ? String(s.maxModelAvailability || (s.isMaxModelAvailable === true ? 'available' : 'unknown')) : 'unknown'};
+            maxAvailability: s ? String(s.maxModelAvailability || (s.isMaxModelAvailable === true ? 'available' : 'unknown')) : 'unknown',
+            // for the log: what is missing when the page is not ready (no content)
+            hasApi: !!api(), hasComposer: !!composer, dialogs: document.querySelectorAll('dialog,[role="dialog"],[role="alertdialog"]').length};
     }
     window.__irisLumo = {
-        version: 4,
+        version: 5,
         status: status,
         select: function (kind, value) {
             var current = status();

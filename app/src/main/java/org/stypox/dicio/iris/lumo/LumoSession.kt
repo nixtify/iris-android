@@ -445,12 +445,12 @@ object LumoSession {
                         LumoPreferences.rememberSelection(c.model,c.responseMode);invalidateConversation();prepareAutomatically=true
                     }
                     interactiveSelection=false;selectionBeforeWeb=null
-                }; diagnostic("page_loaded_ready_${_connection.value.pageReady}"); queueAutomaticPreparation()
+                }; diagnostic("page_loaded_ready_${_connection.value.pageReady}_api_${value.optBoolean("hasApi")}_composer_${value.optBoolean("hasComposer")}_guest_${value.optBoolean("guest")}_dialogs_${value.optInt("dialogs")}"); queueAutomaticPreparation()
                     if (!value.optString("status").equals("ready") && prepareAutomatically && readinessProbe?.isActive != true && !_resetting.value) {
                         readinessProbe = hostScope?.launch {
-                            try { readyState(); queueAutomaticPreparation() }
+                            try { readyState(); diagnostic("page_ready_after_wait"); queueAutomaticPreparation() }
                             catch (e: CancellationException) { throw e }
-                            catch (_: Exception) { /* Explicit interaction can retry; never poll in idle. */ }
+                            catch (e: Exception) { diagnostic("page_not_ready_" + ((e as? LumoUnavailable)?.code ?: e.javaClass.simpleName)) /* Explicit interaction can retry; never poll in idle. */ }
                         }
                     }
                 }
