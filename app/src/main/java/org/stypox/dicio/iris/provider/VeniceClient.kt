@@ -148,6 +148,8 @@ object VeniceClient {
         // UniFFI transports a fixed Rust error code, never provider text. Fail closed for
         // unknown exceptions (including malformed bindings or response JSON).
         val code = (e as? uniffi.iris_ffi.VeniceException.Failed)?.code
+        // the core's fixed code (attestation, signature, ...), never provider text: says which check failed
+        app.iris.log.IrisLog.w("Venice", "failure code=${code ?: e.javaClass.simpleName}")
         return CloudException(when (code) {
             "authentication" -> CloudFailure.KEY
             "credits" -> CloudFailure.CREDITS
