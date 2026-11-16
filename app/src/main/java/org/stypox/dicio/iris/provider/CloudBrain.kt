@@ -85,9 +85,8 @@ object CloudBrain {
             fun allowed() = LumoPreferences.isEnabled(context) && IrisCloudPreferences.openRouterConsent(context) && IrisCloudPreferences.provider(context) == CloudProviderId.VENICE && IrisCloudPreferences.veniceConsent(context) &&
                 IrisCloudPreferences.veniceModel(context) == model && IrisCloudPreferences.veniceTrust(context, model) == fingerprint && IrisCloudPreferences.veniceKey(context) == key
             val text = VeniceClient.complete(key, model, fingerprint, system, snapshot(), user, ::allowed)
-            if (!allowed()) {
-                throw kotlinx.coroutines.CancellationException("Provider settings changed")
-            }
+            // the settings changed while the request ran: say so instead of ending the turn silently
+            if (!allowed()) throw CloudException(CloudFailure.SETUP)
             OpenRouterProtocol.toProtocol(OpenRouterResult.Content(text), request)
         }
     }

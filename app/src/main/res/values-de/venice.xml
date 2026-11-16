@@ -13,7 +13,7 @@
     <string name="venice_failed">Verbindung oder Sicherheitsprüfung fehlgeschlagen. Prüfe API-Schlüssel, Modellzugriff und Netzwerk. Es gibt keinen unverschlüsselten Ersatzversuch.</string>
     <string name="venice_models_empty">Es wurden keine nachweislich E2EE-fähigen Modelle geliefert.</string>
     <string name="venice_privacy_scope">Iris prüft Intel-TDX-Nachweise, Aktualität und Schlüsselbindung lokal. Die GPU-Prüfung stützt sich zusätzlich auf Venice. Mit der Bestätigung vertraust du der Software dieser Laufzeit; eine Hardware-Attestation ersetzt kein Software-Audit. Geänderte Messwerte, unverschlüsselte Antworten und unbekannte Signaturen werden abgelehnt.</string>
-    <string name="venice_trust_explanation">Die Intel-Attestation ist gültig. Vergleiche diesen Laufzeit-Fingerabdruck vor der Bestätigung mit einer vertrauenswürdigen Veröffentlichung oder Administration. Die Bestätigung bindet diese Messwerte an das Modell; sie beweist nicht, welche Modellgewichte oder Software die Laufzeit ausführt.</string>
+    <string name="venice_trust_explanation">Die Intel-Attestation ist gültig. Venice veröffentlicht keine Referenzwerte zum Vergleichen: Mit der Bestätigung hältst du diese Laufzeit beim ersten Gebrauch fest, und Iris meldet jede spätere Änderung, bevor eine Frage gesendet wird. Das beweist nicht, welche Modellgewichte oder Software die Laufzeit ausführt.</string>
     <string name="venice_trust_approve">Dieser Laufzeit vertrauen</string>
     <string name="venice_trust_title">Geprüfte Laufzeit bestätigen?</string>
     <string name="venice_measurements">Geprüfte Messwerte</string>
