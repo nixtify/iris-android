@@ -231,6 +231,16 @@ object LumoSession {
             LumoPlanner.plan(input, language, capabilities, receipt, nativeTools = nativeTools, compact = true, persona = persona, currentInfo = currentInfo, knowledge = knowledge) { prompt, id -> ask(prompt, id, search = currentInfo) }
         }
     }
+    /** One plain exchange outside the Iris protocol (tidying up entries): the answer text as Lumo gives it. */
+    suspend fun askText(prompt: String): String {
+        if (web == null || !foreground) kotlinx.coroutines.withTimeoutOrNull(15_000) { while (web == null || !foreground) kotlinx.coroutines.delay(100) }
+        return operation {
+            requireCloud()
+            preparation.joinRunning(); ensureBudget(1)
+            ask(prompt, "iris-text-" + java.util.UUID.randomUUID().toString().take(8))
+        }
+    }
+
     /** Optional: lets the app save a memory update from the finished conversation before a new one starts. */
     @Volatile var beforeReset: (suspend () -> Unit)? = null
     suspend fun newConversation() {

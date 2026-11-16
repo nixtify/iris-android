@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ai_conversations_title">Gespräche</string>
+    <string name="ai_conversations_desc">Echte Gespräche wie „Ich fühle mich heute mies, weil …“ gehen mit dem, was Iris über dich weiß, an die Online-KI. Kurze Floskeln wie „Hi“ oder „Danke“ beantwortet Iris selbst.</string>
+    <string name="ai_section_organize">Erinnerungen, Aufgaben und Listen</string>
+    <string name="ai_organize_title">Mit der Online-KI aufräumen</string>
+    <string name="ai_organize_desc">Neue Erinnerungen, Aufgaben, Notizen und Listeneinträge bekommen einen sauberen Titel und die passende Liste. Datum und Uhrzeit bleiben genau so, wie du sie gesagt hast. Auch: „Ordne meine Erinnerungen“.</string>
+    <string name="ai_organize_confirm_title">Vorher fragen</string>
+    <string name="ai_organize_confirm_desc">Iris liest den Vorschlag vor und ändert nichts ohne dein Ja. Aus: Iris übernimmt ihn und sagt dir, was sie gespeichert hat; „rückgängig“ geht weiterhin.</string>
+    <string name="ai_new_lists_title">Neue Listen erlauben</string>
+    <string name="ai_new_lists_desc">Passt keine vorhandene Liste, darf die KI eine neue vorschlagen, etwa „Freizeit“.</string>
+    <string name="ai_rules_title">Meine Sortierregeln</string>
+    <string name="ai_rules_desc">Optional, in eigenen Worten, zum Beispiel „Döner → Essen, Kino → Freizeit“.</string>
+    <string name="ai_rules_hint">Regeln für die KI</string>
+    <string name="ai_rules_save">Speichern</string>
+    <string name="memory_use_title">Gedächtnis nutzen</string>
+    <string name="memory_use_desc">Was Iris sich gemerkt hat, geht einmal pro Gespräch an die Online-KI. Aus: Es wird nichts gesendet und nichts gelöscht.</string>
+    <string name="memory_learn_title">Aus Gesprächen lernen</string>
+    <string name="memory_learn_desc">Die Online-KI darf dauerhafte Dinge übernehmen, die du erwähnst („Ich heiße Ada“). Iris sagt, was sie sich gemerkt hat; jeder Eintrag lässt sich hier löschen.</string>
+</resources>

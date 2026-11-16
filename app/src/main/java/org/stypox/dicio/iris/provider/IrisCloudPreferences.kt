@@ -48,6 +48,23 @@ object IrisCloudPreferences {
     fun openRouterConsent(context: Context): Boolean = prefs(context).getBoolean("or-consent", false)
     fun setOpenRouterConsent(context: Context, value: Boolean) { if (!value) VeniceClient.cancelActive(); prefs(context).edit().putBoolean("or-consent", value).apply() }
 
+    /** The online AI tidies up new reminders, tasks, notes and list items (title, list). On by default; needs the consent above. */
+    fun aiOrganize(context: Context): Boolean = prefs(context).getBoolean("ai-organize", true)
+    fun setAiOrganize(context: Context, value: Boolean) { prefs(context).edit().putBoolean("ai-organize", value).apply() }
+    /** Iris asks before taking over the AI's title and list. On by default. */
+    fun aiOrganizeConfirm(context: Context): Boolean = prefs(context).getBoolean("ai-organize-confirm", true)
+    fun setAiOrganizeConfirm(context: Context, value: Boolean) { prefs(context).edit().putBoolean("ai-organize-confirm", value).apply() }
+    /** The AI may put an item into a list that does not exist yet ("Freizeit"). On by default. */
+    fun aiNewLists(context: Context): Boolean = prefs(context).getBoolean("ai-new-lists", true)
+    fun setAiNewLists(context: Context, value: Boolean) { prefs(context).edit().putBoolean("ai-new-lists", value).apply() }
+    /** The user's own sorting rules, given to the AI as they are ("Döner → Essen"). */
+    fun aiRules(context: Context): String = prefs(context).getString("ai-rules", "").orEmpty()
+    fun setAiRules(context: Context, value: String) { prefs(context).edit().putString("ai-rules", value.take(600)).apply() }
+
+    /** Real conversations ("ich fühle mich heute mies, weil ...") go to the online AI, with the memory; set phrases stay local. On by default. */
+    fun conversationsToAi(context: Context): Boolean = prefs(context).getBoolean("conversations-to-ai", true)
+    fun setConversationsToAi(context: Context, value: Boolean) { prefs(context).edit().putBoolean("conversations-to-ai", value).apply() }
+
     /** Knowledge and web questions go to the online AI at once instead of being asked back first. Needs the consent above. On by default. */
     fun knowledgeToAi(context: Context): Boolean = prefs(context).getBoolean("knowledge-to-ai", true)
     fun setKnowledgeToAi(context: Context, value: Boolean) { prefs(context).edit().putBoolean("knowledge-to-ai", value).apply() }

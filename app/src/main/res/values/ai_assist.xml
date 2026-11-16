@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ai_conversations_title">Conversations</string>
+    <string name="ai_conversations_desc">Real conversation, like “I feel awful today because …”, goes to the online AI with what it remembers about you. Short phrases like “hi” or “thanks” are answered by Iris itself.</string>
+    <string name="ai_section_organize">Reminders, tasks and lists</string>
+    <string name="ai_organize_title">Tidy up with the online AI</string>
+    <string name="ai_organize_desc">New reminders, tasks, notes and list items get a clean title and the right list. Date and time stay exactly as you said them. Also: “Sort my reminders”.</string>
+    <string name="ai_organize_confirm_title">Ask before changing</string>
+    <string name="ai_organize_confirm_desc">Iris reads the proposal and changes nothing before your yes. Off: it takes the proposal over and tells you; “undo” still works.</string>
+    <string name="ai_new_lists_title">Allow new lists</string>
+    <string name="ai_new_lists_desc">If no existing list fits, the AI may propose a new one, like “Leisure”.</string>
+    <string name="ai_rules_title">My sorting rules</string>
+    <string name="ai_rules_desc">Optional, in your own words, for example “Döner → Food, cinema → Leisure”.</string>
+    <string name="ai_rules_hint">Rules for the AI</string>
+    <string name="ai_rules_save">Save</string>
+    <string name="memory_use_title">Use memory</string>
+    <string name="memory_use_desc">What Iris remembers goes to the online AI once per conversation. Off: nothing is sent, nothing is deleted.</string>
+    <string name="memory_learn_title">Learn from conversations</string>
+    <string name="memory_learn_desc">The online AI may add lasting facts you mention (“I’m called Ada”). Iris says what it noted; every entry can be deleted here.</string>
+</resources>

@@ -13,10 +13,23 @@ object MemoryStore {
         tmp.writeText(clean); if (!tmp.renameTo(f)) { f.writeText(clean); tmp.delete() }
     }
     fun add(context: Context, fact: String) = write(context, MemoryDoc.add(read(context), fact))
+    /** Applies the changes a reply proposed; returns what changed (empty: nothing). */
+    @Synchronized fun apply(context: Context, ops: String): List<String> {
+        val (text, applied) = MemoryDoc.apply(read(context), ops)
+        if (applied.isNotEmpty()) write(context, text)
+        return applied
+    }
+    /** "Gedächtnis nutzen": off keeps the entries but sends none. */
+    fun useMemory(context: Context): Boolean = prefs(context).getBoolean("use-memory", true)
+    fun setUseMemory(context: Context, value: Boolean) { prefs(context).edit().putBoolean("use-memory", value).apply() }
     fun clear(context: Context) { synchronized(this) { file(context).delete() } }
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences("iris-memory", Context.MODE_PRIVATE)
-    /** Off by default: the online AI may only rewrite the memory file after the user switched this on. */
-    fun autoLearn(context: Context): Boolean = prefs(context).getBoolean("auto-learn", false)
+    /** The online AI may propose entries inside its replies (checked, limited, visible on the Memory screen). On by default. */
+    fun autoLearn(context: Context): Boolean = prefs(context).getBoolean("auto-learn", true)
     fun setAutoLearn(context: Context, value: Boolean) { prefs(context).edit().putBoolean("auto-learn", value).apply() }
-    fun install(context: Context) { val app = context.applicationContext; MemoryContext.provider = { read(app) } }
+    fun install(context: Context) {
+        val app = context.applicationContext
+        MemoryContext.provider = { if (useMemory(app)) read(app) else "" }
+        MemoryContext.learn = { useMemory(app) && autoLearn(app) }
+    }
 }

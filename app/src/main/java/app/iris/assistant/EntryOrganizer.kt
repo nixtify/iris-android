@@ -1,0 +1,80 @@
+package app.iris.assistant
+
+import android.content.Context
+import app.iris.local.EntryKind
+import app.iris.local.LocalEntry
+import app.iris.local.LocalStore
+import app.iris.local.ReminderScheduler
+import org.json.JSONArray
+import org.json.JSONObject
+import org.stypox.dicio.iris.provider.CloudBrain
+import org.stypox.dicio.iris.provider.IrisCloudPreferences
+
+/**
+ * The online AI tidies up entries: a clean title ("ich muss noch um 16:30 mit dem Hund raus" becomes "Mit dem Hund rausgehen") and, for list
+ * items, the list they belong to. The prompt and the checking are the Rust core's (`iris_cloud::organize`): the AI can only propose a title and a
+ * list; dates, times, repetitions and deletions stay untouched. Nothing is lost when the AI fails: the entry already exists as it was said.
+ */
+class EntryOrganizer(private val context: Context) {
+    private val store = LocalStore(context)
+
+    /** One proposed change, with the entry as it is now. */
+    data class Change(val before: LocalEntry, val title: String, val collection: String)
+
+    fun enabled(): Boolean = IrisCloudPreferences.openRouterConsent(context) && IrisCloudPreferences.aiOrganize(context)
+
+    private fun kindOf(e: LocalEntry): String? = when (e.kind) {
+        EntryKind.REMINDER -> "reminder"; EntryKind.LIST_ITEM -> "item"; EntryKind.NOTE -> "note"; else -> null
+    }
+
+    /** All list names the user has, for the AI to choose from. */
+    fun lists(): List<String> = store.all(EntryKind.LIST_ITEM).map { it.collection }.filter { it.isNotBlank() }.distinct().sorted()
+
+    /** Entries of one kind to tidy up together ("Ordne meine Erinnerungen"): only open ones, at most 60. */
+    fun entriesFor(what: String): List<LocalEntry> = when (what) {
+        "reminder" -> store.all(EntryKind.REMINDER)
+        "item" -> store.all(EntryKind.LIST_ITEM)
+        "note" -> store.all(EntryKind.NOTE)
+        else -> store.all(EntryKind.REMINDER) + store.all(EntryKind.LIST_ITEM) + store.all(EntryKind.NOTE)
+    }.filter { it.pending || it.kind == EntryKind.NOTE }.take(60)
+
+    /** The AI's checked proposal for these entries; empty when it has none or cannot be reached. */
+    suspend fun propose(sentence: String, language: String, entries: List<LocalEntry>): List<Change> {
+        val relevant = entries.filter { kindOf(it) != null }
+        if (relevant.isEmpty()) return emptyList()
+        val drafts = JSONArray(relevant.map { JSONObject().put("id", it.id).put("kind", kindOf(it)).put("title", it.title).put("collection", it.collection) }).toString()
+        val lists = lists()
+        val allowNew = IrisCloudPreferences.aiNewLists(context)
+        val prompt = JSONObject(uniffi.iris_ffi.organizePrompt(language, sentence, drafts, lists, IrisCloudPreferences.aiRules(context), allowNew))
+        val answer = kotlinx.coroutines.withTimeoutOrNull(25_000) { CloudBrain.completeText(context, prompt.getString("system"), prompt.getString("user")) } ?: return emptyList()
+        val changes = JSONArray(uniffi.iris_ffi.organizeApply(answer, sentence, drafts, lists, allowNew))
+        return List(changes.length()) { i -> changes.getJSONObject(i) }.mapNotNull { c ->
+            relevant.firstOrNull { it.id == c.getString("id") }?.let { Change(it, c.getString("title"), c.getString("collection")) }
+        }
+    }
+
+    /** Takes the changes over; reminders keep their alert, now with the new title. Returns how many were applied. */
+    fun apply(changes: List<Change>): Int {
+        var n = 0
+        for (c in changes) {
+            val now = store.get(c.before.id) ?: continue  // deleted meanwhile: nothing to change
+            val updated = now.copy(title = c.title, collection = c.collection)
+            store.put(updated)
+            if (updated.kind == EntryKind.REMINDER && updated.pending && updated.dueAt != null) ReminderScheduler(context).schedule(updated)
+            n++
+        }
+        return n
+    }
+
+    /** How a change sounds: „Mit dem Hund rausgehen“ (Liste Haushalt). */
+    fun describe(c: Change, de: Boolean): String {
+        val list = if (c.collection != c.before.collection && c.collection.isNotBlank()) (if (de) " in die Liste „${c.collection}“" else " in the list “${c.collection}”") else ""
+        return (if (de) "„${c.title}“" else "“${c.title}”") + list
+    }
+
+    fun summary(changes: List<Change>, de: Boolean): String {
+        val shown = changes.take(5).joinToString("; ") { describe(it, de) }
+        val more = changes.size - 5
+        return shown + if (more > 0) (if (de) " und $more weitere" else " and $more more") else ""
+    }
+}

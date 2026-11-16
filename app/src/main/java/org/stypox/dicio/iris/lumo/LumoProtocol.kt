@@ -9,7 +9,8 @@ import org.stypox.dicio.iris.nlu.nluRegex
 import java.time.ZonedDateTime
 
 sealed interface LumoReply {
-    data class Text(val text: String) : LumoReply
+    /** [memory]: changes the model proposed for the user's memory ("set name: Ada; forget job"), checked before use. */
+    data class Text(val text: String, val memory: String = "") : LumoReply
     data class Ask(val slot: LumoSlot) : LumoReply
     data class Tool(val skill: String, val command: String) : LumoReply
 }
@@ -45,10 +46,10 @@ object LumoProtocol {
                 LumoReply.Ask(slot)
             }
             "reply" -> {
-                if (keys != setOf("request", "type", "text")) throw LumoProtocolException("unexpected_fields")
+                if (keys != setOf("request", "type", "text") && keys != setOf("request", "type", "text", "memory")) throw LumoProtocolException("unexpected_fields")
                 val answer = string("text").trim()
                 if (answer.isEmpty() || answer.length > 4000 || answer.any { it.code < 32 && it != '\n' && it != '\t' }) throw LumoProtocolException("invalid_text")
-                LumoReply.Text(answer)
+                LumoReply.Text(answer, fields["memory"].orEmpty().take(600))
             }
             else -> throw LumoProtocolException("unknown_type")
         }

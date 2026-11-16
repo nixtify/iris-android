@@ -111,6 +111,61 @@ fun AiProviderScreen(
                 checked = followUps,
                 onCheckedChange = { followUps = it; org.stypox.dicio.iris.provider.IrisCloudPreferences.setFollowUpsToAi(context, it) },
             )
+            var talk by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(org.stypox.dicio.iris.provider.IrisCloudPreferences.conversationsToAi(context)) }
+            SwitchSettingsItem(
+                icon = Icons.Outlined.QuestionAnswer,
+                title = stringResource(R.string.ai_conversations_title),
+                subtitle = stringResource(R.string.ai_conversations_desc),
+                checked = talk,
+                onCheckedChange = { talk = it; org.stypox.dicio.iris.provider.IrisCloudPreferences.setConversationsToAi(context, it) },
+            )
+        }
+
+        SettingsSectionLabel(stringResource(R.string.ai_section_organize))
+        SettingsGroup {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            var organize by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(org.stypox.dicio.iris.provider.IrisCloudPreferences.aiOrganize(context)) }
+            var confirm by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(org.stypox.dicio.iris.provider.IrisCloudPreferences.aiOrganizeConfirm(context)) }
+            var newLists by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(org.stypox.dicio.iris.provider.IrisCloudPreferences.aiNewLists(context)) }
+            var rules by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(org.stypox.dicio.iris.provider.IrisCloudPreferences.aiRules(context)) }
+            var rulesDialog by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+            SwitchSettingsItem(
+                icon = Icons.Outlined.AutoAwesome,
+                title = stringResource(R.string.ai_organize_title),
+                subtitle = stringResource(R.string.ai_organize_desc),
+                checked = organize,
+                onCheckedChange = { organize = it; org.stypox.dicio.iris.provider.IrisCloudPreferences.setAiOrganize(context, it) },
+            )
+            SwitchSettingsItem(
+                icon = Icons.Outlined.PrivacyTip,
+                title = stringResource(R.string.ai_organize_confirm_title),
+                subtitle = stringResource(R.string.ai_organize_confirm_desc),
+                checked = confirm,
+                onCheckedChange = { confirm = it; org.stypox.dicio.iris.provider.IrisCloudPreferences.setAiOrganizeConfirm(context, it) },
+            )
+            SwitchSettingsItem(
+                icon = Icons.Outlined.Memory,
+                title = stringResource(R.string.ai_new_lists_title),
+                subtitle = stringResource(R.string.ai_new_lists_desc),
+                checked = newLists,
+                onCheckedChange = { newLists = it; org.stypox.dicio.iris.provider.IrisCloudPreferences.setAiNewLists(context, it) },
+            )
+            SettingsItem(
+                icon = Icons.Outlined.Search,
+                title = stringResource(R.string.ai_rules_title),
+                subtitle = rules.ifBlank { stringResource(R.string.ai_rules_desc) },
+                onClick = { rulesDialog = true },
+            )
+            if (rulesDialog) {
+                var draft by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(rules) }
+                com.anisync.android.presentation.settings.components.IrisDialog(
+                    title = stringResource(R.string.ai_rules_title),
+                    confirmLabel = stringResource(R.string.ai_rules_save), cancelLabel = stringResource(android.R.string.cancel),
+                    confirmEnabled = true,
+                    onConfirm = { rules = draft.take(600); org.stypox.dicio.iris.provider.IrisCloudPreferences.setAiRules(context, rules); rulesDialog = false },
+                    onDismiss = { rulesDialog = false },
+                ) { com.anisync.android.presentation.settings.components.IrisTextField(draft, { draft = it.take(600) }, stringResource(R.string.ai_rules_hint)) }
+            }
         }
 
         SettingsSectionLabel(stringResource(R.string.ai_section_provider))

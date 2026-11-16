@@ -85,6 +85,8 @@ class Assistant @Inject constructor(
     private val appSettings: com.anisync.android.data.AppSettings = com.anisync.android.data.AppSettings(context),
 ) {
     private val alarms = AlarmActions(context)
+    /** The online AI tidies up reminders, tasks, notes and lists (titles, lists); the core checks every proposal. */
+    private val organizer = EntryOrganizer(context)
 
     private val weather = WeatherService(context)
     private val calendar = CalendarService(context)
@@ -120,6 +122,8 @@ class Assistant @Inject constructor(
         data class AppChoose(val heard: String, val apps: List<Pair<String, String>>) : Pending
         data class CallChoose(val entries: List<ChatCard.Contacts.Entry>) : Pending
         data class Confirm(val draft: CalendarDraft, val calendar: DeviceCalendar, val start: Instant, val zone: ZoneId) : Pending
+        /** The online AI proposed clean titles / lists; nothing changes before the user's yes. */
+        data class Organize(val changes: List<EntryOrganizer.Change>) : Pending
     }
     private var pending: Pending? = null
 
@@ -292,7 +296,7 @@ class Assistant @Inject constructor(
         is Pending.Fill -> "slot" to when (open.slot) { "dest" -> "place"; "query", "text" -> "text"; "song", "fact" -> "title"; else -> open.slot }
         is Pending.Draft -> "slot" to when { open.draft.date == null -> "date"; open.draft.time == null -> "time"; else -> "title" }
         is Pending.Choose, is Pending.Choose2, is Pending.CallChoose, is Pending.AppChoose -> "choice" to ""
-        is Pending.ConfirmAction, is Pending.Confirm, is Pending.RunAction, is Pending.Online -> "confirm" to ""
+        is Pending.ConfirmAction, is Pending.Confirm, is Pending.RunAction, is Pending.Online, is Pending.Organize -> "confirm" to ""
     }
 
     private fun done(frame: org.stypox.dicio.iris.dialog.Frame, r: Reply): Reply {
@@ -390,8 +394,10 @@ class Assistant @Inject constructor(
             return askProvider(text, lang, say).also { netPath = "online AI (knowledge)"; reason = "ai_knowledge" }
         return when (plan) {
             is Fallback.Plan.Clarify -> { pending = Pending.Choose2(plan.first, plan.second, text); offer(readings, Reply(Fallback.message(plan, de, online), ok = false)) }
+            // Paid requests only for what is worth one: noise from the recogniser is asked back locally.
             is Fallback.Plan.Knowledge, is Fallback.Plan.Unknown, is Fallback.Plan.Suggest ->
-                if (online) askProvider(text, lang, say).also { netPath = "online AI" }.let { if (plan is Fallback.Plan.Suggest) offer(readings, it) else it }
+                if (online && Fallback.worthCloud(plan, text)) askProvider(text, lang, say).also { netPath = "online AI" }.let { if (plan is Fallback.Plan.Suggest) offer(readings, it) else it }
+                else if (online) offer(readings, Reply(Fallback.message(plan, de, false, last), ok = false)).also { route = "local"; reason = "not_worth_cloud" }
                 else offer(readings, Reply(Fallback.message(plan, de, false, last), ok = false)).also { route = "no_online"; reason = "no_local_match" }
             else -> offer(readings, Reply(Fallback.message(plan, de, online, last), ok = false)).also { route = "no_local"; reason = "unsure" }
         }
@@ -444,12 +450,18 @@ class Assistant @Inject constructor(
         fun say(situation: Situation, slots: Map<String, String> = emptyMap()): String =
             persona.render(situation, slots) ?: ""
 
+        // "Ordne meine Erinnerungen / Aufgaben / Listen": the online AI proposes, Iris shows it and changes nothing before a yes.
+        if (pending == null && organizer.enabled()) uniffi.iris_ffi.organizeRequest(text)?.let { what -> return organizeAll(what, text, lang) }
+
         // The Rust core answers first: timers, reminders, lists, notes, alarms, the clock, undo and its own questions.
         // What it does not claim goes to the services below (weather, calendar, school, calls, the online AI, ...).
         if (pending == null) {
+            val before = if (organizer.enabled()) knownIds() else null
             app.iris.core.CoreBridge.ask(context, input, lang)?.let { r ->
                 skill = "core"; netPath = "rust core ${r.skill}/${r.intent}"
-                return Reply(r.text, ok = r.ok, card = r.entries.takeIf { it.isNotEmpty() }?.let { app.iris.core.EntryCards.card(context, it, lang == "de", r.cardTitle) })
+                val reply = Reply(r.text, ok = r.ok, card = r.entries.takeIf { it.isNotEmpty() }?.let { app.iris.core.EntryCards.card(context, it, lang == "de", r.cardTitle) })
+                if (before != null && r.ok && r.skill in setOf("reminder", "lists", "notes")) return organizeNew(reply, before, input, lang)
+                return reply
             }
         }
         // Backing out works everywhere: whatever the network was waiting for is dropped (a question of the lists has its own, gentler ending).
@@ -488,6 +500,42 @@ class Assistant @Inject constructor(
         }
 
         return brainTurn(text, lang, locale, ::say, originalInput = input.trim())
+    }
+
+    private fun knownIds(): Set<String> = app.iris.local.LocalStore(context).all().map { it.id }.toSet()
+
+    /** A reminder, task, note or list item was just created: the AI may propose a clean title and the right list. */
+    private suspend fun organizeNew(reply: Reply, before: Set<String>, sentence: String, lang: String): Reply {
+        val created = app.iris.local.LocalStore(context).all().filter { it.id !in before }
+        if (created.isEmpty()) return reply
+        val de = lang == "de"
+        val changes = try { organizer.propose(sentence, lang, created) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { emptyList() }
+        if (changes.isEmpty()) return reply
+        netPlan = "organize ${changes.size}"
+        return if (org.stypox.dicio.iris.provider.IrisCloudPreferences.aiOrganizeConfirm(context)) {
+            pending = Pending.Organize(changes)
+            val ask = if (de) "Soll ich es als ${organizer.summary(changes, true)} speichern?" else "Shall I save it as ${organizer.summary(changes, false)}?"
+            reply.copy(text = reply.text + " " + ask, spoken = (reply.spoken ?: reply.text) + " " + ask)
+        } else {
+            organizer.apply(changes)
+            val told = if (de) "Gespeichert als ${organizer.summary(changes, true)}." else "Saved as ${organizer.summary(changes, false)}."
+            reply.copy(text = reply.text + " " + told, spoken = (reply.spoken ?: reply.text) + " " + told)
+        }
+    }
+
+    /** "Ordne meine Erinnerungen": a proposal for all open entries of that kind, applied only after a yes. */
+    private suspend fun organizeAll(what: String, sentence: String, lang: String): Reply {
+        val de = lang == "de"
+        skill = "organize"; netPath = "online AI (organize $what)"
+        val entries = organizer.entriesFor(what)
+        if (entries.isEmpty()) return Reply(if (de) "Da gibt es gerade nichts zu ordnen." else "There is nothing to tidy up right now.")
+        val changes = try { organizer.propose(sentence, lang, entries) }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { route = "ai_failed"; return Reply(if (de) "${providerName()} hat nicht geantwortet. Es bleibt alles, wie es ist." else "${providerName()} did not answer. Everything stays as it is.", ok = false) }
+        route = "ai"
+        if (changes.isEmpty()) return Reply(if (de) "Ich habe nichts gefunden, das besser benannt oder einsortiert werden müsste." else "I found nothing that needs a better name or list.")
+        pending = Pending.Organize(changes)
+        return Reply(if (de) "Mein Vorschlag (${changes.size}): ${organizer.summary(changes, true)}. Soll ich das so übernehmen?" else "My proposal (${changes.size}): ${organizer.summary(changes, false)}. Shall I apply it?")
     }
 
     private val OWN_TOPICS = Regex("(?iu)\\b(wecker|timer|erinner\\w*|termin\\w*|kalender|wetter|stundenplan|stunde|hausaufgabe\\w*|raum|anime|folge|lied|song|musik|anruf\\w*|ruf\\w* an|navig\\w*|aufgabe\\w*|liste|notiz|alarm|reminder|weather|timetable|lesson|homework|calendar|appointment|call|navigate|task|note)\\b")
@@ -728,7 +776,10 @@ class Assistant @Inject constructor(
                 if (fact.isNullOrBlank()) Reply(if (de) "Was soll ich mir merken?" else "What should I remember?", ok = false)
                 else { MemoryStore.add(context, fact); Reply(say(Situation.MEMORY_SAVED, mapOf("fact" to fact))) } }
             "memory_recall" -> { skill = "memory"
-                val facts = MemoryDoc.bullets(MemoryStore.read(context))
+                // answered from the memory on the phone, without a paid request: "Weißt du noch, wie ich heiße?" finds the name
+                val doc = MemoryStore.read(context)
+                val found = MemoryDoc.recall(doc, text)
+                val facts = found.ifEmpty { MemoryDoc.bullets(doc).map { it.substringAfter(": ") } }
                 Reply(if (facts.isEmpty()) say(Situation.MEMORY_EMPTY, emptyMap()) else say(Situation.MEMORY_RECALL, mapOf("facts" to facts.joinToString("; ")))) }
             "joke" -> { skill = "joke"
                 val asked = Regex("(?iu)\\b(?:in|auf)\\s+(\\p{L}+)\\s*$").find(text.trim().trimEnd('.', '!', '?'))?.groupValues?.get(1)?.let { app.iris.skills.TranslationCommands.languageCode(it) }
@@ -737,6 +788,9 @@ class Assistant @Inject constructor(
             "smalltalk_greeting", "smalltalk_howareyou", "smalltalk_thanks", "smalltalk_farewell", "smalltalk_identity", "smalltalk_help", "smalltalk_compliment",
             "smalltalk_love", "smalltalk_insult", "smalltalk_feeling_bad", "smalltalk_feeling_good" -> {
                 skill = "smalltalk"
+                // a real conversation goes to the online AI (with the memory); set phrases keep Iris's own answer
+                if (org.stypox.dicio.iris.provider.IrisCloudPreferences.openRouterConsent(context) && org.stypox.dicio.iris.provider.IrisCloudPreferences.conversationsToAi(context) && Fallback.conversation(label, text))
+                    return askProvider(text, lang, say).also { netPath = "online AI (conversation)" }
                 val kind = when (label) {
                     "smalltalk_greeting" -> org.stypox.dicio.iris.chat.ChatKind.GREETING
                     "smalltalk_howareyou" -> org.stypox.dicio.iris.chat.ChatKind.HOW_ARE_YOU
@@ -754,7 +808,7 @@ class Assistant @Inject constructor(
             }
             // Chatter without a canned answer of its own: the online AI if allowed, otherwise a friendly acknowledgement.
             "smalltalk" -> { skill = "smalltalk"
-                if (Fallback.wordCount(text) > 2 && org.stypox.dicio.iris.provider.IrisCloudPreferences.openRouterConsent(context)) askProvider(text, lang, say)
+                if (org.stypox.dicio.iris.provider.IrisCloudPreferences.openRouterConsent(context) && org.stypox.dicio.iris.provider.IrisCloudPreferences.conversationsToAi(context) && Fallback.conversation(label, text)) askProvider(text, lang, say)
                 else say(Situation.SMALLTALK_ACK, emptyMap()).takeIf { it.isNotBlank() }?.let { Reply(it) } }
             "anime_airing", "anime_next", "anime_behind", "anime_title", "anime_changes" -> { skill = "tracker"
                 val a = when (label) {
@@ -923,6 +977,12 @@ class Assistant @Inject constructor(
                     ?.let { callEntry(open.entries[it], de) }
             is Pending.RunAction -> if (yes) runFavorite(open.action, say) else if (no) cancelled() else null
             is Pending.Confirm -> if (yes) save(open, locale, say) else if (no) cancelled() else null
+            is Pending.Organize -> if (yes) {
+                val n = organizer.apply(open.changes)
+                skill = "organize"
+                Reply(if (n == 0) (if (de) "Die Einträge gibt es nicht mehr, ich habe nichts geändert." else "Those entries are gone, I changed nothing.")
+                    else if (de) "Erledigt: ${organizer.summary(open.changes, true)}." else "Done: ${organizer.summary(open.changes, false)}.")
+            } else if (no) Reply(if (de) "Okay, ich lasse es so, wie es ist." else "Okay, I leave it as it is.") else null
         }
     }
 
@@ -1019,7 +1079,13 @@ class Assistant @Inject constructor(
             status.value = if (wantsWeb) (if (de) "$who sucht im Web …" else "$who is searching the web …") else (if (de) "Anfrage wird an $who gesendet …" else "Sending the question to $who …")
             val answer = if (wantsWeb) try { ask(true) } catch (e: LumoUnavailable) { if (e.message == "no_search") ask(false) else throw e } else ask(false)
             when (val r = answer) {
-                is LumoReply.Text -> Reply(r.text).also { CloudBrain.remember(text, r.text); lastAiAt = System.currentTimeMillis() }
+                is LumoReply.Text -> {
+                    CloudBrain.remember(text, r.text); lastAiAt = System.currentTimeMillis()
+                    // memory changes the model proposed: checked in the core, visible on the Memory screen
+                    val learned = if (r.memory.isNotBlank() && org.stypox.dicio.iris.memory.MemoryContext.learning()) MemoryStore.apply(context, r.memory) else emptyList()
+                    val note = learned.filterNot { it.startsWith("−") }.takeIf { it.isNotEmpty() }?.let { if (de) " (Gemerkt: ${it.joinToString("; ")})" else " (Remembered: ${it.joinToString("; ")})" }.orEmpty()
+                    Reply(r.text + note, spoken = r.text)
+                }
                 is LumoReply.Ask -> Reply(if (de) "Dazu fehlt mir noch eine Angabe." else "I need one more detail for that.")
                 is LumoReply.Tool -> Reply(
                     if (de) "Das kann ich noch nicht ausführen." else "I cannot do that yet.", ok = false,
