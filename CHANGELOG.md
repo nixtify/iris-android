@@ -1,3 +1,17 @@
+# Iris 1.2.0
+
+The online AI is now a real, usable option, and Lumo works again.
+
+- **Venice E2EE works.** Venice's current signature format is accepted. Every question is encrypted to a verified Intel TDX runtime, and an answer is accepted only when the attested key signed it for that request. If a check fails, the log says which one.
+- **Settings reworked.** One switch turns the online AI on, and turning it on asks once for permission to send. The page follows the order you decide in: provider and its key, model and approval, the research AI, what the AI takes on, tidying up entries, the memory. With the AI off only the switch is shown.
+- **Research AI.** An optional, stronger model only for knowledge questions, for example Lumo Max with thinking. It gets only the question and a request for a short answer. The assistant AI gets a note that you looked it up, with no extra request.
+- **Lumo works again.** Lumo refused Iris's old setup message, so questions got no answer. Lumo now gets plain questions, and new chats start again.
+- **Honest replies.** When the online AI is off, not set up, signed out, at its limit or unreachable, Iris says so and where to fix it, instead of a made-up "I don't know".
+- **Tidying up reminders, tasks, notes and lists:** clean titles, the right list, a confirmation by default, your own sorting rules, and "Sort my reminders".
+- **Memory:** named entries, learned from conversation by default, sent once per session.
+
+Known limits: the online AI costs money at the provider (Venice bills per token; a few cents per month is typical). Lumo is only tested as a guest; with a Proton account it should work as before.
+
 # Iris 1.1.1
 
 The app now reports its real version (1.1.1, version code 111); 1.0.1 and 1.1.0 still said 1.0.0. Otherwise the same as 1.1.0.
