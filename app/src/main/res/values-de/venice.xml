@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="ai_provider_venice">Venice AI</string>
+    <string name="ai_provider_venice">Venice AI · E2EE</string>
     <string name="ai_provider_venice_desc">Verschlüsselt bis in eine geprüfte Laufzeit. Eigener Schlüssel.</string>
     <string name="venice_consent">Anfragen an Venice erlauben</string>
     <string name="venice_consent_detail">Abrechnung über dein Venice-Konto. Fragen bleiben bis in die geprüfte Laufzeit verschlüsselt.</string>
