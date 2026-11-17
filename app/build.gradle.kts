@@ -180,13 +180,14 @@ android {
             vcsInfo { include = false }
         }
         // "Performance + full logs": optimised like a release build (R8, resource shrinking, not
-        // debuggable, so Compose runs at release speed) but signed with the debug key and with
-        // every Iris log line switched on. This is the build for testing on a device.
+        // debuggable, so Compose runs at release speed) with every Iris log line switched on. This is the
+        // build for testing on a device. With the release key at hand (CI previews) it is signed with it, so
+        // previews and releases update each other; locally it falls back to the debug key.
         create("perf") {
             initWith(getByName("release"))
             matchingFallbacks += listOf("release")
             isDebuggable = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (System.getenv("KEY_ALIAS").isNullOrBlank()) "debug" else "release")
             buildConfigField("Boolean", "IS_DEBUG_BUILD", "true")
             buildConfigField("Boolean", "FULL_LOGS", "true")
             versionNameSuffix = "-perf"
