@@ -59,10 +59,26 @@ jobs:
           set -euo pipefail
           ./gradlew :app:testStableDebugUnitTest --console=plain --no-daemon --max-workers=2 \
             -Dorg.gradle.jvmargs=-Xmx4g -Pkotlin.compiler.execution.strategy=in-process
-      - name: Optimized ARM64 APK
+      # Previews are signed with the release key, so a preview updates the installed app (and the next release updates a
+      # preview). A runner's debug key changes with every run and made each preview a "conflicting" app.
+      - name: Release key for the preview
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
         shell: bash
         run: |
           set -euo pipefail
+          test -n "$SIGNING_KEY" || { echo "The SIGNING_KEY secret is missing."; exit 1; }
+          echo "$SIGNING_KEY" | base64 -d > ./app/release.keystore
+      - name: Optimized ARM64 APK
+        env:
+          KEYSTORE_FILE: release.keystore
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          trap 'rm -f app/release.keystore' EXIT
           ./gradlew :app:assembleStablePerf --console=plain --no-daemon --max-workers=2 \
             -Dorg.gradle.jvmargs=-Xmx4g -Pkotlin.compiler.execution.strategy=in-process
       - name: Verify test results and package
@@ -104,8 +120,8 @@ jobs:
           cat > dist/NOTES.md <<'TEXT'
           Iris preview build. Download `Iris-Pixel-arm64.apk` from the assets.
 
-          This is an optimised test build signed with a temporary debug key. It has not been tested on every device, gesture, provider or audio setup.
-          The test report and the checksum are attached. If the signature changes, back up your data and models before reinstalling.
+          This is an optimised test build with full logs, signed with the same key as the Iris releases: it updates an installed release or preview.
+          It has not been tested on every device, gesture, provider or audio setup. The test report and the checksum are attached.
 
           Iris is free software under the GPL-3.0. The complete source of this build is this repository at the tagged commit (see NOTICE.md for the projects Iris builds on).
           TEXT
