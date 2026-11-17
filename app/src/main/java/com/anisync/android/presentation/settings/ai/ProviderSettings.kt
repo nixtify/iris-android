@@ -296,5 +296,5 @@ private fun lumoResponseName(id: String): String = stringResource(if (id == "thi
 @Composable
 private fun lumoChoiceName(id: String): String = lumoModelName(id.substringBefore(':')) + " · " + lumoResponseName(id.substringAfter(':', "fast"))
 
-/** Venice ids all start with "e2ee-"; the rest is the model's own name. */
-private fun veniceModelName(id: String): String = id.removePrefix("e2ee-")
+/** Shown in full: the "e2ee-" prefix is the visible sign that the model only takes end-to-end encrypted requests. */
+private fun veniceModelName(id: String): String = id
