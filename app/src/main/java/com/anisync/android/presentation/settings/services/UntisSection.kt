@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
@@ -18,6 +19,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -47,6 +51,9 @@ fun UntisSection(state: ServicesUiState, viewModel: ServicesViewModel) {
     var school by rememberSaveable { mutableStateOf("") }
     var user by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
+    // Server and school come from the chosen school. They are plain text rows until the user asks to type them: a password manager
+    // then has no field there to put the user name into.
+    var manual by rememberSaveable { mutableStateOf(false) }
 
     SettingsSectionLabel(stringResource(R.string.services_section_school))
     SettingsGroup {
@@ -87,7 +94,10 @@ fun UntisSection(state: ServicesUiState, viewModel: ServicesViewModel) {
                     modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable),
                 )
                 // Bounded and scrollable, so the list never covers the fields below it when the keyboard is up.
-                ExposedDropdownMenu(expanded = searchOpen, onDismissRequest = { schoolMenu = false }, modifier = Modifier.heightIn(max = 240.dp)) {
+                ExposedDropdownMenu(
+                    expanded = searchOpen, onDismissRequest = { schoolMenu = false }, modifier = Modifier.heightIn(max = 240.dp),
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp), containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                ) {
                     state.untisSchools.take(8).forEach { s ->
                         DropdownMenuItem(
                             text = {
@@ -108,18 +118,31 @@ fun UntisSection(state: ServicesUiState, viewModel: ServicesViewModel) {
                     }
                 }
             }
-            // The slot always takes its height, so the loading bar never moves the fields below it.
+            // One status line of fixed height: the loading bar, the "nothing found" hint or nothing. The dialog is centred, so any change of
+            // its height would move every field; this line never changes it. The bar shows only after a short wait and stays a moment,
+            // so quick searches do not flicker.
             val searching = state.untisSearching || state.untisBusy
+            var showBar by remember { mutableStateOf(false) }
+            LaunchedEffect(searching) { if (searching) { delay(250); showBar = true } else { if (showBar) delay(350); showBar = false } }
             val busyText = stringResource(R.string.untis_busy)
-            Box(Modifier.fillMaxWidth().height(4.dp).semantics { if (searching) contentDescription = busyText }) {
-                if (searching) LinearProgressIndicator(Modifier.fillMaxWidth())
+            Box(Modifier.fillMaxWidth().height(24.dp).semantics { if (searching) contentDescription = busyText }) {
+                when {
+                    showBar -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 2.dp))
+                    query.length >= 3 && !searching && state.untisSchools.isEmpty() ->
+                        Text(stringResource(R.string.untis_no_results), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
-            if (query.length >= 3 && !state.untisSearching && state.untisSchools.isEmpty()) {
-                Text(stringResource(R.string.untis_no_results), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (manual) {
+                IrisTextField(server, { server = it }, stringResource(R.string.untis_server))
+                IrisTextField(school, { school = it }, stringResource(R.string.untis_school))
+            } else {
+                Text(
+                    if (server.isBlank() || school.isBlank()) stringResource(R.string.untis_none_chosen) else stringResource(R.string.untis_chosen, school, server),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.heightIn(min = 40.dp),
+                )
             }
-            // Server and school are identifiers, not credentials: they advertise no autofill type, so a password manager leaves them alone.
-            IrisTextField(server, { server = it }, stringResource(R.string.untis_server))
-            IrisTextField(school, { school = it }, stringResource(R.string.untis_school))
+            TextButton(onClick = { manual = !manual }) { Text(stringResource(if (manual) R.string.untis_manual_off else R.string.untis_manual_on)) }
             IrisTextField(user, { user = it }, stringResource(R.string.untis_user), autofillType = androidx.compose.ui.autofill.ContentType.Username)
             IrisTextField(password, { password = it }, stringResource(R.string.untis_password), secret = true)
         }
