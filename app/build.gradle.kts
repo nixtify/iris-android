@@ -386,7 +386,7 @@ val ortHostLib = tasks.register<Copy>("ortHostLib") {
 // The Rust core (git submodule `core`, repository madebycli/iris-core): native library and Kotlin bindings are generated into app/src/main.
 val irisCore = tasks.register<Exec>("irisCore") {
     val core = rootProject.file("core")
-    inputs.files(fileTree(core) { include("crates/**/*.rs", "crates/**/*.toml", "lang/*.toml", "Cargo.toml", "Cargo.lock", "build-android.sh", "models/brain/*") })
+    inputs.files(fileTree(core) { include("crates/**/*.rs", "crates/**/*.toml", "lang/**/*.toml", "Cargo.toml", "Cargo.lock", "build-android.sh", "models/brain/*") })
     outputs.dir("src/main/jniLibs")
     outputs.dir("src/main/java/uniffi")
     outputs.dir("src/main/assets/brain") // the trained network, copied from the core
