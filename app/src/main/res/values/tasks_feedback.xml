@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tasks_org_switched_off">Tasks.org is switched off in Iris. Turn on “Use the Tasks.org app” in Settings, Skills, Tasks, then ask again.</string>
+    <string name="tasks_org_edit_unsupported">Iris can add a task, hand it to Tasks.org and read your open tasks, but she cannot change, complete or delete one. Open the task in Tasks.org to do that.</string>
+</resources>

@@ -149,16 +149,17 @@ class DeviceService(private val context: Context) {
     /** Adds the task on the user's CalDAV server if one is set up (and says so only on a real 201); otherwise hands it to Tasks.org. */
     private suspend fun task(text: String, en: Boolean): String {
         val local = TasksOrg(context)
-        if (local.installed) {
-            val strings = context.createConfigurationContext(android.content.res.Configuration(context.resources.configuration).apply { setLocale(if (en) java.util.Locale.ENGLISH else java.util.Locale.GERMAN) })
-            return if (start(local.createIntent(text))) strings.getString(com.anisync.android.R.string.tasks_org_handed_over, text)
-                else strings.getString(com.anisync.android.R.string.tasks_org_open_failed)
-        }
-        if (tasks.configured) {
-            return when (val r = tasks.add(text)) {
+        when (TaskCreatePlan.decide(local.installed, tasks.configured)) {
+            TaskCreatePlan.TASKS_ORG_HANDOVER -> {
+                val strings = context.createConfigurationContext(android.content.res.Configuration(context.resources.configuration).apply { setLocale(if (en) java.util.Locale.ENGLISH else java.util.Locale.GERMAN) })
+                return if (start(local.createIntent(text))) strings.getString(com.anisync.android.R.string.tasks_org_handed_over, text)
+                    else strings.getString(com.anisync.android.R.string.tasks_org_open_failed)
+            }
+            TaskCreatePlan.CALDAV -> return when (val r = tasks.add(text)) {
                 is TaskResult.Ok -> if (en) "Added \"$text\" to your task list on the server." else "\"$text\" steht jetzt auf deiner Aufgabenliste auf dem Server."
                 is TaskResult.Failed -> taskFailure(r.failure, en)
             }
+            TaskCreatePlan.SHARE_SHEET -> Unit
         }
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text).setPackage("org.tasks")
         val ok = start(send) || start(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))

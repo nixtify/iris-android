@@ -751,10 +751,13 @@ class Assistant @Inject constructor(
                 }
             }
             "calculator" -> extraReply(extra(org.stypox.dicio.iris.actions.ExtraKind.CALCULATE, org.stypox.dicio.iris.nlu.NetCommands.clean(text)), locale)
-            // Searching is the online AI's job (it answers instead of opening a browser); without it Iris says what is missing.
+            // Browser search and the online AI are separate choices; SearchRoute holds the precedence (named provider, then consented AI, then the saved browser engine).
             "search_web" -> { skill = "search"
-                if (org.stypox.dicio.iris.provider.IrisCloudPreferences.openRouterConsent(context)) askProvider(frame.slots["query"] ?: text, lang, say, research = true)
-                else Reply(if (de) "Für die Websuche brauche ich die Online-KI. Sie ist noch nicht eingerichtet: Einstellungen, KI-Assistent, Online-KI erlauben." else "For a web search I need the online AI. It is not set up yet: Settings, AI assistant, allow the online AI.", ok = false) }
+                val saved = org.stypox.dicio.iris.actions.SearchProvider.find(context.getSharedPreferences("iris-search", Context.MODE_PRIVATE).getString("engine", null))
+                when (val route = org.stypox.dicio.iris.actions.SearchRoute.decide(text, lang, frame.slots["query"], org.stypox.dicio.iris.provider.IrisCloudPreferences.openRouterConsent(context), saved)) {
+                    is org.stypox.dicio.iris.actions.SearchRoute.OnlineAi -> askProvider(route.query, lang, say, research = true)
+                    is org.stypox.dicio.iris.actions.SearchRoute.Browser -> { netPath = "browser search"; Reply(device.run(org.stypox.dicio.iris.actions.ExtraCommand(org.stypox.dicio.iris.actions.ExtraKind.SEARCH, route.query, route.provider), locale)) }
+                } }
             "music_pause" -> extraReply(extra(org.stypox.dicio.iris.actions.ExtraKind.MEDIA, "pause"), locale)
             "music_next" -> extraReply(extra(org.stypox.dicio.iris.actions.ExtraKind.MEDIA, "next"), locale)
             "music_previous" -> extraReply(extra(org.stypox.dicio.iris.actions.ExtraKind.MEDIA, "previous"), locale)
@@ -775,14 +778,18 @@ class Assistant @Inject constructor(
             "system_settings" -> { skill = "system"; SystemCommands.parse(text, lang)?.let { Reply(system.run(it, locale)) }
                 ?: Reply(if (de) "Welche Einstellung meinst du?" else "Which setting do you mean?", ok = false) }
             // Iris' own lists come first. The Tasks app is only used when the user switched it on in the settings and names it ("in Tasks", "Tasks-App").
-            // Lists are the Rust core's; the Tasks app is used only when it is switched on in the settings and named ("in Tasks", "Tasks-App").
-            "tasks_list" -> if (!(app.iris.skills.TasksChoice.enabled(context) && namesTasksApp(text))) notUnderstood(lang) else { skill = "tasks"
-                val request = app.iris.skills.TaskCommands.read(text) ?: app.iris.skills.TaskReadRequest(null)
+            "tasks_list" -> if (!namesTasksApp(text)) notUnderstood(lang) else { skill = "tasks"
                 val localTasks = app.iris.skills.TasksOrg(context)
-                if (localTasks.installed || request.invalidDate || request.day != null) localTasks.answer(request, locale) else Reply(device.openTasks(!de)) }
+                if (!app.iris.skills.TasksChoice.enabled(context)) localTasks.say(com.anisync.android.R.string.tasks_org_switched_off, locale)
+                else if (app.iris.skills.TaskCommands.editsExisting(text)) localTasks.say(com.anisync.android.R.string.tasks_org_edit_unsupported, locale)
+                else {
+                    val request = app.iris.skills.TaskCommands.read(text) ?: app.iris.skills.TaskReadRequest(null)
+                    if (localTasks.installed || request.invalidDate || request.day != null) localTasks.answer(request, locale) else Reply(device.openTasks(!de))
+                } }
             "tasks_create" -> { skill = "tasks"
-                if (app.iris.skills.TasksChoice.enabled(context) && namesTasksApp(text)) Reply(device.run(extra(org.stypox.dicio.iris.actions.ExtraKind.TASK, frame.slots["title"].orEmpty()), locale))
-                else notUnderstood(lang) }
+                if (!namesTasksApp(text)) notUnderstood(lang)
+                else if (!app.iris.skills.TasksChoice.enabled(context)) app.iris.skills.TasksOrg(context).say(com.anisync.android.R.string.tasks_org_switched_off, locale)
+                else Reply(device.run(extra(org.stypox.dicio.iris.actions.ExtraKind.TASK, frame.slots["title"].orEmpty()), locale)) }
             "memory_remember" -> { skill = "memory"
                 val fact = frame.slots["fact"]
                 if (fact.isNullOrBlank()) Reply(if (de) "Was soll ich mir merken?" else "What should I remember?", ok = false)
@@ -1285,6 +1292,8 @@ class Assistant @Inject constructor(
             app.iris.skills.ContactsService.CallResult.FAILED -> if (de) "Die Telefon-App hat sich nicht öffnen lassen." else "I could not open the phone app."
             app.iris.skills.ContactsService.CallResult.DIRECT -> if (de) listOf("Ich rufe ${e.name} an.", "${e.name} wird angerufen.").random() else listOf("Calling ${e.name}.", "Dialling ${e.name} now.").random()
             // No call permission: the dialer opens with the number; the settings offer direct calling.
+            app.iris.skills.ContactsService.CallResult.DIALER_ERROR -> if (de) "Der direkte Anruf hat nicht geklappt. Ich öffne die Telefon-App mit ${e.name}, du musst noch auf Anrufen drücken."
+                else "The direct call did not work. Opening the phone app with ${e.name}: you still have to press call."
             app.iris.skills.ContactsService.CallResult.DIALER -> if (de) "Ich öffne die Telefon-App mit ${e.name}. Du musst noch auf Anrufen drücken. Direktes Anrufen kannst du unter Einstellungen, Fähigkeiten erlauben."
                 else "Opening the phone app with ${e.name}. You still have to press call. You can allow direct calling under Settings, Skills."
         }

@@ -68,16 +68,28 @@ class ContactsService(private val context: Context) {
      * dialer opens with the number filled in. Returns how it went: DIRECT, DIALER or FAILED.
      */
     fun call(number: String): CallResult {
-        if (canCallDirectly) {
+        val granted = canCallDirectly
+        var directFailed = false
+        if (granted) {
             try {
                 context.startActivity(Intent(Intent.ACTION_CALL, Uri.fromParts("tel", number, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 return CallResult.DIRECT
-            } catch (e: SecurityException) { IrisLog.w("Contacts", "call not allowed, using dialer") } catch (e: Exception) { IrisLog.w("Contacts", "call failed: ${e.javaClass.simpleName}") }
+            } catch (e: SecurityException) { directFailed = true; IrisLog.w("Contacts", "call not allowed, using dialer") } catch (e: Exception) { directFailed = true; IrisLog.w("Contacts", "call failed: ${e.javaClass.simpleName}") }
         }
-        return if (dial(number)) CallResult.DIALER else CallResult.FAILED
+        return fallback(granted, directFailed, dial(number))
     }
 
-    enum class CallResult { DIRECT, DIALER, FAILED }
+    /** DIRECT: the call was placed. DIALER: no call permission (never granted, denied or revoked), the dialer opened. DIALER_ERROR: permission is there but the direct call failed, the dialer opened. */
+    enum class CallResult { DIRECT, DIALER, DIALER_ERROR, FAILED }
+
+    companion object {
+        /** What happened after the direct call was not placed. Pure, so the outcomes are tested. */
+        fun fallback(permissionGranted: Boolean, directFailed: Boolean, dialerOpened: Boolean): CallResult = when {
+            !dialerOpened -> CallResult.FAILED
+            permissionGranted && directFailed -> CallResult.DIALER_ERROR
+            else -> CallResult.DIALER
+        }
+    }
 
     /** Opens the dialer with the number filled in. Iris does not place the call by itself: you press call. */
     fun dial(number: String): Boolean = try {

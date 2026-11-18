@@ -33,6 +33,32 @@ object TaskCommands {
         val days = if (date.slot?.period == org.stypox.dicio.iris.nlu.Period.WEEK) 7 else date.slot?.days ?: 1
         return TaskReadRequest(date.slot?.date, date.invalid, days.coerceIn(1, 31))
     }
+
+    /**
+     * Changing, completing or deleting an existing task. Neither Tasks.org's provider contract nor the CalDAV adapter documents
+     * a write path for that, so Iris does not guess one: the caller answers with [R.string.tasks_org_edit_unsupported].
+     */
+    fun editsExisting(input: String): Boolean {
+        if (input.length > 250) return false
+        // Plain lower-casing, not the core's normalizer: this check must work (and be tested) without the native library.
+        val text = input.lowercase(Locale.ROOT)
+        fun has(words: String) = Regex("(?<!\\p{L})(?:$words)(?!\\p{L})").containsMatchIn(text)
+        if (!has("aufgabe|aufgaben|task|tasks|to-?dos?|to dos?")) return false
+        return has("erledige|erledigt|abhaken|hake|lösche|löschen|loesche|entferne|ändere|ändern|aendere|bearbeite|bearbeiten|benenne|verschiebe|complete|completed|finish|check off|tick off|delete|remove|edit|change|rename|reschedule|mark|move")
+    }
+}
+
+/** What happens to a spoken "add task X". Tasks.org first, then the configured CalDAV server, then the system share sheet. */
+enum class TaskCreatePlan {
+    TASKS_ORG_HANDOVER, CALDAV, SHARE_SHEET;
+
+    companion object {
+        fun decide(tasksOrgInstalled: Boolean, caldavConfigured: Boolean) = when {
+            tasksOrgInstalled -> TASKS_ORG_HANDOVER
+            caldavConfigured -> CALDAV
+            else -> SHARE_SHEET
+        }
+    }
 }
 
 data class LocalTask(
@@ -123,6 +149,12 @@ class TasksOrg(private val context: Context) {
                 Reply(if (entries.isEmpty()) speech else title, card = if (entries.isEmpty()) null else ChatCard.Tasks(title, entries, result.tasks.size - shown.size), spoken = speech, quiet = entries.isNotEmpty())
             }
         }
+    }
+
+    /** A short answer in [locale] for what Iris cannot do with tasks, with where to go next. */
+    fun say(res: Int, locale: Locale): Reply {
+        val config = Configuration(context.resources.configuration).apply { setLocale(locale) }
+        return Reply(context.createConfigurationContext(config).getString(res), ok = false)
     }
 
     fun createIntent(title: String) = Intent(Intent.ACTION_SEND).setType("text/plain")
