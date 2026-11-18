@@ -138,6 +138,7 @@
     <string name="speech_desc">Language, speech models, end of speech</string>
     <string name="home_input_hint">Ask Iris</string>
     <string name="home_send">Send</string>
+    <string name="home_jump_to_latest">Jump to latest message</string>
     <string name="home_mic">Microphone</string>
     <string name="preview_sample_question">Sample question</string>
     <string name="preview_sample_answer">Sample answer</string>

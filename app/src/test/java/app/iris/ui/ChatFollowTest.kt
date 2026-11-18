@@ -22,7 +22,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import com.anisync.android.presentation.home.ChatFollow
 import com.anisync.android.presentation.home.followNewest
+import com.anisync.android.presentation.home.rememberChatFollow
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -44,14 +47,20 @@ class ChatFollowTest {
     private val lines = mutableStateListOf<Msg>()
     private lateinit var state: LazyListState
     private var next = 0
+    private var follow: ChatFollow? = null
+    private lateinit var scope: kotlinx.coroutines.CoroutineScope
+    private var pad by mutableIntStateOf(80)
 
     private fun start(count: Int) {
         repeat(count) { lines.add(Msg(next++, 60, it % 2 == 0)) }
         compose.setContent {
             state = rememberLazyListState()
+            val chatFollow = rememberChatFollow()
+            follow = chatFollow
+            scope = androidx.compose.runtime.rememberCoroutineScope()
             LazyColumn(
-                state = state, reverseLayout = true, contentPadding = PaddingValues(bottom = 80.dp),
-                modifier = Modifier.size(300.dp, 500.dp).testTag("list").followNewest(state, lines.size, lines.lastOrNull()?.mine == true),
+                state = state, reverseLayout = true, contentPadding = PaddingValues(bottom = pad.dp),
+                modifier = Modifier.size(300.dp, 500.dp).testTag("list").followNewest(state, lines.size, lines.lastOrNull()?.mine == true, chatFollow),
             ) { items(lines.asReversed(), key = { it.id }) { Box(Modifier.fillMaxWidth().height(it.height.dp)) } }
         }
         compose.waitForIdle()
@@ -116,5 +125,57 @@ class ChatFollowTest {
         add(40, false); compose.runOnUiThread { lines.last().height = 160 }
         compose.waitForIdle()
         assertTrue(atBottom())
+    }
+
+    @Test fun aCardReplacedByAnotherOneOfTheSameCountStaysAtTheBottom() {
+        start(30)
+        add(50, true); add(40, false)
+        compose.waitForIdle()
+        val count = lines.size
+        // Same count, different key, bigger: the working bubble is swapped for a card.
+        compose.runOnUiThread { lines.removeAt(lines.lastIndex); lines.add(Msg(next++, 260, false)) }
+        compose.waitForIdle()
+        assertEquals(count, lines.size)
+        assertTrue(atBottom())
+    }
+
+    @Test fun aTallerComposerKeepsTheFollowerAtTheNewestLine() {
+        start(30)
+        compose.runOnUiThread { pad = 200 }          // the controls above the list's end grew (multiline composer, popup)
+        compose.waitForIdle()
+        assertTrue(atBottom())
+        compose.runOnUiThread { lines.last().height = 220 }
+        compose.waitForIdle()
+        compose.runOnUiThread { pad = 80 }
+        compose.waitForIdle()
+        assertTrue(atBottom())
+    }
+
+    @Test fun aReaderWhoScrolledUpIsNotPulledBackWhenSizesChangeWithoutANewLine() {
+        start(40)
+        compose.onNodeWithTag("list").performTouchInput { swipeDown(); swipeDown() }
+        compose.waitForIdle()
+        assertFalse(follow!!.following)
+        compose.runOnUiThread { lines.last().height = 300; pad = 160 }
+        compose.waitForIdle()
+        compose.runOnUiThread { lines.removeAt(lines.lastIndex); lines.add(Msg(next++, 120, false)) }
+        compose.waitForIdle()
+        assertTrue(state.canScrollBackward)
+        assertFalse(follow!!.following)
+    }
+
+    @Test fun jumpToLatestFollowsAgain() {
+        start(40)
+        compose.onNodeWithTag("list").performTouchInput { swipeDown(); swipeDown() }
+        compose.waitForIdle()
+        assertFalse(follow!!.following)
+        val job = scope.launch { follow!!.jumpToLatest(state) }
+        compose.waitForIdle()
+        assertTrue(follow!!.following)
+        assertTrue(atBottom())
+        add(40, false); compose.runOnUiThread { lines.last().height = 200 }
+        compose.waitForIdle()
+        assertTrue(atBottom())
+        job.cancel()
     }
 }
