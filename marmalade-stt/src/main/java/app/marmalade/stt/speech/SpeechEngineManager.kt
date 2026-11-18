@@ -193,6 +193,19 @@ class SpeechEngineManager @Inject constructor(
     }
 
     /**
+     * Load and warm the active engine right now, whatever "keep the model loaded" says, so that a session that starts next begins
+     * with a loaded, warm model. Without it a first session after a pause loads the model while the mic already runs: the engine
+     * falls behind the speaker and skips the live preview until it has caught up. The model is released after the session as
+     * the setting says.
+     */
+    suspend fun warmUpNow() {
+        val prefs = settings.current()
+        if (prefs.usesSmartTurn) smartTurn.detectorOrNull()
+        val e = engineFor(prefs.choice()) ?: return
+        runCatching { e.warmUp() }.onFailure { Log.w(TAG, "Warm-up failed", it) }
+    }
+
+    /**
      * The engine of the session in progress. Kept apart from [engine] so
      * [stop] still reaches a session whose engine was dropped from the cache
      * meanwhile (the files were removed, or the user picked another engine;

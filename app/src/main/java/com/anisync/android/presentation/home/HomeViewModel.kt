@@ -133,6 +133,10 @@ class HomeViewModel @Inject constructor(
                 try {
                     // Other audio pauses while Iris listens; the bar shows a dot until the first words arrive (the first start loads the model).
                     focus.take(); _heard.value = ""
+                    // The bar says "starting" until the model is loaded and warm; a first sentence after a pause then shows its live text.
+                    val warmStart = android.os.SystemClock.elapsedRealtime()
+                    runCatching { speech.warmUpNow() }
+                    app.iris.log.IrisLog.d("Speech", "warm-up before listening took ${android.os.SystemClock.elapsedRealtime() - warmStart} ms")
                     speech.listen(pauseSeconds = app.iris.voice.ListenEnvironment.pauseSeconds(appContext)).collect { event ->
                         when (event) {
                             SttEvent.Listening -> _listening.value = true

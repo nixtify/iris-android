@@ -99,6 +99,9 @@ class SpeechInput @Inject constructor(
     /** The built-in recogniser loads its model ahead of the first sentence; an external one belongs to another app. */
     suspend fun warmUp() { if (SpeechChoice.useInternal(context)) builtIn.warmUp() }
 
+    /** The built-in recogniser loaded and warm before a session starts, so even the first sentence after a pause shows its live text. */
+    suspend fun warmUpNow() { if (SpeechChoice.useInternal(context)) builtIn.warmUpNow() }
+
     fun stop() { if (SpeechChoice.useInternal(context)) builtIn.stop(); val r = current; if (r != null) android.os.Handler(android.os.Looper.getMainLooper()).post { runCatching { r.stopListening() } } }
 
     fun listen(pauseSeconds: Float? = null): Flow<SttEvent> =
