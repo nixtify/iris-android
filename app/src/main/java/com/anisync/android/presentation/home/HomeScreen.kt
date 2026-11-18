@@ -300,42 +300,42 @@ fun HomeScreen(
                     style = navStyle,
                     cornerRadius = cornerRadius,
                     modifier = Modifier.onSizeChanged { controlsPx = it.height },
-                bottomInset = barInset,
-                composer = { m ->
-                    FloatingComposer(
-                        text = if (voiceSession) heard else draft,
-                        voiceActive = voiceSession,
-                        voiceReady = listening,
-                        onSendNow = viewModel::sendNow,
-                        onTextChange = { viewModel.draft = it },
-                        onSend = send,
-                        style = navStyle,
-                        cornerRadius = cornerRadius,
-                        modifier = m.graphicsLayer {
-                            translationY = (1f - composerIn.value) * 140.dp.toPx()
-                        },
-                    )
-                },
-                mic = { m ->
-                    ShortcutMic(
-                        onShortcut = viewModel::openShortcut, onMenuOpen = viewModel::pauseInteraction,
-                        listening = listening,
-                        modifier = m.graphicsLayer {
-                            val p = micIn.value
-                            val sc = 0.5f + 0.5f * p
-                            scaleX = sc; scaleY = sc
-                            alpha = (p * 4f).coerceIn(0f, 1f)
-                        },
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                            val granted = androidx.core.content.ContextCompat.checkSelfPermission(
-                                context, android.Manifest.permission.RECORD_AUDIO
-                            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-                            if (granted) viewModel.toggleListening(onProblem)
-                            else micPermission.launch(android.Manifest.permission.RECORD_AUDIO)
-                        },
-                    )
-                },
+                    bottomInset = barInset,
+                    composer = { m ->
+                        FloatingComposer(
+                            text = if (voiceSession) heard else draft,
+                            voiceActive = voiceSession,
+                            voiceReady = listening,
+                            onSendNow = viewModel::sendNow,
+                            onTextChange = { viewModel.draft = it },
+                            onSend = send,
+                            style = navStyle,
+                            cornerRadius = cornerRadius,
+                            modifier = m.graphicsLayer {
+                                translationY = (1f - composerIn.value) * 140.dp.toPx()
+                            },
+                        )
+                    },
+                    mic = { m ->
+                        ShortcutMic(
+                            onShortcut = viewModel::openShortcut, onMenuOpen = viewModel::pauseInteraction,
+                            listening = listening,
+                            modifier = m.graphicsLayer {
+                                val p = micIn.value
+                                val sc = 0.5f + 0.5f * p
+                                scaleX = sc; scaleY = sc
+                                alpha = (p * 4f).coerceIn(0f, 1f)
+                            },
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                                val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+                                    context, android.Manifest.permission.RECORD_AUDIO
+                                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                                if (granted) viewModel.toggleListening(onProblem)
+                                else micPermission.launch(android.Manifest.permission.RECORD_AUDIO)
+                            },
+                        )
+                    },
             )
             }
         }
