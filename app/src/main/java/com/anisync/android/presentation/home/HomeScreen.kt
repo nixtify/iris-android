@@ -290,6 +290,7 @@ fun HomeScreen(
                         text = if (voiceSession) heard else draft,
                         voiceActive = voiceSession,
                         voiceReady = listening,
+                        onSendNow = viewModel::sendNow,
                         onTextChange = { viewModel.draft = it },
                         onSend = send,
                         style = navStyle,

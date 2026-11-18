@@ -463,4 +463,5 @@
     <string name="reminder_dest_tasks">Reminders go to the task list (CalDAV)</string>
     <string name="reminder_dest_calendar">Reminders go to the calendar</string>
     <string name="reminder_dest_both">Reminders go to both</string>
+    <string name="home_send_now">Send what I said now</string>
 </resources>

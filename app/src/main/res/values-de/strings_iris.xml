@@ -291,4 +291,5 @@
     <string name="card_title_messages">Schulnachrichten</string>
     <string name="tasks_org_use_title">Tasks.org-App verwenden</string>
     <string name="tasks_org_use_desc">Aus: Erinnerungen, Listen und Notizen bleiben in Iris. An: mit „in Tasks“ nutzt du die Tasks-App.</string>
+    <string name="home_send_now">Jetzt senden, was ich gesagt habe</string>
 </resources>
