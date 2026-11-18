@@ -128,7 +128,7 @@ class Assistant @Inject constructor(
     private var pending: Pending? = null
 
     /** True while Iris has asked something back and waits for the answer (so voice mode can reopen the microphone). */
-    val awaitingAnswer: Boolean get() = pending != null || app.iris.core.CoreBridge.awaitingAnswer()
+    val awaitingAnswer: Boolean get() = pending != null || planQuestion != null || app.iris.core.CoreBridge.awaitingAnswer()
 
     /** The answer to one line, also noted in the short shared memory and (only if the user turned it on) the on-device log. */
     suspend fun respond(input: String): Reply = respondTurn(input, null)
@@ -194,6 +194,7 @@ class Assistant @Inject constructor(
     /** Below this the network is not sure enough to act: a question back, or the online AI (only with the user's consent). */
     private val NET_MIN_CONFIDENCE = 0.60f
     private val PLAN_QUESTION_MS = 5 * 60_000L
+    private val PLAN_ANSWER_WORDS = 8
 
 
     private fun cloudsEnabled() = appSettings.clarificationClouds.value
@@ -467,7 +468,9 @@ class Assistant @Inject constructor(
         planQuestion?.let { (asked, at, rounds) ->
             planQuestion = null
             val dismissed = org.stypox.dicio.iris.nlu.Fallback.wordCount(input) <= 4 && app.iris.core.EntryCards.isCancelWord(input)
-            if (pending == null && !dismissed && rounds < 2 && System.currentTimeMillis() - at <= PLAN_QUESTION_MS) {
+            // a long sentence is a new request, not the answer to the question
+            val answerLike = org.stypox.dicio.iris.nlu.Fallback.wordCount(input) <= PLAN_ANSWER_WORDS
+            if (pending == null && !dismissed && answerLike && rounds < 2 && System.currentTimeMillis() - at <= PLAN_QUESTION_MS) {
                 val joined = asked + (if (lang == "de") " Antwort auf die Rückfrage: " else " Answer to the question: ") + input
                 planWithAi(joined, lang, ::say, org.stypox.dicio.iris.provider.IrisCloudPreferences.aiLevel(context), rounds + 1)?.let { return it }
             }
@@ -1160,7 +1163,12 @@ class Assistant @Inject constructor(
         val texts = mutableListOf<String>(); val spokens = mutableListOf<String>(); var ok = true; var card: ChatCard? = null; var left = emptyList<String>()
         try {
             for ((i, sentence) in sentences.withIndex()) {
-                val r = respondInternal(sentence, lang)
+                // One action that fails must not hide what the earlier ones did: say so, keep the rest as still open.
+                val r = try { respondInternal(sentence, lang) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
+                    IrisLog.w("Assistant", "planned action failed: ${e.javaClass.simpleName}")
+                    ok = false; texts += if (de) "„$sentence“ konnte ich nicht ausführen." else "I could not carry out “$sentence”."; spokens += texts.last()
+                    left = sentences.drop(i + 1); break
+                }
                 texts += r.text; spokens += (r.spoken ?: r.text); ok = ok && r.ok; if (r.card != null) card = r.card
                 // A skill asked something back (the assistant's own or the core's): the rest waits, it is not lost
                 if (pending != null || app.iris.core.CoreBridge.awaitingAnswer()) { left = sentences.drop(i + 1); break }
