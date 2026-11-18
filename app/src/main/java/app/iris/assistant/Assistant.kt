@@ -1164,10 +1164,12 @@ class Assistant @Inject constructor(
     private suspend fun planWithAi(sentence: String, lang: String, say: (Situation, Map<String, String>) -> String, level: Int, rounds: Int): Reply? {
         val de = lang == "de"
         val system = app.iris.core.CoreBridge.planPrompt(context, lang, sentence) ?: return null
+        // What leaves the phone is the tools, the clock and this sentence with what the phone knows to be private replaced (PlannerPrivacy).
+        val masked = PlannerPrivacy(context).mask(sentence)
         // The provider could not be reached (timeout, no network, a refusal): nothing was proposed, so nothing is carried out, and the
         // sentence is not read by the local interpretation either: it was handed to the planner because the local reading is not
         // trusted for it. Iris says so and asks to try again.
-        val raw = try { planTransport(system, sentence) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
+        val raw = try { planTransport(system, masked.text) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
             // No provider is set up (no key, no model, switched off): nothing was sent and the user has no assistant to ask, so Iris
             // works as at the first level. A provider that was set up but did not answer is the case below.
             if ((e is org.stypox.dicio.iris.provider.CloudException && e.failure in setOf(org.stypox.dicio.iris.provider.CloudFailure.SETUP, org.stypox.dicio.iris.provider.CloudFailure.NO_MODEL)) || e is org.stypox.dicio.iris.lumo.LumoUnavailable) return null
@@ -1177,14 +1179,14 @@ class Assistant @Inject constructor(
         }
         val outcome = app.iris.core.CoreBridge.planValidate(context, raw, lang) ?: return null
         return when (outcome.optString("kind")) {
-            "not_action" -> talkToAi(sentence, lang, say, level)
+            "not_action" -> talkToAi(masked.text, lang, say, level)?.let { r -> r.copy(text = masked.restore(r.text), spoken = r.spoken?.let { masked.restore(it) }) }
             "ask" -> {
                 planQuestion = Triple(sentence, System.currentTimeMillis(), rounds)
                 route = "ai"; reason = "ai_first_setting"; netPath = "online AI (plan asks for ${outcome.optString("slot")}, level $level)"
                 Reply(outcome.getString("question"))
             }
             "actions" -> {
-                val first = app.iris.core.CoreBridge.planRun(context, outcome.getJSONArray("actions"), lang)
+                val first = app.iris.core.CoreBridge.planRun(context, masked.restore(outcome.getJSONArray("actions")), lang)
                     ?: return Reply(if (de) "Ich konnte den Plan nicht ausführen. Ich habe nichts geändert." else "I could not carry out the plan. I changed nothing.", ok = false)
                 drive(first, lang, level)
             }

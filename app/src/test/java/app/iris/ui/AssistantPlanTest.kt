@@ -47,6 +47,8 @@ class AssistantPlanTest {
         org.stypox.dicio.iris.provider.IrisCloudPreferences.setOpenRouterConsent(context, false)
         org.stypox.dicio.iris.lumo.LumoPreferences.setEnabled(context, false)
         app.iris.core.CoreBridge.eventWriterForTests = null
+        app.iris.assistant.PlannerPrivacy.contactNamesForTests = null
+        org.stypox.dicio.iris.memory.MemoryStore.write(context, "")
     }
 
     private fun say(text: String): Reply {
@@ -252,5 +254,50 @@ class AssistantPlanTest {
         assertFalse(r.text, r.ok)
         assertTrue(r.text, r.text.contains("nicht sicher"))
         assertNull(org.robolectric.Shadows.shadowOf(context as android.app.Application).nextStartedActivity)
+    }
+
+    // ---- what the online AI can be sent: the tools, the clock and the current sentence, with what is private replaced ----
+
+    private val sent = mutableListOf<Pair<String, String>>()
+
+    @Test fun theProviderGetsTheToolsTheClockAndTheMaskedSentenceOnly() {
+        // everything the phone knows that is private: entries, a note, contacts, a memory, an account
+        val now = System.currentTimeMillis()
+        store.put(app.iris.local.LocalEntry(id = "r1", kind = EntryKind.REMINDER, title = "Geheim Zahnarzt Dr Weiss", collection = "", dueAt = now + 86_400_000, zone = "UTC", repeat = "", pending = true, createdAt = now, remainingMs = 0, durationMs = 0))
+        store.put(app.iris.local.LocalEntry(id = "n1", kind = EntryKind.NOTE, title = "PIN 4711", collection = "", dueAt = null, zone = "UTC", repeat = "", pending = true, createdAt = now, remainingMs = 0, durationMs = 0))
+        store.put(app.iris.local.LocalEntry(id = "l1", kind = EntryKind.LIST_ITEM, title = "Hämorrhoidensalbe", collection = "Einkauf", dueAt = null, zone = "UTC", repeat = "", pending = true, createdAt = now, remainingMs = 0, durationMs = 0))
+        app.iris.assistant.PlannerPrivacy.contactNamesForTests = { listOf("Mama", "Ada Lovelace") }
+        org.stypox.dicio.iris.memory.MemoryStore.write(context, "krankheit: Migräne")
+        // every optional way of giving the AI more is switched on: none of them reaches the planner
+        org.stypox.dicio.iris.provider.IrisCloudPreferences.setAiLevel(context, 4)
+        assistant.planTransport = { system, user -> providerCalls++; sent += system to user; replies.removeFirst() }
+        val day = LocalDate.now().plusDays(1)
+        replies += """{"version":2,"actions":[{"type":"reminder.create","title":"Rechnung Kontakt1 Nummer1","date":"$day","time":"09:00"}]}"""
+        val said = "Erinnere mich morgen um 9 Uhr an die Rechnung von Ada Lovelace unter 0171 2345678 und schreibe an ada@example.org und überweise auf DE89 3704 0044 0532 0130 00 wegen Migräne"
+        val r = say(said)
+        assertEquals(r.text, 1, sent.size)
+        val (system, user) = sent.single()
+        val all = system + "\n" + user
+        for (secret in listOf("Ada", "Lovelace", "0171", "2345678", "ada@example.org", "DE89", "3704", "Migräne", "Geheim", "Dr Weiss", "4711", "Hämorrhoidensalbe", "Weiss")) {
+            assertFalse("the provider must not get '$secret': $all", all.contains(secret))
+        }
+        assertTrue(user, user.contains("Kontakt1") && user.contains("Nummer1") && user.contains("Mail1") && user.contains("Konto1") && user.contains("Angabe1"))
+        assertEquals("the system text is the planner prompt and nothing else", app.iris.core.CoreBridge.planPrompt(context, "de", said), system)
+        // the order still works: the checked action got its own words back, on the phone only
+        assertTrue(r.text, r.ok)
+        val titles = store.all(EntryKind.REMINDER).map { it.title }
+        assertTrue(titles.toString(), titles.any { it == "Rechnung Ada Lovelace 0171 2345678" })
+    }
+
+    @Test fun whatAReadingStepReturnsNeverGoesBackToTheProvider() {
+        val now = System.currentTimeMillis()
+        store.put(app.iris.local.LocalEntry(id = "r2", kind = EntryKind.REMINDER, title = "Geheimtermin Anwalt", collection = "", dueAt = now + 3_600_000, zone = "UTC", repeat = "", pending = true, createdAt = now, remainingMs = 0, durationMs = 0))
+        assistant.planTransport = { system, user -> providerCalls++; sent += system to user; replies.removeFirst() }
+        replies += """{"version":2,"actions":[{"type":"reminder.show"},{"type":"timer.set","seconds":600,"label":"Nudeln"}]}"""
+        val r = say("Zeig mir meine Erinnerungen und stelle danach einen Timer auf zehn Minuten für die Nudeln bitte")
+        assertEquals("the provider is asked once, never with the result", 1, providerCalls)
+        assertTrue("the result is shown on the phone", r.text.contains("Geheimtermin"))
+        assertFalse(sent.joinToString { it.first + it.second }.contains("Geheimtermin"))
+        assertEquals(1, store.all(EntryKind.TIMER).size)
     }
 }
