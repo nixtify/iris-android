@@ -123,6 +123,8 @@ fun FloatingComposer(
     voiceActive: Boolean = false,
     /** In voice mode: the recogniser has really started. Until then the bar says that the microphone is starting. */
     voiceReady: Boolean = true,
+    /** In voice mode: ends the listening turn now and sends what was understood. Null hides the button. */
+    onSendNow: (() -> Unit)? = null,
 ) {
     val radius = cornerRadius.dp
     val shape = when (style) {
@@ -160,7 +162,7 @@ fun FloatingComposer(
             label = "composer-mode",
         ) { voice ->
             if (voice) {
-                VoiceLine(heard = text, ready = voiceReady)
+                VoiceLine(heard = text, ready = voiceReady, onSendNow = onSendNow)
             } else Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -213,7 +215,7 @@ fun FloatingComposer(
  * moving bars and "listening" once it is, then the words as they are understood (the newest stay visible).
  */
 @Composable
-private fun VoiceLine(heard: String, ready: Boolean) {
+private fun VoiceLine(heard: String, ready: Boolean, onSendNow: (() -> Unit)? = null) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -238,6 +240,12 @@ private fun VoiceLine(heard: String, ready: Boolean) {
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).padding(vertical = 8.dp),
         )
+        // Fixed slot: the bar does not change size when the button appears once there is something to send.
+        if (onSendNow != null) Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+            if (ready && words.isNotEmpty()) androidx.compose.material3.FilledIconButton(onClick = onSendNow, modifier = Modifier.size(40.dp)) {
+                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(R.string.home_send_now), modifier = Modifier.size(20.dp))
+            }
+        }
     }
 }
 
@@ -312,7 +320,8 @@ fun FloatingMicButton(
     val ringColor = if (menuActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary
     // Spin and rings ease in and out instead of switching on and off.
     val spin by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (listening || menuActive) 1f else 0f,
+        // Listening is shown by the bars in the input bar alone; the rings belong to the open shortcut menu.
+        targetValue = if (menuActive) 1f else 0f,
         animationSpec = tween(900),
         label = "mic-spin",
     )

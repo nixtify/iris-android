@@ -475,4 +475,5 @@
         <item quantity="one">%d hour was not sent and is left out.</item>
         <item quantity="other">%d hours were not sent and are left out.</item>
     </plurals>
+    <string name="home_send_now">Send what I said now</string>
 </resources>

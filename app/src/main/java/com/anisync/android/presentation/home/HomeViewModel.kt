@@ -99,6 +99,22 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    /** The words captured when "send now" was pressed; read once when the recogniser has stopped, so late callbacks cannot send twice. */
+    @Volatile private var sendNowText: String? = null
+
+    /**
+     * Ends the current listening turn now and sends what has been understood so far, for noisy places where the pause
+     * detection never fires. The recogniser is asked to finish (its final text wins); if it only had partial words, those are
+     * sent. Nothing is sent when nothing was understood, and pressing again while the send is pending does nothing.
+     */
+    fun sendNow() {
+        if (!_listening.value || sendNowText != null) return
+        val words = _heard.value.trim()
+        if (words.isEmpty()) return
+        sendNowText = words
+        speech.stop()
+    }
+
     private fun stopVoice() {
         speech.stop(); voice.stop(); answerJob?.cancel(); listenJob?.cancel()
         _voiceSession.value = false
@@ -112,6 +128,7 @@ class HomeViewModel @Inject constructor(
                 _voiceSession.value = true
                 app.iris.log.IrisLog.d("Speech", "listen start")
                 var finalText: String? = null
+                sendNowText = null
                 try {
                     // Other audio pauses while Iris listens; the bar shows a dot until the first words arrive (the first start loads the model).
                     focus.take(); _heard.value = ""
@@ -120,7 +137,7 @@ class HomeViewModel @Inject constructor(
                             SttEvent.Listening -> _listening.value = true
                             is SttEvent.Partial -> _heard.value = event.text
                             is SttEvent.Final -> {
-                                if (event.text.isNotBlank()) finalText = event.text
+                                if (event.text.isNotBlank()) { finalText = event.text; _heard.value = event.text } // shown even when the engine sent no partials
                                 speech.stop()
                             }
                             SttEvent.NoSpeech -> onProblem(ListenProblem.NoSpeech)
@@ -134,6 +151,9 @@ class HomeViewModel @Inject constructor(
                     onProblem(ListenProblem.Failed(e.message ?: e.javaClass.simpleName))
                 } finally {
                     focus.give()
+                    // "Send now": the final text if the engine delivered one, else the words that were on screen.
+                    if (finalText == null) finalText = sendNowText
+                    sendNowText = null
                     _listening.value = false
                     _heard.value = ""
                     _voiceSession.value = false // the bar is free again while she thinks and speaks

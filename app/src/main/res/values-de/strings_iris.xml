@@ -303,4 +303,5 @@
         <item quantity="one">%d Stunde wurde nicht gesendet und fehlt.</item>
         <item quantity="other">%d Stunden wurden nicht gesendet und fehlen.</item>
     </plurals>
+    <string name="home_send_now">Jetzt senden, was ich gesagt habe</string>
 </resources>
