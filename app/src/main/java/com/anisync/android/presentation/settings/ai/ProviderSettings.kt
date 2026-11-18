@@ -14,6 +14,7 @@ import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.NetworkCheck
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Key
@@ -64,9 +65,15 @@ import org.stypox.dicio.iris.provider.CloudProviderId
 internal fun ProviderAccess(p: CloudProviderId, state: AiProviderUiState, viewModel: AiProviderViewModel, onLumoPage: () -> Unit, open: (AiSheet) -> Unit) {
     val context = LocalContext.current
     when (p) {
-        CloudProviderId.OPENROUTER -> KeyItem(stringResource(R.string.ai_key_openrouter), state.hasKey, onClick = { open(AiSheet.OPENROUTER_KEY) }, onRemove = viewModel::clearKey)
-        CloudProviderId.CUSTOM -> SettingsItem(icon = Icons.Outlined.Dns, title = stringResource(R.string.ai_custom_server),
-            subtitle = state.customUrl.ifBlank { stringResource(R.string.ai_custom_setup) }, onClick = { open(AiSheet.CUSTOM) })
+        CloudProviderId.OPENROUTER -> {
+            KeyItem(stringResource(R.string.ai_key_openrouter), state.hasKey, onClick = { open(AiSheet.OPENROUTER_KEY) }, onRemove = viewModel::clearKey)
+            ConnectionCheck(state, viewModel, ready = state.hasKey)
+        }
+        CloudProviderId.CUSTOM -> {
+            SettingsItem(icon = Icons.Outlined.Dns, title = stringResource(R.string.ai_custom_server),
+                subtitle = state.customUrl.ifBlank { stringResource(R.string.ai_custom_setup) }, onClick = { open(AiSheet.CUSTOM) })
+            ConnectionCheck(state, viewModel, ready = state.customUrl.isNotBlank())
+        }
         CloudProviderId.VENICE -> {
             KeyItem(stringResource(R.string.venice_key), state.veniceHasKey, onClick = { open(AiSheet.VENICE_KEY) }, onRemove = viewModel::clearVeniceKey)
             if (!state.veniceHasKey) SettingsItem(icon = Icons.AutoMirrored.Outlined.OpenInNew, title = stringResource(R.string.venice_account), subtitle = stringResource(R.string.venice_account_detail),
@@ -298,3 +305,24 @@ private fun lumoChoiceName(id: String): String = lumoModelName(id.substringBefor
 
 /** Shown in full: the "e2ee-" prefix is the visible sign that the model only takes end-to-end encrypted requests. */
 private fun veniceModelName(id: String): String = id
+
+/** Asks the provider for its model list with the saved key or address: the same call the model picker makes, so it proves the setup works. Sends no question. */
+@Composable
+private fun ConnectionCheck(state: AiProviderUiState, viewModel: AiProviderViewModel, ready: Boolean) {
+    // A result is shown only for a check made on this page, not for a model list that was loaded earlier or for another provider.
+    var asked by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    SettingsItem(
+        icon = Icons.Outlined.NetworkCheck,
+        title = stringResource(R.string.ai_check_connection),
+        subtitle = when {
+            !ready -> stringResource(R.string.ai_check_not_ready)
+            !asked -> stringResource(R.string.ai_check_detail)
+            state.modelsLoading -> stringResource(R.string.ai_check_running)
+            state.modelsFailed -> stringResource(R.string.ai_check_failed)
+            state.models.isNotEmpty() -> stringResource(R.string.ai_check_ok, state.models.size)
+            else -> stringResource(R.string.ai_check_detail)
+        },
+        enabled = ready && !state.modelsLoading,
+        onClick = { asked = true; viewModel.loadModels() },
+    )
+}

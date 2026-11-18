@@ -37,4 +37,10 @@
     <string name="ai_section_memory">Memory</string>
     <string name="ai_memory_link">What Iris knows about you</string>
     <string name="ai_memory_link_desc">See and delete entries, turn learning on or off.</string>
+    <string name="ai_check_connection">Check connection</string>
+    <string name="ai_check_detail">Loads the provider\'s model list with your key. No question is sent.</string>
+    <string name="ai_check_not_ready">Add the key or server address first.</string>
+    <string name="ai_check_running">Checking…</string>
+    <string name="ai_check_failed">Not reachable, or the key was refused. Check the key and your connection.</string>
+    <string name="ai_check_ok">Works: %1$d models available.</string>
 </resources>
