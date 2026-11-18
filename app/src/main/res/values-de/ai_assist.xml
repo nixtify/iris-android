@@ -49,7 +49,7 @@
     <string name="ai_level_3">Intelligent</string>
     <string name="ai_level_4">KI zuerst</string>
     <string name="ai_level_1_hint">Nur, was Iris nicht versteht.</string>
-    <string name="ai_level_2_hint">Dazu Rückfragen und lange Sätze.</string>
-    <string name="ai_level_3_hint">Dazu jeder längere Satz.</string>
-    <string name="ai_level_4_hint">Nur einfache Befehle bleiben lokal.</string>
+    <string name="ai_level_2_hint">Hilfe bei Rückfragen und Aufträgen mit mehreren Schritten.</string>
+    <string name="ai_level_3_hint">Bei längeren Aufträgen häufiger die Online-KI fragen.</string>
+    <string name="ai_level_4_hint">Komplexe Aufträge bevorzugt online verstehen. Einfache Befehle bleiben auf dem Gerät.</string>
 </resources>

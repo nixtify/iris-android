@@ -49,7 +49,7 @@
     <string name="ai_level_3">Smart</string>
     <string name="ai_level_4">AI first</string>
     <string name="ai_level_1_hint">Only what Iris does not understand.</string>
-    <string name="ai_level_2_hint">Plus follow-up questions and long sentences.</string>
-    <string name="ai_level_3_hint">Plus any longer sentence.</string>
-    <string name="ai_level_4_hint">Only simple commands stay local.</string>
+    <string name="ai_level_2_hint">Help with follow-up questions and multi-step requests.</string>
+    <string name="ai_level_3_hint">Ask for help more often with longer requests.</string>
+    <string name="ai_level_4_hint">Prefer online interpretation for complex requests. Simple commands stay on your phone.</string>
 </resources>
