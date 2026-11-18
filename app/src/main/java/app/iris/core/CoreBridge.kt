@@ -46,11 +46,11 @@ object CoreBridge {
         return try { engine(context).route(level.coerceIn(1, 4).toUByte(), text, lang) } catch (e: Throwable) { unavailable(e); "local" }
     }
 
-    /** What the assistant AI is told to plan actions (the contract and this turn's clock), or null. */
+    /** What the assistant AI is told to plan actions for [request] (the tools it needs and this phone can carry out, and this turn's clock), or null. */
     @Synchronized
-    fun planPrompt(context: Context, lang: String): String? {
+    fun planPrompt(context: Context, lang: String, request: String): String? {
         if (broken) return null
-        return try { engine(context).planPrompt(lang) } catch (e: Throwable) { unavailable(e); null }
+        return try { engine(context).planPrompt(lang, request) } catch (e: Throwable) { unavailable(e); null }
     }
 
     /** The core's verdict on the assistant's whole reply: `kind` is actions, ask, not_action or rejected. Null when the core is not available. */
@@ -118,8 +118,8 @@ object CoreBridge {
     /** The core's answer, or null when it is not available or did not claim the sentence. */
     fun ask(context: Context, text: String, lang: String): CoreReply? = run(context) { it.process(text, lang) }
 
-    /** Carries out one validated plan action with the skill it belongs to and nothing else; null when nothing was done. */
-    fun runPlanned(context: Context, kind: String, sentence: String, lang: String): CoreReply? = run(context) { it.processPlanned(kind, sentence, lang) }
+    /** Carries out one checked plan action ([action] and its [args] as the core validated them) with the executor the core names; null when nothing was done. */
+    fun execute(context: Context, action: String, args: JSONObject, lang: String): CoreReply? = run(context) { it.executeAction(action, args.toString(), lang) }
 
     @Synchronized
     private fun run(context: Context, call: (IrisCore) -> String): CoreReply? {
@@ -174,7 +174,24 @@ private class AndroidPhone(private val context: Context) : Phone {
     override fun hasCapability(name: String): Boolean = when (name) {
         "alarm" -> android.content.Intent(android.provider.AlarmClock.ACTION_SET_ALARM).resolveActivity(context.packageManager) != null
         "tasks" -> caldav.configured
+        // the calendar is offered once the user allowed Iris to write it (the permission is asked in Settings, Abilities)
+        "calendar" -> context.checkSelfPermission(android.Manifest.permission.WRITE_CALENDAR) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        "flashlight" -> context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_FLASH)
         else -> true
+    }
+
+    /** Actions only the app can carry out. Returns what to tell the user, or null when it did not work. */
+    override fun act(action: String, args: String): String? {
+        val a = JSONObject(args)
+        return when (action) {
+            "flashlight.set" -> {
+                val on = a.getBoolean("on")
+                val en = java.util.Locale.getDefault().language != "de"
+                if (!app.iris.skills.SystemService(context).setFlashlight(on)) null
+                else org.stypox.dicio.iris.agent.PersonaDefaults.pack(if (en) "en" else "de").render(if (on) org.stypox.dicio.iris.agent.Situation.FLASHLIGHT_ON else org.stypox.dicio.iris.agent.Situation.FLASHLIGHT_OFF, emptyMap())
+            }
+            else -> null
+        }
     }
 
     // Where a reminder may go besides Iris itself: the CalDAV task list and the device calendar. The destination is a setting.

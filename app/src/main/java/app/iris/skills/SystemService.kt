@@ -37,6 +37,19 @@ class SystemService(private val context: Context) {
         }
     }
 
+    /** Whether this phone has a flashlight Iris can switch. */
+    fun hasFlashlight(): Boolean = try {
+        val cm = context.getSystemService(CameraManager::class.java)
+        cm.cameraIdList.any { cm.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true }
+    } catch (_: Exception) { false }
+
+    /** Switches the flashlight; true only when Android accepted it. */
+    fun setFlashlight(on: Boolean): Boolean = try {
+        val cm = context.getSystemService(CameraManager::class.java)
+        val id = cm.cameraIdList.firstOrNull { cm.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true }
+        if (id == null) false else { cm.setTorchMode(id, on); true }
+    } catch (_: Exception) { false }
+
     fun flashlight(state: Flashlight, locale: Locale): String {
         val pack = PersonaDefaults.pack(if (locale.language == "de") "de" else "en")
         val en = locale.language != "de"

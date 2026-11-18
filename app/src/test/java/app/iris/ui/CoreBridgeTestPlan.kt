@@ -22,7 +22,7 @@ class CoreBridgeTestPlan {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)
 
-    @org.junit.Before fun empty() { CoreBridge.reset(); EntryKind.entries.forEach { k -> store.all(k).forEach { store.delete(it.id) } } }
+    @org.junit.Before fun empty() { org.robolectric.Shadows.shadowOf(context.packageManager).setSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_FLASH, true); CoreBridge.reset(); EntryKind.entries.forEach { k -> store.all(k).forEach { store.delete(it.id) } } }
 
     @Test fun theCoreDecidesWhereASentenceGoes() {
         val reference = "Ja, aber wann wollte ich den denn haben?"
@@ -32,20 +32,31 @@ class CoreBridgeTestPlan {
         assertEquals("plan", CoreBridge.route(context, 4, "Erinnere mich morgen an den Zahnarzt", "de"))
     }
 
-    @Test fun theCoreGivesThePlannerItsPromptWithTheTurnsClock() {
-        val prompt = CoreBridge.planPrompt(context, "de")
-        assertNotNull(prompt)
-        assertTrue(prompt!!.contains(LocalDate.now().toString()))
-        assertEquals(null, CoreBridge.planPrompt(context, "fr"))
+    @Test fun aPlainCommandStaysLocalAtEveryLevel() {
+        // the local network is sure of it: no level asks an assistant (and no word of it is in the code)
+        for (level in 1..4) assertEquals("level $level", "local", CoreBridge.route(context, level, "Mach bitte mal die Taschenlampe an für mich", "de"))
+        // inside a larger order the assistant is asked and gets the flashlight as a tool
+        val mixed = "Mach die Taschenlampe an und danach stelle mir einen Timer auf zehn Minuten für die Nudeln bitte"
+        assertEquals("plan", CoreBridge.route(context, 4, mixed, "de"))
+        val prompt = CoreBridge.planPrompt(context, "de", mixed)!!
+        assertTrue(prompt, prompt.contains("flashlight.set") && prompt.contains("timer.set") && !prompt.contains("calendar.event"))
     }
 
-    @Test fun aValidProposalBecomesASentenceTheEngineCarriesOut() {
+    @Test fun theCoreGivesThePlannerItsPromptWithTheTurnsClock() {
+        val prompt = CoreBridge.planPrompt(context, "de", "Erinnere mich morgen an den Zahnarzt")
+        assertNotNull(prompt)
+        assertTrue(prompt!!.contains(LocalDate.now().toString()))
+        assertEquals(null, CoreBridge.planPrompt(context, "fr", "Erinnere mich morgen"))
+    }
+
+    @Test fun aValidProposalReachesTheExecutorWithItsCheckedValues() {
         val tomorrow = LocalDate.now().plusDays(1)
-        val raw = """Plan: {"version":1,"actions":[{"type":"reminder.create","title":"Schuhhaus Müller","date":"$tomorrow","time":"16:00"}]}"""
+        CoreBridge.planPrompt(context, "de", "Erinnere mich morgen um 16 Uhr an Schuhhaus Müller")
+        val raw = """Plan: {"version":2,"actions":[{"type":"reminder.create","title":"Schuhhaus Müller","date":"$tomorrow","time":"16:00"}]}"""
         val outcome = CoreBridge.planValidate(context, raw, "de")!!
         assertEquals("actions", outcome.getString("kind"))
-        val sentence = outcome.getJSONArray("actions").getJSONObject(0).getString("sentence")
-        val reply = CoreBridge.ask(context, sentence, "de")!!
+        val action = outcome.getJSONArray("actions").getJSONObject(0)
+        val reply = CoreBridge.execute(context, action.getString("id"), action.getJSONObject("args"), "de")!!
         assertTrue(reply.text, reply.ok)
         val reminders = store.all(EntryKind.REMINDER)
         assertEquals(1, reminders.size)
@@ -53,14 +64,16 @@ class CoreBridgeTestPlan {
     }
 
     @Test fun aRejectedProposalChangesNothing() {
-        val past = """{"version":1,"actions":[{"type":"note.add","text":"x"},{"type":"reminder.create","title":"Oma","date":"2020-01-01","time":"09:00"}]}"""
+        CoreBridge.planPrompt(context, "de", "Notiere etwas und erinnere mich an Oma")
+        val past = """{"version":2,"actions":[{"type":"note.add","text":"x"},{"type":"reminder.create","title":"Oma","date":"2020-01-01","time":"09:00"}]}"""
         assertEquals("rejected", CoreBridge.planValidate(context, past, "de")!!.getString("kind"))
+        CoreBridge.planPrompt(context, "de", "Notiere etwas")
         assertEquals("rejected", CoreBridge.planValidate(context, "kein json", "de")!!.getString("kind"))
         assertTrue(store.all(EntryKind.NOTE).isEmpty())
     }
 
     @Test fun aClarificationIsATurnOfItsOwn() {
-        val outcome = CoreBridge.planValidate(context, """{"version":1,"ask":{"slot":"time"}}""", "de")!!
+        val outcome = run { CoreBridge.planPrompt(context, "de", "Erinnere mich morgen"); CoreBridge.planValidate(context, """{"version":2,"ask":{"slot":"time"}}""", "de")!! }
         assertEquals("ask", outcome.getString("kind"))
         assertEquals("Um wie viel Uhr?", outcome.getString("question"))
     }
