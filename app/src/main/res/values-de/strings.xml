@@ -114,4 +114,5 @@
     <string name="reminder_dest_tasks">Erinnerungen in die Aufgabenliste (CalDAV)</string>
     <string name="reminder_dest_calendar">Erinnerungen in den Kalender</string>
     <string name="reminder_dest_both">Erinnerungen in beides</string>
+    <string name="home_jump_to_latest">Zur neuesten Nachricht springen</string>
 </resources>

@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.NotificationsActive
@@ -38,6 +39,7 @@ import androidx.compose.ui.zIndex
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -140,6 +142,9 @@ fun HomeScreen(
     var thoughtsPx by remember { mutableStateOf(0) }
     val thoughtsDp = if (showIdeas) with(density) { thoughtsPx.toDp() } else 0.dp
     val listState = rememberLazyListState()
+    // Whether the reader follows the newest line, shared by the list and the jump-to-latest button.
+    val chatFollow = rememberChatFollow()
+    val scope = rememberCoroutineScope()
 
     // The bar's bottom inset (navigation bar or, with the keyboard, the keyboard), spring-animated.
     val navInset = androidx.compose.foundation.layout.WindowInsets.Companion.navigationBars
@@ -225,7 +230,7 @@ fun HomeScreen(
             LazyColumn(
                 state = listState,
                 reverseLayout = true,
-                modifier = Modifier.fillMaxSize().followNewest(listState, lines.size, lines.lastOrNull()?.speaker == Speaker.USER),
+                modifier = Modifier.fillMaxSize().followNewest(listState, lines.size, lines.lastOrNull()?.speaker == Speaker.USER, chatFollow),
                 contentPadding = PaddingValues(
                     top = topContentPadding + 8.dp,
                     start = 16.dp,
@@ -269,21 +274,32 @@ fun HomeScreen(
                     )
             )
 
-            // One thought cloud rising from the left end of the input bar, only when Iris was not sure what was meant.
-            ClarifyCloud(
-                suggestions = suggestions,
-                motion = bounceOn,
-                onPick = { offer -> haptic.performHapticFeedback(HapticFeedbackType.Confirm); viewModel.chooseSuggestion(offer) },
-                onDismiss = { viewModel.dismissSuggestions() },
-                modifier = Modifier.align(Alignment.BottomStart).zIndex(3f).padding(bottom = controlsDp).onSizeChanged { thoughtsPx = it.height },
-            )
+            // The thought cloud and the controls are one bottom-anchored column: the cloud sits directly on the composer's top edge
+            // by layout, not by a measured height that lags behind the keyboard animation. The composer's lower edge stays at the inset
+            // and a taller (multiline) composer grows upward, pushing the cloud with it.
+            Column(Modifier.align(Alignment.BottomCenter).zIndex(3f)) {
+                // The way back to the newest line, only while the reader has left it.
+                if (!chatFollow.following && listState.canScrollBackward) {
+                    androidx.compose.material3.SmallFloatingActionButton(
+                        onClick = { scope.launch { chatFollow.jumpToLatest(listState) } },
+                        modifier = Modifier.align(Alignment.End).padding(end = FloatingEdge, bottom = 8.dp),
+                    ) {
+                        Icon(Icons.Filled.KeyboardArrowDown, stringResource(R.string.home_jump_to_latest))
+                    }
+                }
+                // One thought cloud rising from the left end of the input bar, only when Iris was not sure what was meant.
+                ClarifyCloud(
+                    suggestions = suggestions,
+                    motion = bounceOn,
+                    onPick = { offer -> haptic.performHapticFeedback(HapticFeedbackType.Confirm); viewModel.chooseSuggestion(offer) },
+                    onDismiss = { viewModel.dismissSuggestions() },
+                    modifier = Modifier.onSizeChanged { thoughtsPx = it.height },
+                )
 
-            FloatingControls(
-                style = navStyle,
-                cornerRadius = cornerRadius,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .onSizeChanged { controlsPx = it.height },
+                FloatingControls(
+                    style = navStyle,
+                    cornerRadius = cornerRadius,
+                    modifier = Modifier.onSizeChanged { controlsPx = it.height },
                 bottomInset = barInset,
                 composer = { m ->
                     FloatingComposer(
@@ -320,6 +336,7 @@ fun HomeScreen(
                     )
                 },
             )
+            }
         }
     }
 }

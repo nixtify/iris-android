@@ -396,7 +396,8 @@ fun FloatingControls(
 ) {
     when (style) {
         NavBarStyle.FLOATING -> Row(
-            verticalAlignment = Alignment.CenterVertically,
+            // Bottom: when the composer grows to several lines, the microphone stays on the bar's lower edge instead of drifting up.
+            verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             modifier = modifier
                 .fillMaxWidth()
@@ -412,7 +413,8 @@ fun FloatingControls(
             modifier = modifier.fillMaxWidth(),
         ) {
             Row(
-                verticalAlignment = Alignment.CenterVertically,
+                // Bottom: when the composer grows to several lines, the microphone stays on the bar's lower edge instead of drifting up.
+            verticalAlignment = Alignment.Bottom,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.padding(
                     start = 12.dp, end = 12.dp, top = 12.dp, bottom = bottomInset + 12.dp
