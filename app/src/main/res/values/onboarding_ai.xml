@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="onb_perm_call">Direct calling (optional)</string>
+    <string name="onb_perm_call_desc">With it, “call Anna” dials at once after you asked. Without it, the phone app opens with the number and you press call. No call is made during setup, and this can be changed later in Settings, Skills.</string>
+    <string name="onb_ai_local_title">On the phone, always</string>
+    <string name="onb_ai_local_desc">Timers, reminders, lists, notes, the calendar and most commands are understood on the phone. Nothing is sent anywhere. Skipping this step keeps all of it.</string>
+    <string name="onb_ai_browser_title">Browser search</string>
+    <string name="onb_ai_browser_desc">“Search for …” opens a results page in your browser. The search words go to the search engine, not to an AI. Choose the engine in Settings, Skills, Search engine; naming one in the sentence (“with DuckDuckGo”) always wins.</string>
+    <string name="onb_ai_online_title">Online AI</string>
+    <string name="onb_ai_online_desc">Answers questions Iris cannot solve herself and holds conversations. Questions and a little context go to the provider you pick; contacts, appointments and notifications stay on the phone. Off until you allow it.</string>
+    <string name="onb_ai_openrouter_info">Your own key. Free models exist; paid models only if you allow them, billed by OpenRouter. The question goes to OpenRouter and the model provider behind it.</string>
+    <string name="onb_ai_venice_info">Your own key, billed by Venice. Questions stay encrypted up to a runtime you approve first.</string>
+    <string name="onb_ai_lumo_info">Proton\'s Lumo through its web page after you sign in. No key. Your questions go to Proton.</string>
+    <string name="onb_ai_research_title">Research AI (optional)</string>
+    <string name="onb_ai_research_desc">A separate, stronger model only for knowledge questions. It gets the question alone, with no memory or app data, and uses its provider\'s own key and costs. Chosen in the AI settings.</string>
+    <string name="onb_ai_fallback_title">If the online AI is off or fails</string>
+    <string name="onb_ai_fallback_desc">Iris does not switch to another provider by herself and does not invent an answer. She says what is missing and where to fix it. Everything on the phone keeps working.</string>
+</resources>

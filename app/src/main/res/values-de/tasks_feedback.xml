@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tasks_org_switched_off">Tasks.org ist in Iris ausgeschaltet. Schalte „Tasks.org-App verwenden“ unter Einstellungen, Fähigkeiten, Aufgaben ein und frag dann noch einmal.</string>
+    <string name="tasks_org_edit_unsupported">Iris kann eine Aufgabe anlegen, an Tasks.org übergeben und deine offenen Aufgaben vorlesen, aber keine ändern, abhaken oder löschen. Öffne die Aufgabe dafür in Tasks.org.</string>
+</resources>

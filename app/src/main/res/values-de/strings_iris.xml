@@ -49,8 +49,8 @@
     <string name="onb_perm_allow">Erlauben</string>
     <string name="onb_perm_granted">Erlaubt</string>
     <string name="onb_ai_title">Online-KI (optional)</string>
-    <string name="onb_ai_body">Für Fragen, die Iris nicht selbst beantwortet, kann sie eine Online-KI fragen. Aus, bis du sie einrichtest.</string>
-    <string name="onb_ai_note">Später unter Einstellungen, KI-Assistent einrichten.</string>
+    <string name="onb_ai_body">Iris funktioniert auch ohne Online-Dienst. Hier siehst du, was auf dem Handy bleibt und was es verlassen könnte; nichts wird gesendet, bis du es einrichtest.</string>
+    <string name="onb_ai_note">Alles hier kannst du später unter Einstellungen, KI-Assistent ändern: Anbieter, Modell, Einwilligung und, wo ein Anbieter es bietet, eine Verbindungsprüfung.</string>
     <string name="onb_ai_later">Weiter</string>
     <string name="onb_done_title">Fertig</string>
     <string name="onb_done_body">Das ist bereit. Alles andere geht später in den Einstellungen.</string>

@@ -41,6 +41,9 @@ import androidx.compose.material.icons.outlined.AddCircle
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Contacts
 import androidx.compose.material.icons.outlined.NotificationsActive
@@ -133,7 +136,9 @@ fun OnboardingScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { tick++ }
     val calendarLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { tick++ }
     val contactsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { tick++ }
+    val callLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { tick++ }
     val contactsGranted = remember(tick) { granted(Manifest.permission.READ_CONTACTS) }
+    val callGranted = remember(tick) { granted(Manifest.permission.CALL_PHONE) }
     val calendarGranted = remember(tick) { granted(Manifest.permission.READ_CALENDAR) && granted(Manifest.permission.WRITE_CALENDAR) }
     val listenerGranted = remember(tick) {
         androidx.core.app.NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
@@ -226,6 +231,14 @@ fun OnboardingScreen(
                         granted = contactsGranted,
                         onAllow = { request(Manifest.permission.READ_CONTACTS) { contactsLauncher.launch(Manifest.permission.READ_CONTACTS) } },
                     )
+                    // Asking for the permission never places a call; Iris only calls after "call X" is said.
+                    PermissionCard(
+                        icon = Icons.Outlined.Call,
+                        title = stringResource(R.string.onb_perm_call),
+                        desc = stringResource(R.string.onb_perm_call_desc),
+                        granted = callGranted,
+                        onAllow = { request(Manifest.permission.CALL_PHONE) { callLauncher.launch(Manifest.permission.CALL_PHONE) } },
+                    )
                     PermissionCard(
                         icon = Icons.Outlined.NotificationsActive,
                         title = stringResource(R.string.onb_perm_listener),
@@ -259,8 +272,14 @@ fun OnboardingScreen(
                     primaryText = stringResource(R.string.onb_ai_later),
                     onPrimary = viewModel::next,
                 ) {
-                    InfoCard(Icons.Outlined.AutoAwesome, stringResource(R.string.ai_provider_openrouter), stringResource(R.string.ai_provider_openrouter_desc), stringResource(R.string.onb_ai_setup)) { onOpen(OnboardingTarget.AI) }
-                    InfoCard(Icons.Outlined.AutoAwesome, stringResource(R.string.ai_provider_lumo), stringResource(R.string.ai_provider_lumo_desc), stringResource(R.string.onb_ai_setup)) { onOpen(OnboardingTarget.AI) }
+                    InfoCard(Icons.Outlined.PhoneAndroid, stringResource(R.string.onb_ai_local_title), stringResource(R.string.onb_ai_local_desc))
+                    InfoCard(Icons.Outlined.Search, stringResource(R.string.onb_ai_browser_title), stringResource(R.string.onb_ai_browser_desc))
+                    InfoCard(Icons.Outlined.AutoAwesome, stringResource(R.string.onb_ai_online_title), stringResource(R.string.onb_ai_online_desc))
+                    InfoCard(Icons.Outlined.AutoAwesome, stringResource(R.string.ai_provider_openrouter), stringResource(R.string.onb_ai_openrouter_info), stringResource(R.string.onb_ai_setup)) { onOpen(OnboardingTarget.AI) }
+                    InfoCard(Icons.Outlined.AutoAwesome, stringResource(R.string.ai_provider_venice), stringResource(R.string.onb_ai_venice_info), stringResource(R.string.onb_ai_setup)) { onOpen(OnboardingTarget.AI) }
+                    InfoCard(Icons.Outlined.AutoAwesome, stringResource(R.string.ai_provider_lumo), stringResource(R.string.onb_ai_lumo_info), stringResource(R.string.onb_ai_setup)) { onOpen(OnboardingTarget.AI) }
+                    InfoCard(Icons.Outlined.Search, stringResource(R.string.onb_ai_research_title), stringResource(R.string.onb_ai_research_desc), stringResource(R.string.onb_ai_setup)) { onOpen(OnboardingTarget.AI) }
+                    InfoCard(Icons.Outlined.CloudDownload, stringResource(R.string.onb_ai_fallback_title), stringResource(R.string.onb_ai_fallback_desc))
                     OnboardingNote(stringResource(R.string.onb_ai_note))
                 }
                 OnboardingStep.DONE -> DoneStep(

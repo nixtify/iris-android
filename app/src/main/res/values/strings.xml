@@ -185,8 +185,8 @@
     <string name="onb_perm_allow">Allow</string>
     <string name="onb_perm_granted">Allowed</string>
     <string name="onb_ai_title">Online AI (optional)</string>
-    <string name="onb_ai_body">For questions Iris cannot answer on the phone she can ask an online AI. This is off until you set it up.</string>
-    <string name="onb_ai_note">Set it up later in Settings, AI assistant.</string>
+    <string name="onb_ai_body">Iris works without any online service. Here is what stays on the phone and what could leave it; nothing is sent until you set it up.</string>
+    <string name="onb_ai_note">Everything here can be changed later in Settings, AI assistant: provider, model, consent and, where a provider offers one, a connection check.</string>
     <string name="onb_ai_later">Continue</string>
     <string name="onb_done_title">You are set</string>
     <string name="onb_done_body">Here is what is ready. Everything else can be done later in Settings.</string>

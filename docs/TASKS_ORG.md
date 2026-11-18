@@ -18,3 +18,7 @@ Real Tasks.org permission/query/open/create acceptance is still a device test.
 ## Routing note
 
 If Tasks.org is installed, task questions are answered from Tasks.org only; CalDAV tasks are used when Tasks.org is not installed.
+
+## Create, edit and feedback
+
+Creating a task: Tasks.org (hand-over, saving unconfirmed) when installed, else the configured CalDAV server (success only on a real server answer), else the share sheet (unconfirmed). Iris has no documented write path for changing, completing or deleting a task, so those requests are answered with an explanation and are never reported as done. Asking for Tasks.org while "Use the Tasks.org app" is off says where to switch it on. Regression tests: `CallsTasksSearchRegressionTest`.
