@@ -261,7 +261,6 @@ fun OnboardingScreen(
                             runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, android.net.Uri.parse("package:${context.packageName}"))) }
                         }
                     }
-                    OnboardingNote(stringResource(R.string.onb_perm_more))
                 }
                 OnboardingStep.SERVICES -> StepScaffold(
                     index = 4,
@@ -283,11 +282,8 @@ fun OnboardingScreen(
                     primaryText = stringResource(R.string.onb_ai_later),
                     onPrimary = viewModel::next,
                 ) {
-                    // The same settings as Settings, AI assistant, in short form: what stays on the phone, then the live rows.
-                    InfoCard(Icons.Outlined.PhoneAndroid, stringResource(R.string.onb_ai_local_title), stringResource(R.string.onb_ai_local_desc))
-                    InfoCard(Icons.Outlined.Search, stringResource(R.string.onb_ai_browser_title), stringResource(R.string.onb_ai_browser_desc))
+                    // The same settings as Settings, AI assistant, in short form: live rows, no explanations.
                     com.anisync.android.presentation.settings.ai.AiProviderCompact(onOpenLumoSignIn = { onOpen(OnboardingTarget.LUMO_SIGN_IN) })
-                    OnboardingNote(stringResource(R.string.onb_ai_note))
                 }
                 OnboardingStep.DONE -> DoneStep(
                     others = run {

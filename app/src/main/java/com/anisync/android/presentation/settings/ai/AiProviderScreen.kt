@@ -102,7 +102,7 @@ internal fun AiProviderBody(
         SwitchSettingsItem(
             icon = Icons.Outlined.AutoAwesome,
             title = stringResource(R.string.ai_enable),
-            subtitle = stringResource(R.string.ai_enable_desc),
+            subtitle = if (compact) null else stringResource(R.string.ai_enable_desc),
             checked = state.online,
             onCheckedChange = { if (it) open(AiSheet.CONSENT) else viewModel.setOnline(false) },
         )
@@ -115,7 +115,7 @@ internal fun AiProviderBody(
         ProviderAccess(state.provider, state, viewModel, onOpenLumoSignIn, open)
         ProviderModel(state.provider, state, viewModel, open)
     }
-    Note(stringResource(R.string.ai_assistant_note))
+    if (!compact) Note(stringResource(R.string.ai_assistant_note))
 
     // Who answers knowledge questions
     SettingsSectionLabel(stringResource(R.string.ai_section_research))
@@ -131,8 +131,8 @@ internal fun AiProviderBody(
             ResearchModel(research, state, open)
         }
     }
-    Note(stringResource(R.string.ai_research_explain_desc))
     if (compact) return
+    Note(stringResource(R.string.ai_research_explain_desc))
 
     // What it takes on
     Routing()

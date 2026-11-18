@@ -101,11 +101,11 @@
     <string name="voice_speed">Sprechtempo</string>
     <string name="voice_speed_tap">zum Ändern tippen</string>
     <string name="onb_listen_title">Wähle, wie ich zuhöre</string>
-    <string name="onb_listen_body">Wähle den Dienst für deine Spracheingabe.</string>
+    <string name="onb_listen_body">Dienst für die Spracheingabe.</string>
     <string name="onb_speak_title">Wähle meine Stimme</string>
-    <string name="onb_speak_body">Stimmen und Sprachdaten verwaltet die gewählte Engine.</string>
-    <string name="onb_models_note">Modelle, Sprachen und Qualität verwaltet die Erkenner-App selbst; dort aktualisierst du sie.</string>
-    <string name="onb_voice_note">Stimmen verwaltet die Engine-App selbst. Eine andere Engine wählst du jederzeit unter Einstellungen, Sprachausgabe.</string>
+    <string name="onb_speak_body">Engine für die Sprachausgabe.</string>
+    <string name="onb_models_note">Modelle verwaltet die Erkennungs-App.</string>
+    <string name="onb_voice_note">Engine jederzeit in den Einstellungen änderbar.</string>
     <string name="onb_none_found">Auf diesem Handy wurde noch nichts gefunden.</string>
     <string name="onb_other_models">Andere wählen</string>
     <string name="settings_general">Allgemein</string>
