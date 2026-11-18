@@ -111,7 +111,9 @@ class AssistantPlanTest {
 
     @Test fun aTitleThatSoundsLikeACommandIsOnlyATitle() {
         replies += """{"version":2,"actions":[{"type":"note.add","text":"Wecker für 16 und 1"}]}"""
-        say("Kannst du bitte einen Wecker für 16 und 1 erstellen? Er soll mich wecken halt, das freue ich mich schon auf.")
+        say("Notiere mir bitte Wecker für 16 und 1 und danach noch etwas anderes was ich dir später sage")
+        assertEquals(1, providerCalls)
         assertEquals(1, store.all(EntryKind.NOTE).size)
+        assertEquals("Wecker für 16 und 1", store.all(EntryKind.NOTE)[0].title)
     }
 }
