@@ -28,6 +28,7 @@ class AssistantPlanTest {
     private var providerCalls = 0
 
     @Before fun setUp() {
+        org.robolectric.Shadows.shadowOf(context.packageManager).setSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_FLASH, true)
         app.iris.core.CoreBridge.reset()
         java.util.Locale.setDefault(java.util.Locale.GERMAN)
         EntryKind.entries.forEach { k -> store.all(k).forEach { store.delete(it.id) } }
@@ -53,7 +54,7 @@ class AssistantPlanTest {
         val timers = store.all(EntryKind.TIMER).size
         assertEquals(1, timers)
         val before = providerCalls
-        replies += """{"version":1,"ask":{"slot":"time"}}"""
+        replies += """{"version":2,"ask":{"slot":"time"}}"""
         val asked = say("Erinnere mich bitte morgen an den Termin beim Zahnarzt")
         assertEquals(asked.text, before + 1, providerCalls)
         val r = say("Es reicht, ich brauche keinen Timer mehr")
@@ -71,22 +72,46 @@ class AssistantPlanTest {
         assertTrue(store.all(EntryKind.REMINDER).isEmpty())
     }
 
-    @Test fun anActionThatDoesNotWorkStopsTheRest() {
-        // the first action's sentence is no note for the notes skill (it reads as a question about the time): not carried out
-        replies += """{"version":1,"actions":[{"type":"note.add","text":"wie spät ist es"},{"type":"timer.set","seconds":600,"label":"Nudeln"}]}"""
-        val r = say("Notiere wie spät ist es und mach danach einen Timer für die Nudeln bitte")
+    @Test fun anActionThatDoesNotWorkStopsTheRestAndNothingIsRepeated() {
+        // the first action names a reminder that does not exist: it fails, so the timer after it must not be started
+        replies += """{"version":2,"actions":[{"type":"reminder.delete","title":"Frisör"},{"type":"timer.set","seconds":600,"label":"Nudeln"}]}"""
+        val r = say("Lösche die Erinnerung Frisör und stelle danach einen Timer auf zehn Minuten für die Nudeln bitte")
         assertEquals(r.text, 1, providerCalls)
         assertTrue(r.text, store.all(EntryKind.TIMER).isEmpty())
         assertFalse(r.text, r.ok)
-        assertTrue(r.text, r.text.contains("Noch offen"))
+        assertTrue(r.text, r.text.contains("Noch offen: 1 Schritt"))
+    }
+
+    @Test fun whatWasDoneIsReportedWhenALaterStepFails() {
+        replies += """{"version":2,"actions":[{"type":"timer.set","seconds":600,"label":"Nudeln"},{"type":"reminder.delete","title":"Frisör"}]}"""
+        val r = say("Stelle einen Timer auf zehn Minuten für die Nudeln und lösche danach die Erinnerung Frisör bitte")
+        assertEquals(1, store.all(EntryKind.TIMER).size)
+        assertFalse(r.text, r.ok)
+        assertTrue(r.text, r.text.contains("Nudeln"))
+    }
+
+    @Test fun anAskedConfirmationOfTheCalendarStillApplies() {
+        // the calendar is offered once the permission is there; the event is written only after the user says yes
+        org.robolectric.Shadows.shadowOf(context).grantPermissions(android.Manifest.permission.WRITE_CALENDAR)
+        val day = LocalDate.now().plusDays(1)
+        replies += """{"version":2,"actions":[{"type":"calendar.event","title":"Zahnarzt","date":"$day","time":"15:00"}]}"""
+        val r = say("Trag morgen um fünfzehn Uhr den Zahnarzt in den Kalender ein und erinnere mich danach daran bitte")
+        assertTrue(r.text, assistant.awaitingAnswer)
+        assertTrue(r.text, r.text.contains("Kalender"))
     }
 
     @Test fun theActionsAreCarriedOutThroughTheCoreWithoutBeingReadAgain() {
-        replies += """{"version":1,"actions":[{"type":"timer.set","seconds":600,"label":"Nudeln"},{"type":"timer.set","seconds":300,"label":"Eier"}]}"""
+        replies += """{"version":2,"actions":[{"type":"timer.set","seconds":600,"label":"Nudeln"},{"type":"timer.set","seconds":300,"label":"Eier"}]}"""
         val r = say("Mach einen Timer für zehn Minuten Nudeln und einen für fünf Minuten Eier bitte")
         assertTrue(r.text, r.ok)
         val timers = store.all(EntryKind.TIMER)
         assertEquals(r.text, 2, timers.size)
         assertEquals(setOf(600_000L, 300_000L), timers.map { it.durationMs }.toSet())
+    }
+
+    @Test fun aTitleThatSoundsLikeACommandIsOnlyATitle() {
+        replies += """{"version":2,"actions":[{"type":"note.add","text":"Wecker für 16 und 1"}]}"""
+        say("Kannst du bitte einen Wecker für 16 und 1 erstellen? Er soll mich wecken halt, das freue ich mich schon auf.")
+        assertEquals(1, store.all(EntryKind.NOTE).size)
     }
 }

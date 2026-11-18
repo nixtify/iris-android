@@ -1151,7 +1151,7 @@ class Assistant @Inject constructor(
      */
     private suspend fun planWithAi(sentence: String, lang: String, say: (Situation, Map<String, String>) -> String, level: Int, rounds: Int): Reply? {
         val de = lang == "de"
-        val system = app.iris.core.CoreBridge.planPrompt(context, lang) ?: return null
+        val system = app.iris.core.CoreBridge.planPrompt(context, lang, sentence) ?: return null
         val raw = try { planTransport(system, sentence) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { return null }
         val outcome = app.iris.core.CoreBridge.planValidate(context, raw, lang) ?: return null
         return when (outcome.optString("kind")) {
@@ -1163,7 +1163,7 @@ class Assistant @Inject constructor(
             }
             "actions" -> {
                 val list = outcome.getJSONArray("actions")
-                carryOut(List(list.length()) { list.getJSONObject(it).let { a -> PlannedAction(a.getString("kind"), a.getString("sentence")) } }, lang, level)
+                carryOut(List(list.length()) { list.getJSONObject(it).let { a -> PlannedAction(a.getString("id"), a.getJSONObject("args")) } }, lang, level)
             }
             // Rejected: nothing is carried out, and the sentence does not fall back to the local reading that was the reason for planning.
             else -> {
@@ -1174,31 +1174,32 @@ class Assistant @Inject constructor(
         }
     }
 
-    /** One action the core accepted: its kind and the sentence that carries its checked values into the skill's grammar. */
-    private class PlannedAction(val kind: String, val sentence: String)
+    /** One action the core accepted: its id (`timer.set`) and the values it checked. */
+    private class PlannedAction(val id: String, val args: org.json.JSONObject)
 
     /**
-     * Hands every accepted action to the core, one at a time, to the skill it belongs to (`CoreBridge.runPlanned`): the action is
-     * not read again as free text, so it cannot become another request. The first action that does not work, or that asks
-     * something back, stops the rest; the rest is listed as still open.
+     * Hands every accepted action to the core, one at a time, with its checked values (`CoreBridge.execute`): the core calls the
+     * executor the action belongs to, nothing is read again from text. Existing permissions and confirmations stay: a skill that
+     * asks something back ends the run there. The first action that does not work, asks a question, or whose outcome is unknown
+     * stops the rest; what was done is reported, the rest is counted as still open and is never repeated.
      */
     private suspend fun carryOut(actions: List<PlannedAction>, lang: String, level: Int): Reply {
         val de = lang == "de"
-        val texts = mutableListOf<String>(); var ok = true; var card: ChatCard? = null; var left = emptyList<PlannedAction>()
+        val texts = mutableListOf<String>(); var ok = true; var card: ChatCard? = null; var left = 0
         for ((i, action) in actions.withIndex()) {
-            val r = try { app.iris.core.CoreBridge.runPlanned(context, action.kind, action.sentence, lang) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
+            val r = try { app.iris.core.CoreBridge.execute(context, action.id, action.args, lang) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
             if (r == null) {
-                IrisLog.w("Assistant", "planned action ${action.kind} was not carried out")
-                ok = false; texts += if (de) "„${action.sentence}“ konnte ich nicht ausführen." else "I could not carry out “${action.sentence}”."
-                left = actions.drop(i + 1); break
+                IrisLog.w("Assistant", "planned action ${action.id} was not carried out")
+                ok = false; texts += if (de) "Eine Aktion konnte ich nicht ausführen." else "I could not carry out one action."
+                left = actions.size - i - 1; break
             }
             texts += r.text; ok = ok && r.ok
             r.entries.takeIf { it.isNotEmpty() }?.let { card = app.iris.core.EntryCards.card(context, it, de, r.cardTitle) }
-            // An action that did not work stops the rest too (they may depend on it); a question of the core waits for its answer.
-            if (!r.ok || app.iris.core.CoreBridge.awaitingAnswer()) { left = actions.drop(i + 1); break }
+            // An action that did not work stops the rest (they may depend on it); a question waits for its answer.
+            if (!r.ok || app.iris.core.CoreBridge.awaitingAnswer()) { left = actions.size - i - 1; break }
         }
         skill = "core"; route = "ai"; reason = "ai_first_setting"; netPath = "online AI (plan: ${actions.size} actions, level $level)"
-        val more = if (left.isEmpty()) "" else (if (de) "\nNoch offen: " else "\nStill open: ") + left.joinToString("; ") { it.sentence }
+        val more = if (left == 0) "" else if (de) "\nNoch offen: $left ${if (left == 1) "Schritt" else "Schritte"}." else "\nStill open: $left ${if (left == 1) "step" else "steps"}."
         return Reply(texts.joinToString("\n") + more, ok = ok, card = card, spoken = texts.joinToString(" "))
     }
 
