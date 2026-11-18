@@ -223,6 +223,8 @@
     <string name="services_clock_desc">Alarms and timers open in your clock app.</string>
     <string name="services_section_school">School (Untis)</string>
     <string name="untis_signed_in">Signed in to Untis</string>
+    <string name="untis_busy">Searching or signing in…</string>
+    <string name="untis_no_results">No school found. Check the spelling or enter the server and school by hand.</string>
     <string name="untis_search">Search your school</string>
     <string name="untis_server">Server (for example school.webuntis.com)</string>
     <string name="untis_school">School name as Untis knows it</string>

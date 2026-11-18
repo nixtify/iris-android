@@ -87,6 +87,8 @@
     <string name="services_clock_desc">Wecker und Timer öffnen sich in deiner Uhr-App.</string>
     <string name="services_section_school">Schule (Untis)</string>
     <string name="untis_signed_in">Bei Untis angemeldet</string>
+    <string name="untis_busy">Suche oder Anmeldung läuft …</string>
+    <string name="untis_no_results">Keine Schule gefunden. Prüfe die Schreibweise oder trage Server und Schule von Hand ein.</string>
     <string name="untis_search">Schule suchen</string>
     <string name="untis_server">Server (z. B. schule.webuntis.com)</string>
     <string name="untis_school">Schulname wie in Untis</string>

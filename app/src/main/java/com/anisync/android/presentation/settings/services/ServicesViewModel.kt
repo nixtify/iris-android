@@ -47,6 +47,8 @@ data class ServicesUiState(
     val untisSummary: String = "",
     val untisSchools: List<UntisSchool> = emptyList(),
     val untisBusy: Boolean = false,
+    /** True while a school search is running; kept apart from [untisBusy] (save/test) so each drives its own indicator. */
+    val untisSearching: Boolean = false,
     /** Result of the last test or save: null = nothing yet, [UntisResult.Ok] or the failure. */
     val untisResult: UntisResult? = null,
 )
@@ -130,13 +132,22 @@ class ServicesViewModel @Inject constructor(
 
     fun clearTasks() { tasks.clear(); _state.value = read().copy(tasksResult = null, tasksOk = false) }
 
+    private var schoolSearch: kotlinx.coroutines.Job? = null
+
+    /** Searches schools. A newer query cancels the older one, so a slow answer can never replace newer results. */
     fun searchSchools(query: String) {
-        if (query.isBlank()) return
-        _state.value = _state.value.copy(untisBusy = true)
-        viewModelScope.launch {
+        schoolSearch?.cancel()
+        if (query.isBlank()) { _state.value = _state.value.copy(untisSearching = false); return }
+        _state.value = _state.value.copy(untisSearching = true)
+        schoolSearch = viewModelScope.launch {
             val found = untis.searchSchools(query.trim())
-            _state.value = _state.value.copy(untisSchools = found, untisBusy = false)
+            _state.value = _state.value.copy(untisSchools = found, untisSearching = false)
         }
+    }
+
+    fun cancelSchoolSearch() {
+        schoolSearch?.cancel()
+        _state.value = _state.value.copy(untisSearching = false)
     }
 
     fun saveUntis(server: String, school: String, user: String, password: String) {

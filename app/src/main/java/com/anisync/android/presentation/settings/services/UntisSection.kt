@@ -1,6 +1,10 @@
 package com.anisync.android.presentation.settings.services
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
@@ -19,6 +23,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.stringResource
 import com.anisync.android.R
 import com.anisync.android.presentation.settings.SettingsGroup
@@ -66,15 +74,50 @@ fun UntisSection(state: ServicesUiState, viewModel: ServicesViewModel) {
             onConfirm = { viewModel.saveUntis(server, school, user, password); password = ""; dialog = false },
             onDismiss = { dialog = false },
         ) {
-            ExposedDropdownMenuBox(expanded = schoolMenu && state.untisSchools.isNotEmpty(), onExpandedChange = { schoolMenu = it }) {
-                IrisTextField(query, { query = it; schoolMenu = it.length >= 3; if (it.length >= 3) viewModel.searchSchools(it) }, stringResource(R.string.untis_search), modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable))
-                ExposedDropdownMenu(expanded = schoolMenu && state.untisSchools.isNotEmpty(), onDismissRequest = { schoolMenu = false }) {
-                    state.untisSchools.take(8).forEach { s -> DropdownMenuItem(text = { Text(s.displayName, maxLines = 2) }, onClick = {
-                        server = s.server; school = s.loginName; query = s.displayName; schoolMenu = false
-                    }) }
+            val searchOpen = schoolMenu && state.untisSchools.isNotEmpty()
+            ExposedDropdownMenuBox(expanded = searchOpen, onExpandedChange = { schoolMenu = it }) {
+                IrisTextField(
+                    query,
+                    {
+                        query = it
+                        schoolMenu = it.length >= 3
+                        if (it.length >= 3) viewModel.searchSchools(it) else viewModel.cancelSchoolSearch()
+                    },
+                    stringResource(R.string.untis_search),
+                    modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable),
+                )
+                // Bounded and scrollable, so the list never covers the fields below it when the keyboard is up.
+                ExposedDropdownMenu(expanded = searchOpen, onDismissRequest = { schoolMenu = false }, modifier = Modifier.heightIn(max = 240.dp)) {
+                    state.untisSchools.take(8).forEach { s ->
+                        DropdownMenuItem(
+                            text = {
+                                Column {
+                                    Text(s.displayName, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    // Untis does not always return an address; then only the server shows, never a made-up place.
+                                    Text(
+                                        s.address.ifBlank { s.server },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            },
+                            onClick = { server = s.server; school = s.loginName; query = s.displayName; schoolMenu = false; viewModel.cancelSchoolSearch() },
+                        )
+                    }
                 }
             }
-            if (state.untisBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            // The slot always takes its height, so the loading bar never moves the fields below it.
+            val searching = state.untisSearching || state.untisBusy
+            val busyText = stringResource(R.string.untis_busy)
+            Box(Modifier.fillMaxWidth().height(4.dp).semantics { if (searching) contentDescription = busyText }) {
+                if (searching) LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+            if (query.length >= 3 && !state.untisSearching && state.untisSchools.isEmpty()) {
+                Text(stringResource(R.string.untis_no_results), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            // Server and school are identifiers, not credentials: they advertise no autofill type, so a password manager leaves them alone.
             IrisTextField(server, { server = it }, stringResource(R.string.untis_server))
             IrisTextField(school, { school = it }, stringResource(R.string.untis_school))
             IrisTextField(user, { user = it }, stringResource(R.string.untis_user), autofillType = androidx.compose.ui.autofill.ContentType.Username)
