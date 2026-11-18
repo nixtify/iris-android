@@ -45,6 +45,20 @@ class ReminderScheduler(private val context: Context) {
         manager.deleteNotificationChannel("iris-timers")
     }
 
+    /** Why the timer may not ring as an alarm, read back from the channel. A channel keeps the settings it was created with, so the code alone proves nothing. */
+    enum class RingProblem { SILENT, NOT_ALARM, LOW_IMPORTANCE }
+
+    fun ringProblem(): RingProblem? {
+        ensureChannels()
+        return manager.getNotificationChannel(TIMER_RING)?.let(::ringProblemOf)
+    }
+
+    /** The system page of the timer-finished channel: sound, importance and Do Not Disturb exceptions as Android applies them. */
+    fun ringSettings(): Intent = Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+        .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+        .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, TIMER_RING)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
     private fun channelOpen(id: String) = manager.getNotificationChannel(id)?.importance != NotificationManager.IMPORTANCE_NONE
 
     fun notificationsAllowed(kind: EntryKind? = null): Boolean =
@@ -77,19 +91,37 @@ class ReminderScheduler(private val context: Context) {
         try {
             ensureChannels()
             if (!channelOpen(TIMER_RUNNING)) return
+            // The remaining time is the main line; the label stays under it. Paused shows a fixed time, running a countdown the
+            // system itself updates (no app wake-ups).
+            val view = android.widget.RemoteViews(context.packageName, R.layout.notification_timer).apply {
+                setTextViewText(R.id.timer_label, if (entry.paused) context.getString(R.string.local_timer_paused_label, entry.title) else entry.title)
+                if (entry.paused) {
+                    setViewVisibility(R.id.timer_time, android.view.View.GONE)
+                    setViewVisibility(R.id.timer_paused_time, android.view.View.VISIBLE)
+                    setTextViewText(R.id.timer_paused_time, LocalFormat.clock((entry.remainingMs + 999) / 1000))
+                } else {
+                    val left = ((entry.dueAt ?: 0) - System.currentTimeMillis()).coerceAtLeast(0)
+                    setChronometerCountDown(R.id.timer_time, true)
+                    setChronometer(R.id.timer_time, android.os.SystemClock.elapsedRealtime() + left, null, true)
+                }
+            }
             manager.notify(entry.id, NOTIFICATION, NotificationCompat.Builder(context, TIMER_RUNNING)
                 .setSmallIcon(R.drawable.ic_local_reminder)
+                // Title and text remain for the lock screen, wearables and accessibility; the custom view replaces them in the shade.
                 .setContentTitle(entry.title)
+                .setContentText(if (entry.paused) context.getString(R.string.local_timer_paused_at, LocalFormat.clock((entry.remainingMs + 999) / 1000)) else context.getString(R.string.local_timer_running))
+                .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+                .setCustomContentView(view).setCustomBigContentView(view)
                 .setOngoing(true).setOnlyAlertOnce(true).setSilent(true)
                 .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
                 .setContentIntent(openIris())
                 .apply {
-                    if (entry.paused) setContentText(context.getString(R.string.local_timer_paused_at, LocalFormat.clock((entry.remainingMs + 999) / 1000))).setShowWhen(false)
-                        .addAction(0, context.getString(R.string.local_timer_resume), action(ACTION_RESUME, entry.id))
-                    else setContentText(context.getString(R.string.local_timer_running))
-                        .setWhen(entry.dueAt ?: 0).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true)
-                        .addAction(0, context.getString(R.string.local_timer_pause), action(ACTION_PAUSE, entry.id))
-                        .addAction(0, context.getString(R.string.local_timer_add_minute), action(ACTION_ADD, entry.id))
+                    if (entry.paused) addAction(0, context.getString(R.string.local_timer_resume), action(ACTION_RESUME, entry.id))
+                    else {
+                        setWhen(entry.dueAt ?: 0).setShowWhen(false)
+                        addAction(0, context.getString(R.string.local_timer_pause), action(ACTION_PAUSE, entry.id))
+                        addAction(0, context.getString(R.string.local_timer_add_minute), action(ACTION_ADD, entry.id))
+                    }
                 }
                 .addAction(0, context.getString(R.string.local_timer_stop), action(ACTION_DONE, entry.id))
                 .build())
@@ -223,6 +255,16 @@ class ReminderScheduler(private val context: Context) {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
     companion object {
+        /** The channel as the system holds it (not as this code would create it) against what a timer needs. */
+        internal fun ringProblemOf(channel: NotificationChannel): RingProblem? = when {
+            channel.importance == NotificationManager.IMPORTANCE_NONE -> null // blocked: reported as "notifications off"
+            channel.sound == null -> RingProblem.SILENT
+            channel.audioAttributes?.usage != AudioAttributes.USAGE_ALARM -> RingProblem.NOT_ALARM
+            channel.importance < NotificationManager.IMPORTANCE_HIGH -> RingProblem.LOW_IMPORTANCE
+            else -> null
+        }
+
+
         const val ACTION_DUE = "app.iris.REMINDER"
         const val ACTION_DONE = "app.iris.LOCAL_DONE"
         const val ACTION_SNOOZE = "app.iris.LOCAL_SNOOZE"
