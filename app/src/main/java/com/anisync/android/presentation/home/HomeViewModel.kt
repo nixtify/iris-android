@@ -128,6 +128,7 @@ class HomeViewModel @Inject constructor(
                 _voiceSession.value = true
                 app.iris.log.IrisLog.d("Speech", "listen start")
                 var finalText: String? = null
+                var partials = 0 // for the log only: tells a missing preview (no partials) from a lost one
                 sendNowText = null
                 try {
                     // Other audio pauses while Iris listens; the bar shows a dot until the first words arrive (the first start loads the model).
@@ -135,7 +136,7 @@ class HomeViewModel @Inject constructor(
                     speech.listen(pauseSeconds = app.iris.voice.ListenEnvironment.pauseSeconds(appContext)).collect { event ->
                         when (event) {
                             SttEvent.Listening -> _listening.value = true
-                            is SttEvent.Partial -> _heard.value = event.text
+                            is SttEvent.Partial -> { partials++; _heard.value = event.text }
                             is SttEvent.Final -> {
                                 if (event.text.isNotBlank()) { finalText = event.text; _heard.value = event.text } // shown even when the engine sent no partials
                                 speech.stop()
@@ -157,7 +158,7 @@ class HomeViewModel @Inject constructor(
                     _listening.value = false
                     _heard.value = ""
                     _voiceSession.value = false // the bar is free again while she thinks and speaks
-                    app.iris.log.IrisLog.d("Speech", "listen end")
+                    app.iris.log.IrisLog.d("Speech", "listen end partials=$partials final=${finalText != null} engine=${if (app.iris.voice.SpeechChoice.useInternal(appContext)) "built-in" else "external"}")
                 }
                 finalText?.let { text ->
                     // Send by itself and wait for the whole answer (and its spoken form) before deciding what next.
