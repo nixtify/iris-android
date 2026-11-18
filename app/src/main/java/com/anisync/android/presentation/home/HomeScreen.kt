@@ -203,7 +203,7 @@ fun HomeScreen(
     }
 
     CollapsingTopBarScaffold(
-        title = stringResource(R.string.app_name),
+        title = stringResource(R.string.home_title),
         onBackClick = null,
         modifier = modifier.background(MaterialTheme.colorScheme.background),
         containerColor = Color.Transparent,
