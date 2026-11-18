@@ -30,8 +30,11 @@ import app.iris.assistant.WeatherKind
  */
 @Composable
 fun WeatherWeekCard(card: ChatCard.WeatherWeek, modifier: Modifier = Modifier) {
+    // The backdrop is the weather that holds on most days (5 rainy days of 7: rain), with the same moving animation as the day card.
+    Box(modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Brush.verticalGradient(skyColors(card.dominantKind)))) {
+    WeatherBackdrop(card.dominantKind, Modifier.matchParentSize())
     Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Brush.verticalGradient(listOf(Color(0xFF2C3E50), Color(0xFF3F566B)))).padding(horizontal = 20.dp, vertical = 16.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(card.city, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
@@ -50,6 +53,7 @@ fun WeatherWeekCard(card: ChatCard.WeatherWeek, modifier: Modifier = Modifier) {
             }
         }
     }
+}
 }
 
 private fun symbol(kind: WeatherKind): String = when (kind) {

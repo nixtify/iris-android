@@ -32,8 +32,21 @@ sealed interface ChatCard {
         val rainChance: Int?,
     ) : ChatCard
 
+    /**
+     * The next hours of one place as a line chart. Only hours the weather source really sent are in [points]; [missingHours]
+     * counts the hours inside the covered span that it did not send (the chart shows a break there, never a guess).
+     */
+    data class WeatherHourly(val city: String, val points: List<Point>, val missingHours: Int) : ChatCard {
+        data class Point(val hourOffset: Int, val hour: String, val temperature: Int, val temperatureText: String, val kind: WeatherKind, val rain: Int?)
+        /** The same values in words, for screen readers. */
+        val dominantKind: WeatherKind get() = WeatherKind.dominant(points.map { it.kind }) ?: WeatherKind.CLOUD
+        fun description(): String = points.joinToString("; ") { "${it.hour}: ${it.temperatureText}" + (it.rain?.let { r -> ", $r %" } ?: "") }
+    }
+
     /** The coming days of one place: temperature range and rain chance as a small chart. [highlight] marks the day(s) the question was about. */
     data class WeatherWeek(val city: String, val title: String, val days: List<Day>) : ChatCard {
+        /** The backdrop: the weather that holds on most of the shown days. */
+        val dominantKind: WeatherKind get() = WeatherKind.dominant(days.map { it.kind }) ?: WeatherKind.CLOUD
         data class Day(val label: String, val kind: WeatherKind, val high: String?, val low: String?, val rain: Int?, val highlight: Boolean)
     }
 
@@ -93,7 +106,18 @@ sealed interface ChatCard {
     data class OpenedApp(val label: String, val packageName: String?, val detail: String?) : ChatCard
 }
 
-enum class WeatherKind { SUN, CLOUD, RAIN, STORM, SNOW, FOG }
+enum class WeatherKind { SUN, CLOUD, RAIN, STORM, SNOW, FOG;
+    companion object {
+        /**
+         * The weather that is most common in [kinds] (5 rainy days of 7 give RAIN), for the backdrop of a card that covers several
+         * days or hours. A tie goes to the more eventful weather; no values give null.
+         */
+        fun dominant(kinds: List<WeatherKind>): WeatherKind? {
+            val order = listOf(STORM, SNOW, RAIN, FOG, CLOUD, SUN)
+            return kinds.groupingBy { it }.eachCount().entries.maxWithOrNull(compareBy({ it.value }, { -order.indexOf(it.key) }))?.key
+        }
+    }
+}
 
 enum class StatusKind { FLASHLIGHT_ON, FLASHLIGHT_OFF, BATTERY, TIME, ALARM, TIMER, CALCULATION }
 

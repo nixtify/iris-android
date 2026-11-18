@@ -106,6 +106,47 @@ class WeatherService(private val context: Context) {
         )
     }
 
+    /** Why the overview has no weather although the user turned the connection on; null when it is fine (or switched off on purpose). */
+    enum class Notice { NO_DATA, NO_PLACE, CITY_MISSING, STALE }
+
+    fun notice(): Notice? {
+        if (!WeatherStore.enabled(context)) return null
+        val places = WeatherStore.places(context)
+        if (places.isEmpty()) return Notice.NO_DATA
+        val city = fallbackCity() ?: return Notice.NO_PLACE
+        val place = BreezyData.match(places, city) ?: return Notice.CITY_MISSING
+        return if (BreezyData.fresh(place, Instant.now())) null else Notice.STALE
+    }
+
+    /**
+     * The next [hours] hours from Breezy's hourly rows: only timestamps that were sent, starting with the current hour. Hours
+     * inside the covered span that are missing are counted, not filled. Null with fewer than two real points.
+     */
+    fun hourly(locale: Locale, hours: Int = 12, now: ZonedDateTime = ZonedDateTime.now()): ChatCard.WeatherHourly? {
+        if (!WeatherStore.enabled(context)) return null
+        val place = (fallbackCity() ?: return null).let { BreezyData.match(WeatherStore.places(context), it) } ?: return null
+        if (!BreezyData.fresh(place, now.toInstant())) return null
+        return hourlyCard(place, locale, hours, now)
+    }
+
+    internal fun hourlyCard(place: BreezyPlace, locale: Locale, hours: Int, now: ZonedDateTime): ChatCard.WeatherHourly? {
+        val zone = now.zone
+        val first = now.truncatedTo(java.time.temporal.ChronoUnit.HOURS)
+        val last = first.plusHours(hours.toLong())
+        val fahrenheit = locale.country in FAHRENHEIT_COUNTRIES
+        val rows = place.hourly.filter { it.kelvin != null && it.timestamp >= first.toEpochSecond() && it.timestamp < last.toEpochSecond() }
+            .distinctBy { it.timestamp }.sortedBy { it.timestamp }
+        if (rows.size < 2) return null
+        val clock = java.time.format.DateTimeFormatter.ofPattern("HH:mm", locale)
+        val points = rows.map { h ->
+            val c = h.kelvin!! - 273.15
+            val v = Math.round(if (fahrenheit) c * 1.8 + 32 else c).toInt()
+            ChatCard.WeatherHourly.Point(((h.timestamp - rows.first().timestamp) / 3600).toInt(), Instant.ofEpochSecond(h.timestamp).atZone(zone).format(clock), v, "$v°", kindOf(h.condition), h.rain)
+        }
+        val spanHours = ((rows.last().timestamp - rows.first().timestamp) / 3600).toInt() + 1
+        return ChatCard.WeatherHourly(place.name, points, (spanHours - rows.size).coerceAtLeast(0))
+    }
+
     data class WeekAnswer(val text: String, val card: ChatCard.WeatherWeek?, val days: List<org.stypox.dicio.iris.dialog.Entity>, val ok: Boolean = true)
 
     /**
