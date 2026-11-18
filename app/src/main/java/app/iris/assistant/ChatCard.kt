@@ -36,12 +36,15 @@ sealed interface ChatCard {
      * The next hours of one place as a line chart. Only hours the weather source really sent are in [points]; [missingHours]
      * counts the hours inside the covered span that it did not send (the chart shows a break there, never a guess).
      */
-    data class WeatherHourly(val city: String, val points: List<Point>, val missingHours: Int) : ChatCard {
+    data class WeatherHourly(val city: String, val points: List<Point>, val missingHours: Int, val unit: String = "°C") : ChatCard {
         data class Point(val hourOffset: Int, val hour: String, val temperature: Int, val temperatureText: String, val kind: WeatherKind, val rain: Int?)
         /** The same values in words, for screen readers. */
         val dominantKind: WeatherKind get() = WeatherKind.dominant(points.map { it.kind }) ?: WeatherKind.CLOUD
         fun description(): String = points.joinToString("; ") { "${it.hour}: ${it.temperatureText}" + (it.rain?.let { r -> ", $r %" } ?: "") }
     }
+
+    /** The "my day" panel (weather, appointments, next alarm) as an answer to "overview of the day": the same card the start screen shows. */
+    data class Overview(val glance: app.iris.skills.Glance) : ChatCard
 
     /** The coming days of one place: temperature range and rain chance as a small chart. [highlight] marks the day(s) the question was about. */
     data class WeatherWeek(val city: String, val title: String, val days: List<Day>) : ChatCard {

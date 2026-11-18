@@ -19,6 +19,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -39,6 +40,8 @@ fun WeatherHourlyChart(card: ChatCard.WeatherHourly, modifier: Modifier = Modifi
     val span = (pts.last().hourOffset).coerceAtLeast(1)
     val range = (max - min).coerceAtLeast(1)
     Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = card.description() }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        // What the chart shows, in words: the measure, its unit and the extremes (the dots carry the values, the labels the hours).
+        Text(stringResource(R.string.weather_hourly_title, card.unit), color = color.copy(alpha = 0.85f), fontSize = 12.sp)
         Canvas(Modifier.fillMaxWidth().height(64.dp).clearAndSetSemantics { }) {
             val padY = 8.dp.toPx(); val padX = 6.dp.toPx()
             fun at(p: ChatCard.WeatherHourly.Point) = Offset(
@@ -54,6 +57,7 @@ fun WeatherHourlyChart(card: ChatCard.WeatherHourly, modifier: Modifier = Modifi
             val labelled = listOf(pts.first(), pts[pts.size / 2], pts.last()).distinct()
             labelled.forEach { Text("${it.hour}  ${it.temperatureText}", color = color.copy(alpha = 0.85f), fontSize = 12.sp) }
         }
+        Text(stringResource(R.string.weather_hourly_range, min, max), color = color.copy(alpha = 0.85f), fontSize = 12.sp)
         if (card.missingHours > 0) {
             Text(pluralStringResource(R.plurals.weather_hours_missing, card.missingHours, card.missingHours), color = color.copy(alpha = 0.7f), fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
         }

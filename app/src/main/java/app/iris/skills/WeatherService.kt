@@ -144,7 +144,7 @@ class WeatherService(private val context: Context) {
             ChatCard.WeatherHourly.Point(((h.timestamp - rows.first().timestamp) / 3600).toInt(), Instant.ofEpochSecond(h.timestamp).atZone(zone).format(clock), v, "$v°", kindOf(h.condition), h.rain)
         }
         val spanHours = ((rows.last().timestamp - rows.first().timestamp) / 3600).toInt() + 1
-        return ChatCard.WeatherHourly(place.name, points, (spanHours - rows.size).coerceAtLeast(0))
+        return ChatCard.WeatherHourly(place.name, points, (spanHours - rows.size).coerceAtLeast(0), if (fahrenheit) "°F" else "°C")
     }
 
     data class WeekAnswer(val text: String, val card: ChatCard.WeatherWeek?, val days: List<org.stypox.dicio.iris.dialog.Entity>, val ok: Boolean = true)

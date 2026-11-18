@@ -301,4 +301,6 @@
         <item quantity="one">%d Stunde wurde nicht gesendet und fehlt.</item>
         <item quantity="other">%d Stunden wurden nicht gesendet und fehlen.</item>
     </plurals>
+    <string name="weather_hourly_title">Temperatur pro Stunde (%1$s)</string>
+    <string name="weather_hourly_range">Tiefstwert %1$d°, Höchstwert %2$d°</string>
 </resources>

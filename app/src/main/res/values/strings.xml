@@ -473,4 +473,6 @@
         <item quantity="one">%d hour was not sent and is left out.</item>
         <item quantity="other">%d hours were not sent and are left out.</item>
     </plurals>
+    <string name="weather_hourly_title">Temperature by hour (%1$s)</string>
+    <string name="weather_hourly_range">Lowest %1$d°, highest %2$d°</string>
 </resources>
