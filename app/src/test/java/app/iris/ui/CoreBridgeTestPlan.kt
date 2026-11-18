@@ -42,6 +42,12 @@ class CoreBridgeTestPlan {
         assertTrue(prompt, prompt.contains("flashlight.set") && prompt.contains("timer.set") && !prompt.contains("calendar.event"))
     }
 
+    @Test fun aLongVagueSentenceIsNeverReadAsAPlainCommand() {
+        // from the acceptance log: the network read "show me what entries I have" as "show the alarms" and opened the clock app
+        val vague = "Können Sie bitte gucken, mir zeigen, welche Einträge ich habe?"
+        for (level in 3..4) assertTrue("level $level", CoreBridge.route(context, level, vague, "de") != "local")
+    }
+
     @Test fun theCoreGivesThePlannerItsPromptWithTheTurnsClock() {
         val prompt = CoreBridge.planPrompt(context, "de", "Erinnere mich morgen an den Zahnarzt")
         assertNotNull(prompt)

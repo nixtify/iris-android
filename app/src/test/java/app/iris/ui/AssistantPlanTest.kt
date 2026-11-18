@@ -308,4 +308,38 @@ class AssistantPlanTest {
         assertFalse(sent.joinToString { it.first + it.second }.contains("Geheimtermin"))
         assertEquals(1, store.all(EntryKind.TIMER).size)
     }
+
+    // ---- the cases of the acceptance log ----
+
+    @Test fun twoListsWithSevenEntriesAreOneOrderNotARejection() {
+        replies += """{"version":2,"actions":[{"type":"list.add","list":"Einkauf","items":["Döner","Waschmittel","Milch","Zucchini","Gurke","Paprika"]},{"type":"list.add","list":"Klamotten kaufen","items":["Schuhe"]}]}"""
+        val r = say("Erstelle mir eine Liste für Döner, Waschmittel, Milch, Zucchini, Gurke, Paprika. Das kommt auf die Einkaufsliste. Und dann für Schuhe kaufen kommt auf die To-do-Liste Klamotten kaufen.")
+        assertTrue(r.text, r.ok)
+        val items = store.all(EntryKind.LIST_ITEM)
+        assertEquals(r.text, listOf(6, 1), listOf(items.count { it.collection == "Einkauf" }, items.count { it.collection == "Klamotten kaufen" }))
+    }
+
+    @Test fun tickingOffWhatTwoListsShareNeverShowsTheListsToTheProvider() {
+        val now = System.currentTimeMillis()
+        for ((list, title) in listOf("Einkauf" to "Kürbiskern", "Einkauf" to "Zimtstern", "Essliste" to "Kürbiskern", "Essliste" to "Lebkuchen", "Essliste" to "Zimtstern")) {
+            store.put(app.iris.local.LocalEntry(kind = EntryKind.LIST_ITEM, title = title, collection = list, createdAt = now))
+        }
+        assistant.planTransport = { system, user -> providerCalls++; sent += system to user; replies.removeFirst() }
+        replies += """{"version":2,"actions":[{"type":"list.check_common","list":"Essliste","other":"Einkauf"}]}"""
+        val r = say("Hake bitte alles, was auf meiner Einkaufsliste ist, von der Essliste ebenfalls ab.")
+        assertEquals(r.text, 1, providerCalls)
+        assertEquals(listOf("Lebkuchen"), store.all(EntryKind.LIST_ITEM).filter { it.collection == "Essliste" && it.pending }.map { it.title })
+        assertFalse(sent.joinToString { it.first + it.second }.let { it.contains("Kürbiskern") || it.contains("Zimtstern") || it.contains("Lebkuchen") })
+    }
+
+    @Test fun theReasonOfARejectionAndOfAFailureIsInTheLog() {
+        clockApp()
+        replies += """{"version":2,"actions":[{"type":"alarm.set","time":"7:00"}]}"""
+        say(ambiguousAlarm)
+        assertTrue(assistant.lastLogNote(), assistant.lastLogNote().contains("plan rejected: "))
+        clockApp()
+        assistant.planTransport = { _, _ -> providerCalls++; throw java.net.SocketTimeoutException("timeout") }
+        say(ambiguousAlarm)
+        assertTrue(assistant.lastLogNote(), assistant.lastLogNote().contains("SocketTimeoutException"))
+    }
 }

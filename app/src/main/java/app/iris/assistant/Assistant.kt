@@ -1179,7 +1179,7 @@ class Assistant @Inject constructor(
             }
             if (unconfigured) return null
             IrisLog.w("Assistant", "plan transport failed: ${e.javaClass.simpleName}")
-            route = "ai"; reason = "ai_first_setting"; netPath = "online AI (plan unreachable, level $level)"
+            route = "ai"; reason = "ai_first_setting"; netPath = "online AI (plan unreachable: ${e.javaClass.simpleName}${(e as? org.stypox.dicio.iris.provider.CloudException)?.let { " " + it.failure.code }.orEmpty()}, level $level)"
             return Reply(if (de) "Der Online-Dienst hat nicht geantwortet. Ich habe nichts geändert. Sag es bitte gleich noch einmal." else "The online service did not answer. I changed nothing. Please say it again in a moment.", ok = false)
         }
         val outcome = app.iris.core.CoreBridge.planValidate(context, raw, lang) ?: return null
@@ -1198,7 +1198,7 @@ class Assistant @Inject constructor(
             // Rejected: nothing is carried out, and the sentence does not fall back to the local reading that was the reason for planning.
             else -> {
                 IrisLog.d("Assistant", "plan rejected: ${outcome.optString("reason")}")
-                route = "ai"; reason = "ai_first_setting"; netPath = "online AI (plan rejected, level $level)"
+                route = "ai"; reason = "ai_first_setting"; netPath = "online AI (plan rejected: ${outcome.optString("reason")}, level $level)"
                 Reply(if (de) "Das konnte ich nicht sicher verstehen. Sag es bitte noch einmal anders." else "I could not be sure what you meant. Please say it another way.", ok = false)
             }
         }
