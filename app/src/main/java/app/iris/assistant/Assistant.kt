@@ -195,14 +195,18 @@ class Assistant @Inject constructor(
     private val NET_MIN_CONFIDENCE = 0.60f
 
     /** What the online AI is asked when "AI use" rewrites a sentence: single commands only, nothing invented, QUESTION if it is no instruction. */
-    private val AI_SPLIT_DE = "Du bist der Befehlsübersetzer eines Sprachassistenten. Die Nachricht kann mehrere Wünsche enthalten, ungenau diktiert sein oder abschweifen. " +
+    private val AI_SPLIT_DE = "Du bist der Befehlsübersetzer eines Sprachassistenten für Erinnerungen, Timer, Wecker, Listen, Notizen, Kalender, Wetter, Anrufe, Apps, Musik und Geräteeinstellungen. " +
+        "Die Nachricht kann mehrere Wünsche enthalten, ungenau diktiert sein oder abschweifen. Du bekommst oben den bisherigen Verlauf, damit Verweise wie „der Wecker“ oder „nein, früher“ klar sind. " +
         "Schreibe jeden Wunsch als einen kurzen, vollständigen Befehl in eine eigene Zeile, so wie ihn der Nutzer in einem Satz sagen würde, zum Beispiel „Erinnere mich morgen um 8 Uhr an die Schule“ oder „Stelle einen Timer auf 10 Minuten“. " +
-        "Behalte alle Zeiten, Daten, Namen und Zahlen genau bei, erfinde nichts und rate keine Uhrzeit: fehlt sie, lass sie weg. Nummeriere nicht und erkläre nichts. " +
-        "Ist die Nachricht keine Anweisung, sondern eine Frage oder ein Gespräch, antworte nur mit dem Wort QUESTION."
-    private val AI_SPLIT_EN = "You are the command translator of a voice assistant. The message may contain several wishes, be dictated loosely or wander. " +
+        "Der Inhalt einer Erinnerung ist ein kurzer Titel ohne Verb, zum Beispiel „an Schuhhaus Müller“, nie ein ganzer Nebensatz. " +
+        "Behalte alle Zeiten, Daten, Namen und Zahlen genau bei und erfinde nichts. Nennt der Nutzer eine Ankunftszeit und eine Weg- oder Vorlaufzeit, rechne die Weckzeit selbst aus (Ankunft minus Weg) und schreibe die fertige Uhrzeit in den Befehl. Fehlt sonst eine Uhrzeit, lass sie weg. Nummeriere nicht und erkläre nichts. " +
+        "Ist die Nachricht keine Aufgabe für diese Dinge, sondern eine Frage, ein Gespräch, eine Programmier- oder Schreibaufgabe oder eine Bitte an dich selbst, antworte nur mit dem Wort QUESTION."
+    private val AI_SPLIT_EN = "You are the command translator of a voice assistant for reminders, timers, alarms, lists, notes, calendar, weather, calls, apps, music and device settings. " +
+        "The message may contain several wishes, be dictated loosely or wander. The conversation so far is given first, so that references such as \"the alarm\" or \"no, earlier\" are clear. " +
         "Write each wish as one short, complete command on its own line, the way the user would say it in one sentence, for example \"Remind me tomorrow at 8 about school\" or \"Set a timer for 10 minutes\". " +
-        "Keep every time, date, name and number exactly, invent nothing and do not guess a time: if it is missing, leave it out. Do not number and do not explain. " +
-        "If the message is no instruction but a question or a chat, answer only with the word QUESTION."
+        "The content of a reminder is a short title without a verb, for example \"about the shoe store\", never a whole clause. " +
+        "Keep every time, date, name and number exactly and invent nothing. If the user gives an arrival time and a travel or lead time, work out the alarm time yourself (arrival minus travel) and write the finished clock time into the command. Otherwise, if a time is missing, leave it out. Do not number and do not explain. " +
+        "If the message is no task for these things but a question, a chat, a programming or writing task or a request to you yourself, answer only with the word QUESTION."
 
     private fun cloudsEnabled() = appSettings.clarificationClouds.value
     private var offers: List<Clarifier.Offer> = emptyList()
@@ -1137,7 +1141,10 @@ class Assistant @Inject constructor(
     private suspend fun splitWithAi(input: String, lang: String, locale: Locale, say: (Situation, Map<String, String>) -> String, level: AiLevel): Reply? {
         val de = lang == "de"
         val system = if (de) AI_SPLIT_DE else AI_SPLIT_EN
-        val raw = try { CloudBrain.completeText(context, system, input) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { return null }
+        // The last turns, so that "no, earlier" or "the alarm" can be resolved; personal answers never get here (see SharedTurns).
+        val history = SharedTurns.recent().takeLast(2).joinToString("\n") { "${if (de) "Nutzer" else "User"}: ${it.user.take(160)}\nIris: ${it.reply.take(160)}" }
+        val message = if (history.isBlank()) input else if (de) "Bisheriger Verlauf:\n$history\n\nNeue Nachricht:\n$input" else "Conversation so far:\n$history\n\nNew message:\n$input"
+        val raw = try { CloudBrain.completeText(context, system, message) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { return null }
         val commands = AiRouting.commands(raw)
         // "QUESTION": the AI says it is a question or a chat, not an instruction
         if (commands == null) return talkToAi(input, lang, say, level)
@@ -1150,7 +1157,7 @@ class Assistant @Inject constructor(
                 val r = respondInternal(command, lang)
                 texts += r.text; spokens += (r.spoken ?: r.text); ok = ok && r.ok; if (r.card != null) card = r.card
                 // Iris asked something back: the rest waits, it is not lost
-                if (pending != null) { left = commands.drop(i + 1); break }
+                if (pending != null || r.text.trimEnd().endsWith("?")) { left = commands.drop(i + 1); break }
             }
         } finally { inAiSplit = false }
         route = "ai"; reason = "ai_first_setting"; netPath = "online AI (${commands.size} commands, level ${level.step})"
@@ -1190,7 +1197,14 @@ class Assistant @Inject constructor(
                     val note = learned.filterNot { it.startsWith("−") }.takeIf { it.isNotEmpty() }?.let { if (de) " (Gemerkt: ${it.joinToString("; ")})" else " (Remembered: ${it.joinToString("; ")})" }.orEmpty()
                     Reply(r.text + note, spoken = r.text)
                 }
-                is LumoReply.Ask -> Reply(if (de) "Dazu fehlt mir noch eine Angabe." else "I need one more detail for that.")
+                is LumoReply.Ask -> Reply(when (r.slot) {
+                    org.stypox.dicio.iris.lumo.LumoSlot.TIME -> if (de) "Um wie viel Uhr?" else "At what time?"
+                    org.stypox.dicio.iris.lumo.LumoSlot.DATE -> if (de) "Für welchen Tag?" else "For which day?"
+                    org.stypox.dicio.iris.lumo.LumoSlot.DURATION -> if (de) "Wie lange?" else "For how long?"
+                    org.stypox.dicio.iris.lumo.LumoSlot.PLACE -> if (de) "Für welchen Ort?" else "For which place?"
+                    org.stypox.dicio.iris.lumo.LumoSlot.TITLE -> if (de) "Wie soll es heißen?" else "What should it be called?"
+                    else -> if (de) "Dazu fehlt mir noch eine Angabe." else "I need one more detail for that."
+                })
                 is LumoReply.Tool -> Reply(
                     if (de) "Das kann ich noch nicht ausführen." else "I cannot do that yet.", ok = false,
                 )

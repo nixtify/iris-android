@@ -54,4 +54,11 @@ class AiRoutingTest : StringSpec({
         AiRouting.commands("") shouldBe emptyList<String>()
         AiRouting.commands((1..9).joinToString("\n") { "Befehl $it" })!!.size shouldBe 5
     }
+
+    "a request in question form is a command for the AI to split, not a question to answer" {
+        val polite = "Und kannst mir eine Erinnerung erstellen morgen um 16 Uhr und gleichzeitig eine Uhr stellen dafür?"
+        AiRouting.decide(AiLevel.SMART, polite, false) shouldBe Decision.SPLIT
+        AiRouting.decide(AiLevel.AI_FIRST, "Kannst du mir bitte einen Wecker stellen für morgen früh?", false) shouldBe Decision.SPLIT
+        AiRouting.decide(AiLevel.AI_FIRST, "Wer hat den Eiffelturm gebaut?", false) shouldBe Decision.TALK
+    }
 })
