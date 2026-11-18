@@ -224,7 +224,6 @@
     <string name="services_section_school">School (Untis)</string>
     <string name="untis_signed_in">Signed in to Untis</string>
     <string name="untis_busy">Searching or signing in…</string>
-    <string name="untis_no_results">No school found. Check the spelling or enter the server and school by hand.</string>
     <string name="untis_search">Search your school</string>
     <string name="untis_server">Server (for example school.webuntis.com)</string>
     <string name="untis_school">School name as Untis knows it</string>
@@ -465,4 +464,9 @@
     <string name="reminder_dest_tasks">Reminders go to the task list (CalDAV)</string>
     <string name="reminder_dest_calendar">Reminders go to the calendar</string>
     <string name="reminder_dest_both">Reminders go to both</string>
+    <string name="untis_no_results">No school found.</string>
+    <string name="untis_none_chosen">No school chosen yet.</string>
+    <string name="untis_chosen">%1$s · %2$s</string>
+    <string name="untis_manual_on">Enter server and school by hand</string>
+    <string name="untis_manual_off">Use the school from the search</string>
 </resources>

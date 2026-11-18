@@ -88,7 +88,6 @@
     <string name="services_section_school">Schule (Untis)</string>
     <string name="untis_signed_in">Bei Untis angemeldet</string>
     <string name="untis_busy">Suche oder Anmeldung läuft …</string>
-    <string name="untis_no_results">Keine Schule gefunden. Prüfe die Schreibweise oder trage Server und Schule von Hand ein.</string>
     <string name="untis_search">Schule suchen</string>
     <string name="untis_server">Server (z. B. schule.webuntis.com)</string>
     <string name="untis_school">Schulname wie in Untis</string>
@@ -293,4 +292,9 @@
     <string name="card_title_messages">Schulnachrichten</string>
     <string name="tasks_org_use_title">Tasks.org-App verwenden</string>
     <string name="tasks_org_use_desc">Aus: Erinnerungen, Listen und Notizen bleiben in Iris. An: mit „in Tasks“ nutzt du die Tasks-App.</string>
+    <string name="untis_no_results">Keine Schule gefunden.</string>
+    <string name="untis_none_chosen">Noch keine Schule gewählt.</string>
+    <string name="untis_chosen">%1$s · %2$s</string>
+    <string name="untis_manual_on">Server und Schule von Hand eintragen</string>
+    <string name="untis_manual_off">Schule aus der Suche verwenden</string>
 </resources>
