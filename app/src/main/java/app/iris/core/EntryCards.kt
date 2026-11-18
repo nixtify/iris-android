@@ -43,6 +43,14 @@ object EntryCards {
     private const val CANCEL_CORE = "(?:abbrechen|abbruch|abbrechen bitte|stopp|stop|halt|cancel|never ?mind|vergiss es|vergiss das|vergiss es wieder|lass (?:es|das|gut sein|es gut sein)|schon gut|doch nicht|ist egal|egal|nein danke|schluss|hör auf|aufhören|mach nichts|nichts tun|brich (?:das )?(?:bitte )?ab|lass das(?: bitte)?(?: sein)?|nee lass mal|lass mal|nee doch nicht)"
     private val CANCEL = Regex("^(?:(?:ja|okay|ok|also|dann|gut|super|prima|nein|nee|danke|genau|so|jo|bitte|stopp|stop|halt) )*$CANCEL_CORE(?: (?:bitte|danke|jetzt|schon|so))*$")
 
+    private val DISMISS = Regex("\\b(?:es reicht|reicht schon|vergiss|lass (?:es|das)|nicht mehr|nichts mehr|nicht nötig|never ?mind|forget it|no longer|not anymore|don't need|do not need|keinen? \\p{L}+ mehr)\\b")
+
+    /** Backing out of an open question in a whole sentence ("Es reicht, ich brauche keinen Timer mehr"): never an answer to it. */
+    fun isDismissal(text: String): Boolean {
+        val t = text.lowercase().replace('’', '\'').replace(Regex("[^\\p{L}\\p{N}' ]"), " ").replace(Regex("\\s+"), " ").trim()
+        return isCancelWord(text) || DISMISS.containsMatchIn(t)
+    }
+
     /** Every way of backing out of a question the app asked (calendar drafts, choices, confirmations). */
     fun isCancelWord(text: String): Boolean =
         CANCEL.matches(text.lowercase().replace('’', '\'').replace(Regex("[^\\p{L}\\p{N}' ]"), " ").replace(Regex("\\s+"), " ").trim())

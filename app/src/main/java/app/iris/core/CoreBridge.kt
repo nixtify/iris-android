@@ -116,12 +116,17 @@ object CoreBridge {
     internal fun reset() { core = null }
 
     /** The core's answer, or null when it is not available or did not claim the sentence. */
+    fun ask(context: Context, text: String, lang: String): CoreReply? = run(context) { it.process(text, lang) }
+
+    /** Carries out one validated plan action with the skill it belongs to and nothing else; null when nothing was done. */
+    fun runPlanned(context: Context, kind: String, sentence: String, lang: String): CoreReply? = run(context) { it.processPlanned(kind, sentence, lang) }
+
     @Synchronized
-    fun ask(context: Context, text: String, lang: String): CoreReply? {
+    private fun run(context: Context, call: (IrisCore) -> String): CoreReply? {
         if (broken) return null
         return try {
             val engine = engine(context)
-            val json = JSONObject(engine.process(text, lang))
+            val json = JSONObject(call(engine))
             // the core's own classifier may have loaded the network for this sentence: its idle time starts again
             if (engine.brainLoaded()) BrainRuntime.used()
             if (json.getString("kind") == "unhandled") return null
@@ -164,6 +169,13 @@ private class AndroidPhone(private val context: Context) : Phone {
 
     override fun schedule(entry: String): Boolean = scheduler.schedule(CoreBridge.entryOf(JSONObject(entry)))
     override fun unschedule(id: String) { store.get(id)?.let(scheduler::cancel) }
+
+    /** What this phone can do right now. The planner offers the AI only actions that can be carried out. */
+    override fun hasCapability(name: String): Boolean = when (name) {
+        "alarm" -> android.content.Intent(android.provider.AlarmClock.ACTION_SET_ALARM).resolveActivity(context.packageManager) != null
+        "tasks" -> caldav.configured
+        else -> true
+    }
 
     // Where a reminder may go besides Iris itself: the CalDAV task list and the device calendar. The destination is a setting.
     private val caldav by lazy { app.iris.skills.CalDavTasks(context) }
