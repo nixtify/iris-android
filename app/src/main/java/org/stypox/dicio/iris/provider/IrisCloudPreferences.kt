@@ -87,6 +87,10 @@ object IrisCloudPreferences {
     fun setConversationsToAi(context: Context, value: Boolean) { prefs(context).edit().putBoolean("conversations-to-ai", value).apply() }
 
     /** Knowledge and web questions go to the online AI at once instead of being asked back first. Needs the consent above. On by default. */
+    /** How readily sentences go to the online AI, 1 (only what Iris does not understand) to 4 (everything but simple commands). */
+    fun aiLevel(context: Context): Int = prefs(context).getInt("ai-level", 2).coerceIn(1, 4)
+    fun setAiLevel(context: Context, step: Int) { prefs(context).edit().putInt("ai-level", step.coerceIn(1, 4)).apply() }
+
     fun knowledgeToAi(context: Context): Boolean = prefs(context).getBoolean("knowledge-to-ai", true)
     fun setKnowledgeToAi(context: Context, value: Boolean) { prefs(context).edit().putBoolean("knowledge-to-ai", value).apply() }
 

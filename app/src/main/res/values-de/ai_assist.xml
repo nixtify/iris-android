@@ -43,4 +43,13 @@
     <string name="ai_check_running">Prüfe …</string>
     <string name="ai_check_failed">Nicht erreichbar, oder der Schlüssel wurde abgelehnt. Prüfe Schlüssel und Verbindung.</string>
     <string name="ai_check_ok">Funktioniert: %1$d Modelle verfügbar.</string>
+    <string name="ai_level_title">KI-Einsatz</string>
+    <string name="ai_level_1">Sparsam</string>
+    <string name="ai_level_2">Ausgewogen</string>
+    <string name="ai_level_3">Intelligent</string>
+    <string name="ai_level_4">KI zuerst</string>
+    <string name="ai_level_1_hint">Nur, was Iris nicht versteht.</string>
+    <string name="ai_level_2_hint">Dazu Rückfragen und lange Sätze.</string>
+    <string name="ai_level_3_hint">Dazu jeder längere Satz.</string>
+    <string name="ai_level_4_hint">Nur einfache Befehle bleiben lokal.</string>
 </resources>

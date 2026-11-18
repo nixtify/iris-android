@@ -193,6 +193,17 @@ class Assistant @Inject constructor(
 
     /** Below this the network is not sure enough to act: a question back, or the online AI (only with the user's consent). */
     private val NET_MIN_CONFIDENCE = 0.60f
+
+    /** What the online AI is asked when "AI use" rewrites a sentence: single commands only, nothing invented, QUESTION if it is no instruction. */
+    private val AI_SPLIT_DE = "Du bist der Befehlsübersetzer eines Sprachassistenten. Die Nachricht kann mehrere Wünsche enthalten, ungenau diktiert sein oder abschweifen. " +
+        "Schreibe jeden Wunsch als einen kurzen, vollständigen Befehl in eine eigene Zeile, so wie ihn der Nutzer in einem Satz sagen würde, zum Beispiel „Erinnere mich morgen um 8 Uhr an die Schule“ oder „Stelle einen Timer auf 10 Minuten“. " +
+        "Behalte alle Zeiten, Daten, Namen und Zahlen genau bei, erfinde nichts und rate keine Uhrzeit: fehlt sie, lass sie weg. Nummeriere nicht und erkläre nichts. " +
+        "Ist die Nachricht keine Anweisung, sondern eine Frage oder ein Gespräch, antworte nur mit dem Wort QUESTION."
+    private val AI_SPLIT_EN = "You are the command translator of a voice assistant. The message may contain several wishes, be dictated loosely or wander. " +
+        "Write each wish as one short, complete command on its own line, the way the user would say it in one sentence, for example \"Remind me tomorrow at 8 about school\" or \"Set a timer for 10 minutes\". " +
+        "Keep every time, date, name and number exactly, invent nothing and do not guess a time: if it is missing, leave it out. Do not number and do not explain. " +
+        "If the message is no instruction but a question or a chat, answer only with the word QUESTION."
+
     private fun cloudsEnabled() = appSettings.clarificationClouds.value
     private var offers: List<Clarifier.Offer> = emptyList()
     private var selectedOffer: Clarifier.Offer? = null
@@ -459,6 +470,9 @@ class Assistant @Inject constructor(
 
         // "Ordne meine Erinnerungen / Aufgaben / Listen": the online AI proposes, Iris shows it and changes nothing before a yes.
         if (pending == null && organizer.enabled()) uniffi.iris_ffi.organizeRequest(text)?.let { what -> return organizeAll(what, text, lang) }
+
+        // AI use (Settings, AI assistant): depending on the level, some sentences go to the online AI before the local brain answers.
+        if (pending == null && !inAiSplit) aiLevelRoute(input, text, lang, locale, ::say)?.let { return it }
 
         // The Rust core answers first: timers, reminders, lists, notes, alarms, the clock, undo and its own questions.
         // What it does not claim goes to the services below (weather, calendar, school, calls, the online AI, ...).
@@ -1078,6 +1092,57 @@ class Assistant @Inject constructor(
             if (s > 0 || isEmpty()) add(if (lang == "de") "$s Sek." else "$s s")
         }
         return parts.joinToString(" ")
+    }
+
+    /** True while the commands the AI wrote are being run, so they are not sent to the AI again. */
+    private var inAiSplit = false
+
+    /**
+     * The "AI use" level decides before the local brain does: a question about earlier turns goes to the AI as text, a long or
+     * several-task sentence is rewritten by the AI into short commands that Iris then runs one by one, as if they had been said.
+     * Null means "the normal way": level 1, no consent, a simple command, or the AI failed (then nothing is lost).
+     */
+    private suspend fun aiLevelRoute(input: String, text: String, lang: String, locale: Locale, say: (Situation, Map<String, String>) -> String): Reply? {
+        val level = AiLevel.of(org.stypox.dicio.iris.provider.IrisCloudPreferences.aiLevel(context))
+        if (level == AiLevel.SPARING) return null
+        if (!org.stypox.dicio.iris.provider.IrisCloudPreferences.openRouterConsent(context) || !org.stypox.dicio.iris.lumo.LumoPreferences.isEnabled(context)) return null
+        return when (AiRouting.decide(level, text, openQuestion = false)) {
+            AiRouting.Decision.LOCAL -> null
+            AiRouting.Decision.TALK -> talkToAi(input, lang, say, level)
+            AiRouting.Decision.SPLIT -> splitWithAi(input, lang, locale, say, level)
+        }
+    }
+
+    private suspend fun talkToAi(input: String, lang: String, say: (Situation, Map<String, String>) -> String, level: AiLevel): Reply? {
+        netPath = "online AI (level ${level.step})"
+        val reply = askProvider(input, lang, say)
+        if (route == "ai_failed") { route = "local"; reason = ""; netPath = "net"; return null }
+        reason = "ai_first_setting"
+        return reply
+    }
+
+    private suspend fun splitWithAi(input: String, lang: String, locale: Locale, say: (Situation, Map<String, String>) -> String, level: AiLevel): Reply? {
+        val de = lang == "de"
+        val system = if (de) AI_SPLIT_DE else AI_SPLIT_EN
+        val raw = try { CloudBrain.completeText(context, system, input) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { return null }
+        val commands = AiRouting.commands(raw)
+        // "QUESTION": the AI says it is a question or a chat, not an instruction
+        if (commands == null) return talkToAi(input, lang, say, level)
+        if (commands.isEmpty() || (commands.size == 1 && commands[0].equals(input.trim(), ignoreCase = true))) return null
+        netPath = "online AI (${commands.size} commands, level ${level.step})"
+        inAiSplit = true
+        val texts = mutableListOf<String>(); val spokens = mutableListOf<String>(); var ok = true; var card: ChatCard? = null; var left = emptyList<String>()
+        try {
+            for ((i, command) in commands.withIndex()) {
+                val r = respondInternal(command, lang)
+                texts += r.text; spokens += (r.spoken ?: r.text); ok = ok && r.ok; if (r.card != null) card = r.card
+                // Iris asked something back: the rest waits, it is not lost
+                if (pending != null) { left = commands.drop(i + 1); break }
+            }
+        } finally { inAiSplit = false }
+        route = "ai"; reason = "ai_first_setting"; netPath = "online AI (${commands.size} commands, level ${level.step})"
+        val more = if (left.isEmpty()) "" else (if (de) "\nNoch offen: " else "\nStill open: ") + left.joinToString("; ")
+        return Reply(texts.joinToString("\n") + more, ok = ok, card = card, spoken = spokens.joinToString(" "))
     }
 
     private suspend fun askProvider(
