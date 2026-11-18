@@ -276,6 +276,7 @@ fun CollapsingTopBarScaffold(
                 title = title,
                 collapseFraction = if (pinnedTitle) 0f else collapseFraction,
                 expandedTitleBottomPadding = if (pinnedTitle) 20.dp else 16.dp,
+                centerOnActions = pinnedTitle,
                 headerHeight = topBarHeightDp,
                 onBackClick = onBackClick,
                 modifier = topBarModifier,
@@ -324,6 +325,8 @@ fun CollapsibleCommonTopBar(
     collapsedTitleStartPadding: Dp = 68.dp,
     /** Bottom inset of the expanded title; the pinned Iris bar raises it to centre on the icons. */
     expandedTitleBottomPadding: Dp = 16.dp,
+    /** The pinned Iris bar: the title is centred on the row of action icons (a 48 dp row below the status bar) instead of hanging from the bottom edge. */
+    centerOnActions: Boolean = false,
 ) {
     val density = LocalDensity.current
     // Every control in the bar starts below the status bar.
@@ -429,7 +432,13 @@ fun CollapsibleCommonTopBar(
                     modifier = textModifier.graphicsLayer { alpha = titleAlpha }
                 )
             }
-            val titleModifier = Modifier
+            val titleModifier = if (centerOnActions) {
+                // The icons sit in a 48 dp row at statusBar + 4 dp; the title gets that same row, centred in it.
+                Modifier
+                    .align(Alignment.TopStart)
+                    .padding(start = titleStartPadding, end = titleEndPadding, top = statusBarHeight + 4.dp)
+                    .height(48.dp)
+            } else Modifier
                 .align(Alignment.BottomStart)
                 .padding(
                     start = titleStartPadding,
@@ -438,7 +447,8 @@ fun CollapsibleCommonTopBar(
                 )
 
             if (titleTrailing == null) {
-                titleText(titleModifier)
+                if (centerOnActions) Box(titleModifier, contentAlignment = Alignment.CenterStart) { titleText(Modifier) }
+                else titleText(titleModifier)
             } else {
                 Row(
                     modifier = titleModifier,
