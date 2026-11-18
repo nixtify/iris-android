@@ -33,8 +33,7 @@ import com.anisync.android.R
 @Composable
 fun GlanceCard(glance: Glance, modifier: Modifier = Modifier, onWeek: (() -> Unit)? = null) {
     val w = glance.weather
-    // Every weather surface moves: with no day card (only hours) the hours' dominant weather is the backdrop.
-    val kind = w?.kind ?: glance.hourly?.dominantKind
+    val kind = w?.kind
     val shape = RoundedCornerShape(32.dp)
     val bg = if (kind != null) Modifier.background(Brush.verticalGradient(skyColors(kind))) else Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh)
     val fg = if (kind != null) Color.White else MaterialTheme.colorScheme.onSurface
@@ -53,7 +52,6 @@ fun GlanceCard(glance: Glance, modifier: Modifier = Modifier, onWeek: (() -> Uni
                     Text(w.temperature, color = fg, fontWeight = FontWeight.Light, fontSize = 48.sp)
                 }
             }
-            glance.hourly?.let { WeatherHourlyChart(it) }
             if (w == null) glance.weatherNotice?.let { n ->
                 // Switched on but nothing to show: say which step is missing, like the other states.
                 Text(stringResource(when (n) {
