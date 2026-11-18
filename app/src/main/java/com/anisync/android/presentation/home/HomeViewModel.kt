@@ -117,6 +117,8 @@ class HomeViewModel @Inject constructor(
 
     private fun stopVoice() {
         speech.stop(); voice.stop(); answerJob?.cancel(); listenJob?.cancel()
+        // Ending the voice conversation while Iris waited for an answer dismisses that question (timers and entries stay).
+        assistant.cancelOpenQuestion()
         _voiceSession.value = false
     }
 
