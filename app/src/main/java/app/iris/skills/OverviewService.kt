@@ -69,8 +69,7 @@ class OverviewService(
             ClockFormat.withSuffix(context, it.toLocalTime(), locale)
         }
         val card = try { weather.card(RoutedIntent(IntentKind.WEATHER, DateSlot(today, Period.DAY)), locale) } catch (_: Exception) { null }
-        val hourly = try { weather.hourly(locale) } catch (_: Exception) { null }
-        return Glance(DailyOverview.dateText(today, locale), card, events, alarmText, if (card == null) weather.notice() else null, hourly)
+        return Glance(DailyOverview.dateText(today, locale), card, events, alarmText, if (card == null) weather.notice() else null)
     }
 
     private suspend fun events(day: LocalDate, en: Boolean, locale: Locale): Source<List<OverviewEvent>> {
