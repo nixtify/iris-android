@@ -93,7 +93,7 @@ class ReminderScheduler(private val context: Context) {
             if (!channelOpen(TIMER_RUNNING)) return
             // The remaining time is the main line; the label stays under it. Paused shows a fixed time, running a countdown the
             // system itself updates (no app wake-ups).
-            val view = android.widget.RemoteViews(context.packageName, R.layout.notification_timer).apply {
+            fun timerView(layout: Int) = android.widget.RemoteViews(context.packageName, layout).apply {
                 setTextViewText(R.id.timer_label, if (entry.paused) context.getString(R.string.local_timer_paused_label, entry.title) else entry.title)
                 if (entry.paused) {
                     setViewVisibility(R.id.timer_time, android.view.View.GONE)
@@ -111,7 +111,7 @@ class ReminderScheduler(private val context: Context) {
                 .setContentTitle(entry.title)
                 .setContentText(if (entry.paused) context.getString(R.string.local_timer_paused_at, LocalFormat.clock((entry.remainingMs + 999) / 1000)) else context.getString(R.string.local_timer_running))
                 .setStyle(NotificationCompat.DecoratedCustomViewStyle())
-                .setCustomContentView(view).setCustomBigContentView(view)
+                .setCustomContentView(timerView(R.layout.notification_timer_compact)).setCustomBigContentView(timerView(R.layout.notification_timer))
                 .setOngoing(true).setOnlyAlertOnce(true).setSilent(true)
                 .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
                 .setContentIntent(openIris())
@@ -165,6 +165,8 @@ class ReminderScheduler(private val context: Context) {
             .setCategory(if (timer) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_REMINDER)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setDeleteIntent(action(ACTION_DONE, entry.id))
+        // Over the lock screen and every other app, like a clock's alarm: where Android allows full-screen intents. Otherwise the heads-up notification stays.
+        if (timer) builder.setFullScreenIntent(ringScreen(entry.id), true)
         if (timer) builder.setTimeoutAfter(RING_MILLIS).addAction(0, context.getString(R.string.local_timer_stop), action(ACTION_DONE, entry.id))
             .apply { if (entry.durationMs > 0) addAction(0, context.getString(R.string.local_timer_restart), action(ACTION_RESTART, entry.id)) }
         else builder.setStyle(NotificationCompat.BigTextStyle().bigText(entry.title))
@@ -239,6 +241,11 @@ class ReminderScheduler(private val context: Context) {
 
     /** Timers that have ended and still ring. */
     fun ringing(): List<LocalEntry> = LocalStore(context).all(EntryKind.TIMER).filter { !it.pending }
+
+    /** The full-screen ring page of a finished timer: Stop, +10 minutes, swipe. */
+    private fun ringScreen(id: String): PendingIntent = PendingIntent.getActivity(context, id.hashCode(),
+        Intent(context, TimerRingActivity::class.java).putExtra(TimerRingActivity.EXTRA_ID, id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
     private fun openIris(): PendingIntent = PendingIntent.getActivity(context, 0,
         Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
