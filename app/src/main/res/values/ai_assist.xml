@@ -43,4 +43,13 @@
     <string name="ai_check_running">Checking…</string>
     <string name="ai_check_failed">Not reachable, or the key was refused. Check the key and your connection.</string>
     <string name="ai_check_ok">Works: %1$d models available.</string>
+    <string name="ai_level_title">AI use</string>
+    <string name="ai_level_1">Sparing</string>
+    <string name="ai_level_2">Balanced</string>
+    <string name="ai_level_3">Smart</string>
+    <string name="ai_level_4">AI first</string>
+    <string name="ai_level_1_hint">Only what Iris does not understand.</string>
+    <string name="ai_level_2_hint">Plus follow-up questions and long sentences.</string>
+    <string name="ai_level_3_hint">Plus any longer sentence.</string>
+    <string name="ai_level_4_hint">Only simple commands stay local.</string>
 </resources>

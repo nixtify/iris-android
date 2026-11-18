@@ -2,6 +2,7 @@ package com.anisync.android.presentation.settings.ai
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -183,14 +184,36 @@ private fun Routing() {
     var knowledge by remember { mutableStateOf(IrisCloudPreferences.knowledgeToAi(context)) }
     var followUps by remember { mutableStateOf(IrisCloudPreferences.followUpsToAi(context)) }
     var talk by remember { mutableStateOf(IrisCloudPreferences.conversationsToAi(context)) }
+    var level by remember { mutableStateOf(IrisCloudPreferences.aiLevel(context)) }
     SettingsSectionLabel(stringResource(R.string.ai_section_routing))
     SettingsGroup {
+        AiLevelSlider(level) { level = it; IrisCloudPreferences.setAiLevel(context, it) }
         SwitchSettingsItem(icon = Icons.Outlined.Lightbulb, title = stringResource(R.string.ai_knowledge_title), subtitle = stringResource(R.string.ai_knowledge_desc),
             checked = knowledge, onCheckedChange = { knowledge = it; IrisCloudPreferences.setKnowledgeToAi(context, it) })
         SwitchSettingsItem(icon = Icons.AutoMirrored.Outlined.Reply, title = stringResource(R.string.ai_followups_title), subtitle = stringResource(R.string.ai_followups_desc),
             checked = followUps, onCheckedChange = { followUps = it; IrisCloudPreferences.setFollowUpsToAi(context, it) })
         SwitchSettingsItem(icon = Icons.Outlined.Forum, title = stringResource(R.string.ai_conversations_title), subtitle = stringResource(R.string.ai_conversations_desc),
             checked = talk, onCheckedChange = { talk = it; IrisCloudPreferences.setConversationsToAi(context, it) })
+    }
+}
+
+/** How readily sentences go to the online AI: four steps, the label and one short line say what the step means. */
+@Composable
+private fun AiLevelSlider(level: Int, onChange: (Int) -> Unit) {
+    val names = listOf(R.string.ai_level_1, R.string.ai_level_2, R.string.ai_level_3, R.string.ai_level_4)
+    val hints = listOf(R.string.ai_level_1_hint, R.string.ai_level_2_hint, R.string.ai_level_3_hint, R.string.ai_level_4_hint)
+    val index = (level - 1).coerceIn(0, 3)
+    androidx.compose.material3.Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(stringResource(R.string.ai_level_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(names[index]), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+        }
+        androidx.compose.material3.Slider(
+            value = index.toFloat(), onValueChange = { onChange(it.toInt() + 1) }, valueRange = 0f..3f, steps = 2,
+        )
+        Text(stringResource(hints[index]), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
     }
 }
 
