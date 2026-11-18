@@ -28,6 +28,8 @@ object AiRouting {
 
     private val REFERENCE = Regex("(?iu)\\b(warum|wieso|weshalb|weswegen|wann wollte ich|was (?:habe|hab) ich (?:gesagt|gemeint|gewollt)|was meinst du|wie kommt es|erkl[äa]r\\w*|why|what did i (?:say|mean|want)|how come|explain)\\b")
     private val SEQUENCE = Regex("(?iu)\\b(und danach|und dann|danach|dann noch|au[ßs]erdem|und au[ßs]erdem|als n[äa]chstes|und noch|and then|after that|also|as well as)\\b")
+    /** A request in question form ("kannst du eine Erinnerung erstellen?") is a command, not a question for the AI to answer. */
+    private val COMMAND = Regex("(?iu)\\b(erstell\\w*|erinner\\w*|stell\\w*|l[öo]sch\\w*|f[üu]g\\w*|trag\\w*|schreib\\w*|speicher\\w*|ruf\\w*|[öo]ffne\\w*|setz\\w*|[äa]nder\\w*|verschieb\\w*|wecker|timer|erinnerung|notiz|liste|termin|aufgabe|create|remind\\w*|set|add|delete|change|move|call|open|alarm|reminder|note|list)\\b")
     private val QUESTION = Regex("(?iu)^\\s*(wer|was|wann|wo|wie|warum|wieso|weshalb|welche[rsmn]?|wozu|who|what|when|where|how|why|which)\\b|\\?\\s*$")
 
     /** Clear, short commands the local brain does well; they stay local at every level. */
@@ -54,7 +56,7 @@ object AiRouting {
         if (words <= 2 || isSimple(text)) return Decision.LOCAL
         val reference = REFERENCE.containsMatchIn(text)
         val multi = (SEQUENCE.containsMatchIn(text) && words >= 9) || words >= 25
-        val question = QUESTION.containsMatchIn(text)
+        val question = QUESTION.containsMatchIn(text) && !COMMAND.containsMatchIn(text)
         return when (level) {
             AiLevel.SPARING -> Decision.LOCAL
             // questions about earlier turns, and long sentences with several tasks
