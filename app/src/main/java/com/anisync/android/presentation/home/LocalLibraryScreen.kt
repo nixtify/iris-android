@@ -249,11 +249,12 @@ fun LocalLibraryScreen(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: (
 
     var notifications by remember { mutableStateOf(scheduler.notificationsAllowed()) }
     var exact by remember { mutableStateOf(scheduler.exactAllowed()) }
+    var ring by remember { mutableStateOf(scheduler.ringProblem()) }
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         notifications = scheduler.notificationsAllowed(); model.replan()
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        notifications = scheduler.notificationsAllowed(); exact = scheduler.exactAllowed(); model.replan()
+        notifications = scheduler.notificationsAllowed(); exact = scheduler.exactAllowed(); ring = scheduler.ringProblem(); model.replan()
     }
 
     BackHandler(enabled = editing != null) { editing = null }
@@ -293,7 +294,7 @@ fun LocalLibraryScreen(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: (
                 ) { shown ->
                     LibraryPage(
                         kind = shown, model = model, state = scroll.getValue(shown),
-                        notice = planNotice(context, shown, notifications, exact) { askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) },
+                        notice = planNotice(context, shown, notifications, exact, ring, scheduler) { askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) },
                         onEdit = { entry -> editing = Editing(entry.kind, entry, entry.collection) },
                         header = {
                             LibraryHero(shown, open = model.of(shown).count { it.pending }, topInset = statusBar, onBack = onDismiss)
@@ -361,7 +362,7 @@ private fun KindTabs(kinds: List<EntryKind>, selected: EntryKind, onSelect: (Ent
 /** What keeps reminders and timers from arriving on time, with the one tap that fixes it. Null: nothing is in the way. */
 internal class PlanNotice(val urgent: Boolean, val title: Int, val text: Int, val fix: () -> Unit)
 
-private fun planNotice(context: Context, kind: EntryKind, notifications: Boolean, exact: Boolean, ask: () -> Unit): PlanNotice? = when {
+private fun planNotice(context: Context, kind: EntryKind, notifications: Boolean, exact: Boolean, ring: app.iris.local.ReminderScheduler.RingProblem?, scheduler: app.iris.local.ReminderScheduler, ask: () -> Unit): PlanNotice? = when {
     kind != EntryKind.REMINDER && kind != EntryKind.TIMER -> null
     !notifications -> PlanNotice(true, R.string.library_notifications, R.string.local_notifications_blocked) {
         // Android only shows its own question while it may still be asked; afterwards the app's settings are the way.
@@ -373,5 +374,11 @@ private fun planNotice(context: Context, kind: EntryKind, notifications: Boolean
     !exact && Build.VERSION.SDK_INT >= 31 -> PlanNotice(false, R.string.setup_exact, R.string.local_exact_info) {
         runCatching { context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}"))) }
     }
+    // The timer channel was changed in the system settings: say so, and open exactly that page. No promise about Do Not Disturb.
+    kind == EntryKind.TIMER && ring != null -> PlanNotice(false, R.string.local_ring_title, when (ring) {
+        app.iris.local.ReminderScheduler.RingProblem.SILENT -> R.string.local_ring_silent
+        app.iris.local.ReminderScheduler.RingProblem.NOT_ALARM -> R.string.local_ring_not_alarm
+        app.iris.local.ReminderScheduler.RingProblem.LOW_IMPORTANCE -> R.string.local_ring_low
+    }) { runCatching { context.startActivity(scheduler.ringSettings()) } }
     else -> null
 }
