@@ -308,4 +308,6 @@
     <string name="untis_chosen">%1$s · %2$s</string>
     <string name="untis_manual_on">Server und Schule von Hand eintragen</string>
     <string name="untis_manual_off">Schule aus der Suche verwenden</string>
+    <string name="weather_hourly_title">Temperatur pro Stunde (%1$s)</string>
+    <string name="weather_hourly_range">Tiefstwert %1$d°, Höchstwert %2$d°</string>
 </resources>

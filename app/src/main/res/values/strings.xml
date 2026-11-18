@@ -481,4 +481,6 @@
     <string name="untis_chosen">%1$s · %2$s</string>
     <string name="untis_manual_on">Enter server and school by hand</string>
     <string name="untis_manual_off">Use the school from the search</string>
+    <string name="weather_hourly_title">Temperature by hour (%1$s)</string>
+    <string name="weather_hourly_range">Lowest %1$d°, highest %2$d°</string>
 </resources>

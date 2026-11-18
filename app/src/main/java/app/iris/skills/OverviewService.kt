@@ -60,9 +60,9 @@ class OverviewService(
         return PersonaDefaults.pack(if (en) "en" else "de").render(Situation.OVERVIEW, slots) ?: body
     }
 
-    suspend fun glance(locale: Locale): Glance {
+    suspend fun glance(locale: Locale, day: LocalDate = LocalDate.now()): Glance {
         val en = locale.language != "de"
-        val today = LocalDate.now()
+        val today = day
         val events = (events(today, en, locale) as? Source.Data)?.value
         val alarm = try { alarms.nextAlarm() } catch (_: Exception) { null }
         val alarmText = alarm?.takeIf { it.toLocalDate() == today || it.toLocalDate() == today.plusDays(1) }?.let {

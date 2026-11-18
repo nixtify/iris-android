@@ -607,6 +607,11 @@ class Assistant @Inject constructor(
             // Timers are the Rust core's: a sentence that reaches this point is one the core did not understand.
             IntentKind.TIMER_SET, IntentKind.TIMER_QUERY, IntentKind.TIMER_CANCEL -> notUnderstood(lang)
             IntentKind.WEATHER -> {
+                // "Hour by hour": the chart of the next hours the weather app really sent.
+                if (intent.date?.period == org.stypox.dicio.iris.nlu.Period.NEXT_HOURS || wantsHourly(raw)) weather.hourly(locale)?.let { hourly ->
+                    val say = (if (locale.language == "de") "Der Verlauf der nächsten Stunden in ${hourly.city}." else "The next hours in ${hourly.city}.")
+                    return Reply(say, card = hourly, spoken = say, quiet = true)
+                }
                 val card = weather.card(intent, locale)
                 if (card != null) { val say = weather.spoken(card, locale.language != "de"); dialog.remember(org.stypox.dicio.iris.dialog.Entity("weather", card.city, mapOf("period" to card.period, "condition" to card.condition, "temperature" to card.temperature, "range" to card.range.orEmpty(), "rain" to (card.rainChance?.toString().orEmpty())))); Reply(say, card = card, spoken = say, quiet = true) }
                 else Reply(weather.answer(intent, locale))
@@ -622,6 +627,8 @@ class Assistant @Inject constructor(
             IntentKind.CALENDAR_CREATE -> advance(CalendarDraft.parse(raw, LocalDate.now()), locale, say)
         }
     }
+
+    private fun wantsHourly(text: String): Boolean = Regex("(?iu)(stündlich|stunde(n)?(verlauf|vorhersage|diagramm)|hourly|hour by hour|nächsten stunden|next (few )?hours)").containsMatchIn(text)
 
     private fun runFavorite(action: UserAction, say: (Situation, Map<String, String>) -> String): Reply {
         val ok = favorites.run(action)
@@ -742,7 +749,13 @@ class Assistant @Inject constructor(
             return if (a.card != null) Reply(a.text, card = a.card, spoken = a.spoken, quiet = true) else Reply(a.text, ok = a.spoken != null, spoken = a.spoken)
         }
         return when (label) {
-            "day_overview" -> { skill = "overview"; Reply(overview.speak(org.stypox.dicio.iris.chat.OverviewRequest(org.stypox.dicio.iris.nlu.SlotReader.wantsTomorrow(text)), locale)) }
+            "day_overview" -> { skill = "overview"
+                val request = org.stypox.dicio.iris.chat.OverviewRequest(org.stypox.dicio.iris.nlu.SlotReader.wantsTomorrow(text))
+                val spoken = overview.speak(request, locale)
+                // The same panel as on the start screen, for the day asked about; the full text is what is read aloud.
+                val glance = runCatching { overview.glance(locale, request.day(LocalDate.now())) }.getOrNull()
+                if (glance != null && (glance.weather != null || glance.events != null || glance.nextAlarm != null || glance.weatherNotice != null)) Reply(spoken, card = ChatCard.Overview(glance), spoken = spoken, quiet = true)
+                else Reply(spoken) }
             "battery" -> extraReply(extra(org.stypox.dicio.iris.actions.ExtraKind.BATTERY, ""), locale).let { r ->
                 if (frame.heads["attr"] != "length" || r.card == null) r else {
                     val left = device.batteryTimeLeft(!de) ?: (if (de) "Wie lange der Akku noch hält, sagt Android mir gerade nicht." else "Android does not tell me right now how long the battery will last.")
