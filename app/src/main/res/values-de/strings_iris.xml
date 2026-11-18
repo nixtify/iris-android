@@ -49,11 +49,11 @@
     <string name="onb_perm_allow">Erlauben</string>
     <string name="onb_perm_granted">Erlaubt</string>
     <string name="onb_ai_title">Online-KI (optional)</string>
-    <string name="onb_ai_body">Iris funktioniert auch ohne Online-Dienst. Hier siehst du, was auf dem Handy bleibt und was es verlassen könnte; nichts wird gesendet, bis du es einrichtest.</string>
-    <string name="onb_ai_note">Alles hier kannst du später unter Einstellungen, KI-Assistent ändern: Anbieter, Modell, Einwilligung und, wo ein Anbieter es bietet, eine Verbindungsprüfung.</string>
+    <string name="onb_ai_body">Iris funktioniert auch ohne Online-Dienst. Was du hier einstellst, ist dasselbe wie unter Einstellungen, KI-Assistent.</string>
+    <string name="onb_ai_note">Wenn die Online-KI aus ist oder ausfällt, wechselt Iris nicht von selbst den Anbieter und erfindet keine Antwort: Sie sagt, was fehlt. Alles auf dem Handy funktioniert weiter.</string>
     <string name="onb_ai_later">Weiter</string>
-    <string name="onb_done_title">Fertig</string>
-    <string name="onb_done_body">Das ist bereit. Alles andere geht später in den Einstellungen.</string>
+    <string name="onb_done_title">Alles bereit</string>
+    <string name="onb_done_body">So sieht es aus. Was „Aus“ ist, kannst du später in den Einstellungen einschalten.</string>
     <string name="onb_done_listen">Spracherkennung</string>
     <string name="onb_done_speak">Sprachausgabe</string>
     <string name="onb_done_mic">Mikrofon</string>
@@ -174,7 +174,6 @@
     <string name="onb_perm_listener">Zugriff auf Benachrichtigungen</string>
     <string name="onb_perm_listener_desc">Um Benachrichtigungen vorzulesen, wenn du fragst.</string>
     <string name="onb_perm_more">Wetter, Aufgaben, Schule und Lieder richtest du unter Einstellungen, Fähigkeiten ein.</string>
-    <string name="onb_ai_setup">Einrichten</string>
     <string name="ai_provider_custom">Eigener Server (OpenAI-kompatibel)</string>
     <string name="ai_provider_custom_desc">OpenAI, Groq, Mistral oder ein eigener Server.</string>
     <string name="ai_custom_setup">Noch nicht eingerichtet</string>
@@ -310,4 +309,16 @@
     <string name="untis_manual_off">Schule aus der Suche verwenden</string>
     <string name="weather_hourly_title">Temperatur pro Stunde (%1$s)</string>
     <string name="weather_hourly_range">Tiefstwert %1$d°, Höchstwert %2$d°</string>
+    <string name="services_section_songs">Lieder</string>
+    <string name="onb_services_title">Was Iris nutzen kann</string>
+    <string name="onb_services_body">Richte ein, was du jetzt willst, den Rest später in den Einstellungen. Jeder Schalter funktioniert wie dort.</string>
+    <string name="onb_done_notifications">Benachrichtigungen und Timer</string>
+    <string name="onb_done_call">Direkt anrufen</string>
+    <string name="onb_done_assistant">Standard-Assistent</string>
+    <string name="onb_done_weather">Wetter</string>
+    <string name="onb_done_tasks">Aufgaben</string>
+    <string name="onb_done_school">Schule</string>
+    <string name="onb_done_ai">Online-KI</string>
+    <string name="onb_done_on">An</string>
+    <string name="onb_done_off">Aus</string>
 </resources>

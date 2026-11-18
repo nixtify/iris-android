@@ -186,11 +186,11 @@
     <string name="onb_perm_allow">Allow</string>
     <string name="onb_perm_granted">Allowed</string>
     <string name="onb_ai_title">Online AI (optional)</string>
-    <string name="onb_ai_body">Iris works without any online service. Here is what stays on the phone and what could leave it; nothing is sent until you set it up.</string>
-    <string name="onb_ai_note">Everything here can be changed later in Settings, AI assistant: provider, model, consent and, where a provider offers one, a connection check.</string>
+    <string name="onb_ai_body">Iris works without any online service. What you set here is the same as in Settings, AI assistant.</string>
+    <string name="onb_ai_note">If the online AI is off or fails, Iris does not switch provider by herself and does not invent an answer: she says what is missing. Everything on the phone keeps working.</string>
     <string name="onb_ai_later">Continue</string>
     <string name="onb_done_title">You are set</string>
-    <string name="onb_done_body">Here is what is ready. Everything else can be done later in Settings.</string>
+    <string name="onb_done_body">This is where you stand. Anything marked “Off” can be turned on later in Settings.</string>
     <string name="onb_done_listen">Speech recognition</string>
     <string name="onb_done_speak">Voice output</string>
     <string name="onb_done_mic">Microphone</string>
@@ -311,7 +311,6 @@
     <string name="onb_perm_listener">Notification access</string>
     <string name="onb_perm_listener_desc">To read out notifications when you ask.</string>
     <string name="onb_perm_more">Weather, tasks, school and songs are set up in Settings, Skills.</string>
-    <string name="onb_ai_setup">Set up</string>
     <string name="ai_provider_custom">Own server (OpenAI-compatible)</string>
     <string name="ai_provider_custom_desc">OpenAI, Groq, Mistral or a server of your own.</string>
     <string name="ai_custom_setup">Not set up yet</string>
@@ -370,7 +369,7 @@
     <string name="tracker_write">Allow changes to my anime list</string>
     <string name="tracker_write_desc">Off by default. Lets Iris set an episode count or a list state in the tracker app, only after you said yes in the chat, one show at a time, at most ten changes per hour. The tracker only receives the show’s number and that one value: no titles, no account data. Needs the tracker’s own permission and a tracker version that supports it.</string>
     <string name="services_call_direct">Call directly</string>
-    <string name="services_call_direct_desc">Without it, “call X” only opens the phone app with the number filled in. With it, Iris places the call right away after you asked.</string>
+    <string name="services_call_direct_desc">Without it, the phone app opens with the number.</string>
     <string name="general_section_assistant">System assistant</string>
     <string name="speech_section_environment">Environment</string>
     <string name="speech_environment">Surroundings</string>
@@ -483,4 +482,16 @@
     <string name="untis_manual_off">Use the school from the search</string>
     <string name="weather_hourly_title">Temperature by hour (%1$s)</string>
     <string name="weather_hourly_range">Lowest %1$d°, highest %2$d°</string>
+    <string name="services_section_songs">Songs</string>
+    <string name="onb_services_title">What Iris can use</string>
+    <string name="onb_services_body">Set up what you want now, the rest later in Settings. Each switch works like in Settings.</string>
+    <string name="onb_done_notifications">Notifications and timers</string>
+    <string name="onb_done_call">Direct calling</string>
+    <string name="onb_done_assistant">Default assistant</string>
+    <string name="onb_done_weather">Weather</string>
+    <string name="onb_done_tasks">Tasks</string>
+    <string name="onb_done_school">School</string>
+    <string name="onb_done_ai">Online AI</string>
+    <string name="onb_done_on">On</string>
+    <string name="onb_done_off">Off</string>
 </resources>

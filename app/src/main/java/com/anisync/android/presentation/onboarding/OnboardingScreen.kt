@@ -88,7 +88,7 @@ import com.anisync.android.presentation.util.AppMotion
 import com.anisync.android.ui.theme.decorativeAvatarShape
 import java.util.Locale
 
-private const val TOTAL_STEPS = 4
+private const val TOTAL_STEPS = 5
 
 /**
  * First-run setup, built on AniSync's onboarding chrome (step header, headline, primary button, step
@@ -251,9 +251,9 @@ fun OnboardingScreen(
                         else android.provider.Settings.Secure.getString(context.contentResolver, "assistant")?.substringBefore('/') == context.packageName
                     }
                     PermissionCard(Icons.Outlined.AutoAwesome, stringResource(R.string.setup_assistant), stringResource(R.string.setup_assistant_detail), assistantReady) {
-                        val intent = if (Build.VERSION.SDK_INT >= 29) context.getSystemService(android.app.role.RoleManager::class.java)?.takeIf { it.isRoleAvailable(android.app.role.RoleManager.ROLE_ASSISTANT) }?.createRequestRoleIntent(android.app.role.RoleManager.ROLE_ASSISTANT) else null
-                        runCatching { context.startActivity(intent ?: android.content.Intent(android.provider.Settings.ACTION_VOICE_INPUT_SETTINGS)) }
-                            .recoverCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) }
+                        // The system's page "Digital assistant app": pick Iris there. (The role-request dialog gave no result on several phones.)
+                        val pages = listOf(android.provider.Settings.ACTION_VOICE_INPUT_SETTINGS, android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS, android.provider.Settings.ACTION_SETTINGS)
+                        for (page in pages) { if (runCatching { context.startActivity(android.content.Intent(page).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) break }
                     }
                     if (Build.VERSION.SDK_INT >= 31) {
                         val exactReady = remember(tick) { app.iris.local.ReminderScheduler(context).exactAllowed() }
@@ -263,8 +263,19 @@ fun OnboardingScreen(
                     }
                     OnboardingNote(stringResource(R.string.onb_perm_more))
                 }
-                OnboardingStep.AI -> StepScaffold(
+                OnboardingStep.SERVICES -> StepScaffold(
                     index = 4,
+                    title = stringResource(R.string.onb_services_title),
+                    body = stringResource(R.string.onb_services_body),
+                    onSkip = viewModel::next,
+                    onBack = viewModel::back,
+                    primaryText = stringResource(R.string.onboarding_continue),
+                    onPrimary = viewModel::next,
+                ) {
+                    com.anisync.android.presentation.settings.services.ServicesCompact()
+                }
+                OnboardingStep.AI -> StepScaffold(
+                    index = 5,
                     title = stringResource(R.string.onb_ai_title),
                     body = stringResource(R.string.onb_ai_body),
                     onSkip = viewModel::next,
@@ -272,17 +283,30 @@ fun OnboardingScreen(
                     primaryText = stringResource(R.string.onb_ai_later),
                     onPrimary = viewModel::next,
                 ) {
+                    // The same settings as Settings, AI assistant, in short form: what stays on the phone, then the live rows.
                     InfoCard(Icons.Outlined.PhoneAndroid, stringResource(R.string.onb_ai_local_title), stringResource(R.string.onb_ai_local_desc))
                     InfoCard(Icons.Outlined.Search, stringResource(R.string.onb_ai_browser_title), stringResource(R.string.onb_ai_browser_desc))
-                    InfoCard(Icons.Outlined.AutoAwesome, stringResource(R.string.onb_ai_online_title), stringResource(R.string.onb_ai_online_desc))
-                    InfoCard(Icons.Outlined.AutoAwesome, stringResource(R.string.ai_provider_openrouter), stringResource(R.string.onb_ai_openrouter_info), stringResource(R.string.onb_ai_setup)) { onOpen(OnboardingTarget.AI) }
-                    InfoCard(Icons.Outlined.AutoAwesome, stringResource(R.string.ai_provider_venice), stringResource(R.string.onb_ai_venice_info), stringResource(R.string.onb_ai_setup)) { onOpen(OnboardingTarget.AI) }
-                    InfoCard(Icons.Outlined.AutoAwesome, stringResource(R.string.ai_provider_lumo), stringResource(R.string.onb_ai_lumo_info), stringResource(R.string.onb_ai_setup)) { onOpen(OnboardingTarget.AI) }
-                    InfoCard(Icons.Outlined.Search, stringResource(R.string.onb_ai_research_title), stringResource(R.string.onb_ai_research_desc), stringResource(R.string.onb_ai_setup)) { onOpen(OnboardingTarget.AI) }
-                    InfoCard(Icons.Outlined.CloudDownload, stringResource(R.string.onb_ai_fallback_title), stringResource(R.string.onb_ai_fallback_desc))
+                    com.anisync.android.presentation.settings.ai.AiProviderCompact(onOpenLumoSignIn = { onOpen(OnboardingTarget.LUMO_SIGN_IN) })
                     OnboardingNote(stringResource(R.string.onb_ai_note))
                 }
                 OnboardingStep.DONE -> DoneStep(
+                    others = run {
+                        val on = stringResource(R.string.onb_done_on); val off = stringResource(R.string.onb_done_off)
+                        remember(tick) {
+                            fun row(label: Int, ready: Boolean) = Triple(context.getString(label), ready, if (ready) on else off)
+                            val assistant = if (Build.VERSION.SDK_INT >= 29) context.getSystemService(android.app.role.RoleManager::class.java)?.isRoleHeld(android.app.role.RoleManager.ROLE_ASSISTANT) == true
+                                else android.provider.Settings.Secure.getString(context.contentResolver, "assistant")?.substringBefore('/') == context.packageName
+                            listOf(
+                                row(R.string.onb_done_notifications, state.notificationsGranted || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU),
+                                row(R.string.onb_done_call, callGranted),
+                                row(R.string.onb_done_assistant, assistant),
+                                row(R.string.onb_done_weather, org.stypox.dicio.iris.weather.WeatherStore.enabled(context)),
+                                row(R.string.onb_done_tasks, app.iris.skills.TasksChoice.enabled(context)),
+                                row(R.string.onb_done_school, app.iris.skills.UntisService(context).configured),
+                                row(R.string.onb_done_ai, org.stypox.dicio.iris.provider.IrisCloudPreferences.openRouterConsent(context)),
+                            )
+                        }
+                    },
                     listenReady = state.listenAvailable,
                     speakReady = state.speakAvailable,
                     micReady = state.micGranted,
@@ -378,7 +402,7 @@ internal fun WelcomeStep(onStart: () -> Unit) {
 }
 
 @Composable
-internal fun DoneStep(listenReady: Boolean, speakReady: Boolean, micReady: Boolean, listenCheck: SetupCheck = SetupCheck.IDLE, speakCheck: SetupCheck = SetupCheck.IDLE, onFinish: () -> Unit) {
+internal fun DoneStep(listenReady: Boolean, speakReady: Boolean, micReady: Boolean, listenCheck: SetupCheck = SetupCheck.IDLE, speakCheck: SetupCheck = SetupCheck.IDLE, others: List<Triple<String, Boolean, String>> = emptyList(), onFinish: () -> Unit) {
     val margin = onboardingMargin()
     Column(modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = margin)) {
         Column(
@@ -403,6 +427,8 @@ internal fun DoneStep(listenReady: Boolean, speakReady: Boolean, micReady: Boole
                     else -> R.string.onb_done_later
                 }))
                 StatusRow(stringResource(R.string.onb_done_mic), micReady, stringResource(if (micReady) R.string.onb_perm_granted else R.string.onb_done_later))
+                // What the later steps set up: one line each, so the end of setup says where everything stands.
+                others.forEach { (label, on, detail) -> StatusRow(label, on, detail) }
             }
             Spacer(Modifier.height(16.dp))
             OnboardingNote(stringResource(R.string.onb_done_note))
@@ -464,4 +490,4 @@ private fun InfoCard(icon: ImageVector, title: String, body: String, action: Str
 }
 
 /** Where first-run setup hands over to: a settings page that finishes what the step only started. */
-enum class OnboardingTarget { SPEECH_MODELS, VOICE_ENGINES, BUILT_IN_MODELS, AI }
+enum class OnboardingTarget { SPEECH_MODELS, VOICE_ENGINES, BUILT_IN_MODELS, AI, LUMO_SIGN_IN }

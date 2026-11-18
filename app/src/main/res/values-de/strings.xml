@@ -79,7 +79,7 @@
     <string name="tracker_write">Änderungen an meiner Anime-Liste erlauben</string>
     <string name="tracker_write_desc">Standardmäßig aus. Erlaubt Iris, in der Tracker-App eine Folgenzahl oder einen Listenstatus zu setzen, nur nachdem du im Chat Ja gesagt hast, immer für eine Serie und höchstens zehn Änderungen pro Stunde. Der Tracker bekommt nur die Nummer der Serie und diesen einen Wert: keine Titel, keine Kontodaten. Braucht die eigene Erlaubnis des Trackers und eine Tracker-Version, die das unterstützt.</string>
     <string name="services_call_direct">Direkt anrufen</string>
-    <string name="services_call_direct_desc">Ohne das öffnet „ruf X an“ nur die Telefon-App mit der Nummer. Mit der Erlaubnis wählt Iris sofort, nachdem du darum gebeten hast.</string>
+    <string name="services_call_direct_desc">Ohne sie öffnet sich die Telefon-App mit der Nummer.</string>
     <string name="general_section_assistant">Systemassistent</string>
     <string name="speech_section_environment">Umgebung</string>
     <string name="speech_environment">Umgebung</string>

@@ -134,6 +134,7 @@ fun IrisNavHost(
                             com.anisync.android.presentation.onboarding.OnboardingTarget.VOICE_ENGINES -> navController.navigate(SettingsVoiceEngines)
                             com.anisync.android.presentation.onboarding.OnboardingTarget.BUILT_IN_MODELS -> navController.navigate(SettingsSpeechBuiltInModels)
                             com.anisync.android.presentation.onboarding.OnboardingTarget.AI -> navController.navigate(SettingsAiProvider)
+                            com.anisync.android.presentation.onboarding.OnboardingTarget.LUMO_SIGN_IN -> navController.navigate(LumoSignIn)
                         }
                     },
                     onFinished = { target ->
@@ -143,6 +144,7 @@ fun IrisNavHost(
                             com.anisync.android.presentation.onboarding.OnboardingTarget.VOICE_ENGINES -> navController.navigate(SettingsVoiceEngines)
                             com.anisync.android.presentation.onboarding.OnboardingTarget.BUILT_IN_MODELS -> navController.navigate(SettingsSpeechBuiltInModels)
                             com.anisync.android.presentation.onboarding.OnboardingTarget.AI -> navController.navigate(SettingsAiProvider)
+                            com.anisync.android.presentation.onboarding.OnboardingTarget.LUMO_SIGN_IN -> navController.navigate(LumoSignIn)
                             null -> Unit
                         }
                     },
