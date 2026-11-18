@@ -55,8 +55,7 @@ class CoreBridgeTestPlan {
         val raw = """Plan: {"version":2,"actions":[{"type":"reminder.create","title":"Schuhhaus Müller","date":"$tomorrow","time":"16:00"}]}"""
         val outcome = CoreBridge.planValidate(context, raw, "de")!!
         assertEquals("actions", outcome.getString("kind"))
-        val action = outcome.getJSONArray("actions").getJSONObject(0)
-        val reply = CoreBridge.execute(context, action.getString("id"), action.getJSONObject("args"), "de")!!
+        val reply = CoreBridge.planRun(context, outcome.getJSONArray("actions"), "de")!!
         assertTrue(reply.text, reply.ok)
         val reminders = store.all(EntryKind.REMINDER)
         assertEquals(1, reminders.size)

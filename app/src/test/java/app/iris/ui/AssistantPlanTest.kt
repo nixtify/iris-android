@@ -9,6 +9,7 @@ import app.iris.local.LocalStore
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -40,6 +41,14 @@ class AssistantPlanTest {
         assistant.planTransport = { _, _ -> providerCalls++; replies.removeFirst() }
     }
 
+    @org.junit.After fun reset() {
+        // the settings objects keep state across tests of one run: leave them as a fresh install has them
+        org.stypox.dicio.iris.provider.IrisCloudPreferences.setAiLevel(context, 2)
+        org.stypox.dicio.iris.provider.IrisCloudPreferences.setOpenRouterConsent(context, false)
+        org.stypox.dicio.iris.lumo.LumoPreferences.setEnabled(context, false)
+        app.iris.core.CoreBridge.eventWriterForTests = null
+    }
+
     private fun say(text: String): Reply {
         val out = java.util.concurrent.atomic.AtomicReference<Reply>()
         val t = Thread { out.set(try { runBlocking { assistant.respond(text) } } catch (e: Throwable) { Reply("<<CRASH ${e.javaClass.simpleName}: ${e.message?.take(80)}>>") }) }
@@ -50,6 +59,7 @@ class AssistantPlanTest {
     }
 
     @Test fun aLongDismissalEndsTheQuestionWithoutAnotherProviderCall() {
+        replies += """{"version":2,"actions":[{"type":"timer.set","seconds":600,"label":"Nudeln"}]}"""
         say("Stell mir einen Timer auf zehn Minuten für die Nudeln")
         val timers = store.all(EntryKind.TIMER).size
         assertEquals(1, timers)
@@ -79,7 +89,7 @@ class AssistantPlanTest {
         assertEquals(r.text, 1, providerCalls)
         assertTrue(r.text, store.all(EntryKind.TIMER).isEmpty())
         assertFalse(r.text, r.ok)
-        assertTrue(r.text, r.text.contains("Noch offen: 1 Schritt"))
+        assertTrue(r.text, r.text.contains("Noch offen: ein Schritt"))
     }
 
     @Test fun whatWasDoneIsReportedWhenALaterStepFails() {
@@ -88,16 +98,6 @@ class AssistantPlanTest {
         assertEquals(1, store.all(EntryKind.TIMER).size)
         assertFalse(r.text, r.ok)
         assertTrue(r.text, r.text.contains("Nudeln"))
-    }
-
-    @Test fun anAskedConfirmationOfTheCalendarStillApplies() {
-        // the calendar is offered once the permission is there; the event is written only after the user says yes
-        org.robolectric.Shadows.shadowOf(context).grantPermissions(android.Manifest.permission.WRITE_CALENDAR)
-        val day = LocalDate.now().plusDays(1)
-        replies += """{"version":2,"actions":[{"type":"calendar.event","title":"Zahnarzt","date":"$day","time":"15:00"}]}"""
-        val r = say("Trag morgen um fünfzehn Uhr den Zahnarzt in den Kalender ein und erinnere mich danach daran bitte")
-        assertTrue(r.text, assistant.awaitingAnswer)
-        assertTrue(r.text, r.text.contains("Kalender"))
     }
 
     @Test fun theActionsAreCarriedOutThroughTheCoreWithoutBeingReadAgain() {
@@ -115,5 +115,142 @@ class AssistantPlanTest {
         assertEquals(1, providerCalls)
         assertEquals(1, store.all(EntryKind.NOTE).size)
         assertEquals("Wecker für 16 und 1", store.all(EntryKind.NOTE)[0].title)
+    }
+
+    // ---- a plan that waits for a confirmation goes on exactly once ----
+
+    private val zone = java.time.ZoneId.of("America/New_York")
+    private val written = mutableListOf<Triple<String, Long, Int>>()   // title, start, reminders that existed when it was written
+
+    private fun calendarAllowed() {
+        org.robolectric.Shadows.shadowOf(context).grantPermissions(android.Manifest.permission.WRITE_CALENDAR)
+        org.stypox.dicio.iris.provider.IrisCloudPreferences.setOpenRouterConsent(context, true)
+        app.iris.core.CoreBridge.eventWriterForTests = { e -> written += Triple(e.getString("title"), e.getLong("start_at"), store.all(EntryKind.REMINDER).size); "Test" }
+    }
+
+    private fun at(day: LocalDate, hh: Int, mm: Int) = day.atTime(hh, mm).atZone(zone).toInstant().toEpochMilli()
+
+    private fun eventAndReminder(): String {
+        val day = java.time.LocalDate.now(zone).plusDays(1)
+        return """{"version":2,"actions":[{"type":"calendar.event","title":"Zahnarzt","date":"$day","time":"16:30"},{"type":"reminder.create","title":"Zahnarzt","date":"$day","time":"16:00"}]}"""
+    }
+
+    private val order = "Leg morgen um 16:30 einen Termin an und erinnere mich 30 Minuten vorher."
+
+    @Test fun aYesAfterTheQuestionCreatesTheEventAndTheReminderExactlyOnceInTheDeviceZone() {
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone(zone))
+        calendarAllowed()
+        replies += eventAndReminder()
+        val asked = say(order)
+        assertTrue(asked.text, assistant.awaitingAnswer)
+        assertEquals("one provider call for the order", 1, providerCalls)
+        assertTrue("nothing before the answer", written.isEmpty() && store.all(EntryKind.REMINDER).isEmpty())
+        val done = say("Ja")
+        assertEquals("the answer is not planned again", 1, providerCalls)
+        val day = java.time.LocalDate.now(zone).plusDays(1)
+        assertEquals(done.text, listOf(Triple("Zahnarzt", at(day, 16, 30), 0)), written)   // the event came first: no reminder yet
+        val reminders = store.all(EntryKind.REMINDER)
+        assertEquals(done.text, listOf(at(day, 16, 0)), reminders.map { it.dueAt })
+        // a second yes does nothing again
+        say("Ja")
+        assertEquals(1, written.size)
+        assertEquals(1, store.all(EntryKind.REMINDER).size)
+    }
+
+    @Test fun aNoALetItBeOrAnUnclearResultStartsNothingThatWaits() {
+        calendarAllowed()
+        for (answer in listOf("Nein", "Lassen wir's")) {
+            written.clear(); store.all(EntryKind.REMINDER).forEach { store.delete(it.id) }
+            app.iris.core.CoreBridge.reset(); assistant = Assistant(context); assistant.planTransport = { _, _ -> providerCalls++; replies.removeFirst() }
+            replies += eventAndReminder()
+            say(order)
+            say(answer)
+            assertTrue(answer, written.isEmpty())
+            assertTrue("$answer: the waiting reminder must not start", store.all(EntryKind.REMINDER).isEmpty())
+            say("Ja")
+            assertTrue("$answer: and a later yes finds nothing waiting", store.all(EntryKind.REMINDER).isEmpty() && written.isEmpty())
+        }
+        // the calendar cannot be written: the confirmed step has an unclear result, so the reminder after it does not start
+        written.clear()
+        app.iris.core.CoreBridge.reset(); assistant = Assistant(context); assistant.planTransport = { _, _ -> providerCalls++; replies.removeFirst() }
+        app.iris.core.CoreBridge.eventWriterForTests = { null }
+        replies += eventAndReminder()
+        say(order)
+        val failed = say("Ja")
+        assertFalse(failed.text, failed.ok)
+        assertTrue(store.all(EntryKind.REMINDER).isEmpty())
+    }
+
+    @Test fun anotherRequestInsteadOfTheAnswerDropsTheWaitingStep() {
+        calendarAllowed()
+        replies += eventAndReminder()
+        say(order)
+        say("Wie spät ist es")
+        say("Ja")
+        assertTrue(written.isEmpty() && store.all(EntryKind.REMINDER).isEmpty())
+    }
+
+    // ---- steps of the app, in order ----
+
+    @Test fun aStepOfTheAppRunsInOrderAndTheRestFollowsOnce() {
+        replies += """{"version":2,"actions":[{"type":"battery.show"},{"type":"timer.set","seconds":600,"label":"Nudeln"}]}"""
+        val r = say("Wie voll ist der Akku und stelle danach einen Timer auf zehn Minuten für die Nudeln bitte")
+        assertEquals(r.text, 1, providerCalls)
+        assertEquals(r.text, 1, store.all(EntryKind.TIMER).size)
+        assertTrue(r.text, r.ok)
+        say("Ja")
+        assertEquals("nothing runs twice", 1, store.all(EntryKind.TIMER).size)
+    }
+
+    @Test fun aStepOfTheAppThatFailsEndsThePlan() {
+        // no flashlight in the test phone: the step fails, so the timer after it must not start
+        replies += """{"version":2,"actions":[{"type":"flashlight.set","on":true},{"type":"timer.set","seconds":600,"label":"Nudeln"}]}"""
+        val r = say("Mach die Taschenlampe an und danach stelle einen Timer auf zehn Minuten für die Nudeln bitte")
+        assertEquals(r.text, 1, providerCalls)
+        assertFalse(r.text, r.ok)
+        assertTrue(store.all(EntryKind.TIMER).isEmpty())
+        assertTrue(r.text, r.text.contains("Noch offen"))
+    }
+
+    // ---- a plain command needs no provider, at every level ----
+
+    @Test fun aPlainCommandNeverCallsTheProviderAtAnyLevel() {
+        for (level in 1..4) {
+            org.stypox.dicio.iris.provider.IrisCloudPreferences.setAiLevel(context, level)
+            say("Mach bitte mal die Taschenlampe an für mich")
+            say("Wie voll ist der Akku")
+        }
+        assertEquals(0, providerCalls)
+    }
+
+    // ---- the provider does not answer: safe, and not the same as a rejected reply ----
+
+    private fun clockApp() {
+        val info = android.content.pm.ResolveInfo().apply { activityInfo = android.content.pm.ActivityInfo().apply { packageName = "com.test.clock"; name = "Clock" } }
+        org.robolectric.Shadows.shadowOf(context.packageManager).addResolveInfoForIntent(android.content.Intent(android.provider.AlarmClock.ACTION_SET_ALARM), info)
+    }
+
+    private val ambiguousAlarm = "Kannst du bitte einen Wecker für 16 und 1 erstellen? Er soll mich wecken halt, das freue ich mich schon auf."
+
+    @Test fun aTimeoutOfTheProviderNeverSetsAnAlarmThroughTheLocalReading() {
+        clockApp()
+        assistant.planTransport = { _, _ -> providerCalls++; throw java.net.SocketTimeoutException("timeout") }
+        val r = say(ambiguousAlarm)
+        assertEquals(1, providerCalls)
+        assertFalse(r.text, r.ok)
+        assertTrue(r.text, r.text.contains("nichts geändert"))
+        assertNull("no alarm was asked of the clock app", org.robolectric.Shadows.shadowOf(context as android.app.Application).nextStartedActivity)
+        assertTrue(store.all(EntryKind.REMINDER).isEmpty() && store.all(EntryKind.TIMER).isEmpty())
+        assertFalse(assistant.awaitingAnswer)
+    }
+
+    @Test fun aFormallyRejectedAnswerIsAnotherCaseAndAlsoSetsNoAlarm() {
+        clockApp()
+        replies += """{"version":2,"actions":[{"type":"alarm.set","time":"7:00"}]}"""
+        val r = say(ambiguousAlarm)
+        assertEquals(1, providerCalls)
+        assertFalse(r.text, r.ok)
+        assertTrue(r.text, r.text.contains("nicht sicher"))
+        assertNull(org.robolectric.Shadows.shadowOf(context as android.app.Application).nextStartedActivity)
     }
 }
