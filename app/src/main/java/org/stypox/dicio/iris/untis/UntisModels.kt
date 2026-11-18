@@ -85,6 +85,25 @@ object UntisParse {
         return out.sortedWith(compareBy({ it.date }, { it.start ?: LocalTime.MIN }))
     }
 
+    /**
+     * Message text as a person reads it. Untis sends subjects and previews with markup and entities ("<p>Elternbrief&nbsp;&amp;
+     * Termine</p>", "&#228;"); shown raw, they are unreadable. Tags go (line breaks become spaces), entities are decoded,
+     * control characters and runs of blanks collapse into single spaces.
+     */
+    fun plain(text: String): String {
+        val noTags = text.replace(Regex("(?i)<\\s*br\\s*/?>|</\\s*(p|div|li|tr|h[1-6])\\s*>"), " ").replace(Regex("<[^>]*>"), "")
+        val named = mapOf("amp" to "&", "lt" to "<", "gt" to ">", "quot" to "\"", "apos" to "'", "nbsp" to " ", "auml" to "ä", "ouml" to "ö", "uuml" to "ü", "Auml" to "Ä", "Ouml" to "Ö", "Uuml" to "Ü", "szlig" to "ß", "euro" to "€", "ndash" to "–", "mdash" to "—", "bdquo" to "„", "ldquo" to "“", "rdquo" to "”", "hellip" to "…")
+        val decoded = Regex("&(#x[0-9a-fA-F]+|#[0-9]+|[a-zA-Z]+);").replace(noTags) { m ->
+            val k = m.groupValues[1]
+            when {
+                k.startsWith("#x") || k.startsWith("#X") -> k.substring(2).toIntOrNull(16)?.let { cp -> if (Character.isValidCodePoint(cp)) String(Character.toChars(cp)) else null }
+                k.startsWith("#") -> k.substring(1).toIntOrNull()?.let { cp -> if (Character.isValidCodePoint(cp)) String(Character.toChars(cp)) else null }
+                else -> named[k]
+            } ?: m.value
+        }
+        return decoded.filter { !it.isISOControl() || it == '\n' || it == '\t' }.replace(Regex("\\s+"), " ").trim()
+    }
+
     /** Inbox answer: {"incomingMessages":[{"subject","sender":{"displayName"},"sentDateTime","contentPreview","isRead"}]}; unknown shapes give an empty list. */
     fun messages(raw: String): List<UntisMessage> {
         val root = try { JSONObject(raw) } catch (_: Exception) { return emptyList() }
@@ -92,10 +111,10 @@ object UntisParse {
         val out = ArrayList<UntisMessage>()
         for (i in 0 until arr.length()) {
             val o = arr.optJSONObject(i) ?: continue
-            val subject = o.optString("subject").trim().take(160).ifBlank { continue }
-            val sender = (o.optJSONObject("sender")?.optString("displayName") ?: o.optString("sender")).trim().take(80)
+            val subject = plain(o.optString("subject")).take(160).ifBlank { continue }
+            val sender = plain(o.optJSONObject("sender")?.optString("displayName") ?: o.optString("sender")).take(80)
             val sent = o.optString("sentDateTime").takeIf { it.length >= 16 }?.let { try { java.time.LocalDateTime.parse(it.take(19)) } catch (_: Exception) { null } }
-            out += UntisMessage(subject, sender, sent, o.optString("contentPreview").trim().take(200), !o.optBoolean("isRead", true))
+            out += UntisMessage(subject, sender, sent, plain(o.optString("contentPreview")).take(200), !o.optBoolean("isRead", true))
         }
         return out.sortedByDescending { it.sent }
     }
