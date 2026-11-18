@@ -9,7 +9,7 @@
     <string name="onb_ai_online_title">Online AI</string>
     <string name="onb_ai_online_desc">Answers questions Iris cannot solve herself and holds conversations. Questions and a little context go to the provider you pick; contacts, appointments and notifications stay on the phone. Off until you allow it.</string>
     <string name="onb_ai_openrouter_info">Your own key. Free models exist; paid models only if you allow them, billed by OpenRouter. The question goes to OpenRouter and the model provider behind it.</string>
-    <string name="onb_ai_venice_info">Your own key, billed by Venice. Questions stay encrypted up to a runtime you approve first.</string>
+    <string name="onb_ai_venice_info">Your own key, billed by Venice. Questions are encrypted for a secure enclave (TEE) at Venice, and you approve its fingerprint before the first question.</string>
     <string name="onb_ai_lumo_info">Proton\'s Lumo through its web page after you sign in. No key. Your questions go to Proton.</string>
     <string name="onb_ai_research_title">Research AI (optional)</string>
     <string name="onb_ai_research_desc">A separate, stronger model only for knowledge questions. It gets the question alone, with no memory or app data, and uses its provider\'s own key and costs. Chosen in the AI settings.</string>

@@ -9,7 +9,7 @@
     <string name="onb_ai_online_title">Online-KI</string>
     <string name="onb_ai_online_desc">Beantwortet Fragen, die Iris nicht selbst lösen kann, und führt Gespräche. Fragen und etwas Kontext gehen an den gewählten Anbieter; Kontakte, Termine und Benachrichtigungen bleiben auf dem Handy. Aus, bis du sie erlaubst.</string>
     <string name="onb_ai_openrouter_info">Eigener Schlüssel. Es gibt kostenlose Modelle; bezahlte nur, wenn du sie erlaubst, abgerechnet von OpenRouter. Die Frage geht an OpenRouter und den Modellanbieter dahinter.</string>
-    <string name="onb_ai_venice_info">Eigener Schlüssel, von Venice abgerechnet. Fragen bleiben bis zu einer Laufzeit verschlüsselt, die du vorher bestätigst.</string>
+    <string name="onb_ai_venice_info">Eigener Schlüssel, von Venice abgerechnet. Fragen werden für eine sichere Umgebung (TEE) bei Venice verschlüsselt; ihren Fingerabdruck bestätigst du vor der ersten Frage.</string>
     <string name="onb_ai_lumo_info">Protons Lumo über seine Webseite, nachdem du dich angemeldet hast. Kein Schlüssel. Deine Fragen gehen an Proton.</string>
     <string name="onb_ai_research_title">Recherche-KI (optional)</string>
     <string name="onb_ai_research_desc">Ein eigenes, stärkeres Modell nur für Wissensfragen. Es bekommt nur die Frage, ohne Gedächtnis und App-Daten, und nutzt Schlüssel und Kosten seines Anbieters. Wird in den KI-Einstellungen gewählt.</string>
