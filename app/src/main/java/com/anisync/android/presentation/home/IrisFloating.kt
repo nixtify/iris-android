@@ -382,6 +382,12 @@ fun FloatingMicButton(
 }
 
 /**
+ * The one-line bar is 60 dp tall and the microphone 68 dp. Both stand on the same lower edge (so the bar grows upward and the
+ * microphone never drifts), and the bar is lifted by half the difference so that a single line is centred on the microphone, as before.
+ */
+private val ComposerLift = 4.dp
+
+/**
  * Lays the composer and the microphone out the way the "Bottom bar" setting says: floating keeps
  * both detached with margins, anchored docks them into one full-width bar with rounded top corners.
  */
@@ -403,7 +409,7 @@ fun FloatingControls(
                 .fillMaxWidth()
                 .padding(start = FloatingEdge, end = FloatingEdge, bottom = bottomInset + 12.dp),
         ) {
-            composer(Modifier.weight(1f))
+            composer(Modifier.weight(1f).padding(bottom = ComposerLift))
             mic(Modifier)
         }
 
@@ -420,7 +426,7 @@ fun FloatingControls(
                     start = 12.dp, end = 12.dp, top = 12.dp, bottom = bottomInset + 12.dp
                 ),
             ) {
-                composer(Modifier.weight(1f))
+                composer(Modifier.weight(1f).padding(bottom = ComposerLift))
                 mic(Modifier)
             }
         }
