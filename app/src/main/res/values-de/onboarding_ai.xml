@@ -1,9 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="onb_perm_call">Direkt anrufen (optional)</string>
-    <string name="onb_perm_call_desc">Optional. Ohne sie öffnet „Ruf Anna an“ die Telefon-App mit der Nummer.</string>
-    <string name="onb_ai_local_title">Auf dem Handy, immer</string>
-    <string name="onb_ai_local_desc">Timer, Erinnerungen, Listen, Notizen, der Kalender und die meisten Befehle werden auf dem Handy verstanden. Nichts wird versendet. Wenn du diesen Schritt überspringst, bleibt das alles erhalten.</string>
-    <string name="onb_ai_browser_title">Browsersuche</string>
-    <string name="onb_ai_browser_desc">„Suche nach …“ öffnet eine Ergebnisseite im Browser. Die Suchwörter gehen an die Suchmaschine, nicht an eine KI. Die Suchmaschine wählst du unter Einstellungen, Fähigkeiten, Suchmaschine; wenn du eine im Satz nennst („mit DuckDuckGo“), gilt immer diese.</string>
+    <string name="onb_perm_call_desc">Direkt wählen.</string>
 </resources>
