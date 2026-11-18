@@ -237,7 +237,7 @@ fun HomeScreen(
             ) {
                 items(lines.asReversed(), key = { it.id }) { line -> ConversationItem(line, viewModel) }
                 // Oldest at the far end of the list: the glance card heads the conversation.
-                glance?.takeIf { it.weather != null || it.events != null || it.nextAlarm != null }?.let { g -> item(key = "glance") { com.anisync.android.presentation.home.cards.GlanceCard(g) } }
+                glance?.takeIf { it.weather != null || it.events != null || it.nextAlarm != null || it.weatherNotice != null }?.let { g -> item(key = "glance") { val weekAsk = stringResource(R.string.glance_week_query); com.anisync.android.presentation.home.cards.GlanceCard(g, onWeek = if (g.weather != null) ({ viewModel.send(weekAsk) }) else null) } }
             }
 
             // Text fades out behind the controls instead of being cut off by them.

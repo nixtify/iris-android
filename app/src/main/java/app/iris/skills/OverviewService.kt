@@ -35,6 +35,9 @@ data class Glance(
     /** null when the calendar cannot be read; empty when there is simply nothing today. */
     val events: List<OverviewEvent>?,
     val nextAlarm: String?,
+    /** Why there is no weather although the connection is on (stale, no place, nothing received); null when fine or switched off. */
+    val weatherNotice: WeatherService.Notice? = null,
+    val hourly: app.iris.assistant.ChatCard.WeatherHourly? = null,
 )
 
 class OverviewService(
@@ -66,7 +69,8 @@ class OverviewService(
             ClockFormat.withSuffix(context, it.toLocalTime(), locale)
         }
         val card = try { weather.card(RoutedIntent(IntentKind.WEATHER, DateSlot(today, Period.DAY)), locale) } catch (_: Exception) { null }
-        return Glance(DailyOverview.dateText(today, locale), card, events, alarmText)
+        val hourly = try { weather.hourly(locale) } catch (_: Exception) { null }
+        return Glance(DailyOverview.dateText(today, locale), card, events, alarmText, if (card == null) weather.notice() else null, hourly)
     }
 
     private suspend fun events(day: LocalDate, en: Boolean, locale: Locale): Source<List<OverviewEvent>> {

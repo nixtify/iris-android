@@ -167,6 +167,9 @@ class HomeViewModel @Inject constructor(
     val glance: StateFlow<app.iris.skills.Glance?> = _glance
     fun refreshGlance() { viewModelScope.launch { _glance.value = runCatching { assistant.glance() }.getOrNull() } }
 
+    // A new forecast from Breezy Weather refreshes the visible overview without leaving and re-entering the app.
+    init { viewModelScope.launch { org.stypox.dicio.iris.weather.WeatherStore.changes(appContext).collect { refreshGlance() } } }
+
     init { viewModelScope.launch { runCatching { voice.warmUp() } }; viewModelScope.launch { runCatching { speech.warmUp() } }; assistant.warmUpNlu(); refreshGlance() }
 
     /** Readings of the last sentence Iris was not sure about; shown as one thought cloud until one is tapped or the next line is sent. */

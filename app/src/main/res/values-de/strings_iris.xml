@@ -291,4 +291,14 @@
     <string name="card_title_messages">Schulnachrichten</string>
     <string name="tasks_org_use_title">Tasks.org-App verwenden</string>
     <string name="tasks_org_use_desc">Aus: Erinnerungen, Listen und Notizen bleiben in Iris. An: mit „in Tasks“ nutzt du die Tasks-App.</string>
+    <string name="glance_week_action">Woche anzeigen</string>
+    <string name="glance_week_query">Wie wird das Wetter diese Woche?</string>
+    <string name="glance_weather_no_data">Breezy Weather hat noch keine Vorhersage gesendet. Öffne Breezy Weather einmal.</string>
+    <string name="glance_weather_no_place">Wetter ist an, aber kein Ort gewählt. Wähle einen unter Einstellungen, Fähigkeiten.</string>
+    <string name="glance_weather_city_missing">Der gewählte Ort ist in den Daten von Breezy Weather nicht enthalten. Prüfe den Ort unter Einstellungen, Fähigkeiten.</string>
+    <string name="glance_weather_stale">Die Vorhersage von Breezy Weather ist veraltet. Öffne Breezy Weather, damit sie sich aktualisiert.</string>
+    <plurals name="weather_hours_missing">
+        <item quantity="one">%d Stunde wurde nicht gesendet und fehlt.</item>
+        <item quantity="other">%d Stunden wurden nicht gesendet und fehlen.</item>
+    </plurals>
 </resources>

@@ -463,4 +463,14 @@
     <string name="reminder_dest_tasks">Reminders go to the task list (CalDAV)</string>
     <string name="reminder_dest_calendar">Reminders go to the calendar</string>
     <string name="reminder_dest_both">Reminders go to both</string>
+    <string name="glance_week_action">Show the week</string>
+    <string name="glance_week_query">How is the weather this week?</string>
+    <string name="glance_weather_no_data">Breezy Weather has not sent a forecast yet. Open Breezy Weather once.</string>
+    <string name="glance_weather_no_place">Weather is on, but no place is chosen. Pick one in Settings, Skills.</string>
+    <string name="glance_weather_city_missing">Your chosen place is not in what Breezy Weather sent. Check the place in Settings, Skills.</string>
+    <string name="glance_weather_stale">The forecast from Breezy Weather is out of date. Open Breezy Weather to refresh it.</string>
+    <plurals name="weather_hours_missing">
+        <item quantity="one">%d hour was not sent and is left out.</item>
+        <item quantity="other">%d hours were not sent and are left out.</item>
+    </plurals>
 </resources>

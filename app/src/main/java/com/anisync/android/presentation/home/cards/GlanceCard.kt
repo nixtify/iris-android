@@ -1,6 +1,7 @@
 package com.anisync.android.presentation.home.cards
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,18 +31,20 @@ import com.anisync.android.R
  * next alarm. It only shows what could really be read; a part that is not available is left out, not faked.
  */
 @Composable
-fun GlanceCard(glance: Glance, modifier: Modifier = Modifier) {
+fun GlanceCard(glance: Glance, modifier: Modifier = Modifier, onWeek: (() -> Unit)? = null) {
     val w = glance.weather
+    // Every weather surface moves: with no day card (only hours) the hours' dominant weather is the backdrop.
+    val kind = w?.kind ?: glance.hourly?.dominantKind
     val shape = RoundedCornerShape(32.dp)
-    val bg = if (w != null) Modifier.background(Brush.verticalGradient(skyColors(w.kind))) else Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh)
-    val fg = if (w != null) Color.White else MaterialTheme.colorScheme.onSurface
+    val bg = if (kind != null) Modifier.background(Brush.verticalGradient(skyColors(kind))) else Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh)
+    val fg = if (kind != null) Color.White else MaterialTheme.colorScheme.onSurface
     val soft = fg.copy(alpha = 0.8f)
     Box(modifier.fillMaxWidth().heightIn(min = 220.dp).clip(shape).then(bg)) {
-        if (w != null) WeatherBackdrop(w.kind, Modifier.matchParentSize())
+        if (kind != null) WeatherBackdrop(kind, Modifier.matchParentSize())
         Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(glance.date, color = soft, fontSize = 14.sp)
             if (w != null) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween) {
+                Row(Modifier.fillMaxWidth().let { m -> if (onWeek != null) m.clickable(onClickLabel = stringResource(R.string.glance_week_action), onClick = onWeek) else m }, verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(Modifier.weight(1f)) {
                         Text(w.city, color = fg, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                         Text(w.condition, color = soft, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -49,6 +52,16 @@ fun GlanceCard(glance: Glance, modifier: Modifier = Modifier) {
                     }
                     Text(w.temperature, color = fg, fontWeight = FontWeight.Light, fontSize = 48.sp)
                 }
+            }
+            glance.hourly?.let { WeatherHourlyChart(it) }
+            if (w == null) glance.weatherNotice?.let { n ->
+                // Switched on but nothing to show: say which step is missing, like the other states.
+                Text(stringResource(when (n) {
+                    app.iris.skills.WeatherService.Notice.NO_DATA -> R.string.glance_weather_no_data
+                    app.iris.skills.WeatherService.Notice.NO_PLACE -> R.string.glance_weather_no_place
+                    app.iris.skills.WeatherService.Notice.CITY_MISSING -> R.string.glance_weather_city_missing
+                    app.iris.skills.WeatherService.Notice.STALE -> R.string.glance_weather_stale
+                }), color = soft, fontSize = 14.sp)
             }
             val events = glance.events
             if (events != null) {

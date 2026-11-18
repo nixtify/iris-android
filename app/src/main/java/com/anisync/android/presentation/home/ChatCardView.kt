@@ -12,6 +12,7 @@ fun ChatCardView(card: ChatCard, viewModel: HomeViewModel) {
         is ChatCard.MediaList -> com.anisync.android.presentation.home.cards.MediaListCard(card)
         is ChatCard.Weather -> com.anisync.android.presentation.home.cards.WeatherCard(card)
         is ChatCard.WeatherWeek -> com.anisync.android.presentation.home.cards.WeatherWeekCard(card)
+        is ChatCard.WeatherHourly -> com.anisync.android.presentation.home.cards.WeatherHourlyCard(card)
         is ChatCard.Contacts -> com.anisync.android.presentation.home.cards.ContactsCard(card, onCall = { viewModel.dial(it.number) })
         is ChatCard.Agenda -> com.anisync.android.presentation.home.cards.AgendaCard(card)
         is ChatCard.Apps -> com.anisync.android.presentation.home.cards.AppsCard(card, onOpen = { viewModel.launch(it.packageName, it.url) })

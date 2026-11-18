@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import kotlinx.coroutines.channels.awaitClose
 
 object WeatherStore {
     fun prefs(context: Context) = context.getSharedPreferences("iris-breezy-weather", Context.MODE_PRIVATE)
@@ -13,6 +14,13 @@ object WeatherStore {
         prefs(context).edit().putBoolean("enabled", enabled).apply()
         context.packageManager.setComponentEnabledSetting(ComponentName(context, BreezyReceiver::class.java),
             if (enabled) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
+    }
+    /** Emits whenever Breezy Weather's newest forecast (or the on/off switch) changes, so a visible overview can refresh itself. */
+    fun changes(context: Context): kotlinx.coroutines.flow.Flow<Unit> = kotlinx.coroutines.flow.callbackFlow {
+        val prefs = prefs(context)
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key == "received" || key == "enabled" || key == "default-city") trySend(Unit) }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
     fun places(context: Context) = runCatching { BreezyData.parse(prefs(context).getString("payload", "[]") ?: "[]") }.getOrDefault(emptyList())
 }
