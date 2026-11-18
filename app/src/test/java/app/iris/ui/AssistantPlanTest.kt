@@ -342,4 +342,33 @@ class AssistantPlanTest {
         say(ambiguousAlarm)
         assertTrue(assistant.lastLogNote(), assistant.lastLogNote().contains("SocketTimeoutException"))
     }
+
+    // ---- "smart": what the local side cannot place goes to the online AI, which asks back ----
+
+    private val unplaced = "Mach das mit den Dingen für Samstag"
+
+    @Test fun whatTheLocalSideCannotPlaceGoesToTheAiAtTheSmartLevelAndItAsksBack() {
+        org.stypox.dicio.iris.provider.IrisCloudPreferences.setAiLevel(context, 3)
+        replies += """{"version":2,"ask":{"slot":"other","question":"Was genau soll ich für Samstag tun?"}}"""
+        val asked = say(unplaced)
+        assertEquals(asked.text + " | " + assistant.lastLogNote(), 1, providerCalls)
+        assertEquals("Was genau soll ich für Samstag tun?", asked.text)
+        assertFalse(asked.text, asked.text.contains("nicht verstanden"))
+        assertTrue(assistant.awaitingAnswer)
+        // the answer completes the order: the AI is asked once more, and the timer is carried out on the phone
+        replies += """{"version":2,"actions":[{"type":"timer.set","seconds":600,"label":"Nudeln"}]}"""
+        val done = say("Einen Timer für zehn Minuten Nudeln")
+        assertEquals(2, providerCalls)
+        assertTrue(done.text, done.ok)
+        assertEquals(1, store.all(EntryKind.TIMER).size)
+    }
+
+    @Test fun theSparingLevelsKeepTheLocalAnswerAndAskNothing() {
+        for (level in 1..2) {
+            org.stypox.dicio.iris.provider.IrisCloudPreferences.setAiLevel(context, level)
+            val r = say(unplaced)
+            assertEquals("level $level", 0, providerCalls)
+            assertFalse(r.text, r.ok)
+        }
+    }
 }

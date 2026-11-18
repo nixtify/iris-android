@@ -371,7 +371,7 @@ class Assistant @Inject constructor(
             if (open != null && Fallback.wordCount(text) <= 3) pending = open
             return unsure(u, originalInput, lang, online, say)
         }
-        fun nothingToRefer(): Reply = Reply(Fallback.message(Fallback.Plan.Fragment, de, online, lastLabel), ok = false).also { netPlan = "nothing to refer to" }
+        fun nothingToRefer(): Reply = Reply(fallbackMessage(Fallback.Plan.Fragment, de, online, lastLabel), ok = false).also { netPlan = "nothing to refer to" }
         return when (act.label) {
             "op_confirm", "op_deny", "op_answer", "op_pick" -> answerOpen(open, act.label, text, lang, locale, say, online, lastLabel)
             "op_repeat" -> dialog.lastFrameFresh()?.let { last -> netPath = "repeat action ${last.label}"; netPlan = "op_repeat"; runStep(last, text, lang, locale, say) } ?: nothingToRefer()
@@ -403,14 +403,20 @@ class Assistant @Inject constructor(
         // Knowledge and web questions: with the online AI allowed they go there straight away, whatever the near misses were.
         if (online && org.stypox.dicio.iris.provider.IrisCloudPreferences.knowledgeToAi(context) && plan !is Fallback.Plan.Run && askedKnowledge(text))
             return askProvider(text, lang, say, research = true).also { netPath = "online AI (knowledge)"; reason = "ai_knowledge" }
+        // "Smart" and "AI first": a sentence nobody placed is planned by the online AI, which knows what Iris can do and asks one short
+        // question back; the chat answer below ("sorry, I cannot help") would not. Real knowledge questions keep their own way.
+        val level = org.stypox.dicio.iris.provider.IrisCloudPreferences.aiLevel(context)
+        if (level >= 3 && online && plan !is Fallback.Plan.Run && plan !is Fallback.Plan.Knowledge && !askedKnowledge(text) && Fallback.wordCount(text) >= 2) {
+            planWithAi(text, lang, say, level, rounds = 0)?.let { return it }
+        }
         return when (plan) {
-            is Fallback.Plan.Clarify -> { pending = Pending.Choose2(plan.first, plan.second, text); offer(readings, Reply(Fallback.message(plan, de, online), ok = false)) }
+            is Fallback.Plan.Clarify -> { pending = Pending.Choose2(plan.first, plan.second, text); offer(readings, Reply(fallbackMessage(plan, de, online), ok = false)) }
             // Paid requests only for what is worth one: noise from the recogniser is asked back locally.
             is Fallback.Plan.Knowledge, is Fallback.Plan.Unknown, is Fallback.Plan.Suggest ->
                 if (online && Fallback.worthCloud(plan, text)) askProvider(text, lang, say, research = plan is Fallback.Plan.Knowledge).also { netPath = "online AI" }.let { if (plan is Fallback.Plan.Suggest) offer(readings, it) else it }
-                else if (online) offer(readings, Reply(Fallback.message(plan, de, false, last), ok = false)).also { route = "local"; reason = "not_worth_cloud" }
-                else offer(readings, Reply(Fallback.message(plan, de, false, last), ok = false)).also { route = "no_online"; reason = "no_local_match" }
-            else -> offer(readings, Reply(Fallback.message(plan, de, online, last), ok = false)).also { route = "no_local"; reason = "unsure" }
+                else if (online) offer(readings, Reply(fallbackMessage(plan, de, false, last), ok = false)).also { route = "local"; reason = "not_worth_cloud" }
+                else offer(readings, Reply(fallbackMessage(plan, de, false, last), ok = false)).also { route = "no_online"; reason = "no_local_match" }
+            else -> offer(readings, Reply(fallbackMessage(plan, de, online, last), ok = false)).also { route = "no_local"; reason = "unsure" }
         }
     }
 
@@ -433,7 +439,7 @@ class Assistant @Inject constructor(
                     if (c.kind == "contact") offeredContacts.getOrNull(i)?.let { netPath = "pick contact"; skill = "call"; return callEntry(it, de) }
                 }
             }
-            return Reply(Fallback.message(Fallback.Plan.Fragment, de, online, last), ok = false)
+            return Reply(fallbackMessage(Fallback.Plan.Fragment, de, online, last), ok = false)
         }
         return continueDialog(open, op, text, lang, locale, say) ?: run {
             pending = open
@@ -459,15 +465,40 @@ class Assistant @Inject constructor(
      */
     private suspend fun respondInternal(input: String, forcedLang: String? = null): Reply {
         val waiting = planOnHost
-        planOnHost = false; planResume = false
+        planOnHost = false; planResume = false; localGaveUp = false
         val reply = respondInner(input, forcedLang)
-        if (!waiting) return reply
+        if (!waiting) return handOffIfLocalGaveUp(input, forcedLang, reply)
         if (pending != null) { planOnHost = true; return reply }   // still asking: the rest keeps waiting
         val lang = forcedLang ?: app.iris.skills.SpokenLanguage.detect(input, Locale.getDefault().language.let { if (it == "de") "de" else "en" })
         if (!planResume) { app.iris.core.CoreBridge.planDrop(); return reply }
         planResume = false
         val next = app.iris.core.CoreBridge.planContinue(context, reply.ok, lang) ?: return reply
         return drive(next, lang, org.stypox.dicio.iris.provider.IrisCloudPreferences.aiLevel(context), first = reply)
+    }
+
+    /**
+     * "Smart" and "AI first": what the local side could not place is not answered with "I did not understand, for example ...": it
+     * goes to the online AI, which carries it out as a plan or asks one short question back. The sparing levels keep the canned
+     * local answer. Nothing is handed over unless the provider is set up and allowed (same consent as every other request).
+     */
+    private suspend fun handOffIfLocalGaveUp(input: String, forcedLang: String?, local: Reply): Reply {
+        // a canned "did not understand", or no answer at all (a sentence the network took for small talk without anything to say)
+        val silent = local.text.isBlank() && local.card == null && skill.isBlank()
+        if (!(localGaveUp || silent) || planQuestion != null || planOnHost) return local
+        val level = org.stypox.dicio.iris.provider.IrisCloudPreferences.aiLevel(context)
+        if (level < 3 || (local.ok && !silent) || Fallback.wordCount(input) < 2) return local
+        if (!org.stypox.dicio.iris.provider.IrisCloudPreferences.openRouterConsent(context) || !org.stypox.dicio.iris.lumo.LumoPreferences.isEnabled(context)) return local
+        val lang = forcedLang ?: app.iris.skills.SpokenLanguage.detect(input, Locale.getDefault().language.let { if (it == "de") "de" else "en" })
+        val persona = PersonaDefaults.pack(lang)
+        fun say(situation: Situation, slots: Map<String, String> = emptyMap()): String = persona.render(situation, slots) ?: ""
+        localGaveUp = false
+        // the local question or offer that went with the canned answer is gone: the AI's question replaces it
+        val before = pending; val offersBefore = offers
+        pending = null; offers = emptyList()
+        val handed = planWithAi(input, lang, ::say, level, rounds = 0)
+        if (handed == null) { pending = before; offers = offersBefore; return local }
+        netPath = "handed over: the local side did not understand it ($netPath)"; reason = "ai_first_setting"
+        return handed
     }
 
     private suspend fun respondInner(input: String, forcedLang: String? = null): Reply {
@@ -525,7 +556,7 @@ class Assistant @Inject constructor(
             pending = null
             netPath = "picked reading"; netPlan = "Run ${picked.label}"
             val frame = Clarifier.frame(picked)
-            return runStep(frame, picked.text, lang, locale, ::say) ?: Reply(Fallback.message(Fallback.Plan.Unknown, lang == "de", false), ok = false)
+            return runStep(frame, picked.text, lang, locale, ::say) ?: Reply(fallbackMessage(Fallback.Plan.Unknown, lang == "de", false), ok = false)
         }
 
         // The user's own phrases (favorites) are exact data, not language: they run before the network decides.
@@ -1024,7 +1055,7 @@ class Assistant @Inject constructor(
                 i?.let { n ->
                     val label = if (n == 0) open.first else open.second
                     val frame = org.stypox.dicio.iris.dialog.FrameBuilder.fill(org.stypox.dicio.iris.dialog.FrameBuilder.build(label, open.text), dialog)
-                    runStep(frame, open.text, lang, locale, say) ?: Reply(Fallback.message(Fallback.Plan.Unknown, de, false), ok = false)
+                    runStep(frame, open.text, lang, locale, say) ?: Reply(fallbackMessage(Fallback.Plan.Unknown, de, false), ok = false)
                 }
             }
             is Pending.Online -> if (yes) { setOnlineAllowed(true); respondInternal(open.rerun) } else if (no) cancelled() else null
@@ -1106,9 +1137,20 @@ class Assistant @Inject constructor(
         else Reply(say(Situation.CALENDAR_UNCONFIRMED, mapOf("title" to c.draft.title!!)), ok = false)
     }
 
+    /** Set when the local side could not place the sentence and answered with its own "did not understand" text (see [respondInternal]). */
+    private var localGaveUp = false
+
+    /** The canned local answer of a sentence nobody placed; marks that the local side gave up. */
+    private fun fallbackMessage(plan: Fallback.Plan, de: Boolean, online: Boolean, last: String? = null): String {
+        localGaveUp = true
+        return Fallback.message(plan, de, online, last)
+    }
+
     /** A sentence for one of the core's features that the core did not understand: say so instead of guessing. */
-    private fun notUnderstood(lang: String): Reply =
-        Reply(if (lang == "de") "Das habe ich nicht verstanden. Sag es bitte noch einmal anders." else "I did not understand that. Please say it another way.", ok = false)
+    private fun notUnderstood(lang: String): Reply {
+        localGaveUp = true
+        return Reply(if (lang == "de") "Das habe ich nicht verstanden. Sag es bitte noch einmal anders." else "I did not understand that. Please say it another way.", ok = false)
+    }
 
     private fun durationText(seconds: Int, lang: String): String {
         val h = seconds / 3600; val m = seconds % 3600 / 60; val s = seconds % 60
