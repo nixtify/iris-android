@@ -193,20 +193,8 @@ class Assistant @Inject constructor(
 
     /** Below this the network is not sure enough to act: a question back, or the online AI (only with the user's consent). */
     private val NET_MIN_CONFIDENCE = 0.60f
+    private val PLAN_QUESTION_MS = 5 * 60_000L
 
-    /** What the online AI is asked when "AI use" rewrites a sentence: single commands only, nothing invented, QUESTION if it is no instruction. */
-    private val AI_SPLIT_DE = "Du bist der Befehlsübersetzer eines Sprachassistenten für Erinnerungen, Timer, Wecker, Listen, Notizen, Kalender, Wetter, Anrufe, Apps, Musik und Geräteeinstellungen. " +
-        "Die Nachricht kann mehrere Wünsche enthalten, ungenau diktiert sein oder abschweifen. Du bekommst oben den bisherigen Verlauf, damit Verweise wie „der Wecker“ oder „nein, früher“ klar sind. " +
-        "Schreibe jeden Wunsch als einen kurzen, vollständigen Befehl in eine eigene Zeile, so wie ihn der Nutzer in einem Satz sagen würde, zum Beispiel „Erinnere mich morgen um 8 Uhr an die Schule“ oder „Stelle einen Timer auf 10 Minuten“. " +
-        "Der Inhalt einer Erinnerung ist ein kurzer Titel ohne Verb, zum Beispiel „an Schuhhaus Müller“, nie ein ganzer Nebensatz. " +
-        "Behalte alle Zeiten, Daten, Namen und Zahlen genau bei und erfinde nichts. Nennt der Nutzer eine Ankunftszeit und eine Weg- oder Vorlaufzeit, rechne die Weckzeit selbst aus (Ankunft minus Weg) und schreibe die fertige Uhrzeit in den Befehl. Fehlt sonst eine Uhrzeit, lass sie weg. Nummeriere nicht und erkläre nichts. " +
-        "Ist die Nachricht keine Aufgabe für diese Dinge, sondern eine Frage, ein Gespräch, eine Programmier- oder Schreibaufgabe oder eine Bitte an dich selbst, antworte nur mit dem Wort QUESTION."
-    private val AI_SPLIT_EN = "You are the command translator of a voice assistant for reminders, timers, alarms, lists, notes, calendar, weather, calls, apps, music and device settings. " +
-        "The message may contain several wishes, be dictated loosely or wander. The conversation so far is given first, so that references such as \"the alarm\" or \"no, earlier\" are clear. " +
-        "Write each wish as one short, complete command on its own line, the way the user would say it in one sentence, for example \"Remind me tomorrow at 8 about school\" or \"Set a timer for 10 minutes\". " +
-        "The content of a reminder is a short title without a verb, for example \"about the shoe store\", never a whole clause. " +
-        "Keep every time, date, name and number exactly and invent nothing. If the user gives an arrival time and a travel or lead time, work out the alarm time yourself (arrival minus travel) and write the finished clock time into the command. Otherwise, if a time is missing, leave it out. Do not number and do not explain. " +
-        "If the message is no task for these things but a question, a chat, a programming or writing task or a request to you yourself, answer only with the word QUESTION."
 
     private fun cloudsEnabled() = appSettings.clarificationClouds.value
     private var offers: List<Clarifier.Offer> = emptyList()
@@ -475,8 +463,17 @@ class Assistant @Inject constructor(
         // "Ordne meine Erinnerungen / Aufgaben / Listen": the online AI proposes, Iris shows it and changes nothing before a yes.
         if (pending == null && organizer.enabled()) uniffi.iris_ffi.organizeRequest(text)?.let { what -> return organizeAll(what, text, lang) }
 
-        // AI use (Settings, AI assistant): depending on the level, some sentences go to the online AI before the local brain answers.
-        if (pending == null && !inAiSplit) aiLevelRoute(input, text, lang, locale, ::say)?.let { return it }
+        // The answer to a question the planner asked completes the sentence it was about (one more round at most).
+        planQuestion?.let { (asked, at, rounds) ->
+            planQuestion = null
+            val dismissed = org.stypox.dicio.iris.nlu.Fallback.wordCount(input) <= 4 && app.iris.core.EntryCards.isCancelWord(input)
+            if (pending == null && !dismissed && rounds < 2 && System.currentTimeMillis() - at <= PLAN_QUESTION_MS) {
+                val joined = asked + (if (lang == "de") " Antwort auf die Rückfrage: " else " Answer to the question: ") + input
+                planWithAi(joined, lang, ::say, org.stypox.dicio.iris.provider.IrisCloudPreferences.aiLevel(context), rounds + 1)?.let { return it }
+            }
+        }
+        // AI use (Settings, AI assistant): the core decides where this sentence goes at the chosen level.
+        if (pending == null && !inAiSplit) aiLevelRoute(input, text, lang, ::say)?.let { return it }
 
         // The Rust core answers first: timers, reminders, lists, notes, alarms, the clock, undo and its own questions.
         // What it does not claim goes to the services below (weather, calendar, school, calls, the online AI, ...).
@@ -1098,58 +1095,86 @@ class Assistant @Inject constructor(
         return parts.joinToString(" ")
     }
 
-    /** True while the commands the AI wrote are being run, so they are not sent to the AI again. */
+    /** True while the actions the AI planned are being carried out, so they are not sent to the AI again. */
     private var inAiSplit = false
 
+    /** The sentence a planner question was about, when it was asked and how many rounds that took: the next answer completes it. */
+    private var planQuestion: Triple<String, Long, Int>? = null
+
     /**
-     * The "AI use" level decides before the local brain does: a question about earlier turns goes to the AI as text, a long or
-     * several-task sentence is rewritten by the AI into short commands that Iris then runs one by one, as if they had been said.
-     * Null means "the normal way": level 1, no consent, a simple command, or the AI failed (then nothing is lost).
+     * "AI use" (Settings, AI assistant). The Rust core decides where a sentence goes at the chosen level (`CoreBridge.route`):
+     * a question about earlier turns goes to the assistant AI as text, a long or several-task sentence is planned. Null means
+     * "the normal way": level 1, no consent, a simple command, or the AI failed (then nothing is lost).
      */
-    private suspend fun aiLevelRoute(input: String, text: String, lang: String, locale: Locale, say: (Situation, Map<String, String>) -> String): Reply? {
-        val level = AiLevel.of(org.stypox.dicio.iris.provider.IrisCloudPreferences.aiLevel(context))
-        if (level == AiLevel.SPARING) return null
+    private suspend fun aiLevelRoute(input: String, text: String, lang: String, say: (Situation, Map<String, String>) -> String): Reply? {
+        val level = org.stypox.dicio.iris.provider.IrisCloudPreferences.aiLevel(context)
+        if (level <= 1) return null
         if (!org.stypox.dicio.iris.provider.IrisCloudPreferences.openRouterConsent(context) || !org.stypox.dicio.iris.lumo.LumoPreferences.isEnabled(context)) return null
-        return when (AiRouting.decide(level, text, openQuestion = false)) {
-            AiRouting.Decision.LOCAL -> null
-            AiRouting.Decision.TALK -> talkToAi(input, lang, say, level)
-            AiRouting.Decision.SPLIT -> splitWithAi(input, lang, locale, say, level)
+        return when (app.iris.core.CoreBridge.route(context, level, text, lang)) {
+            "talk" -> talkToAi(input, lang, say, level)
+            "plan" -> planWithAi(input, lang, say, level, rounds = 0)
+            else -> null
         }
     }
 
-    private suspend fun talkToAi(input: String, lang: String, say: (Situation, Map<String, String>) -> String, level: AiLevel): Reply? {
-        netPath = "online AI (level ${level.step})"
+    private suspend fun talkToAi(input: String, lang: String, say: (Situation, Map<String, String>) -> String, level: Int): Reply? {
+        netPath = "online AI (level $level)"
         val reply = askProvider(input, lang, say)
         if (route == "ai_failed") { route = "local"; reason = ""; netPath = "net"; return null }
         reason = "ai_first_setting"
         return reply
     }
 
-    private suspend fun splitWithAi(input: String, lang: String, locale: Locale, say: (Situation, Map<String, String>) -> String, level: AiLevel): Reply? {
+    /**
+     * The assistant AI proposes actions in the core's contract, the core validates the whole proposal, and only then does anything
+     * happen: every action is said to the engine as a sentence of its own grammar, so the existing skills do the work and report
+     * their own outcomes. A question back is a dialogue turn (nothing is created with it); "not a task" goes to the AI as a
+     * text question; a rejected proposal changes nothing and the sentence takes the normal local path.
+     */
+    private suspend fun planWithAi(sentence: String, lang: String, say: (Situation, Map<String, String>) -> String, level: Int, rounds: Int): Reply? {
         val de = lang == "de"
-        val system = if (de) AI_SPLIT_DE else AI_SPLIT_EN
+        val system = app.iris.core.CoreBridge.planPrompt(context, lang) ?: return null
         // The last turns, so that "no, earlier" or "the alarm" can be resolved; personal answers never get here (see SharedTurns).
         val history = SharedTurns.recent().takeLast(2).joinToString("\n") { "${if (de) "Nutzer" else "User"}: ${it.user.take(160)}\nIris: ${it.reply.take(160)}" }
-        val message = if (history.isBlank()) input else if (de) "Bisheriger Verlauf:\n$history\n\nNeue Nachricht:\n$input" else "Conversation so far:\n$history\n\nNew message:\n$input"
+        val message = if (history.isBlank()) sentence else if (de) "Bisheriger Verlauf:\n$history\n\nNeue Nachricht:\n$sentence" else "Conversation so far:\n$history\n\nNew message:\n$sentence"
         val raw = try { CloudBrain.completeText(context, system, message) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { return null }
-        val commands = AiRouting.commands(raw)
-        // "QUESTION": the AI says it is a question or a chat, not an instruction
-        if (commands == null) return talkToAi(input, lang, say, level)
-        if (commands.isEmpty() || (commands.size == 1 && commands[0].equals(input.trim(), ignoreCase = true))) return null
-        netPath = "online AI (${commands.size} commands, level ${level.step})"
+        val outcome = app.iris.core.CoreBridge.planValidate(context, raw, lang) ?: return null
+        return when (outcome.optString("kind")) {
+            "not_action" -> talkToAi(sentence, lang, say, level)
+            "ask" -> {
+                planQuestion = Triple(sentence, System.currentTimeMillis(), rounds)
+                route = "ai"; reason = "ai_first_setting"; netPath = "online AI (plan asks for ${outcome.optString("slot")}, level $level)"
+                Reply(outcome.getString("question"))
+            }
+            "actions" -> {
+                val list = outcome.getJSONArray("actions")
+                carryOut(List(list.length()) { list.getJSONObject(it).getString("sentence") }, lang, level)
+            }
+            else -> { IrisLog.d("Assistant", "plan rejected: ${outcome.optString("reason")}"); null }
+        }
+    }
+
+    private suspend fun carryOut(sentences: List<String>, lang: String, level: Int): Reply {
+        val de = lang == "de"
         inAiSplit = true
         val texts = mutableListOf<String>(); val spokens = mutableListOf<String>(); var ok = true; var card: ChatCard? = null; var left = emptyList<String>()
         try {
-            for ((i, command) in commands.withIndex()) {
-                val r = respondInternal(command, lang)
+            for ((i, sentence) in sentences.withIndex()) {
+                val r = respondInternal(sentence, lang)
                 texts += r.text; spokens += (r.spoken ?: r.text); ok = ok && r.ok; if (r.card != null) card = r.card
-                // Iris asked something back: the rest waits, it is not lost
-                if (pending != null || r.text.trimEnd().endsWith("?")) { left = commands.drop(i + 1); break }
+                // A skill asked something back (the assistant's own or the core's): the rest waits, it is not lost
+                if (pending != null || app.iris.core.CoreBridge.awaitingAnswer()) { left = sentences.drop(i + 1); break }
             }
         } finally { inAiSplit = false }
-        route = "ai"; reason = "ai_first_setting"; netPath = "online AI (${commands.size} commands, level ${level.step})"
+        route = "ai"; reason = "ai_first_setting"; netPath = "online AI (plan: ${sentences.size} actions, level $level)"
         val more = if (left.isEmpty()) "" else (if (de) "\nNoch offen: " else "\nStill open: ") + left.joinToString("; ")
         return Reply(texts.joinToString("\n") + more, ok = ok, card = card, spoken = spokens.joinToString(" "))
+    }
+
+    /** The user dismissed whatever Iris was waiting for (a swipe, the end of the voice conversation): all open questions go, and nothing else. */
+    fun cancelOpenQuestion() {
+        planQuestion = null; pending = null; offers = emptyList()
+        app.iris.core.CoreBridge.cancelQuestion()
     }
 
     private suspend fun askProvider(

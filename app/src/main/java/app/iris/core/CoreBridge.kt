@@ -39,6 +39,31 @@ object CoreBridge {
         try { core?.answeredElsewhere() } catch (e: Throwable) { if (e is LinkageError) broken = true }
     }
 
+    /** Where a sentence goes at AI-use [level] (1..4): "local", "talk" or "plan". Anything that goes wrong means "local". */
+    @Synchronized
+    fun route(context: Context, level: Int, text: String, lang: String): String {
+        if (broken) return "local"
+        return try { engine(context).route(level.coerceIn(1, 4).toUByte(), text, lang) } catch (e: Throwable) { unavailable(e); "local" }
+    }
+
+    /** What the assistant AI is told to plan actions (the contract and this turn's clock), or null. */
+    @Synchronized
+    fun planPrompt(context: Context, lang: String): String? {
+        if (broken) return null
+        return try { engine(context).planPrompt(lang) } catch (e: Throwable) { unavailable(e); null }
+    }
+
+    /** The core's verdict on the assistant's whole reply: `kind` is actions, ask, not_action or rejected. Null when the core is not available. */
+    @Synchronized
+    fun planValidate(context: Context, raw: String, lang: String): JSONObject? {
+        if (broken) return null
+        return try { JSONObject(engine(context).planValidate(raw, lang)) } catch (e: Throwable) { unavailable(e); null }
+    }
+
+    /** The user dismissed the question the core waits on: it goes, and only it. Entries and running timers stay. */
+    @Synchronized
+    fun cancelQuestion(): Boolean = try { core?.cancelQuestion() ?: false } catch (e: Throwable) { unavailable(e); false }
+
     /** The one core of the app, made on first use and told where the trained network is. */
     private fun engine(context: Context): IrisCore = core ?: IrisCore(AndroidPhone(context.applicationContext)).also {
         core = it
