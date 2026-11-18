@@ -211,8 +211,8 @@ fun FloatingComposer(
 }
 
 /**
- * The bar in voice mode. It says what is really happening: a spinner and "starting" until the recogniser is ready,
- * moving bars and "listening" once it is, then the words as they are understood (the newest stay visible).
+ * The bar in voice mode. It says what is really happening in words: "starting" until the recogniser is ready, "listening" once
+ * it is, then the words as they are understood (the newest stay visible). The microphone button carries the animation.
  */
 @Composable
 private fun VoiceLine(heard: String, ready: Boolean, onSendNow: (() -> Unit)? = null) {
@@ -221,12 +221,6 @@ private fun VoiceLine(heard: String, ready: Boolean, onSendNow: (() -> Unit)? = 
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).heightIn(min = 44.dp),
     ) {
-        Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
-            if (ready) VoiceBars(MaterialTheme.colorScheme.tertiary)
-            else androidx.compose.material3.CircularProgressIndicator(
-                modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
         val words = heard.trim()
         Text(
             text = when {
@@ -256,28 +250,6 @@ internal fun newestWords(text: String, limit: Int = 96): String {
     return "… " + tail.substringAfter(' ', tail)
 }
 
-/** Three bars that rise and fall out of step: the sign that the microphone is open. */
-@Composable
-private fun VoiceBars(color: androidx.compose.ui.graphics.Color) {
-    val phase by rememberInfiniteTransition(label = "voice-bars").animateFloat(
-        initialValue = 0f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Restart),
-        label = "phase",
-    )
-    Canvas(Modifier.size(22.dp)) {
-        val bar = size.width / 5f
-        repeat(3) { i ->
-            val wave = kotlin.math.sin((phase + i / 3f) * 2f * Math.PI.toFloat())
-            val height = size.height * (0.45f + 0.35f * wave)
-            drawRoundRect(
-                color = color,
-                topLeft = Offset(bar * (i * 2f), (size.height - height) / 2f),
-                size = androidx.compose.ui.geometry.Size(bar, height),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(bar / 2f),
-            )
-        }
-    }
-}
 
 /**
  * Floating microphone button. At rest it is a solid avatar-shaped button; while [listening] the
@@ -320,8 +292,7 @@ fun FloatingMicButton(
     val ringColor = if (menuActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary
     // Spin and rings ease in and out instead of switching on and off.
     val spin by androidx.compose.animation.core.animateFloatAsState(
-        // Listening is shown by the bars in the input bar alone; the rings belong to the open shortcut menu.
-        targetValue = if (menuActive) 1f else 0f,
+        targetValue = if (listening || menuActive) 1f else 0f,
         animationSpec = tween(900),
         label = "mic-spin",
     )
