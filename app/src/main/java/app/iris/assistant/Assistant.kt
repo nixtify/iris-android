@@ -1170,7 +1170,12 @@ class Assistant @Inject constructor(
         val raw = try { planTransport(system, sentence) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
             // No provider is set up (no key, no model, switched off): nothing was sent and the user has no assistant to ask, so Iris
             // works as at the first level. A provider that was set up but did not answer is the case below.
-            if ((e is org.stypox.dicio.iris.provider.CloudException && e.failure in setOf(org.stypox.dicio.iris.provider.CloudFailure.SETUP, org.stypox.dicio.iris.provider.CloudFailure.NO_MODEL)) || e is org.stypox.dicio.iris.lumo.LumoUnavailable) return null
+            val unconfigured = when (e) {
+                is CloudException -> e.failure == CloudFailure.SETUP || e.failure == CloudFailure.NO_MODEL
+                is LumoUnavailable -> e.code == "disabled"
+                else -> false
+            }
+            if (unconfigured) return null
             IrisLog.w("Assistant", "plan transport failed: ${e.javaClass.simpleName}")
             route = "ai"; reason = "ai_first_setting"; netPath = "online AI (plan unreachable, level $level)"
             return Reply(if (de) "Der Online-Dienst hat nicht geantwortet. Ich habe nichts geändert. Sag es bitte gleich noch einmal." else "The online service did not answer. I changed nothing. Please say it again in a moment.", ok = false)

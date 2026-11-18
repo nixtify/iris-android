@@ -233,8 +233,16 @@ class AssistantPlanTest {
     private val ambiguousAlarm = "Kannst du bitte einen Wecker für 16 und 1 erstellen? Er soll mich wecken halt, das freue ich mich schon auf."
 
     @Test fun aTimeoutOfTheProviderNeverSetsAnAlarmThroughTheLocalReading() {
+        assertTransportFailureLeavesAlarmUntouched(java.net.SocketTimeoutException("timeout"))
+    }
+
+    @Test fun aLumoTimeoutNeverSetsAnAlarmThroughTheLocalReading() {
+        assertTransportFailureLeavesAlarmUntouched(org.stypox.dicio.iris.lumo.LumoUnavailable("timeout"))
+    }
+
+    private fun assertTransportFailureLeavesAlarmUntouched(failure: Exception) {
         clockApp()
-        assistant.planTransport = { _, _ -> providerCalls++; throw java.net.SocketTimeoutException("timeout") }
+        assistant.planTransport = { _, _ -> providerCalls++; throw failure }
         val r = say(ambiguousAlarm)
         assertEquals(1, providerCalls)
         assertFalse(r.text, r.ok)
