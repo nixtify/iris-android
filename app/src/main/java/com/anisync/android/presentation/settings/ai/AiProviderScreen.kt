@@ -66,75 +66,106 @@ fun AiProviderScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var sheet by rememberSaveable { mutableStateOf<AiSheet?>(null) }
-    val open: (AiSheet) -> Unit = { sheet = it }
 
     SettingsScreenScaffold(title = stringResource(R.string.ai_title), onBackClick = onBackClick, modifier = modifier) {
-        SettingsSectionLabel(stringResource(R.string.ai_section_online))
-        SettingsGroup {
-            SwitchSettingsItem(
-                icon = Icons.Outlined.AutoAwesome,
-                title = stringResource(R.string.ai_enable),
-                subtitle = stringResource(R.string.ai_enable_desc),
-                checked = state.online,
-                onCheckedChange = { if (it) open(AiSheet.CONSENT) else viewModel.setOnline(false) },
-            )
-        }
-        if (state.online) {
-            // Who answers
-            SettingsSectionLabel(stringResource(R.string.ai_section_provider))
-            SettingsGroup {
-                SettingsItem(icon = Icons.Outlined.Cloud, title = stringResource(R.string.ai_provider), subtitle = providerName(state.provider), onClick = { open(AiSheet.PROVIDER) })
-                ProviderAccess(state.provider, state, viewModel, onOpenLumoSignIn, open)
-                ProviderModel(state.provider, state, viewModel, open)
-            }
-            Note(stringResource(R.string.ai_assistant_note))
+        AiProviderBody(state, viewModel, onOpenLumoSignIn, onOpenMemory, compact = false) { sheet = it }
+    }
+    AiSheets(sheet, state, viewModel) { sheet = it }
+}
 
-            // Who answers knowledge questions
-            SettingsSectionLabel(stringResource(R.string.ai_section_research))
-            SettingsGroup {
-                SettingsItem(
-                    icon = Icons.Outlined.Search, title = stringResource(R.string.ai_research_provider),
-                    subtitle = state.research?.let { providerName(it) } ?: stringResource(R.string.ai_research_off),
-                    onClick = { open(AiSheet.RESEARCH) },
-                )
-                state.research?.let { research ->
-                    // its access only when it is not already set up above
-                    if (research != state.provider) ProviderAccess(research, state, viewModel, onOpenLumoSignIn, open)
-                    ResearchModel(research, state, open)
-                }
-            }
-            Note(stringResource(R.string.ai_research_explain_desc))
+/**
+ * The AI settings as setup shows them: the same rows as the settings page (switch, assistant AI with its key and model, research
+ * AI), without tidying up and memory, which are for later. Everything here is live; nothing is a link to another page.
+ */
+@Composable
+fun AiProviderCompact(onOpenLumoSignIn: () -> Unit, viewModel: AiProviderViewModel = hiltViewModel()) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    var sheet by rememberSaveable { mutableStateOf<AiSheet?>(null) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        AiProviderBody(state, viewModel, onOpenLumoSignIn, onOpenMemory = {}, compact = true) { sheet = it }
+    }
+    AiSheets(sheet, state, viewModel) { sheet = it }
+}
 
+/** The page's content. [compact] leaves out routing, tidying up and memory. */
+@Composable
+internal fun AiProviderBody(
+    state: AiProviderUiState,
+    viewModel: AiProviderViewModel,
+    onOpenLumoSignIn: () -> Unit,
+    onOpenMemory: () -> Unit,
+    compact: Boolean,
+    open: (AiSheet) -> Unit,
+) {
+    SettingsSectionLabel(stringResource(R.string.ai_section_online))
+    SettingsGroup {
+        SwitchSettingsItem(
+            icon = Icons.Outlined.AutoAwesome,
+            title = stringResource(R.string.ai_enable),
+            subtitle = stringResource(R.string.ai_enable_desc),
+            checked = state.online,
+            onCheckedChange = { if (it) open(AiSheet.CONSENT) else viewModel.setOnline(false) },
+        )
+    }
+    if (!state.online) return
+    // Who answers
+    SettingsSectionLabel(stringResource(R.string.ai_section_provider))
+    SettingsGroup {
+        SettingsItem(icon = Icons.Outlined.Cloud, title = stringResource(R.string.ai_provider), subtitle = providerName(state.provider), onClick = { open(AiSheet.PROVIDER) })
+        ProviderAccess(state.provider, state, viewModel, onOpenLumoSignIn, open)
+        ProviderModel(state.provider, state, viewModel, open)
+    }
+    Note(stringResource(R.string.ai_assistant_note))
 
-            // What it takes on
-            Routing()
-            Organizing(open)
-
-            SettingsSectionLabel(stringResource(R.string.ai_section_memory))
-            SettingsGroup {
-                SettingsItem(icon = Icons.Outlined.Psychology, title = stringResource(R.string.ai_memory_link), subtitle = stringResource(R.string.ai_memory_link_desc), onClick = onOpenMemory)
-            }
+    // Who answers knowledge questions
+    SettingsSectionLabel(stringResource(R.string.ai_section_research))
+    SettingsGroup {
+        SettingsItem(
+            icon = Icons.Outlined.Search, title = stringResource(R.string.ai_research_provider),
+            subtitle = state.research?.let { providerName(it) } ?: stringResource(R.string.ai_research_off),
+            onClick = { open(AiSheet.RESEARCH) },
+        )
+        state.research?.let { research ->
+            // its access only when it is not already set up above
+            if (research != state.provider) ProviderAccess(research, state, viewModel, onOpenLumoSignIn, open)
+            ResearchModel(research, state, open)
         }
     }
+    Note(stringResource(R.string.ai_research_explain_desc))
+    if (compact) return
 
+    // What it takes on
+    Routing()
+    Organizing(open)
+
+    SettingsSectionLabel(stringResource(R.string.ai_section_memory))
+    SettingsGroup {
+        SettingsItem(icon = Icons.Outlined.Psychology, title = stringResource(R.string.ai_memory_link), subtitle = stringResource(R.string.ai_memory_link_desc), onClick = onOpenMemory)
+    }
+}
+
+/** The dialogs and sheets of the AI settings, one at a time. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun AiSheets(sheet: AiSheet?, state: AiProviderUiState, viewModel: AiProviderViewModel, setSheet: (AiSheet?) -> Unit) {
     when (sheet) {
         AiSheet.CONSENT -> IrisDialog(
             title = stringResource(R.string.ai_consent_title),
             confirmLabel = stringResource(R.string.ai_consent_allow), cancelLabel = stringResource(android.R.string.cancel), confirmEnabled = true,
-            onConfirm = { viewModel.setOnline(true); sheet = null }, onDismiss = { sheet = null },
+            onConfirm = { viewModel.setOnline(true); setSheet(null) }, onDismiss = { setSheet(null) },
         ) { Text(stringResource(R.string.ai_consent_text), style = MaterialTheme.typography.bodyMedium) }
         AiSheet.PROVIDER -> ProviderSheet(stringResource(R.string.ai_provider), state.provider, offLabel = null,
-            onPick = { it?.let(viewModel::setProvider); sheet = null }, onDismiss = { sheet = null })
+            onPick = { it?.let(viewModel::setProvider); setSheet(null) }, onDismiss = { setSheet(null) })
         AiSheet.RESEARCH -> ProviderSheet(stringResource(R.string.ai_research_provider), state.research, offLabel = stringResource(R.string.ai_research_off),
-            onPick = { viewModel.setResearch(it); sheet = null }, onDismiss = { sheet = null })
-        AiSheet.RESEARCH_MODEL -> ResearchModelSheet(state, viewModel) { sheet = null }
-        AiSheet.OPENROUTER_KEY -> OpenRouterKeyDialog(state, viewModel) { sheet = null }
-        AiSheet.OPENROUTER_MODELS -> OpenRouterModelSheet(state, viewModel) { sheet = null }
-        AiSheet.CUSTOM -> CustomServerDialog(state, viewModel) { sheet = null }
-        AiSheet.RULES -> RulesDialog { sheet = null }
+            onPick = { viewModel.setResearch(it); setSheet(null) }, onDismiss = { setSheet(null) })
+        AiSheet.RESEARCH_MODEL -> ResearchModelSheet(state, viewModel) { setSheet(null) }
+        AiSheet.OPENROUTER_KEY -> OpenRouterKeyDialog(state, viewModel) { setSheet(null) }
+        AiSheet.OPENROUTER_MODELS -> OpenRouterModelSheet(state, viewModel) { setSheet(null) }
+        AiSheet.CUSTOM -> CustomServerDialog(state, viewModel) { setSheet(null) }
+        AiSheet.RULES -> RulesDialog { setSheet(null) }
         else -> Unit
     }
-    ProviderSheets(sheet, state, viewModel) { sheet = null }
+    ProviderSheets(sheet, state, viewModel) { setSheet(null) }
 }
 
 /** A short explanation under a group, in the page's quiet text style. */

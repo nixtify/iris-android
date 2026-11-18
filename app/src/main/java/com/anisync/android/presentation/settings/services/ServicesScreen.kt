@@ -76,8 +76,6 @@ fun ServicesScreen(
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
     }
-    var cityDialog by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-    var city by rememberSaveable(state.defaultCity) { mutableStateOf(state.defaultCity) }
 
     SettingsScreenScaffold(
         title = stringResource(R.string.services_title),
@@ -118,46 +116,7 @@ fun ServicesScreen(
             )
         }
 
-        SettingsSectionLabel(stringResource(R.string.services_section_weather))
-        SettingsGroup {
-            SwitchSettingsItem(
-                icon = Icons.Outlined.Cloud,
-                title = stringResource(R.string.services_weather_enable),
-                subtitle = stringResource(R.string.services_weather_enable_desc),
-                checked = state.weatherEnabled,
-                onCheckedChange = viewModel::setWeatherEnabled,
-            )
-            SettingsItem(
-                icon = Icons.Outlined.LocationCity,
-                title = stringResource(R.string.services_weather_status),
-                subtitle = when {
-                    !state.weatherEnabled -> stringResource(R.string.services_weather_off)
-                    state.weatherPlaces.isEmpty() -> stringResource(R.string.services_weather_none)
-                    else -> stringResource(
-                        R.string.services_weather_received,
-                        state.weatherPlaces.joinToString(", "),
-                        state.weatherReceivedAt?.let { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it)) } ?: "?",
-                    )
-                },
-                onClick = {},
-                enabled = false,
-            )
-            SettingsItem(
-                icon = Icons.Outlined.Place,
-                title = stringResource(R.string.services_weather_city),
-                subtitle = state.defaultCity.ifBlank { null },
-                onClick = { cityDialog = true },
-            )
-        }
-        if (cityDialog) {
-            com.anisync.android.presentation.settings.components.IrisDialog(
-                title = stringResource(R.string.services_weather_city),
-                confirmLabel = stringResource(R.string.services_weather_city_save), cancelLabel = stringResource(android.R.string.cancel),
-                confirmEnabled = city.trim() != state.defaultCity,
-                onConfirm = { viewModel.setDefaultCity(city); cityDialog = false },
-                onDismiss = { cityDialog = false },
-            ) { com.anisync.android.presentation.settings.components.IrisTextField(city, { city = it }, stringResource(R.string.services_weather_city)) }
-        }
+        WeatherSection(state, viewModel)
 
         SettingsSectionLabel(stringResource(R.string.services_section_contacts))
         SettingsGroup {
@@ -240,15 +199,7 @@ fun ServicesScreen(
                 subtitle = org.stypox.dicio.iris.actions.SearchProvider.find(engine)?.label ?: stringResource(R.string.services_search_default),
                 onClick = { open = true },
             )
-            val online = context.getSharedPreferences("iris-online", android.content.Context.MODE_PRIVATE)
-            var lookups by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(online.getBoolean("lookups", false)) }
-            SwitchSettingsItem(
-                icon = Icons.Outlined.Search,
-                title = stringResource(R.string.services_online_lookups),
-                subtitle = stringResource(R.string.services_online_lookups_desc),
-                checked = lookups,
-                onCheckedChange = { lookups = it; online.edit().putBoolean("lookups", it).apply() },
-            )
+            OnlineLookupsItem()
             if (open) {
                 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class) androidx.compose.material3.ModalBottomSheet(onDismissRequest = { open = false }) {
                     Column(Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {

@@ -34,7 +34,7 @@ import kotlinx.coroutines.launch
 enum class SetupCheck { IDLE, RUNNING, SUCCESS, FAILED }
 
 enum class OnboardingStep {
-    WELCOME, LISTEN, SPEAK, PERMISSIONS, AI, DONE;
+    WELCOME, LISTEN, SPEAK, PERMISSIONS, SERVICES, AI, DONE;
 
     val previous: OnboardingStep? get() = entries.getOrNull(ordinal - 1)
     val next: OnboardingStep? get() = entries.getOrNull(ordinal + 1)
