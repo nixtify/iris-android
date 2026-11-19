@@ -71,8 +71,8 @@ android {
         applicationId = "app.iris"
         minSdk = 28
         targetSdk = 37
-        versionCode = 120
-        versionName = "1.2.0"
+        versionCode = 130
+        versionName = "1.3.0"
         // Filen fork: one running number per delivered APK (bumped by hand), shown in the exported conversation log.
         buildConfigField("String", "BUILD_NUMBER", "\"${file("build-number.txt").readText().trim()}\"")
 

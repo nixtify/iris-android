@@ -1,3 +1,21 @@
+# Iris 1.3.0
+
+The online AI can now do what Iris can do, and you decide how readily it is asked.
+
+- **AI use, a four-step setting** (Settings, AI assistant): Sparing, Balanced, Smart, AI first. At Smart and AI first, what Iris cannot place herself goes to the online AI, which carries it out or asks one short question back, instead of "I did not understand". A plain command such as "flashlight on" stays on the phone at every step and costs no request.
+- **The assistant can start 50 of Iris's functions** as part of one order: timers, alarms (also repeating), reminders, lists (several entries in one go, tick off what two lists share), notes, calendar entries (asks before saving), tasks, the phone's volume, brightness and sound mode, flashlight, music, apps, navigation, calls, weather, the calendar and the day overview. Iris checks the whole proposal before anything happens; a failed step stops the rest and nothing is repeated. After a confirmation the rest of an order goes on exactly once.
+- **Private data stays on the phone.** The online AI is sent the current sentence only, never your entries, contacts, calendar, notifications, memory or what a step returned. Contact names, saved places, memory values, phone numbers, e-mail addresses and account numbers in the sentence are replaced by neutral words before it leaves and put back on the phone.
+- **If the online AI does not answer,** Iris changes nothing and asks you to repeat, instead of guessing locally.
+- **Setup:** short texts, one setup page for the services, the AI step shows the same settings as Settings.
+- **School login:** the address in the results, a bounded list, no jumping fields, the newest search wins, server and school only typed on request.
+- **Weather:** the overview updates when Breezy sends a forecast, an hourly chart, the week one tap away, the animated backdrop follows the weather that holds on most days.
+- **Timer:** the countdown is the main line of the notification; the app checks the alarm settings of the timer's channel.
+- **Speech:** a send-now button while listening, the final text is always shown, one listening indicator.
+- **Chat:** the popup sits on the composer, the chat stays on the newest answer, a button jumps to the latest.
+- **Calls, tasks, search:** direct calling is explained and asked in setup, browser search works without the online AI, an AI connection check.
+
+Known limits: translation, lyrics, school and anime queries, reading the task app, the memory and the phone's settings pages cannot yet be started by the online AI (you can still ask for them yourself). Not tested on many devices or with every provider.
+
 # Iris 1.2.0
 
 The online AI is now a real, usable option, and Lumo works again.
