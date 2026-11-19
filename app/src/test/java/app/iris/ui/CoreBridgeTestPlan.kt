@@ -42,6 +42,12 @@ class CoreBridgeTestPlan {
         assertTrue(prompt, prompt.contains("flashlight.set") && prompt.contains("timer.set") && !prompt.contains("calendar.event"))
     }
 
+    @Test fun aLongVagueSentenceIsNeverReadAsAPlainCommand() {
+        // from the acceptance log: the network read "show me what entries I have" as "show the alarms" and opened the clock app
+        val vague = "Können Sie bitte gucken, mir zeigen, welche Einträge ich habe?"
+        for (level in 3..4) assertTrue("level $level", CoreBridge.route(context, level, vague, "de") != "local")
+    }
+
     @Test fun theCoreGivesThePlannerItsPromptWithTheTurnsClock() {
         val prompt = CoreBridge.planPrompt(context, "de", "Erinnere mich morgen an den Zahnarzt")
         assertNotNull(prompt)
@@ -55,8 +61,7 @@ class CoreBridgeTestPlan {
         val raw = """Plan: {"version":2,"actions":[{"type":"reminder.create","title":"Schuhhaus Müller","date":"$tomorrow","time":"16:00"}]}"""
         val outcome = CoreBridge.planValidate(context, raw, "de")!!
         assertEquals("actions", outcome.getString("kind"))
-        val action = outcome.getJSONArray("actions").getJSONObject(0)
-        val reply = CoreBridge.execute(context, action.getString("id"), action.getJSONObject("args"), "de")!!
+        val reply = CoreBridge.planRun(context, outcome.getJSONArray("actions"), "de")!!
         assertTrue(reply.text, reply.ok)
         val reminders = store.all(EntryKind.REMINDER)
         assertEquals(1, reminders.size)

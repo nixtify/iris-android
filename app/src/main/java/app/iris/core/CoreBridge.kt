@@ -22,7 +22,18 @@ object CoreChoice {
 }
 
 /** What the core answered, in the app's own types. */
-class CoreReply(val text: String, val ok: Boolean, val skill: String, val intent: String, val entries: List<LocalEntry>, val cardTitle: String)
+class CoreReply(
+    val text: String, val ok: Boolean, val skill: String, val intent: String, val entries: List<LocalEntry>, val cardTitle: String,
+    /** The core asked a question of its own (a confirmation); the answer goes back to the core. */
+    val asks: Boolean = false,
+    /** A running plan reached a step only the app can carry out: run it, then report with [CoreBridge.planContinue]. */
+    val host: HostStep? = null,
+    /** How many validated steps of a plan did not run (or still wait). */
+    val left: Int = 0,
+)
+
+/** A step of a plan for the app: the action id and the values the core checked. */
+class HostStep(val action: String, val args: JSONObject)
 
 /** The Rust core (core/ in this repository), loaded on first use. */
 object CoreBridge {
@@ -63,6 +74,10 @@ object CoreBridge {
     /** The user dismissed the question the core waits on: it goes, and only it. Entries and running timers stay. */
     @Synchronized
     fun cancelQuestion(): Boolean = try { core?.cancelQuestion() ?: false } catch (e: Throwable) { unavailable(e); false }
+
+    /** Tests write calendar events here instead of to a device calendar. */
+    @androidx.annotation.VisibleForTesting
+    var eventWriterForTests: ((JSONObject) -> String?)? = null
 
     /** The one core of the app, made on first use and told where the trained network is. */
     private fun engine(context: Context): IrisCore = core ?: IrisCore(AndroidPhone(context.applicationContext)).also {
@@ -118,8 +133,23 @@ object CoreBridge {
     /** The core's answer, or null when it is not available or did not claim the sentence. */
     fun ask(context: Context, text: String, lang: String): CoreReply? = run(context) { it.process(text, lang) }
 
-    /** Carries out one checked plan action ([action] and its [args] as the core validated them) with the executor the core names; null when nothing was done. */
-    fun execute(context: Context, action: String, args: JSONObject, lang: String): CoreReply? = run(context) { it.executeAction(action, args.toString(), lang) }
+    /**
+     * Runs the actions of an accepted plan ([actions]: the `actions` array of `planValidate`). The core runs its own actions with their
+     * checked values and stops where it must: a question of its own, a step for the app ([CoreReply.host]), or the first action that
+     * did not work. Null when the core is not available.
+     */
+    fun planRun(context: Context, actions: org.json.JSONArray, lang: String): CoreReply? = run(context) { it.planRun(actions.toString(), lang) }
+
+    /** The app reports how the step it was given went; the plan goes on once, or the rest is dropped. */
+    fun planContinue(context: Context, ok: Boolean, lang: String): CoreReply? = run(context) { it.planContinue(ok, lang) }
+
+    /** The app asked its own question for a step (which contact, which app): the rest of the plan waits. */
+    @Synchronized
+    fun planWait() { try { core?.planWait() } catch (e: Throwable) { unavailable(e) } }
+
+    /** The app's question ended without a usable answer, or the user turned to something else: waiting steps are dropped. */
+    @Synchronized
+    fun planDrop(): Int = try { core?.planDrop()?.toInt() ?: 0 } catch (e: Throwable) { unavailable(e); 0 }
 
     @Synchronized
     private fun run(context: Context, call: (IrisCore) -> String): CoreReply? {
@@ -129,6 +159,7 @@ object CoreBridge {
             val json = JSONObject(call(engine))
             // the core's own classifier may have loaded the network for this sentence: its idle time starts again
             if (engine.brainLoaded()) BrainRuntime.used()
+            if (json.getString("kind") == "unhandled" && json.getString("text").isEmpty()) return null
             if (json.getString("kind") == "unhandled") return null
             val card = json.optJSONObject("card")
             val entries = when (card?.optString("type")) {
@@ -136,7 +167,9 @@ object CoreBridge {
                 "timer" -> listOf(entryOf(card.getJSONObject("entry")))
                 else -> emptyList()
             }
-            CoreReply(json.getString("text"), json.getString("kind") != "failed", json.optString("skill"), json.optString("intent"), entries, card?.optString("title").orEmpty())
+            val host = json.optJSONObject("host")?.let { HostStep(it.getString("action"), it.getJSONObject("args")) }
+            CoreReply(json.getString("text"), json.getString("kind") != "failed", json.optString("skill"), json.optString("intent"), entries, card?.optString("title").orEmpty(),
+                asks = json.getString("kind") == "question", host = host, left = json.optInt("left"))
         } catch (e: Throwable) {
             // A missing or broken native library must never take the assistant down: the Kotlin path answers.
             IrisLog.w("Core", "rust core unavailable: ${e.javaClass.simpleName}: ${e.message?.take(120)}")
@@ -174,25 +207,18 @@ private class AndroidPhone(private val context: Context) : Phone {
     override fun hasCapability(name: String): Boolean = when (name) {
         "alarm" -> android.content.Intent(android.provider.AlarmClock.ACTION_SET_ALARM).resolveActivity(context.packageManager) != null
         "tasks" -> caldav.configured
-        // the calendar is offered once the user allowed Iris to write it (the permission is asked in Settings, Abilities)
-        "calendar" -> context.checkSelfPermission(android.Manifest.permission.WRITE_CALENDAR) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        // the calendar is offered once the user allowed Iris to write (or, to read it out, to read) it in Settings, Abilities
+        "calendar" -> granted(android.Manifest.permission.WRITE_CALENDAR)
+        "calendar_read" -> granted(android.Manifest.permission.READ_CALENDAR)
+        "contacts" -> granted(android.Manifest.permission.READ_CONTACTS)
         "flashlight" -> context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_FLASH)
+        "maps" -> android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("geo:0,0?q=x")).resolveActivity(context.packageManager) != null
+        "weather" -> org.stypox.dicio.iris.weather.WeatherStore.enabled(context) && org.stypox.dicio.iris.weather.WeatherStore.places(context).isNotEmpty()
+        "notifications" -> app.iris.skills.IrisNotificationListener.current() != null
         else -> true
     }
 
-    /** Actions only the app can carry out. Returns what to tell the user, or null when it did not work. */
-    override fun act(action: String, args: String): String? {
-        val a = JSONObject(args)
-        return when (action) {
-            "flashlight.set" -> {
-                val on = a.getBoolean("on")
-                val en = java.util.Locale.getDefault().language != "de"
-                if (!app.iris.skills.SystemService(context).setFlashlight(on)) null
-                else org.stypox.dicio.iris.agent.PersonaDefaults.pack(if (en) "en" else "de").render(if (on) org.stypox.dicio.iris.agent.Situation.FLASHLIGHT_ON else org.stypox.dicio.iris.agent.Situation.FLASHLIGHT_OFF, emptyMap())
-            }
-            else -> null
-        }
-    }
+    private fun granted(permission: String) = context.checkSelfPermission(permission) == android.content.pm.PackageManager.PERMISSION_GRANTED
 
     // Where a reminder may go besides Iris itself: the CalDAV task list and the device calendar. The destination is a setting.
     private val caldav by lazy { app.iris.skills.CalDavTasks(context) }
@@ -210,6 +236,7 @@ private class AndroidPhone(private val context: Context) : Phone {
 
     override fun createEvent(event: String): String? {
         val e = JSONObject(event)
+        CoreBridge.eventWriterForTests?.let { return it(e) }
         return runBlocking {
             val service = app.iris.skills.CalendarService(context)
             val calendar = service.writableCalendars().firstOrNull() ?: return@runBlocking null

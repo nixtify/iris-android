@@ -18,6 +18,18 @@ class ContactsService(private val context: Context) {
 
     private data class Row(val contactId: Long, val name: String, val number: String, val type: Int, val label: String?, val photo: String?)
 
+    /** The display names of all contacts (empty without permission). Used only on the phone, to keep them out of what the online AI is sent. */
+    fun names(): List<String> {
+        if (!permitted) return emptyList()
+        val out = linkedSetOf<String>()
+        try {
+            context.contentResolver.query(ContactsContract.Contacts.CONTENT_URI, arrayOf(ContactsContract.Contacts.DISPLAY_NAME), null, null, null)?.use { c ->
+                while (c.moveToNext() && out.size < 20_000) c.getString(0)?.trim()?.takeIf { it.length >= 2 }?.let { out += it }
+            }
+        } catch (_: SecurityException) { return emptyList() }
+        return out.toList()
+    }
+
     /** Numbers of contacts whose name resembles [query] (fuzzy: speech recognition garbles names), best matches first. */
     suspend fun find(query: String): List<ChatCard.Contacts.Entry> = withContext(Dispatchers.IO) {
         val rows = mutableListOf<Row>()
