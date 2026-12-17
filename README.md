@@ -63,7 +63,7 @@ A small on-device network understands what you say; an online AI is optional and
 
 ## Get Iris
 
-Download the APK from the [latest release](https://github.com/madebycli/iris-android/releases/latest) and check it against `SHA256SUMS.txt`. Releases are built by GitHub Actions from the tagged commit (arm64 phones). Speech models and voices are downloaded inside the app.
+Download the APK from the [latest release](https://github.com/madebycli/iris-android/releases/latest) and check it against `SHA256SUMS.txt`. Releases are built by GitHub Actions from the tagged commit, one APK per ABI plus a universal APK. Speech models and voices are downloaded inside the app.
 
 ## Build
 
@@ -79,12 +79,12 @@ cargo install cargo-ndk --version '^4'
 
 Gradle builds the core before the app. `cd core && cargo test` runs the core's own tests without Android.
 UI and end-to-end tests run with `-Piris.uiTests=true`; they go through the core, which answers every sentence first. Build types: `debug`, `release`, `perf`.
-A signed release: push a tag `vX.Y.Z` and the workflow `build-release.yml` builds and publishes it (it needs the signing secrets listed at its top).
+Releases are started by hand: the workflow `release.yml` builds signed APKs (arm64-v8a, armeabi-v7a, x86_64, x86, universal) and publishes them as a pre-release (`channel=preview`) or a release (`channel=stable`). Pull requests run `ci.yml` (unit tests). The Pixel test APK workflow (`iris-test.yml`) is manual too.
 The training pipeline of the Brain is in [`nlu/`](nlu/README.md); its architecture is described in [`docs/ARCHITECTURE_BRAIN.md`](docs/ARCHITECTURE_BRAIN.md).
 
 ## Documentation
 
-[Architecture](docs/ARCHITECTURE.md) · [Rust core](docs/ARCHITECTURE_CORE.md) · [Brain](docs/ARCHITECTURE_BRAIN.md) · [Dialogue layer](docs/DIALOGUE.md) · [Native skills](docs/NATIVE_SKILLS.md) ·
+[Rust core](docs/ARCHITECTURE_CORE.md) · [Direction: tools, modules, skills](https://github.com/madebycli/iris-core/blob/main/docs/adr/0007-tools-modules-skills.md) · [Brain](docs/ARCHITECTURE_BRAIN.md) · [Dialogue layer](docs/DIALOGUE.md) · [Native skills](docs/NATIVE_SKILLS.md) ·
 [Tasks.org integration](docs/TASKS_ORG.md) · [Anime tracker interface](docs/TRACKER_CONTRACT.md) · [Orion adaptation map](docs/ORION_UI.md) ·
 [Speech engines upstream](docs/UPSTREAM-MARMALADE.md) · [Contributing](docs/CONTRIBUTING.md)
 
