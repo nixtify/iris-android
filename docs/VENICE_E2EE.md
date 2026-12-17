@@ -84,7 +84,7 @@ system prompt and web search stay off.
 exactly the levels the catalog lists for that model (`reasoningEffortOptions`, sent as
 `reasoning: {"effort": "<level>"}`). Thinking models start with *Off*. Some models, for example
 `qwen-4-35b-a3b`, list no levels (`supportsReasoningEffort: false`); they only offer default and off.
-Thinking text is never shown or spoken.
+Thinking text is never shown or spoken. Opening the AI settings reads the catalog once more (no prompt, nothing billed) and updates the saved levels and privacy of the chosen models, so levels Venice adds later appear without choosing the model again.
 
 **Research.** With Venice as the research AI, a model of its own without E2EE can be chosen (for
 example a larger one with a high thinking level), with its own thinking setting. An E2EE research

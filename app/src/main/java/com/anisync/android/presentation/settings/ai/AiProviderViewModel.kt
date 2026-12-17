@@ -127,7 +127,24 @@ class AiProviderViewModel @Inject constructor(
     private fun veniceResearchModel(): String? = IrisCloudPreferences.researchModel(context)
         .takeIf { it.isNotBlank() && IrisCloudPreferences.researchProvider(context) == CloudProviderId.VENICE }
 
-    init { viewModelScope.launch { LumoPreferences.desiredSelection.collect { refresh() } } }
+    init {
+        viewModelScope.launch { LumoPreferences.desiredSelection.collect { refresh() } }
+        // Venice may change a model's reasoning levels or privacy: read the catalog once, quietly (no prompt, nothing billed)
+        val key = IrisCloudPreferences.veniceKey(context)
+        if (key != null && (IrisCloudPreferences.provider(context) == CloudProviderId.VENICE || IrisCloudPreferences.researchProvider(context) == CloudProviderId.VENICE))
+            viewModelScope.launch {
+                try { syncVeniceModels(VeniceClient.models(key)) }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (_: Exception) { } // offline or a key problem: the saved capabilities stay, the model list shows the error when opened
+            }
+    }
+
+    /** Updates what is saved about the chosen assistant and research models (reasoning levels, privacy) from a fresh catalog. */
+    private fun syncVeniceModels(models: List<VeniceModel>) {
+        val chosen = setOfNotNull(IrisCloudPreferences.veniceModel(context), veniceResearchModel())
+        models.filter { it.id in chosen }.forEach { runCatching { IrisCloudPreferences.rememberVeniceModel(context, it) } }
+        refresh()
+    }
     private fun refresh() { _state.value = read(_state.value) }
 
     fun setLumoCleanup(on: Boolean) { LumoPreferences.setAutomaticGuestCleanup(context, on); refresh() }
@@ -192,7 +209,7 @@ class AiProviderViewModel @Inject constructor(
         veniceJob = viewModelScope.launch {
             try {
                 if (inspect) _state.value = _state.value.copy(veniceInspection = VeniceClient.inspect(key, model))
-                else _state.value = _state.value.copy(veniceModels = VeniceClient.models(key))
+                else VeniceClient.models(key).also { syncVeniceModels(it) }.let { _state.value = _state.value.copy(veniceModels = it) }
             } catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (_: Exception) { _state.value = _state.value.copy(veniceFailed = true) }
             finally { if (generation == veniceGeneration) _state.value = _state.value.copy(veniceBusy = false) }
