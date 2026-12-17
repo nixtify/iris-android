@@ -25,6 +25,16 @@ jobs:
     env:
       CMAKE_BUILD_PARALLEL_LEVEL: '2'
     steps:
+      # The runner image filled its disk while packaging the APK (No space left on device). Toolchains Iris never
+      # uses go first; the Android SDK, Java and Rust stay.
+      - name: Free disk space
+        shell: bash
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /usr/local/share/powershell \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/chromium /usr/local/julia* /opt/microsoft || true
+          sudo docker image prune --all --force >/dev/null 2>&1 || true
+          df -h /
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           submodules: recursive
