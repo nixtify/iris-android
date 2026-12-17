@@ -89,13 +89,8 @@ object CloudBrain {
                 content(client.complete(IrisCloudPreferences.customKey(context), OpenRouterProtocol.requestBody(model, system, emptyList(), user, emptyList(), false, false), "$url/chat/completions"))
             }
             CloudProviderId.VENICE -> {
-                if (!IrisCloudPreferences.veniceConsent(context)) throw CloudException(CloudFailure.SETUP)
-                val key = IrisCloudPreferences.veniceKey(context) ?: throw CloudException(CloudFailure.SETUP)
                 val model = IrisCloudPreferences.veniceModel(context)
-                val fingerprint = IrisCloudPreferences.veniceTrust(context, model).ifBlank { throw CloudException(CloudFailure.SETUP) }
-                VeniceClient.complete(key, model, fingerprint, system, emptyList(), user) {
-                    IrisCloudPreferences.provider(context) == CloudProviderId.VENICE && IrisCloudPreferences.veniceKey(context) == key && IrisCloudPreferences.veniceTrust(context, model) == fingerprint
-                }
+                venice(context, model, system, emptyList(), user) { IrisCloudPreferences.provider(context) == CloudProviderId.VENICE && IrisCloudPreferences.veniceModel(context) == model }
             }
             CloudProviderId.LUMO -> LumoSession.askText(system + "\n\n" + user)
         }
@@ -131,14 +126,9 @@ object CloudBrain {
                 content(client.complete(IrisCloudPreferences.customKey(context), OpenRouterProtocol.requestBody(model, system, emptyList(), user, emptyList(), false, false), "$url/chat/completions"))
             }
             CloudProviderId.VENICE -> {
-                if (!IrisCloudPreferences.veniceConsent(context)) throw CloudException(CloudFailure.SETUP)
-                val key = IrisCloudPreferences.veniceKey(context) ?: throw CloudException(CloudFailure.SETUP)
+                // a research model of its own (without E2EE), or the assistant's model; an E2EE model needs its approved runtime
                 val model = chosen.ifBlank { IrisCloudPreferences.veniceModel(context) }
-                // every Venice model needs its own approved runtime
-                val fingerprint = IrisCloudPreferences.veniceTrust(context, model).ifBlank { throw CloudException(CloudFailure.SETUP) }
-                VeniceClient.complete(key, model, fingerprint, system, emptyList(), user) {
-                    IrisCloudPreferences.researchProvider(context) == CloudProviderId.VENICE && IrisCloudPreferences.veniceKey(context) == key && IrisCloudPreferences.veniceTrust(context, model) == fingerprint
-                }
+                venice(context, model, system, emptyList(), user) { IrisCloudPreferences.researchProvider(context) == CloudProviderId.VENICE }
             }
             CloudProviderId.LUMO -> {
                 val choice = chosen.takeIf { it.isNotBlank() }?.let { runCatching { org.stypox.dicio.iris.lumo.LumoChoice(it.substringBefore(':'), it.substringAfter(':', "fast")) }.getOrNull() }
@@ -198,21 +188,37 @@ object CloudBrain {
     private suspend fun planVenice(context: Context, input: String, language: String, capabilities: List<LumoCapability>, receipt: String?, persona: String, currentInfo: Boolean, knowledge: Boolean): LumoReply {
         if (!LumoPreferences.isEnabled(context)) throw LumoUnavailable("disabled")
         if (!IrisCloudPreferences.openRouterConsent(context) || !IrisCloudPreferences.veniceConsent(context)) throw CloudException(CloudFailure.SETUP)
-        val key = IrisCloudPreferences.veniceKey(context) ?: throw CloudException(CloudFailure.SETUP)
+        IrisCloudPreferences.veniceKey(context) ?: throw CloudException(CloudFailure.SETUP)
         val model = IrisCloudPreferences.veniceModel(context)
-        val fingerprint = IrisCloudPreferences.veniceTrust(context, model)
-        if (fingerprint.isBlank()) throw CloudException(CloudFailure.SETUP)
+        if (!IrisCloudPreferences.veniceUsable(context, model)) throw CloudException(CloudFailure.SETUP)
         // Web search, function definitions, uploads and server-side memories would expose
-        // conversation data outside the enclave. The encrypted planner protocol stays text-only.
+        // conversation data outside the enclave. The planner protocol stays text-only for every Venice model.
         if (currentInfo) throw LumoUnavailable("no_search")
         return LumoPlanner.plan(input, language, capabilities, receipt, nativeTools = false, compact = false, persona = persona, currentInfo = false, knowledge = knowledge) { prompt, request ->
             val (system, user) = OpenRouterProtocol.split(prompt)
-            fun allowed() = LumoPreferences.isEnabled(context) && IrisCloudPreferences.openRouterConsent(context) && IrisCloudPreferences.provider(context) == CloudProviderId.VENICE && IrisCloudPreferences.veniceConsent(context) &&
-                IrisCloudPreferences.veniceModel(context) == model && IrisCloudPreferences.veniceTrust(context, model) == fingerprint && IrisCloudPreferences.veniceKey(context) == key
-            val text = VeniceClient.complete(key, model, fingerprint, system, snapshot(), user, ::allowed)
+            fun allowed() = LumoPreferences.isEnabled(context) && IrisCloudPreferences.openRouterConsent(context) && IrisCloudPreferences.provider(context) == CloudProviderId.VENICE &&
+                IrisCloudPreferences.veniceModel(context) == model
+            val text = venice(context, model, system, snapshot(), user, ::allowed)
             // the settings changed while the request ran: say so instead of ending the turn silently
             if (!allowed()) throw CloudException(CloudFailure.SETUP)
             OpenRouterProtocol.toProtocol(OpenRouterResult.Content(text), request)
         }
+    }
+
+    /**
+     * One Venice request through the Rust core. An E2EE model is encrypted on the phone and needs its approved runtime; any other
+     * model (private or anonymized, as the catalog said when it was chosen) goes as plaintext over TLS, which the user chose in the
+     * settings. [stillAllowed] is checked before every network step; a changed key, consent, approval or switch cancels the call.
+     */
+    private suspend fun venice(context: Context, model: String, system: String, history: List<OpenRouterProtocol.Message>, user: String, stillAllowed: () -> Boolean): String {
+        if (!IrisCloudPreferences.veniceConsent(context)) throw CloudException(CloudFailure.SETUP)
+        val key = IrisCloudPreferences.veniceKey(context) ?: throw CloudException(CloudFailure.SETUP)
+        fun common() = stillAllowed() && IrisCloudPreferences.veniceConsent(context) && IrisCloudPreferences.veniceKey(context) == key
+        if (VeniceClient.isE2ee(model)) {
+            val fingerprint = IrisCloudPreferences.veniceTrust(context, model).ifBlank { throw CloudException(CloudFailure.SETUP) }
+            return VeniceClient.complete(key, model, fingerprint, system, history, user) { common() && IrisCloudPreferences.veniceTrust(context, model) == fingerprint }
+        }
+        if (!IrisCloudPreferences.veniceUsable(context, model)) throw CloudException(CloudFailure.SETUP)
+        return VeniceClient.completePlain(key, model, IrisCloudPreferences.veniceReasoning(context, model), system, history, user) { common() && IrisCloudPreferences.veniceUsable(context, model) }
     }
 }

@@ -1,4 +1,4 @@
-# Venice AI (encrypted text)
+# Venice AI (encrypted, private and anonymized text)
 
 The AI assistant settings include a Venice provider. Its default model is
 `e2ee-gemma-4-26b-a4b-uncensored-p` (Gemma 4 26B A4B Uncensored). The live catalog,
@@ -58,6 +58,37 @@ active Venice calls. A final authorization check also discards a reply if the
 settings changed while it was in flight. API keys are short-lived JVM strings
 while used; neither Android nor Rust can promise erasure of all managed-runtime
 copies. Rust uses zeroizing secret/key buffers and AES key schedules.
+
+## Models without E2EE (private and anonymized)
+
+The model list shows Venice's whole live text catalog in three groups, read by the Rust core
+(`VeniceConnection.catalog`, `GET /api/v1/models?type=text`):
+
+- **E2EE**: encrypted on the phone, attested runtime, as described above. Slower, because every
+  request attests the runtime and fetches a reply signature.
+- **Private**: plaintext over TLS to Venice's own inference, which by Venice's account keeps no
+  prompts. One request, no attestation, so much faster. Example: `qwen-4-35b-a3b`.
+- **Anonymized**: plaintext over TLS; Venice forwards it without the account identity to the
+  model's maker (Anthropic, Google, OpenAI, ...), who can read and may keep it. Offered only after
+  **Offer anonymized models** is switched on; with it off, a chosen anonymized model sends nothing.
+
+The catalog's capability flags, never the model's name, decide the group. A model id starting with
+`e2ee-` is never sent as plaintext: `complete_plain` refuses it in Rust, so choosing an E2EE model
+can never silently fall back to plaintext. Requests to models without E2EE are built and read in
+Rust as well (`VeniceConnection.completePlain`); Android only carries the bytes with the same key
+handling, origin pinning, redirect ban, size limits and cancellation as the E2EE path. Venice's own
+system prompt and web search stay off.
+
+**Thinking.** For a model that thinks before it answers, **Thinking** offers *Model default*, *Off*
+(the fastest, sent as `reasoning: {"enabled": false}` plus `venice_parameters.disable_thinking`) and
+exactly the levels the catalog lists for that model (`reasoningEffortOptions`, sent as
+`reasoning: {"effort": "<level>"}`). Thinking models start with *Off*. Some models, for example
+`qwen-4-35b-a3b`, list no levels (`supportsReasoningEffort: false`); they only offer default and off.
+Thinking text is never shown or spoken. Opening the AI settings reads the catalog once more (no prompt, nothing billed) and updates the saved levels and privacy of the chosen models, so levels Venice adds later appear without choosing the model again.
+
+**Research.** With Venice as the research AI, a model of its own without E2EE can be chosen (for
+example a larger one with a high thinking level), with its own thinking setting. An E2EE research
+model is the assistant's model with its approved runtime.
 
 ## Development checks
 

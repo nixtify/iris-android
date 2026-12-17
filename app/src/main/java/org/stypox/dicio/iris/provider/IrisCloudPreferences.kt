@@ -77,7 +77,7 @@ object IrisCloudPreferences {
         val m = model.trim()
         require(m.length <= 200 && m.all { it.isLetterOrDigit() || it in "._-:/@" })
         if (provider == CloudProviderId.LUMO && m.isNotEmpty()) require(m.substringBefore(':') in org.stypox.dicio.iris.lumo.LumoOptions.models && m.substringAfter(':', "fast") in org.stypox.dicio.iris.lumo.LumoOptions.responses)
-        if (provider == CloudProviderId.VENICE && m.isNotEmpty()) require(m.startsWith("e2ee-"))
+        if (provider == CloudProviderId.VENICE && m.isNotEmpty()) require(validVeniceModel(m))
         prefs(context).edit().putString("research-provider", provider?.name.orEmpty()).putString("research-model", m).apply()
         _research.value = provider
     }
@@ -144,16 +144,60 @@ object IrisCloudPreferences {
     fun veniceConsent(context: Context): Boolean = prefs(context).getBoolean("venice-consent", false)
     fun setVeniceConsent(context: Context, on: Boolean) { VeniceClient.cancelActive(); prefs(context).edit().putBoolean("venice-consent", on).apply(); CloudBrain.forgetConversation() }
     fun veniceModel(context: Context): String = prefs(context).getString("venice-model", VeniceClient.DEFAULT_MODEL).orEmpty()
-    fun setVeniceModel(context: Context, id: String) {
+    /** Any Venice model id; whether it is E2EE ("e2ee-...") decides the protocol, the catalog decides what is offered. */
+    fun validVeniceModel(id: String): Boolean = id.isNotEmpty() && id.length <= 200 && id.all { it.isLetterOrDigit() || it in "._-" }
+    fun setVeniceModel(context: Context, model: VeniceModel) {
         VeniceClient.cancelActive()
-        require(id.startsWith("e2ee-") && id.length <= 200 && id.all { it.isLetterOrDigit() || it in "._-" })
-        prefs(context).edit().putString("venice-model", id).apply(); CloudBrain.forgetConversation()
+        rememberVeniceModel(context, model)
+        prefs(context).edit().putString("venice-model", model.id).apply(); CloudBrain.forgetConversation()
+    }
+    /** Keeps what the catalog said about a chosen model (privacy, reasoning levels), so a request needs no catalog call. */
+    fun rememberVeniceModel(context: Context, model: VeniceModel) {
+        require(validVeniceModel(model.id) && (model.privacy == VenicePrivacy.E2EE) == VeniceClient.isE2ee(model.id))
+        val efforts = model.effortOptions.filter { it in EFFORTS }
+        prefs(context).edit().putString("venice-privacy-${model.id}", model.privacy.name).putBoolean("venice-thinks-${model.id}", model.reasoning)
+            .putString("venice-efforts-${model.id}", efforts.joinToString(","))
+            .putString("venice-default-effort-${model.id}", model.defaultEffort.takeIf { it in efforts }.orEmpty()).apply()
+    }
+    /** The reasoning levels Venice documents; a model takes the ones its catalog entry lists. */
+    val EFFORTS = listOf("none", "minimal", "low", "medium", "high", "xhigh", "max")
+    /** Whether the model thinks before answering, its levels and its default level, as the catalog said when it was chosen. */
+    fun veniceThinks(context: Context, model: String): Boolean = prefs(context).getBoolean("venice-thinks-$model", false)
+    fun veniceEfforts(context: Context, model: String): List<String> = prefs(context).getString("venice-efforts-$model", "").orEmpty().split(',').filter { it in EFFORTS }
+    fun veniceDefaultEffort(context: Context, model: String): String = prefs(context).getString("venice-default-effort-$model", "").orEmpty()
+    /** The choices for a model: "" (its own default), "off" for a thinking model, and its levels without "none" (that is "off"). */
+    fun veniceReasoningChoices(context: Context, model: String): List<String> =
+        if (VeniceClient.isE2ee(model) || !veniceThinks(context, model)) emptyList()
+        else listOf("", "off") + veniceEfforts(context, model).filter { it != "none" }
+    /** How much a model without E2EE thinks: "" its default, "off", or one of its levels. Thinking models start with "off": fastest. */
+    fun veniceReasoning(context: Context, model: String): String {
+        val choices = veniceReasoningChoices(context, model)
+        if (choices.isEmpty()) return ""
+        val saved = prefs(context).getString("venice-reasoning-$model", "off").orEmpty()
+        return if (saved in choices) saved else ""
+    }
+    fun setVeniceReasoning(context: Context, model: String, value: String) {
+        require(value in veniceReasoningChoices(context, model))
+        prefs(context).edit().putString("venice-reasoning-$model", value).apply()
+    }
+    /** How the catalog said a model is handled when it was chosen; models without E2EE send plaintext to Venice. */
+    fun venicePrivacy(context: Context, model: String = veniceModel(context)): VenicePrivacy =
+        if (VeniceClient.isE2ee(model)) VenicePrivacy.E2EE
+        else prefs(context).getString("venice-privacy-$model", null)?.let { n -> VenicePrivacy.entries.firstOrNull { it.name == n && it != VenicePrivacy.E2EE } } ?: VenicePrivacy.ANONYMIZED
+    /** Anonymized models (Venice forwards the text to the model's maker, e.g. Anthropic, Google, OpenAI) are offered. Off by default. */
+    fun veniceAnonymized(context: Context): Boolean = prefs(context).getBoolean("venice-anonymized", false)
+    fun setVeniceAnonymized(context: Context, on: Boolean) { VeniceClient.cancelActive(); prefs(context).edit().putBoolean("venice-anonymized", on).apply() }
+    /** Whether a model may be used now: E2EE needs its approved runtime, anonymized ones the switch above. */
+    fun veniceUsable(context: Context, model: String): Boolean = when (venicePrivacy(context, model)) {
+        VenicePrivacy.E2EE -> veniceTrust(context, model).isNotBlank()
+        VenicePrivacy.PRIVATE -> true
+        VenicePrivacy.ANONYMIZED -> veniceAnonymized(context)
     }
     fun veniceTrust(context: Context, model: String = veniceModel(context)): String = prefs(context).getString("venice-trust-$model", "").orEmpty()
     fun trustVenice(context: Context, model: String, fingerprint: String) {
         VeniceClient.cancelActive()
-        require(model == veniceModel(context) && fingerprint.matches(Regex("[0-9a-f]{64}")))
+        require(VeniceClient.isE2ee(model) && model == veniceModel(context) && fingerprint.matches(Regex("[0-9a-f]{64}")))
         prefs(context).edit().putString("venice-trust-$model", fingerprint).apply(); CloudBrain.forgetConversation()
     }
-    fun clearVeniceTrust(context: Context) { VeniceClient.cancelActive(); prefs(context).edit().remove("venice-trust-${veniceModel(context)}").apply(); CloudBrain.forgetConversation() }
+    fun clearVeniceTrust(context: Context, model: String = veniceModel(context)) { VeniceClient.cancelActive(); prefs(context).edit().remove("venice-trust-$model").apply(); CloudBrain.forgetConversation() }
 }

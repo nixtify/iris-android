@@ -24,7 +24,11 @@ import uniffi.iris_ffi.VeniceHttp
 import uniffi.iris_ffi.VeniceRequest
 import uniffi.iris_ffi.VeniceResponse
 
-data class VeniceModel(val id: String, val name: String)
+/** How Venice handles a model's requests, from its live catalog (the Rust core decides, never the name alone). */
+enum class VenicePrivacy { E2EE, PRIVATE, ANONYMIZED }
+/** [effortOptions]: the reasoning levels the model takes (low, high, ...), empty when it has none; [defaultEffort] the one it uses unasked. */
+data class VeniceModel(val id: String, val name: String, val privacy: VenicePrivacy = VenicePrivacy.E2EE, val reasoning: Boolean = false,
+    val effortOptions: List<String> = emptyList(), val defaultEffort: String = "")
 data class VeniceEnclave(val model: String, val fingerprint: String, val mrtd: String, val rtmrs: List<String>)
 
 /** Fixed origins: Rust owns the protocol, while the existing Android HTTP stack owns TLS,
@@ -130,9 +134,18 @@ object VeniceClient {
         continuation.invokeOnCancellation { transport.cancel(); active.remove(transport); task.cancel(true) }
     }
 
+    /** E2EE models take only encrypted requests and need an approved runtime; the same rule as the core's. */
+    fun isE2ee(model: String): Boolean = model.startsWith("e2ee-")
+
+    /** Every online text model (E2EE, private, anonymized), sorted by the core: E2EE first, then private, then anonymized. */
     suspend fun models(key: String): List<VeniceModel> = withConnection(key) { connection ->
-        val array = JSONArray(connection.models())
-        (0 until array.length()).map { i -> array.getJSONObject(i).let { VeniceModel(it.getString("id"), it.getString("name")) } }
+        val array = JSONArray(connection.catalog())
+        (0 until array.length()).mapNotNull { i ->
+            val o = array.getJSONObject(i)
+            val privacy = when (o.optString("privacy")) { "e2ee" -> VenicePrivacy.E2EE; "private" -> VenicePrivacy.PRIVATE; "anonymized" -> VenicePrivacy.ANONYMIZED; else -> null }
+            val efforts = o.optJSONArray("effort_options")?.let { a -> (0 until a.length()).map(a::getString) }.orEmpty()
+            privacy?.let { VeniceModel(o.getString("id"), o.optString("name").ifBlank { o.getString("id") }, it, o.optBoolean("reasoning"), efforts, o.optString("default_effort")) }
+        }
     }
     suspend fun inspect(key: String, model: String): VeniceEnclave = withConnection(key) { connection ->
         val value = JSONObject(connection.inspect(model))
@@ -144,7 +157,16 @@ object VeniceClient {
         JSONObject(connection.complete(model, fingerprint, system, context.toString(), user)).getString("text")
     }
 
+    /** A private or anonymized model: one plaintext request over TLS, built and read by the core. Never used for an E2EE model. */
+    /** [reasoning]: "" (the model's default), "off", or one of the model's levels; the core refuses anything else. */
+    suspend fun completePlain(key: String, model: String, reasoning: String, system: String, history: List<OpenRouterProtocol.Message>, user: String, allowed: () -> Boolean): String = withConnection(key, allowed) { connection ->
+        if (isE2ee(model)) throw CloudException(CloudFailure.SECURITY)
+        val context = JSONArray().apply { history.takeLast(9).forEach { put(JSONObject().put("role", it.role).put("content", it.content.take(1500))) } }
+        JSONObject(connection.completePlain(model, system, context.toString(), user, reasoning)).getString("text")
+    }
+
     private fun failure(e: Exception): CloudException {
+        if (e is CloudException) return e
         // UniFFI transports a fixed Rust error code, never provider text. Fail closed for
         // unknown exceptions (including malformed bindings or response JSON).
         val code = (e as? uniffi.iris_ffi.VeniceException.Failed)?.code

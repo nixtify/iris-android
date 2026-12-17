@@ -54,6 +54,45 @@ class VeniceProviderTest : StringSpec({
         requests.single().url shouldBe "https://api.venice.ai/api/v1/models"
         requests.single().headers.any { it.name.equals("Authorization", ignoreCase = true) } shouldBe false
     }
+    "the Rust catalog offers private and anonymized models with their reasoning levels" {
+        val http = object : VeniceHttp {
+            override fun execute(request: VeniceRequest): VeniceResponse {
+                request.url shouldBe "https://api.venice.ai/api/v1/models?type=text"
+                val body = """{"data":[{"id":"qwen-4-35b-a3b","type":"text","model_spec":{"name":"Qwen 4 35B A3B","privacy":"private","capabilities":{"supportsReasoning":true}}},
+                    {"id":"kimi-k3","type":"text","model_spec":{"name":"Kimi K3","privacy":"private","capabilities":{"supportsReasoning":true,"supportsReasoningEffort":true,
+                    "reasoningEffortOptions":["none","low","high","max"],"defaultReasoningEffort":"max"}}}]}"""
+                return VeniceResponse(200u, emptyList(), body.toByteArray())
+            }
+        }
+        VeniceConnection(http).use { connection ->
+            val models = JSONArray(connection.catalog())
+            models.length() shouldBe 2
+            val kimi = (0 until 2).map(models::getJSONObject).first { it.getString("id") == "kimi-k3" }
+            kimi.getString("privacy") shouldBe "private"
+            kimi.getJSONArray("effort_options").length() shouldBe 4
+            kimi.getString("default_effort") shouldBe "max"
+        }
+    }
+    "a plaintext request is one POST with the chosen reasoning and never takes an E2EE model" {
+        val bodies = mutableListOf<String>()
+        val http = object : VeniceHttp {
+            override fun execute(request: VeniceRequest): VeniceResponse {
+                request.method shouldBe "POST"
+                request.url shouldBe "https://api.venice.ai/api/v1/chat/completions"
+                bodies += String(request.body)
+                return VeniceResponse(200u, emptyList(), """{"id":"c1","choices":[{"message":{"content":"<think>x</think>Hallo"},"finish_reason":"stop"}]}""".toByteArray())
+            }
+        }
+        VeniceConnection(http).use { connection ->
+            org.json.JSONObject(connection.completePlain("qwen-4-35b-a3b", "sys", "[]", "frage", "off")).getString("text") shouldBe "Hallo"
+            org.json.JSONObject(bodies.last()).getJSONObject("reasoning").getBoolean("enabled") shouldBe false
+            connection.completePlain("kimi-k3", "sys", "[]", "frage", "high")
+            org.json.JSONObject(bodies.last()).getJSONObject("reasoning").getString("effort") shouldBe "high"
+            shouldThrow<VeniceException.Failed> { connection.completePlain(VeniceClient.DEFAULT_MODEL, "sys", "[]", "frage", "") }.code shouldBe "model"
+            shouldThrow<VeniceException.Failed> { connection.completePlain("kimi-k3", "sys", "[]", "frage", "turbo") }.code shouldBe "protocol"
+        }
+        bodies.size shouldBe 2
+    }
     "missing runtime approval stops in Rust before any network or prompt" {
         var calls = 0
         val http = object : VeniceHttp {
