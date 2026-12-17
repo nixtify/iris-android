@@ -1,14 +1,7 @@
 name: Iris tests and Pixel test APK
 
+# Started by hand only (Actions › Iris tests and Pixel test APK › Run workflow).
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'app/**'
-      - 'gradle/**'
-      - 'gradlew'
-      - '*.gradle.kts'
-      - '.github/workflows/iris-test.yml'
   workflow_dispatch:
     inputs:
       apk_only:

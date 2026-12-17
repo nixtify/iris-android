@@ -1,0 +1,66 @@
+name: CI
+
+# The one check on every pull request: the JVM unit tests, with the core built for arm64 only.
+# No APK here; installable builds come from the manual workflows (Pixel test APK, Release).
+on:
+  pull_request:
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - '.claude/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CMAKE_BUILD_PARALLEL_LEVEL: '2'
+    steps:
+      - name: Free disk space
+        shell: bash
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /usr/local/share/powershell \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/chromium /usr/local/julia* /opt/microsoft || true
+          sudo docker image prune --all --force >/dev/null 2>&1 || true
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+      - name: Install SDK and native toolchains
+        shell: bash
+        run: |
+          set -euo pipefail
+          if command -v android >/dev/null; then
+            android sdk install platforms/android-37.0
+          else
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37'
+          fi
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;26.3.11579264' 'cmake;3.22.1'
+          printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
+      - name: Rust toolchain for the core
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add aarch64-linux-android
+          cargo install cargo-ndk --locked --version '^4'
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+      - name: Unit tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew :app:testStableDebugUnitTest -Piris.abis=arm64-v8a --console=plain --no-daemon --max-workers=2 \
+            -Dorg.gradle.jvmargs=-Xmx4g -Pkotlin.compiler.execution.strategy=in-process
