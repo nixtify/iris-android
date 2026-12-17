@@ -10,6 +10,11 @@ on:
       - '*.gradle.kts'
       - '.github/workflows/iris-test.yml'
   workflow_dispatch:
+    inputs:
+      apk_only:
+        description: 'Only the arm64 APK: no JVM tests, the core for arm64 only (when the tests already passed for this code)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -64,6 +69,7 @@ jobs:
           cargo install cargo-ndk --locked --version '^4'
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
       - name: JVM regression tests
+        if: ${{ !inputs.apk_only }}
         shell: bash
         run: |
           set -euo pipefail
@@ -89,9 +95,11 @@ jobs:
         run: |
           set -euo pipefail
           trap 'rm -f app/release.keystore' EXIT
-          ./gradlew :app:assembleStablePerf --console=plain --no-daemon --max-workers=2 \
+          ./gradlew :app:assembleStablePerf ${{ inputs.apk_only && '-Piris.abis=arm64-v8a' || '' }} --console=plain --no-daemon --max-workers=2 \
             -Dorg.gradle.jvmargs=-Xmx4g -Pkotlin.compiler.execution.strategy=in-process
       - name: Verify test results and package
+        env:
+          APK_ONLY: ${{ inputs.apk_only }}
         shell: bash
         run: |
           set -euo pipefail
@@ -105,13 +113,15 @@ jobs:
               root=E.parse(p).getroot()
               classes.add(root.get('name',''))
               for k in totals: totals[k]+=int(root.get(k,0))
-          assert totals['tests']>=361 and not any(totals[k] for k in ('failures','errors','skipped')),totals
+          import os
+          apk_only=os.environ.get('APK_ONLY')=='true'
+          assert apk_only or totals['tests']>=361 and not any(totals[k] for k in ('failures','errors','skipped')),totals
           required={'app.iris.TasksOrgTest','app.iris.SchoolScheduleTest','app.iris.AssistantInvocationTest','app.iris.ForegroundHostsTest','app.iris.UntisNextLessonTest','app.iris.TrackerCoverPolicyTest'}
-          assert required <= classes, (required-classes)
+          assert apk_only or required <= classes, (required-classes)
           apks=list(Path('app/build/outputs/apk/stable/perf').glob('*arm64-v8a*.apk'))
           assert len(apks)==1,apks
           shutil.copyfile(apks[0],'dist/Iris-Pixel-arm64.apk')
-          Path('dist/TEST_RESULTS.json').write_text(json.dumps(dict(totals,device_tests=False),indent=2)+'\n')
+          Path('dist/TEST_RESULTS.json').write_text(json.dumps(dict(totals,device_tests=False,jvm_tests_skipped=apk_only),indent=2)+'\n')
           with zipfile.ZipFile('dist/UNIT_TEST_REPORTS.zip','w',zipfile.ZIP_DEFLATED) as z:
               for p in glob.glob('app/build/test-results/testStableDebugUnitTest/TEST-*.xml'): z.write(p,Path(p).name)
           print(totals)
