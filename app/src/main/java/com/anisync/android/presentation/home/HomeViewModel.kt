@@ -289,6 +289,8 @@ class HomeViewModel @Inject constructor(
                 thinking.status = null; thinking.working = false
                 thinking.text = if (reply.quiet) "" else reply.text
                 thinking.card = reply.card
+                // further cards of the same answer (the model looked up several things) follow as lines of their own
+                reply.more.forEach { add(Speaker.IRIS, "", card = it) }
             } else lines.remove(thinking)
             suggestions = if (settings.clarificationClouds.value) reply.suggestions else emptyList()
             (reply.spoken ?: reply.text).takeIf { it.isNotBlank() }?.let { voice.speak(it, reply.spokenLanguage) }

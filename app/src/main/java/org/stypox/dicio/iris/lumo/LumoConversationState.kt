@@ -24,8 +24,3 @@ internal class LumoConversationState(val maxMessages: Int = 20) {
     }
     fun userRetry() { limitBlocked = false; limitedOn = null } // A single user-initiated retry; provider still enforces its quota.
 }
-
-internal object LumoHybridRouting {
-    fun cloud(cloudEnabled: Boolean, allowCloud: Boolean, localFirst: Boolean, dialogPending: Boolean, matchedSkill: String?): Boolean =
-        cloudEnabled && allowCloud && !dialogPending && (!localFirst || matchedSkill == "text")
-}

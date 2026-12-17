@@ -215,6 +215,25 @@ class TrackerService(private val context: Context) {
         return calendarListAnswer(rows, all, label, locale, from, toExclusive)
     }
 
+    /**
+     * The episodes airing between [from] and [toExclusive] for the assistant's model: the user's list, or with [all] the tracker's whole
+     * calendar. The same sources and filters as [calendarAnswer].
+     */
+    suspend fun airingRows(from: LocalDate, toExclusive: LocalDate, all: Boolean): TrackerData<List<AiringItem>> {
+        val zone = ZoneId.systemDefault()
+        val fromI = from.atStartOfDay(zone).toInstant(); val toI = toExclusive.atStartOfDay(zone).toInstant()
+        return when {
+            capabilities().calendar -> query("calendar", mapOf("from" to fromI.epochSecond.toString(), "to" to toI.epochSecond.toString(), "scope" to if (all) "all" else "mine")) { c -> airingRow(c) }
+                .let { r -> if (r is TrackerData.Ok) TrackerData.Ok(r.value.sortedBy { it.airingAt }) else r }
+            !all && !from.isBefore(LocalDate.now()) -> airing(fromI, toI, true)
+                .let { r -> if (r is TrackerData.Ok) TrackerData.Ok(r.value.filter { it.inMyList && (it.listStatus == null || it.listStatus in setOf("CURRENT", "REPEATING")) }) else r }
+            else -> TrackerData.Unavailable
+        }
+    }
+
+    /** Why the tracker could not be read, as said to the user. */
+    fun failureText(r: TrackerData<*>, locale: Locale): String = failure(r, locale.language != "de").text
+
     private fun calendarListAnswer(rows: List<AiringItem>, all: Boolean, label: String, locale: Locale, from: LocalDate, toExclusive: LocalDate, yes: Boolean = false): Answer {
         val en = locale.language != "de"
         val shown = rows.take(MAX_ITEMS)

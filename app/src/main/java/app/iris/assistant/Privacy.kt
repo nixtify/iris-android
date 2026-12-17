@@ -11,10 +11,10 @@ object Privacy {
 
     /** Skills whose ANSWER contains personal data. */
     private val privateAnswers = setOf(
-        "local", "untis", "weather", "calendar_query", "calendar_create", "tasks", "tracker", "call", "navigation", "memory",
+        "local", "untis", "weather", "calendar_query", "calendar_create", "tasks", "tracker", "call", "navigation", "memory", "agent",
     )
     /** Skills whose QUESTION itself contains personal data (names, facts, titles, what is searched or listened to), so the wording is hidden too. */
-    private val privateQuestions = setOf("local", "calendar_create", "tasks", "call", "navigation", "memory", "search", "lyrics", "translation", "tracker", "favorite", "favorites")
+    private val privateQuestions = setOf("agent", "local", "calendar_create", "tasks", "call", "navigation", "memory", "search", "lyrics", "translation", "tracker", "favorite", "favorites")
 
     /** Words after a preposition that are not a place ("for the next week"). */
     private val notPlace = Regex("(?iu)^(?:the|a|an|next|this|that|today|tomorrow|tonight|now|me|my|us|den|dem|der|die|das|ein\\w*|nächste\\w*|diese\\w*|morgen|heute|übermorgen|jetzt|mich|mir|uns|week|woche|weekend|wochenende|all|alle\\w*)\\b")

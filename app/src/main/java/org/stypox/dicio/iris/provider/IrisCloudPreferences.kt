@@ -33,12 +33,12 @@ object IrisCloudPreferences {
     private fun prefs(context: Context): SharedPreferences { initialize(context); return store!! }
 
     fun provider(context: Context): CloudProviderId { initialize(context); return _provider.value }
-    fun setProvider(context: Context, value: CloudProviderId) { VeniceClient.cancelActive(); prefs(context).edit().putString("provider", value.name).apply(); _provider.value = value; CloudBrain.forgetConversation() }
+    fun setProvider(context: Context, value: CloudProviderId) { VeniceClient.cancelActive(); prefs(context).edit().putString("provider", value.name).apply(); _provider.value = value }
 
     fun model(context: Context): String = prefs(context).getString("or-model", "").orEmpty()
     /** Whether the chosen model listed tool calling when it was selected (models change; the list is re-read on demand). */
     fun modelTools(context: Context): Boolean = prefs(context).getBoolean("or-model-tools", false)
-    fun setModel(context: Context, id: String, tools: Boolean) { prefs(context).edit().putString("or-model", id).putBoolean("or-model-tools", tools).apply(); CloudBrain.forgetConversation() }
+    fun setModel(context: Context, id: String, tools: Boolean) { prefs(context).edit().putString("or-model", id).putBoolean("or-model-tools", tools).apply() }
 
     /** Paid models can only be chosen after the user switched this on. Off by default. */
     fun allowPaid(context: Context): Boolean = prefs(context).getBoolean("or-paid", false)
@@ -113,7 +113,6 @@ object IrisCloudPreferences {
         require(validCustomUrl(url) && model.isNotBlank() && model.length <= 200) { "invalid" }
         prefs(context).edit().putString("custom-url", url.trim().trimEnd('/')).putString("custom-model", model.trim())
             .apply { if (!key.isNullOrBlank()) putString("custom-key", secrets.encrypt(key.trim())) }.apply()
-        CloudBrain.forgetConversation()
     }
     fun clearCustomKey(context: Context) { prefs(context).edit().remove("custom-key").apply() }
 
@@ -130,7 +129,7 @@ object IrisCloudPreferences {
         val next = (cloudFirst(context) - id).let { if (on) it + id else it }
         prefs(context).edit().putString("cloud-first", next.joinToString(",")).apply()
     }
-    fun clearApiKey(context: Context) { prefs(context).edit().remove("or-key").apply(); CloudBrain.forgetConversation() }
+    fun clearApiKey(context: Context) { prefs(context).edit().remove("or-key").apply() }
 
     fun veniceKey(context: Context): String? = prefs(context).getString("venice-key", null)?.let { secrets.decrypt(it, VENICE_KEY_CONTEXT) }?.takeIf(String::isNotBlank)
     fun setVeniceKey(context: Context, key: String) {
@@ -138,18 +137,17 @@ object IrisCloudPreferences {
         val clean = key.trim()
         require(clean.length in 8..400 && clean.none { it.isWhitespace() || it.isISOControl() })
         prefs(context).edit().putString("venice-key", secrets.encrypt(clean, VENICE_KEY_CONTEXT)).apply()
-        CloudBrain.forgetConversation()
     }
-    fun clearVeniceKey(context: Context) { VeniceClient.cancelActive(); prefs(context).edit().remove("venice-key").apply(); CloudBrain.forgetConversation() }
+    fun clearVeniceKey(context: Context) { VeniceClient.cancelActive(); prefs(context).edit().remove("venice-key").apply() }
     fun veniceConsent(context: Context): Boolean = prefs(context).getBoolean("venice-consent", false)
-    fun setVeniceConsent(context: Context, on: Boolean) { VeniceClient.cancelActive(); prefs(context).edit().putBoolean("venice-consent", on).apply(); CloudBrain.forgetConversation() }
+    fun setVeniceConsent(context: Context, on: Boolean) { VeniceClient.cancelActive(); prefs(context).edit().putBoolean("venice-consent", on).apply() }
     fun veniceModel(context: Context): String = prefs(context).getString("venice-model", VeniceClient.DEFAULT_MODEL).orEmpty()
     /** Any Venice model id; whether it is E2EE ("e2ee-...") decides the protocol, the catalog decides what is offered. */
     fun validVeniceModel(id: String): Boolean = id.isNotEmpty() && id.length <= 200 && id.all { it.isLetterOrDigit() || it in "._-" }
     fun setVeniceModel(context: Context, model: VeniceModel) {
         VeniceClient.cancelActive()
         rememberVeniceModel(context, model)
-        prefs(context).edit().putString("venice-model", model.id).apply(); CloudBrain.forgetConversation()
+        prefs(context).edit().putString("venice-model", model.id).apply()
     }
     /** Keeps what the catalog said about a chosen model (privacy, reasoning levels), so a request needs no catalog call. */
     fun rememberVeniceModel(context: Context, model: VeniceModel) {
@@ -197,7 +195,7 @@ object IrisCloudPreferences {
     fun trustVenice(context: Context, model: String, fingerprint: String) {
         VeniceClient.cancelActive()
         require(VeniceClient.isE2ee(model) && model == veniceModel(context) && fingerprint.matches(Regex("[0-9a-f]{64}")))
-        prefs(context).edit().putString("venice-trust-$model", fingerprint).apply(); CloudBrain.forgetConversation()
+        prefs(context).edit().putString("venice-trust-$model", fingerprint).apply()
     }
-    fun clearVeniceTrust(context: Context, model: String = veniceModel(context)) { VeniceClient.cancelActive(); prefs(context).edit().remove("venice-trust-$model").apply(); CloudBrain.forgetConversation() }
+    fun clearVeniceTrust(context: Context, model: String = veniceModel(context)) { VeniceClient.cancelActive(); prefs(context).edit().remove("venice-trust-$model").apply() }
 }

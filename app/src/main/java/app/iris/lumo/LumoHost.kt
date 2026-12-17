@@ -59,9 +59,7 @@ private class LumoWebContainer(context: Context) : FrameLayout(context) {
     }
 
     private fun attachMain() {
-        val native = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
-        if (native) WebViewCompat.addDocumentStartJavaScript(main, context.assets.open("iris-lumo-native.js").bufferedReader().use { it.readText() }, setOf("https://lumo.proton.me"))
-        LumoSession.attach(main, context.assets.open("iris-lumo.js").bufferedReader().use { it.readText() }, native)
+        LumoSession.attach(main, context.assets.open("iris-lumo.js").bufferedReader().use { it.readText() })
         main.loadUrl("https://lumo.proton.me/")
     }
 

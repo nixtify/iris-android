@@ -23,6 +23,7 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -45,15 +46,10 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import org.stypox.dicio.iris.classic.AlarmActions
-import org.stypox.dicio.iris.lumo.LumoReply
-import org.stypox.dicio.iris.lumo.LumoUnavailable
 import org.stypox.dicio.iris.nlu.Clarification
 import org.stypox.dicio.iris.nlu.IntentKind
 import org.stypox.dicio.iris.nlu.IntentRouter
 import org.stypox.dicio.iris.nlu.RoutedIntent
-import org.stypox.dicio.iris.provider.CloudBrain
-import org.stypox.dicio.iris.provider.CloudException
-import org.stypox.dicio.iris.provider.CloudFailure
 
 /** What Iris says back. [text] is shown in the chat and spoken. */
 data class Reply(
@@ -68,6 +64,8 @@ data class Reply(
     val spokenLanguage: String? = null,
     /** Stored interpretations for explicit UI selection; labels are never submitted as new utterances. */
     val suggestions: List<Clarifier.Offer> = emptyList(),
+    /** Further cards of the same answer (the model looked up several things: the timetable and the homework), shown after [card]. */
+    val more: List<ChatCard> = emptyList(),
 )
 
 /**
@@ -124,11 +122,13 @@ class Assistant @Inject constructor(
         data class Confirm(val draft: CalendarDraft, val calendar: DeviceCalendar, val start: Instant, val zone: ZoneId) : Pending
         /** The online AI proposed clean titles / lists; nothing changes before the user's yes. */
         data class Organize(val changes: List<EntryOrganizer.Change>) : Pending
+        /** The model wants an action that waits for the user's yes ([id] with its checked values); the core holds the turn. */
+        data class AgentConfirm(val id: String, val question: String) : Pending
     }
     private var pending: Pending? = null
 
     /** True while Iris has asked something back and waits for the answer (so voice mode can reopen the microphone). */
-    val awaitingAnswer: Boolean get() = pending != null || planQuestion != null || app.iris.core.CoreBridge.awaitingAnswer()
+    val awaitingAnswer: Boolean get() = pending != null || app.iris.core.CoreBridge.awaitingAnswer()
 
     /** The answer to one line, also noted in the short shared memory and (only if the user turned it on) the on-device log. */
     suspend fun respond(input: String): Reply = respondTurn(input, null)
@@ -175,10 +175,144 @@ class Assistant @Inject constructor(
         SharedTurns.add(if (route == "ai") TurnRoute.CLOUD else TurnRoute.LOCAL, loggedInput, loggedReply)
         ConversationLog.append(context, ConversationLogFormat.entry(System.currentTimeMillis(), lang, route, reason.trim(), skill, loggedInput, loggedReply, netInfo))
         // Which way the turn went and why, for a shared log: no question, no answer.
-        IrisLog.d("Assistant", "turn route=$route reason=${reason.trim()} skill=$skill path=$netPath plan=$netPlan ai_on=${org.stypox.dicio.iris.lumo.LumoPreferences.isEnabled(context)}" +
-            " sending_allowed=${org.stypox.dicio.iris.provider.IrisCloudPreferences.openRouterConsent(context)} provider=${org.stypox.dicio.iris.provider.IrisCloudPreferences.provider(context)}" +
+        IrisLog.d("Assistant", "turn route=$route reason=${reason.trim()} skill=$skill path=$netPath plan=$netPlan mode=${app.iris.agent.AgentSettings.effectiveMode(context).id}" +
             " research=${org.stypox.dicio.iris.provider.IrisCloudPreferences.researchProvider(context)}")
+        history.add(input.trim(), reply.spoken ?: reply.text)
         return reply
+    }
+
+    // --- the assistant's model ---------------------------------------------------------------------------------------------
+
+    /** Said in front of the local answer: why the model did not answer although the mode relies on it. */
+    private var agentNotice: String? = null
+    /** Runs what must not wait on the caller's thread (dropping a waiting turn). */
+    private val agentScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
+
+    /** The conversation as the model is told it: the last turns' texts, forgotten after half an hour of quiet. */
+    private class History {
+        private val turns = ArrayDeque<Pair<String, String>>()
+        private var at = 0L
+        @Synchronized fun add(user: String, assistant: String) {
+            if (user.isBlank() || assistant.isBlank()) return
+            fresh(); turns.addLast(user.take(1000) to assistant.take(2000)); at = System.currentTimeMillis()
+            while (turns.size > MAX_TURNS) turns.removeFirst()
+        }
+        @Synchronized fun json(): org.json.JSONArray { fresh(); return org.json.JSONArray().apply {
+            turns.forEach { (u, a) -> put(org.json.JSONObject().put("role", "user").put("content", u)); put(org.json.JSONObject().put("role", "assistant").put("content", a)) }
+        } }
+        private fun fresh() { if (System.currentTimeMillis() - at > IDLE_MS) turns.clear() }
+        companion object { const val MAX_TURNS = 6; const val IDLE_MS = 30 * 60_000L }
+    }
+    private val history = History()
+
+    private val agentListener = object : app.iris.agent.PhoneActions.Listener {
+        override fun status(text: String?) { status.value = text }
+        override fun announce(text: String) { announce.tryEmit(text) }
+    }
+
+    private fun online(): Boolean = try {
+        val cm = context.getSystemService(android.net.ConnectivityManager::class.java)
+        cm?.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+    } catch (_: Exception) { false }
+
+    /** Runs a blocking call of the core off this thread; when the turn is cancelled, the model request is stopped. */
+    private suspend fun runAgent(call: () -> org.json.JSONObject?): org.json.JSONObject? = kotlinx.coroutines.coroutineScope {
+        val job = async(kotlinx.coroutines.Dispatchers.IO) { call() }
+        try { job.await() } catch (e: kotlinx.coroutines.CancellationException) { app.iris.core.CoreBridge.agentStop(); throw e }
+    }
+
+    /**
+     * The model's turn: in the local mode, or without the user's consent, nothing leaves the phone and the core is not even asked.
+     * Null means the local brain answers (the router chose it, or the model failed in a mode that falls back).
+     */
+    private suspend fun agentTurn(input: String, lang: String): Reply? {
+        if (app.iris.agent.AgentSettings.effectiveMode(context) == app.iris.agent.AgentSettings.Mode.LOCAL) return null
+        val memory = if (MemoryStore.useMemory(context)) MemoryDoc.forPrompt(MemoryStore.read(context)) else ""
+        val request = org.json.JSONObject().put("text", input.trim()).put("lang", lang).put("online", online())
+            .put("settings", app.iris.agent.AgentSettings.settingsJson(context)).put("options", app.iris.agent.AgentSettings.optionsJson(context))
+            .put("memory", memory).put("history", history.json())
+        val actions = app.iris.agent.PhoneActions.get(context)
+        actions.lang = lang; actions.listener = agentListener; actions.takeCards()
+        val result = runAgent { app.iris.core.CoreBridge.agentTurn(context, request) } ?: return null
+        return agentOutcome(app.iris.agent.AgentResult.parse(result), lang)
+    }
+
+    /** The answer to the question before an action: yes or no goes to the core; anything else is a new request (null). */
+    private suspend fun agentAnswer(open: Pending.AgentConfirm, input: String, text: String, lang: String): Reply? {
+        val yes: Boolean? = when {
+            app.iris.core.EntryCards.isDismissal(input) || app.iris.core.EntryCards.isCancelWord(input) -> false
+            else -> app.iris.brain.BrainRuntime.understand(context, dialog.brainContext("confirm", ""), text)?.act
+                ?.takeIf { it.p >= NET_MIN_CONFIDENCE }?.label?.let { when (it) { "op_confirm" -> true; "op_deny" -> false; else -> null } }
+        }
+        if (yes != null) { pending = null; netPath = "answer to the model's question"; return agentConfirm(yes, lang) }
+        // a word or two that is neither: the question once more; a real sentence is a new request and the waiting action goes
+        if (Fallback.wordCount(text) <= 2) return Reply(app.iris.agent.AgentTexts(context, lang).again() + " " + open.question, ok = false)
+        pending = null
+        agentScope.launch { app.iris.core.CoreBridge.agentDrop() }
+        return null
+    }
+
+    private suspend fun agentConfirm(yes: Boolean, lang: String): Reply {
+        val texts = app.iris.agent.AgentTexts(context, lang)
+        val actions = app.iris.agent.PhoneActions.get(context)
+        actions.lang = lang; actions.listener = agentListener; actions.takeCards()
+        val result = runAgent { app.iris.core.CoreBridge.agentConfirm(context, yes) }
+            ?: return Reply(if (yes) texts.failure("protocol", null) else texts.cancelled(), ok = !yes)
+        val r = app.iris.agent.AgentResult.parse(result)
+        // the turn ended without an answer of the model after a no: the action is not done, and that is all there is to say
+        if (!yes && r is app.iris.agent.AgentResult.Failed) return Reply(texts.cancelled())
+        return agentOutcome(r, lang) ?: Reply(texts.failure((r as? app.iris.agent.AgentResult.Failed)?.error ?: "protocol", null), ok = false)
+    }
+
+    /** What the user sees of a turn: the model's text with the cards of what was looked up and done, its question, or why it failed. */
+    private fun agentOutcome(r: app.iris.agent.AgentResult, lang: String): Reply? {
+        val de = lang == "de"
+        val texts = app.iris.agent.AgentTexts(context, lang)
+        reason = r.reason; netPlan = "agent ${r.difficulty}"
+        fun cards(): List<ChatCard> = app.iris.agent.PhoneActions.get(context).takeCards() +
+            r.replies.filter { it.entries.isNotEmpty() }.map { app.iris.core.EntryCards.card(context, it.entries, de, it.cardTitle) }
+        fun reply(text: String, ok: Boolean = true): Reply {
+            val c = cards()
+            val clean = SpokenMarkdown.plain(text)
+            return Reply(clean, ok = ok, card = c.firstOrNull(), spoken = clean, more = c.drop(1))
+        }
+        return when (r) {
+            is app.iris.agent.AgentResult.Local -> {
+                netPath = "router: local (${r.reason})"
+                val mode = app.iris.agent.AgentSettings.effectiveMode(context)
+                if (r.offline) agentNotice = texts.offline()
+                else if (r.reason in setOf("no_model", "no_private_model") && mode != app.iris.agent.AgentSettings.Mode.BALANCED)
+                    agentNotice = texts.noModel(r.reason == "no_private_model")
+                null
+            }
+            is app.iris.agent.AgentResult.Answer -> {
+                route = "ai"; skill = "agent"; netPath = "agent ${r.tier} (${r.doneIds.joinToString(",").ifBlank { "no tools" }})"
+                reply(if (r.truncated) r.text.trimEnd() + " " + texts.truncated() else r.text)
+            }
+            is app.iris.agent.AgentResult.Confirm -> {
+                route = "ai"; skill = "agent"; netPath = "agent ${r.tier} asks before ${r.id}"
+                val question = texts.question(r.id, r.args)
+                pending = Pending.AgentConfirm(r.id, question)
+                reply(question)
+            }
+            is app.iris.agent.AgentResult.Failed -> {
+                route = "ai_failed"; skill = "agent"; netPath = "agent failed: ${r.error} -> ${r.fallback}"
+                // something was already carried out: the local brain must not do it a second time; say what failed and what was done
+                if (r.doneIds.isNotEmpty()) {
+                    val done = r.replies.map { it.text }.filter { it.isNotBlank() }
+                    return reply(texts.failure(r.error, r.tier) + if (done.isEmpty()) "" else "\n" + texts.doneBefore() + " " + done.joinToString(" "), ok = false)
+                }
+                when (r.fallback) {
+                    "local" -> {
+                        // a setting the user must fix is said even when the local brain answers; a passing failure is not
+                        if (r.error in setOf("authentication", "credits", "model", "provider")) agentNotice = texts.failure(r.error, r.tier)
+                        route = "local"; null
+                    }
+                    "local_with_notice" -> { agentNotice = texts.notice(r.tier); route = "local"; null }
+                    else -> Reply(texts.failure(r.error, r.tier), ok = false)
+                }
+            }
+        }
     }
 
     // What answered the current line, for the optional log: local, ai or ai_failed.
@@ -193,8 +327,6 @@ class Assistant @Inject constructor(
 
     /** Below this the network is not sure enough to act: a question back, or the online AI (only with the user's consent). */
     private val NET_MIN_CONFIDENCE = 0.60f
-    private val PLAN_QUESTION_MS = 5 * 60_000L
-    private val PLAN_ANSWER_WORDS = 8
 
 
     private fun cloudsEnabled() = appSettings.clarificationClouds.value
@@ -304,7 +436,7 @@ class Assistant @Inject constructor(
         is Pending.Fill -> "slot" to when (open.slot) { "dest" -> "place"; "query", "text" -> "text"; "song", "fact" -> "title"; else -> open.slot }
         is Pending.Draft -> "slot" to when { open.draft.date == null -> "date"; open.draft.time == null -> "time"; else -> "title" }
         is Pending.Choose, is Pending.Choose2, is Pending.CallChoose, is Pending.AppChoose -> "choice" to ""
-        is Pending.ConfirmAction, is Pending.Confirm, is Pending.RunAction, is Pending.Online, is Pending.Organize -> "confirm" to ""
+        is Pending.ConfirmAction, is Pending.Confirm, is Pending.RunAction, is Pending.Online, is Pending.Organize, is Pending.AgentConfirm -> "confirm" to ""
     }
 
     private fun done(frame: org.stypox.dicio.iris.dialog.Frame, r: Reply): Reply {
@@ -347,21 +479,12 @@ class Assistant @Inject constructor(
         val heads = u.heads.filterValues { it.p >= 0.5f && it.label != "none" }.mapValues { it.value.label }
         netHeads = (if (exp.isNotEmpty()) "expect=$exp${if (slot.isNotEmpty()) ":$slot" else ""} " else "") + heads.entries.joinToString(" ") { "${it.key}=${it.value}" } + " | ctx: " + dialog.summary(exp, slot)
         netPath = "net"
-        val online = org.stypox.dicio.iris.provider.IrisCloudPreferences.openRouterConsent(context)
+        // the local answer never promises the online AI: in the AI modes the model had the sentence first
+        val online = false
         val lastLabel = dialog.lastFrameFresh()?.label
         val act = u.act
         IrisLog.d("Brain", "act=${act.label} p=${"%.2f".format(act.p)} exp=$exp")
         val ranking = u.acts.map { org.stypox.dicio.iris.nlu.Prediction(it.label, it.p) }
-        // A follow-up to an answer of the online AI ("and the fifth one?") belongs to that conversation, not to a local list or a question back.
-        val aiTurn = SharedTurns.lastRoute() == TurnRoute.CLOUD && System.currentTimeMillis() - lastAiAt < FOLLOW_UP_MS
-        val vague = act.label == "none" || act.p < NET_MIN_CONFIDENCE || act.label in setOf("op_list", "op_revise", "op_repeat", "op_say_again", "op_pick", "op_answer") || act.label.startsWith("smalltalk")
-        if (open == null && online && aiTurn && vague && org.stypox.dicio.iris.provider.IrisCloudPreferences.followUpsToAi(context)) {
-            netPath = "online AI (follow-up)"; netPlan = "follow-up of the AI turn"
-            // a follow-up to a researched answer goes to the research AI again, with the question it refers to
-            val prev = lastResearch?.takeIf { System.currentTimeMillis() - lastAiAt < FOLLOW_UP_MS && CloudBrain.researchEnabled(context) }
-            if (prev != null) return askResearch(originalInput, lang, previous = prev).also { reason = "follow_up_research" }
-            return askProvider(originalInput, lang, say).also { route = if (route == "ai_failed") route else "ai"; reason = "follow_up" }
-        }
         if (open == null && !act.label.startsWith("op_") && (act.p < NET_MIN_CONFIDENCE || act.label == "none" || Clarifier.ambiguous(ranking))) {
             val candidates = Clarifier.offers(ranking, originalInput, de, heads)
             if (cloudsEnabled() && candidates.isNotEmpty()) return offer(candidates, Reply("", ok = false))
@@ -400,32 +523,13 @@ class Assistant @Inject constructor(
         val plan = Fallback.plan(top, text, last)
         val readings = Clarifier.offers(top, text, de, u.heads.filterValues { it.p >= .5f && it.label != "none" }.mapValues { it.value.label })
         netPlan = when (plan) { is Fallback.Plan.Clarify -> "Clarify ${plan.first}/${plan.second}"; is Fallback.Plan.Suggest -> "Suggest ${plan.labels.joinToString("/")}"; is Fallback.Plan.Knowledge -> "Knowledge"; is Fallback.Plan.Fragment -> "Fragment"; is Fallback.Plan.Unknown -> "Unknown"; is Fallback.Plan.Run -> "Run" }
-        // Knowledge and web questions: with the online AI allowed they go there straight away, whatever the near misses were.
-        if (online && org.stypox.dicio.iris.provider.IrisCloudPreferences.knowledgeToAi(context) && plan !is Fallback.Plan.Run && askedKnowledge(text))
-            return askProvider(text, lang, say, research = true).also { netPath = "online AI (knowledge)"; reason = "ai_knowledge" }
-        // "Smart" and "AI first": a sentence nobody placed is planned by the online AI, which knows what Iris can do and asks one short
-        // question back; the chat answer below ("sorry, I cannot help") would not. Real knowledge questions keep their own way.
-        val level = org.stypox.dicio.iris.provider.IrisCloudPreferences.aiLevel(context)
-        if (level >= 3 && online && plan !is Fallback.Plan.Run && plan !is Fallback.Plan.Knowledge && !askedKnowledge(text) && Fallback.wordCount(text) >= 2) {
-            planWithAi(text, lang, say, level, rounds = 0)?.let { return it }
-        }
         return when (plan) {
             is Fallback.Plan.Clarify -> { pending = Pending.Choose2(plan.first, plan.second, text); offer(readings, Reply(fallbackMessage(plan, de, online), ok = false)) }
             // Paid requests only for what is worth one: noise from the recogniser is asked back locally.
             is Fallback.Plan.Knowledge, is Fallback.Plan.Unknown, is Fallback.Plan.Suggest ->
-                if (online && Fallback.worthCloud(plan, text)) askProvider(text, lang, say, research = plan is Fallback.Plan.Knowledge).also { netPath = "online AI" }.let { if (plan is Fallback.Plan.Suggest) offer(readings, it) else it }
-                else if (online) offer(readings, Reply(fallbackMessage(plan, de, false, last), ok = false)).also { route = "local"; reason = "not_worth_cloud" }
-                else offer(readings, Reply(fallbackMessage(plan, de, false, last), ok = false)).also { route = "no_online"; reason = "no_local_match" }
+                offer(readings, Reply(fallbackMessage(plan, de, false, last), ok = false)).also { route = "no_online"; reason = "no_local_match" }
             else -> offer(readings, Reply(fallbackMessage(plan, de, online, last), ok = false)).also { route = "no_local"; reason = "unsure" }
         }
-    }
-
-    /** A real question or an explicit request to look something up: several words, a question word or "search", and none of the phone's own topics. */
-    private fun askedKnowledge(text: String): Boolean {
-        val t = text.trim()
-        if (Fallback.wordCount(t) < 4) return false
-        if (OWN_TOPICS.containsMatchIn(t)) return false
-        return Fallback.isQuestion(t) || WEB_REQUEST.containsMatchIn(t)
     }
 
     /** Yes / no / the answer / the pick for the question Iris asked. With nothing open: an option offered earlier may still be on the table. */
@@ -455,50 +559,17 @@ class Assistant @Inject constructor(
         }
         is Pending.Draft -> say(when { open.draft.date == null -> Situation.CALENDAR_ASK_DATE; open.draft.time == null -> Situation.ASK_TIME; else -> Situation.CALENDAR_ASK_TITLE }, emptyMap())
         is Pending.Choose, is Pending.Choose2, is Pending.CallChoose, is Pending.AppChoose -> if (de) "Welche meinst du? Sag zum Beispiel „die zweite“." else "Which one do you mean? Say for example “the second one”."
+        is Pending.AgentConfirm -> open.question
         else -> if (de) "Sag bitte ja oder nein." else "Please say yes or no."
     }
 
-    /**
-     * One sentence, with the plan that may be waiting on the app: when a step of a plan asked the user something itself (which
-     * contact, which app), the answer is handled as always and then reported to the core, which decides whether the rest of the
-     * plan goes on (exactly once) or is dropped (anything but a completed step: a no, another request, a failure).
-     */
+    /** One sentence; a notice from the model's turn ("offline", "not reachable") goes in front of the local answer. */
     private suspend fun respondInternal(input: String, forcedLang: String? = null): Reply {
-        val waiting = planOnHost
-        planOnHost = false; planResume = false; localGaveUp = false
+        agentNotice = null
         val reply = respondInner(input, forcedLang)
-        if (!waiting) return handOffIfLocalGaveUp(input, forcedLang, reply)
-        if (pending != null) { planOnHost = true; return reply }   // still asking: the rest keeps waiting
-        val lang = forcedLang ?: app.iris.skills.SpokenLanguage.detect(input, Locale.getDefault().language.let { if (it == "de") "de" else "en" })
-        if (!planResume) { app.iris.core.CoreBridge.planDrop(); return reply }
-        planResume = false
-        val next = app.iris.core.CoreBridge.planContinue(context, reply.ok, lang) ?: return reply
-        return drive(next, lang, org.stypox.dicio.iris.provider.IrisCloudPreferences.aiLevel(context), first = reply)
-    }
-
-    /**
-     * "Smart" and "AI first": what the local side could not place is not answered with "I did not understand, for example ...": it
-     * goes to the online AI, which carries it out as a plan or asks one short question back. The sparing levels keep the canned
-     * local answer. Nothing is handed over unless the provider is set up and allowed (same consent as every other request).
-     */
-    private suspend fun handOffIfLocalGaveUp(input: String, forcedLang: String?, local: Reply): Reply {
-        // a canned "did not understand", or no answer at all (a sentence the network took for small talk without anything to say)
-        val silent = local.text.isBlank() && local.card == null && skill.isBlank()
-        if (!(localGaveUp || silent) || planQuestion != null || planOnHost) return local
-        val level = org.stypox.dicio.iris.provider.IrisCloudPreferences.aiLevel(context)
-        if (level < 3 || (local.ok && !silent) || Fallback.wordCount(input) < 2) return local
-        if (!org.stypox.dicio.iris.provider.IrisCloudPreferences.openRouterConsent(context) || !org.stypox.dicio.iris.lumo.LumoPreferences.isEnabled(context)) return local
-        val lang = forcedLang ?: app.iris.skills.SpokenLanguage.detect(input, Locale.getDefault().language.let { if (it == "de") "de" else "en" })
-        val persona = PersonaDefaults.pack(lang)
-        fun say(situation: Situation, slots: Map<String, String> = emptyMap()): String = persona.render(situation, slots) ?: ""
-        localGaveUp = false
-        // the local question or offer that went with the canned answer is gone: the AI's question replaces it
-        val before = pending; val offersBefore = offers
-        pending = null; offers = emptyList()
-        val handed = planWithAi(input, lang, ::say, level, rounds = 0)
-        if (handed == null) { pending = before; offers = offersBefore; return local }
-        netPath = "handed over: the local side did not understand it ($netPath)"; reason = "ai_first_setting"
-        return handed
+        val notice = agentNotice ?: return reply
+        agentNotice = null
+        return reply.copy(text = notice + "\n" + reply.text, spoken = notice + " " + (reply.spoken ?: reply.text), quiet = false)
     }
 
     private suspend fun respondInner(input: String, forcedLang: String? = null): Reply {
@@ -510,24 +581,14 @@ class Assistant @Inject constructor(
         fun say(situation: Situation, slots: Map<String, String> = emptyMap()): String =
             persona.render(situation, slots) ?: ""
 
+        // A yes or no to the action the model waits for; anything else is a new request, and the waiting action is dropped.
+        (pending as? Pending.AgentConfirm)?.let { open -> agentAnswer(open, input, text, lang)?.let { return it } }
+
+        // The assistant's model, where the mode and the core's router send this sentence. What it does not take, the local brain answers.
+        if (pending == null) agentTurn(input, lang)?.let { return it }
+
         // "Ordne meine Erinnerungen / Aufgaben / Listen": the online AI proposes, Iris shows it and changes nothing before a yes.
         if (pending == null && organizer.enabled()) uniffi.iris_ffi.organizeRequest(text)?.let { what -> return organizeAll(what, text, lang) }
-
-        // The answer to a question the planner asked completes the sentence it was about (one more round at most).
-        planQuestion?.let { (asked, at, rounds) ->
-            planQuestion = null
-            // A dismissal of any length ends the question: nothing goes to the AI and nothing else is touched.
-            val dismissed = app.iris.core.EntryCards.isDismissal(input)
-            // a long sentence is a new request, not the answer to the question
-            val answerLike = org.stypox.dicio.iris.nlu.Fallback.wordCount(input) <= PLAN_ANSWER_WORDS
-            if (dismissed) return Reply(if (lang == "de") "Okay, vergessen." else "Okay, forgotten.")
-            if (pending == null && answerLike && rounds < 2 && System.currentTimeMillis() - at <= PLAN_QUESTION_MS) {
-                val joined = asked + (if (lang == "de") " Antwort auf die Rückfrage: " else " Answer to the question: ") + input
-                planWithAi(joined, lang, ::say, org.stypox.dicio.iris.provider.IrisCloudPreferences.aiLevel(context), rounds + 1)?.let { return it }
-            }
-        }
-        // AI use (Settings, AI assistant): the core decides where this sentence goes at the chosen level.
-        if (pending == null) aiLevelRoute(input, text, lang, ::say)?.let { return it }
 
         // The Rust core answers first: timers, reminders, lists, notes, alarms, the clock, undo and its own questions.
         // What it does not claim goes to the services below (weather, calendar, school, calls, the online AI, ...).
@@ -536,8 +597,6 @@ class Assistant @Inject constructor(
             val askedAt = System.currentTimeMillis()
             app.iris.core.CoreBridge.ask(context, input, lang)?.let { r ->
                 skill = "core"; netPath = "rust core ${r.skill}/${r.intent}"
-                // the answer confirmed a step of a plan and the plan reached a step of the app: run it, and the rest
-                if (r.host != null) return drive(r, lang, org.stypox.dicio.iris.provider.IrisCloudPreferences.aiLevel(context))
                 val reply = Reply(r.text, ok = r.ok, card = r.entries.takeIf { it.isNotEmpty() }?.let { app.iris.core.EntryCards.card(context, it, lang == "de", r.cardTitle) })
                 if (before != null && r.ok && r.skill in setOf("reminder", "lists", "notes")) return organizeNew(reply, before, askedAt, input, lang)
                 return reply
@@ -620,11 +679,6 @@ class Assistant @Inject constructor(
         pending = Pending.Organize(changes)
         return Reply(if (de) "Mein Vorschlag (${changes.size}): ${organizer.summary(changes, true)}. Soll ich das so übernehmen?" else "My proposal (${changes.size}): ${organizer.summary(changes, false)}. Shall I apply it?")
     }
-
-    private val OWN_TOPICS = Regex("(?iu)\\b(wecker|timer|erinner\\w*|termin\\w*|kalender|wetter|stundenplan|stunde|hausaufgabe\\w*|raum|anime|folge|lied|song|musik|anruf\\w*|ruf\\w* an|navig\\w*|aufgabe\\w*|liste|notiz|alarm|reminder|weather|timetable|lesson|homework|calendar|appointment|call|navigate|task|note)\\b")
-    private val WEB_REQUEST = Regex("(?iu)\\b(such\\w*|googl\\w*|recherch\\w*|find\\w* heraus|im (?:internet|web|netz)|online|nachschlag\\w*|search|look up|google|find out)\\b")
-    private var lastAiAt = 0L
-    private val FOLLOW_UP_MS = 5 * 60 * 1000L
 
     private val favoritesList = Regex("(?iu)^(?:(?:welche|was sind|zeig mir|nenn mir|nenne mir|liste|lies mir)\\s+(?:mir\\s+)?(?:meine\\s+|deine\\s+)?(?:favoriten|favoriten apps|favoriten app|lieblings apps|lieblingsapps|lieblings app|eigenen aktionen|aktionen)(?:\\s+auf|\\s+vor|\\s+habe ich|\\s+hab ich|\\s+gibt es)?|(?:hast|kennst) du meine (?:app )?(?:favoriten|lieblings apps)|what are my (?:favorites|favourites|favorite apps|actions)|show (?:me )?my (?:favorites|favourites|actions)|list my (?:favorites|favourites|actions)|which favorites do i have)$")
 
@@ -835,11 +889,11 @@ class Assistant @Inject constructor(
                 }
             }
             "calculator" -> extraReply(extra(org.stypox.dicio.iris.actions.ExtraKind.CALCULATE, org.stypox.dicio.iris.nlu.NetCommands.clean(text)), locale)
-            // Browser search and the online AI are separate choices; SearchRoute holds the precedence (named provider, then consented AI, then the saved browser engine).
+            // The local way searches in the browser (a named engine, else the saved one); research with an online service is the model's tool.
             "search_web" -> { skill = "search"
                 val saved = org.stypox.dicio.iris.actions.SearchProvider.find(context.getSharedPreferences("iris-search", Context.MODE_PRIVATE).getString("engine", null))
-                when (val route = org.stypox.dicio.iris.actions.SearchRoute.decide(text, lang, frame.slots["query"], org.stypox.dicio.iris.provider.IrisCloudPreferences.openRouterConsent(context), saved)) {
-                    is org.stypox.dicio.iris.actions.SearchRoute.OnlineAi -> askProvider(route.query, lang, say, research = true)
+                when (val route = org.stypox.dicio.iris.actions.SearchRoute.decide(text, lang, frame.slots["query"], false, saved)) {
+                    is org.stypox.dicio.iris.actions.SearchRoute.OnlineAi -> Reply(device.run(org.stypox.dicio.iris.actions.ExtraCommand(org.stypox.dicio.iris.actions.ExtraKind.SEARCH, route.query), locale))
                     is org.stypox.dicio.iris.actions.SearchRoute.Browser -> { netPath = "browser search"; Reply(device.run(org.stypox.dicio.iris.actions.ExtraCommand(org.stypox.dicio.iris.actions.ExtraKind.SEARCH, route.query, route.provider), locale)) }
                 } }
             "music_pause" -> extraReply(extra(org.stypox.dicio.iris.actions.ExtraKind.MEDIA, "pause"), locale)
@@ -893,9 +947,6 @@ class Assistant @Inject constructor(
             "smalltalk_greeting", "smalltalk_howareyou", "smalltalk_thanks", "smalltalk_farewell", "smalltalk_identity", "smalltalk_help", "smalltalk_compliment",
             "smalltalk_love", "smalltalk_insult", "smalltalk_feeling_bad", "smalltalk_feeling_good" -> {
                 skill = "smalltalk"
-                // a real conversation goes to the online AI (with the memory); set phrases keep Iris's own answer
-                if (org.stypox.dicio.iris.provider.IrisCloudPreferences.openRouterConsent(context) && org.stypox.dicio.iris.provider.IrisCloudPreferences.conversationsToAi(context) && Fallback.conversation(label, text))
-                    return askProvider(text, lang, say).also { netPath = "online AI (conversation)" }
                 val kind = when (label) {
                     "smalltalk_greeting" -> org.stypox.dicio.iris.chat.ChatKind.GREETING
                     "smalltalk_howareyou" -> org.stypox.dicio.iris.chat.ChatKind.HOW_ARE_YOU
@@ -911,10 +962,9 @@ class Assistant @Inject constructor(
                 }
                 Reply(say(kind.situation, emptyMap()))
             }
-            // Chatter without a canned answer of its own: the online AI if allowed, otherwise a friendly acknowledgement.
+            // Chatter without a canned answer of its own: a friendly acknowledgement (a real conversation is the model's, in the AI modes).
             "smalltalk" -> { skill = "smalltalk"
-                if (org.stypox.dicio.iris.provider.IrisCloudPreferences.openRouterConsent(context) && org.stypox.dicio.iris.provider.IrisCloudPreferences.conversationsToAi(context) && Fallback.conversation(label, text)) askProvider(text, lang, say)
-                else say(Situation.SMALLTALK_ACK, emptyMap()).takeIf { it.isNotBlank() }?.let { Reply(it) } }
+                say(Situation.SMALLTALK_ACK, emptyMap()).takeIf { it.isNotBlank() }?.let { Reply(it) } }
             "anime_airing", "anime_next", "anime_behind", "anime_title", "anime_changes" -> { skill = "tracker"
                 val a = when (label) {
                     "anime_next" -> tracker.nextAnswer(locale)
@@ -1088,6 +1138,7 @@ class Assistant @Inject constructor(
                 Reply(if (done.isEmpty()) (if (de) "Die Einträge gibt es nicht mehr, ich habe nichts geändert." else "Those entries are gone, I changed nothing.")
                     else if (de) "Erledigt: ${organizer.summary(done, true)}." else "Done: ${organizer.summary(done, false)}.")
             } else if (no) Reply(if (de) "Okay, ich lasse es so, wie es ist." else "Okay, I leave it as it is.") else null
+            is Pending.AgentConfirm -> if (yes || no) agentConfirm(yes, lang) else null
         }
     }
 
@@ -1150,18 +1201,13 @@ class Assistant @Inject constructor(
         else Reply(say(Situation.CALENDAR_UNCONFIRMED, mapOf("title" to c.draft.title!!)), ok = false)
     }
 
-    /** Set when the local side could not place the sentence and answered with its own "did not understand" text (see [respondInternal]). */
-    private var localGaveUp = false
-
     /** The canned local answer of a sentence nobody placed; marks that the local side gave up. */
     private fun fallbackMessage(plan: Fallback.Plan, de: Boolean, online: Boolean, last: String? = null): String {
-        localGaveUp = true
         return Fallback.message(plan, de, online, last)
     }
 
     /** A sentence for one of the core's features that the core did not understand: say so instead of guessing. */
     private fun notUnderstood(lang: String): Reply {
-        localGaveUp = true
         return Reply(if (lang == "de") "Das habe ich nicht verstanden. Sag es bitte noch einmal anders." else "I did not understand that. Please say it another way.", ok = false)
     }
 
@@ -1175,285 +1221,13 @@ class Assistant @Inject constructor(
         return parts.joinToString(" ")
     }
 
-    /** The one place the planner reaches the provider; tests replace it. */
-    internal var planTransport: suspend (system: String, user: String) -> String = { system, user -> CloudBrain.completeText(context, system, user) }
-
-    /** The sentence a planner question was about, when it was asked and how many rounds that took: the next answer completes it. */
-    private var planQuestion: Triple<String, Long, Int>? = null
-
-    /** A step of a plan asked its own question here (which contact, which app); the core holds the rest of the plan meanwhile. */
-    private var planOnHost = false
-    /** Set by the code that completes such a question; only a completed step lets the plan go on. */
-    private var planResume = false
-
-    /**
-     * "AI use" (Settings, AI assistant). The Rust core decides where a sentence goes at the chosen level (`CoreBridge.route`):
-     * a question about earlier turns goes to the assistant AI as text, a long or several-task sentence is planned. Null means
-     * "the normal way": level 1, no consent, a simple command, or the AI failed (then nothing is lost).
-     */
-    private suspend fun aiLevelRoute(input: String, text: String, lang: String, say: (Situation, Map<String, String>) -> String): Reply? {
-        val level = org.stypox.dicio.iris.provider.IrisCloudPreferences.aiLevel(context)
-        if (level <= 1) return null
-        if (!org.stypox.dicio.iris.provider.IrisCloudPreferences.openRouterConsent(context) || !org.stypox.dicio.iris.lumo.LumoPreferences.isEnabled(context)) return null
-        return when (app.iris.core.CoreBridge.route(context, level, text, lang)) {
-            "talk" -> talkToAi(input, lang, say, level)
-            "plan" -> planWithAi(input, lang, say, level, rounds = 0)
-            else -> null
-        }
-    }
-
-    private suspend fun talkToAi(input: String, lang: String, say: (Situation, Map<String, String>) -> String, level: Int): Reply? {
-        netPath = "online AI (level $level)"
-        val reply = askProvider(input, lang, say)
-        if (route == "ai_failed") { route = "local"; reason = ""; netPath = "net"; return null }
-        reason = "ai_first_setting"
-        return reply
-    }
-
-    /**
-     * The assistant AI proposes actions in the core's contract, the core validates the whole proposal, and only then does anything
-     * happen: every action is said to the engine as a sentence of its own grammar, so the existing skills do the work and report
-     * their own outcomes. A question back is a dialogue turn (nothing is created with it); "not a task" goes to the AI as a
-     * text question; a rejected proposal changes nothing and the sentence takes the normal local path.
-     */
-    private suspend fun planWithAi(sentence: String, lang: String, say: (Situation, Map<String, String>) -> String, level: Int, rounds: Int): Reply? {
-        val de = lang == "de"
-        val system = app.iris.core.CoreBridge.planPrompt(context, lang, sentence) ?: return null
-        // What leaves the phone is the tools, the clock and this sentence with what the phone knows to be private replaced (PlannerPrivacy).
-        val masked = PlannerPrivacy(context).mask(sentence)
-        // The provider could not be reached (timeout, no network, a refusal): nothing was proposed, so nothing is carried out, and the
-        // sentence is not read by the local interpretation either: it was handed to the planner because the local reading is not
-        // trusted for it. Iris says so and asks to try again.
-        val raw = try { planTransport(system, masked.text) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
-            // No provider is set up (no key, no model, switched off): nothing was sent and the user has no assistant to ask, so Iris
-            // works as at the first level. A provider that was set up but did not answer is the case below.
-            val unconfigured = when (e) {
-                is CloudException -> e.failure == CloudFailure.SETUP || e.failure == CloudFailure.NO_MODEL
-                is LumoUnavailable -> e.code == "disabled"
-                else -> false
-            }
-            if (unconfigured) return null
-            IrisLog.w("Assistant", "plan transport failed: ${e.javaClass.simpleName}")
-            route = "ai"; reason = "ai_first_setting"; netPath = "online AI (plan unreachable: ${e.javaClass.simpleName}${(e as? org.stypox.dicio.iris.provider.CloudException)?.let { " " + it.failure.code }.orEmpty()}, level $level)"
-            return Reply(if (de) "Der Online-Dienst hat nicht geantwortet. Ich habe nichts geändert. Sag es bitte gleich noch einmal." else "The online service did not answer. I changed nothing. Please say it again in a moment.", ok = false)
-        }
-        val outcome = app.iris.core.CoreBridge.planValidate(context, raw, lang) ?: return null
-        return when (outcome.optString("kind")) {
-            "not_action" -> talkToAi(masked.text, lang, say, level)?.let { r -> r.copy(text = masked.restore(r.text), spoken = r.spoken?.let { masked.restore(it) }) }
-            "ask" -> {
-                planQuestion = Triple(sentence, System.currentTimeMillis(), rounds)
-                route = "ai"; reason = "ai_first_setting"; netPath = "online AI (plan asks for ${outcome.optString("slot")}, level $level)"
-                Reply(outcome.getString("question"))
-            }
-            "actions" -> {
-                val first = app.iris.core.CoreBridge.planRun(context, masked.restore(outcome.getJSONArray("actions")), lang)
-                    ?: return Reply(if (de) "Ich konnte den Plan nicht ausführen. Ich habe nichts geändert." else "I could not carry out the plan. I changed nothing.", ok = false)
-                drive(first, lang, level)
-            }
-            // Rejected: nothing is carried out, and the sentence does not fall back to the local reading that was the reason for planning.
-            else -> {
-                IrisLog.d("Assistant", "plan rejected: ${outcome.optString("reason")}")
-                route = "ai"; reason = "ai_first_setting"; netPath = "online AI (plan rejected: ${outcome.optString("reason")}, level $level)"
-                Reply(if (de) "Das konnte ich nicht sicher verstehen. Sag es bitte noch einmal anders." else "I could not be sure what you meant. Please say it another way.", ok = false)
-            }
-        }
-    }
-
-    /**
-     * Follows a plan the core is running. The core runs its own actions with their checked values; a step only the app can carry
-     * out comes back in `host`, runs here with the typed values ([hostAct]) and is reported back, so the core goes on exactly once.
-     * A question (the core's or the app's) ends the run there: the rest waits in the core and goes on after a completed answer.
-     * A step that did not work ends the plan; what was done is reported and the rest is counted as not carried out.
-     */
-    private suspend fun drive(start: app.iris.core.CoreReply, lang: String, level: Int, first: Reply? = null): Reply {
-        val de = lang == "de"
-        val texts = mutableListOf<String>(); var ok = true; var card: ChatCard? = null
-        first?.let { texts += it.text; ok = it.ok; card = it.card }
-        var step = start
-        var left = 0
-        while (true) {
-            if (step.text.isNotBlank()) texts += step.text
-            ok = ok && step.ok
-            step.entries.takeIf { it.isNotEmpty() }?.let { card = app.iris.core.EntryCards.card(context, it, de, step.cardTitle) }
-            left = step.left
-            val host = step.host ?: break
-            planResume = false
-            val done = try { hostAct(host, lang) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
-                IrisLog.w("Assistant", "planned step ${host.action} failed: ${e.javaClass.simpleName}")
-                Reply(if (de) "Einen Schritt konnte ich nicht ausführen." else "I could not carry out one step.", ok = false)
-            }
-            if (done.text.isNotBlank()) texts += done.text
-            done.card?.let { card = it }
-            ok = ok && done.ok
-            if (pending != null) {
-                // the step asked the user something itself: the rest waits in the core until that is answered
-                app.iris.core.CoreBridge.planWait(); planOnHost = true; planResume = false
-                break
-            }
-            step = app.iris.core.CoreBridge.planContinue(context, done.ok, lang) ?: break
-        }
-        skill = "core"; route = "ai"; reason = "ai_first_setting"; netPath = "online AI (plan, level $level)"
-        return Reply(texts.joinToString("\n"), ok = ok, card = card, spoken = texts.joinToString(" "))
-    }
-
-    private fun extra(kind: org.stypox.dicio.iris.actions.ExtraKind, t: String) = org.stypox.dicio.iris.actions.ExtraCommand(kind, t)
-
-    /**
-     * A step only this app can carry out, with the values the core checked. Each goes to the code a spoken request would reach, with
-     * its permission checks and questions (which contact, which app), so what the user allowed or must confirm still applies.
-     */
-    private suspend fun hostAct(call: app.iris.core.HostStep, lang: String): Reply {
-        val de = lang == "de"
-        val locale = if (de) Locale.GERMAN else Locale.ENGLISH
-        val a = call.args
-        suspend fun media(what: String) = extraReply(extra(org.stypox.dicio.iris.actions.ExtraKind.MEDIA, what), locale)
-        return when (call.action) {
-            "flashlight.set" -> { skill = "flashlight"; flashlightReply(a.getBoolean("on"), lang, locale) }
-            "music.control" -> when (a.getString("action")) {
-                "pause" -> media("pause")
-                "next" -> media("next")
-                "previous" -> media("previous")
-                else -> a.optString("query").takeIf { it.isNotBlank() }?.let { q -> lastMusic = q; extraReply(extra(org.stypox.dicio.iris.actions.ExtraKind.MUSIC, q), locale) } ?: media("play")
-            }
-            "app.open" -> { skill = "open_app"; openApp(a.getString("app"), de) }
-            "navigation.start" -> { skill = "navigation"; navigateReply(a.getString("place"), de) }
-            "call.start" -> { skill = "call"; callRequest(a.getString("contact"), de) }
-            "weather.show" -> {
-                skill = "weather"
-                val day = a.optString("date").takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: LocalDate.now()
-                val intent = RoutedIntent(IntentKind.WEATHER, org.stypox.dicio.iris.nlu.DateSlot(day), a.optString("place").takeIf { it.isNotBlank() })
-                val card = weather.card(intent, locale)
-                if (card != null) { val say = weather.spoken(card, !de); Reply(say, card = card, spoken = say, quiet = true) } else Reply(weather.answer(intent, locale), ok = false)
-            }
-            "calendar.show" -> {
-                skill = "calendar"
-                val day = a.optString("date").takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: LocalDate.now()
-                val intent = RoutedIntent(IntentKind.CALENDAR_QUERY, org.stypox.dicio.iris.nlu.DateSlot(day, days = a.optInt("days", 1).coerceIn(1, 14)))
-                when (val r = calendar.agenda(intent, locale)) {
-                    is CalendarService.Result.Text -> Reply(r.text)
-                    is CalendarService.Result.Agenda -> Reply(r.text, card = r.card, spoken = r.text, quiet = true)
-                    is CalendarService.Result.NeedsPermission -> Reply(r.text, ok = false)
-                }
-            }
-            "day.overview" -> { skill = "overview"; val say = overview.speak(org.stypox.dicio.iris.chat.OverviewRequest(a.optBoolean("tomorrow")), locale); Reply(say, spoken = say) }
-            "battery.show" -> extraReply(extra(org.stypox.dicio.iris.actions.ExtraKind.BATTERY, ""), locale)
-            "calculator.compute" -> extraReply(extra(org.stypox.dicio.iris.actions.ExtraKind.CALCULATE, a.getString("expression")), locale)
-            "joke.tell" -> { skill = "joke"; PersonaDefaults.pack(lang).render(Situation.SMALLTALK_JOKE, emptyMap())?.let { Reply(it) } ?: Reply("", ok = false) }
-            else -> Reply(if (de) "Diesen Schritt kenne ich nicht." else "I do not know that step.", ok = false)
-        }
-    }
-
     /** The user dismissed whatever Iris was waiting for (a swipe, the end of the voice conversation): all open questions go, and nothing else. */
     fun cancelOpenQuestion() {
-        planQuestion = null; pending = null; offers = emptyList(); planOnHost = false; planResume = false
+        val agentWaits = pending is Pending.AgentConfirm
+        pending = null; offers = emptyList()
         app.iris.core.CoreBridge.cancelQuestion()
-    }
-
-    private suspend fun askProvider(
-        text: String,
-        lang: String,
-        say: (Situation, Map<String, String>) -> String,
-        research: Boolean = false,
-    ): Reply {
-        val de = lang == "de"
-        route = "ai"; reason = "no_local_match"
-        // One consent covers whichever provider is chosen: nothing leaves the phone without it.
-        if (!org.stypox.dicio.iris.provider.IrisCloudPreferences.openRouterConsent(context) || !org.stypox.dicio.iris.lumo.LumoPreferences.isEnabled(context)) {
-            route = "ai_failed"; reason = "ai_off"
-            return Reply(notConfigured(de, Unready.OFF), ok = false)
-        }
-        // A knowledge question with a research AI set up: the strong model answers, the assistant AI only gets a note.
-        if (research && CloudBrain.researchEnabled(context)) return askResearch(text, lang)
-        lastResearch = null
-        return try {
-            // Lumo can search the web when its connection offers it; a web request asks for that, and falls back to its own knowledge.
-            val wantsWeb = WEB_REQUEST.containsMatchIn(text) || org.stypox.dicio.iris.lumo.LumoClaims.needsCurrentInfo(text)
-            suspend fun ask(web: Boolean) = CloudBrain.plan(context, text, lang, emptyList(), SharedTurns.withReceipt(null), persona = "", currentInfo = web, knowledge = true, factual = research || wantsWeb)
-            val who = providerName()
-            status.value = if (wantsWeb) (if (de) "$who sucht im Web …" else "$who is searching the web …") else (if (de) "Anfrage wird an $who gesendet …" else "Sending the question to $who …")
-            val answer = if (wantsWeb) try { ask(true) } catch (e: LumoUnavailable) { if (e.message == "no_search") ask(false) else throw e } else ask(false)
-            when (val r = answer) {
-                is LumoReply.Text -> {
-                    CloudBrain.remember(text, r.text); lastAiAt = System.currentTimeMillis()
-                    // memory changes the model proposed: checked in the core, visible on the Memory screen
-                    // never from a web search: a page must not be able to write into the user's memory
-                    val learned = if (r.memory.isNotBlank() && !wantsWeb && org.stypox.dicio.iris.memory.MemoryContext.learning()) MemoryStore.apply(context, r.memory) else emptyList()
-                    val note = learned.filterNot { it.startsWith("−") }.takeIf { it.isNotEmpty() }?.let { if (de) " (Gemerkt: ${it.joinToString("; ")})" else " (Remembered: ${it.joinToString("; ")})" }.orEmpty()
-                    Reply(r.text + note, spoken = r.text)
-                }
-                is LumoReply.Ask -> Reply(when (r.slot) {
-                    org.stypox.dicio.iris.lumo.LumoSlot.TIME -> if (de) "Um wie viel Uhr?" else "At what time?"
-                    org.stypox.dicio.iris.lumo.LumoSlot.DATE -> if (de) "Für welchen Tag?" else "For which day?"
-                    org.stypox.dicio.iris.lumo.LumoSlot.DURATION -> if (de) "Wie lange?" else "For how long?"
-                    org.stypox.dicio.iris.lumo.LumoSlot.PLACE -> if (de) "Für welchen Ort?" else "For which place?"
-                    org.stypox.dicio.iris.lumo.LumoSlot.TITLE -> if (de) "Wie soll es heißen?" else "What should it be called?"
-                    else -> if (de) "Dazu fehlt mir noch eine Angabe." else "I need one more detail for that."
-                })
-                is LumoReply.Tool -> Reply(
-                    if (de) "Das kann ich noch nicht ausführen." else "I cannot do that yet.", ok = false,
-                )
-            }
-        } catch (e: LumoUnavailable) {
-            route = "ai_failed"
-            IrisLog.d("Assistant", "provider unavailable: ${e.message}")
-            Reply(notConfigured(de, when (e.code) { "disabled" -> Unready.OFF; "login" -> Unready.LOGIN; "limit" -> Unready.LIMIT; else -> Unready.UNREACHABLE }), ok = false)
-        } catch (e: CloudException) {
-            route = "ai_failed"
-            IrisLog.w("Assistant", "provider failure: ${e.failure}")
-            Reply(
-                when (e.failure) {
-                    CloudFailure.SETUP, CloudFailure.NO_MODEL -> notConfigured(de, Unready.SETUP)
-                    CloudFailure.SECURITY -> if (de) "Die Sicherheitsprüfung für Venice AI ist fehlgeschlagen. Bitte prüfe die KI-Einstellungen." else "The Venice AI security check failed. Please check the AI settings."
-                    else -> if (de) "${providerName()} hat nicht geantwortet. Versuche es später noch einmal."
-                    else "${providerName()} did not answer. Try again later."
-                },
-                ok = false,
-            )
-        } catch (e: Exception) {
-            IrisLog.w("Assistant", "provider error: ${e.javaClass.simpleName}")
-            Reply(if (de) "${providerName()} hat geantwortet, aber ich konnte die Antwort nicht lesen. Frag bitte noch einmal." else "${providerName()} answered, but I could not read the answer. Please ask again.", ok = false)
-        }
-    }
-
-    /** The question last answered by the research AI, for a follow-up such as "und der 18.?". */
-    private var lastResearch: String? = null
-
-    /**
-     * The research AI answers in a few sentences; nothing else is sent (no app rules, no memory). If it fails, Iris says so
-     * honestly and does not hand the question to the weaker assistant model instead.
-     */
-    private suspend fun askResearch(text: String, lang: String, previous: String? = null): Reply {
-        val de = lang == "de"
-        route = "ai"; reason = "ai_research"; netPath = "research AI"
-        val who = researchName()
-        val question = if (previous == null) text else if (de) "$text (Bezug auf die vorige Frage: „$previous“)" else "$text (referring to the previous question: \"$previous\")"
-        status.value = if (de) "$who recherchiert …" else "$who is researching …"
-        return try {
-            val answer = CloudBrain.research(context, question, lang)
-            if (org.stypox.dicio.iris.provider.IrisCloudPreferences.provider(context) != org.stypox.dicio.iris.provider.CloudProviderId.LUMO) CloudBrain.noteResearch(question, de)
-            lastAiAt = System.currentTimeMillis(); lastResearch = question.take(300)
-            Reply(answer)
-        } catch (e: kotlinx.coroutines.CancellationException) { throw e
-        } catch (e: Exception) {
-            route = "ai_failed"; lastResearch = null
-            IrisLog.w("Assistant", "research failure: ${(e as? CloudException)?.failure ?: (e as? LumoUnavailable)?.code ?: e.javaClass.simpleName}")
-            val setup = (e as? CloudException)?.failure in setOf(CloudFailure.SETUP, CloudFailure.NO_MODEL) || (e as? LumoUnavailable)?.code in setOf("disabled", "login", "connect")
-            Reply(when {
-                setup && de -> "Die Recherche-KI ($who) ist nicht fertig eingerichtet. Prüfe die KI-Einstellungen, Abschnitt Recherche-KI."
-                setup -> "The research AI ($who) is not fully set up. Check the AI settings, section research AI."
-                (e as? LumoUnavailable)?.code == "limit" -> if (de) "$who hat sein Tageslimit erreicht. Ich frage dafür kein schwächeres Modell." else "$who has reached its daily limit. I will not ask a weaker model instead."
-                de -> "$who hat gerade nicht geantwortet. Ich frage dafür kein schwächeres Modell; versuch es gleich noch einmal."
-                else -> "$who did not answer just now. I will not ask a weaker model instead; try again in a moment."
-            }, ok = false)
-        }
-    }
-
-    private fun researchName(): String = when (org.stypox.dicio.iris.provider.IrisCloudPreferences.researchProvider(context)) {
-        org.stypox.dicio.iris.provider.CloudProviderId.LUMO -> "Lumo"
-        org.stypox.dicio.iris.provider.CloudProviderId.OPENROUTER -> "OpenRouter"
-        org.stypox.dicio.iris.provider.CloudProviderId.CUSTOM -> "dein KI-Server"
-        org.stypox.dicio.iris.provider.CloudProviderId.VENICE -> "Venice AI"
-        null -> providerName()
+        // the action the model wanted is not carried out; dropping it waits for a running turn, so not on the caller's thread
+        if (agentWaits) agentScope.launch { app.iris.core.CoreBridge.agentDrop() }
     }
 
     fun launch(pkg: String?, url: String?): Boolean = when {
@@ -1488,7 +1262,6 @@ class Assistant @Inject constructor(
         val ok = launch(pkg, null)
         IrisLog.d("Assistant", "open app ok=$ok")
         val say = if (!ok) (if (de) "$best ließ sich nicht öffnen." else "$best would not open.") else said
-        if (ok) planResume = true
         return Reply(say, ok = ok, card = ChatCard.OpenedApp(best, pkg, null), quiet = true, spoken = if (ok) "" else say)
     }
 
@@ -1564,7 +1337,6 @@ class Assistant @Inject constructor(
 
     private fun callEntry(e: ChatCard.Contacts.Entry, de: Boolean): Reply {
         pending = null
-        planResume = true
         val result = contacts.call(e.number)
         val say = when (result) {
             app.iris.skills.ContactsService.CallResult.FAILED -> if (de) "Die Telefon-App hat sich nicht öffnen lassen." else "I could not open the phone app."
@@ -1578,27 +1350,4 @@ class Assistant @Inject constructor(
         return Reply(say, ok = result != app.iris.skills.ContactsService.CallResult.FAILED, card = ChatCard.Contacts(listOf(e)), quiet = true, spoken = say)
     }
 
-    private var lastHint = false
-
-    private enum class Unready { OFF, SETUP, LOGIN, LIMIT, UNREACHABLE }
-
-    /**
-     * Why the online AI could not answer, said plainly with where to fix it. Never a made-up "I don't know": that would
-     * pass off a missing setting as Iris's own answer.
-     */
-    private fun notConfigured(de: Boolean, why: Unready): String {
-        val who = providerName()
-        return when (why) {
-            Unready.OFF -> if (de) "Das kann ich nur mit der Online-KI beantworten, und die ist aus. Einschalten kannst du sie unter Einstellungen, KI-Assistent."
-                else "I can only answer that with the online AI, and it is off. You can turn it on in Settings, AI assistant."
-            Unready.SETUP -> if (de) "$who ist noch nicht fertig eingerichtet, es fehlt ein Schlüssel, ein Modell oder eine Freigabe. Schau unter Einstellungen, KI-Assistent."
-                else "$who is not fully set up yet: a key, a model or an approval is missing. See Settings, AI assistant."
-            Unready.LOGIN -> if (de) "Lumo ist nicht verbunden. Melde dich unter Einstellungen, KI-Assistent, Lumo-Verbindung an."
-                else "Lumo is not connected. Sign in under Settings, AI assistant, Lumo connection."
-            Unready.LIMIT -> if (de) "$who hat sein Tageslimit erreicht. Morgen geht es wieder, oder du wählst einen anderen Anbieter."
-                else "$who has reached its daily limit. It works again tomorrow, or choose another provider."
-            Unready.UNREACHABLE -> if (de) "$who antwortet gerade nicht. Versuch es gleich noch einmal."
-                else "$who is not answering right now. Try again in a moment."
-        }
-    }
 }

@@ -84,6 +84,14 @@ class SystemService(private val context: Context) {
         }
     }
 
+    /** Opens the settings panel; true when Android accepted it (apps may open the panel, not switch the setting). */
+    fun openPanel(panel: SystemPanel): Boolean = try {
+        context.startActivity(Intent(panelAction(panel)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true
+    } catch (_: Exception) { false }
+
+    /** Whether the setting is on, where Android tells it (Wi-Fi, airplane mode, location); null otherwise. */
+    fun state(panel: SystemPanel): Boolean? = readState(panel)
+
     /** True or false where Android allows reading the state without special access; null otherwise. */
     @Suppress("DEPRECATION")
     private fun readState(panel: SystemPanel): Boolean? = try {
