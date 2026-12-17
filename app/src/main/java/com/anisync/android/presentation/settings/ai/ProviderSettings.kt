@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material.icons.outlined.Psychology
+import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -59,6 +60,8 @@ import org.stypox.dicio.iris.lumo.LumoOptions
 import org.stypox.dicio.iris.lumo.LumoPhase
 import org.stypox.dicio.iris.lumo.LumoSession
 import org.stypox.dicio.iris.provider.CloudProviderId
+import org.stypox.dicio.iris.provider.VeniceModel
+import org.stypox.dicio.iris.provider.VenicePrivacy
 
 /** What a provider needs before it can answer: a key, a server address, a sign-in, an approval. */
 @Composable
@@ -78,12 +81,28 @@ internal fun ProviderAccess(p: CloudProviderId, state: AiProviderUiState, viewMo
             KeyItem(stringResource(R.string.venice_key), state.veniceHasKey, onClick = { open(AiSheet.VENICE_KEY) }, onRemove = viewModel::clearVeniceKey)
             if (!state.veniceHasKey) SettingsItem(icon = Icons.AutoMirrored.Outlined.OpenInNew, title = stringResource(R.string.venice_account), subtitle = stringResource(R.string.venice_account_detail),
                 onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://venice.ai/settings/api"))) })
-            SettingsItem(icon = Icons.Outlined.Memory, title = stringResource(R.string.ai_model), subtitle = veniceModelName(state.veniceModel),
+            SettingsItem(icon = Icons.Outlined.Memory, title = stringResource(R.string.ai_model), subtitle = veniceModelName(state.veniceModel) + " · " + privacyName(state.venicePrivacy),
                 enabled = state.veniceHasKey && !state.veniceBusy, onClick = { open(AiSheet.VENICE_MODELS); viewModel.loadVeniceModels() })
-            SettingsItem(icon = Icons.Outlined.VerifiedUser, title = stringResource(R.string.venice_verify),
-                subtitle = stringResource(if (state.veniceTrust.isBlank()) R.string.venice_trust_missing else R.string.venice_trust_saved),
-                enabled = state.veniceHasKey && !state.veniceBusy, onClick = viewModel::inspectVenice,
-                trailingContent = { if (state.veniceTrust.isNotBlank()) IconButton(onClick = viewModel::clearVeniceTrust) { Icon(Icons.Outlined.Delete, stringResource(R.string.venice_forget_trust)) } })
+            if (state.venicePrivacy == VenicePrivacy.E2EE) {
+                SettingsItem(icon = Icons.Outlined.VerifiedUser, title = stringResource(R.string.venice_verify),
+                    subtitle = stringResource(if (state.veniceTrust.isBlank()) R.string.venice_trust_missing else R.string.venice_trust_saved),
+                    enabled = state.veniceHasKey && !state.veniceBusy, onClick = viewModel::inspectVenice,
+                    trailingContent = { if (state.veniceTrust.isNotBlank()) IconButton(onClick = viewModel::clearVeniceTrust) { Icon(Icons.Outlined.Delete, stringResource(R.string.venice_forget_trust)) } })
+            } else {
+                if (state.veniceReasoningChoices.isNotEmpty())
+                    SettingsItem(icon = Icons.Outlined.Psychology, title = stringResource(R.string.venice_reasoning),
+                        subtitle = reasoningName(state.veniceReasoning, state.veniceDefaultEffort), onClick = { open(AiSheet.VENICE_REASONING) })
+                SettingsBlock {
+                    Text(stringResource(when {
+                        state.venicePrivacy == VenicePrivacy.PRIVATE -> R.string.venice_note_private
+                        state.veniceAnonymized -> R.string.venice_note_anonymized
+                        else -> R.string.venice_note_anonymized_off
+                    }), style = MaterialTheme.typography.bodySmall,
+                        color = if (state.venicePrivacy == VenicePrivacy.ANONYMIZED && !state.veniceAnonymized) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            SwitchSettingsItem(icon = Icons.Outlined.Public, title = stringResource(R.string.venice_anonymized), subtitle = stringResource(R.string.venice_anonymized_detail),
+                checked = state.veniceAnonymized, onCheckedChange = viewModel::setVeniceAnonymized)
             SwitchSettingsItem(icon = Icons.Outlined.Payments, title = stringResource(R.string.venice_consent), subtitle = stringResource(R.string.venice_consent_detail),
                 checked = state.veniceConsent, onCheckedChange = viewModel::setVeniceConsent)
             if (state.veniceBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -135,7 +154,14 @@ internal fun ProviderModel(p: CloudProviderId, state: AiProviderUiState, viewMod
 @Composable
 internal fun ResearchModel(p: CloudProviderId, state: AiProviderUiState, open: (AiSheet) -> Unit) {
     when (p) {
-        CloudProviderId.VENICE -> Unit // Venice answers with its approved model, shown with its access
+        CloudProviderId.VENICE -> {
+            // a model of its own without E2EE (e.g. a bigger one that thinks), or the assistant's model
+            SettingsItem(icon = Icons.Outlined.Memory, title = stringResource(R.string.ai_research_model),
+                subtitle = state.researchModel.ifBlank { stringResource(R.string.venice_research_same) }, onClick = { open(AiSheet.VENICE_RESEARCH_MODELS) })
+            if (state.researchModel.isNotBlank() && state.researchReasoningChoices.isNotEmpty())
+                SettingsItem(icon = Icons.Outlined.Psychology, title = stringResource(R.string.venice_research_reasoning),
+                    subtitle = reasoningName(state.researchReasoning, state.researchDefaultEffort), onClick = { open(AiSheet.VENICE_RESEARCH_REASONING) })
+        }
         CloudProviderId.LUMO -> SettingsItem(icon = Icons.Outlined.Memory, title = stringResource(R.string.ai_research_model),
             subtitle = lumoChoiceName(state.researchModel.ifBlank { "lumo-max:thinking" }), onClick = { open(AiSheet.RESEARCH_MODEL) })
         else -> SettingsItem(icon = Icons.Outlined.Memory, title = stringResource(R.string.ai_research_model),
@@ -224,17 +250,15 @@ internal fun ProviderSheets(sheet: AiSheet?, state: AiProviderUiState, viewModel
                 if (state.veniceKeyError) Text(stringResource(R.string.ai_key_invalid), color = MaterialTheme.colorScheme.error)
             }
         }
-        AiSheet.VENICE_MODELS -> ModalBottomSheet(onDismissRequest = onDone, sheetState = rememberModalBottomSheetState()) {
-            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 480.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (state.veniceBusy) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-                if (state.veniceFailed) item { Text(stringResource(R.string.venice_failed), color = MaterialTheme.colorScheme.error) }
-                if (!state.veniceBusy && state.veniceModels.isEmpty()) item { Text(stringResource(R.string.venice_models_empty)) }
-                items(state.veniceModels) { model ->
-                    SettingsItem(title = model.name, subtitle = veniceModelName(model.id), onClick = { viewModel.selectVeniceModel(model.id); onDone() },
-                        trailingContent = { if (model.id == state.veniceModel) Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.primary) })
-                }
-            }
+        AiSheet.VENICE_MODELS -> VeniceModelSheet(state, state.veniceModel, sameLabel = null, e2ee = true, onPick = { it?.let(viewModel::selectVeniceModel) }, onDone = onDone)
+        AiSheet.VENICE_RESEARCH_MODELS -> {
+            androidx.compose.runtime.LaunchedEffect(Unit) { if (state.veniceModels.isEmpty()) viewModel.loadVeniceModels() }
+            VeniceModelSheet(state, state.researchModel, sameLabel = stringResource(R.string.venice_research_same), e2ee = false, onPick = viewModel::selectVeniceResearch, onDone = onDone)
         }
+        AiSheet.VENICE_REASONING -> ChoiceSheet(stringResource(R.string.venice_reasoning), state.veniceReasoningChoices.map { it to reasoningName(it, state.veniceDefaultEffort) },
+            state.veniceReasoning, viewModel::setVeniceReasoning, onDone)
+        AiSheet.VENICE_RESEARCH_REASONING -> ChoiceSheet(stringResource(R.string.venice_research_reasoning), state.researchReasoningChoices.map { it to reasoningName(it, state.researchDefaultEffort) },
+            state.researchReasoning, viewModel::setResearchReasoning, onDone)
         AiSheet.LUMO_MODEL -> ChoiceSheet(stringResource(R.string.ai_model), LumoOptions.selectableModels.map { it to lumoModelName(it) }, state.lumoModel,
             { viewModel.setLumoChoice(model = it) }, onDone)
         AiSheet.LUMO_RESPONSE -> ChoiceSheet(stringResource(R.string.cloud_response), LumoOptions.responses.map { it to lumoResponseName(it) }, state.lumoResponse,
@@ -305,6 +329,62 @@ private fun lumoChoiceName(id: String): String = lumoModelName(id.substringBefor
 
 /** Shown in full: the "e2ee-" prefix is the visible sign that the model only takes end-to-end encrypted requests. */
 private fun veniceModelName(id: String): String = id
+
+@Composable
+private fun privacyName(p: VenicePrivacy): String = stringResource(when (p) {
+    VenicePrivacy.E2EE -> R.string.venice_privacy_e2ee
+    VenicePrivacy.PRIVATE -> R.string.venice_privacy_private
+    VenicePrivacy.ANONYMIZED -> R.string.venice_privacy_anonymized
+})
+
+/** "" the model's default (with its level when the catalog names one), "off", or a level such as "high". */
+@Composable
+private fun reasoningName(value: String, defaultEffort: String): String = when (value) {
+    "" -> if (defaultEffort.isBlank()) stringResource(R.string.venice_reasoning_default) else stringResource(R.string.venice_reasoning_default_level, reasoningName(defaultEffort, ""))
+    "off", "none" -> stringResource(R.string.venice_reasoning_off)
+    "minimal" -> stringResource(R.string.venice_effort_minimal)
+    "low" -> stringResource(R.string.venice_effort_low)
+    "medium" -> stringResource(R.string.venice_effort_medium)
+    "high" -> stringResource(R.string.venice_effort_high)
+    "xhigh" -> stringResource(R.string.venice_effort_xhigh)
+    "max" -> stringResource(R.string.venice_effort_max)
+    else -> value
+}
+
+/**
+ * Venice's catalog in groups: E2EE (only for the assistant: it needs an approved runtime), private, and anonymized ones only when
+ * they are switched on. [sameLabel]: an extra first entry that picks no model of its own (null is passed to [onPick]).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun VeniceModelSheet(state: AiProviderUiState, selected: String, sameLabel: String?, e2ee: Boolean, onPick: (VeniceModel?) -> Unit, onDone: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDone, sheetState = rememberModalBottomSheetState()) {
+        val groups = listOf(VenicePrivacy.E2EE to R.string.venice_section_e2ee, VenicePrivacy.PRIVATE to R.string.venice_section_private,
+            VenicePrivacy.ANONYMIZED to R.string.venice_section_anonymized)
+            .filter { (p, _) -> (p != VenicePrivacy.E2EE || e2ee) && (p != VenicePrivacy.ANONYMIZED || state.veniceAnonymized) }
+        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 560.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (state.veniceBusy) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            if (state.veniceFailed) item { Text(stringResource(R.string.venice_failed), color = MaterialTheme.colorScheme.error) }
+            if (!state.veniceBusy && state.veniceModels.isEmpty()) item { Text(stringResource(R.string.venice_models_empty)) }
+            if (sameLabel != null) item {
+                SettingsItem(title = sameLabel, subtitle = stringResource(R.string.venice_research_hint), onClick = { onPick(null); onDone() },
+                    trailingContent = { if (selected.isBlank()) Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.primary) })
+            }
+            groups.forEach { (privacy, label) ->
+                val models = state.veniceModels.filter { it.privacy == privacy }.distinctBy { it.id }
+                if (models.isNotEmpty()) {
+                    item(key = "header-$privacy") {
+                        Text(stringResource(label), Modifier.padding(top = 8.dp, start = 4.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                    }
+                    items(models, key = { it.id }) { model ->
+                        SettingsItem(title = model.name, subtitle = veniceModelName(model.id), onClick = { onPick(model); onDone() },
+                            trailingContent = { if (model.id == selected) Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.primary) })
+                    }
+                }
+            }
+        }
+    }
+}
 
 /** Asks the provider for its model list with the saved key or address: the same call the model picker makes, so it proves the setup works. Sends no question. */
 @Composable

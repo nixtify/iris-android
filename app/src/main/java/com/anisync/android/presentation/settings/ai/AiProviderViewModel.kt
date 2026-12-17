@@ -18,6 +18,7 @@ import org.stypox.dicio.iris.provider.OpenRouterModel
 import org.stypox.dicio.iris.provider.VeniceClient
 import org.stypox.dicio.iris.provider.VeniceModel
 import org.stypox.dicio.iris.provider.VeniceEnclave
+import org.stypox.dicio.iris.provider.VenicePrivacy
 
 data class AiProviderUiState(
     val provider: CloudProviderId = CloudProviderId.OPENROUTER,
@@ -49,6 +50,17 @@ data class AiProviderUiState(
     val veniceFailed: Boolean = false,
     val veniceKeyError: Boolean = false,
     val veniceInspection: VeniceEnclave? = null,
+    /** How Venice handles the chosen model: E2EE needs an approved runtime, the others go as text over TLS. */
+    val venicePrivacy: VenicePrivacy = VenicePrivacy.E2EE,
+    val veniceAnonymized: Boolean = false,
+    /** The chosen model's thinking: "" its default, "off", or a level; the choices come from the catalog. */
+    val veniceReasoning: String = "",
+    val veniceReasoningChoices: List<String> = emptyList(),
+    val veniceDefaultEffort: String = "",
+    /** The same for a Venice research model of its own (empty model: the assistant's). */
+    val researchReasoning: String = "",
+    val researchReasoningChoices: List<String> = emptyList(),
+    val researchDefaultEffort: String = "",
     /** The research AI for knowledge questions; null: the assistant AI answers them. */
     val research: CloudProviderId? = null,
     val researchModel: String = "",
@@ -101,7 +113,19 @@ class AiProviderViewModel @Inject constructor(
         veniceInspection = old?.veniceInspection,
         research = IrisCloudPreferences.researchProvider(context),
         researchModel = IrisCloudPreferences.researchModel(context),
+        venicePrivacy = IrisCloudPreferences.venicePrivacy(context),
+        veniceAnonymized = IrisCloudPreferences.veniceAnonymized(context),
+        veniceReasoning = IrisCloudPreferences.veniceModel(context).let { IrisCloudPreferences.veniceReasoning(context, it) },
+        veniceReasoningChoices = IrisCloudPreferences.veniceModel(context).let { IrisCloudPreferences.veniceReasoningChoices(context, it) },
+        veniceDefaultEffort = IrisCloudPreferences.veniceDefaultEffort(context, IrisCloudPreferences.veniceModel(context)),
+        researchReasoning = veniceResearchModel()?.let { IrisCloudPreferences.veniceReasoning(context, it) }.orEmpty(),
+        researchReasoningChoices = veniceResearchModel()?.let { IrisCloudPreferences.veniceReasoningChoices(context, it) }.orEmpty(),
+        researchDefaultEffort = veniceResearchModel()?.let { IrisCloudPreferences.veniceDefaultEffort(context, it) }.orEmpty(),
     )
+
+    /** A Venice research model of its own, or null (Venice not the research AI, or it uses the assistant's model). */
+    private fun veniceResearchModel(): String? = IrisCloudPreferences.researchModel(context)
+        .takeIf { it.isNotBlank() && IrisCloudPreferences.researchProvider(context) == CloudProviderId.VENICE }
 
     init { viewModelScope.launch { LumoPreferences.desiredSelection.collect { refresh() } } }
     private fun refresh() { _state.value = read(_state.value) }
@@ -137,7 +161,19 @@ class AiProviderViewModel @Inject constructor(
     }
     fun clearVeniceKey() { cancelVenice(); IrisCloudPreferences.clearVeniceKey(context); refresh() }
     fun setVeniceConsent(on: Boolean) { cancelVenice(); IrisCloudPreferences.setVeniceConsent(context, on); refresh() }
-    fun selectVeniceModel(model: String) { cancelVenice(); IrisCloudPreferences.setVeniceModel(context, model); refresh() }
+    fun selectVeniceModel(model: VeniceModel) { cancelVenice(); runCatching { IrisCloudPreferences.setVeniceModel(context, model) }; refresh() }
+    fun setVeniceAnonymized(on: Boolean) { cancelVenice(); IrisCloudPreferences.setVeniceAnonymized(context, on); refresh() }
+    fun setVeniceReasoning(value: String) { runCatching { IrisCloudPreferences.setVeniceReasoning(context, IrisCloudPreferences.veniceModel(context), value) }; refresh() }
+    fun setResearchReasoning(value: String) { veniceResearchModel()?.let { m -> runCatching { IrisCloudPreferences.setVeniceReasoning(context, m, value) } }; refresh() }
+    /** A Venice research model without E2EE, or null: the assistant's model answers research questions too. */
+    fun selectVeniceResearch(model: VeniceModel?) {
+        if (model != null && model.privacy == VenicePrivacy.E2EE) return
+        runCatching {
+            model?.let { IrisCloudPreferences.rememberVeniceModel(context, it) }
+            IrisCloudPreferences.setResearch(context, CloudProviderId.VENICE, model?.id.orEmpty())
+        }
+        refresh()
+    }
     fun clearVeniceTrust() { cancelVenice(); IrisCloudPreferences.clearVeniceTrust(context); refresh() }
     fun dismissVeniceInspection() { _state.value = _state.value.copy(veniceInspection = null) }
     fun trustVeniceInspection() {
@@ -177,7 +213,7 @@ class AiProviderViewModel @Inject constructor(
         else { setEnabled(false); IrisCloudPreferences.setOpenRouterConsent(context, false); refresh() }
     }
 
-    /** Venice research uses the approved Venice model, so only OpenRouter, a custom server and Lumo keep a model of their own. */
+    /** Choosing the provider starts Venice with the assistant's model; a model of its own is chosen with [selectVeniceResearch]. */
     fun setResearch(provider: CloudProviderId?, model: String = "") {
         val m = when (provider) { CloudProviderId.LUMO -> model.ifBlank { "lumo-max:thinking" }; CloudProviderId.VENICE, null -> ""; else -> model }
         runCatching { IrisCloudPreferences.setResearch(context, provider, m) }
