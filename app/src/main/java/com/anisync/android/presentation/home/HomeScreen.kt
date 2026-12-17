@@ -87,7 +87,7 @@ fun HomeScreen(
     val cornerRadius = 28f
     val toasts = LocalToastManager.current
     val haptic = rememberHapticFeedback()
-    val noModelMsg = stringResource(R.string.home_mic_no_model)
+    val noRecognizerMsg = stringResource(R.string.home_mic_no_recognizer)
     val noSpeechMsg = stringResource(R.string.home_mic_no_speech)
     val noPermissionMsg = stringResource(R.string.home_mic_no_permission)
     val failedMsg = stringResource(R.string.home_mic_failed)
@@ -95,8 +95,8 @@ fun HomeScreen(
     val listening by viewModel.listening.collectAsStateWithLifecycle()
     val onProblem: (HomeViewModel.ListenProblem) -> Unit = { problem ->
         when (problem) {
-            HomeViewModel.ListenProblem.NoModel -> {
-                toasts.showToast(ToastType.INFO, message = noModelMsg)
+            HomeViewModel.ListenProblem.NoRecognizer -> {
+                toasts.showToast(ToastType.INFO, message = noRecognizerMsg)
                 onOpenSpeechSettings()
             }
             HomeViewModel.ListenProblem.NoSpeech -> toasts.showToast(ToastType.INFO, message = noSpeechMsg)

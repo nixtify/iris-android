@@ -17,7 +17,7 @@
 
 # Gotchas
 - `-Piris.abis=arm64-v8a` builds the core for one ABI. Without it every build compiles the core four times.
-- The Brain loads `libonnxruntime.so`; it must stay in the APK even when speech modules are removed.
+- The Brain loads `libonnxruntime.so` from the `onnxruntime-android` dependency; `verify<Variant>OnnxRuntime` stops an assemble whose APK lacks it.
 - The `core` submodule must point at a commit on iris-core `main`, never at a branch commit (branches are deleted after merge).
 
 # Git and releases

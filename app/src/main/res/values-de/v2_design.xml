@@ -16,9 +16,6 @@
     <plurals name="library_entry_count"><item quantity="one">%d Eintrag</item><item quantity="other">%d Einträge</item></plurals>
     <plurals name="timer_start_duration"><item quantity="one">Timer für %1$d Minute starten</item><item quantity="other">Timer für %1$d Minuten starten</item></plurals>
     <string name="library_notifications">Benachrichtigungen</string>
-    <string name="speech_source_title">Iris hört zu mit</string>
-    <string name="speech_source_external">Extern</string>
-    <string name="speech_source_builtin_hint">In Iris eingebaut und offline. Sprache und Modell stellst du unten ein.</string>
     <string name="speech_source_external_hint">Ein auf dem Handy installierter Sprachdienst. Welcher, wählst du unten.</string>
     <string name="ai_section_routing">Was die Online-KI übernimmt</string>
     <string name="ai_knowledge_title">Wissensfragen</string>

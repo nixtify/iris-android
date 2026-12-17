@@ -55,7 +55,8 @@ class HomeViewModel @Inject constructor(
 
     /** Why a listen attempt did not produce text; the screen words it. */
     sealed interface ListenProblem {
-        data object NoModel : ListenProblem
+        /** No speech recognition service on the phone. */
+        data object NoRecognizer : ListenProblem
         data object NoSpeech : ListenProblem
         data class Failed(val message: String) : ListenProblem
     }
@@ -84,7 +85,7 @@ class HomeViewModel @Inject constructor(
             return
         }
         if (!speech.isReady()) {
-            onProblem(ListenProblem.NoModel)
+            onProblem(ListenProblem.NoRecognizer)
             return
         }
         // Tapping while she thinks or speaks: cut the answer off and listen right away (no second tap needed).
@@ -133,12 +134,8 @@ class HomeViewModel @Inject constructor(
                 var partials = 0 // for the log only: tells a missing preview (no partials) from a lost one
                 sendNowText = null
                 try {
-                    // Other audio pauses while Iris listens; the bar shows a dot until the first words arrive (the first start loads the model).
+                    // Other audio pauses while Iris listens; the bar shows a dot until the first words arrive.
                     focus.take(); _heard.value = ""
-                    // The bar says "starting" until the model is loaded and warm; a first sentence after a pause then shows its live text.
-                    val warmStart = android.os.SystemClock.elapsedRealtime()
-                    runCatching { speech.warmUpNow() }
-                    app.iris.log.IrisLog.d("Speech", "warm-up before listening took ${android.os.SystemClock.elapsedRealtime() - warmStart} ms")
                     speech.listen(pauseSeconds = app.iris.voice.ListenEnvironment.pauseSeconds(appContext)).collect { event ->
                         when (event) {
                             SttEvent.Listening -> _listening.value = true
@@ -164,7 +161,7 @@ class HomeViewModel @Inject constructor(
                     _listening.value = false
                     _heard.value = ""
                     _voiceSession.value = false // the bar is free again while she thinks and speaks
-                    app.iris.log.IrisLog.d("Speech", "listen end partials=$partials final=${finalText != null} engine=${if (app.iris.voice.SpeechChoice.useInternal(appContext)) "built-in" else "external"}")
+                    app.iris.log.IrisLog.d("Speech", "listen end partials=$partials final=${finalText != null}")
                 }
                 finalText?.let { text ->
                     // Send by itself and wait for the whole answer (and its spoken form) before deciding what next.
@@ -197,7 +194,7 @@ class HomeViewModel @Inject constructor(
     // A new forecast from Breezy Weather refreshes the visible overview without leaving and re-entering the app.
     init { viewModelScope.launch { org.stypox.dicio.iris.weather.WeatherStore.changes(appContext).collect { refreshGlance() } } }
 
-    init { viewModelScope.launch { runCatching { voice.warmUp() } }; viewModelScope.launch { runCatching { speech.warmUp() } }; assistant.warmUpNlu(); refreshGlance() }
+    init { viewModelScope.launch { runCatching { voice.warmUp() } }; assistant.warmUpNlu(); refreshGlance() }
 
     /** Readings of the last sentence Iris was not sure about; shown as one thought cloud until one is tapped or the next line is sent. */
     var suggestions by mutableStateOf<List<app.iris.assistant.Clarifier.Offer>>(emptyList())

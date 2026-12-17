@@ -352,7 +352,7 @@ class V2UiRenderTest {
     @Test fun theSpeechSettingPersistsAndUpdatesItsSharedFlow() {
         val settings = AppSettings(context)
         compose.setContent { CompositionLocalProvider(LocalAppSettings provides settings) { MaterialTheme {
-            com.anisync.android.presentation.settings.speech.SpeechRecognitionScreen({}, {}, {})
+            com.anisync.android.presentation.settings.speech.SpeechRecognitionScreen({}, {})
         } } }
         compose.onNodeWithText(context.getString(R.string.clarify_settings_title)).performScrollTo().performClick()
         compose.runOnIdle {
@@ -495,40 +495,36 @@ class V2UiRenderTest {
         } finally { entries.forEach { store.delete(it.id) } }
     }
 
-    @Test fun welcomeRecognizerChoicesPersistAndModelAndTestActionsStayExplicit() {
+    @Test fun welcomeRecognizerChoicesPersistAndTheTestStaysExplicit() {
         val choice = app.iris.voice.SpeechChoice
         val service = app.iris.voice.SpeechService("example.recognizer/.Service", "Externer Sprachdienst", "example.recognizer")
-        val descriptor = app.marmalade.stt.install.SttEngineCatalog.default
         var state by mutableStateOf(com.anisync.android.presentation.onboarding.OnboardingUiState(recognizers = listOf(service)))
-        var models by mutableStateOf(com.anisync.android.presentation.settings.speech.SpeechRecognitionUiState(languageChoices = listOf("de", "en"), engines = listOf(
-            com.anisync.android.presentation.settings.speech.SttEngineRow(descriptor, app.marmalade.stt.install.InstallState.NotInstalled, false, true, true, null, null))))
-        var download: String? = null
         var permissionCalls = 0
         var tests = 0
         compose.setContent { Theme {
             com.anisync.android.presentation.onboarding.StepScaffold(1, context.getString(R.string.onb_listen_title), context.getString(R.string.onb_listen_body), {}, {}, context.getString(R.string.onboarding_continue), {}) {
-                com.anisync.android.presentation.onboarding.RecognizerSetup(state, models,
-                    { id -> choice.setRecognizer(context, id); state = state.copy(builtIn = choice.useInternal(context), recognizerId = choice.recognizer(context)) },
-                    { models = models.copy(language = it) }, { download = it }, {}, {}, { tests++ }, { permissionCalls++ })
+                com.anisync.android.presentation.onboarding.RecognizerSetup(state,
+                    { id -> choice.setRecognizer(context, id); state = state.copy(recognizerId = choice.recognizer(context)) },
+                    { tests++ }, { permissionCalls++ })
             }
         } }
+        // only the phone's own services: no recogniser of Iris's own is offered any more
+        compose.onNodeWithTag("setup-choice-1").assertExists()
+        compose.onAllNodesWithTag("setup-choice-2").assertCountEquals(0)
         compose.onNodeWithText(service.label).performScrollTo().performClick()
-        compose.runOnIdle { assertEquals(service.id, choice.recognizer(context)); assertFalse(choice.useInternal(context)) }
-        compose.onNodeWithText(context.getString(R.string.speech_builtin)).performScrollTo().performClick()
-        compose.runOnIdle { assertTrue(choice.useInternal(context)) }
-        compose.onNodeWithText(context.getString(R.string.setup_model_needed)).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText(context.getString(R.string.speech_download)).performScrollTo().performClick()
-        compose.runOnIdle { assertEquals(descriptor.id, download); assertEquals(0, tests) }
+        compose.runOnIdle { assertEquals(service.id, choice.recognizer(context)); assertEquals(0, tests) }
         compose.onNodeWithText(context.getString(R.string.setup_test)).performScrollTo().assertIsNotEnabled()
         compose.onNodeWithText(context.getString(R.string.onb_perm_mic)).performScrollTo().performClick()
         compose.runOnIdle { assertEquals(1, permissionCalls); state = state.copy(micGranted = true, listenAvailable = true) }
         compose.onNodeWithText(context.getString(R.string.setup_test)).performScrollTo().performClick()
         compose.runOnIdle { assertEquals(1, tests) }
-        compose.onNodeWithText(context.getString(R.string.speech_language)).performScrollTo().performClick()
-        compose.onNodeWithText(java.util.Locale.forLanguageTag("de").getDisplayName(java.util.Locale.getDefault())).performClick()
-        compose.runOnIdle { assertEquals("de", models.language) }
         compose.onNodeWithText(context.getString(R.string.speech_services_default)).performScrollTo().performClick()
-        compose.runOnIdle { assertFalse(choice.useInternal(context)); assertNull(choice.recognizer(context)) }
+        compose.runOnIdle { assertNull(choice.recognizer(context)) }
+    }
+    @Test fun aRecogniserChoiceOfTheFormerBuiltInEngineMeansThePhonesDefault() {
+        context.getSharedPreferences("iris-speech", android.content.Context.MODE_PRIVATE).edit().putString("recognizer", "iris:internal").commit()
+        assertNull(app.iris.voice.SpeechChoice.recognizer(context))
+        assertEquals(context.getString(R.string.speech_services_default), app.iris.voice.SpeechChoice.recognizerName(context))
     }
     @Test fun welcomeSpeakerUsesTheChosenEngineAndDoesNotTestUntilTapped() {
         val choice = app.iris.voice.SpeechChoice
@@ -593,14 +589,12 @@ class V2UiRenderTest {
     }
     @Test fun renderOrionSetupAndCompactChatCards() {
         var page by mutableIntStateOf(0)
-        val descriptor = app.marmalade.stt.install.SttEngineCatalog.default
+        val service = app.iris.voice.SpeechService("example.recognizer/.Service", "Externer Sprachdienst (example.recognizer)", "example.recognizer")
         compose.setContent { Theme {
             when (page) {
                 0 -> com.anisync.android.presentation.onboarding.StepScaffold(1, context.getString(R.string.onb_listen_title), context.getString(R.string.onb_listen_body), {}, {}, context.getString(R.string.onboarding_continue), {}) {
                     com.anisync.android.presentation.onboarding.RecognizerSetup(
-                        com.anisync.android.presentation.onboarding.OnboardingUiState(builtIn = true),
-                        com.anisync.android.presentation.settings.speech.SpeechRecognitionUiState(language = "de", languageChoices = listOf("de", "en"), engines = listOf(com.anisync.android.presentation.settings.speech.SttEngineRow(descriptor, app.marmalade.stt.install.InstallState.NotInstalled, false, true, true, null, null))),
-                        {}, {}, {}, {}, {}, {}, {})
+                        com.anisync.android.presentation.onboarding.OnboardingUiState(recognizers = listOf(service), recognizerId = service.id), {}, {}, {})
                 }
                 else -> Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     com.anisync.android.presentation.home.ChatBubble(com.anisync.android.presentation.home.Speaker.USER, "Was steht heute an?")
@@ -623,7 +617,7 @@ class V2UiRenderTest {
         compose.setContent { Theme {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, 1.6f)) {
-                com.anisync.android.presentation.onboarding.StepScaffold(1, context.getString(R.string.onb_listen_title), context.getString(R.string.onb_listen_body), {}, {}, context.getString(R.string.onboarding_continue), {}) { Text("Marmalade STT") }
+                com.anisync.android.presentation.onboarding.StepScaffold(1, context.getString(R.string.onb_listen_title), context.getString(R.string.onb_listen_body), {}, {}, context.getString(R.string.onboarding_continue), {}) { Text("Externer Sprachdienst") }
             }
         } }
         capture("orion-setup-header-large")

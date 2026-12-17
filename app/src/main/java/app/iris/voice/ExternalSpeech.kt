@@ -32,7 +32,7 @@ sealed interface SttEvent {
 /** A speech service installed on the phone: recogniser or text-to-speech engine. [id] is the component (recogniser) or the package (engine). */
 data class SpeechService(val id: String, val label: String, val packageName: String)
 
-/** Persisted choice of built-in Marmalade or an Android recognizer, and the external TTS engine. */
+/** Persisted choice of the speech services installed on the phone: the recogniser and the text-to-speech engine. Iris brings none of its own. */
 object SpeechChoice {
     private const val PREFS = "iris-speech"
     private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -54,23 +54,11 @@ object SpeechChoice {
         }.distinctBy { it.id }.sortedBy { it.label.lowercase() }
     }
 
-    /** Stored instead of a component when the recogniser built into Iris (Marmalade STT) is chosen. */
-    const val INTERNAL = "iris:internal"
-    fun useInternal(c: Context): Boolean = prefs(c).getString("recognizer", null) == INTERNAL
+    /** What older versions stored when their own built-in recogniser was chosen; it now means the phone's default. */
+    private const val FORMER_BUILT_IN = "iris:internal"
 
-    /**
-     * Switches between the recogniser built into Iris and the external one. The external choice is kept while the built-in
-     * one is in use, so switching back returns to the same service.
-     */
-    fun setUseInternal(c: Context, internal: Boolean) {
-        if (internal == useInternal(c)) return
-        val p = prefs(c)
-        if (internal) p.edit().putString("recognizer_external", p.getString("recognizer", null).orEmpty()).putString("recognizer", INTERNAL).apply()
-        else p.edit().putString("recognizer", p.getString("recognizer_external", null).orEmpty()).apply()
-    }
-
-    /** The chosen external recogniser's component, or null for the phone's default (also null when the built-in one is chosen). */
-    fun recognizer(c: Context): String? = prefs(c).getString("recognizer", null)?.takeIf { it.isNotBlank() && it != INTERNAL }
+    /** The chosen recogniser's component, or null for the phone's default. */
+    fun recognizer(c: Context): String? = prefs(c).getString("recognizer", null)?.takeIf { it.isNotBlank() && it != FORMER_BUILT_IN }
     fun setRecognizer(c: Context, id: String?) { prefs(c).edit().putString("recognizer", id.orEmpty()).apply() }
     fun engine(c: Context): String? = prefs(c).getString("engine", null)?.takeIf { it.isNotBlank() }
     fun setEngine(c: Context, id: String?) { prefs(c).edit().putString("engine", id.orEmpty()).apply() }
@@ -81,49 +69,26 @@ object SpeechChoice {
     fun preferOffline(c: Context): Boolean = prefs(c).getBoolean("offline", true)
     fun setPreferOffline(c: Context, v: Boolean) { prefs(c).edit().putBoolean("offline", v).apply() }
 
-    fun recognizerName(c: Context): String = if (useInternal(c)) c.getString(com.anisync.android.R.string.speech_builtin) else recognizers(c).firstOrNull { it.id == recognizer(c) }?.label ?: c.getString(com.anisync.android.R.string.speech_services_default)
+    fun recognizerName(c: Context): String = recognizers(c).firstOrNull { it.id == recognizer(c) }?.label ?: c.getString(com.anisync.android.R.string.speech_services_default)
     fun engineName(c: Context): String = engines(c).firstOrNull { it.id == engine(c) }?.label ?: c.getString(com.anisync.android.R.string.speech_services_default)
 }
 
-/** Speech input through built-in Marmalade or the chosen Android SpeechRecognizer service. */
+/**
+ * Speech input through the recognition service of the phone or of another app (Android's SpeechRecognizer API, the same
+ * services RecognizerIntent reaches). The audio goes to that service, never through Iris's own code.
+ */
 @Singleton
 class SpeechInput @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val builtIn: app.marmalade.stt.speech.SpeechEngineManager,
 ) {
     @Volatile private var current: SpeechRecognizer? = null
 
     /** True when some recogniser exists on the phone. */
-    fun isReady(): Boolean = if (SpeechChoice.useInternal(context)) builtIn.isReady() else SpeechChoice.recognizers(context).isNotEmpty()
+    fun isReady(): Boolean = SpeechChoice.recognizers(context).isNotEmpty()
 
-    /** The built-in recogniser loads its model ahead of the first sentence; an external one belongs to another app. */
-    suspend fun warmUp() { if (SpeechChoice.useInternal(context)) builtIn.warmUp() }
+    fun stop() { val r = current; if (r != null) android.os.Handler(android.os.Looper.getMainLooper()).post { runCatching { r.stopListening() } } }
 
-    /** The built-in recogniser loaded and warm before a session starts, so even the first sentence after a pause shows its live text. */
-    suspend fun warmUpNow() { if (SpeechChoice.useInternal(context)) builtIn.warmUpNow() }
-
-    fun stop() { if (SpeechChoice.useInternal(context)) builtIn.stop(); val r = current; if (r != null) android.os.Handler(android.os.Looper.getMainLooper()).post { runCatching { r.stopListening() } } }
-
-    fun listen(pauseSeconds: Float? = null): Flow<SttEvent> =
-        if (SpeechChoice.useInternal(context)) listenBuiltIn(pauseSeconds) else listenExternal(pauseSeconds)
-
-    /** The recogniser built into Iris, mapped to the same events as an external one. */
-    private fun listenBuiltIn(pauseSeconds: Float?): Flow<SttEvent> = kotlinx.coroutines.flow.flow {
-        val t0 = android.os.SystemClock.elapsedRealtime()
-        builtIn.listen(app.marmalade.stt.speech.ListenSurface.APPS, language = null, pauseSeconds = pauseSeconds, shortCommand = true).collect { e ->
-            when (e) {
-                app.marmalade.stt.speech.SttEvent.Listening -> emit(SttEvent.Listening)
-                app.marmalade.stt.speech.SttEvent.Ready -> IrisLog.d("Speech", "built-in ready after ${android.os.SystemClock.elapsedRealtime() - t0} ms")
-                is app.marmalade.stt.speech.SttEvent.Partial -> emit(SttEvent.Partial(e.text))
-                is app.marmalade.stt.speech.SttEvent.Final -> emit(SttEvent.Final(e.text))
-                app.marmalade.stt.speech.SttEvent.NoSpeech -> emit(SttEvent.NoSpeech)
-                is app.marmalade.stt.speech.SttEvent.Error -> emit(SttEvent.Error(e.message))
-                else -> Unit
-            }
-        }
-    }
-
-    private fun listenExternal(pauseSeconds: Float?): Flow<SttEvent> = callbackFlow {
+    fun listen(pauseSeconds: Float? = null): Flow<SttEvent> = callbackFlow {
         val main = android.os.Handler(android.os.Looper.getMainLooper())
         var rec: SpeechRecognizer? = null
         var attempts = 0

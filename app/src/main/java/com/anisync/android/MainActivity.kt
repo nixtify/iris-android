@@ -120,7 +120,6 @@ class MainActivity : AppCompatActivity() {
         }
 
         super.onCreate(savedInstanceState)
-        (application as IrisApplication).initializeVisibleSpeech()
         enableEdgeToEdge()
         if (savedInstanceState == null) acceptLink(intent)
 

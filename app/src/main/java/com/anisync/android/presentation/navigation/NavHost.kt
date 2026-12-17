@@ -132,7 +132,6 @@ fun IrisNavHost(
                         when (target) {
                             com.anisync.android.presentation.onboarding.OnboardingTarget.SPEECH_MODELS -> navController.navigate(SettingsSpeechModels)
                             com.anisync.android.presentation.onboarding.OnboardingTarget.VOICE_ENGINES -> navController.navigate(SettingsVoiceEngines)
-                            com.anisync.android.presentation.onboarding.OnboardingTarget.BUILT_IN_MODELS -> navController.navigate(SettingsSpeechBuiltInModels)
                             com.anisync.android.presentation.onboarding.OnboardingTarget.AI -> navController.navigate(SettingsAiProvider)
                             com.anisync.android.presentation.onboarding.OnboardingTarget.LUMO_SIGN_IN -> navController.navigate(LumoSignIn)
                         }
@@ -142,7 +141,6 @@ fun IrisNavHost(
                         when (target) {
                             com.anisync.android.presentation.onboarding.OnboardingTarget.SPEECH_MODELS -> navController.navigate(SettingsSpeechModels)
                             com.anisync.android.presentation.onboarding.OnboardingTarget.VOICE_ENGINES -> navController.navigate(SettingsVoiceEngines)
-                            com.anisync.android.presentation.onboarding.OnboardingTarget.BUILT_IN_MODELS -> navController.navigate(SettingsSpeechBuiltInModels)
                             com.anisync.android.presentation.onboarding.OnboardingTarget.AI -> navController.navigate(SettingsAiProvider)
                             com.anisync.android.presentation.onboarding.OnboardingTarget.LUMO_SIGN_IN -> navController.navigate(LumoSignIn)
                             null -> Unit
@@ -189,24 +187,8 @@ fun IrisNavHost(
                 popEnterTransition = settingsPopEnter, popExitTransition = settingsPopExit
             ) {
                 com.anisync.android.presentation.components.orion.OrionSharedScreen(this@SharedTransitionLayout, this) {
-                SpeechRecognitionScreen(onBackClick = { navController.popBackStack() }, onOpenModels = { navController.navigate(SettingsSpeechModels) }, onOpenBuiltIn = { navController.navigate(SettingsSpeechBuiltIn) })
+                SpeechRecognitionScreen(onBackClick = { navController.popBackStack() }, onOpenModels = { navController.navigate(SettingsSpeechModels) })
                 }
-            }
-            composable<SettingsSpeechBuiltIn>(
-                enterTransition = { sharedAxisZEnter() },
-                exitTransition = { sharedAxisZExit() },
-                popEnterTransition = { sharedAxisZPopEnter() },
-                popExitTransition = { sharedAxisZPopExit() }
-            ) {
-                com.anisync.android.presentation.settings.speech.BuiltInSpeechScreen(onBackClick = { navController.popBackStack() }, onOpenModels = { navController.navigate(SettingsSpeechBuiltInModels) })
-            }
-            composable<SettingsSpeechBuiltInModels>(
-                enterTransition = { sharedAxisZEnter() },
-                exitTransition = { sharedAxisZExit() },
-                popEnterTransition = { sharedAxisZPopEnter() },
-                popExitTransition = { sharedAxisZPopExit() }
-            ) {
-                com.anisync.android.presentation.settings.speech.BuiltInModelsScreen(onBackClick = { navController.popBackStack() })
             }
             composable<SettingsVoiceOutput>(
                 // The hub tile grows into its page and shrinks back (Orion's settings); the rest only cross-fades.

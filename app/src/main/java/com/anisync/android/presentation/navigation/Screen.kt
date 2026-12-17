@@ -35,14 +35,6 @@ object SettingsVoiceEngines
 @Serializable
 object SettingsSpeechModels
 
-/** Settings of the recogniser built into Iris (language, end of speech, keep loaded). */
-@Serializable
-object SettingsSpeechBuiltIn
-
-/** The built-in recogniser's models: download, choose, remove. */
-@Serializable
-object SettingsSpeechBuiltInModels
-
 /** AI assistant: optional online AI provider. */
 @Serializable
 object SettingsAiProvider

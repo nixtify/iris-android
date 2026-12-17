@@ -25,9 +25,6 @@ class IrisApplication : Application(), SingletonImageLoader.Factory {
     lateinit var imageLoader: ImageLoader
 
     @Inject
-    lateinit var marmaladeStt: app.marmalade.stt.MarmaladeSttApplication
-
-    @Inject
     lateinit var appIconManager: com.anisync.android.data.AppIconManager
 
     override fun newImageLoader(context: PlatformContext): ImageLoader = imageLoader
@@ -51,18 +48,9 @@ class IrisApplication : Application(), SingletonImageLoader.Factory {
 
         app.iris.log.IrisLog.i("App", "assistant status: " + com.anisync.android.overlay.AssistantStatus.describe(this))
 
-        // A system assistant-service bind can start this process without a visible activity.
-        // Speech initialisation is explicitly deferred until Main or the overlay is opened.
         org.stypox.dicio.iris.memory.MemoryStore.install(this)
 
         appIconManager.bindTo(androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle)
-    }
-
-    private var speechInitialized = false
-    @Synchronized fun initializeVisibleSpeech() {
-        if (speechInitialized) return
-        speechInitialized = true
-        marmaladeStt.initialize()
     }
 
     private fun currentProcessName(): String = try {

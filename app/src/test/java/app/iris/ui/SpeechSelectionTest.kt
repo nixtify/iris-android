@@ -6,17 +6,13 @@ import com.anisync.android.presentation.onboarding.recognizerAvailable
 import com.anisync.android.presentation.onboarding.OnboardingStep
 
 class SpeechSelectionTest : StringSpec({
-    "internal recognition requires its model and is independent of external services" {
-        recognizerAvailable(true, true, null, emptySet()) shouldBe true
-        recognizerAvailable(true, false, null, setOf("external")) shouldBe false
-    }
     "an unrelated service cannot replace a removed chosen recognizer in the readiness indicator" {
-        recognizerAvailable(false, true, "removed", setOf("other")) shouldBe false
-        recognizerAvailable(false, false, "chosen", setOf("chosen")) shouldBe true
+        recognizerAvailable("removed", setOf("other")) shouldBe false
+        recognizerAvailable("chosen", setOf("chosen")) shouldBe true
     }
-    "system default requires an external service and ignores internal model presence" {
-        recognizerAvailable(false, true, null, emptySet()) shouldBe false
-        recognizerAvailable(false, false, null, setOf("external")) shouldBe true
+    "the system default needs some recognition service on the phone" {
+        recognizerAvailable(null, emptySet()) shouldBe false
+        recognizerAvailable(null, setOf("external")) shouldBe true
     }
     "back from the first configuration step returns to welcome" {
         OnboardingStep.LISTEN.previous shouldBe OnboardingStep.WELCOME
