@@ -10,6 +10,7 @@
 - Logic that does not need Android belongs in the core (`core/`, repo iris-core). This app keeps the UI and what only Android can do. The direction is in `core/docs/adr/0007-tools-modules-skills.md`: native tool calling, capabilities as tools, no new JSON-plan code.
 - New Kotlin code goes under `app.iris.*`. `com.anisync.android` (AniSync) and `org.stypox.dicio` (Dicio) are inherited package names that will be renamed; do not copy their patterns into new packages.
 - Never change `applicationId`: installed apps would stop receiving updates.
+- One responsibility per file, and keep files under 400 lines where possible: a reviewer reads a file whole, and an AI working on it holds it in its context. CI fails a PR that adds or changes a `.kt` file of more than 600 lines (`scripts/file-size.py`); files that were longer before are in `.github/file-size-allowlist.txt` and may only shrink.
 - User-visible text lives in string resources, English and German.
 - No personal data in code, tests, fixtures, screenshots or logs; use invented examples.
 - Code or assets from other projects must be GPL-3.0 compatible and listed in `NOTICE.md` and in Settings › About.
