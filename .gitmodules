@@ -27,4 +27,4 @@
 	url = https://github.com/pkufool/simple-sentencepiece.git
 [submodule "core"]
 	path = core
-	url = https://github.com/madebycli/iris-core
+	url = https://github.com/nixtify/iris-core
