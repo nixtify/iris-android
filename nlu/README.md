@@ -30,7 +30,7 @@ for open questions. Held-out sets in `data/` (`test`, `blind` … `blind9`, `mus
 
 ## Rules
 No real personal data (lessons, teachers, rooms, places, contacts, accounts); no secrets or APKs in git; honest numbers only (say which sets are development sets).
-Labels and heads are a contract with the app: do not rename or add one without the matching change in `Assistant.kt` / `FrameBuilder.kt`.
+Labels and heads are a contract with the app: do not rename or add one without the matching change in `FrameRunner.kt` / `BrainTurn.kt` (app/iris/assistant) and `FrameBuilder.kt`.
 
 ## Training from the skills, and the gate
 
