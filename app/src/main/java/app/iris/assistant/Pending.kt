@@ -1,5 +1,6 @@
 package app.iris.assistant
 
+import app.iris.skills.OnlineService
 import app.iris.skills.TrackerContract
 import java.time.Instant
 import java.time.ZoneId
@@ -17,8 +18,8 @@ internal sealed interface Pending {
     data class Draft(val draft: CalendarDraft) : Pending
     data class Choose(val draft: CalendarDraft, val calendars: List<DeviceCalendar>, val start: Instant) : Pending
     data class RunAction(val action: UserAction) : Pending
-    /** Asked once before the first online lookup (lyrics, translation); a yes is remembered. [rerun] is the original sentence. */
-    data class Online(val rerun: String) : Pending
+    /** Asked once before the first lookup with [service]; a yes is remembered for that service only. [rerun] is the original sentence. */
+    data class Online(val rerun: String, val service: OnlineService) : Pending
     /** The network could not decide between two functions; the next sentence picks one ("the first", "Timer", "yes"). */
     data class Choose2(val first: String, val second: String, val text: String) : Pending
     /** An anime list change waits for the user's yes; nothing is sent before. */

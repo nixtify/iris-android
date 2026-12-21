@@ -4,19 +4,23 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.LocationCity
+import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Place
-import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.iris.skills.OnlineConsent
+import app.iris.skills.OnlineService
 import com.anisync.android.R
 import com.anisync.android.presentation.settings.SettingsGroup
 import com.anisync.android.presentation.settings.SettingsItem
@@ -73,18 +77,23 @@ fun WeatherSection(state: ServicesUiState, viewModel: ServicesViewModel) {
     }
 }
 
-/** The switch for online lookups (lyrics, translation, song links). Used by the Services page and by setup. */
+/** One switch per online lookup service, each naming its service (lyrics, translation). Used by the Services page and by setup. */
 @Composable
 fun OnlineLookupsItem() {
+    OnlineServiceSwitch(OnlineService.LYRICS, Icons.Outlined.MusicNote, R.string.services_lookup_lyrics, R.string.services_lookup_lyrics_desc)
+    OnlineServiceSwitch(OnlineService.TRANSLATION, Icons.Outlined.Translate, R.string.services_lookup_translation, R.string.services_lookup_translation_desc)
+}
+
+@Composable
+private fun OnlineServiceSwitch(service: OnlineService, icon: ImageVector, title: Int, subtitle: Int) {
     val context = LocalContext.current
-    val online = context.getSharedPreferences("iris-online", android.content.Context.MODE_PRIVATE)
-    var lookups by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(online.getBoolean("lookups", false)) }
+    var allowed by rememberSaveable { mutableStateOf(OnlineConsent.allowed(context, service)) }
     SwitchSettingsItem(
-        icon = Icons.Outlined.Search,
-        title = stringResource(R.string.services_online_lookups),
-        subtitle = stringResource(R.string.services_online_lookups_desc),
-        checked = lookups,
-        onCheckedChange = { lookups = it; online.edit().putBoolean("lookups", it).apply() },
+        icon = icon,
+        title = stringResource(title),
+        subtitle = stringResource(subtitle, service.host, service.passesTo.orEmpty()),
+        checked = allowed,
+        onCheckedChange = { allowed = it; OnlineConsent.set(context, service, it) },
     )
 }
 
