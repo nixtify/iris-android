@@ -180,8 +180,10 @@
     <string name="services_section_search">Websuche</string>
     <string name="services_search_engine">Suchmaschine</string>
     <string name="services_search_default">Standard des Telefons</string>
-    <string name="services_online_lookups">Online-Abfragen</string>
-    <string name="services_online_lookups_desc">Liedtexte, Übersetzung, Song-Links</string>
+    <string name="services_lookup_lyrics">Liedtexte</string>
+    <string name="services_lookup_lyrics_desc">Schickt den Liedtitel an %1$s</string>
+    <string name="services_lookup_translation">Übersetzung</string>
+    <string name="services_lookup_translation_desc">Schickt den Text an %1$s</string>
     <string name="services_time_format">Zeitformat</string>
     <string name="time_auto">Automatisch (Handy-Einstellung)</string>
     <string name="time_24">24 Stunden</string>

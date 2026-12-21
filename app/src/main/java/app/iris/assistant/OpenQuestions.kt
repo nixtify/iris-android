@@ -102,7 +102,7 @@ internal class OpenQuestions(
                     frames.runStep(frame, open.text, lang, locale, say) ?: Reply(conv.fallbackMessage(Fallback.Plan.Unknown, de, false), ok = false)
                 }
             }
-            is Pending.Online -> if (yes) { lookups.setAllowed(true); rerun(open.rerun) } else if (no) cancelled() else null
+            is Pending.Online -> if (yes) { lookups.allow(open.service); rerun(open.rerun) } else if (no) cancelled() else null
             is Pending.AppChoose -> if (no) cancelled() else if (!pick) null else
                 PickTalk.pick(input, open.apps.map { Entity("app", it.first) })?.let { index ->
                     val chosen = open.apps[index]
