@@ -285,13 +285,35 @@ Benachrichtigungen zusammenfassen.
   zurückübersetzt, auch während des Streamings. Ein Platzhalter landet nie als Inhalt in Notizen, Aufgaben oder
   Gedächtnis. Schule, Hausaufgaben, Termine und Aufgaben gehen im Klartext, damit Kombinationsfragen funktionieren.
 
+### J. Oberfläche: Chat als Arbeitsfläche
+
+Gemeinsame Linie für alle UI-Pakete ist `docs/DESIGN.md` (J0); das Gesamtdesign (Material 3 Expressive, Orion-Bausteine)
+bleibt, das Layout darf umgebaut werden, um Platz zu schaffen.
+
+- J0. **Design-Spec** `docs/DESIGN.md`: Komponenten, Abstände, Bewegung, Begriffe, Muster für Panels und Diffs. Kein Code.
+- J1. **Messenger-Layout:** Nachrichten der Person rechts, Iris links; Karten gehören zur Iris-Seite.
+- J2. **Einklappender Kopfbereich:** Briefing oben schrumpft beim Scrollen nach unten zu einer kompakten Leiste und
+  klappt beim Zurückscrollen wieder auf, an den Scroll gekoppelt, ohne Sprung.
+- J3. **Kompaktere Menüs** für Erinnerung/Timer und Listen/Notizen.
+- J4. **Briefing "Heute":** Wetter, heutige Termine, Stundenplan mit Ausfällen, fällige Aufgaben und Hausaufgaben,
+  laufende Timer und Erinnerungen. Ersetzt das bisherige Wetter-Widget.
+- J5. **Willkommen und Einrichtung** überarbeitet: Modell und Schlüssel, Zustimmungen, Datenschutz-Stufe, Konten.
+- J6. **Verlauf bleibt:** Gespräche dauerhaft im Core gespeichert, nach Themen gegliedert; ein Thema lässt sich mit
+  Kontext fortsetzen (Verbindung zu A5 und E1). Die App startet leer mit dem Briefing; ältere Nachrichten holt man mit
+  einer Zieh-Geste nach unten mit spürbarem Widerstand.
+- J7. **Vorschau-Panel für Bestätigungen:** öffnet sich unten, der Chat bleibt sichtbar und man kann weiter tippen
+  oder sprechen. Bestätigen per Haken oder per Satz ("sieht gut aus"). Änderungen als Diff: hinzugefügt mit Plus,
+  entfernt mit Minus, nicht nur über Farbe; Verschobenes animiert.
+- J8. **Ansichten aus dem Chat öffnen:** Iris öffnet die passende Notiz, Liste oder den Kalender, statt nur Text zu
+  schreiben (ein Host-Tool, keine Textauswertung).
+
 ## Reihenfolge
 
 | Phase | Inhalt | Fertig, wenn |
 |---|---|---|
-| 0 | Stand prüfen, offene PRs und Branches auf `main`, A1 | App nutzt den Agent, Standard "Nur KI", Preview läuft auf dem Gerät |
-| 1 | A2 bis A7, B1 bis B3, C1 bis C3 | Szenario 4 besteht; Vorab-Satz und Dazwischenreden funktionieren; Iris klingt wie ihr Charakter; Denkstufe per Eval entschieden |
-| 2 | D1 bis D4, parallel F1 bis F3 und F7, B4, I1 | Szenario 1, 3 und 5 bestehen im Eval und am Gerät |
+| 0 | Stand prüfen, offene PRs und Branches auf `main`, A1, J0 bis J3, J7 (Grundform) | App nutzt den Agent, Standard "Nur KI", Preview läuft auf dem Gerät |
+| 1 | A2 bis A7, B1 bis B3, C1 bis C3, J4 bis J6 | Szenario 4 besteht; Vorab-Satz und Dazwischenreden funktionieren; Iris klingt wie ihr Charakter; Denkstufe per Eval entschieden |
+| 2 | D1 bis D4, parallel F1 bis F3 und F7, B4, I1, J7 (Diff), J8 | Szenario 1, 3 und 5 bestehen im Eval und am Gerät |
 | 3 | E1 bis E5, C4, F5 | Szenario 2 besteht; Iris kennt meine Läden, schlägt Erinnerungen vor, und das Gedächtnis bleibt unter seinem Budget |
 | 4 | F4, F6, D5, C6 | Anime läuft über MCP |
 | 5 | G, H | nach Entscheidung |
