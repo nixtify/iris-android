@@ -42,9 +42,25 @@ class OnlineConsentTest {
         OnlineConsent.set(context, OnlineService.LYRICS, true)
         val assistant = Assistant(context)
         val asked = say(assistant, "Übersetze guten Morgen ins Englische")
-        assertTrue(asked.text + " | " + assistant.lastLogNote(), asked.text.contains("lingva.ml"))
+        assertTrue(asked.text + " | " + assistant.lastLogNote(), asked.text.contains("den Text an lingva.ml, das ihn an Google Translate weiterreicht"))
         say(assistant, "Nein")
         assertFalse(OnlineConsent.allowed(context, OnlineService.TRANSLATION))
+    }
+
+    @Test fun theEnglishQuestionNamesWhoGetsTheTextToo() {
+        app.iris.core.CoreBridge.reset()
+        val assistant = Assistant(context)
+        val asked = say(assistant, "Translate good morning into German")
+        assertTrue(asked.text + " | " + assistant.lastLogNote(), asked.text.contains("the text to lingva.ml, which passes it on to Google Translate"))
+    }
+
+    @Test fun theSwitchForTranslationNamesBothReceivers() {
+        val service = OnlineService.TRANSLATION
+        listOf(java.util.Locale.ENGLISH, java.util.Locale.GERMAN).forEach { locale ->
+            val config = android.content.res.Configuration(context.resources.configuration).apply { setLocale(locale) }
+            val text = context.createConfigurationContext(config).getString(com.anisync.android.R.string.services_lookup_translation_desc, service.host, service.passesTo)
+            assertTrue(text, text.contains("lingva.ml") && text.contains("Google Translate"))
+        }
     }
 
     private fun say(assistant: Assistant, text: String): Reply {

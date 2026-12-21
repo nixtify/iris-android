@@ -14,11 +14,12 @@ internal class OnlineLookups(private val context: Context, private val conv: Con
     fun allowed(service: OnlineService) = OnlineConsent.allowed(context, service)
     fun allow(service: OnlineService) = OnlineConsent.set(context, service, true)
 
-    /** Asks whether [what] may be sent to [service] (the question names it); a yes runs [rerun] again. */
+    /** Asks whether [what] may be sent to [service] (the question names it and whom it passes the text to); a yes runs [rerun] again. */
     fun askOnline(rerun: String, de: Boolean, service: OnlineService, what: String): Reply {
         conv.pending = Pending.Online(rerun, service)
         val sent = if (de) "$what an ${service.host}" else "$what to ${service.host}"
-        return Reply(if (de) "Dafür schicke ich $sent. Ist das okay? Ich merke mir deine Antwort." else "For that I send $sent. Is that okay? I will remember your answer.")
+        val passed = service.passesTo?.let { if (de) ", das ihn an $it weiterreicht" else ", which passes it on to $it" }.orEmpty()
+        return Reply(if (de) "Dafür schicke ich $sent$passed. Ist das okay? Ich merke mir deine Antwort." else "For that I send $sent$passed. Is that okay? I will remember your answer.")
     }
 
     suspend fun lyricsReply(song: String, de: Boolean): Reply {

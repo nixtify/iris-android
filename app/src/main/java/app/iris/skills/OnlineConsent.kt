@@ -2,10 +2,13 @@ package app.iris.skills
 
 import android.content.Context
 
-/** An online service Iris looks something up with ([OnlineLookup]); [host] is the name the question to the user says. */
-enum class OnlineService(val host: String, internal val key: String) {
+/**
+ * An online service Iris looks something up with ([OnlineLookup]). The question to the user and the switch in Settings name
+ * [host] and, when the service hands what it gets to someone else, that receiver too ([passesTo]).
+ */
+enum class OnlineService(val host: String, internal val key: String, val passesTo: String? = null) {
     LYRICS("genius.com", "lookups.genius"),
-    TRANSLATION("lingva.ml", "lookups.lingva"),
+    TRANSLATION("lingva.ml", "lookups.lingva", passesTo = "Google Translate"),
 }
 
 /**

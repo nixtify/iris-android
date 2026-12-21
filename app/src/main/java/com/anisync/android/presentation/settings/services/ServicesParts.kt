@@ -91,7 +91,7 @@ private fun OnlineServiceSwitch(service: OnlineService, icon: ImageVector, title
     SwitchSettingsItem(
         icon = icon,
         title = stringResource(title),
-        subtitle = stringResource(subtitle, service.host),
+        subtitle = stringResource(subtitle, service.host, service.passesTo.orEmpty()),
         checked = allowed,
         onCheckedChange = { allowed = it; OnlineConsent.set(context, service, it) },
     )
