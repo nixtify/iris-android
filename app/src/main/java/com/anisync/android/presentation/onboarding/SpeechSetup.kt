@@ -1,7 +1,6 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package com.anisync.android.presentation.onboarding
 
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -9,18 +8,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.iris.voice.SpeechChoice
-import app.marmalade.stt.install.InstallState
 import com.anisync.android.R
 import com.anisync.android.presentation.components.orion.*
-import com.anisync.android.presentation.settings.ai.ChoiceSheet
-import com.anisync.android.presentation.settings.speech.SpeechRecognitionUiState
-import java.util.Locale
 
 @Composable
 internal fun SetupChoice(title: String, detail: String?, icon: androidx.compose.ui.graphics.vector.ImageVector,
@@ -41,51 +34,15 @@ internal fun SetupChoice(title: String, detail: String?, icon: androidx.compose.
 }
 
 @Composable
-internal fun RecognizerSetup(state: OnboardingUiState, models: SpeechRecognitionUiState, onChoose: (String?) -> Unit,
-    onLanguage: (String) -> Unit, onDownload: (String) -> Unit, onCancel: (String) -> Unit, onModels: () -> Unit,
-    onTest: () -> Unit, onMicrophone: () -> Unit) {
-    val locale = LocalConfiguration.current.locales[0]
-    val choices = listOf(Triple(SpeechChoice.INTERNAL, stringResource(R.string.speech_builtin), stringResource(R.string.setup_internal_detail)),
-        Triple(null, stringResource(R.string.speech_services_default), stringResource(R.string.setup_system_detail))) +
+internal fun RecognizerSetup(state: OnboardingUiState, onChoose: (String?) -> Unit, onTest: () -> Unit, onMicrophone: () -> Unit) {
+    val choices = listOf(Triple(null, stringResource(R.string.speech_services_default), stringResource(R.string.setup_system_detail))) +
         state.recognizers.map { Triple(it.id, it.label.substringBefore(" ("), it.packageName) }
     Column {
         choices.forEachIndexed { i, (id, title, detail) ->
-            SetupChoice(title, detail, if (id == SpeechChoice.INTERNAL) Icons.Outlined.Memory else Icons.Outlined.Mic,
-                if (id == SpeechChoice.INTERNAL) state.builtIn else !state.builtIn && state.recognizerId == id,
-                i, choices.size) { onChoose(id) }
+            SetupChoice(title, detail, Icons.Outlined.Mic, state.recognizerId == id, i, choices.size) { onChoose(id) }
         }
     }
-    if (state.builtIn) {
-        var languages by remember { mutableStateOf(false) }
-        val language = if (models.language.isBlank()) stringResource(R.string.speech_services_default) else Locale.forLanguageTag(models.language).getDisplayName(locale)
-        SetupChoice(stringResource(R.string.speech_language), language, Icons.Outlined.Language, false, 0, 1) { languages = true }
-        if (languages) ChoiceSheet(stringResource(R.string.speech_language), listOf("" to stringResource(R.string.speech_services_default)) +
-            models.languageChoices.map { it to Locale.forLanguageTag(it).getDisplayName(locale) }, models.language, onLanguage, { languages = false })
-        models.engines.firstOrNull { it.selected }?.let { row ->
-            Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow,
-                modifier = Modifier.orionReveal(2).animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(row.engine.displayName, style = MaterialTheme.typography.titleSmall)
-                            Text("${row.engine.sizeBytes / 1_000_000} MB", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        IconButton(onClick = onModels) { Icon(Icons.Outlined.Tune, stringResource(R.string.setup_models)) }
-                    }
-                    Text(stringResource(when (row.install) { InstallState.Installed -> R.string.speech_state_installed; is InstallState.Downloading -> R.string.speech_state_downloading; is InstallState.Failed, is InstallState.Corrupt -> R.string.speech_state_failed; else -> R.string.setup_model_needed }), style = MaterialTheme.typography.bodySmall)
-                    if (row.downloading) {
-                        val progress = row.install as? InstallState.Downloading
-                        if (progress != null && progress.totalBytes > 0) LinearWavyProgressIndicator(
-                            progress = { (progress.bytesDone.toFloat() / progress.totalBytes).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
-                        else LinearWavyProgressIndicator(Modifier.fillMaxWidth())
-                        FilledTonalIconButton(onClick = { onCancel(row.engine.id) }) { Icon(Icons.Outlined.Close, stringResource(R.string.local_cancel)) }
-                    } else if (row.install !is InstallState.Installed) {
-                        OrionCtaButton(stringResource(R.string.speech_download), { onDownload(row.engine.id) }, tonal = true, icon = Icons.Outlined.Download)
-                    }
-                }
-            }
-        }
-    } else if (state.recognizers.isEmpty()) Text(stringResource(R.string.speech_services_none), style = MaterialTheme.typography.bodySmall)
+    if (state.recognizers.isEmpty()) Text(stringResource(R.string.speech_services_none), style = MaterialTheme.typography.bodySmall)
     SetupTestRow(state.listenCheck, state.sample, state.listenAvailable && state.micGranted, onTest,
         if (state.micGranted) null else stringResource(R.string.onb_perm_mic), onMicrophone)
 }

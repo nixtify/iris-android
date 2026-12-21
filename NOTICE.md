@@ -35,10 +35,10 @@ Iris recognises no songs itself (earlier builds embedded the SongRec/Audile fing
 app Audile (https://github.com/AudileTeam/Audile, GPL-3.0-or-later), which does the listening. Its license and privacy terms belong to that app.
 
 ## Speech recognition and voice output
-Iris includes the built-in Marmalade STT module under `marmalade-stt/` and can alternatively use
-Android's `SpeechRecognizer` API with the system default or a specifically selected installed service.
-The built-in speech models are downloaded through the existing model catalog and installer; they are
-separate from Iris' request-understanding Brain export. See the module and its third-party notices.
+Iris includes no speech recogniser of its own. It uses Android's `SpeechRecognizer` API with the system
+default or a specifically selected installed service (another app). Earlier builds embedded the Marmalade
+STT module (MIT) with sherpa-onnx, Silero VAD and Smart Turn; it was removed, together with its models
+and downloads.
 
 Voice output uses Android's `TextToSpeech` API with the system default or a specifically selected
 installed engine. Iris does not include its own TTS engine. External engines and their voice data
@@ -72,8 +72,8 @@ The optional Venice integration uses RustCrypto and Phala Network's `dcap-qvl`
 Iris © 2026 madebycli and contributors, GPL-3.0. Code taken from the projects above keeps its original copyright and license headers.
 
 ## Not shipped on purpose
-Vosk, TensorFlow Lite (wake word), Open JTalk (Japanese), the baked-in 50 MB Kitten voice, Marmalade's own UI
-and the Readability4J/SLF4J reader dependencies.
+Vosk, TensorFlow Lite (wake word), Open JTalk (Japanese), the baked-in 50 MB Kitten voice, the Marmalade STT
+module and its speech models, and the Readability4J/SLF4J reader dependencies.
 
 ## Ari (design reference for the Rust core)
 

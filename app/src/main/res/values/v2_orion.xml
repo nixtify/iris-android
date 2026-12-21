@@ -1,11 +1,8 @@
 <resources>
     <string name="setup_selected">Selected</string>
-    <string name="setup_internal_detail">Offline. Pick a language and a model.</string>
     <string name="setup_system_detail">Use Android\'s recognizer.</string>
     <string name="setup_tts_system">Use Android\'s voice engine.</string>
     <string name="setup_tts_settings">Voice, language, voice data.</string>
-    <string name="setup_models">Choose speech model</string>
-    <string name="setup_model_needed">Download a model first.</string>
     <string name="setup_test">Try it</string>
     <string name="setup_testing">Testing …</string>
     <string name="setup_test_ok">Test completed</string>

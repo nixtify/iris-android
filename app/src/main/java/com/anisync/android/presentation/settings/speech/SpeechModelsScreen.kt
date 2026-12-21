@@ -22,26 +22,25 @@ import com.anisync.android.presentation.settings.SettingsSectionLabel
 @Composable
 fun SpeechModelsScreen(onBackClick: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    var builtIn by remember { mutableStateOf(SpeechChoice.useInternal(context)) }
     var chosen by remember { mutableStateOf(SpeechChoice.recognizer(context)) }
     val services = remember { SpeechChoice.recognizers(context) }
     SettingsScreenScaffold(title = stringResource(R.string.speech_services_title), onBackClick = onBackClick, modifier = modifier) {
         SettingsSectionLabel(stringResource(R.string.speech_services_installed))
         SettingsGroup {
             SettingsItem(
-                icon = if (chosen == null && !builtIn) Icons.Outlined.CheckCircle else Icons.Outlined.Mic,
+                icon = if (chosen == null) Icons.Outlined.CheckCircle else Icons.Outlined.Mic,
                 title = stringResource(R.string.speech_services_default),
                 subtitle = stringResource(R.string.speech_services_default_desc),
-                onClick = { SpeechChoice.setRecognizer(context, null); chosen = null; builtIn = false },
+                onClick = { SpeechChoice.setRecognizer(context, null); chosen = null },
             )
             services.forEach { s ->
                 SettingsItem(
-                    icon = if (!builtIn && chosen == s.id) Icons.Outlined.CheckCircle else Icons.Outlined.Mic,
+                    icon = if (chosen == s.id) Icons.Outlined.CheckCircle else Icons.Outlined.Mic,
                     title = s.label,
-                    onClick = { SpeechChoice.setRecognizer(context, s.id); chosen = s.id; builtIn = false },
+                    onClick = { SpeechChoice.setRecognizer(context, s.id); chosen = s.id },
                 )
             }
         }
-        if (services.isEmpty() && !builtIn) SettingsSectionLabel(stringResource(R.string.speech_services_none))
+        if (services.isEmpty()) SettingsSectionLabel(stringResource(R.string.speech_services_none))
     }
 }

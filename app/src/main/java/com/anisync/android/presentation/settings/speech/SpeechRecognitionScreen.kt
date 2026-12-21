@@ -32,13 +32,12 @@ import com.anisync.android.presentation.settings.SettingsScreenScaffold
 import com.anisync.android.presentation.settings.SettingsSectionLabel
 import com.anisync.android.presentation.settings.SwitchSettingsItem
 
-/** Speech recognition: which external recogniser, how long Iris waits at the end of a sentence, and whether it should work offline. */
+/** Speech recognition: which recogniser of the phone or another app, how long Iris waits at the end of a sentence, and whether it should work offline. */
 @Composable
-fun SpeechRecognitionScreen(onBackClick: () -> Unit, onOpenModels: () -> Unit, onOpenBuiltIn: () -> Unit, modifier: Modifier = Modifier) {
+fun SpeechRecognitionScreen(onBackClick: () -> Unit, onOpenModels: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val appSettings = LocalAppSettings.current
     val clouds by appSettings.clarificationClouds.collectAsStateWithLifecycle()
-    var builtInTab by rememberSaveable { mutableStateOf(SpeechChoice.useInternal(context)) }
     // Listening needs the microphone; the permission sits here, with the recogniser that uses it.
     var micGranted by remember { mutableStateOf(androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) }
     val micLauncher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { micGranted = it }
@@ -57,21 +56,10 @@ fun SpeechRecognitionScreen(onBackClick: () -> Unit, onOpenModels: () -> Unit, o
                 },
             )
         }
-        // The tab is the choice itself: the side that is open is the recogniser Iris listens with.
-        SettingsSectionLabel(stringResource(R.string.speech_source_title))
-        com.anisync.android.presentation.components.SegmentedTabGroup(
-            options = listOf(false, true), selected = builtInTab, onSelect = { builtInTab = it; SpeechChoice.setUseInternal(context, it) }, fillEqually = true,
-            label = { stringResource(if (it) R.string.speech_builtin else R.string.speech_source_external) })
         Text(
-            stringResource(if (builtInTab) R.string.speech_source_builtin_hint else R.string.speech_source_external_hint),
+            stringResource(R.string.speech_source_external_hint),
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
         )
-        if (builtInTab) {
-            SettingsGroup {
-                SettingsItem(icon = Icons.Outlined.GraphicEq, title = stringResource(R.string.speech_builtin_settings), subtitle = stringResource(R.string.speech_builtin_settings_desc), onClick = onOpenBuiltIn)
-                SettingsItem(icon = Icons.Outlined.Mic, title = stringResource(R.string.onb_other_models), onClick = onOpenModels)
-            }
-        } else {
         SettingsSectionLabel(stringResource(R.string.speech_services_title))
         SettingsGroup {
             SettingsItem(icon = Icons.Outlined.Mic, title = stringResource(R.string.speech_services_title), subtitle = SpeechChoice.recognizerName(context), onClick = onOpenModels)
@@ -90,14 +78,12 @@ fun SpeechRecognitionScreen(onBackClick: () -> Unit, onOpenModels: () -> Unit, o
                 checked = offline, onCheckedChange = { offline = it; SpeechChoice.setPreferOffline(context, it) },
             )
         }
-        }
         SettingsSectionLabel(stringResource(R.string.clarify_settings_section))
         SettingsGroup {
             SwitchSettingsItem(icon = Icons.Outlined.BubbleChart,
                 title = stringResource(R.string.clarify_settings_title), subtitle = stringResource(R.string.clarify_settings_desc),
                 checked = clouds, onCheckedChange = appSettings::setClarificationClouds)
         }
-        if (!builtInTab) {
         SettingsSectionLabel(stringResource(R.string.speech_section_environment))
         SettingsGroup {
             var env by rememberSaveable { mutableStateOf(ListenEnvironment.get(context)) }
@@ -107,7 +93,6 @@ fun SpeechRecognitionScreen(onBackClick: () -> Unit, onOpenModels: () -> Unit, o
                 subtitle = stringResource(when (env) { ListenEnvironment.QUIET -> R.string.speech_environment_quiet; ListenEnvironment.NOISY -> R.string.speech_environment_noisy; else -> R.string.speech_environment_normal }),
                 onClick = { env = (env + 1) % 3; ListenEnvironment.set(context, env) },
             )
-        }
         }
     }
 }
