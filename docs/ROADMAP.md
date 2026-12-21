@@ -1,0 +1,325 @@
+# Iris Roadmap: ein persönlicher KI-Assistent auf dem Handy
+
+Entscheidungen dazu: [`iris-core/docs/adr/0008-agent-workspace-memory-mcp.md`](https://github.com/nixtify/iris-core/blob/main/docs/adr/0008-agent-workspace-memory-mcp.md).
+Stand des Plans: 21.12.2026 (dritte Fassung). Mobile zuerst, Desktop später.
+
+## Leitbild
+
+Iris ist ein persönliches System, kein Befehlsempfänger. Sie kennt mich, erinnert sich an frühere Gespräche, verwaltet
+meine digitalen Dinge auf dem Handy und spricht dabei wie eine Person mit eigenem Charakter. Vorbild im Ton ist ein
+Assistent wie Jarvis: ruhig, kompetent, trocken. Andere Charaktere, auch eine Anime-Variante, sind später
+austauschbare Pakete auf demselben Unterbau.
+
+Was sie von einem Sprachassistenten alter Art unterscheidet:
+
+- Sie versteht Anfragen mit mehreren Teilen und kombiniert dafür mehrere Werkzeuge.
+- Sie formuliert jede Antwort selbst aus den Daten. In der KI-Betriebsart gibt es keine festen Standardsätze.
+- Sie redet, während sie arbeitet: ein kurzer Satz vorab, Zwischenstände bei echtem Fortschritt, am Ende ein Ergebnis.
+  Ich kann dazwischenreden, umlenken oder abbrechen.
+- Sie hat ein Gedächtnis, das lokal liegt, das ich einsehen kann und das sie selbst pflegt.
+
+Grenzen dieser Roadmap: Iris handelt auf Anfrage. Sie schlägt innerhalb eines Gesprächs von sich aus etwas vor (etwa
+eine Erinnerung), arbeitet aber nicht unbeaufsichtigt im Hintergrund. Avatar, 3D-Modell und Stimme mit Gefühl stehen
+unter "Später".
+
+## Abnahmeszenarien
+
+Fünf erfundene Fälle, an denen jede Phase gemessen wird:
+
+1. **Einkauf:** "Ich gehe morgen einkaufen, erinnere mich um 16 Uhr. Ich brauche 15 Brötchen, 6 Eier und 13 Marmeladen.
+   Marmelade ist bei Netto im Angebot, trenn die Liste nach Läden." Ergebnis: eine Erinnerung morgen 16:00, die auf die
+   Einkaufsliste zeigt; Abschnitte pro Laden, Mengen als Zahlen, Marmelade unter Netto mit Vermerk "im Angebot". Den
+   Laden für Brötchen und Eier nimmt Iris aus dem Gedächtnis oder fragt einmal nach.
+2. **Schule:** "Was habe ich morgen, und welche Hausaufgaben sind dafür fällig? Schreib mir die offenen als Aufgaben
+   auf." Ergebnis: Stundenplan und Hausaufgaben abgefragt, zusammen beantwortet, Aufgaben nach einem Ja in Tasks.org.
+3. **Musik:** "Mach aus den Liedern in meiner Notiz 'Roadtrip' eine Playlist und spiel sie." Ergebnis: Notiz lesen,
+   Lieder in Metrolist suchen, Playlist anlegen, abspielen.
+4. **Wetter:** "Brauche ich morgen auf dem Schulweg eine Jacke?" Ergebnis: Stundenplan plus Stundenwetter, eine selbst
+   formulierte Antwort.
+5. **Arbeiten und reden:** "Räum mal meine Notizen auf." Ergebnis: Iris antwortet sofort in eigenen Worten, sieht sich
+   die Notizen an, schlägt eine Ordnung vor, legt nach einem Ja los und meldet pro Abschnitt, was erledigt ist. Sage
+   ich mittendrin "den Schulordner lässt du in Ruhe", hält sie sich ab dem nächsten Schritt daran. Am Ende steht eine
+   kurze Zusammenfassung mit Rückgängig. Höchstens ein Zwischensatz pro Abschnitt, kein Kommentar zu jedem Werkzeug.
+
+## Stand
+
+Zuletzt geprüft am 21.12.2026 gegen `main` von `nixtify/iris-core` und `nixtify/iris-android`. **Erster Schritt jeder
+neuen Session: diese Tabelle gegen `main` prüfen und korrigieren.** Der PR, der ein Arbeitspaket abschließt, trägt es
+hier ein.
+
+| Baustein | Stand 21.12. |
+|---|---|
+| Aktionen als typisierte Tools, `iris-agent` (Provider, Tool-Schleife, Bestätigung), Router mit 5 Modi, FFI `agent_turn` | auf core-`main` (Stapel-PR core #11); die App hängt noch am alten Core, Umstieg ist A1 |
+| Brain-Test deterministisch, 600-Zeilen-Regel | auf `main` (core #4 und #6, android #3) |
+| Module (`modules/<id>/`), Wörter in Moduldaten, Tool-Auswahl mit `load_module`, Streaming | auf core-`main` (Stapel-PR core #11) |
+| Eingebaute Spracherkennung entfernt (APK 80,2 auf 61,8 MiB) | auf android-`main` (#4) |
+| Android an den Agent angeschlossen | nur WIP-Entwurf auf Branch `claude/agent-android`, nicht mergen |
+| Notizen | flache Liste, je Notiz max. 200 Zeichen |
+| Listen | Einträge mit Haken, keine Mengen, keine Abschnitte |
+| Gedächtnis | einzelne Fakten bis 200 Zeichen, bis 8 KiB im Prompt |
+| Persönlichkeit | `PersonaPack.kt`: feste Satzvorlagen pro Situation; Systemanweisung "Du bist Iris, ein Assistent" |
+| Modellwahl | vier Tiers (Blitz, Standard, Max, Privat) mit je einem Modell; Venice-Denkstufe pro Modell einstellbar (aus oder eine Stufe aus dem Katalog) |
+| Recherche | Tool `research.ask`, führt die App aus (bisher Lumo) |
+| Tasks.org | nur lesen über die alte Schnittstelle, anlegen über Teilen-Intent |
+| Musik | Mediensteuerung des Systems |
+| Anime (Kiyori) | eigener Provider-Vertrag `TrackerContract` |
+
+## Grundsatzentscheidungen
+
+1. **Alles läuft direkt in der App.** Rust-Core im App-Prozess, Werkzeuge sind native Android-Fähigkeiten. Keine
+   Linux- oder Android-VM, kein Claude Code oder OpenCode auf dem Handy. Nur das Sprachmodell kommt per API.
+2. **Zustand liegt lokal.** Notizen, Listen, Gedächtnis, Verlauf und Persönlichkeit liegen in der App. Zum Modell geht
+   pro Anfrage nur der Ausschnitt, den es braucht.
+3. **Standardmodus ist "Nur KI".** Das Brain antwortet nur ohne Verbindung, mit Hinweis. Die anderen Modi bleiben
+   wählbar, werden aber nicht ausgebaut.
+4. **Ein Modell für den Assistenten.** Genau ein Modell führt das Gespräch und die Werkzeuge: Qwen 4 35B A3B über
+   Venice, ohne Ende-zu-Ende-Verschlüsselung. Keine Tiers, kein zweites Modell fürs Plaudern. Statt des Modells
+   wechselt nur die Denkstufe. Einzige Ausnahme ist die Recherche: Sie ist ein Werkzeug mit eigenem, wählbarem Modell
+   und eigenem Kontext.
+5. **Kontext kostet.** Jede Schicht hat ein festes Budget (Charakter, Profil, Gespräch, Werkzeuge, Tool-Ergebnisse),
+   und was älter wird, wird verdichtet statt mitgeschleppt.
+6. **Neue Fähigkeiten sind zuerst Tools fürs Modell.** Ein Brain-Label nur für das, was offline gehen muss.
+7. **Daten rein, Formulierung vom Modell.** Karten in der Oberfläche entstehen aus den Daten, nicht aus dem Text.
+8. **Persönlichkeit ändert den Ton, nie die Tat.** Was getan wird, entscheiden Werkzeuge, Prüfung und Bestätigung.
+   Iris behauptet nie, etwas getan zu haben, das kein Werkzeug bestätigt hat. Der Kern des Charakters ist fest: Das
+   Modell kann ihn nicht umschreiben, und keine Zusammenfassung fasst ihn an.
+9. **Ein Modul pro Feature**, 600 Zeilen pro Datei als Grenze.
+10. **Fremde Apps über ihre öffentliche Schnittstelle:** MCP-Server der App (Metrolist, Kiyori), sonst öffentlicher
+   Provider (Tasks.org), sonst Intents.
+11. **Andere Projekte sind Inspiration und Steinbruch, nicht Basis.** Ideen und einzelne Teile unter MIT oder Apache
+   werden übernommen (Eintrag in `NOTICE.md`); der Unterbau bleibt der eigene Core.
+
+## Was das Modell können wird
+
+| Bereich | Werkzeuge (Auswahl) | Woher |
+|---|---|---|
+| Gespräch | Zwischensatz sagen, eine Rückfrage stellen, Bestätigung einholen, Auftrag abbrechen | Core |
+| Über mich | Profil und Themen-Dateien lesen und pflegen, alte Gespräche durchsuchen, Tagebuch der letzten Tage | Core, lokal |
+| Notizen | Ordnerbaum, lesen, anlegen, Textstellen ändern, verschieben, taggen, suchen, löschen | Core, lokal |
+| Listen | Listen mit Abschnitten, viele Einträge auf einmal, Mengen, verschieben, abhaken | Core, lokal |
+| Zeit | Erinnerungen mit Verweis und Wiederholung, Timer und Timer-Abfolgen, Wecker, Kalender | Core und Android |
+| Aufgaben | anlegen, ändern, erledigen, suchen, Unteraufgaben, Tags | Tasks.org |
+| Schule | Stundenplan, Hausaufgaben, Klausuren, Ausfälle, Nachrichten | Android (Untis) |
+| Musik | suchen, Playlists lesen und bauen, abspielen, steuern, was läuft | Metrolist per MCP |
+| Anime | Listen, Sendeplan, Rückstand, Fortschritt und Status setzen | Kiyori per MCP |
+| Gerät | Apps öffnen, Lautstärke, Helligkeit, Licht, Einstellungen, Navigation, Anruf, Benachrichtigungen | Android |
+| Welt | Wetter; Rechnen, Übersetzen und Erklären macht das Modell selbst | Android, Modell |
+| Recherche | eine Frage ans Recherche-Modell geben, Antwort mit Quellen zurückbekommen und selbst ausformulieren | eigenes Modell, eigener Kontext |
+| Erweiterung | jeder weitere MCP-Server, den ich in den Einstellungen eintrage | MCP |
+
+## Arbeitspakete
+
+### A. Agent-Fundament (Core + Android)
+
+- A1. Android-Anschluss fertigstellen: Capability-Registry (eine Klasse pro Fähigkeit unter
+  `app.iris.capabilities.<modul>`), `agent_turn`, Bestätigungskarte, Streaming im Chat, Modi-UI mit Standard "Nur KI",
+  `Assistant.kt` zerlegen. Voraussetzung für alles Weitere.
+- A2. Zusammengesetzte Anfragen: mehrere Tool-Aufrufe pro Runde (parallel, wo unabhängig), eine gemeinsame Antwort.
+- A3. Neue Argument-Art für Listen von Objekten in `module.toml`, damit ein Aufruf viele Einträge anlegen kann.
+- A4. `SKILL.md` pro Modul, wo es Regeln braucht (Einkauf nach Läden, Notizen ablegen, Aufräumen nur nach Vorschlag).
+- A5. **Kontext-Budget:** Ab einer Schwelle wird der ältere Teil des Gesprächs zu einer Zusammenfassung verdichtet,
+  die letzten Wechsel bleiben im Wortlaut. Nach einer Pause (Richtwert 30 Minuten) beginnt ein neues Gespräch, das nur
+  Profil und letzten Tagebuch-Eintrag mitbekommt. Große Tool-Ergebnisse werden gekürzt und sind per ID nachladbar.
+  Einstellungen zeigen Token pro Anfrage und Kosten pro Tag.
+- A6. **Ein Modell, Denkstufe statt Tiers:** Die vier Tiers entfallen; es gibt einen Modell-Platz. Die Einschätzung
+  des Routers (leicht, normal, schwer) wählt nicht mehr ein Modell, sondern die Denkstufe. Einstellung "Denken":
+  - Automatisch (Vorschlag): aus bei leichten und normalen Anfragen; die niedrigste Stufe, die der Katalog für das
+    Modell nennt, bei schweren (mehrere Teile, Daten kombinieren, Aufräumen planen); an bei der Gedächtnispflege.
+  - Aus: immer schnell.
+  - Feste Stufe aus dem Katalog.
+  Die Stufen kommen aus dem Venice-Katalog, nicht aus dem Code. Solange das Modell denkt, zeigt die App das als
+  Zustand an, nicht als Satz. Ob "Automatisch" besser ist als "Aus", entscheidet der Eval (A7): beide Einstellungen
+  über die fünf Szenarien, verglichen nach Trefferquote und Sekunden bis zum ersten Satz.
+- A7. **Eval-Lauf mit echtem Modell** (`iris-cli eval`): Szenarien mit Ausgangsdaten, Satz und erwartetem Endzustand.
+  Läuft von Hand und nennt Trefferquote, Token, Kosten und Sekunden bis zum ersten Satz, je Denkstufe. Die fünf
+  Abnahmeszenarien sind die ersten Fälle.
+
+### B. Gesprächsführung: reden und arbeiten (Core + Android)
+
+Ein Zug ist kein Paar aus Frage und Antwort mehr, sondern ein Strom von Ereignissen: `say` (Text an mich, gestreamt),
+`step` (ein Werkzeug läuft oder ist fertig), `ask` (Rückfrage), `confirm`, `done`.
+
+- B1. **Vorab-Satz.** Bei Arbeit mit mehr als einem Schritt sagt das Modell zuerst in eigenen Worten, was es vorhat,
+  und ruft im selben Zug die ersten Werkzeuge auf. Der Satz erscheint sofort, die Arbeit läuft weiter. Zwei Wege, weil
+  Modelle sich hier unterscheiden: Text neben den Tool-Aufrufen, und zusätzlich ein Werkzeug `say`, das einen Satz
+  mitten in der Arbeit ausgibt.
+- B2. **Zwischenstände mit Maß.** Regel in der Systemanweisung, nach dem Muster der Prompting-Leitfäden für
+  Tool-Preambles: ein Zwischensatz nur, wenn ein neuer Abschnitt beginnt oder sich der Plan ändert, und er nennt ein
+  konkretes Ergebnis. Kein Satz pro Werkzeug. Einfache Anfragen bekommen direkt die Antwort. Die App fasst Sätze
+  zusammen, die schneller als etwa zwei Sekunden aufeinander folgen.
+- B3. **Dazwischenreden.** Die Tool-Schleife hat einen Eingang. Schreibe oder sage ich etwas, während Iris arbeitet,
+  landet es vor der nächsten Modellrunde im Gespräch: Sie kann antworten, den Plan ändern oder weitermachen. "Stopp"
+  bricht nach dem laufenden Schritt ab und sagt, was schon erledigt ist.
+- B4. **Aufträge.** Längere Arbeit läuft als Auftrag mit Live-Karte im Chat (Schritte, Fortschritt, Abbrechen) und
+  als Android-Vordergrunddienst, damit sie weiterläuft, wenn ich die App verlasse. Am Ende Zusammenfassung,
+  Rückgängig und eine Benachrichtigung.
+- B5. **Sprach-tauglich von Anfang an.** `say`-Ereignisse sind ganze Sätze, damit eine Sprachausgabe sie einzeln
+  sprechen kann, sobald sie da sind.
+- Kein zweites Modell, das plaudert, während das erste arbeitet (Grundsatz 4).
+
+### C. Persönlichkeit (Core-Daten, Android-UI)
+
+- C1. **Charakter-Paket** statt fester Satzvorlagen: ein Ordner mit `persona.md` (wer sie ist, wie sie spricht, was sie
+  lässt; steht vorn in der Systemanweisung) und `persona.toml` (Name, Anrede, Eigenwille, später Stimme und Avatar).
+  Vorbild sind `SOUL.md` bei Hermes Agent und die Charakter-Konfiguration im Riko-Projekt.
+- C2. **Standard-Charakter "Iris":** ruhig, direkt, trockener Humor, eigene Meinung, kein Assistenten-Sprech. Dazu ein
+  zweites Paket als Beweis, dass der Wechsel ohne Codeänderung geht.
+- C3. **Eigenwille in drei Stufen** (Einstellung): 0 sachlich; 1 widerspricht, neckt und sagt ihre Meinung, erledigt
+  es aber (Standard); 2 darf Unwichtiges ablehnen oder verhandeln. Auf jeder Stufe gilt: Timer, Wecker, Erinnerungen,
+  Anrufe und alles Zeitkritische werden ausgeführt, und ein Nein wird ausgesprochen, nie vorgetäuscht.
+- C4. **Zwei Schichten.**
+  - Kern (`persona.md`): fest. Nur ich ändere oder importiere ihn. Das Modell hat kein Werkzeug, das ihn schreibt,
+    und die Gedächtnispflege liest ihn nicht einmal.
+  - Haltung: ein kleiner Zustand, der sich daran anpasst, wie ich mit ihr umgehe. Wenige Werte (etwa Vertrautheit,
+    Laune, Geduld) plus zwei, drei Sätze. Nur der Lauf nach dem Gespräch ändert ihn, höchstens einen Schritt pro
+    Gespräch; ohne Anlass wandert er über Tage zum Ausgangswert zurück. Das Charakter-Paket legt die Grenzen fest,
+    damit eine Figur nie unbrauchbar wird: Die Haltung färbt den Ton, verweigert aber keine Arbeit über die
+    Eigenwille-Stufe hinaus. In den Einstellungen sichtbar, zurücksetzbar, abschaltbar.
+  - Dazu das Beziehungsgedächtnis (gemeinsame Geschichte, Running Gags) als Gedächtnis-Datei. Stimmung als
+    optionales Feld an `say` für den späteren Avatar, nicht als Text in der Antwort.
+- C5. `PersonaPack.kt` mit den festen Sätzen bleibt nur für die Offline-Antworten des Brain.
+- C6. Einstellungen › Persönlichkeit: Paket wählen, Text ansehen und ändern, Eigenwille, Anrede, Haltung. Pakete
+  lassen sich als Datei importieren und exportieren.
+
+### D. Arbeitsbereich: Notizen, Listen, Erinnerungen, Timer (Core-Daten, Android-UI)
+
+Speicher ist die SQLite-Datei des Cores (`iris-store`), mit Volltextsuche (FTS5).
+
+- D1. **Notizen v2:** Ordner beliebig tief, Notiz mit Titel, Markdown-Text ohne Längengrenze, Tags, angepinnt. Tools
+  nach dem Muster von Datei-Werkzeugen: `note.tree`, `note.read`, `note.create`, `note.edit` (Textstelle ersetzen),
+  `note.append`, `note.move`, `note.rename`, `note.tag`, `note.search`, `note.delete`, Ordner-Aktionen. Löschen fragt
+  nach. Alte Notizen wandern in einen Ordner "Eingang".
+- D2. **Listen v2:** Abschnitte; Eintrag mit Text, Menge, Einheit, Vermerk, Haken, Position. Viele Einträge in einem
+  Aufruf, Verschieben zwischen Abschnitten und Listen.
+- D3. **Erinnerungen v2:** Verweis auf Liste, Notiz oder Aufgabe, Wiederholungen, Vorwarnung, Schlummern. Timer:
+  mehrere benannte, dazu Abfolgen.
+- D4. **Oberfläche (Skill `ui`):** Bereich "Notizen" mit Ordnerbaum, Editor, Suche; Listen mit Abschnitten und Mengen;
+  Änderungskarte im Chat mit Rückgängig.
+- D5. Export und Import als Markdown-Ordner über die Android-Dateiauswahl.
+
+### E. Gedächtnis v2 (Core, lokal)
+
+Vorbild: Hermes Agent (begrenzte Markdown-Dateien plus Volltextsuche über alte Gespräche) und das Memory-Tool von
+Anthropic (Dateibefehle). Riko zeigt die Untergrenze: Dort ist das Gedächtnis der gespeicherte Chatverlauf.
+
+- E1. **Schichten:**
+  - Profil: wer ich bin und was ich mag. Immer im Prompt, hart begrenzt (Richtwert 1.500 Token).
+  - Themen-Dateien: `einkaufen.md`, `schule.md`, `beziehung.md`. Werden bei Bedarf gelesen.
+  - Tagebuch: pro Gespräch zwei bis drei Sätze mit Datum ("was wir gemacht haben").
+  - Verlauf: alle Gespräche im Wortlaut, durchsuchbar mit `history.search`.
+  - Arbeitsgedächtnis: was gerade gezeigt wurde, mit IDs, für "der zweite davon".
+- E2. **Wann sie sich etwas merkt:**
+  - sofort, wenn ich es sage ("merk dir");
+  - während des Gesprächs, wenn sie etwas Dauerhaftes erfährt (Regel in der Systemanweisung, Werkzeug-Aufruf);
+  - nach dem Gespräch: ein günstiger Modell-Lauf liest das Gespräch, schreibt den Tagebuch-Eintrag und bringt Profil
+    und Themen-Dateien auf Stand. Widersprüche ersetzen Altes, Einträge tragen ein Datum.
+  Was neu gemerkt wurde, zeigt der Chat als kleinen Hinweis mit Rückgängig.
+- E3. **Erinnerungen vorschlagen:** Nenne ich ein Vorhaben mit Zeitpunkt ("ich muss Freitag zum Zahnarzt"), bietet
+  Iris im selben Gespräch eine Erinnerung an. Einstellung: fragen (Standard), selbst setzen, aus.
+- E4. **Kontrolle:** Einstellungen › Gedächtnis zeigt jede Datei, lässt sie bearbeiten und löschen; Schalter "nichts
+  merken"; Export. Alte Fakten wandern ins Profil.
+- E5. **Gedächtnispflege,** damit drei Monate Nutzung den Prompt nicht füllen:
+  - Tagebuch: 14 Tage im Detail, danach eine Zusammenfassung pro Woche, nach drei Monaten eine pro Monat. Erledigtes
+    ohne Bedeutung (der Gang zum Bäcker vor zwei Monaten) fällt dabei weg.
+  - Themen-Dateien und Profil haben eine Obergrenze; wird sie überschritten, schreibt das Modell die Datei kürzer neu.
+  - Auslöser: automatisch im Lauf nach dem Gespräch, sobald eine Grenze überschritten ist, und ein Knopf
+    "Gedächtnis aufräumen" in den Einstellungen mit Vorher und Nachher und Rückgängig.
+  - Der Wortlaut alter Gespräche bleibt lokal und kostet nichts, solange niemand darin sucht; wahlweise löscht er
+    sich nach einer einstellbaren Zeit.
+  - Die Pflege ändert nur Gedächtnis-Dateien, nie den Kern des Charakters.
+- Nicht in dieser Runde: Vektorsuche. Erst wenn die Volltextsuche im Eval nachweislich nicht reicht.
+
+### F. Integrationen
+
+- F1. **MCP-Client im Core** (`iris-mcp`): `initialize`, `tools/list`, `tools/call`, `ping` über Streamable HTTP, auf
+  dem bestehenden `Http`-Callback. Das Token hängt die App an, nur für den Host des Servers. Tools eines Servers
+  erscheinen als dynamisches Modul und laufen durch dieselbe Auswahl, Prüfung und Bestätigung. Unbekannte Tools fragen
+  nach, bis ich sie als lesend freigebe.
+- F2. **Einstellungen › Integrationen:** Server hinzufügen (Name, Adresse, Token), Verbindung testen, Tools ansehen und
+  einzeln schalten, zuletzt benutzt, entfernen. Geführte Einrichtung pro bekannter App.
+- F3. **Metrolist:** `http://127.0.0.1:8765/mcp`, Bearer-Token pro Client. Geführte Schritte (in Metrolist:
+  Integrationen › Remote API an, MCP-Adapter an, Client "Iris" anlegen, Token kopieren; in Iris einfügen, testen).
+  Tools: `search_songs`, `list_playlists`, `get_playlist`, `create_playlist`, `add_to_playlist`, `play`,
+  `playback_control`, `now_playing`. Am Gerät zu klären: Der Server läuft laut Metrolist-Doku nur, solange die
+  Metrolist-Oberfläche existiert; Iris startet Metrolist bei Bedarf und versucht es erneut, die Mediensteuerung bleibt
+  als Rückfall. Klartext-HTTP nur für 127.0.0.1.
+- F4. **Kiyori (eigenes Projekt):** MCP-Server in Kiyori nach dem Vorbild von Metrolist: nur Gerät, Token pro Client,
+  aus per Standard, Einstellungsseite "Integrationen". Tools: Listen lesen, Sendeplan, nächste Folge, Rückstand,
+  Suche, Details, Fortschritt setzen, Status setzen. Danach ersetzt MCP den `TrackerContract` in Iris. Eigene PRs im
+  Kiyori-Repo; die Session dafür braucht dieses Repo als Quelle.
+- F5. **Tasks.org vollständig:** Umstieg auf `content://org.tasks.api/v0` (ab Tasks.org 15.12) mit Lese- und
+  Schreibrecht. Die Schnittstelle ist als v0 und instabil markiert, also hinter einem Adapter mit Versionsprüfung.
+  Abgrenzung fürs Modell: Tasks.org für Aufgaben mit Termin, Iris-Listen für Einkauf und Checklisten.
+- F6. **Schule:** Nachrichten mit Volltext als eigenes Tool.
+- F7. **Recherche als Werkzeug mit eigenem Modell:** `research.ask` startet einen getrennten Modell-Aufruf mit
+  Websuche und Quellenangaben (bei Venice `enable_web_search` und `enable_web_citations`), wartet auf das Ergebnis und
+  gibt Antwort plus Quellen als Daten zurück; der Assistent formuliert daraus. Der Such-Kontext landet nie im Gespräch.
+  Einstellung "Recherche-Modell": dasselbe Modell (Standard), ein stärkeres Modell, oder Lumo wie bisher. Die
+  Anweisung ans Recherche-Modell verlangt Quellen und ein klares "weiß ich nicht" statt Vermutungen.
+
+### G. Sprache über API (optional)
+
+Zusätzlich zur Systemsprache wählbar: Spracherkennung und Sprachausgabe über einen OpenAI-kompatiblen Dienst
+(`/audio/transcriptions`, `/audio/speech`): Venice oder ein eigener Server mit derselben Schnittstelle, etwa
+Faster-Whisper auf dem Heimserver (Adresse, Schlüssel und Modell einstellbar). Aufnahme per Taste, Datei senden, Text zurück; Antwortsätze
+einzeln sprechen (B5). Eigene Zustimmung, weil Audio das Handy verlässt. Die Stimme gehört zum Charakter-Paket.
+
+### H. Weitere Fähigkeiten (je ein Modul, nach Bedarf)
+
+Kalender schreiben und verschieben, Kontakte nachschlagen, Dateien suchen, Zwischenablage, Web-Recherche mit Quellen,
+Benachrichtigungen zusammenfassen.
+
+## Reihenfolge
+
+| Phase | Inhalt | Fertig, wenn |
+|---|---|---|
+| 0 | Stand prüfen, offene PRs und Branches auf `main`, A1 | App nutzt den Agent, Standard "Nur KI", Preview läuft auf dem Gerät |
+| 1 | A2 bis A7, B1 bis B3, C1 bis C3 | Szenario 4 besteht; Vorab-Satz und Dazwischenreden funktionieren; Iris klingt wie ihr Charakter; Denkstufe per Eval entschieden |
+| 2 | D1 bis D4, parallel F1 bis F3 und F7, B4 | Szenario 1, 3 und 5 bestehen im Eval und am Gerät |
+| 3 | E1 bis E5, C4, F5 | Szenario 2 besteht; Iris kennt meine Läden, schlägt Erinnerungen vor, und das Gedächtnis bleibt unter seinem Budget |
+| 4 | F4, F6, D5, C6 | Anime läuft über MCP |
+| 5 | G, H | nach Entscheidung |
+
+Phase 2 und 3 lassen sich auf parallele Sessions verteilen (Arbeitsbereich, Integrationen, Gedächtnis), weil sie
+verschiedene Module anfassen. Jede arbeitet in gestapelten PRs von `main`; Änderungen an der FFI-Grenze werden vorher
+abgesprochen, weil sie alle treffen.
+
+## Offene Entscheidungen
+
+1. Notizen: Datenbank im Core als Wahrheit plus Markdown-Export (Vorschlag) oder Markdown-Ordner als Wahrheit?
+2. Einkauf: eine Liste mit Abschnitten pro Laden (Vorschlag) oder eine Liste pro Laden?
+3. Eigenwille: Standard auf Stufe 1 (Vorschlag)?
+4. Denken: "Automatisch" als Standard (Vorschlag), sobald der Eval es bestätigt; bis dahin "Aus".
+5. Haltung: Soll sie sich von Anfang an entwickeln (Vorschlag: ja, mit engen Grenzen) oder zunächst abgeschaltet sein?
+6. Datenschutz: Ergebnisse von Tools, Notizen und Gedächtnis-Ausschnitte gehen ans Modell, sonst kann es nicht
+   kombinieren. Vorschlag: erlauben; Kontakte und Orte bleiben maskiert. Der Privat-Schalter entfällt, weil es nur
+   noch ein Modell gibt.
+7. Sprache über API: nach Phase 4 (Vorschlag) oder früher?
+
+## Später
+
+- Avatar: ein 3D-Modell (VRM) in der App und auf dem Desktop, das auf Stimmung und Sprechen reagiert. Die Felder dafür
+  (Stimmung, Stimme, Avatar-Datei im Charakter-Paket) sind ab Phase 1 vorgesehen, gebaut wird es nicht.
+- Stimme mit Gefühl, Zuhören ohne Taste, Unterbrechen beim Sprechen.
+- Anime-Charakter-Pakete.
+- Desktop (OpenCode als Modellschicht, Iris-Fähigkeiten als MCP-Server), Iris selbst als MCP-Server.
+- Routinen und Zusammenfassungen ohne Anfrage.
+- Vektorsuche im Gedächtnis.
+
+## Referenzen
+
+- Riko-Projekt (Sprach-Begleiterin mit Charakter, MIT): https://github.com/rayenfeng/riko_project
+- Hermes Agent, Gedächtnis, Skills, SOUL.md: https://hermes-agent.nousresearch.com/docs,
+  https://hermes-agent.nousresearch.com/docs/user-guide/features/personality
+- Memory-Tool von Anthropic: https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool
+- Tool-Preambles und Takt der Zwischenstände:
+  https://agentpatterns.ai/patterns/agent-design/tool-preamble-status-update/
+- Metrolist Remote API und MCP: https://github.com/MetrolistGroup/Metrolist/blob/main/docs/remote-api.md (PR #5475)
+- Tasks.org Content Provider: https://github.com/tasks/tasks/blob/main/CONTENT_PROVIDER.md
+- MCP Rust SDK (rmcp), falls der eigene Client nicht reicht: https://docs.rs/crate/rmcp
+- Venice Audio: https://docs.venice.ai/guides/media/speech-to-text
+- Venice Denkstufen: https://docs.venice.ai/guides/features/reasoning-models
+- Venice Websuche: https://docs.venice.ai/guides/tools/web-retrieval
+- Android-Assistenten zum Abgleich (nur aus der Beschreibung bekannt, Code nicht geprüft):
+  https://github.com/outsidepro-arts/OAssist, https://github.com/atr7a/Lamsa,
+  https://github.com/smartworldarafath/Local-AI

@@ -4,7 +4,7 @@ Thank you for helping. Iris is free software under the GPL-3.0; by contributing 
 
 ## Before you start
 - Open an issue or a discussion for anything larger than a fix, so the direction is clear first.
-- Read [`ARCHITECTURE_CORE.md`](ARCHITECTURE_CORE.md), the direction in iris-core's [ADR 0007](https://github.com/madebycli/iris-core/blob/main/docs/adr/0007-tools-modules-skills.md) and, for language understanding, [`ARCHITECTURE_BRAIN.md`](ARCHITECTURE_BRAIN.md).
+- Read the [roadmap](ROADMAP.md) for the plan and the current phase, then [`ARCHITECTURE_CORE.md`](ARCHITECTURE_CORE.md), the direction in iris-core's [ADR 0007](https://github.com/madebycli/iris-core/blob/main/docs/adr/0007-tools-modules-skills.md) and, for language understanding, [`ARCHITECTURE_BRAIN.md`](ARCHITECTURE_BRAIN.md).
 - Working with Claude Code: `CLAUDE.md` and the skills in `.claude/skills/` hold the commands and rules.
 
 ## Build and test
