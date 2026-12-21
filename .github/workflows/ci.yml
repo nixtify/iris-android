@@ -89,11 +89,15 @@ jobs:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-${{ hashFiles('app/build.gradle.kts') }}
           restore-keys: robolectric-
+      # A throttled or failing repository is asked up to 7 times with doubling waits (about a minute in all). Gradle's own
+      # 3 attempts end after 3 seconds, and the repository then stays off for the whole build. --stacktrace names the
+      # reason when a download still fails.
       - name: Tests
         shell: bash
         run: |
           set -euo pipefail
           ./gradlew :app:testStableDebugUnitTest -Piris.abis=arm64-v8a ${{ matrix.suite.flags }} --console=plain --no-daemon \
+            --stacktrace -Dorg.gradle.internal.repository.max.tentatives=7 \
             --max-workers=2 -Dorg.gradle.jvmargs=-Xmx4g -Pkotlin.compiler.execution.strategy=in-process
       # How many tests ran and failed, from the JUnit reports: shows that a job really ran its suite.
       - name: Test count
