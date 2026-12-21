@@ -1,13 +1,20 @@
 name: CI
 
-# The one check on every pull request: the JVM unit tests, with the core built for arm64 only.
+# The check on every pull request: the JVM tests, with the core built for arm64 only, in two parallel jobs.
+# unit-tests runs the plain unit tests; assistant-tests runs the Robolectric tests that drive the assistant end to end
+# and render the UI (-Piris.uiTests=true selects them, app/build.gradle.kts).
+# It also runs on main after a merge: a pull request can read only the caches of its own runs and of main, and
+# setup-gradle saves its cache on main only. Without that run every pull request downloads all plugins and libraries.
 # No APK here; installable builds come from the manual workflows (Pixel test APK, Release).
 on:
   pull_request:
-    paths-ignore:
+    paths-ignore: &no-code
       - '**.md'
       - 'docs/**'
       - '.claude/**'
+  push:
+    branches: [main]
+    paths-ignore: *no-code
   workflow_dispatch:
 
 permissions:
@@ -15,10 +22,20 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # A newer push replaces a pull request's run; a run on main finishes, because it writes the caches.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  unit-tests:
+  tests:
+    name: ${{ matrix.suite.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        suite:
+          - name: unit-tests
+            flags: ''
+          - name: assistant-tests
+            flags: '-Piris.uiTests=true'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -36,7 +53,7 @@ jobs:
           fetch-depth: 0
       # Files a PR adds or changes stay under 600 lines; older long files may only shrink (CLAUDE.md, Conventions).
       - name: File size
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && matrix.suite.name == 'unit-tests'
         run: python3 scripts/file-size.py "origin/${{ github.base_ref }}"
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
         with:
@@ -63,9 +80,34 @@ jobs:
           rustup target add aarch64-linux-android
           cargo install cargo-ndk --locked --version '^4'
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
-      - name: Unit tests
+      # Robolectric fetches its Android runtime (about 200 MB) from Maven Central on first use. The key follows the file
+      # that names the Robolectric version; after any other change to that file the last runtime is restored and reused.
+      - name: Robolectric runtime
+        if: matrix.suite.name == 'assistant-tests'
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('app/build.gradle.kts') }}
+          restore-keys: robolectric-
+      # A throttled or failing repository is asked up to 7 times with doubling waits (about a minute in all). Gradle's own
+      # 3 attempts end after 3 seconds, and the repository then stays off for the whole build. --stacktrace names the
+      # reason when a download still fails.
+      - name: Tests
         shell: bash
         run: |
           set -euo pipefail
-          ./gradlew :app:testStableDebugUnitTest -Piris.abis=arm64-v8a --console=plain --no-daemon --max-workers=2 \
-            -Dorg.gradle.jvmargs=-Xmx4g -Pkotlin.compiler.execution.strategy=in-process
+          ./gradlew :app:testStableDebugUnitTest -Piris.abis=arm64-v8a ${{ matrix.suite.flags }} --console=plain --no-daemon \
+            --stacktrace -Dorg.gradle.internal.repository.max.tentatives=7 \
+            --max-workers=2 -Dorg.gradle.jvmargs=-Xmx4g -Pkotlin.compiler.execution.strategy=in-process
+      # How many tests ran and failed, from the JUnit reports: shows that a job really ran its suite.
+      - name: Test count
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import glob, xml.etree.ElementTree as ET
+          runs = [ET.parse(p).getroot() for p in glob.glob("app/build/test-results/testStableDebugUnitTest/*.xml")]
+          total = sum(int(r.get("tests")) for r in runs)
+          failed = sum(int(r.get("failures")) + int(r.get("errors")) for r in runs)
+          print(f"${{ matrix.suite.name }}: {total} tests in {len(runs)} classes, {failed} failed")
+          PY
