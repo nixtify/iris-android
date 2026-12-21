@@ -112,14 +112,15 @@ hier ein.
 ### A. Agent-Fundament (Core + Android)
 
 - A1. Android-Anschluss fertigstellen: Capability-Registry (eine Klasse pro Fähigkeit unter
-  `app.iris.capabilities.<modul>`), `agent_turn`, Bestätigungskarte, Streaming im Chat, Modi-UI mit Standard "Nur KI",
+  `app.iris.capabilities.<modul>`), `agent_turn`, Bestätigung im Vorschau-Panel (J7, Grundform), Streaming im Chat, Modi-UI mit Standard "Nur KI",
   `Assistant.kt` zerlegen. Voraussetzung für alles Weitere.
 - A2. Zusammengesetzte Anfragen: mehrere Tool-Aufrufe pro Runde (parallel, wo unabhängig), eine gemeinsame Antwort.
 - A3. Neue Argument-Art für Listen von Objekten in `module.toml`, damit ein Aufruf viele Einträge anlegen kann.
 - A4. `SKILL.md` pro Modul, wo es Regeln braucht (Einkauf nach Läden, Notizen ablegen, Aufräumen nur nach Vorschlag).
 - A5. **Kontext-Budget:** Ab einer Schwelle wird der ältere Teil des Gesprächs zu einer Zusammenfassung verdichtet,
   die letzten Wechsel bleiben im Wortlaut. Nach einer Pause (Richtwert 30 Minuten) beginnt ein neues Gespräch, das nur
-  Profil und letzten Tagebuch-Eintrag mitbekommt. Große Tool-Ergebnisse werden gekürzt und sind per ID nachladbar.
+  Profil und letzten Tagebuch-Eintrag mitbekommt; setze ich ein gespeichertes Thema fort (J6), bekommt es dessen
+  Zusammenfassung und die letzten Wechsel im Wortlaut, innerhalb desselben Budgets für das Gespräch. Große Tool-Ergebnisse werden gekürzt und sind per ID nachladbar.
   Einstellungen zeigen Token pro Anfrage und Kosten pro Tag.
 - A6. **Ein Modell, Denkstufe statt Tiers:** Die vier Tiers entfallen; es gibt einen Modell-Platz. Die Einschätzung
   des Routers (leicht, normal, schwer) wählt nicht mehr ein Modell, sondern die Denkstufe. Einstellung "Denken":
@@ -190,7 +191,7 @@ Speicher ist die SQLite-Datei des Cores (`iris-store`), mit Volltextsuche (FTS5)
   `note.append`, `note.move`, `note.rename`, `note.tag`, `note.search`, `note.delete`, Ordner-Aktionen. Löschen fragt
   nach. Alte Notizen wandern in einen Ordner "Eingang". Sortierung frei wählbar (manuell, Name, erstellt, geändert).
   Auf Anfrage ordnet Iris Notizen: in Ordner einsortieren, zusammenführen, neu formulieren, als sauberes Markdown
-  formatieren. Größere Umbauten laufen über die Bestätigungskarte und lassen sich rückgängig machen.
+  formatieren. Größere Umbauten laufen über das Vorschau-Panel mit Diff (J7) und lassen sich rückgängig machen.
 - D2. **Listen v2 sind Aufgabenlisten,** mit Tasks.org als Vorbild (Feldliste vor dem Bau mit dessen Datenmodell
   abgleichen). Aufgabe: Titel, Beschreibung, Fälligkeit (Datum, optional Uhrzeit), Priorität, Schlagworte, Ort,
   Unteraufgaben, erledigt, Position; Liste mit Farbe und Abschnitten (Einkauf: Abschnitt pro Laden); Einkaufseintrag
@@ -214,7 +215,8 @@ Anthropic (Dateibefehle). Riko zeigt die Untergrenze: Dort ist das Gedächtnis d
   - Profil: wer ich bin und was ich mag. Immer im Prompt, hart begrenzt (Richtwert 1.500 Token).
   - Themen-Dateien: `einkaufen.md`, `schule.md`, `beziehung.md`. Werden bei Bedarf gelesen.
   - Tagebuch: pro Gespräch zwei bis drei Sätze mit Datum ("was wir gemacht haben").
-  - Verlauf: alle Gespräche im Wortlaut, durchsuchbar mit `history.search`.
+  - Verlauf: alle Gespräche im Wortlaut, durchsuchbar mit `history.search`. Der Speicher dafür entsteht schon mit J6
+    in Phase 1 (nach Themen); E1 baut darauf die Suche und das Tagebuch.
   - Arbeitsgedächtnis: was gerade gezeigt wurde, mit IDs, für "der zweite davon".
 - E2. **Wann sie sich etwas merkt:**
   - sofort, wenn ich es sage ("merk dir");
@@ -287,33 +289,53 @@ Benachrichtigungen zusammenfassen.
 
 ### J. Oberfläche: Chat als Arbeitsfläche
 
-Gemeinsame Linie für alle UI-Pakete ist `docs/DESIGN.md` (J0); das Gesamtdesign (Material 3 Expressive, Orion-Bausteine)
-bleibt, das Layout darf umgebaut werden, um Platz zu schaffen.
+Gemeinsame Linie für alle UI-Pakete ist `docs/DESIGN.md` (J0). Das Gesamtdesign (Material 3 Expressive,
+Orion-Bausteine) und seine Philosophie bleiben, das Layout darf umgebaut werden, um Platz zu schaffen. Größere
+Designentscheidungen treffen wir später gemeinsam.
 
-- J0. **Design-Spec** `docs/DESIGN.md`: Komponenten, Abstände, Bewegung, Begriffe, Muster für Panels und Diffs. Kein Code.
+- J0. **Design-Spec** `docs/DESIGN.md`: Komponenten, Abstände, Bewegung, Begriffe, Muster für Panels und Diffs. Kein
+  Code. Sie ist die Quelle für das *Wie es aussieht*; der Skill `ui` bleibt die Arbeitsanleitung und verweist auf
+  sie, `docs/ORION_UI.md` bleibt die Herkunftsliste der übernommenen Orion-Teile.
 - J1. **Messenger-Layout:** Nachrichten der Person rechts, Iris links; Karten gehören zur Iris-Seite.
-- J2. **Einklappender Kopfbereich:** Briefing oben schrumpft beim Scrollen nach unten zu einer kompakten Leiste und
-  klappt beim Zurückscrollen wieder auf, an den Scroll gekoppelt, ohne Sprung.
+- J2. **Einklappender Kopfbereich:** Der Kopf oben (in Phase 0 die heutige Übersichtskarte, ab J4 das Briefing)
+  schrumpft beim Scrollen nach unten zu einer kompakten Leiste und klappt beim Zurückscrollen wieder auf, an den
+  Scroll gekoppelt, ohne Sprung.
 - J3. **Kompaktere Menüs** für Erinnerung/Timer und Listen/Notizen.
 - J4. **Briefing "Heute":** Wetter, heutige Termine, Stundenplan mit Ausfällen, fällige Aufgaben und Hausaufgaben,
-  laufende Timer und Erinnerungen. Ersetzt das bisherige Wetter-Widget.
-- J5. **Willkommen und Einrichtung** überarbeitet: Modell und Schlüssel, Zustimmungen, Datenschutz-Stufe, Konten.
+  laufende Timer und Erinnerungen, nächster Wecker (offen, siehe unten). Ersetzt die heutige Übersichtskarte (Wetter, Termine, Wecker).
+- J5. **Willkommen und Einrichtung** überarbeitet: Modell und Schlüssel, Zustimmungen, Modus "Nur KI", Konten. Die
+  Datenschutz-Stufe (I1) kommt mit Phase 2 dazu.
 - J6. **Verlauf bleibt:** Gespräche dauerhaft im Core gespeichert, nach Themen gegliedert; ein Thema lässt sich mit
-  Kontext fortsetzen (Verbindung zu A5 und E1). Die App startet leer mit dem Briefing; ältere Nachrichten holt man mit
-  einer Zieh-Geste nach unten mit spürbarem Widerstand.
-- J7. **Vorschau-Panel für Bestätigungen:** öffnet sich unten, der Chat bleibt sichtbar und man kann weiter tippen
-  oder sprechen. Bestätigen per Haken oder per Satz ("sieht gut aus"). Änderungen als Diff: hinzugefügt mit Plus,
-  entfernt mit Minus, nicht nur über Farbe; Verschobenes animiert.
+  Kontext fortsetzen (Budget nach A5). J6 zieht dafür die Verlaufs-Schicht aus E1 in Phase 1 vor. Die App startet
+  leer mit dem Briefing; ältere Nachrichten holt man mit einer Zieh-Geste nach unten mit spürbarem Widerstand.
+- J7. **Vorschau-Panel für Bestätigungen.** Es ersetzt die Bestätigungskarte. Es öffnet sich unten, der Chat bleibt
+  sichtbar, und man kann weiter tippen oder sprechen.
+  - Grundform (Phase 0): Panel mit dem, was das Tool tun will; Bestätigen per Haken oder per Satz ("sieht gut aus"),
+    Ablehnen oder Ändern ebenso per Satz.
+  - Diff (Phase 2, mit D1): Änderungen als Diff, hinzugefügt grün mit Plus, entfernt rot mit Minus, nie nur über
+    Farbe; Verschobenes animiert.
+  - **Core-Anteil:** Heute verwirft `agent_turn` einen Zug, der auf Bestätigung wartet, und `agent_confirm` kennt nur
+    Ja oder Nein. Der Core muss die offene Bestätigung über eine neue Nachricht hinweg halten und das Modell
+    entscheiden lassen, ob die Nachricht zustimmt, ablehnt, ändert oder etwas anderes ist. Die App wertet den Satz
+    nicht selbst aus. Riskante Aktionen laufen weiter nur nach einer Zustimmung, die aus einer Nachricht der Person
+    stammt, nie aus einem Tool-Ergebnis.
 - J8. **Ansichten aus dem Chat öffnen:** Iris öffnet die passende Notiz, Liste oder den Kalender, statt nur Text zu
   schreiben (ein Host-Tool, keine Textauswertung).
+
+Offen (Vorschlag, die Person entscheidet):
+- Beim leeren Start (J6) bleiben ein laufender Auftrag (B4) und eine offene Bestätigung sichtbar: als Leiste über
+  dem Eingabefeld, ein Tippen springt in das Thema. Begründung: Ein leerer Bildschirm darf keine Arbeit verstecken,
+  die noch auf mich wartet.
+- Der nächste Wecker bleibt im Briefing (J4), wie in der heutigen Übersichtskarte. Begründung: Er ist die eine
+  Angabe für morgen früh, die man abends sucht, und die Karte zeigt ihn schon.
 
 ## Reihenfolge
 
 | Phase | Inhalt | Fertig, wenn |
 |---|---|---|
-| 0 | Stand prüfen, offene PRs und Branches auf `main`, A1, J0 bis J3, J7 (Grundform) | App nutzt den Agent, Standard "Nur KI", Preview läuft auf dem Gerät |
-| 1 | A2 bis A7, B1 bis B3, C1 bis C3, J4 bis J6 | Szenario 4 besteht; Vorab-Satz und Dazwischenreden funktionieren; Iris klingt wie ihr Charakter; Denkstufe per Eval entschieden |
-| 2 | D1 bis D4, parallel F1 bis F3 und F7, B4, I1, J7 (Diff), J8 | Szenario 1, 3 und 5 bestehen im Eval und am Gerät |
+| 0 | Stand prüfen, offene PRs und Branches auf `main`, A1, J0 bis J3, J7 (Grundform) | App nutzt den Agent, Standard "Nur KI", neues Chat-Layout mit einklappendem Kopf, Bestätigung im Vorschau-Panel auch per Satz; Preview läuft auf dem Gerät |
+| 1 | A2 bis A7, B1 bis B3, C1 bis C3, J4 bis J6 | Szenario 4 besteht; Vorab-Satz und Dazwischenreden funktionieren; Iris klingt wie ihr Charakter; Denkstufe per Eval entschieden; Briefing "Heute" zeigt meinen Tag; ein Thema lässt sich nach dem Neustart der App fortsetzen |
+| 2 | D1 bis D4, parallel F1 bis F3 und F7, B4, I1, J7 (Diff), J8 | Szenario 1, 3 und 5 bestehen im Eval und am Gerät; ein Notiz-Umbau zeigt den Diff im Vorschau-Panel; Iris öffnet Notiz oder Liste aus dem Chat |
 | 3 | E1 bis E5, C4, F5 | Szenario 2 besteht; Iris kennt meine Läden, schlägt Erinnerungen vor, und das Gedächtnis bleibt unter seinem Budget |
 | 4 | F4, F6, D5, C6 | Anime läuft über MCP |
 | 5 | G, H | nach Entscheidung |
@@ -332,6 +354,14 @@ abgesprochen, weil sie alle treffen.
 5. Sprache über API: erst nach Phase 4.
 6. Eval-Läufe mit echtem Modell über Venice: ja, aber erst nach Absprache zu Umfang und Kosten; bis dahin läuft der
    Eval gegen aufgezeichnete Antworten (A7).
+7. Kleine Pakete mit einer gemeinsamen Design- und Architekturlinie; vor den UI-Paketen steht die Design-Spec (J0).
+8. Der Chat wird Arbeitsfläche: Messenger-Layout, Vorschau-Panel mit Diff und Bestätigung per Haken oder Satz,
+   Ansichten aus dem Chat öffnen (J1, J7, J8).
+9. Platz schaffen: einklappender Kopfbereich, kompaktere Menüs; Design und Philosophie bleiben, größere
+   Designentscheidungen gemeinsam (J2, J3).
+10. Briefing "Heute" statt Wetter-Widget, Willkommen und Einrichtung überarbeitet (J4, J5).
+11. Der Verlauf bleibt nach Themen erhalten, die App startet leer mit dem Briefing, ältere Nachrichten per Zieh-Geste
+    (J6).
 
 Noch offen, vor C3 und C4 zu fragen: Eigenwille-Standard Stufe 1 und eine Haltung, die sich von Anfang an in engen
 Grenzen entwickelt (beides vorerst als Vorschlag).
