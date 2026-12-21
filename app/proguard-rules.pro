@@ -21,19 +21,6 @@
 }
 -keep class org.stypox.dicio.iris.lumo.** { *; }
 
-# --- Marmalade speech engines (JNI reads fields/classes by name; Room/Hilt generated code) ---
--keep class com.k2fsa.sherpa.onnx.** { *; }
--keep class ai.onnxruntime.** { *; }
--keep class app.marmalade.stt.speech.** { *; }
--keep class app.marmalade.tts.phonemizer.** { *; }
--keep class app.marmalade.tts.engine.** { *; }
--keep class * extends androidx.room.RoomDatabase { *; }
--dontwarn org.tukaani.xz.**
--dontwarn com.github.luben.zstd.**
--dontwarn org.brotli.dec.**
--dontwarn org.osgi.**
--dontwarn org.objectweb.asm.**
-
 # The Rust core is reached through JNA, which finds classes, fields and callbacks by name.
 -keep class com.sun.jna.** { *; }
 -keep class * implements com.sun.jna.** { *; }

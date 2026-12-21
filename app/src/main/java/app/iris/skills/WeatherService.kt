@@ -147,6 +147,30 @@ class WeatherService(private val context: Context) {
         return ChatCard.WeatherHourly(place.name, points, (spanHours - rows.size).coerceAtLeast(0), if (fahrenheit) "°F" else "°C")
     }
 
+    /**
+     * The daily forecast for the assistant's model: [days] days from today for [city] (or the default place). Only days Breezy
+     * Weather reported with a real date; temperatures in the unit of [locale]. A failure is the error code and the sentence the
+     * local answer would say.
+     */
+    fun forecastJson(city: String?, days: Int, locale: Locale): org.json.JSONObject {
+        val en = locale.language != "de"
+        fun fail(code: String, text: String) = org.json.JSONObject().put("ok", false).put("error", code).put("message", text)
+        val pack = PersonaDefaults.pack(if (en) "en" else "de")
+        if (!WeatherStore.enabled(context) || WeatherStore.places(context).isEmpty()) return fail("unavailable", pack.render(Situation.WEATHER_CONNECTION, emptyMap()).orEmpty())
+        val name = city ?: fallbackCity() ?: return fail("no_place", pack.render(Situation.ASK_PLACE, emptyMap()).orEmpty())
+        val place = BreezyData.match(WeatherStore.places(context), name) ?: return fail("not_found", pack.render(Situation.WEATHER_CITY_MISSING, mapOf("city" to name)).orEmpty())
+        if (!BreezyData.fresh(place, Instant.now())) return fail("stale", if (en) "The weather data from Breezy Weather is out of date." else "Die Wetterdaten von Breezy Weather sind veraltet.")
+        val zone = ZoneId.systemDefault(); val today = LocalDate.now()
+        val fahrenheit = locale.country in FAHRENHEIT_COUNTRIES
+        fun deg(kelvin: Double?): Any = kelvin?.let { Math.round(if (fahrenheit) (it - 273.15) * 1.8 + 32 else it - 273.15).toInt() } ?: org.json.JSONObject.NULL
+        val rows = place.days.mapNotNull { d -> d.sunrise?.let { Instant.ofEpochSecond(it).atZone(zone).toLocalDate() to d } }
+            .distinctBy { it.first }.sortedBy { it.first }.filter { !it.first.isBefore(today) }.take(days.coerceIn(1, 10))
+        return org.json.JSONObject().put("ok", true).put("place", place.name).put("unit", if (fahrenheit) "°F" else "°C").put("days", org.json.JSONArray(rows.map { (d, v) ->
+            org.json.JSONObject().put("date", d.toString()).put("condition", BreezyData.condition(v.condition, en).trimEnd('.'))
+                .put("low", deg(v.minKelvin)).put("high", deg(v.maxKelvin)).put("rain_chance", v.rain ?: org.json.JSONObject.NULL)
+        }))
+    }
+
     data class WeekAnswer(val text: String, val card: ChatCard.WeatherWeek?, val days: List<org.stypox.dicio.iris.dialog.Entity>, val ok: Boolean = true)
 
     /**

@@ -35,12 +35,10 @@ fun AcknowledgmentsScreen(
             Credit(R.string.ack_role_dicio, "Dicio", "GPL-3.0", null, "https://github.com/DicioTeam/dicio-android"),
             Credit(R.string.ack_role_orion, "Orion Store", "GPL-3.0", null, "https://github.com/RookieEnough/Orion-Store"),
             Credit(R.string.ack_role_kvaesitso, "Kvaesitso", "GPL-3.0", null, "https://github.com/MM2-0/Kvaesitso"),
-            Credit(R.string.ack_role_marmalade, "Marmalade STT", "MIT", null, "https://github.com/maxwhipw/marmalade-stt-android"),
         ),
         R.string.ack_section_network to listOf(
             Credit(R.string.ack_role_minilm, "paraphrase-multilingual-MiniLM-L12-v2", "Apache-2.0", null, "https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"),
             Credit(R.string.ack_role_onnx, "ONNX Runtime", "MIT", null, "https://onnxruntime.ai"),
-            Credit(R.string.ack_role_sherpa, "sherpa-onnx, Silero VAD, Smart Turn", "Apache-2.0, MIT, BSD-2-Clause", null, "https://github.com/k2-fsa/sherpa-onnx"),
             Credit(R.string.ack_role_font, "Google Sans Flex", "OFL-1.1", null, "https://github.com/googlefonts/googlesans-flex"),
         ),
         R.string.ack_section_works_with to listOf(

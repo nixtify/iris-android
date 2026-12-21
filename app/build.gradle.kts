@@ -6,6 +6,7 @@ import com.android.build.api.variant.FilterConfiguration
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.io.FileInputStream
 import java.util.Properties
+import java.util.zip.ZipFile
 
 plugins {
     alias(libs.plugins.android.application)
@@ -59,6 +60,33 @@ abstract class RenameApksTask : DefaultTask() {
             sourceFile.copyTo(outputFile, overwrite = true)
             outputFile
         }
+    }
+}
+
+/**
+ * The Brain (in the Rust core) loads libonnxruntime.so at run time, so every APK must carry it, for each of its ABIs. Nothing else in the
+ * app uses ONNX Runtime any more, so a dependency change could drop it unnoticed: this check stops the build then.
+ */
+abstract class VerifyOnnxRuntimeTask : DefaultTask() {
+    @get:InputDirectory
+    abstract val apkFolder: DirectoryProperty
+
+    @get:OutputFile
+    abstract val stamp: RegularFileProperty
+
+    @TaskAction
+    fun verify() {
+        val apks = apkFolder.get().asFile.listFiles { f -> f.extension == "apk" }.orEmpty()
+        check(apks.isNotEmpty()) { "No APK in ${apkFolder.get().asFile}" }
+        val report = apks.sortedBy { it.name }.map { apk ->
+            ZipFile(apk).use { zip ->
+                val abis = zip.entries().asSequence().map { it.name }.filter { it.startsWith("lib/") && it.endsWith(".so") }.map { it.split('/')[1] }.toSet()
+                val missing = abis.filter { zip.getEntry("lib/$it/libonnxruntime.so") == null }
+                check(abis.isNotEmpty() && missing.isEmpty()) { "${apk.name} lacks libonnxruntime.so for ${missing.ifEmpty { listOf("every ABI") }}: the Brain cannot load." }
+                "${apk.name}: libonnxruntime.so for ${abis.sorted().joinToString()}"
+            }
+        }
+        stamp.get().asFile.writeText(report.joinToString("\n"))
     }
 }
 
@@ -144,6 +172,12 @@ android {
             renameApksTask.configure {
                 apkTransformationRequest.set(renameRequest)
             }
+
+            val onnxRuntimeCheck = tasks.register<VerifyOnnxRuntimeTask>("verify${variantNameTitle}OnnxRuntime") {
+                apkFolder.set(variant.artifacts.get(SingleArtifact.APK))
+                stamp.set(layout.buildDirectory.file("intermediates/onnxruntime-check/${variant.name}.txt"))
+            }
+            tasks.matching { it.name == "assemble$variantNameTitle" }.configureEach { dependsOn(onnxRuntimeCheck) }
         }
     }
 
@@ -248,8 +282,6 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
-        // The speech module brings ONNX Runtime twice (its native build and the AAR): the same libonnxruntime.so, which the core's network uses too.
-        jniLibs.pickFirsts += "lib/*/libonnxruntime.so"
     }
 
     lint {
@@ -276,7 +308,7 @@ tasks.withType<Test>().configureEach {
     systemProperty("iris.ortLib", layout.buildDirectory.file("ort-host/libonnxruntime.so").get().asFile.absolutePath)
     if (providers.gradleProperty("iris.uiTests").orNull == "true") {
         useJUnit()
-        include("**/V2UiRenderTest*", "**/ChatFollowTest*", "**/FeatureStormTest*", "**/BrainSmokeTest*", "**/EndToEndTest*", "**/CoreBridgeTest*", "**/TimerNotificationTest*", "**/AssistantPlanTest*")
+        include("**/V2UiRenderTest*", "**/ChatFollowTest*", "**/FeatureStormTest*", "**/BrainSmokeTest*", "**/EndToEndTest*", "**/CoreBridgeTest*", "**/TimerNotificationTest*", "**/AgentTurnTest*", "**/AgentSettingsTest*")
         systemProperty("iris.screenshotDir", layout.buildDirectory.dir("reports/ui").get().asFile.absolutePath); System.getProperty("iris.only")?.let { systemProperty("iris.only", it) }
         systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
         // Preserve the developer environment's proxy and CA configuration in the test worker.
@@ -325,9 +357,10 @@ dependencies {
     implementation(libs.coil.network.okhttp)
     implementation(libs.materialkolor)
     implementation(libs.jsoup)
-    // Optional built-in speech recognition (Marmalade STT). The recogniser can also be an external app, chosen in Settings.
-    implementation(project(":marmalade-stt"))
-    // The Iris Brain runs on ONNX Runtime. Speech recognition and voice output are NOT part of this app: they are external services chosen in Settings.
+    implementation(libs.kotlinx.coroutines.android)
+    // The Iris Brain runs on ONNX Runtime: the core loads libonnxruntime.so from this AAR (checked by verifyOnnxRuntimeInApk).
+    // Speech recognition and voice output are NOT part of this app: the system's or another app's services, chosen in Settings.
+    implementation(libs.onnxruntime.android)
     // The Rust core (core/) is called through UniFFI's generated Kotlin, which uses JNA.
     implementation("net.java.dev.jna:jna:5.17.0@aar")
     implementation("androidx.webkit:webkit:1.14.0")
@@ -373,7 +406,7 @@ tasks.matching { it.name == "preStableV2betaBuild" || it.name == "prePreviewV2be
 // The JVM tests that run the core's network need ONNX Runtime for the desktop: the native library of the desktop build of the version the
 // app ships (1.28), taken out of the Maven jar. The core loads it from the path in `iris.ortLib`.
 val ortDesktop: Configuration by configurations.creating { isCanBeConsumed = false; isTransitive = false }
-dependencies { add(ortDesktop.name, "com.microsoft.onnxruntime:onnxruntime:1.28.0") }
+dependencies { add(ortDesktop.name, "com.microsoft.onnxruntime:onnxruntime:${libs.versions.onnxruntime.get()}") }
 val ortHostLib = tasks.register<Copy>("ortHostLib") {
     from({ zipTree(ortDesktop.singleFile) }) {
         include("ai/onnxruntime/native/linux-x64/libonnxruntime.so")

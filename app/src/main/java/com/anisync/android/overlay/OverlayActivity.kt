@@ -107,7 +107,6 @@ class OverlayActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         app.iris.log.IrisLog.i("Overlay", "opened action=${intent.action} listen=${intent.hasExtra(EXTRA_LISTEN)}")
-        (application as com.anisync.android.IrisApplication).initializeVisibleSpeech()
         enableEdgeToEdge()
         // No dark strip behind the navigation bar, whichever navigation mode the phone uses.
         if (android.os.Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
@@ -151,7 +150,7 @@ private fun OverlayScreen(listenOnOpen: Boolean, invocationId: Long, onClose: ()
     val research by org.stypox.dicio.iris.provider.IrisCloudPreferences.research.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) {
         org.stypox.dicio.iris.lumo.LumoSession.configure {
-            org.stypox.dicio.iris.lumo.LumoConfiguration(if (java.util.Locale.getDefault().language == "de") "de" else "en", emptyList())
+            org.stypox.dicio.iris.lumo.LumoConfiguration(if (java.util.Locale.getDefault().language == "de") "de" else "en")
         }
     }
     val listening by viewModel.listening.collectAsStateWithLifecycle()
@@ -169,13 +168,13 @@ private fun OverlayScreen(listenOnOpen: Boolean, invocationId: Long, onClose: ()
         context.startActivity(com.anisync.android.MainActivity.open(context, link.kind))
         onClose()
     }
-    val noModel = stringResource(R.string.home_mic_no_model)
+    val noModel = stringResource(R.string.home_mic_no_recognizer)
     val noSpeech = stringResource(R.string.home_mic_no_speech)
     val failed = stringResource(R.string.home_mic_failed)
     val onProblem: (HomeViewModel.ListenProblem) -> Unit = { p ->
         Toast.makeText(
             context,
-            when (p) { HomeViewModel.ListenProblem.NoModel -> noModel; HomeViewModel.ListenProblem.NoSpeech -> noSpeech; is HomeViewModel.ListenProblem.Failed -> failed },
+            when (p) { HomeViewModel.ListenProblem.NoRecognizer -> noModel; HomeViewModel.ListenProblem.NoSpeech -> noSpeech; is HomeViewModel.ListenProblem.Failed -> failed },
             Toast.LENGTH_SHORT,
         ).show()
     }

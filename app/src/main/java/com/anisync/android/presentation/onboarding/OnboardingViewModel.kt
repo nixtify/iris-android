@@ -13,7 +13,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withTimeoutOrNull
 import app.iris.voice.SpeechChoice
@@ -21,9 +20,6 @@ import app.iris.voice.SpeechService
 import app.iris.voice.SpeechInput
 import app.iris.voice.SttEvent
 import app.iris.assistant.VoiceOutput
-import app.marmalade.stt.speech.SpeechEngineManager
-import app.marmalade.stt.install.ModelInstaller
-import app.marmalade.stt.install.InstallState
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -43,7 +39,6 @@ enum class OnboardingStep {
 
 data class OnboardingUiState(
     val step: OnboardingStep = OnboardingStep.WELCOME,
-    val builtIn: Boolean = false,
     val recognizerId: String? = null,
     val engineId: String? = null,
     val recognizers: List<SpeechService> = emptyList(),
@@ -61,14 +56,12 @@ data class OnboardingUiState(
 )
 
 /**
- * First-run setup using the same persisted speech choices, model installer and real speech APIs as the assistant.
+ * First-run setup using the same persisted speech choices and real speech APIs as the assistant.
  */
 @HiltViewModel
 class OnboardingViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val appSettings: AppSettings,
-    private val manager: SpeechEngineManager,
-    private val installer: ModelInstaller,
     private val input: SpeechInput,
     private val voice: VoiceOutput,
     private val savedState: SavedStateHandle,
@@ -81,20 +74,16 @@ class OnboardingViewModel @Inject constructor(
     private val checks = MutableStateFlow(Triple(SetupCheck.IDLE, SetupCheck.IDLE, ""))
     private var listenJob: Job? = null
     private var speakJob: Job? = null
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    private val installed = manager.activeEngine.flatMapLatest { installer.state(it.id) }
-
-    val state: StateFlow<OnboardingUiState> = combine(step, perms, tick, installed, checks) { s, p, _, model, check ->
+    val state: StateFlow<OnboardingUiState> = combine(step, perms, tick, checks) { s, p, _, check ->
         val recognizers = SpeechChoice.recognizers(context)
         val engines = SpeechChoice.engines(context)
-        val internal = SpeechChoice.useInternal(context)
         val selected = SpeechChoice.recognizer(context)
         val engine = SpeechChoice.engine(context)
         OnboardingUiState(
-            step = s, builtIn = internal, recognizerId = selected, engineId = engine,
+            step = s, recognizerId = selected, engineId = engine,
             recognizers = recognizers, engines = engines, listenCheck = check.first, speakCheck = check.second, sample = check.third,
             listenName = app.iris.voice.SpeechChoice.recognizerName(context),
-            listenAvailable = recognizerAvailable(internal, model is InstallState.Installed, selected, recognizers.map { it.id }.toSet()),
+            listenAvailable = recognizerAvailable(selected, recognizers.map { it.id }.toSet()),
             speakName = app.iris.voice.SpeechChoice.engineName(context),
             speakAvailable = if (engine == null) engines.isNotEmpty() else engines.any { it.id == engine },
             micGranted = p.first,
@@ -143,5 +132,5 @@ class OnboardingViewModel @Inject constructor(
 
 
 /** Readiness belongs to the selected path, never to an unrelated installed provider. */
-internal fun recognizerAvailable(builtIn: Boolean, modelInstalled: Boolean, selected: String?, services: Set<String>): Boolean =
-    if (builtIn) modelInstalled else if (selected == null) services.isNotEmpty() else selected in services
+internal fun recognizerAvailable(selected: String?, services: Set<String>): Boolean =
+    if (selected == null) services.isNotEmpty() else selected in services

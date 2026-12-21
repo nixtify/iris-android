@@ -110,6 +110,88 @@ class UntisService(private val context: Context) {
         }
     }
 
+    /** What the assistant's model learns of a school question ([json], the answer of `Phone::call`) and the card the app shows meanwhile. */
+    data class AgentAnswer(val json: org.json.JSONObject, val card: ChatCard?)
+
+    /**
+     * One login for one of the model's school questions. Lessons come with times, rooms, teachers and their state; the model works
+     * out first and last lessons, breaks and free periods itself. [subject] narrows to one subject as the school spells it.
+     */
+    suspend fun forAgent(view: UntisView, from: LocalDate, to: LocalDate, subject: String?, locale: Locale): AgentAnswer {
+        val en = locale.language != "de"
+        fun failure(f: UntisFailure) = AgentAnswer(org.json.JSONObject().put("ok", false).put("error", when (f) {
+            UntisFailure.SETUP -> "unavailable"; UntisFailure.LOGIN -> "login"; UntisFailure.NETWORK -> "network"
+            UntisFailure.BLOCKED -> "blocked"; UntisFailure.NO_RIGHT -> "denied"; UntisFailure.FAILED -> "failed"
+        }).put("message", failureText(f, en)), null)
+        if (!configured) return failure(UntisFailure.SETUP)
+        fun matches(raw: String) = subject.isNullOrBlank() || org.stypox.dicio.iris.dialog.SubjectMatch.matches(displaySubject(raw), subject)
+        fun lessonJson(l: UntisLesson, withDate: Boolean) = org.json.JSONObject().apply {
+            if (withDate) put("date", l.date.toString())
+            put("start", l.start.toString()).put("end", l.end.toString()).put("subject", displaySubject(l.subject))
+            put("room", SchoolSchedule.rooms(l.room)).put("teacher", l.teacher).put("state", when (lessonMark(l)) {
+                LessonMark.CANCELLED -> "cancelled"; LessonMark.EXAM -> "exam"; LessonMark.CHANGED -> "changed"
+                LessonMark.SPECIAL, LessonMark.TRIP -> "irregular"; LessonMark.REGULAR -> "regular"
+            })
+            if (l.info.isNotBlank()) put("info", l.info.take(200))
+        }
+        val ok = org.json.JSONObject().put("ok", true)
+        var session: UntisClient.Session? = null
+        return try {
+            val s = client.login(server, school, user, requireNotNull(UntisPrefs.password(context)))
+            session = s
+            val end = minOf(to, from.plusDays(13))
+            when (view) {
+                UntisView.TIMETABLE, UntisView.CANCELLED, UntisView.ROOM -> {
+                    val lessons = client.timetable(s, from, end).filter { matches(it.subject) }
+                    val exams = try { client.exams(s, from, end) } catch (_: UntisException) { emptyList() }.filter { matches(it.subject.ifBlank { it.name }) }
+                    val days = (lessons.map { it.date } + exams.map { it.date }).distinct().sorted()
+                    val blocks = days.associateWith { d -> SchoolSchedule.day(lessons, exams, d).map { it.lesson } }
+                    if (view == UntisView.CANCELLED) {
+                        val changed = blocks.values.flatten().filter { it.state != LessonState.REGULAR || lessonMark(it) != LessonMark.REGULAR }
+                        AgentAnswer(ok.put("changes", org.json.JSONArray(changed.map { lessonJson(it, true) })), timetableCard(lessons, UntisView.CANCELLED, locale, exams))
+                    } else AgentAnswer(ok.put("days", org.json.JSONArray(blocks.map { (d, list) ->
+                        org.json.JSONObject().put("date", d.toString()).put("lessons", org.json.JSONArray(list.sortedBy { it.start }.map { lessonJson(it, false) }))
+                    })), timetableCard(lessons, UntisView.TIMETABLE, locale, exams))
+                }
+                UntisView.NEXT_LESSON -> {
+                    val lessons = client.timetable(s, from, end)
+                    val exams = try { client.exams(s, from, end) } catch (_: UntisException) { emptyList() }
+                    val request = UntisRequest(UntisView.NEXT_LESSON, from, end, explicit = false, subjectHint = subject?.takeIf { it.isNotBlank() })
+                    val shown = singleLessonAnswer(lessons, exams, request, locale)
+                    val chosen = lessons.filter { matches(it.subject) }
+                    val block = NextSchoolLesson.select(chosen, exams.filter { matches(it.subject.ifBlank { it.name }) }, LocalDateTime.now(), false)
+                    AgentAnswer(ok.put("lesson", block?.lesson?.let { lessonJson(it, true) } ?: org.json.JSONObject.NULL), shown.card)
+                }
+                UntisView.HOMEWORK -> {
+                    val items = client.homework(s, from, to).filter { h -> (h.dueDate == null || h.dueDate in from..to) && matches(h.subject) }
+                    AgentAnswer(ok.put("homework", org.json.JSONArray(items.map { h ->
+                        org.json.JSONObject().put("due", h.dueDate?.toString() ?: org.json.JSONObject.NULL).put("subject", displaySubject(h.subject))
+                            .put("text", h.text.replace(Regex("\\s+"), " ").take(500)).put("done", h.completed)
+                    })), homeworkCard(items, locale))
+                }
+                UntisView.EXAMS -> {
+                    val items = client.exams(s, from, to).filter { it.date in from..to && matches(it.subject.ifBlank { it.name }) }
+                        .sortedWith(compareBy<UntisExam> { it.date }.thenBy { it.start ?: java.time.LocalTime.MIN })
+                    AgentAnswer(ok.put("exams", org.json.JSONArray(items.map { x ->
+                        org.json.JSONObject().put("date", x.date.toString()).put("start", x.start?.toString() ?: org.json.JSONObject.NULL)
+                            .put("end", x.end?.toString() ?: org.json.JSONObject.NULL).put("subject", displaySubject(x.subject.ifBlank { x.name }))
+                            .put("kind", x.name).put("room", SchoolSchedule.rooms(x.rooms))
+                    })), examsCard(items, locale))
+                }
+                UntisView.MESSAGES -> {
+                    val items = client.messages(s).take(10)
+                    AgentAnswer(ok.put("messages", org.json.JSONArray(items.map { m ->
+                        org.json.JSONObject().put("subject", m.subject).put("text", m.preview.take(500)).put("unread", m.unread)
+                    })), messagesCard(items, locale))
+                }
+            }
+        } catch (e: UntisException) {
+            failure(e.failure)
+        } finally {
+            session?.let { runCatching { client.logout(it) } }
+        }
+    }
+
     fun failureText(f: UntisFailure, en: Boolean): String = when (f) {
         UntisFailure.SETUP -> if (en) "Untis is not set up yet. Enter server, school, user and password in Settings, Skills." else "Untis ist noch nicht eingerichtet. Trage Server, Schule, Benutzer und Passwort unter Einstellungen, Fähigkeiten ein."
         UntisFailure.LOGIN -> if (en) "Untis rejected the login. Check school, user and password in Settings, Skills." else "Untis hat die Anmeldung abgelehnt. Prüfe Schule, Benutzer und Passwort unter Einstellungen, Fähigkeiten."

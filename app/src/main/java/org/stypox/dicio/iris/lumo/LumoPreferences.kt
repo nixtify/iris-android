@@ -49,6 +49,6 @@ object LumoPreferences {
         initialize(context)
         store!!.edit().putBoolean("enabled", value).apply()
         _enabled.value = value
-        if (!value) { org.stypox.dicio.iris.provider.CloudBrain.forgetConversation(); revision++; LumoSession.clearReceipt(); LumoSession.abortAll() }
+        if (!value) { revision++; LumoSession.abortAll() }
     }
 }

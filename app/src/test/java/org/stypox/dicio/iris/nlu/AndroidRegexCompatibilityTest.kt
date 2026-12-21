@@ -32,12 +32,6 @@ class AndroidRegexCompatibilityTest : StringSpec({
             compiled.containsMatchIn(text) shouldBe wanted
             cases.put(JSONObject().put("pattern",compiled.pattern).put("text",text).put("find",wanted))
         }
-        // Iris: include cloud-claim and confirmation gates independently of test-spec order.
-        for (question in listOf("Wetter morgen in Paris", "Wie funktioniert ein Wecker?", "Erledigt.", "Hello")) {
-            org.stypox.dicio.iris.lumo.LumoClaims.requiresTool(question)
-            org.stypox.dicio.iris.lumo.LumoClaims.unsupportedCompletion(question)
-        }
-        for (id in listOf("alarm", "timer", "open", "media", "weather")) org.stypox.dicio.iris.lumo.LumoRouting.needsConfirmation(org.stypox.dicio.iris.lumo.LumoReply.Tool(id, "Wann ist mein nächster Wecker?"))
         val patterns=NluRegex.patterns()
         patterns.any { it.contains("(?U)") } shouldBe false
         val file=File(System.getProperty("iris.regex.report") ?: File(System.getProperty("java.io.tmpdir"), "iris-regex-report.json").path)

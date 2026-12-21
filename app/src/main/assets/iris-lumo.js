@@ -80,15 +80,6 @@
             var baseline = new Set(messages().map(function (n) { return n.getAttribute('data-message-id'); }));
             pending = {token: token, baseline: baseline, text: '', stable: 0, started: Date.now(), accepted:false};
             // sendPrompt consumes this explicit value, independently of the web's automatic-search preference.
-            if (window.__irisLumoNative) {
-                var marker = 'CURRENT_INPUT:\n';
-                var at = prompt.lastIndexOf(marker);
-                window.__irisLumoNative.configure([]);
-                if (at >= 0) {
-                    try { var meta=JSON.parse(prompt.slice(at + marker.length)); if(!meta.boot_only)window.__irisLumoNative.configure(meta.enabled_skills || (meta.skill_ids||[]).map(function(id){return {id:id,example:""};})); } catch(e) { pending=null; return {status:'failed'}; }
-                }
-                window.__irisLumoNative.begin(token);
-            }
             api().setWebSearch(search === true);
             Promise.resolve(api().sendPrompt(prompt)).catch(function () { if (pending && pending.token === token) pending.error = 'provider_error'; });
             return {status: 'sent'};
@@ -98,13 +89,6 @@
             if (pending.error) { var error = pending.error; return {status: error}; }
             var s = state();
             if (!s) return {status: 'connect'};
-            var call = window.__irisLumoNative && window.__irisLumoNative.poll(token);
-            if (call && !pending.handedOff) {
-                var args = call.arguments.trim();
-                if (args[0] !== '{' || args[args.length-1] !== '}') { return {status:'failed'}; }
-                pending.handedOff = true;
-                return {status:'native_tool',text:'{"type":"tool",'+args.slice(1,-1)+'}'};
-            }
             var ordered = messages();
             var ownUser = ordered.findIndex(function (n) { return n.getAttribute('data-message-role') === 'user' && !pending.baseline.has(n.getAttribute('data-message-id')) && n.textContent.indexOf(token) >= 0; });
             if (s.lumoMode !== 'Idle' || ownUser >= 0) pending.accepted = true;
@@ -128,14 +112,8 @@
             pending = null;
             return {status: 'done', text: text};
         },
-        finishTool: function(token, receipt) {
-            var finished = window.__irisLumoNative && window.__irisLumoNative.finish(token, receipt);
-            if (finished && pending && pending.token === token) pending = null;
-            return {status:finished?'finished':'idle'};
-        },
         cancel: function () {
             newChatPending=false;
-            if (window.__irisLumoNative) window.__irisLumoNative.cancel();
             if (api() && typeof api().abortPrompt === 'function' && (pending || (state() && state().lumoMode !== 'Idle'))) api().abortPrompt();
             pending = null;
             return {status: 'cancelled'};

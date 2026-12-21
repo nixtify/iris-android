@@ -28,8 +28,7 @@ Die Übernahmen liegen unter `presentation/components/orion/`; Anpassungen werde
 
 Die Einrichtung bietet:
 
-- direkte, persistierte STT-Wahl: eingebautes Marmalade, Android-Standard oder ein bestimmter installierter Dienst;
-- Sprache, aktuelles Marmalade-Modell und dessen Installations-/Downloadzustand; vorhandener Iris-Modelldialog für die Modellauswahl;
+- direkte, persistierte STT-Wahl: Android-Standard oder ein bestimmter installierter Dienst (Iris bringt keine eigene Erkennung mit);
 - direkte TTS-Wahl zwischen Android-Standard und installierten Engines sowie Zugriff auf Stimmen-/Sprachdaten-Einstellungen;
 - ausdrückliche Testaktionen für Erkennung und Sprachausgabe, mit Ergebnisanzeige und Abbruch beim Verlassen;
 - Berechtigungseinrichtung für Mikrofon, Benachrichtigungen, Kontakte, Kalender, Benachrichtigungszugriff, Assistentenrolle und genaue Erinnerungen, soweit Android sie anbietet.

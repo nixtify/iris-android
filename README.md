@@ -44,7 +44,7 @@ A small on-device network understands what you say; an online AI is optional and
 
 | | |
 |---|---|
-| **Talk or type** | Speak to Iris or type. Built-in speech recognition (Marmalade STT, models are downloaded in the app) or any Android speech service; answers are read aloud with the Android text-to-speech engine you choose. Numbers, dates, times, room codes and abbreviations are spelled out for the voice. |
+| **Talk or type** | Speak to Iris or type. Iris listens through the phone's speech recognition or another app's (any Android speech service you choose) and reads answers aloud with the text-to-speech engine you choose; it brings no speech engine of its own. Numbers, dates, times, room codes and abbreviations are spelled out for the voice. |
 | **A Rust core** | Timers, reminders, lists, notes, alarms and the clock are understood and carried out by [iris-core](https://github.com/madebycli/iris-core), written in Rust and tested with hundreds of conversations. Undo, "say that again" and cancelling in any words work everywhere. |
 | **Understands you on the phone** | The *Iris Brain*, a 23 MB network, reads your sentence together with the state of the conversation and picks the function. Follow-ups such as "and tomorrow?" or "which room?" work. It runs offline. |
 | **Your own organiser** | Reminders, timers, notes and named lists with check boxes, stored on the phone. Iris asks step by step when something is missing ("Which list?", "How long?"). Timer and reminder notifications come from Iris itself. |
@@ -63,14 +63,14 @@ A small on-device network understands what you say; an online AI is optional and
 
 ## Get Iris
 
-Download the APK from the [latest release](https://github.com/madebycli/iris-android/releases/latest) and check it against `SHA256SUMS.txt`. Releases are built by GitHub Actions from the tagged commit, one APK per ABI plus a universal APK. Speech models and voices are downloaded inside the app.
+Download the APK from the [latest release](https://github.com/madebycli/iris-android/releases/latest) and check it against `SHA256SUMS.txt`. Releases are built by GitHub Actions from the tagged commit, one APK per ABI plus a universal APK. Speech recognition and voices come from the phone or from other apps you install.
 
 ## Build
 
 Requirements: JDK 21, Android SDK (compileSdk 37), NDK 26.3.11579264 and CMake 3.22.1, and Rust with the Android target and cargo-ndk for the core.
 
 ```bash
-git submodule update --init --recursive      # the Rust core (core/) and the speech module's native sources
+git submodule update --init --recursive      # the Rust core (core/)
 rustup target add aarch64-linux-android
 cargo install cargo-ndk --version '^4'
 ./gradlew :app:testStableDebugUnitTest       # unit tests
@@ -86,7 +86,7 @@ The training pipeline of the Brain is in [`nlu/`](nlu/README.md); its architectu
 
 [Rust core](docs/ARCHITECTURE_CORE.md) · [Direction: tools, modules, skills](https://github.com/madebycli/iris-core/blob/main/docs/adr/0007-tools-modules-skills.md) · [Brain](docs/ARCHITECTURE_BRAIN.md) · [Dialogue layer](docs/DIALOGUE.md) · [Native skills](docs/NATIVE_SKILLS.md) ·
 [Tasks.org integration](docs/TASKS_ORG.md) · [Anime tracker interface](docs/TRACKER_CONTRACT.md) · [Orion adaptation map](docs/ORION_UI.md) ·
-[Speech engines upstream](docs/UPSTREAM-MARMALADE.md) · [Contributing](docs/CONTRIBUTING.md)
+[Contributing](docs/CONTRIBUTING.md)
 
 ## Built on the work of others
 
@@ -98,8 +98,6 @@ Iris is free software and exists because of these projects. Each keeps its own l
 | [Orion Store](https://github.com/RookieEnough/Orion-Store) by RookieEnough and contributors | Adapted interface parts: settings hub, page heroes, grouped controls, motion, swipe rows, chat layout | GPL-3.0 |
 | [Dicio](https://github.com/DicioTeam/dicio-android) by Stypox and the Dicio team | Assistant logic ported into Iris (chat, language helpers, alarm and clock plans) | GPL-3.0 |
 | [Kvaesitso](https://github.com/MM2-0/Kvaesitso) | Reference for the Tasks.org provider interface (Iris has its own adapter) | GPL-3.0 |
-| [Marmalade STT](https://github.com/maxwhipw/marmalade-stt-android) | Built-in speech recognition module | MIT |
-| [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), [Silero VAD](https://github.com/snakers4/silero-vad), [Smart Turn](https://github.com/pipecat-ai/smart-turn) and the other native parts of Marmalade | Speech engine, voice detection, end-of-turn detection | Apache-2.0, MIT, BSD-2-Clause and others, see [`licenses/`](licenses/) |
 | [ONNX Runtime](https://onnxruntime.ai) | Runs the Brain on the phone | MIT |
 | [UniFFI](https://github.com/mozilla/uniffi-rs), [JNA](https://github.com/java-native-access/jna) and the Rust crates of the core (serde, regex, jiff, toml) | Linking the Rust core into the app | MPL-2.0, Apache-2.0, MIT / Apache-2.0 |
 | [Ari](https://github.com/ari-digital-assistant) by Keith Vassallo | Design reference for the core's skill contract (no code taken) | GPL-3.0 / Apache-2.0 |

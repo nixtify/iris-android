@@ -41,13 +41,6 @@ class ConversationLogFormatTest : StringSpec({
 })
 
 class AiReplyMemoryTest : StringSpec({
-    "a reply may carry memory changes; other extra fields are still refused" {
-        val ok = org.stypox.dicio.iris.lumo.LumoProtocol.parse("""{"request":"r1","type":"reply","text":"Schön, Ada!","memory":"set name: Ada"}""", "r1", emptySet())
-        ok shouldBe org.stypox.dicio.iris.lumo.LumoReply.Text("Schön, Ada!", "set name: Ada")
-        io.kotest.assertions.throwables.shouldThrow<org.stypox.dicio.iris.lumo.LumoProtocolException> {
-            org.stypox.dicio.iris.lumo.LumoProtocol.parse("""{"request":"r1","type":"reply","text":"x","tool":"delete"}""", "r1", emptySet())
-        }
-    }
     "the core recognises tidy-up requests and checks organizer answers" {
         uniffi.iris_ffi.organizeRequest("Ordne meine Erinnerungen") shouldBe "reminder"
         uniffi.iris_ffi.organizeRequest("Erinnere mich an den Zahnarzt") shouldBe null

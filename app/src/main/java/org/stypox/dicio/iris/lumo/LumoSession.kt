@@ -9,14 +9,14 @@ import org.json.JSONTokener
 import java.net.URI
 import kotlin.coroutines.resume
 
-data class LumoConfiguration(val language: String, val capabilities: List<LumoCapability>)
+data class LumoConfiguration(val language: String)
 data class LumoConversationInfo(val messages: Int = 0, val preparing: Boolean = false, val prepared: Boolean = false, val limited: Boolean = false, val restorePending: Boolean = false)
 
 class LumoUnavailable(val code: String) : Exception(code)
 enum class LumoPhase { IDLE, PREPARING, WAITING }
-data class LumoConnection(val pageReady: Boolean = false, val model: String = "", val error: String? = null, val tested: Boolean = false, val nativeToolSeen: Boolean = false, val controls: LumoWebState = LumoWebState())
+data class LumoConnection(val pageReady: Boolean = false, val model: String = "", val error: String? = null, val tested: Boolean = false, val controls: LumoWebState = LumoWebState())
 
-/** No service/idle polling. A native call can read only its new assistant response on the exact Lumo origin. */
+/** No service/idle polling. A request reads only its own new assistant response on the exact Lumo origin. */
 object LumoSession {
     @Volatile private var web: WebView? = null
     /** True while the user is on a screen that has nothing to do with Lumo (settings): the page is paused so it costs the UI nothing. */
@@ -130,7 +130,7 @@ object LumoSession {
     private suspend fun freshConversation() {
         requireCloud()
         val view = web ?: throw LumoUnavailable("connect")
-        requests.stop(); rejectNative("new_conversation")
+        requests.stop()
         evaluate(view, "window.__irisLumo && window.__irisLumo.cancel()")
         readyState()
         val requested = json(view, "window.__irisLumo.newChat()")
@@ -143,7 +143,7 @@ object LumoSession {
                 delay(200)
             }
         }
-        conversation.freshChat(); LumoPreferences.rememberMessageCount(0); contextStamp = ""; clearReceipt(); invalidateConversation(insidePreparation = true)
+        conversation.freshChat(); LumoPreferences.rememberMessageCount(0); contextStamp = ""; invalidateConversation(insidePreparation = true)
         diagnostic("new_conversation_identity_preserved")
     }
     private suspend fun ensureBudget(reserve: Int) {
@@ -178,7 +178,7 @@ object LumoSession {
      */
     private suspend fun prepareLocked(config: LumoConfiguration) {
         requireCloud()
-        val key = config.language + ":" + nativeTools + ":" + config.capabilities.joinToString("|") { it.id + ":" + it.example }
+        val key = config.language
         preparation.ensure(key) { freshChatNeeded ->
             val started = android.os.SystemClock.elapsedRealtime()
             publishConversation(preparing = true)
@@ -216,30 +216,6 @@ object LumoSession {
     suspend fun prepareNow() = operation {
         val config = configuration?.invoke() ?: throw LumoUnavailable("connect")
         prepareLocked(config)
-    }
-    suspend fun plan(input: String, language: String, capabilities: List<LumoCapability>, receipt: String?, persona: String = "", currentInfo: Boolean = false, knowledge: Boolean = false): LumoReply {
-        // The page may still be starting (first question right after the app opened): wait for it instead of failing at once.
-        if (web == null || !foreground) kotlinx.coroutines.withTimeoutOrNull(15_000) { while (web == null || !foreground) kotlinx.coroutines.delay(100) }
-        withContext(Dispatchers.Main.immediate) { setIdle(false); prepareAutomatically = false }
-        if (LumoPreferences.cleanupPending()) { scheduleCleanup(); maintenance?.join(); if (LumoPreferences.cleanupPending()) throw LumoUnavailable("resetting") }
-        return operation {
-            requireCloud()
-            // Current events need a real web search. Without one, say so instead of asking the model to guess.
-            if (currentInfo && !_connection.value.controls.search) throw LumoUnavailable("no_search")
-            val queued = android.os.SystemClock.elapsedRealtime()
-            _timings.value = LumoTimings()
-            // A user question waits for the shared preparation; it never cancels or repeats it.
-            preparation.joinRunning(); ensureBudget(3)
-            prepareLocked(LumoConfiguration(language, capabilities))
-            _timings.value = _timings.value.copy(waitForPreparationMs = android.os.SystemClock.elapsedRealtime() - queued)
-            // A plain question in the user's voice: no Iris protocol, no persona, no phone tools (those stay with the local
-            // assistant). The memory goes along once, in a chat's first message.
-            val memory = if (conversation.sent == 0) org.stypox.dicio.iris.memory.MemoryContext.current() else ""
-            val prompt = if (knowledge) uniffi.iris_ffi.researchPrompt(language, input) else uniffi.iris_ffi.researchChat(language, input, memory)
-            val id = "iris-" + java.util.UUID.randomUUID().toString().take(8)
-            val raw = ask("$prompt\n\n($id)", id, search = currentInfo)
-            LumoReply.Text(uniffi.iris_ffi.researchClean(raw) ?: throw LumoProtocolException("invalid_text"))
-        }
     }
     /** One plain exchange outside the Iris protocol (tidying up entries): the answer text as Lumo gives it. */
     suspend fun askText(prompt: String): String {
@@ -306,7 +282,7 @@ object LumoSession {
         LumoPreferences.setCleanupPending(true) // if the process ends now, the next start finishes the cleanup
         try {
             val view = web
-            invalidateConversation(insidePreparation = true); clearReceipt(); restorePreferences = true
+            invalidateConversation(insidePreparation = true); restorePreferences = true
             if (view != null) {
                 view.stopLoading(); view.loadUrl("about:blank")
                 withTimeout(5_000) { while (view.url != "about:blank" || view.progress < 100) { if (!foreground) throw LumoUnavailable("connect"); delay(50) } }
@@ -334,10 +310,7 @@ object LumoSession {
         }
         diagnostic(if (modern) "web_data_cleared_confirmed" else "web_data_cleared_legacy")
     }
-    @Volatile private var nativePendingRequest: String? = null
-    @Volatile private var lastReceipt: String? = null
     private var script = ""
-    @Volatile var nativeTools = false; private set
     private val main by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
     private val _phase = MutableStateFlow(LumoPhase.IDLE)
     val phase: StateFlow<LumoPhase> = _phase
@@ -365,24 +338,6 @@ object LumoSession {
     }
     private val _connection = MutableStateFlow(LumoConnection())
     val connection: StateFlow<LumoConnection> = _connection
-    @Synchronized fun takeReceipt(): String? { val value = lastReceipt; lastReceipt = null; return value }
-    fun rememberReceipt(id: String, text: String?, dialog: Boolean = false) {
-        val receipt = LumoProtocol.receipt(id, text, dialog); lastReceipt = receipt
-        val token = nativePendingRequest ?: return
-        main.post {
-            web?.takeIf { isLumo(it.url) }?.evaluateJavascript("window.__irisLumo && window.__irisLumo.finishTool(" + JSONObject.quote(token) + "," + JSONObject.quote(receipt) + ")", null)
-            if (nativePendingRequest == token) nativePendingRequest = null
-        }
-    }
-    fun rejectNative(reason: String) {
-        val receipt = JSONObject().put("status", "not_executed").put("reason", reason).toString()
-        val token = nativePendingRequest ?: return
-        main.post {
-            web?.takeIf { isLumo(it.url) }?.evaluateJavascript("window.__irisLumo && window.__irisLumo.finishTool(" + JSONObject.quote(token) + "," + JSONObject.quote(receipt) + ")", null)
-            if (nativePendingRequest == token) nativePendingRequest = null
-        }
-    }
-    fun clearReceipt() { lastReceipt = null }
     fun clearWebCache() { web?.clearCache(true) }
     fun reload() { abortAll(); invalidateConversation(); restorePreferences = true; prepareAutomatically = true; _connection.value = LumoConnection(); web?.loadUrl("https://lumo.proton.me/"); diagnostic("reload") }
     fun openLogin() { LumoPreferences.setCleanupPending(false); abortAll(); invalidateConversation(); restorePreferences = true; prepareAutomatically = true; closePopup?.invoke(); _connection.value = LumoConnection(error = "login"); web?.loadUrl("https://account.proton.me/lumo"); diagnostic("login_opened") }
@@ -418,8 +373,8 @@ object LumoSession {
     fun allowedPage(url: String?): Boolean = runCatching { URI(url.orEmpty()) }.getOrNull()?.let {
         it.scheme == "https" && it.host in setOf("lumo.proton.me", "account.proton.me", "accounts.proton.me") && it.port in setOf(-1,443) && it.rawUserInfo == null
     } == true
-    fun attach(view: WebView, source: String, supportsNative: Boolean = false) { maintenanceAttempted = false; hostScope?.cancel(); hostScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate); invalidateConversation(); restorePreferences = true; prepareAutomatically = true; web = view; script = source; nativeTools = supportsNative; _connection.value = LumoConnection(); if (foreground && !idle) { view.onResume(); view.resumeTimers() } }
-    fun detach(view: WebView) { if (web === view) { nativePendingRequest = null; cancel(); hostScope?.cancel(); hostScope = null; web = null; script = ""; nativeTools = false; _connection.value = LumoConnection() } }
+    fun attach(view: WebView, source: String) { maintenanceAttempted = false; hostScope?.cancel(); hostScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate); invalidateConversation(); restorePreferences = true; prepareAutomatically = true; web = view; script = source; _connection.value = LumoConnection(); if (foreground && !idle) { view.onResume(); view.resumeTimers() } }
+    fun detach(view: WebView) { if (web === view) { cancel(); hostScope?.cancel(); hostScope = null; web = null; script = ""; _connection.value = LumoConnection() } }
     fun onForeground() {
         foreground = true; maintenanceAttempted = false; reconsiderDay()
         if (!idle) { web?.onResume(); web?.resumeTimers() }
@@ -464,7 +419,7 @@ object LumoSession {
     /** The user pressed Stop: this also ends a running preparation. */
     fun stop() { preparation.cancelRunning(); cancel() }
     fun abortAll() {
-        preparation.cancelRunning(); cancel(); nativePendingRequest = null
+        preparation.cancelRunning(); cancel()
         web?.takeIf { isLumo(it.url) }?.evaluateJavascript("window.__irisLumo && window.__irisLumo.cancel()", null)
     }
     suspend fun ask(prompt: String, request: String, onSent: () -> Unit = {}, search: Boolean = false): String {
@@ -474,14 +429,12 @@ object LumoSession {
             _phase.value = LumoPhase.IDLE; _elapsedSeconds.value = 0
         }) {
             val view = web ?: throw LumoUnavailable("connect")
-            var handedOffNative = false
             val startedAt = android.os.SystemClock.elapsedRealtime()
             var lastDiagnosticSecond = -1
             diagnostic("request_preparing")
             try { withTimeout(80_000) {
                 _phase.value = LumoPhase.PREPARING
                 _elapsedSeconds.value = 0
-                nativePendingRequest = null
                 if (isLumo(view.url)) evaluate(view, "window.__irisLumo && window.__irisLumo.cancel()")
                 withTimeout(20_000) {
                     while (true) {
@@ -516,15 +469,6 @@ object LumoSession {
                     val result = json(view, "window.__irisLumo.read(" + JSONObject.quote(request) + ")")
                     when (result.optString("status")) {
                         "waiting" -> Unit
-                        "native_tool" -> {
-                            _timings.value = _timings.value.copy(answerMs = android.os.SystemClock.elapsedRealtime() - sentAt)
-                            val text = result.opt("text") as? String ?: throw LumoUnavailable("failed")
-                            diagnostic("native_tool_received")
-                            handedOffNative = true
-                            nativePendingRequest = request
-                            _connection.value = _connection.value.copy(tested = true, nativeToolSeen = true)
-                            return@withTimeout text
-                        }
                         "done" -> {
                             _timings.value = _timings.value.copy(answerMs = android.os.SystemClock.elapsedRealtime() - sentAt)
                             diagnostic("model_reply_received_ms_" + (android.os.SystemClock.elapsedRealtime() - sentAt))
@@ -542,7 +486,7 @@ object LumoSession {
                 }
                 @Suppress("UNREACHABLE_CODE") ""
             } } finally {
-                if (!handedOffNative && web === view && isLumo(view.url)) view.evaluateJavascript("window.__irisLumo && window.__irisLumo.cancel()", null)
+                if (web === view && isLumo(view.url)) view.evaluateJavascript("window.__irisLumo && window.__irisLumo.cancel()", null)
             }
         }
         } catch (_: TimeoutCancellationException) { diagnostic("request_timeout"); throw LumoUnavailable("timeout") }

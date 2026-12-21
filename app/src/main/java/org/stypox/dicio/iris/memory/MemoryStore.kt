@@ -38,6 +38,5 @@ object MemoryStore {
         val app = context.applicationContext
         MemoryContext.provider = { if (useMemory(app)) read(app) else "" }
         MemoryContext.learn = { useMemory(app) && autoLearn(app) }
-        changed = { org.stypox.dicio.iris.provider.CloudBrain.memoryChanged() }
     }
 }

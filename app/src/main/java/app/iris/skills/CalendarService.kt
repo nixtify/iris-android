@@ -111,6 +111,16 @@ class CalendarService(private val context: Context) {
         }
     }
 
+    /**
+     * The appointments from [day] on for [days] days, for the assistant's model: null without read access, an empty list when the
+     * visible calendars report none. All-day events keep their day (stored in UTC by Android).
+     */
+    suspend fun events(day: LocalDate, days: Int): List<org.stypox.dicio.iris.calendar.DeviceEvent>? {
+        if (!canRead) return null
+        return withContext(Dispatchers.IO) { store.calendars().takeIf { it.isNotEmpty() }?.let { store.events(day, days.coerceIn(1, 31), it) }.orEmpty() }
+            .sortedBy { it.begin }
+    }
+
     suspend fun writableCalendars(): List<DeviceCalendar> = withContext(Dispatchers.IO) { store.calendars().filter { it.writable } }
 
     /** Writes [draft] and says so only if the provider returned exactly what was written. */

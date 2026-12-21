@@ -92,7 +92,7 @@ private const val TOTAL_STEPS = 5
 
 /**
  * First-run setup, built on AniSync's onboarding chrome (step header, headline, primary button, step
- * transitions). It asks for what Iris needs to work: a speech model, a voice, the microphone, and offers
+ * transitions). It asks for what Iris needs to work: a speech recogniser and a voice of the phone or another app, the microphone, and offers
  * the optional online AI. Every step can be skipped and finished later in Settings.
  */
 @Composable
@@ -105,8 +105,6 @@ fun OnboardingScreen(
 ) {
     val context = LocalContext.current
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val models: com.anisync.android.presentation.settings.speech.SpeechRecognitionViewModel = hiltViewModel()
-    val modelState by models.state.collectAsStateWithLifecycle()
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { viewModel.stopChecks() } }
 
     fun granted(permission: String) =
@@ -172,9 +170,7 @@ fun OnboardingScreen(
                     primaryText = stringResource(R.string.onboarding_continue),
                     onPrimary = viewModel::next,
                 ) {
-                    RecognizerSetup(state, modelState, viewModel::chooseRecognizer, { viewModel.resetInputCheck(); models.setLanguage(it) },
-                        models::download, models::cancelDownload, { viewModel.resetInputCheck(); onOpen(OnboardingTarget.BUILT_IN_MODELS) },
-                        viewModel::testInput, { request(Manifest.permission.RECORD_AUDIO) { micLauncher.launch(Manifest.permission.RECORD_AUDIO) } })
+                    RecognizerSetup(state, viewModel::chooseRecognizer, viewModel::testInput, { request(Manifest.permission.RECORD_AUDIO) { micLauncher.launch(Manifest.permission.RECORD_AUDIO) } })
                 }
                 OnboardingStep.SPEAK -> StepScaffold(
                     index = 2,
@@ -486,4 +482,4 @@ private fun InfoCard(icon: ImageVector, title: String, body: String, action: Str
 }
 
 /** Where first-run setup hands over to: a settings page that finishes what the step only started. */
-enum class OnboardingTarget { SPEECH_MODELS, VOICE_ENGINES, BUILT_IN_MODELS, AI, LUMO_SIGN_IN }
+enum class OnboardingTarget { SPEECH_MODELS, VOICE_ENGINES, AI, LUMO_SIGN_IN }
