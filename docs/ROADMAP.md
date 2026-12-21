@@ -188,13 +188,21 @@ Speicher ist die SQLite-Datei des Cores (`iris-store`), mit Volltextsuche (FTS5)
 - D1. **Notizen v2:** Ordner beliebig tief, Notiz mit Titel, Markdown-Text ohne Längengrenze, Tags, angepinnt. Tools
   nach dem Muster von Datei-Werkzeugen: `note.tree`, `note.read`, `note.create`, `note.edit` (Textstelle ersetzen),
   `note.append`, `note.move`, `note.rename`, `note.tag`, `note.search`, `note.delete`, Ordner-Aktionen. Löschen fragt
-  nach. Alte Notizen wandern in einen Ordner "Eingang".
-- D2. **Listen v2:** Abschnitte; Eintrag mit Text, Menge, Einheit, Vermerk, Haken, Position. Viele Einträge in einem
-  Aufruf, Verschieben zwischen Abschnitten und Listen.
+  nach. Alte Notizen wandern in einen Ordner "Eingang". Sortierung frei wählbar (manuell, Name, erstellt, geändert).
+  Auf Anfrage ordnet Iris Notizen: in Ordner einsortieren, zusammenführen, neu formulieren, als sauberes Markdown
+  formatieren. Größere Umbauten laufen über die Bestätigungskarte und lassen sich rückgängig machen.
+- D2. **Listen v2 sind Aufgabenlisten,** mit Tasks.org als Vorbild (Feldliste vor dem Bau mit dessen Datenmodell
+  abgleichen). Aufgabe: Titel, Beschreibung, Fälligkeit (Datum, optional Uhrzeit), Priorität, Schlagworte, Ort,
+  Unteraufgaben, erledigt, Position; Liste mit Farbe und Abschnitten (Einkauf: Abschnitt pro Laden); Einkaufseintrag
+  zusätzlich mit Menge, Einheit, Vermerk. Eine Aufgabe kann eine Erinnerung tragen. Viele Einträge in einem Aufruf,
+  Verschieben zwischen Abschnitten und Listen. Erinnerung, Timer und Aufgabe bleiben drei getrennte Dinge; die
+  Tasks.org-Anbindung (F5) bleibt daneben bestehen.
 - D3. **Erinnerungen v2:** Verweis auf Liste, Notiz oder Aufgabe, Wiederholungen, Vorwarnung, Schlummern. Timer:
   mehrere benannte, dazu Abfolgen.
-- D4. **Oberfläche (Skill `ui`):** Bereich "Notizen" mit Ordnerbaum, Editor, Suche; Listen mit Abschnitten und Mengen;
-  Änderungskarte im Chat mit Rückgängig.
+- D4. **Oberfläche (Skill `ui`):** Bereich "Notizen" mit Ordnerbaum, Suche und einem Editor, der Markdown gerendert
+  zeigt und direkt bearbeiten lässt: Checkboxen zum Antippen (`- [ ]`), fett, kursiv, Überschriften, Aufzählungen,
+  nummerierte Listen. Aufgabenlisten mit Abschnitten, Mengen, Fälligkeit und Priorität; Änderungskarte im Chat mit
+  Rückgängig.
 - D5. Export und Import als Markdown-Ordner über die Android-Dateiauswahl.
 
 ### E. Gedächtnis v2 (Core, lokal)
@@ -269,13 +277,21 @@ einzeln sprechen (B5). Eigene Zustimmung, weil Audio das Handy verlässt. Die St
 Kalender schreiben und verschieben, Kontakte nachschlagen, Dateien suchen, Zwischenablage, Web-Recherche mit Quellen,
 Benachrichtigungen zusammenfassen.
 
+### I. Datenschutz
+
+- I1. **Pseudonyme für Kontakte und Orte** (Einstellung: Klartext oder Pseudonyme). Mit Pseudonymen ersetzt Iris
+  Kontakte und Orte vor dem Senden durch stabile Platzhalter wie `[Kontakt 1]` oder `[Ort 2]`; die Zuordnung bleibt
+  auf dem Gerät. Tool-Aufrufe mit Platzhaltern werden vor der Ausführung aufgelöst, die Antwort wird für die Anzeige
+  zurückübersetzt, auch während des Streamings. Ein Platzhalter landet nie als Inhalt in Notizen, Aufgaben oder
+  Gedächtnis. Schule, Hausaufgaben, Termine und Aufgaben gehen im Klartext, damit Kombinationsfragen funktionieren.
+
 ## Reihenfolge
 
 | Phase | Inhalt | Fertig, wenn |
 |---|---|---|
 | 0 | Stand prüfen, offene PRs und Branches auf `main`, A1 | App nutzt den Agent, Standard "Nur KI", Preview läuft auf dem Gerät |
 | 1 | A2 bis A7, B1 bis B3, C1 bis C3 | Szenario 4 besteht; Vorab-Satz und Dazwischenreden funktionieren; Iris klingt wie ihr Charakter; Denkstufe per Eval entschieden |
-| 2 | D1 bis D4, parallel F1 bis F3 und F7, B4 | Szenario 1, 3 und 5 bestehen im Eval und am Gerät |
+| 2 | D1 bis D4, parallel F1 bis F3 und F7, B4, I1 | Szenario 1, 3 und 5 bestehen im Eval und am Gerät |
 | 3 | E1 bis E5, C4, F5 | Szenario 2 besteht; Iris kennt meine Läden, schlägt Erinnerungen vor, und das Gedächtnis bleibt unter seinem Budget |
 | 4 | F4, F6, D5, C6 | Anime läuft über MCP |
 | 5 | G, H | nach Entscheidung |
@@ -284,17 +300,19 @@ Phase 2 und 3 lassen sich auf parallele Sessions verteilen (Arbeitsbereich, Inte
 verschiedene Module anfassen. Jede arbeitet in gestapelten PRs von `main`; Änderungen an der FFI-Grenze werden vorher
 abgesprochen, weil sie alle treffen.
 
-## Offene Entscheidungen
+## Entscheidungen vom 21.12.2026
 
-1. Notizen: Datenbank im Core als Wahrheit plus Markdown-Export (Vorschlag) oder Markdown-Ordner als Wahrheit?
-2. Einkauf: eine Liste mit Abschnitten pro Laden (Vorschlag) oder eine Liste pro Laden?
-3. Eigenwille: Standard auf Stufe 1 (Vorschlag)?
-4. Denken: "Automatisch" als Standard (Vorschlag), sobald der Eval es bestätigt; bis dahin "Aus".
-5. Haltung: Soll sie sich von Anfang an entwickeln (Vorschlag: ja, mit engen Grenzen) oder zunächst abgeschaltet sein?
-6. Datenschutz: Ergebnisse von Tools, Notizen und Gedächtnis-Ausschnitte gehen ans Modell, sonst kann es nicht
-   kombinieren. Vorschlag: erlauben; Kontakte und Orte bleiben maskiert. Der Privat-Schalter entfällt, weil es nur
-   noch ein Modell gibt.
-7. Sprache über API: nach Phase 4 (Vorschlag) oder früher?
+1. Notizen: Datenbank im Core als Wahrheit, Export als Markdown-Ordner in derselben Struktur (D1, D5).
+2. Einkauf: eine Liste mit Abschnitten, etwa pro Laden, als Ausbau der Listen; Listen werden Aufgabenlisten (D2).
+3. Denken: Einstellung mit "Automatisch" als Ziel-Standard; bis der Eval es bestätigt, bleibt "Aus" voreingestellt (A6).
+4. Datenschutz: Tool-Ergebnisse, Notizen und Gedächtnis-Ausschnitte gehen ans Modell. Kontakte und Orte wahlweise als
+   Pseudonyme (I1). Der Privat-Schalter entfällt.
+5. Sprache über API: erst nach Phase 4.
+6. Eval-Läufe mit echtem Modell über Venice: ja, aber erst nach Absprache zu Umfang und Kosten; bis dahin läuft der
+   Eval gegen aufgezeichnete Antworten (A7).
+
+Noch offen, vor C3 und C4 zu fragen: Eigenwille-Standard Stufe 1 und eine Haltung, die sich von Anfang an in engen
+Grenzen entwickelt (beides vorerst als Vorschlag).
 
 ## Später
 
