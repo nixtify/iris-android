@@ -33,6 +33,11 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           submodules: recursive
+          fetch-depth: 0
+      # Files a PR adds or changes stay under 600 lines; older long files may only shrink (CLAUDE.md, Conventions).
+      - name: File size
+        if: github.event_name == 'pull_request'
+        run: python3 scripts/file-size.py "origin/${{ github.base_ref }}"
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
         with:
           distribution: temurin
