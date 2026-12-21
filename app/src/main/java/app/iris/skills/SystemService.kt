@@ -75,7 +75,7 @@ class SystemService(private val context: Context) {
                 return pack.render(Situation.SYSTEM_STATE, mapOf("setting" to name, "state" to if (on) (if (en) "on" else "an") else (if (en) "off" else "aus"))).orEmpty()
             }
         }
-        val intent = Intent(panelAction(cmd.panel)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val intent = panelIntent(cmd.panel).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         return try {
             context.startActivity(intent)
             pack.render(Situation.SYSTEM_PANEL, mapOf("setting" to name)).orEmpty()
@@ -86,7 +86,7 @@ class SystemService(private val context: Context) {
 
     /** True or false where Android allows reading the state without special access; null otherwise. */
     @Suppress("DEPRECATION")
-    private fun readState(panel: SystemPanel): Boolean? = try {
+    internal fun readState(panel: SystemPanel): Boolean? = try {
         when (panel) {
             SystemPanel.WIFI, SystemPanel.INTERNET -> context.applicationContext.getSystemService(WifiManager::class.java)?.isWifiEnabled
             SystemPanel.AIRPLANE -> Settings.Global.getInt(context.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) == 1
@@ -94,6 +94,9 @@ class SystemService(private val context: Context) {
             else -> null
         }
     } catch (_: Exception) { null }
+
+    /** Opens the settings page or panel for [p]. */
+    internal fun panelIntent(p: SystemPanel) = Intent(panelAction(p))
 
     private fun panelAction(p: SystemPanel): String = when (p) {
         SystemPanel.WIFI -> Settings.Panel.ACTION_WIFI

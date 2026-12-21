@@ -317,6 +317,8 @@
     <string name="services_section_search">Web search</string>
     <string name="services_search_engine">Search engine</string>
     <string name="services_search_default">Phone default</string>
+    <string name="lookup_ask_lyrics">For that I send the title to %1$s. Is that okay? I will remember your answer.</string>
+    <string name="lookup_ask_translation">For that I send the text to %1$s, which passes it on to %2$s. Is that okay? I will remember your answer.</string>
     <string name="services_lookup_lyrics">Song lyrics</string>
     <string name="services_lookup_lyrics_desc">Sends the song title to %1$s</string>
     <string name="services_lookup_translation">Translation</string>

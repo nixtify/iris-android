@@ -149,11 +149,11 @@ internal class FrameRunner(
             "lyrics" -> { log.skill = "lyrics"
                 val song = frame.slots["song"]?.takeIf { it.isNotBlank() }?.let { LyricsCommands.parse(it, lang) ?: LyricsCommands.parse("lyrics $it", lang) ?: it } ?: conv.dialog.recent("song")?.title
                 if (song == null) Reply(if (de) "Von welchem Lied soll ich den Text suchen?" else "Which song's lyrics should I look up?", ok = false)
-                else if (!lookups.allowed(OnlineService.LYRICS)) lookups.askOnline(text, de, OnlineService.LYRICS, if (de) "den Titel" else "the title") else lookups.lyricsReply(song, de).also { conv.dialog.remember(Entity("song", song)) } }
+                else if (!lookups.allowed(OnlineService.LYRICS)) lookups.askOnline(text, de, OnlineService.LYRICS) else lookups.lyricsReply(song, de).also { conv.dialog.remember(Entity("song", song)) } }
             "translate" -> { log.skill = "translation"
                 val req = TranslationCommands.parse(text, lang)
                 if (req == null) Reply(if (de) "Was soll ich übersetzen, und in welche Sprache?" else "What should I translate, and into which language?", ok = false)
-                else if (!lookups.allowed(OnlineService.TRANSLATION)) lookups.askOnline(text, de, OnlineService.TRANSLATION, if (de) "den Text" else "the text") else lookups.translationReply(req, de) }
+                else if (!lookups.allowed(OnlineService.TRANSLATION)) lookups.askOnline(text, de, OnlineService.TRANSLATION) else lookups.translationReply(req, de) }
             "system_settings" -> { log.skill = "system"; SystemCommands.parse(text, lang)?.let { Reply(system.run(it, locale)) }
                 ?: Reply(if (de) "Welche Einstellung meinst du?" else "Which setting do you mean?", ok = false) }
             // Iris' own lists come first. The Tasks app is only used when the user switched it on in the settings and names it ("in Tasks", "Tasks-App").

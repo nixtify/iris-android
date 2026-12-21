@@ -125,7 +125,7 @@ class TrackerService(private val context: Context) {
 
     // --- contract v2: capabilities, calendar with history, permissioned actions -----------------------
 
-    private var caps: Pair<TrackerContract.Capabilities, Long>? = null
+    @Volatile private var caps: Pair<TrackerContract.Capabilities, Long>? = null
     private val writes = TrackerContract.RateLimiter()
 
     /** What this tracker version offers; v1 (read only) when it does not answer. Cached for five minutes. */
@@ -187,22 +187,10 @@ class TrackerService(private val context: Context) {
      */
     suspend fun calendarAnswer(from: LocalDate, toExclusive: LocalDate, all: Boolean, label: String, locale: Locale, upcomingOnly: Boolean = false): Answer {
         val en = locale.language != "de"
-        val zone = ZoneId.systemDefault()
-        val caps = capabilities()
-        val fromI = from.atStartOfDay(zone).toInstant(); val toI = toExclusive.atStartOfDay(zone).toInstant()
-        val rows0: List<AiringItem> = when {
-            caps.calendar -> when (val r = query("calendar", mapOf("from" to fromI.epochSecond.toString(), "to" to toI.epochSecond.toString(), "scope" to if (all) "all" else "mine")) { c -> airingRow(c) }) {
-                is TrackerData.Ok -> r.value.sortedBy { it.airingAt }
-                else -> return failure(r, en)
-            }
-            !all && !from.isBefore(LocalDate.now()) -> when (val r = airing(fromI, toI, true)) {
-                is TrackerData.Ok -> r.value.filter { it.inMyList && (it.listStatus == null || it.listStatus in setOf("CURRENT", "REPEATING")) }
-                else -> return failure(r, en)
-            }
-            else -> return Answer(
-                if (en) "Your version of the tracker app cannot show past days or the full calendar yet." else "Deine Version der Tracker-App kann noch keine vergangenen Tage und nicht den ganzen Kalender anzeigen.",
-                null, null, ok = false,
-            )
+        val rows0 = when (val r = airingRows(from, toExclusive, all)) {
+            null -> return Answer(noCalendarText(locale), null, null, ok = false)
+            is TrackerData.Ok -> r.value
+            else -> return failure(r, en)
         }
         val nowEpoch = Instant.now().epochSecond
         val rows = if (upcomingOnly) rows0.filter { it.airingAt >= nowEpoch } else rows0
@@ -214,6 +202,30 @@ class TrackerService(private val context: Context) {
         )
         return calendarListAnswer(rows, all, label, locale, from, toExclusive)
     }
+
+    /**
+     * The episodes airing between [from] and [toExclusive]: from the user's list, or with [all] the tracker's whole calendar. Null
+     * when this version of the tracker cannot show that ([noCalendarText]).
+     */
+    suspend fun airingRows(from: LocalDate, toExclusive: LocalDate, all: Boolean): TrackerData<List<AiringItem>>? {
+        val zone = ZoneId.systemDefault()
+        val fromI = from.atStartOfDay(zone).toInstant(); val toI = toExclusive.atStartOfDay(zone).toInstant()
+        val read = when {
+            capabilities().calendar -> query("calendar", mapOf("from" to fromI.epochSecond.toString(), "to" to toI.epochSecond.toString(), "scope" to if (all) "all" else "mine")) { c -> airingRow(c) }
+            !all && !from.isBefore(LocalDate.now()) -> airing(fromI, toI, true).let { r -> if (r is TrackerData.Ok) TrackerData.Ok(r.value.filter(::watched)) else r }
+            else -> return null
+        }
+        return if (read is TrackerData.Ok) TrackerData.Ok(read.value.sortedBy { it.airingAt }) else read
+    }
+
+    /** On the user's list and being watched (a tracker that sends no list status shares only such shows). */
+    internal fun watched(item: AiringItem) = item.inMyList && (item.listStatus == null || item.listStatus in setOf("CURRENT", "REPEATING"))
+
+    fun noCalendarText(locale: Locale): String =
+        if (locale.language != "de") "Your version of the tracker app cannot show past days or the full calendar yet." else "Deine Version der Tracker-App kann noch keine vergangenen Tage und nicht den ganzen Kalender anzeigen."
+
+    /** Why the tracker could not be read, as said to the user. */
+    internal fun failureText(r: TrackerData<*>, locale: Locale): String = failure(r, locale.language != "de").text
 
     private fun calendarListAnswer(rows: List<AiringItem>, all: Boolean, label: String, locale: Locale, from: LocalDate, toExclusive: LocalDate, yes: Boolean = false): Answer {
         val en = locale.language != "de"
@@ -273,7 +285,7 @@ class TrackerService(private val context: Context) {
         val en = locale.language != "de"
         return when (val r = airing(from, to, onlyMine)) {
             is TrackerData.Ok -> {
-                val shown = r.value.filter { !onlyMine || it.inMyList && (it.listStatus == null || it.listStatus in setOf("CURRENT", "REPEATING")) }
+                val shown = r.value.filter { !onlyMine || watched(it) }
                 if (shown.isEmpty()) Answer(
                     trackerString(locale, com.anisync.android.R.string.tracker_no_known_airing, label), null, null,
                 ) else {
@@ -321,7 +333,7 @@ class TrackerService(private val context: Context) {
         val now = Instant.now()
         return when (val r = airing(now, now.plusSeconds(14 * 86_400L), true)) {
             is TrackerData.Ok -> {
-                val next = r.value.firstOrNull { it.inMyList && (it.listStatus == null || it.listStatus in setOf("CURRENT", "REPEATING")) }
+                val next = r.value.firstOrNull(::watched)
                 if (next == null) Answer(trackerString(locale, com.anisync.android.R.string.tracker_no_known_next), null, null)
                 else Answer(
                     if (en) "Next up:" else "Als Nächstes:",

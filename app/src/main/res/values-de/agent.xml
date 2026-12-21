@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The assistant's turns with the language model: what the phone does for them. -->
+<resources>
+    <string name="agent_untitled">Ohne Titel</string>
+    <string name="agent_charging">lädt</string>
+    <string name="agent_status_weather">Wetterdaten werden abgerufen …</string>
+    <string name="agent_status_calendar">Kalender wird durchsucht …</string>
+    <string name="agent_status_tasks">Aufgaben werden geladen …</string>
+    <string name="agent_status_overview">Dein Tag wird zusammengestellt …</string>
+    <string name="agent_status_lyrics">Liedtext wird gesucht …</string>
+    <string name="agent_status_school">Untis wird abgefragt …</string>
+    <string name="agent_status_research">Wird recherchiert …</string>
+    <string name="agent_status_tracker">Anime-Tracker wird abgefragt …</string>
+</resources>

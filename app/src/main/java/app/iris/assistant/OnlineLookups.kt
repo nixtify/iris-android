@@ -5,6 +5,9 @@ import app.iris.skills.OnlineConsent
 import app.iris.skills.OnlineLookup
 import app.iris.skills.OnlineService
 import app.iris.skills.TranslationCommands
+import app.iris.skills.localized
+import com.anisync.android.R
+import java.util.Locale
 
 /**
  * Lyrics and translations from free online services. The first lookup with a service asks once whether the title or text
@@ -14,16 +17,15 @@ internal class OnlineLookups(private val context: Context, private val conv: Con
     fun allowed(service: OnlineService) = OnlineConsent.allowed(context, service)
     fun allow(service: OnlineService) = OnlineConsent.set(context, service, true)
 
-    /** Asks whether [what] may be sent to [service] (the question names it and whom it passes the text to); a yes runs [rerun] again. */
-    fun askOnline(rerun: String, de: Boolean, service: OnlineService, what: String): Reply {
+    /** Asks whether the title or text may be sent to [service] (the question names it and whom it passes the text to); a yes runs [rerun] again. */
+    fun askOnline(rerun: String, de: Boolean, service: OnlineService): Reply {
         conv.pending = Pending.Online(rerun, service)
-        val sent = if (de) "$what an ${service.host}" else "$what to ${service.host}"
-        val passed = service.passesTo?.let { if (de) ", das ihn an $it weiterreicht" else ", which passes it on to $it" }.orEmpty()
-        return Reply(if (de) "Dafür schicke ich $sent$passed. Ist das okay? Ich merke mir deine Antwort." else "For that I send $sent$passed. Is that okay? I will remember your answer.")
+        val question = when (service) { OnlineService.LYRICS -> R.string.lookup_ask_lyrics; OnlineService.TRANSLATION -> R.string.lookup_ask_translation }
+        return Reply(context.localized(if (de) Locale.GERMAN else Locale.ENGLISH).getString(question, service.host, service.passesTo.orEmpty()))
     }
 
     suspend fun lyricsReply(song: String, de: Boolean): Reply {
-        val l = OnlineLookup.lyrics(song)
+        val l = OnlineLookup.lyrics(context, song)
             ?: return Reply(listOf(
                 if (de) "Zu \"$song\" habe ich keinen Liedtext gefunden." else "I found no lyrics for \"$song\".",
                 if (de) "Den Text von \"$song\" finde ich gerade nicht." else "I cannot find the lyrics of \"$song\" right now.",
@@ -34,7 +36,7 @@ internal class OnlineLookups(private val context: Context, private val conv: Con
 
     suspend fun translationReply(req: TranslationCommands.Request, de: Boolean): Reply {
         val target = req.target?.let { TranslationCommands.languageCode(it) } ?: if (de) "en" else "de"
-        val out = OnlineLookup.translate(req.text, "auto", target)
+        val out = OnlineLookup.translate(context, req.text, "auto", target)
             ?: return Reply(if (de) "Die Übersetzung hat gerade nicht geklappt." else "The translation did not work just now.", ok = false)
         val name = TranslationCommands.nameOf(target, de)
         val appLang = if (de) "de" else "en"
