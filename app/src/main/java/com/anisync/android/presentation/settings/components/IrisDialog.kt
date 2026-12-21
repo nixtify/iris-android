@@ -38,6 +38,8 @@ fun IrisDialog(
     confirmEnabled: Boolean,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    /** The cancel button, when saying no is more than closing the dialog. */
+    onCancel: () -> Unit = onDismiss,
     content: @Composable () -> Unit,
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -49,11 +51,12 @@ fun IrisDialog(
             Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(title, style = MaterialTheme.typography.headlineSmall)
                 Column(
-                    Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
+                    // gives way before the buttons do: on a small screen with large text they must stay in sight
+                    Modifier.weight(1f, fill = false).heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) { content() }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = onDismiss) { Text(cancelLabel) }
+                    TextButton(onClick = onCancel) { Text(cancelLabel) }
                     Button(onClick = onConfirm, enabled = confirmEnabled) { Text(confirmLabel) }
                 }
             }

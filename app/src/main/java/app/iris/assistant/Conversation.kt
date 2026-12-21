@@ -24,6 +24,9 @@ internal class Conversation(private val appSettings: AppSettings) {
     /** Which topic the last turn was about (10 minutes). */
     val lastTopic = DialogMemory<String>(ttlMillis = 600_000)
 
+    /** The skills whose data the last answer held; an answer that repeats it holds the same. */
+    var lastSkills: Set<String> = emptySet()
+
     /** The contacts of the last "which number?" question, for a later "the second one". */
     var offeredContacts: List<ChatCard.Contacts.Entry> = emptyList()
 

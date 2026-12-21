@@ -37,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.iris.ui.OnlineConsentDialog
 import com.anisync.android.R
 import com.anisync.android.presentation.settings.SettingsGroup
 import com.anisync.android.presentation.settings.SettingsItem
@@ -105,7 +106,8 @@ internal fun AiProviderBody(
             title = stringResource(R.string.ai_enable),
             subtitle = if (compact) null else stringResource(R.string.ai_enable_desc),
             checked = state.online,
-            onCheckedChange = { if (it) open(AiSheet.CONSENT) else viewModel.setOnline(false) },
+            // who answers comes first, because the question that follows names the service
+            onCheckedChange = { if (!it) viewModel.turnOff() else open(if (state.providerChosen) AiSheet.CONSENT else AiSheet.PROVIDER) },
         )
     }
     if (!state.online) return
@@ -149,14 +151,16 @@ internal fun AiProviderBody(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AiSheets(sheet: AiSheet?, state: AiProviderUiState, viewModel: AiProviderViewModel, setSheet: (AiSheet?) -> Unit) {
+    // the provider the question is about, when it is not the one in use
+    var asked by rememberSaveable { mutableStateOf<CloudProviderId?>(null) }
     when (sheet) {
-        AiSheet.CONSENT -> IrisDialog(
-            title = stringResource(R.string.ai_consent_title),
-            confirmLabel = stringResource(R.string.ai_consent_allow), cancelLabel = stringResource(android.R.string.cancel), confirmEnabled = true,
-            onConfirm = { viewModel.setOnline(true); setSheet(null) }, onDismiss = { setSheet(null) },
-        ) { Text(stringResource(R.string.ai_consent_text), style = MaterialTheme.typography.bodyMedium) }
-        AiSheet.PROVIDER -> ProviderSheet(stringResource(R.string.ai_provider), state.provider, offLabel = null,
-            onPick = { it?.let(viewModel::setProvider); setSheet(null) }, onDismiss = { setSheet(null) })
+        AiSheet.CONSENT -> OnlineConsentDialog(asked ?: state.provider,
+            onAllow = { viewModel.allow(asked ?: state.provider); asked = null; setSheet(null) }, onRefuse = { asked = null; setSheet(null) })
+        AiSheet.PROVIDER -> ProviderSheet(stringResource(R.string.ai_provider), state.provider.takeIf { state.providerChosen }, offLabel = null,
+            onPick = { picked ->
+                if (picked == null || state.online && viewModel.agreed(picked)) { picked?.let(viewModel::setProvider); setSheet(null) }
+                else { asked = picked; setSheet(AiSheet.CONSENT) }
+            }, onDismiss = { setSheet(null) })
         AiSheet.RESEARCH -> ProviderSheet(stringResource(R.string.ai_research_provider), state.research, offLabel = stringResource(R.string.ai_research_off),
             onPick = { viewModel.setResearch(it); setSheet(null) }, onDismiss = { setSheet(null) })
         AiSheet.RESEARCH_MODEL -> ResearchModelSheet(state, viewModel) { setSheet(null) }

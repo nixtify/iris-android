@@ -2,6 +2,7 @@ package app.iris.assistant
 
 import android.content.Context
 import android.os.SystemClock
+import app.iris.agent.AiConsent
 import app.iris.brain.BrainRuntime
 import app.iris.core.CoreBridge
 import app.iris.core.EntryCards
@@ -49,10 +50,13 @@ import org.stypox.dicio.iris.provider.IrisCloudPreferences
  * own questions, [OnlineAi] for the online AI. They share one [Conversation] and one [TurnLog].
  */
 @Singleton
-class Assistant @Inject constructor(
-    @ApplicationContext private val context: Context,
-    appSettings: AppSettings = AppSettings(context),
+class Assistant internal constructor(
+    private val context: Context,
+    appSettings: AppSettings,
+    untis: UntisService,
 ) {
+    @Inject constructor(@ApplicationContext context: Context, appSettings: AppSettings = AppSettings(context)) : this(context, appSettings, UntisService(context))
+
     private val alarms = AlarmActions(context)
     private val weather = WeatherService(context)
     private val calendar = CalendarService(context)
@@ -76,7 +80,7 @@ class Assistant @Inject constructor(
     private val favorites = FavoriteAnswers(favoritesService, conv, log)
     private val calendarAnswers = CalendarAnswers(calendar, conv)
     private val intents = IntentAnswers(context, alarms, weather, calendar, calendarAnswers, conv, log)
-    private val school = SchoolAnswers(UntisService(context), conv, log)
+    private val school = SchoolAnswers(untis, conv, log)
     private val anime = AnimeAnswers(TrackerService(context), conv, log)
     /** The online AI tidies up reminders, tasks, notes and lists (titles, lists); the core checks every proposal. */
     private val organizing = OrganizeAnswers(context, EntryOrganizer(context), conv, log, ai)
@@ -110,7 +114,7 @@ class Assistant @Inject constructor(
     private suspend fun respondTurn(input: String, pickedToken: String?): Reply {
         status.value = null
         log.reset()
-        val inDialog = awaitingAnswer
+        if (awaitingAnswer) log.holds += Privacy.DIALOG
         val answered = try {
             if (pickedToken != null) {
                 val chosen = conv.offers.firstOrNull { it.token == pickedToken }
@@ -140,13 +144,14 @@ class Assistant @Inject constructor(
         val lang = Locale.getDefault().language
         // Personal answers (school, places, calendar, ...) reach neither the on-device log nor the online AI's recent-turns context.
         val netInfo = log.netNote()
-        val loggedInput = Privacy.question(log.skill, input, inDialog, log.places)
-        val loggedReply = Privacy.answer(log.skill, reply.text, inDialog)
+        val loggedInput = Privacy.question(log.skills, input, log.places)
+        val loggedReply = Privacy.answer(log.skills, reply.text)
+        conv.lastSkills = log.skills
         SharedTurns.add(if (log.route == "ai") TurnRoute.CLOUD else TurnRoute.LOCAL, loggedInput, loggedReply)
         ConversationLog.append(context, ConversationLogFormat.entry(System.currentTimeMillis(), lang, log.route, log.reason.trim(), log.skill, loggedInput, loggedReply, netInfo))
         // Which way the turn went and why, for a shared log: no question, no answer.
         IrisLog.d("Assistant", "turn route=${log.route} reason=${log.reason.trim()} skill=${log.skill} path=${log.netPath} plan=${log.netPlan} ai_on=${LumoPreferences.isEnabled(context)}" +
-            " sending_allowed=${IrisCloudPreferences.openRouterConsent(context)} provider=${IrisCloudPreferences.provider(context)}" +
+            " sending_allowed=${AiConsent.given(context)} provider=${IrisCloudPreferences.provider(context)}" +
             " research=${IrisCloudPreferences.researchProvider(context)}")
         return reply
     }
@@ -171,6 +176,7 @@ class Assistant @Inject constructor(
             val askedAt = System.currentTimeMillis()
             CoreBridge.ask(context, input, lang)?.let { r ->
                 log.skill = "core"; log.netPath = "rust core ${r.skill}/${r.intent}"
+                log.holds += if (r.intent == "say_again") conv.lastSkills else setOf(Privacy.ofCore(r.skill, r.intent))
                 val reply = Reply(r.text, ok = r.ok, card = r.entries.takeIf { it.isNotEmpty() }?.let { EntryCards.card(context, it, lang == "de", r.cardTitle) })
                 if (before != null && r.ok && r.skill in setOf("reminder", "lists", "notes")) return organizing.organizeNew(reply, before, askedAt, input, lang)
                 return reply

@@ -33,6 +33,8 @@ object IrisCloudPreferences {
     private fun prefs(context: Context): SharedPreferences { initialize(context); return store!! }
 
     fun provider(context: Context): CloudProviderId { initialize(context); return _provider.value }
+    /** False until the user picked a provider themselves; [provider] then names a default. */
+    fun providerChosen(context: Context): Boolean = prefs(context).contains("provider")
     fun setProvider(context: Context, value: CloudProviderId) { VeniceClient.cancelActive(); prefs(context).edit().putString("provider", value.name).apply(); _provider.value = value; CloudBrain.forgetConversation() }
 
     fun model(context: Context): String = prefs(context).getString("or-model", "").orEmpty()
@@ -47,10 +49,6 @@ object IrisCloudPreferences {
     /** Ask OpenRouter to use only providers that do not collect prompts. Default on; it can hide some (free) models. */
     fun denyDataCollection(context: Context): Boolean = prefs(context).getBoolean("or-deny", true)
     fun setDenyDataCollection(context: Context, value: Boolean) { prefs(context).edit().putBoolean("or-deny", value).apply() }
-
-    /** The user confirmed that questions and short local results go to OpenRouter and the model provider behind it. */
-    fun openRouterConsent(context: Context): Boolean = prefs(context).getBoolean("or-consent", false)
-    fun setOpenRouterConsent(context: Context, value: Boolean) { if (!value) VeniceClient.cancelActive(); prefs(context).edit().putBoolean("or-consent", value).apply() }
 
     /** The online AI tidies up new reminders, tasks, notes and list items (title, list). On by default; needs the consent above. */
     fun aiOrganize(context: Context): Boolean = prefs(context).getBoolean("ai-organize", true)

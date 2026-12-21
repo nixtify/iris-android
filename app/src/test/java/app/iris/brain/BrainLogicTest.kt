@@ -100,8 +100,8 @@ class BrainLogicTest : StringSpec({
     }
 
     "the log hides places even when they were not recognised, and what is searched" {
-        app.iris.assistant.Privacy.question("weather", "Weather for the next week in Lülstdorf.", false, emptyList()) shouldBe "Weather for the next week in <Ort>."
-        app.iris.assistant.Privacy.question("weather", "wie wird das Wetter morgen", false, emptyList()) shouldBe "wie wird das Wetter morgen"
-        app.iris.assistant.Privacy.question("search", "Search for Edinburgh", false, emptyList()) shouldBe app.iris.assistant.Privacy.HIDDEN
+        app.iris.assistant.Privacy.question(setOf("weather"), "Weather for the next week in Lülstdorf.", emptyList()) shouldBe "Weather for the next week in <Ort>."
+        app.iris.assistant.Privacy.question(setOf("weather"), "wie wird das Wetter morgen", emptyList()) shouldBe "wie wird das Wetter morgen"
+        app.iris.assistant.Privacy.question(setOf("search"), "Search for Edinburgh", emptyList()) shouldBe app.iris.assistant.Privacy.HIDDEN
     }
 })

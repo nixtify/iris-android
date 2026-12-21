@@ -20,15 +20,7 @@ class EndToEndTest {
     private val store = LocalStore(context)
     private var assistant = Assistant(context)
     private fun fresh() { app.iris.core.CoreBridge.reset(); java.util.Locale.setDefault(java.util.Locale.GERMAN); EntryKind.entries.forEach { k -> store.all(k).forEach { store.delete(it.id) } }; assistant = Assistant(context) }
-    /** The assistant runs on its own thread, as in the app; this thread keeps the main looper turning so work that needs the main thread can finish. */
-    private fun say(text: String): app.iris.assistant.Reply {
-        val out = java.util.concurrent.atomic.AtomicReference<app.iris.assistant.Reply>()
-        val t = Thread { out.set(try { runBlocking { assistant.respond(text) } } catch (e: Throwable) { app.iris.assistant.Reply("<<CRASH ${e.javaClass.simpleName}: ${e.message?.take(80)}>>") }) }
-        t.start()
-        val end = System.currentTimeMillis() + 30_000
-        while (t.isAlive && System.currentTimeMillis() < end) { org.robolectric.shadows.ShadowLooper.idleMainLooper(50, java.util.concurrent.TimeUnit.MILLISECONDS); t.join(10) }
-        return out.get() ?: app.iris.assistant.Reply("<<TIMEOUT>>")
-    }
+    private fun say(text: String): app.iris.assistant.Reply = assistant.say(text)
     private val failures = mutableListOf<String>()
     private var checks = 0
     private fun entries() = EntryKind.entries.flatMap { k -> store.all(k).map { "${k.name.take(1)}:${it.collection.ifBlank { "-" }}:${it.title}" } }

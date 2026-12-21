@@ -1,6 +1,7 @@
 package app.iris.assistant
 
 import android.content.Context
+import app.iris.agent.AiConsent
 import app.iris.skills.CalendarService
 import app.iris.skills.DeviceService
 import app.iris.skills.LyricsCommands
@@ -133,7 +134,7 @@ internal class FrameRunner(
             // Browser search and the online AI are separate choices; SearchRoute holds the precedence (named provider, then consented AI, then the saved browser engine).
             "search_web" -> { log.skill = "search"
                 val saved = SearchProvider.find(context.getSharedPreferences("iris-search", Context.MODE_PRIVATE).getString("engine", null))
-                when (val route = SearchRoute.decide(text, lang, frame.slots["query"], IrisCloudPreferences.openRouterConsent(context), saved)) {
+                when (val route = SearchRoute.decide(text, lang, frame.slots["query"], AiConsent.given(context), saved)) {
                     is SearchRoute.OnlineAi -> ai.askProvider(route.query, lang, research = true)
                     is SearchRoute.Browser -> { log.netPath = "browser search"; Reply(device.run(ExtraCommand(ExtraKind.SEARCH, route.query, route.provider), locale)) }
                 } }
@@ -202,7 +203,7 @@ internal class FrameRunner(
     }
 
     private fun conversationToAi(label: String, text: String): Boolean =
-        IrisCloudPreferences.openRouterConsent(context) && IrisCloudPreferences.conversationsToAi(context) && Fallback.conversation(label, text)
+        AiConsent.given(context) && IrisCloudPreferences.conversationsToAi(context) && Fallback.conversation(label, text)
 
     /** The step in plain words for functions that talk to something outside the phone; null for instant ones. */
     private fun statusFor(label: String, de: Boolean): String? = when {

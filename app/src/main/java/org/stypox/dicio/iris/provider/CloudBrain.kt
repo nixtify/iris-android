@@ -1,6 +1,7 @@
 package org.stypox.dicio.iris.provider
 
 import android.content.Context
+import app.iris.agent.AiConsent
 import org.stypox.dicio.iris.lumo.LumoCapability
 import org.stypox.dicio.iris.lumo.LumoPlanner
 import org.stypox.dicio.iris.lumo.LumoPreferences
@@ -73,7 +74,7 @@ object CloudBrain {
      */
     suspend fun completeText(context: Context, system: String, user: String): String {
         if (!LumoPreferences.isEnabled(context)) throw LumoUnavailable("disabled")
-        if (!IrisCloudPreferences.openRouterConsent(context)) throw CloudException(CloudFailure.SETUP)
+        if (!AiConsent.given(context)) throw CloudException(CloudFailure.SETUP)
         fun content(r: OpenRouterResult) = (r as? OpenRouterResult.Content)?.text ?: throw CloudException(CloudFailure.FAILED)
         return when (IrisCloudPreferences.provider(context)) {
             CloudProviderId.OPENROUTER -> {
@@ -105,7 +106,7 @@ object CloudBrain {
      */
     suspend fun research(context: Context, question: String, language: String): String {
         if (!LumoPreferences.isEnabled(context)) throw LumoUnavailable("disabled")
-        if (!IrisCloudPreferences.openRouterConsent(context)) throw CloudException(CloudFailure.SETUP)
+        if (!AiConsent.given(context)) throw CloudException(CloudFailure.SETUP)
         val provider = IrisCloudPreferences.researchProvider(context) ?: throw CloudException(CloudFailure.SETUP)
         val chosen = IrisCloudPreferences.researchModel(context)
         val prompt = uniffi.iris_ffi.researchPrompt(language, question)
@@ -153,7 +154,7 @@ object CloudBrain {
         if (!LumoPreferences.isEnabled(context)) throw LumoUnavailable("disabled")
         val key = IrisCloudPreferences.apiKey(context)
         val model = IrisCloudPreferences.model(context)
-        if (key == null || !IrisCloudPreferences.openRouterConsent(context)) throw CloudException(CloudFailure.SETUP)
+        if (key == null || !AiConsent.given(context)) throw CloudException(CloudFailure.SETUP)
         if (model.isBlank()) throw CloudException(CloudFailure.NO_MODEL)
         // This connection has no live web search: say so instead of letting a model guess about current events.
         if (currentInfo) throw LumoUnavailable("no_search")
@@ -171,7 +172,7 @@ object CloudBrain {
         if (!LumoPreferences.isEnabled(context)) throw LumoUnavailable("disabled")
         val url = IrisCloudPreferences.customUrl(context)
         val model = IrisCloudPreferences.customModel(context)
-        if (!IrisCloudPreferences.validCustomUrl(url) || !IrisCloudPreferences.openRouterConsent(context)) throw CloudException(CloudFailure.SETUP)
+        if (!IrisCloudPreferences.validCustomUrl(url) || !AiConsent.given(context)) throw CloudException(CloudFailure.SETUP)
         if (model.isBlank()) throw CloudException(CloudFailure.NO_MODEL)
         if (currentInfo) throw LumoUnavailable("no_search")
         val key = IrisCloudPreferences.customKey(context)
@@ -187,7 +188,7 @@ object CloudBrain {
 
     private suspend fun planVenice(context: Context, input: String, language: String, capabilities: List<LumoCapability>, receipt: String?, persona: String, currentInfo: Boolean, knowledge: Boolean): LumoReply {
         if (!LumoPreferences.isEnabled(context)) throw LumoUnavailable("disabled")
-        if (!IrisCloudPreferences.openRouterConsent(context) || !IrisCloudPreferences.veniceConsent(context)) throw CloudException(CloudFailure.SETUP)
+        if (!AiConsent.given(context) || !IrisCloudPreferences.veniceConsent(context)) throw CloudException(CloudFailure.SETUP)
         IrisCloudPreferences.veniceKey(context) ?: throw CloudException(CloudFailure.SETUP)
         val model = IrisCloudPreferences.veniceModel(context)
         if (!IrisCloudPreferences.veniceUsable(context, model)) throw CloudException(CloudFailure.SETUP)
@@ -196,7 +197,7 @@ object CloudBrain {
         if (currentInfo) throw LumoUnavailable("no_search")
         return LumoPlanner.plan(input, language, capabilities, receipt, nativeTools = false, compact = false, persona = persona, currentInfo = false, knowledge = knowledge) { prompt, request ->
             val (system, user) = OpenRouterProtocol.split(prompt)
-            fun allowed() = LumoPreferences.isEnabled(context) && IrisCloudPreferences.openRouterConsent(context) && IrisCloudPreferences.provider(context) == CloudProviderId.VENICE &&
+            fun allowed() = LumoPreferences.isEnabled(context) && AiConsent.given(context) && IrisCloudPreferences.provider(context) == CloudProviderId.VENICE &&
                 IrisCloudPreferences.veniceModel(context) == model
             val text = venice(context, model, system, snapshot(), user, ::allowed)
             // the settings changed while the request ran: say so instead of ending the turn silently
