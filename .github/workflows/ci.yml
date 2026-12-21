@@ -3,13 +3,18 @@ name: CI
 # The check on every pull request: the JVM tests, with the core built for arm64 only, in two parallel jobs.
 # unit-tests runs the plain unit tests; assistant-tests runs the Robolectric tests that drive the assistant end to end
 # and render the UI (-Piris.uiTests=true selects them, app/build.gradle.kts).
+# It also runs on main after a merge: a pull request can read only the caches of its own runs and of main, and
+# setup-gradle saves its cache on main only. Without that run every pull request downloads all plugins and libraries.
 # No APK here; installable builds come from the manual workflows (Pixel test APK, Release).
 on:
   pull_request:
-    paths-ignore:
+    paths-ignore: &no-code
       - '**.md'
       - 'docs/**'
       - '.claude/**'
+  push:
+    branches: [main]
+    paths-ignore: *no-code
   workflow_dispatch:
 
 permissions:
@@ -17,7 +22,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # A newer push replaces a pull request's run; a run on main finishes, because it writes the caches.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   tests:
@@ -74,13 +80,15 @@ jobs:
           rustup target add aarch64-linux-android
           cargo install cargo-ndk --locked --version '^4'
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
-      # Robolectric fetches its Android runtime (about 200 MB) from Maven Central on first use; kept between runs so a
-      # throttled download does not fail the tests.
+      # Robolectric fetches its Android runtime (about 200 MB) from Maven Central on first use. The key follows the file
+      # that names the Robolectric version; after any other change to that file the last runtime is restored and reused.
       - name: Robolectric runtime
+        if: matrix.suite.name == 'assistant-tests'
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: ~/.m2/repository/org/robolectric
-          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
+          key: robolectric-${{ hashFiles('app/build.gradle.kts') }}
+          restore-keys: robolectric-
       - name: Tests
         shell: bash
         run: |
