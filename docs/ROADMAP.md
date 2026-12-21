@@ -302,7 +302,7 @@ Designentscheidungen treffen wir später gemeinsam.
   Scroll gekoppelt, ohne Sprung.
 - J3. **Kompaktere Menüs** für Erinnerung/Timer und Listen/Notizen.
 - J4. **Briefing "Heute":** Wetter, heutige Termine, Stundenplan mit Ausfällen, fällige Aufgaben und Hausaufgaben,
-  laufende Timer und Erinnerungen, nächster Wecker (offen, siehe unten). Ersetzt die heutige Übersichtskarte (Wetter, Termine, Wecker).
+  laufende Timer und Erinnerungen, nächster Wecker. Ersetzt die heutige Übersichtskarte (Wetter, Termine, Wecker).
 - J5. **Willkommen und Einrichtung** überarbeitet: Modell und Schlüssel, Zustimmungen, Modus "Nur KI", Konten. Die
   Datenschutz-Stufe (I1) kommt mit Phase 2 dazu.
 - J6. **Verlauf bleibt:** Gespräche dauerhaft im Core gespeichert, nach Themen gegliedert; ein Thema lässt sich mit
@@ -322,7 +322,7 @@ Designentscheidungen treffen wir später gemeinsam.
 - J8. **Ansichten aus dem Chat öffnen:** Iris öffnet die passende Notiz, Liste oder den Kalender, statt nur Text zu
   schreiben (ein Host-Tool, keine Textauswertung).
 
-Offen (Vorschlag, die Person entscheidet):
+Entschieden am 21.12.2026:
 - Beim leeren Start (J6) bleiben ein laufender Auftrag (B4) und eine offene Bestätigung sichtbar: als Leiste über
   dem Eingabefeld, ein Tippen springt in das Thema. Begründung: Ein leerer Bildschirm darf keine Arbeit verstecken,
   die noch auf mich wartet.
@@ -361,7 +361,8 @@ abgesprochen, weil sie alle treffen.
    Designentscheidungen gemeinsam (J2, J3).
 10. Briefing "Heute" statt Wetter-Widget, Willkommen und Einrichtung überarbeitet (J4, J5).
 11. Der Verlauf bleibt nach Themen erhalten, die App startet leer mit dem Briefing, ältere Nachrichten per Zieh-Geste
-    (J6).
+    (J6). Ein laufender Auftrag oder eine offene Bestätigung bleibt dabei als Leiste über dem Eingabefeld sichtbar.
+12. Der nächste Wecker bleibt im Briefing (J4).
 
 Noch offen, vor C3 und C4 zu fragen: Eigenwille-Standard Stufe 1 und eine Haltung, die sich von Anfang an in engen
 Grenzen entwickelt (beides vorerst als Vorschlag).
