@@ -46,7 +46,7 @@ import org.stypox.dicio.iris.provider.IrisCloudPreferences
  * This class holds the order in which a line is tried (the Rust core, the AI-use level, favorites, the network) and the
  * bookkeeping around a turn (log, shared memory). The answers themselves come from the parts it wires together:
  * [BrainTurn] for the network's decision, [FrameRunner] for the function it names, [OpenQuestions] for answers to Iris's
- * own questions, [AiPlanner] and [OnlineAi] for the online AI. They share one [Conversation] and one [TurnLog].
+ * own questions, [OnlineAi] for the online AI. They share one [Conversation] and one [TurnLog].
  */
 @Singleton
 class Assistant @Inject constructor(
@@ -81,19 +81,13 @@ class Assistant @Inject constructor(
     /** The online AI tidies up reminders, tasks, notes and lists (titles, lists); the core checks every proposal. */
     private val organizing = OrganizeAnswers(context, EntryOrganizer(context), conv, log, ai)
     private val frames = FrameRunner(context, conv, log, status, ai, phone, lookups, intents, school, anime, calendarAnswers, calendar, weather, overview, device, system)
-    private val planner = AiPlanner(context, conv, log, ai, phone, weather, calendar, overview)
     private val questions = OpenQuestions(context, conv, log, intents, frames, calendarAnswers, anime, phone, lookups, favorites, organizing, rerun = { respondInternal(it) })
-    private val brain = BrainTurn(context, conv, log, ai, planner, frames, questions, ShownAnswers(conv, log))
+    private val brain = BrainTurn(context, conv, log, ai, frames, questions, ShownAnswers(conv, log))
 
     suspend fun glance(): Glance = overview.glance(Locale.getDefault().let { if (it.language == "de") Locale.GERMAN else Locale.ENGLISH })
 
     /** True while Iris has asked something back and waits for the answer (so voice mode can reopen the microphone). */
     val awaitingAnswer: Boolean get() = conv.awaitingAnswer
-
-    /** The one place the planner reaches the provider; tests replace it. */
-    internal var planTransport: suspend (system: String, user: String) -> String
-        get() = planner.transport
-        set(value) { planner.transport = value }
 
     /** The answer to one line, also noted in the short shared memory and (only if the user turned it on) the on-device log. */
     suspend fun respond(input: String): Reply = respondTurn(input, null)
@@ -157,23 +151,10 @@ class Assistant @Inject constructor(
         return reply
     }
 
-    /**
-     * One sentence, with the plan that may be waiting on the app: when a step of a plan asked the user something itself (which
-     * contact, which app), the answer is handled as always and then reported to the core, which decides whether the rest of the
-     * plan goes on (exactly once) or is dropped (anything but a completed step: a no, another request, a failure).
-     */
-    private suspend fun respondInternal(input: String, forcedLang: String? = null): Reply {
-        val waiting = conv.planOnHost
-        conv.planOnHost = false; conv.planResume = false; conv.localGaveUp = false
-        val reply = respondInner(input, forcedLang)
-        if (!waiting) return planner.handOffIfLocalGaveUp(input, forcedLang, reply)
-        return planner.afterHostQuestion(reply, forcedLang ?: languageOf(input))
-    }
-
     /** The phone may be set to English while you speak German: each sentence is judged by its words. */
     private fun languageOf(input: String): String = SpokenLanguage.detect(input, Locale.getDefault().language.let { if (it == "de") "de" else "en" })
 
-    private suspend fun respondInner(input: String, forcedLang: String? = null): Reply {
+    private suspend fun respondInternal(input: String, forcedLang: String? = null): Reply {
         val text = Polite.clean(input)
         val lang = forcedLang ?: languageOf(input)
         val locale = if (lang == "de") Locale.GERMAN else Locale.ENGLISH
@@ -183,11 +164,6 @@ class Assistant @Inject constructor(
         // "Ordne meine Erinnerungen / Aufgaben / Listen": the online AI proposes, Iris shows it and changes nothing before a yes.
         if (conv.pending == null && organizing.enabled()) uniffi.iris_ffi.organizeRequest(text)?.let { what -> return organizing.organizeAll(what, text, lang) }
 
-        // The answer to a question the planner asked completes the sentence it was about (one more round at most).
-        planner.answerToQuestion(input, lang, ::say)?.let { return it }
-        // AI use (Settings, AI assistant): the core decides where this sentence goes at the chosen level.
-        if (conv.pending == null) planner.route(input, text, lang, ::say)?.let { return it }
-
         // The Rust core answers first: timers, reminders, lists, notes, alarms, the clock, undo and its own questions.
         // What it does not claim goes to the services below (weather, calendar, school, calls, the online AI, ...).
         if (conv.pending == null) {
@@ -195,8 +171,6 @@ class Assistant @Inject constructor(
             val askedAt = System.currentTimeMillis()
             CoreBridge.ask(context, input, lang)?.let { r ->
                 log.skill = "core"; log.netPath = "rust core ${r.skill}/${r.intent}"
-                // the answer confirmed a step of a plan and the plan reached a step of the app: run it, and the rest
-                if (r.host != null) return planner.drive(r, lang, IrisCloudPreferences.aiLevel(context))
                 val reply = Reply(r.text, ok = r.ok, card = r.entries.takeIf { it.isNotEmpty() }?.let { EntryCards.card(context, it, lang == "de", r.cardTitle) })
                 if (before != null && r.ok && r.skill in setOf("reminder", "lists", "notes")) return organizing.organizeNew(reply, before, askedAt, input, lang)
                 return reply

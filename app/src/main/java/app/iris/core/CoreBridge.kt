@@ -1,6 +1,7 @@
 package app.iris.core
 
 import android.content.Context
+import app.iris.agent.AgentHttp
 import app.iris.brain.BrainRuntime
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
@@ -26,14 +27,7 @@ class CoreReply(
     val text: String, val ok: Boolean, val skill: String, val intent: String, val entries: List<LocalEntry>, val cardTitle: String,
     /** The core asked a question of its own (a confirmation); the answer goes back to the core. */
     val asks: Boolean = false,
-    /** A running plan reached a step only the app can carry out: run it, then report with [CoreBridge.planContinue]. */
-    val host: HostStep? = null,
-    /** How many validated steps of a plan did not run (or still wait). */
-    val left: Int = 0,
 )
-
-/** A step of a plan for the app: the action id and the values the core checked. */
-class HostStep(val action: String, val args: JSONObject)
 
 /** The Rust core (core/ in this repository), loaded on first use. */
 object CoreBridge {
@@ -50,27 +44,6 @@ object CoreBridge {
         try { core?.answeredElsewhere() } catch (e: Throwable) { if (e is LinkageError) broken = true }
     }
 
-    /** Where a sentence goes at AI-use [level] (1..4): "local", "talk" or "plan". Anything that goes wrong means "local". */
-    @Synchronized
-    fun route(context: Context, level: Int, text: String, lang: String): String {
-        if (broken) return "local"
-        return try { engine(context).route(level.coerceIn(1, 4).toUByte(), text, lang) } catch (e: Throwable) { unavailable(e); "local" }
-    }
-
-    /** What the assistant AI is told to plan actions for [request] (the tools it needs and this phone can carry out, and this turn's clock), or null. */
-    @Synchronized
-    fun planPrompt(context: Context, lang: String, request: String): String? {
-        if (broken) return null
-        return try { engine(context).planPrompt(lang, request) } catch (e: Throwable) { unavailable(e); null }
-    }
-
-    /** The core's verdict on the assistant's whole reply: `kind` is actions, ask, not_action or rejected. Null when the core is not available. */
-    @Synchronized
-    fun planValidate(context: Context, raw: String, lang: String): JSONObject? {
-        if (broken) return null
-        return try { JSONObject(engine(context).planValidate(raw, lang)) } catch (e: Throwable) { unavailable(e); null }
-    }
-
     /** The user dismissed the question the core waits on: it goes, and only it. Entries and running timers stay. */
     @Synchronized
     fun cancelQuestion(): Boolean = try { core?.cancelQuestion() ?: false } catch (e: Throwable) { unavailable(e); false }
@@ -82,6 +55,7 @@ object CoreBridge {
     /** The one core of the app, made on first use and told where the trained network is. */
     private fun engine(context: Context): IrisCore = core ?: IrisCore(AndroidPhone(context.applicationContext)).also {
         core = it
+        it.setHttp(AgentHttp(context))
         BrainFiles.dir(context.applicationContext)?.let { dir -> it.setBrain(dir.absolutePath, BrainFiles.library()) }
     }
 
@@ -133,24 +107,6 @@ object CoreBridge {
     /** The core's answer, or null when it is not available or did not claim the sentence. */
     fun ask(context: Context, text: String, lang: String): CoreReply? = run(context) { it.process(text, lang) }
 
-    /**
-     * Runs the actions of an accepted plan ([actions]: the `actions` array of `planValidate`). The core runs its own actions with their
-     * checked values and stops where it must: a question of its own, a step for the app ([CoreReply.host]), or the first action that
-     * did not work. Null when the core is not available.
-     */
-    fun planRun(context: Context, actions: org.json.JSONArray, lang: String): CoreReply? = run(context) { it.planRun(actions.toString(), lang) }
-
-    /** The app reports how the step it was given went; the plan goes on once, or the rest is dropped. */
-    fun planContinue(context: Context, ok: Boolean, lang: String): CoreReply? = run(context) { it.planContinue(ok, lang) }
-
-    /** The app asked its own question for a step (which contact, which app): the rest of the plan waits. */
-    @Synchronized
-    fun planWait() { try { core?.planWait() } catch (e: Throwable) { unavailable(e) } }
-
-    /** The app's question ended without a usable answer, or the user turned to something else: waiting steps are dropped. */
-    @Synchronized
-    fun planDrop(): Int = try { core?.planDrop()?.toInt() ?: 0 } catch (e: Throwable) { unavailable(e); 0 }
-
     @Synchronized
     private fun run(context: Context, call: (IrisCore) -> String): CoreReply? {
         if (broken) return null
@@ -167,9 +123,8 @@ object CoreBridge {
                 "timer" -> listOf(entryOf(card.getJSONObject("entry")))
                 else -> emptyList()
             }
-            val host = json.optJSONObject("host")?.let { HostStep(it.getString("action"), it.getJSONObject("args")) }
             CoreReply(json.getString("text"), json.getString("kind") != "failed", json.optString("skill"), json.optString("intent"), entries, card?.optString("title").orEmpty(),
-                asks = json.getString("kind") == "question", host = host, left = json.optInt("left"))
+                asks = json.getString("kind") == "question")
         } catch (e: Throwable) {
             // A missing or broken native library must never take the assistant down: the Kotlin path answers.
             IrisLog.w("Core", "rust core unavailable: ${e.javaClass.simpleName}: ${e.message?.take(120)}")
@@ -203,7 +158,7 @@ private class AndroidPhone(private val context: Context) : Phone {
     override fun schedule(entry: String): Boolean = scheduler.schedule(CoreBridge.entryOf(JSONObject(entry)))
     override fun unschedule(id: String) { store.get(id)?.let(scheduler::cancel) }
 
-    /** What this phone can do right now. The planner offers the AI only actions that can be carried out. */
+    /** What this phone can do right now, by the names in `need` of the core's modules. The model is offered only what can be carried out. */
     override fun hasCapability(name: String): Boolean = when (name) {
         "alarm" -> android.content.Intent(android.provider.AlarmClock.ACTION_SET_ALARM).resolveActivity(context.packageManager) != null
         "tasks" -> caldav.configured
@@ -215,8 +170,23 @@ private class AndroidPhone(private val context: Context) : Phone {
         "maps" -> android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("geo:0,0?q=x")).resolveActivity(context.packageManager) != null
         "weather" -> org.stypox.dicio.iris.weather.WeatherStore.enabled(context) && org.stypox.dicio.iris.weather.WeatherStore.places(context).isNotEmpty()
         "notifications" -> app.iris.skills.IrisNotificationListener.current() != null
-        else -> true
+        "school" -> org.stypox.dicio.iris.untis.UntisPrefs.configured(context)
+        "tracker" -> app.iris.skills.TrackerService(context).available
+        "research" -> org.stypox.dicio.iris.provider.CloudBrain.researchEnabled(context)
+        "memory" -> org.stypox.dicio.iris.memory.MemoryStore.useMemory(context)
+        "favorites" -> app.iris.skills.FavoritesService(context).all().isNotEmpty()
+        // always there: each asks the user, or says what is missing, when it is used
+        "schedule", "device", "media", "apps", "lookups" -> true
+        // a name this version of the app does not know: nothing is promised for it
+        else -> false
     }
+
+    /** The phone's own actions as data for the model. */
+    override fun call(action: String, args: String): String = """{"ok":false,"error":"unknown_action"}"""
+    override fun asksFirst(action: String, args: String): Boolean = false
+
+    /** The answer while it is being written is not shown yet (roadmap 0.6); the finished one comes with the turn's result. */
+    override fun agentText(text: String) = Unit
 
     private fun granted(permission: String) = context.checkSelfPermission(permission) == android.content.pm.PackageManager.PERMISSION_GRANTED
 

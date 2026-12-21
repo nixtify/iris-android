@@ -26,7 +26,6 @@ internal class BrainTurn(
     private val conv: Conversation,
     private val log: TurnLog,
     private val ai: OnlineAi,
-    private val planner: AiPlanner,
     private val frames: FrameRunner,
     private val questions: OpenQuestions,
     private val shown: ShownAnswers,
@@ -72,7 +71,7 @@ internal class BrainTurn(
         if (act.p < NET_MIN_CONFIDENCE || act.label == "none") {
             // Not sure: a short reply to an open question stays open; everything else is asked back or goes to the online AI.
             if (open != null && Fallback.wordCount(text) <= 3) conv.pending = open
-            return unsure(u, originalInput, lang, online, say)
+            return unsure(u, originalInput, lang, online)
         }
         fun nothingToRefer(): Reply = Reply(conv.fallbackMessage(Fallback.Plan.Fragment, de, online, lastLabel), ok = false).also { log.netPlan = "nothing to refer to" }
         return when (act.label) {
@@ -96,7 +95,7 @@ internal class BrainTurn(
     }
 
     /** The network is not sure: ask back between two near candidates, say what is missing, or hand over to the online AI (only with consent). */
-    private suspend fun unsure(u: Understanding, text: String, lang: String, online: Boolean, say: Say): Reply {
+    private suspend fun unsure(u: Understanding, text: String, lang: String, online: Boolean): Reply {
         val de = lang == "de"
         val top = u.acts.filter { !it.label.startsWith("op_") }.map { Prediction(it.label, it.p) }
         val last = conv.dialog.lastFrameFresh()?.label
@@ -106,12 +105,6 @@ internal class BrainTurn(
         // Knowledge and web questions: with the online AI allowed they go there straight away, whatever the near misses were.
         if (online && IrisCloudPreferences.knowledgeToAi(context) && plan !is Fallback.Plan.Run && askedKnowledge(text))
             return ai.askProvider(text, lang, research = true).also { log.netPath = "online AI (knowledge)"; log.reason = "ai_knowledge" }
-        // "Smart" and "AI first": a sentence nobody placed is planned by the online AI, which knows what Iris can do and asks one short
-        // question back; the chat answer below ("sorry, I cannot help") would not. Real knowledge questions keep their own way.
-        val level = IrisCloudPreferences.aiLevel(context)
-        if (level >= 3 && online && plan !is Fallback.Plan.Run && plan !is Fallback.Plan.Knowledge && !askedKnowledge(text) && Fallback.wordCount(text) >= 2) {
-            planner.planWithAi(text, lang, say, level, rounds = 0)?.let { return it }
-        }
         return when (plan) {
             is Fallback.Plan.Clarify -> { conv.pending = Pending.Choose2(plan.first, plan.second, text); conv.offer(readings, Reply(conv.fallbackMessage(plan, de, online), ok = false)) }
             // Paid requests only for what is worth one: noise from the recogniser is asked back locally.

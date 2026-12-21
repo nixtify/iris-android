@@ -67,7 +67,6 @@ internal class PhoneActions(
         val ok = launch(pkg, null)
         IrisLog.d("Assistant", "open app ok=$ok")
         val say = if (!ok) (if (de) "$best ließ sich nicht öffnen." else "$best would not open.") else said
-        if (ok) conv.planResume = true
         return Reply(say, ok = ok, card = ChatCard.OpenedApp(best, pkg, null), quiet = true, spoken = if (ok) "" else say)
     }
 
@@ -149,7 +148,6 @@ internal class PhoneActions(
 
     fun callEntry(e: ChatCard.Contacts.Entry, de: Boolean): Reply {
         conv.pending = null
-        conv.planResume = true
         val result = contacts.call(e.number)
         val say = when (result) {
             ContactsService.CallResult.FAILED -> if (de) "Die Telefon-App hat sich nicht öffnen lassen." else "I could not open the phone app."
