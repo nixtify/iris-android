@@ -37,9 +37,10 @@ class AgentHttp(context: Context, client: OkHttpClient = OkHttpClient()) : Http 
         .build()
     private val running: MutableSet<Call> = ConcurrentHashMap.newKeySet()
     @Volatile private var stopped = false
+    @Volatile private var sending: () -> Unit = {}
 
-    /** A new turn begins: requests may go out again. */
-    fun begin() { stopped = false }
+    /** A new turn begins: requests may go out again. [sending] is called whenever one does. */
+    fun begin(sending: () -> Unit = {}) { this.sending = sending; stopped = false }
 
     /** The user ended the turn: running requests stop, and the turn sends no further one. The core sees status [CANCELLED]. */
     fun stop() {
@@ -85,6 +86,7 @@ class AgentHttp(context: Context, client: OkHttpClient = OkHttpClient()) : Http 
         return try {
             // checked after the call is listed: a stop in between either sees the call or is seen here
             if (stopped) return cancelled()
+            sending()
             call.execute().use { r ->
                 val content = read(r.body.source()) ?: return failed()
                 HttpResponse(r.code.toUShort(), headers(r.headers), content)

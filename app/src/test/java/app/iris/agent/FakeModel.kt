@@ -1,0 +1,110 @@
+package app.iris.agent
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import app.iris.core.CoreBridge
+import java.io.IOException
+import java.util.Collections
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.CountDownLatch
+import okhttp3.Interceptor
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
+import org.json.JSONArray
+import org.json.JSONObject
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowNetworkCapabilities
+import org.stypox.dicio.iris.lumo.LumoPreferences
+import org.stypox.dicio.iris.provider.CloudProviderId
+import org.stypox.dicio.iris.provider.IrisCloudPreferences
+
+/**
+ * A language model on a server of the user's own, played by an interceptor: nothing leaves the test. It answers one request after the
+ * other from its script and keeps what it was asked. What a real model would pick is not tested here; that the core offers it the right
+ * tools, and that its calls and answers arrive where they belong, is.
+ */
+internal class FakeModel(private val context: Context) {
+    /** What the model was sent, oldest first. */
+    val asked: MutableList<JSONObject> = Collections.synchronizedList(mutableListOf())
+    private val script = ConcurrentLinkedQueue<(Interceptor.Chain) -> Response>()
+
+    /** The user set up their server, agreed to it, and is online; the AI-use level is "Intelligent" (every request to the model). */
+    fun connect(level: Int = 3) {
+        LumoPreferences.setEnabled(context, true)
+        IrisCloudPreferences.setCustom(context, "https://llm.example.org/v1", "example-model", null)
+        IrisCloudPreferences.setProvider(context, CloudProviderId.CUSTOM)
+        IrisCloudPreferences.setAiLevel(context, level)
+        AiConsent.give(context, CloudProviderId.CUSTOM)
+        online(true)
+        CoreBridge.reset()
+        CoreBridge.modelClientForTests = OkHttpClient.Builder().addInterceptor(Interceptor(::serve)).build()
+    }
+
+    fun disconnect() {
+        CoreBridge.modelClientForTests = null
+        CoreBridge.reset()
+        AiConsent.withdraw(context)
+        LumoPreferences.setEnabled(context, false)
+        IrisCloudPreferences.setAiLevel(context, 2)
+        IrisCloudPreferences.setProvider(context, CloudProviderId.OPENROUTER)
+        context.getSharedPreferences("iris-hints", Context.MODE_PRIVATE).edit().clear().commit()
+    }
+
+    fun online(on: Boolean) {
+        val connectivity = context.getSystemService(ConnectivityManager::class.java)
+        val network = ShadowNetworkCapabilities.newInstance().also { if (on) shadowOf(it).addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) }
+        shadowOf(connectivity).setNetworkCapabilities(connectivity.activeNetwork, network)
+    }
+
+    /** The model says [text]. */
+    fun says(text: String) = then { stream(it, JSONObject().put("content", text), "stop") }
+
+    /** The model calls one tool or several in the same round. */
+    fun calls(vararg tools: Pair<String, JSONObject>) = then { chain ->
+        val calls = tools.mapIndexed { i, (name, args) ->
+            JSONObject().put("index", i).put("id", "call_${asked.size}_$i").put("type", "function").put("function", JSONObject().put("name", name).put("arguments", args.toString()))
+        }
+        stream(chain, JSONObject().put("tool_calls", JSONArray(calls)), "tool_calls")
+    }
+
+    fun fails(status: Int) = then { respond(it, status, """{"error":{"message":"no"}}""") }
+    fun isUnreachable() = then { throw IOException("no route") }
+
+    /** The model does not answer until the request is cancelled; [arrived] opens when the request is there. */
+    fun hangs(arrived: CountDownLatch) = then { chain ->
+        arrived.countDown()
+        while (!chain.call().isCanceled()) Thread.sleep(5)
+        throw IOException("Canceled")
+    }
+
+    /** The names of the tools offered with request [index]. */
+    fun tools(index: Int = 0): List<String> = asked[index].getJSONArray("tools").let { all -> List(all.length()) { all.getJSONObject(it).getJSONObject("function").getString("name") } }
+
+    /** Every message of request [index] as one text. */
+    fun messages(index: Int = asked.lastIndex): String = asked[index].getJSONArray("messages").toString()
+
+    /** What the tools answered, as the model read it in its last request. */
+    fun results(): List<JSONObject> = asked.last().getJSONArray("messages").let { all ->
+        (0 until all.length()).map(all::getJSONObject).filter { it.getString("role") == "tool" }.map { JSONObject(it.getString("content")) }
+    }
+
+    private fun then(answer: (Interceptor.Chain) -> Response) { script += answer }
+
+    private fun serve(chain: Interceptor.Chain): Response {
+        asked += JSONObject(Buffer().also { chain.request().body!!.writeTo(it) }.readUtf8())
+        return (script.poll() ?: error("the model was asked more often than the test expects"))(chain)
+    }
+
+    private fun stream(chain: Interceptor.Chain, delta: JSONObject, finish: String): Response {
+        val event = JSONObject().put("choices", JSONArray().put(JSONObject().put("index", 0).put("delta", delta).put("finish_reason", finish)))
+        return respond(chain, 200, "data: $event\n\ndata: [DONE]\n\n", "text/event-stream")
+    }
+
+    private fun respond(chain: Interceptor.Chain, status: Int, body: String, type: String = "application/json") = Response.Builder()
+        .request(chain.request()).protocol(Protocol.HTTP_1_1).code(status).message("").body(body.toResponseBody(type.toMediaType())).build()
+}

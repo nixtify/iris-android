@@ -1,0 +1,90 @@
+package app.iris.agent
+
+import android.content.Context
+import org.json.JSONObject
+import org.stypox.dicio.iris.lumo.LumoPreferences
+import org.stypox.dicio.iris.provider.CloudProviderId
+import org.stypox.dicio.iris.provider.IrisCloudPreferences
+import org.stypox.dicio.iris.provider.VeniceClient
+import org.stypox.dicio.iris.provider.VenicePrivacy
+
+/** Why the language model cannot take a turn, so that the assistant on the phone answers by itself. */
+enum class NoModel {
+    /** The online AI is off, or the user did not agree to the chosen provider. */
+    OFF,
+    /** A key, an address or a model is missing. */
+    SETUP,
+    /** Lumo can only talk: it cannot call the tools an agent works with. */
+    LUMO,
+    /** The same for models that are end-to-end encrypted. */
+    E2EE,
+    /** The chosen model does not list tool calling. */
+    NO_TOOLS;
+
+    /** The model can hold a conversation, only not act: it keeps answering what the phone cannot. */
+    val talksOnly: Boolean get() = this == LUMO || this == E2EE || this == NO_TOOLS
+}
+
+/**
+ * Turns what the user set under "AI assistant" into the `settings` and `options` of the core's `agent_turn`. The core decides from
+ * these who answers; nothing here looks at the request.
+ */
+object AgentSettings {
+    /** How much the model is used; [id] is the core's name for it. */
+    enum class Mode(val id: String) { LOCAL("local"), BALANCED("balanced"), AI_FIRST("ai_first"), MOSTLY_AI("mostly_ai") }
+
+    /** The mode the user's "AI use" level stands for. Only a model that can take the turn makes it anything but [Mode.LOCAL]. */
+    fun mode(context: Context): Mode = when {
+        noModel(context) != null -> Mode.LOCAL
+        else -> when (IrisCloudPreferences.aiLevel(context)) { 3 -> Mode.AI_FIRST; 4 -> Mode.MOSTLY_AI; else -> Mode.BALANCED }
+    }
+
+    /** What keeps the chosen model from taking a turn; null when it can. */
+    fun noModel(context: Context): NoModel? {
+        if (!LumoPreferences.isEnabled(context) || !AiConsent.given(context)) return NoModel.OFF
+        return limit(context) ?: NoModel.SETUP.takeIf { !setUp(context) }
+    }
+
+    /** Whether the chosen model could never act, however well it is set up; null when it could. */
+    fun limit(context: Context): NoModel? = when (IrisCloudPreferences.provider(context)) {
+        CloudProviderId.LUMO -> NoModel.LUMO
+        CloudProviderId.VENICE -> NoModel.E2EE.takeIf { VeniceClient.isE2ee(IrisCloudPreferences.veniceModel(context)) }
+        CloudProviderId.OPENROUTER -> NoModel.NO_TOOLS.takeIf { IrisCloudPreferences.model(context).isNotBlank() && !IrisCloudPreferences.modelTools(context) }
+        // a server of the user's own does not say what its model can do
+        CloudProviderId.CUSTOM -> null
+    }
+
+    private fun setUp(context: Context): Boolean = when (IrisCloudPreferences.provider(context)) {
+        CloudProviderId.OPENROUTER -> IrisCloudPreferences.apiKey(context) != null && IrisCloudPreferences.model(context).isNotBlank()
+        CloudProviderId.VENICE -> IrisCloudPreferences.veniceConsent(context) && IrisCloudPreferences.veniceKey(context) != null &&
+            IrisCloudPreferences.veniceUsable(context, IrisCloudPreferences.veniceModel(context))
+        CloudProviderId.CUSTOM -> IrisCloudPreferences.validCustomUrl(IrisCloudPreferences.customUrl(context)) && IrisCloudPreferences.customModel(context).isNotBlank()
+        CloudProviderId.LUMO -> false
+    }
+
+    /**
+     * `settings` of `agent_turn`. There is one model: it fills every tier the core still knows, and the tier stays on automatic.
+     * [mode] is the user's, unless the phone's assistant hands a request over.
+     */
+    fun settings(context: Context, mode: Mode = mode(context)): JSONObject {
+        val models = JSONObject()
+        if (noModel(context) == null) for (tier in listOf("blitz", "standard", "max")) models.put(tier, model(context))
+        return JSONObject().put("mode", if (models.length() == 0) Mode.LOCAL.id else mode.id).put("tier", "auto").put("private_only", false).put("models", models)
+    }
+
+    private fun model(context: Context): JSONObject {
+        fun model(kind: String, id: String, private: Boolean, address: String? = null) =
+            JSONObject().put("provider", JSONObject().put("kind", kind).apply { address?.let { put("base_url", it) } }).put("model", id).put("private", private)
+        return when (IrisCloudPreferences.provider(context)) {
+            CloudProviderId.VENICE -> IrisCloudPreferences.veniceModel(context).let { model("venice", it, IrisCloudPreferences.venicePrivacy(context, it) == VenicePrivacy.PRIVATE) }
+            CloudProviderId.CUSTOM -> model("custom", IrisCloudPreferences.customModel(context), false, IrisCloudPreferences.customUrl(context))
+            else -> model("open_router", IrisCloudPreferences.model(context), false)
+        }
+    }
+
+    /** `options` of `agent_turn`: OpenRouter's "no data collection", and how long Venice's model thinks. */
+    fun options(context: Context): JSONObject = JSONObject()
+        .put("deny_data_collection", IrisCloudPreferences.denyDataCollection(context))
+        .put("reasoning", if (IrisCloudPreferences.provider(context) == CloudProviderId.VENICE) IrisCloudPreferences.veniceReasoning(context, IrisCloudPreferences.veniceModel(context)) else "")
+        .put("max_tokens", 0)
+}

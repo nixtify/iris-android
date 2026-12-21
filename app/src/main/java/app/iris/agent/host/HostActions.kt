@@ -56,6 +56,7 @@ class HostActions(context: Context, untis: UntisService = UntisService(context.a
         when (action) {
             "favorite.run" -> launch.asksFirst(a)
             "lyrics.show" -> knowledge.lyricsAskFirst()
+            "memory.remember" -> knowledge.rememberAsksFirst()
             else -> false
         }
     } catch (e: Exception) {

@@ -203,7 +203,7 @@ internal class FrameRunner(
     }
 
     private fun conversationToAi(label: String, text: String): Boolean =
-        AiConsent.given(context) && IrisCloudPreferences.conversationsToAi(context) && Fallback.conversation(label, text)
+        AiConsent.given(context) && ai.takesConversations && Fallback.conversation(label, text)
 
     /** The step in plain words for functions that talk to something outside the phone; null for instant ones. */
     private fun statusFor(label: String, de: Boolean): String? = when {

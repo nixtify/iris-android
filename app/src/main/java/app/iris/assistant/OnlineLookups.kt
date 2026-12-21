@@ -20,8 +20,12 @@ internal class OnlineLookups(private val context: Context, private val conv: Con
     /** Asks whether the title or text may be sent to [service] (the question names it and whom it passes the text to); a yes runs [rerun] again. */
     fun askOnline(rerun: String, de: Boolean, service: OnlineService): Reply {
         conv.pending = Pending.Online(rerun, service)
-        val question = when (service) { OnlineService.LYRICS -> R.string.lookup_ask_lyrics; OnlineService.TRANSLATION -> R.string.lookup_ask_translation }
-        return Reply(context.localized(if (de) Locale.GERMAN else Locale.ENGLISH).getString(question, service.host, service.passesTo.orEmpty()))
+        return Reply(question(service, if (de) Locale.GERMAN else Locale.ENGLISH))
+    }
+
+    fun question(service: OnlineService, locale: Locale): String {
+        val text = when (service) { OnlineService.LYRICS -> R.string.lookup_ask_lyrics; OnlineService.TRANSLATION -> R.string.lookup_ask_translation }
+        return context.localized(locale).getString(text, service.host, service.passesTo.orEmpty())
     }
 
     suspend fun lyricsReply(song: String, de: Boolean): Reply {

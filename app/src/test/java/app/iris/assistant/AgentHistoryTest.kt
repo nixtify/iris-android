@@ -1,0 +1,43 @@
+package app.iris.assistant
+
+import android.app.Application
+import org.json.JSONArray
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = Application::class)
+class AgentHistoryTest {
+    private var now = 1_000_000L
+    private val history = AgentHistory { now }
+    private fun JSONArray.texts() = List(length()) { getJSONObject(it).run { getString("role") + ": " + getString("content") } }
+
+    @Test fun theLastTurnsComeOldestFirst() {
+        history.forModel("a")
+        for (i in 1..AgentHistory.MAX_TURNS + 2) history.add("Frage $i", "Antwort $i", emptySet())
+        val told = history.forModel("a").texts()
+        assertEquals(AgentHistory.MAX_TURNS * 2, told.size)
+        assertEquals(listOf("user: Frage 3", "assistant: Antwort 3"), told.take(2))
+    }
+
+    @Test fun halfAnHourOfQuietEndsTheConversation() {
+        history.forModel("a"); history.add("Wie geht es dir?", "Gut.", setOf("untis"))
+        now += AgentHistory.QUIET_MS
+        assertEquals(2, history.forModel("a").length())
+        assertEquals(setOf("untis"), history.holds())
+        now += 1
+        assertEquals(0, history.forModel("a").length())
+        assertTrue(history.holds().isEmpty())
+    }
+
+    /** What was said to one provider is not handed to another one the user switches to. */
+    @Test fun anotherModelStartsWithNothing() {
+        history.forModel("a"); history.add("Wie geht es dir?", "Gut.", emptySet())
+        assertEquals(0, history.forModel("b").length())
+        assertEquals(0, history.forModel("a").length())
+    }
+}

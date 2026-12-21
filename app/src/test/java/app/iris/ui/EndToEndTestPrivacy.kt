@@ -1,7 +1,10 @@
 package app.iris.ui
 
+import android.Manifest
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
+import app.iris.agent.FakeModel
+import app.iris.agent.host.FakeCalendar
 import app.iris.agent.host.FakeSchool
 import app.iris.assistant.Assistant
 import app.iris.assistant.Privacy
@@ -9,6 +12,7 @@ import app.iris.core.CoreBridge
 import com.anisync.android.data.AppSettings
 import java.time.LocalDate
 import java.util.Locale
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -17,6 +21,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.stypox.dicio.iris.memory.ConversationLog
 import org.stypox.dicio.iris.memory.SharedTurns
@@ -61,5 +66,39 @@ class EndToEndTestPrivacy {
         // the clock has nothing to hide
         val time = assistant.say("Wie spät ist es")
         assertEquals(time.text, SharedTurns.recent().last().reply)
+    }
+
+    /** The model repeats in its own words what a tool told it, so the tools it called decide what is kept. */
+    @Test fun whatTheModelLookedUpStaysOutOfTheLog() {
+        val tomorrow = LocalDate.now().plusDays(1)
+        val model = FakeModel(context)
+        try {
+            model.connect(); assistant = Assistant(context)
+            FakeCalendar({}, FakeCalendar.event("Zahnarzt", tomorrow, 15, 16)).install(context)
+            model.calls("calendar_show" to JSONObject().put("date", "$tomorrow")); model.says("Morgen um 15 Uhr bist du beim Zahnarzt.")
+            assertTrue(assistant.say("Was habe ich morgen vor?").text.contains("Zahnarzt"))
+            // it can say it again without a tool, from the conversation
+            model.says("Um 15 Uhr beim Zahnarzt, wie gesagt.")
+            assertTrue(assistant.say("Und wann genau war das?").text.contains("Zahnarzt"))
+            assertFalse(kept(), kept().contains("Zahnarzt"))
+            assertEquals(listOf(Privacy.HIDDEN, Privacy.HIDDEN), SharedTurns.recent().map { it.reply })
+            // an answer without personal data is kept as before
+            assistant = Assistant(context); model.says("Paris.")
+            assistant.say("Was ist die Hauptstadt von Frankreich?")
+            assertEquals("Paris.", SharedTurns.recent().last().reply)
+        } finally { model.disconnect() }
+    }
+
+    @Test fun anAppointmentTheModelWantsToEnterStaysOutOfTheLog() {
+        val model = FakeModel(context)
+        try {
+            model.connect(); assistant = Assistant(context)
+            shadowOf(context).grantPermissions(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)
+            model.calls("calendar_event" to JSONObject().put("title", "Zahnarzt").put("date", LocalDate.now().plusDays(1).toString()).put("time", "15:00"))
+            assertTrue(assistant.say("Trag morgen um 15 Uhr den Zahnarzt ein").text.contains("Zahnarzt"))
+            model.says("Dann nicht.")
+            assistant.say("Nein")
+            assertFalse(kept(), kept().contains("Zahnarzt"))
+        } finally { model.disconnect() }
     }
 }

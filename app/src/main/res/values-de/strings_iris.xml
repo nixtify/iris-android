@@ -14,10 +14,10 @@
     <string name="voice_title">Sprachausgabe</string>
     <string name="voice_desc">Stimmen und Sprechweise</string>
     <string name="ai_title">KI-Assistent</string>
-    <string name="ai_desc">Eine Online-KI für alles, was Iris nicht selbst kann</string>
+    <string name="ai_desc">Welche Online-KI hilft und wie viel sie übernimmt</string>
     <string name="ai_section_online">Online-KI</string>
     <string name="ai_enable">Online-KI verwenden</string>
-    <string name="ai_enable_desc">Fragen, die Iris nicht selbst beantworten kann, gehen an eine KI deiner Wahl. Aus: Nichts verlässt das Handy.</string>
+    <string name="ai_enable_desc">Eine KI deiner Wahl hilft Iris. Wie viel sie übernimmt, stellst du unten ein. Aus: Keine Anfrage geht an eine Online-KI.</string>
     <string name="ai_key_saved">Gespeichert, verschlüsselt auf dem Handy</string>
     <string name="ai_key_missing">Noch nicht eingetragen</string>
     <string name="ai_key_label">API-Schlüssel</string>
