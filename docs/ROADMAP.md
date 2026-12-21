@@ -31,15 +31,19 @@ Fünf erfundene Fälle, an denen jede Phase gemessen wird:
    Einkaufsliste zeigt; Abschnitte pro Laden, Mengen als Zahlen, Marmelade unter Netto mit Vermerk "im Angebot". Den
    Laden für Brötchen und Eier nimmt Iris aus dem Gedächtnis oder fragt einmal nach.
 2. **Schule:** "Was habe ich morgen, und welche Hausaufgaben sind dafür fällig? Schreib mir die offenen als Aufgaben
-   auf." Ergebnis: Stundenplan und Hausaufgaben abgefragt, zusammen beantwortet, Aufgaben nach einem Ja in Tasks.org.
+   auf." Ergebnis: Stundenplan und Hausaufgaben abgefragt, zusammen beantwortet, die offenen Hausaufgaben als Einträge
+   in einer Iris-Liste, rückgängig machbar. In Tasks.org landen sie nur, wenn ich es nenne oder es in den
+   Einstellungen als Standard gewählt habe (core ADR 0009, Q2).
 3. **Musik:** "Mach aus den Liedern in meiner Notiz 'Roadtrip' eine Playlist und spiel sie." Ergebnis: Notiz lesen,
    Lieder in Metrolist suchen, Playlist anlegen, abspielen.
 4. **Wetter:** "Brauche ich morgen auf dem Schulweg eine Jacke?" Ergebnis: Stundenplan plus Stundenwetter, eine selbst
    formulierte Antwort.
 5. **Arbeiten und reden:** "Räum mal meine Notizen auf." Ergebnis: Iris antwortet sofort in eigenen Worten, sieht sich
-   die Notizen an, schlägt eine Ordnung vor, legt nach einem Ja los und meldet pro Abschnitt, was erledigt ist. Sage
-   ich mittendrin "den Schulordner lässt du in Ruhe", hält sie sich ab dem nächsten Schritt daran. Am Ende steht eine
-   kurze Zusammenfassung mit Rückgängig. Höchstens ein Zwischensatz pro Abschnitt, kein Kommentar zu jedem Werkzeug.
+   die Notizen an, baut die neue Ordnung in einem Entwurf und meldet pro Abschnitt, was darin fertig ist. Meine Notizen
+   bleiben dabei unverändert. Sage ich mittendrin "den Schulordner lässt du in Ruhe", hält sie sich ab dem nächsten
+   Schritt daran. Am Ende zeigt die Vorschau den ganzen Umbau als Vorschlag, und erst mein Ja übernimmt ihn (core
+   ADR 0009, Entscheidung 5). Danach steht eine kurze Zusammenfassung mit Rückgängig. Höchstens ein Zwischensatz pro
+   Abschnitt, kein Kommentar zu jedem Werkzeug.
 
 ## Stand
 
@@ -163,8 +167,10 @@ Ein Zug ist kein Paar aus Frage und Antwort mehr, sondern ein Strom von Ereignis
 - C1. **Charakter-Paket** statt fester Satzvorlagen: ein Ordner mit `persona.md` (wer sie ist, wie sie spricht, was sie
   lässt; steht vorn in der Systemanweisung) und `persona.toml` (Name, Anrede, Eigenwille, später Stimme und Avatar).
   Vorbild sind `SOUL.md` bei Hermes Agent und die Charakter-Konfiguration im Riko-Projekt.
-- C2. **Standard-Charakter "Iris":** ruhig, direkt, trockener Humor, eigene Meinung, kein Assistenten-Sprech. Dazu ein
-  zweites Paket als Beweis, dass der Wechsel ohne Codeänderung geht.
+- C2. **Standard-Charakter "Iris":** eine weibliche persönliche Assistentin, kompetent und ernsthaft bei der Sache, im
+  Ton freundlich, heiter und natürlich. Sie duzt, hat eine eigene Meinung und ab und zu einen trockenen Witz, aber
+  kein Assistenten-Sprech und keinen Butler-Ton. Bei Fehlern, Zeitdruck und riskanten Aktionen geht Klarheit vor. Dazu
+  ein zweites Paket als Beweis, dass der Wechsel ohne Codeänderung geht.
 - C3. **Eigenwille in drei Stufen** (Einstellung): 0 sachlich; 1 widerspricht, neckt und sagt ihre Meinung, erledigt
   es aber (Standard); 2 darf Unwichtiges ablehnen oder verhandeln. Auf jeder Stufe gilt: Timer, Wecker, Erinnerungen,
   Anrufe und alles Zeitkritische werden ausgeführt, und ein Nein wird ausgesprochen, nie vorgetäuscht.
@@ -259,7 +265,8 @@ Anthropic (Dateibefehle). Riko zeigt die Untergrenze: Dort ist das Gedächtnis d
   Kiyori-Repo; die Session dafür braucht dieses Repo als Quelle.
 - F5. **Tasks.org vollständig:** Umstieg auf `content://org.tasks.api/v0` (ab Tasks.org 15.12) mit Lese- und
   Schreibrecht. Die Schnittstelle ist als v0 und instabil markiert, also hinter einem Adapter mit Versionsprüfung.
-  Abgrenzung fürs Modell: Tasks.org für Aufgaben mit Termin, Iris-Listen für Einkauf und Checklisten.
+  Abgrenzung fürs Modell: neue Aufgaben gehen in Iris-Listen, Tasks.org nur, wenn ich es nenne oder als
+  Standard gewählt habe (core ADR 0009, Q2).
 - F6. **Schule:** Nachrichten mit Volltext als eigenes Tool.
 - F7. **Recherche als Werkzeug mit eigenem Modell:** `research.ask` startet einen getrennten Modell-Aufruf mit
   Websuche und Quellenangaben (bei Venice `enable_web_search` und `enable_web_citations`), wartet auf das Ergebnis und
@@ -335,8 +342,8 @@ Entschieden am 21.12.2026:
 |---|---|---|
 | 0 | Stand prüfen, offene PRs und Branches auf `main`, A1, J0 bis J3, J7 (Grundform) | App nutzt den Agent, Standard "Nur KI", neues Chat-Layout mit einklappendem Kopf, Bestätigung im Vorschau-Panel auch per Satz; Preview läuft auf dem Gerät |
 | 1 | A2 bis A7, B1 bis B3, C1 bis C3, J4 bis J6 | Szenario 4 besteht; Vorab-Satz und Dazwischenreden funktionieren; Iris klingt wie ihr Charakter; Denkstufe per Eval entschieden; Briefing "Heute" zeigt meinen Tag; ein Thema lässt sich nach dem Neustart der App fortsetzen |
-| 2 | D1 bis D4, parallel F1 bis F3 und F7, B4, I1, J7 (Diff), J8 | Szenario 1, 3 und 5 bestehen im Eval und am Gerät; ein Notiz-Umbau zeigt den Diff im Vorschau-Panel; Iris öffnet Notiz oder Liste aus dem Chat |
-| 3 | E1 bis E5, C4, F5 | Szenario 2 besteht; Iris kennt meine Läden, schlägt Erinnerungen vor, und das Gedächtnis bleibt unter seinem Budget |
+| 2 | D1 bis D4, parallel F1 bis F3 und F7, B4, I1, J7 (Diff), J8 | Szenario 1, 2, 3 und 5 bestehen im Eval und am Gerät; ein Notiz-Umbau zeigt den Diff im Vorschau-Panel; Iris öffnet Notiz oder Liste aus dem Chat |
+| 3 | E1 bis E5, C4, F5 | Tasks.org-Aufgaben lassen sich anlegen, ändern und erledigen; Iris kennt meine Läden, schlägt Erinnerungen vor, und das Gedächtnis bleibt unter seinem Budget |
 | 4 | F4, F6, D5, C6 | Anime läuft über MCP |
 | 5 | G, H | nach Entscheidung |
 
