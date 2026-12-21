@@ -176,7 +176,10 @@ internal class AgentAnswers(
         return reply.copy(text = shown.joinToString("\n\n"), spoken = spoken, quiet = false)
     }
 
-    /** Whether the chosen model can be reached: a server on this phone needs no network. */
+    /** Whether asking the chosen model for something extra makes sense now: there is a connection, and it did not just fail on this line. */
+    fun reachable(): Boolean = failure == null && connected()
+
+    /** A server on this phone needs no network. */
     private fun connected(): Boolean {
         if (IrisCloudPreferences.provider(context) == CloudProviderId.CUSTOM && IrisCloudPreferences.customUrl(context).toHttpUrlOrNull()?.host in setOf("127.0.0.1", "localhost")) return true
         val network = context.getSystemService(ConnectivityManager::class.java) ?: return false

@@ -150,7 +150,7 @@ private fun OverlayScreen(listenOnOpen: Boolean, invocationId: Long, onClose: ()
     val research by org.stypox.dicio.iris.provider.IrisCloudPreferences.research.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) {
         org.stypox.dicio.iris.lumo.LumoSession.configure {
-            org.stypox.dicio.iris.lumo.LumoConfiguration(if (java.util.Locale.getDefault().language == "de") "de" else "en", emptyList())
+            org.stypox.dicio.iris.lumo.LumoConfiguration(if (java.util.Locale.getDefault().language == "de") "de" else "en")
         }
     }
     val listening by viewModel.listening.collectAsStateWithLifecycle()

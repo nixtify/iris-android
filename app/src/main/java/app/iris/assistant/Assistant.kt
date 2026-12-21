@@ -183,7 +183,7 @@ class Assistant internal constructor(
         // The phone answers. The Rust core's skills first: timers, reminders, lists, notes, alarms, the clock, undo and its own questions.
         // What it does not claim goes to the services below (weather, calendar, school, calls, the online AI, ...).
         if (conv.pending == null) {
-            val before = if (organizing.enabled()) organizing.knownIds() else null
+            val before = if (organizing.enabled() && agent.reachable()) organizing.knownIds() else null
             val askedAt = System.currentTimeMillis()
             CoreBridge.ask(context, input, lang)?.let { r ->
                 log.skill = "core"; log.netPath = "rust core ${r.skill}/${r.intent}"

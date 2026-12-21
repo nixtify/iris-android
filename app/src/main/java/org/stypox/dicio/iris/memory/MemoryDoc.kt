@@ -32,10 +32,4 @@ object MemoryDoc {
     fun recall(doc: String, question: String): List<String> = org.json.JSONArray(uniffi.iris_ffi.memoryRecall(doc, question)).let { a ->
         List(a.length()) { a.getJSONObject(it).getString("value") }
     }
-
-    /** Applies the changes a reply proposed ("set name: Ada; forget job"). Returns the new text and what changed. */
-    fun apply(doc: String, ops: String): Pair<String, List<String>> = org.json.JSONObject(uniffi.iris_ffi.memoryApply(doc, ops)).let { o ->
-        val a = o.getJSONArray("applied")
-        o.getString("text") to List(a.length()) { i -> a.getJSONObject(i).let { (if (it.getString("op") == "forget") "−" else "") + it.getString("value") } }
-    }
 }

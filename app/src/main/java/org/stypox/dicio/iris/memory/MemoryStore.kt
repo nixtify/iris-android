@@ -20,12 +20,6 @@ object MemoryStore {
     @Synchronized fun add(context: Context, fact: String) = write(context, MemoryDoc.add(read(context), fact))
     /** Removes one entry line ("key: value") as shown on the Memory screen. */
     @Synchronized fun remove(context: Context, line: String) = write(context, MemoryDoc.render(MemoryDoc.bullets(read(context)).filterNot { it == line }))
-    /** Applies the changes a reply proposed; returns what changed (empty: nothing). */
-    @Synchronized fun apply(context: Context, ops: String): List<String> {
-        val (text, applied) = MemoryDoc.apply(read(context), ops)
-        if (applied.isNotEmpty()) write(context, text)
-        return applied
-    }
     /** "Gedächtnis nutzen": off keeps the entries but sends none. */
     fun useMemory(context: Context): Boolean = prefs(context).getBoolean("use-memory", true)
     fun setUseMemory(context: Context, value: Boolean) { prefs(context).edit().putBoolean("use-memory", value).apply() }
@@ -37,7 +31,6 @@ object MemoryStore {
     fun install(context: Context) {
         val app = context.applicationContext
         MemoryContext.provider = { if (useMemory(app)) read(app) else "" }
-        MemoryContext.learn = { useMemory(app) && autoLearn(app) }
         changed = { org.stypox.dicio.iris.provider.CloudBrain.memoryChanged() }
     }
 }

@@ -45,7 +45,7 @@ class EndToEndTestPrivacy {
     @After fun tearDown() { school.signOut(); ConversationLog.setEnabled(context, false); SharedTurns.clear(); CoreBridge.reset() }
 
     /** Every place that keeps a turn, as one text. */
-    private fun kept() = ConversationLog.read(context).joinToString { it.user + it.reply + it.net } + SharedTurns.toJson()
+    private fun kept() = ConversationLog.read(context).joinToString { it.user + it.reply + it.net } + SharedTurns.recent()
 
     @Test fun repeatingAPersonalAnswerKeepsItOutOfTheLogToo() {
         val answer = assistant.say("Zeig mir meinen Stundenplan für morgen")
