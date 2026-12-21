@@ -41,8 +41,9 @@ Fünf erfundene Fälle, an denen jede Phase gemessen wird:
 5. **Arbeiten und reden:** "Räum mal meine Notizen auf." Ergebnis: Iris antwortet sofort in eigenen Worten, sieht sich
    die Notizen an, baut die neue Ordnung in einem Entwurf und meldet pro Abschnitt, was darin fertig ist. Meine Notizen
    bleiben dabei unverändert. Sage ich mittendrin "den Schulordner lässt du in Ruhe", hält sie sich ab dem nächsten
-   Schritt daran. Am Ende zeigt die Vorschau den ganzen Umbau als Vorschlag, und erst mein Ja übernimmt ihn (core
-   ADR 0009, Entscheidung 5). Danach steht eine kurze Zusammenfassung mit Rückgängig. Höchstens ein Zwischensatz pro
+   Schritt daran. Am Ende zeigt die Vorschau den ganzen Umbau als Vorschlag, und erst mein Ja übernimmt ihn. Löscht
+   der Umbau etwas, muss das Ja das Löschen nennen ("ja, löschen"), oder ich setze den Haken; "sieht gut aus" reicht
+   dann nicht (core ADR 0009, Entscheidung 5). Danach steht eine kurze Zusammenfassung mit Rückgängig. Höchstens ein Zwischensatz pro
    Abschnitt, kein Kommentar zu jedem Werkzeug.
 
 ## Stand
@@ -102,7 +103,7 @@ hier ein.
 | Notizen | Ordnerbaum, lesen, anlegen, Textstellen ändern, verschieben, taggen, suchen, löschen | Core, lokal |
 | Listen | Listen mit Abschnitten, viele Einträge auf einmal, Mengen, verschieben, abhaken | Core, lokal |
 | Zeit | Erinnerungen mit Verweis und Wiederholung, Timer und Timer-Abfolgen, Wecker, Kalender | Core und Android |
-| Aufgaben | anlegen, ändern, erledigen, suchen, Unteraufgaben, Tags | Tasks.org |
+| Aufgaben in Tasks.org (nur auf Wunsch, eigene stehen unter Listen) | anlegen, ändern, erledigen, suchen, Unteraufgaben, Tags | Tasks.org |
 | Schule | Stundenplan, Hausaufgaben, Klausuren, Ausfälle, Nachrichten | Android (Untis) |
 | Musik | suchen, Playlists lesen und bauen, abspielen, steuern, was läuft | Metrolist per MCP |
 | Anime | Listen, Sendeplan, Rückstand, Fortschritt und Status setzen | Kiyori per MCP |
