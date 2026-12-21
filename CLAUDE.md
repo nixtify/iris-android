@@ -15,11 +15,22 @@
 - No personal data in code, tests, fixtures, screenshots or logs; use invented examples.
 - Code or assets from other projects must be GPL-3.0 compatible and listed in `NOTICE.md` and in Settings › About.
 - Nothing goes online without the user's consent, and every online feature names its service.
+- The plan and the current phase are in `docs/ROADMAP.md`. Read it before feature work; the PR that finishes an item updates the status table there.
+- "Only AI" is the default mode: a new capability is a tool for the model first, a Brain label only for what must work offline (core `docs/adr/0008`).
+- Tools return data and the model writes the answer. Cards are built from the data, never by parsing the answer text.
+- Other apps: use their MCP server if they have one (Settings › Integrations, core crate `iris-mcp`), otherwise their public provider behind one adapter (Tasks.org `org.tasks.api`). No per-app logic in the agent path.
+- One model runs the assistant (one slot, Venice); there are no tiers. Only the reasoning level changes with the request. Research is the one tool with its own model setting.
+- Everything runs in the app's process: no VM, no bundled Linux, no coding agent on the phone. Only the model is remote.
+- In AI mode Iris has no fixed sentences. Interim messages and answers come from the model (`say` events); the app only merges and shows them. `PersonaPack` templates are for the Brain's offline replies.
+- A persona pack changes wording, never behaviour: do not branch on the persona in capability code.
+- Tokens and keys are added in the HTTP layer for their own host only and never cross into the core.
 
 # Gotchas
 - `-Piris.abis=arm64-v8a` builds the core for one ABI. Without it every build compiles the core four times.
 - The Brain loads `libonnxruntime.so` from the `onnxruntime-android` dependency; `verify<Variant>OnnxRuntime` stops an assemble whose APK lacks it.
 - The `core` submodule must point at a commit on iris-core `main`, never at a branch commit (branches are deleted after merge).
+- Cleartext HTTP is allowed for `127.0.0.1` only (local MCP servers such as Metrolist). Do not widen it.
+- Metrolist's MCP server only runs while its UI exists; an unreachable server is a normal case, not an error to log as a crash.
 
 # Git and releases
 - Branch from `main`, open a PR, squash-merge; GitHub deletes merged branches. Stack dependent PRs on each other.

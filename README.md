@@ -84,6 +84,8 @@ The training pipeline of the Brain is in [`nlu/`](nlu/README.md); its architectu
 
 ## Documentation
 
+**Plan:** [Roadmap](docs/ROADMAP.md) (phases, status, open decisions; in German).
+
 [Rust core](docs/ARCHITECTURE_CORE.md) · [Direction: tools, modules, skills](https://github.com/madebycli/iris-core/blob/main/docs/adr/0007-tools-modules-skills.md) · [Brain](docs/ARCHITECTURE_BRAIN.md) · [Dialogue layer](docs/DIALOGUE.md) · [Native skills](docs/NATIVE_SKILLS.md) ·
 [Tasks.org integration](docs/TASKS_ORG.md) · [Anime tracker interface](docs/TRACKER_CONTRACT.md) · [Orion adaptation map](docs/ORION_UI.md) ·
 [Contributing](docs/CONTRIBUTING.md)
