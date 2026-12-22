@@ -1,23 +1,36 @@
 package app.iris.core
 
 import app.iris.agent.host.HostTurn
+import org.json.JSONObject
 import uniffi.iris_ffi.Phone
 
 /**
- * The [phone] as the core sees it, noting in the current turn when something is done with it. Should the core fail in the middle of a
- * turn, this is all that is left to tell whether the request may be carried out a second time.
+ * The [phone] as the core sees it, noting in the current turn what is done with it. Should the core fail in the middle of a turn, this
+ * is all that is left to tell whether the request may be carried out a second time, and whether a part of it is done. Everything that
+ * changes something is listed here; the rest only reads.
  */
 internal class WatchedPhone(private val phone: Phone, private val turn: () -> HostTurn) : Phone by phone {
-    private inline fun <T> acting(action: () -> T): T { turn().acted = true; return action() }
+    /** An [action] counts as begun even if it throws, and as done only when its result says that it [worked]. */
+    private inline fun <T> acting(worked: (T) -> Boolean, action: () -> T): T {
+        val turn = turn()
+        turn.acted = true
+        return action().also { if (worked(it)) turn.succeeded = true }
+    }
 
-    override fun call(action: String, args: String) = acting { phone.call(action, args) }
-    override fun putEntry(entry: String) = acting { phone.putEntry(entry) }
-    override fun deleteEntry(id: String) = acting { phone.deleteEntry(id) }
-    override fun createTask(task: String) = acting { phone.createTask(task) }
-    override fun createEvent(event: String) = acting { phone.createEvent(event) }
-    override fun setAlarm(alarm: String) = acting { phone.setAlarm(alarm) }
-    override fun showAlarms() = acting { phone.showAlarms() }
-    override fun device(action: String) = acting { phone.device(action) }
-    override fun restore(token: String) = acting { phone.restore(token) }
-    override fun replyTo(key: String, message: String) = acting { phone.replyTo(key, message) }
+    override fun call(action: String, args: String) = acting(::ok) { phone.call(action, args) }
+    override fun device(action: String) = acting(::ok) { phone.device(action) }
+    override fun putEntry(entry: String) = acting({ true }) { phone.putEntry(entry) }
+    override fun deleteEntry(id: String) = acting({ it }) { phone.deleteEntry(id) }
+    override fun schedule(entry: String) = acting({ it }) { phone.schedule(entry) }
+    override fun unschedule(id: String) = acting({ true }) { phone.unschedule(id) }
+    override fun keep(key: String, value: String?) = acting({ true }) { phone.keep(key, value) }
+    override fun createTask(task: String) = acting({ it != null }) { phone.createTask(task) }
+    override fun createEvent(event: String) = acting({ it != null }) { phone.createEvent(event) }
+    override fun setAlarm(alarm: String) = acting({ it != null }) { phone.setAlarm(alarm) }
+    override fun showAlarms() = acting({ it }) { phone.showAlarms() }
+    override fun restore(token: String) = acting({ it }) { phone.restore(token) }
+    override fun replyTo(key: String, message: String) = acting({ it }) { phone.replyTo(key, message) }
+
+    /** `{"ok": true, ...}`, as the phone's own actions and the device answer. */
+    private fun ok(result: String): Boolean = runCatching { JSONObject(result).optBoolean("ok") }.getOrDefault(false)
 }
