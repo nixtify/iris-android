@@ -1,6 +1,5 @@
 package app.iris.agent.host
 
-import android.Manifest
 import android.app.Application
 import android.content.ComponentName
 import android.content.Context
@@ -9,7 +8,6 @@ import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
-import android.provider.CalendarContract
 import androidx.test.core.app.ApplicationProvider
 import app.iris.assistant.ChatCard
 import app.iris.skills.FavoritesService
@@ -37,7 +35,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import org.robolectric.shadows.ShadowContentResolver
 import org.stypox.dicio.iris.memory.MemoryStore
 import org.stypox.dicio.iris.shortcuts.UserAction
 import org.stypox.dicio.iris.shortcuts.UserActionType
@@ -89,7 +86,7 @@ class AgentHostActionsTest {
         val both = CountDownLatch(2)
         var together = true
         val day = today.plusDays(1)
-        calendar(FakeCalendar({ both.countDown(); if (!both.await(5, TimeUnit.SECONDS)) together = false }, event("Zahnarzt", day, 9, 10)))
+        FakeCalendar({ both.countDown(); if (!both.await(5, TimeUnit.SECONDS)) together = false }, FakeCalendar.event("Zahnarzt", day, 9, 10)).install(context)
         val answers = Collections.synchronizedMap(mutableMapOf<String, JSONObject>())
         listOf("calendar.show", "calendar.next").map { name -> thread { answers[name] = if (name == "calendar.show") call(name, "date" to day.toString()) else call(name) } }.forEach { it.join(20_000) }
         assertTrue("the calls ran one after the other", together)
@@ -102,7 +99,7 @@ class AgentHostActionsTest {
     @Test fun appointmentsFollowTheContract() {
         assertEquals("""{"ok":false,"error":"denied"}""", actions.call("calendar.show", "{}"))
         val utc = today.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-        calendar(FakeCalendar({}, FakeCalendar.Event("Ausflug", utc, utc + 86_400_000, allDay = true), event("", today, 23, 24)))
+        FakeCalendar({}, FakeCalendar.Event("Ausflug", utc, utc + 86_400_000, allDay = true), FakeCalendar.event("", today, 23, 24)).install(context)
         val events = call("calendar.show").getJSONArray("events")
         assertEquals("""{"date":"$today","all_day":true,"start":null,"end":null,"title":"Ausflug"}""", events.getJSONObject(0).toString())
         assertEquals("""{"date":"$today","all_day":false,"start":"23:00","end":"00:00","title":"Ohne Titel"}""", events.getJSONObject(1).toString())
@@ -187,16 +184,6 @@ class AgentHostActionsTest {
         assertEquals("unavailable", call("research.ask", "question" to "Wie hoch ist der höchste Berg?").getString("error"))
         assertEquals("denied", call("call.start", "contact" to "Oma").getString("error"))
         assertNull(seen.last())
-    }
-
-    private fun event(title: String, day: LocalDate, from: Int, to: Int): FakeCalendar.Event {
-        val start = day.atStartOfDay(zone)
-        return FakeCalendar.Event(title, start.plusHours(from.toLong()).toInstant().toEpochMilli(), start.plusHours(to.toLong()).toInstant().toEpochMilli())
-    }
-
-    private fun calendar(provider: FakeCalendar) {
-        shadowOf(context).grantPermissions(Manifest.permission.READ_CALENDAR)
-        ShadowContentResolver.registerProviderInternal(CalendarContract.AUTHORITY, provider)
     }
 
     private fun app(label: String, pkg: String) {

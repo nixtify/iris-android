@@ -25,6 +25,8 @@ class Line(
 ) {
     var text by mutableStateOf(text)
     var card by mutableStateOf(card)
+    /** Further cards of an answer about several things. */
+    var moreCards by mutableStateOf<List<app.iris.assistant.ChatCard>>(emptyList())
     /** True while the answer is being made; the line then shows what is happening and becomes the reply itself. */
     var working by mutableStateOf(false)
     var status by mutableStateOf<String?>(null)
@@ -266,14 +268,14 @@ class HomeViewModel @Inject constructor(
         draft = ""
         suggestions = emptyList()
         answerJob = viewModelScope.launch {
-            // A long task (listening to a song) shows its own card while the answer is being made.
+            // Something that is about to cover the conversation (an opened app) shows its card before the answer exists.
             val watcher = launch { assistant.progress.collect { c -> thinking.card = c; thinking.working = c == null } }
             val steps = launch { assistant.status.collect { thinking.status = it } }
             val announcer = launch { assistant.announce.collect { line -> voice.speak(line, null) } }
             val reply = try {
                 if (selectedToken == null) assistant.respond(clean) else assistant.chooseSuggestion(selectedToken)
             } catch (e: CancellationException) {
-                lines.remove(thinking); throw e
+                giveUp(thinking); throw e
             } catch (e: Exception) {
                 app.iris.log.IrisLog.w("Assistant", "respond failed: ${e.javaClass.simpleName}")
                 // Never the loading dots as an answer: they would stay in the conversation for good.
@@ -283,17 +285,22 @@ class HomeViewModel @Inject constructor(
             // An instant local answer still shows the working bubble for a moment, so it reads like a conversation.
             if (!reply.quiet) try {
                 kotlinx.coroutines.delay((MIN_THINKING_MS - (android.os.SystemClock.elapsedRealtime() - askedAt)).coerceAtLeast(0L))
-            } catch (e: CancellationException) { lines.remove(thinking); throw e }
+            } catch (e: CancellationException) { giveUp(thinking); throw e }
             // The working bubble itself becomes the reply: nothing is removed and added, so nothing can be left behind.
             if (reply.text.isNotBlank() || reply.card != null) {
                 thinking.status = null; thinking.working = false
                 thinking.text = if (reply.quiet) "" else reply.text
-                thinking.card = reply.card
+                thinking.card = reply.card; thinking.moreCards = reply.moreCards
             } else lines.remove(thinking)
             suggestions = if (settings.clarificationClouds.value) reply.suggestions else emptyList()
             (reply.spoken ?: reply.text).takeIf { it.isNotBlank() }?.let { voice.speak(it, reply.spokenLanguage) }
         }
         return answerJob!!
+    }
+
+    /** The answer will not come any more. A card already on screen says what was done and stays (the app that was opened); an empty bubble goes. */
+    private fun giveUp(thinking: Line) {
+        if (thinking.card == null) lines.remove(thinking) else { thinking.working = false; thinking.status = null }
     }
 
     private companion object { const val MIN_THINKING_MS = 700L }

@@ -1,0 +1,192 @@
+package app.iris.assistant
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import app.iris.agent.AgentResult
+import app.iris.agent.AgentSettings
+import app.iris.agent.AgentTexts
+import app.iris.agent.AgentTurns
+import app.iris.agent.PlainText
+import app.iris.agent.host.HostTurn
+import app.iris.agent.host.TurnView
+import app.iris.brain.BrainRuntime
+import app.iris.core.EntryCards
+import app.iris.skills.OnlineService
+import java.util.Locale
+import kotlinx.coroutines.flow.MutableStateFlow
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import org.json.JSONArray
+import org.json.JSONObject
+import org.stypox.dicio.iris.memory.MemoryDoc
+import org.stypox.dicio.iris.memory.MemoryStore
+import org.stypox.dicio.iris.nlu.Fallback
+import org.stypox.dicio.iris.provider.CloudProviderId
+import org.stypox.dicio.iris.provider.IrisCloudPreferences
+
+/**
+ * The language model's part of the conversation. Every request goes to the core's `agent_turn` first; the core decides whether the
+ * model or the phone answers. Null always means: the phone answers.
+ */
+internal class AgentAnswers(
+    private val context: Context,
+    private val conv: Conversation,
+    private val log: TurnLog,
+    private val lookups: OnlineLookups,
+    private val status: MutableStateFlow<String?>,
+    /** Shows the card of an app that is about to cover the conversation. */
+    private val progress: MutableStateFlow<ChatCard?>,
+) {
+    private val turns = AgentTurns(context)
+    private val history = AgentHistory()
+    /** Why the model could not answer the current line; it is not asked a second time then. */
+    private var failure: String? = null
+    /** What the user is told with the phone's answer to the current line: why it is not the model's. */
+    private var notice: String? = null
+
+    private val view = object : TurnView {
+        override fun status(text: String?) { status.value = text }
+        override fun leaving(card: ChatCard) { progress.value = card }
+    }
+
+    /** A new line of the user begins. */
+    fun begin() { failure = null; notice = null }
+
+    /** The model's answer to [input], or null when the core gave it to the phone, or the model failed and the phone steps in. */
+    suspend fun turn(input: String, lang: String): Reply? = ask(input, lang, AgentSettings.mode(context))
+
+    /** The phone's assistant could not answer [input] and asks the model itself: here a failure is the answer. */
+    suspend fun handOver(input: String, lang: String): Reply {
+        if (failure == null) ask(input, lang, AgentSettings.Mode.AI_FIRST)?.let { return it }
+        notice = null
+        log.route = "ai_failed"; log.reason = failure.orEmpty()
+        return Reply(AgentTexts(context, lang).failure(failure ?: "network"), ok = false)
+    }
+
+    private suspend fun ask(input: String, lang: String, mode: AgentSettings.Mode): Reply? {
+        val settings = AgentSettings.settings(context, mode)
+        val online = mode != AgentSettings.Mode.LOCAL
+        val request = JSONObject().put("text", input.trim()).put("lang", lang).put("online", connected())
+            .put("settings", settings).put("options", AgentSettings.options(context))
+            .put("memory", if (online && MemoryStore.useMemory(context)) MemoryDoc.forPrompt(MemoryStore.read(context)) else "")
+            .put("history", if (online) history.forModel(settings.getJSONObject("models").toString()) else JSONArray())
+        val host = HostTurn(context, lang, view)
+        val answered = turns.turn(request, host, sending(lang))
+        status.value = null
+        return when (val result = answered) {
+            null -> null
+            is AgentResult.Local -> {
+                log.reason = result.reason
+                if (result.reason == "offline") failure = "offline"
+                if (result.offline) notice = AgentTexts(context, lang).offline()
+                null
+            }
+            is AgentResult.Turn -> finish(result, host)
+        }
+    }
+
+    private fun sending(lang: String): () -> Unit { val thinking = AgentTexts(context, lang).thinking(); return { status.value = thinking } }
+
+    private fun finish(result: AgentResult.Turn, host: HostTurn): Reply? {
+        val texts = AgentTexts(context, host.lang)
+        val done = result.done
+        if (result is AgentResult.Failed) {
+            failure = result.error
+            // nothing was carried out yet, so the phone can take the whole request; otherwise it would do things twice
+            if (done.actions.isEmpty() && result.fallback != AgentResult.Fallback.ERROR) {
+                notice = when {
+                    result.fallback == AgentResult.Fallback.LOCAL_WITH_NOTICE -> texts.unreachable()
+                    texts.needsTheUser(result.error) -> texts.failure(result.error)
+                    else -> null
+                }
+                return null
+            }
+        }
+        log.skill = "agent"; log.reason = result.reason
+        log.netPath = "agent (${done.actions.joinToString(",") { it.id }.ifBlank { "no tools" }})"
+        log.holds += history.holds()
+        done.actions.forEach { log.holds += Privacy.ofAction(it.id); log.places += Privacy.places(it) }
+        val cards = (host.cards() + done.replies.filter { it.entries.isNotEmpty() }.map { EntryCards.card(context, it.entries, host.german, it.cardTitle) }).distinct().takeLast(MAX_CARDS)
+        fun reply(text: String, ok: Boolean = true) = Reply(text, ok = ok, card = cards.firstOrNull(), moreCards = cards.drop(1))
+        return when (result) {
+            is AgentResult.Answer -> {
+                log.route = "ai"
+                reply(PlainText.of(result.text) + if (result.truncated) " " + texts.truncated() else "")
+            }
+            is AgentResult.Confirm -> {
+                log.route = "ai"; log.netPath += " asks before ${result.id}"
+                log.holds += Privacy.ofAction(result.id)
+                val service = OnlineService.LYRICS.takeIf { result.id == "lyrics.show" }
+                val question = service?.let { lookups.question(it, host.locale) } ?: texts.question(result.id, result.args)
+                conv.pending = Pending.AgentConfirm(question, host.lang, service)
+                reply(question)
+            }
+            is AgentResult.Failed -> {
+                log.route = "ai_failed"; log.netPath += " failed: ${result.error}"
+                reply(if (done.actions.isEmpty()) texts.failure(result.error) else texts.failedAfter(result.error, done.replies.map { it.text }.filter { it.isNotBlank() }), ok = false)
+            }
+        }
+    }
+
+    /**
+     * The user's answer to the question before an action. A yes or no goes to the core. A word or two that is neither gets the question
+     * again; a whole sentence is a new request (null), and the action is not carried out.
+     */
+    suspend fun answer(open: Pending.AgentConfirm, input: String): Reply? {
+        val texts = AgentTexts(context, open.lang)
+        val yes = when {
+            EntryCards.isDismissal(input) -> false
+            else -> BrainRuntime.understand(context, conv.dialog.brainContext("confirm", ""), input)?.act?.takeIf { it.p >= SURE }?.let { act ->
+                when (act.label) { "op_confirm" -> true; "op_deny" -> false; else -> null }
+            }
+        }
+        if (yes == null && Fallback.wordCount(input) <= 2) { log.skill = "agent"; return Reply(texts.yesOrNo(open.question), ok = false) }
+        conv.pending = null
+        if (yes == null) { turns.drop(); return null }
+        if (yes) open.service?.let(lookups::allow)
+        val host = HostTurn(context, open.lang, view)
+        val result = turns.confirm(yes, host, sending(open.lang))
+        val answered = (result as? AgentResult.Turn)?.let { finish(it, host) }
+        if (answered != null && (yes || result !is AgentResult.Failed)) return answered
+        // the phone cannot take over a bare "yes"; after a no there is nothing left to do, whatever the model would have said
+        notice = null; log.skill = "agent"
+        return if (yes) Reply(texts.failure(failure ?: "protocol"), ok = false).also { log.route = "ai_failed" } else Reply(texts.declined())
+    }
+
+    /** The user dismissed the question before an action. Returns at once. */
+    fun drop() = turns.drop()
+
+    /** Keeps the finished line for the model's next turn. */
+    fun remember(input: String, reply: Reply) {
+        if (AgentSettings.noModel(context) != null || !reply.ok) return
+        if (log.skill == "agent") return history.add(input, reply.text, log.skills)
+        val question = Privacy.question(log.skills, input, log.places)
+        if (question == Privacy.HIDDEN) return
+        val answer = Privacy.answer(log.skills, reply.text).let { if (it == Privacy.HIDDEN) AgentTexts(context, if (Locale.getDefault().language == "de") "de" else "en").answeredOnThePhone() else it }
+        history.add(question, answer, emptySet())
+    }
+
+    /** [reply] as the user gets it: with what they should know about who answered. */
+    fun withNotice(reply: Reply, hint: String?): Reply {
+        val before = notice
+        if (before == null && hint == null) return reply
+        val shown = listOfNotNull(before, reply.text.takeUnless { reply.quiet || it.isBlank() }, hint)
+        // the hint about a setting is for reading; why the phone answered is said
+        val spoken = if (before == null) reply.spoken ?: reply.text else listOf(before, reply.spoken ?: reply.text).filter { it.isNotBlank() }.joinToString(" ")
+        return reply.copy(text = shown.joinToString("\n\n"), spoken = spoken, quiet = false)
+    }
+
+    /** Whether the chosen model can be reached: a server on this phone needs no network. */
+    private fun connected(): Boolean {
+        if (IrisCloudPreferences.provider(context) == CloudProviderId.CUSTOM && IrisCloudPreferences.customUrl(context).toHttpUrlOrNull()?.host in setOf("127.0.0.1", "localhost")) return true
+        val network = context.getSystemService(ConnectivityManager::class.java) ?: return false
+        return network.getNetworkCapabilities(network.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+    }
+
+    private companion object {
+        /** Below this a "yes" is not sure enough to act on. */
+        const val SURE = 0.6f
+        /** A question about two or three things shows a card for each. */
+        const val MAX_CARDS = 3
+    }
+}

@@ -27,6 +27,8 @@ internal sealed interface Pending {
     data class AppChoose(val heard: String, val apps: List<Pair<String, String>>) : Pending
     data class CallChoose(val entries: List<ChatCard.Contacts.Entry>) : Pending
     data class Confirm(val draft: CalendarDraft, val calendar: DeviceCalendar, val start: Instant, val zone: ZoneId) : Pending
+    /** The model wants to do something that needs the user's yes; the core holds its turn meanwhile. [service] gets the request's data and is allowed by the same yes. */
+    data class AgentConfirm(val question: String, val lang: String, val service: OnlineService?) : Pending
     /** The online AI proposed clean titles / lists; nothing changes before the user's yes. */
     data class Organize(val changes: List<EntryOrganizer.Change>) : Pending
 }

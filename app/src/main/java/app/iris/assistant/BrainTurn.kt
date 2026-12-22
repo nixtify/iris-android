@@ -15,7 +15,6 @@ import org.stypox.dicio.iris.memory.TurnRoute
 import org.stypox.dicio.iris.nlu.Fallback
 import org.stypox.dicio.iris.nlu.Prediction
 import org.stypox.dicio.iris.provider.CloudBrain
-import org.stypox.dicio.iris.provider.IrisCloudPreferences
 
 /**
  * One turn of the on-device network: the conversation state and the sentence go to the network; it names the function or
@@ -58,7 +57,7 @@ internal class BrainTurn(
         // A follow-up to an answer of the online AI ("and the fifth one?") belongs to that conversation, not to a local list or a question back.
         val aiTurn = SharedTurns.lastRoute() == TurnRoute.CLOUD && ai.answeredRecently()
         val vague = act.label == "none" || act.p < NET_MIN_CONFIDENCE || act.label in setOf("op_list", "op_revise", "op_repeat", "op_say_again", "op_pick", "op_answer") || act.label.startsWith("smalltalk")
-        if (open == null && online && aiTurn && vague && IrisCloudPreferences.followUpsToAi(context)) {
+        if (open == null && online && aiTurn && vague && ai.takesFollowUps) {
             log.netPath = "online AI (follow-up)"; log.netPlan = "follow-up of the AI turn"
             // a follow-up to a researched answer goes to the research AI again, with the question it refers to
             val prev = ai.lastResearch?.takeIf { ai.answeredRecently() && CloudBrain.researchEnabled(context) }
@@ -104,7 +103,7 @@ internal class BrainTurn(
         val readings = Clarifier.offers(top, text, de, u.heads.filterValues { it.p >= .5f && it.label != "none" }.mapValues { it.value.label })
         log.netPlan = when (plan) { is Fallback.Plan.Clarify -> "Clarify ${plan.first}/${plan.second}"; is Fallback.Plan.Suggest -> "Suggest ${plan.labels.joinToString("/")}"; is Fallback.Plan.Knowledge -> "Knowledge"; is Fallback.Plan.Fragment -> "Fragment"; is Fallback.Plan.Unknown -> "Unknown"; is Fallback.Plan.Run -> "Run" }
         // Knowledge and web questions: with the online AI allowed they go there straight away, whatever the near misses were.
-        if (online && IrisCloudPreferences.knowledgeToAi(context) && plan !is Fallback.Plan.Run && askedKnowledge(text))
+        if (online && ai.takesKnowledge && plan !is Fallback.Plan.Run && askedKnowledge(text))
             return ai.askProvider(text, lang, research = true).also { log.netPath = "online AI (knowledge)"; log.reason = "ai_knowledge" }
         return when (plan) {
             is Fallback.Plan.Clarify -> { conv.pending = Pending.Choose2(plan.first, plan.second, text); conv.offer(readings, Reply(conv.fallbackMessage(plan, de, online), ok = false)) }

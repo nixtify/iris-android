@@ -151,10 +151,10 @@
     <string name="voice_title">Voice output</string>
     <string name="voice_desc">Voice engines, the voice Iris speaks with</string>
     <string name="ai_title">AI assistant</string>
-    <string name="ai_desc">An online AI for what Iris cannot do herself</string>
+    <string name="ai_desc">Which online AI helps, and how much it takes on</string>
     <string name="ai_section_online">Online AI</string>
     <string name="ai_enable">Use an online AI</string>
-    <string name="ai_enable_desc">Questions Iris cannot answer herself go to an AI of your choice. Off: nothing leaves the phone.</string>
+    <string name="ai_enable_desc">An AI of your choice helps Iris. How much it takes on is set below. Off: no request goes to an online AI.</string>
     <string name="ai_key_saved">Saved, encrypted on this phone</string>
     <string name="ai_key_missing">Not entered yet</string>
     <string name="ai_key_label">API key</string>

@@ -2,7 +2,7 @@ package com.anisync.android.presentation.settings.ai
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -118,7 +118,7 @@ internal fun AiProviderBody(
         ProviderAccess(state.provider, state, viewModel, onOpenLumoSignIn, open)
         ProviderModel(state.provider, state, viewModel, open)
     }
-    if (!compact) Note(stringResource(R.string.ai_assistant_note))
+    if (!compact) Note(stringResource(if (state.limit == null) R.string.ai_assistant_note else R.string.ai_assistant_note_talks))
 
     // Who answers knowledge questions
     SettingsSectionLabel(stringResource(R.string.ai_section_research))
@@ -138,7 +138,7 @@ internal fun AiProviderBody(
     Note(stringResource(R.string.ai_research_explain_desc))
 
     // What it takes on
-    Routing()
+    if (state.limit == null) AiUse() else TalkRouting()
     Organizing(open)
 
     SettingsSectionLabel(stringResource(R.string.ai_section_memory))
@@ -182,16 +182,24 @@ internal fun Note(text: String) {
 @Composable
 internal fun Busy(on: Boolean) { if (on) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) }
 
+/** For a model that can act: how much of the work it gets. The core decides the rest. */
 @Composable
-private fun Routing() {
+private fun AiUse() {
+    val context = LocalContext.current
+    var level by remember { mutableStateOf(IrisCloudPreferences.aiLevel(context)) }
+    SettingsSectionLabel(stringResource(R.string.ai_section_routing))
+    SettingsGroup { AiLevelSlider(level) { level = it; IrisCloudPreferences.setAiLevel(context, it) } }
+}
+
+/** For a model that can only talk: what the phone's assistant asks it. */
+@Composable
+private fun TalkRouting() {
     val context = LocalContext.current
     var knowledge by remember { mutableStateOf(IrisCloudPreferences.knowledgeToAi(context)) }
     var followUps by remember { mutableStateOf(IrisCloudPreferences.followUpsToAi(context)) }
     var talk by remember { mutableStateOf(IrisCloudPreferences.conversationsToAi(context)) }
-    var level by remember { mutableStateOf(IrisCloudPreferences.aiLevel(context)) }
     SettingsSectionLabel(stringResource(R.string.ai_section_routing))
     SettingsGroup {
-        AiLevelSlider(level) { level = it; IrisCloudPreferences.setAiLevel(context, it) }
         SwitchSettingsItem(icon = Icons.Outlined.Lightbulb, title = stringResource(R.string.ai_knowledge_title), subtitle = stringResource(R.string.ai_knowledge_desc),
             checked = knowledge, onCheckedChange = { knowledge = it; IrisCloudPreferences.setKnowledgeToAi(context, it) })
         SwitchSettingsItem(icon = Icons.AutoMirrored.Outlined.Reply, title = stringResource(R.string.ai_followups_title), subtitle = stringResource(R.string.ai_followups_desc),
@@ -201,7 +209,7 @@ private fun Routing() {
     }
 }
 
-/** How readily sentences go to the online AI: four steps, the label and one short line say what the step means. */
+/** How much the online AI takes on: four steps, the label and one short line say what the step means. */
 @Composable
 private fun AiLevelSlider(level: Int, onChange: (Int) -> Unit) {
     val names = listOf(R.string.ai_level_1, R.string.ai_level_2, R.string.ai_level_3, R.string.ai_level_4)
@@ -209,8 +217,9 @@ private fun AiLevelSlider(level: Int, onChange: (Int) -> Unit) {
     val index = (level - 1).coerceIn(0, 3)
     androidx.compose.material3.Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(stringResource(R.string.ai_level_title), style = MaterialTheme.typography.titleMedium)
+        // with large text the level goes below the title instead of breaking inside the word
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(stringResource(R.string.ai_level_title), modifier = Modifier.padding(end = 12.dp), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(names[index]), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
         }
         androidx.compose.material3.Slider(

@@ -39,14 +39,13 @@ import org.stypox.dicio.iris.nlu.Fallback
 import org.stypox.dicio.iris.provider.IrisCloudPreferences
 
 /**
- * The assistant: turns one line of text into one reply. Small talk, time and date, alarms and timers are
- * answered on the phone; everything else goes to the AI provider the user set up, if any. Nothing here
- * claims an action happened unless Android reported it, and nothing is sent anywhere unless the user
+ * The assistant: turns one line of text into one reply. The core's agent decides who answers, the language model the user set up or
+ * the phone itself. Nothing here claims an action happened unless Android reported it, and nothing is sent anywhere unless the user
  * enabled a provider.
  *
- * This class holds the order in which a line is tried (the Rust core, the AI-use level, favorites, the network) and the
+ * This class holds the order in which a line is tried (the agent, then on the phone the Rust core, favorites, the network) and the
  * bookkeeping around a turn (log, shared memory). The answers themselves come from the parts it wires together:
- * [BrainTurn] for the network's decision, [FrameRunner] for the function it names, [OpenQuestions] for answers to Iris's
+ * [AgentAnswers] for the model, [BrainTurn] for the network's decision, [FrameRunner] for the function it names, [OpenQuestions] for answers to Iris's
  * own questions, [OnlineAi] for the online AI. They share one [Conversation] and one [TurnLog].
  */
 @Singleton
@@ -65,7 +64,7 @@ class Assistant internal constructor(
     private val favoritesService = FavoritesService(context)
     private val overview = OverviewService(context, alarms, weather)
     val contacts = ContactsService(context)
-    /** A card shown while a long task runs (listening to a song). */
+    /** The card of an app that is about to cover the conversation, shown before the answer is there. */
     val progress = MutableStateFlow<ChatCard?>(null)
     /** What is happening right now, in the user's words ("Lumo wird befragt …"); null when nothing worth naming. */
     val status = MutableStateFlow<String?>(null)
@@ -74,9 +73,10 @@ class Assistant internal constructor(
 
     private val log = TurnLog(context)
     private val conv = Conversation(appSettings)
-    private val ai = OnlineAi(context, log, status)
     private val phone = PhoneActions(context, conv, log, announce, favoritesService, device, system, contacts)
     private val lookups = OnlineLookups(context, conv)
+    private val agent = AgentAnswers(context, conv, log, lookups, status, progress)
+    private val ai = OnlineAi(context, log, status, agent)
     private val favorites = FavoriteAnswers(favoritesService, conv, log)
     private val calendarAnswers = CalendarAnswers(calendar, conv)
     private val intents = IntentAnswers(context, alarms, weather, calendar, calendarAnswers, conv, log)
@@ -101,7 +101,10 @@ class Assistant internal constructor(
     fun dismissSuggestions() { conv.offers = emptyList() }
 
     /** The user dismissed whatever Iris was waiting for (a swipe, the end of the voice conversation): all open questions go, and nothing else. */
-    fun cancelOpenQuestion() = conv.cancelOpenQuestion()
+    fun cancelOpenQuestion() {
+        if (conv.pending is Pending.AgentConfirm) agent.drop()
+        conv.cancelOpenQuestion()
+    }
 
     /** What answered the last line (for tests and diagnostics): route, skill and the network's view. */
     fun lastLogNote(): String = log.note()
@@ -113,7 +116,7 @@ class Assistant internal constructor(
 
     private suspend fun respondTurn(input: String, pickedToken: String?): Reply {
         status.value = null
-        log.reset()
+        log.reset(); agent.begin()
         if (awaitingAnswer) log.holds += Privacy.DIALOG
         val answered = try {
             if (pickedToken != null) {
@@ -153,7 +156,8 @@ class Assistant internal constructor(
         IrisLog.d("Assistant", "turn route=${log.route} reason=${log.reason.trim()} skill=${log.skill} path=${log.netPath} plan=${log.netPlan} ai_on=${LumoPreferences.isEnabled(context)}" +
             " sending_allowed=${AiConsent.given(context)} provider=${IrisCloudPreferences.provider(context)}" +
             " research=${IrisCloudPreferences.researchProvider(context)}")
-        return reply
+        agent.remember(input, reply)
+        return agent.withNotice(reply, ModelHint.next(context, Locale.getDefault()))
     }
 
     /** The phone may be set to English while you speak German: each sentence is judged by its words. */
@@ -166,10 +170,17 @@ class Assistant internal constructor(
         val persona = PersonaDefaults.pack(lang)
         fun say(situation: Situation, slots: Map<String, String>): String = persona.render(situation, slots) ?: ""
 
+        // The model asked whether it may do something: the answer goes back to it, a new request goes on below.
+        (conv.pending as? Pending.AgentConfirm)?.let { open -> agent.answer(open, input)?.let { return it } }
+
         // "Ordne meine Erinnerungen / Aufgaben / Listen": the online AI proposes, Iris shows it and changes nothing before a yes.
         if (conv.pending == null && organizing.enabled()) uniffi.iris_ffi.organizeRequest(text)?.let { what -> return organizing.organizeAll(what, text, lang) }
 
-        // The Rust core answers first: timers, reminders, lists, notes, alarms, the clock, undo and its own questions.
+        // Every request goes to the core's agent, which decides by the user's settings whether the model or the phone answers. Exact things
+        // stay out of it: the answer to a question of the phone's own, a tapped reading, a phrase the user made up.
+        if (conv.pending == null && conv.selectedOffer == null && !favorites.knows(text)) agent.turn(input, lang)?.let { return it }
+
+        // The phone answers. The Rust core's skills first: timers, reminders, lists, notes, alarms, the clock, undo and its own questions.
         // What it does not claim goes to the services below (weather, calendar, school, calls, the online AI, ...).
         if (conv.pending == null) {
             val before = if (organizing.enabled()) organizing.knownIds() else null

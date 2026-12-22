@@ -1,12 +1,17 @@
 package app.iris.core
 
 import android.content.Context
+import androidx.annotation.VisibleForTesting
 import app.iris.agent.AgentHttp
+import app.iris.agent.AgentParts
+import app.iris.agent.AgentText
 import app.iris.agent.host.HostActions
 import app.iris.brain.BrainRuntime
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
 import app.iris.log.IrisLog
+import app.iris.skills.UntisService
+import okhttp3.OkHttpClient
 import org.json.JSONObject
 import uniffi.iris_ffi.IrisCore
 import java.time.ZoneId
@@ -27,7 +32,8 @@ class CoreReply(
 
 /** The Rust core (core/ in this repository), loaded on first use. */
 object CoreBridge {
-    private var core: IrisCore? = null
+    private var parts: AgentParts? = null
+    private val core: IrisCore? get() = parts?.core
     private var broken = false
 
     /** Whether a skill of the core is waiting for an answer (the microphone should open again). */
@@ -45,15 +51,33 @@ object CoreBridge {
     fun cancelQuestion(): Boolean = try { core?.cancelQuestion() ?: false } catch (e: Throwable) { unavailable(e); false }
 
     /** Tests write calendar events here instead of to a device calendar. */
-    @androidx.annotation.VisibleForTesting
+    @VisibleForTesting
     var eventWriterForTests: ((JSONObject) -> String?)? = null
 
+    /** Tests put the model's server and the school's here before the core is loaded. */
+    @VisibleForTesting internal var modelClientForTests: OkHttpClient? = null
+    @VisibleForTesting internal var untisForTests: UntisService? = null
+
     /** The one core of the app, made on first use and told where the trained network is. */
-    private fun engine(context: Context): IrisCore = core ?: IrisCore(AndroidPhone(context.applicationContext, HostActions(context))).also {
-        core = it
-        it.setHttp(AgentHttp(context))
-        BrainFiles.dir(context.applicationContext)?.let { dir -> it.setBrain(dir.absolutePath, BrainFiles.library()) }
+    private fun engine(context: Context): IrisCore = parts(context).core
+
+    private fun parts(context: Context): AgentParts = parts ?: run {
+        val app = context.applicationContext
+        val actions = untisForTests?.let { HostActions(app, it) } ?: HostActions(app)
+        val http = modelClientForTests?.let { AgentHttp(app, it) } ?: AgentHttp(app)
+        val text = AgentText()
+        val core = IrisCore(AndroidPhone(app, actions, text))
+        core.setHttp(http)
+        BrainFiles.dir(app)?.let { dir -> core.setBrain(dir.absolutePath, BrainFiles.library()) }
+        AgentParts(core, http, actions, text).also { parts = it }
     }
+
+    /**
+     * The core and the app's sides of a turn, for [app.iris.agent.AgentTurns] alone, or null when the core cannot be loaded. A turn runs
+     * outside this object's lock: it takes as long as the model does, and the questions the screen asks here must not wait for it.
+     */
+    @Synchronized
+    internal fun agent(context: Context): AgentParts? = if (broken) null else try { parts(context) } catch (e: Throwable) { unavailable(e); null }
 
     /** A reminder just rang (the app's scheduler did it): the core remembers it for "erinnere mich in 10 Minuten nochmal". */
     @Synchronized
@@ -98,7 +122,7 @@ object CoreBridge {
 
     /** Drops the loaded core and everything it remembers (open questions, the list talked about last). For tests. */
     @Synchronized
-    internal fun reset() { core = null }
+    internal fun reset() { parts = null }
 
     /** The core's answer, or null when it is not available or did not claim the sentence. */
     fun ask(context: Context, text: String, lang: String): CoreReply? = run(context) { it.process(text, lang) }
@@ -111,22 +135,25 @@ object CoreBridge {
             val json = JSONObject(call(engine))
             // the core's own classifier may have loaded the network for this sentence: its idle time starts again
             if (engine.brainLoaded()) BrainRuntime.used()
-            if (json.getString("kind") == "unhandled" && json.getString("text").isEmpty()) return null
-            if (json.getString("kind") == "unhandled") return null
-            val card = json.optJSONObject("card")
-            val entries = when (card?.optString("type")) {
-                "entries" -> card.getJSONArray("items").let { a -> List(a.length()) { entryOf(a.getJSONObject(it)) } }
-                "timer" -> listOf(entryOf(card.getJSONObject("entry")))
-                else -> emptyList()
-            }
-            CoreReply(json.getString("text"), json.getString("kind") != "failed", json.optString("skill"), json.optString("intent"), entries, card?.optString("title").orEmpty(),
-                asks = json.getString("kind") == "question")
+            if (json.getString("kind") == "unhandled") null else reply(json)
         } catch (e: Throwable) {
             // A missing or broken native library must never take the assistant down: the Kotlin path answers.
             IrisLog.w("Core", "rust core unavailable: ${e.javaClass.simpleName}: ${e.message?.take(120)}")
             if (e is LinkageError) broken = true
             null
         }
+    }
+
+    /** A reply of the core's skills, as `process` and the `replies` of a turn give it. */
+    internal fun reply(json: JSONObject): CoreReply {
+        val card = json.optJSONObject("card")
+        val entries = when (card?.optString("type")) {
+            "entries" -> card.getJSONArray("items").let { a -> List(a.length()) { entryOf(a.getJSONObject(it)) } }
+            "timer" -> listOf(entryOf(card.getJSONObject("entry")))
+            else -> emptyList()
+        }
+        return CoreReply(json.getString("text"), json.getString("kind") != "failed", json.optString("skill"), json.optString("intent"), entries, card?.optString("title").orEmpty(),
+            asks = json.getString("kind") == "question")
     }
 
     internal fun entryOf(o: JSONObject) = LocalEntry(

@@ -11,4 +11,57 @@
     <string name="agent_status_school">Asking Untis …</string>
     <string name="agent_status_research">Researching …</string>
     <string name="agent_status_tracker">Asking the anime tracker …</string>
+
+    <string name="agent_today">today</string>
+    <string name="agent_tomorrow">tomorrow</string>
+    <string name="agent_own_server">Your AI server</string>
+    <string name="agent_status_thinking">%1$s is thinking …</string>
+
+    <string name="agent_ask_alarm_dismiss_at">Shall I switch off the alarm at %1$s?</string>
+    <string name="agent_ask_alarm_dismiss_next">Shall I switch off the next alarm?</string>
+    <string name="agent_ask_reminder_delete">Shall I delete the reminder “%1$s”?</string>
+    <string name="agent_ask_reminder_clear">Shall I delete all open reminders?</string>
+    <string name="agent_ask_list_remove">Shall I take “%1$s” off the list?</string>
+    <string name="agent_ask_list_remove_from">Shall I take “%1$s” off the list %2$s?</string>
+    <string name="agent_ask_list_clear">Shall I empty the list %1$s?</string>
+    <string name="agent_ask_note_remove">Shall I delete the note “%1$s”?</string>
+    <string name="agent_ask_note_clear">Shall I delete all notes?</string>
+    <string name="agent_ask_calendar_event">Shall I put “%1$s” in your calendar for %2$s?</string>
+    <string name="agent_ask_calendar_event_at">Shall I put “%1$s” in your calendar for %2$s at %3$s?</string>
+    <string name="agent_ask_reply">Shall I send this reply: “%1$s”?</string>
+    <string name="agent_ask_reply_to">Shall I reply to %1$s: “%2$s”?</string>
+    <string name="agent_ask_call">Shall I call %1$s?</string>
+    <string name="agent_ask_anime_progress">Shall I set “%1$s” to episode %2$d?</string>
+    <string name="agent_ask_anime_status">Shall I set “%1$s” to %2$s?</string>
+    <string name="agent_ask_anime_refresh">Shall I ask the tracker app to refresh?</string>
+    <string name="agent_ask_memory_remember">Shall I remember “%1$s”?</string>
+    <string name="agent_ask_memory_forget">Shall I forget “%1$s”?</string>
+    <string name="agent_ask_generic">Shall I do that?</string>
+    <string name="agent_ask_again">Please say yes or no.</string>
+    <string name="agent_ask_favorite">Shall I run “%1$s”?</string>
+
+    <string name="agent_confirm_no">Okay, I will not do it.</string>
+
+    <string name="agent_fail_authentication">%1$s rejected the key. Check it in Settings, AI assistant.</string>
+    <string name="agent_fail_credits">The credit at %1$s is used up.</string>
+    <string name="agent_fail_rate_limit">%1$s is getting too many requests right now. Try again in a moment.</string>
+    <string name="agent_fail_network">%1$s could not be reached.</string>
+    <string name="agent_fail_cancelled">Cancelled.</string>
+    <string name="agent_fail_model">The chosen model is not available at %1$s right now. Pick another one in Settings, AI assistant.</string>
+    <string name="agent_fail_provider">The address of your AI server cannot be used. Check it in Settings, AI assistant.</string>
+    <string name="agent_fail_steps">The AI needed too many steps for that; I stopped it.</string>
+    <string name="agent_fail_protocol">I could not use the answer from %1$s. Please try again.</string>
+    <string name="agent_fail_offline">I need the online AI for that, and you are offline right now.</string>
+    <string name="agent_fail_after_actions">%1$s Part of your request was already running, so I do not start it again from the beginning.</string>
+    <string name="agent_fail_done_before">%1$s Done before that: %2$s</string>
+
+    <string name="agent_notice_unreachable">%1$s could not be reached, so I answered without it.</string>
+    <string name="agent_notice_offline">You are offline, so I answered without the online AI.</string>
+    <string name="agent_truncated">(The answer was cut off.)</string>
+    <string name="agent_history_hidden">(Answered on the phone. The content is private and not shown here.)</string>
+
+    <string name="agent_hint_renewal">The online AI only joins in again once you agree anew. Iris asks you when you open the app.</string>
+    <string name="agent_hint_lumo">Lumo can only answer, not look things up or do them for you, so Iris does that by herself on the phone. If the AI should do it, choose another provider in Settings, AI assistant. Lumo can stay the research AI there.</string>
+    <string name="agent_hint_e2ee">Your model is end-to-end encrypted and can only answer, not look things up or do them for you, so Iris does that by herself on the phone. If the AI should do it, choose a model without “E2EE” in Settings, AI assistant.</string>
+    <string name="agent_hint_no_tools">Your model can only answer, not look things up or do them for you, so Iris does that by herself on the phone. If the AI should do it, choose a model that supports tools in Settings, AI assistant.</string>
 </resources>

@@ -15,6 +15,8 @@ data class Reply(
     val spokenLanguage: String? = null,
     /** Stored interpretations for explicit UI selection; labels are never submitted as new utterances. */
     val suggestions: List<Clarifier.Offer> = emptyList(),
+    /** Further cards below [card], when the question was about several things. */
+    val moreCards: List<ChatCard> = emptyList(),
 )
 
 /** Iris's own phrase for a situation in the language of the current sentence (the persona pack); "" when it has none. */
