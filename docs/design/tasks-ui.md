@@ -15,10 +15,11 @@ erfunden. Tasks.org ist Vorbild für die Felder, Gestaltung und Code stammen nic
 Kopf und Reiter wie in J3. Je Liste eine Zeile: Form `Gem` in der Farbe der Liste, Name, offene Einträge, überfällige nur,
 wenn es welche gibt. Unteraufgaben zählen mit, wie im Core. Ist nichts offen, steht dort "Alles erledigt". Reihenfolge durch langes
 Drücken und Ziehen, TalkBack hat "Nach oben" und "Nach unten". Der Knopf heißt "Neue Liste".
+Suche und "⋮" stehen in der Leiste.
 
 ## Eine Liste
 
-- **Kopf** in der Farbe der Liste, mit offenen und überfälligen Einträgen. Sortierung und "⋮" (umbenennen, Farbe, neuer
+- **Kopf** in der Farbe der Liste, mit offenen und überfälligen Einträgen. Suche, Sortierung und "⋮" (umbenennen, Farbe, neuer
   Abschnitt, auswählen, löschen) sind Symbole in der Leiste. Das Sortierfenster ist dasselbe wie bei den Notizen.
 - **Aufbau:** Einträge ohne Abschnitt, dann jeder Abschnitt mit Name und offenen Einträgen, ganz unten "Erledigt",
   eingeklappt. Eine Abschnittszeile ist 48 dp hoch und klappt als Ganzes. Ein leerer Abschnitt bleibt sichtbar.
@@ -75,6 +76,22 @@ Einträge, ein Schritt.
 Passt "1 von 3" nicht neben den Titel (Regel wie bei den Reitern: Breite unter 360 dp × Schriftfaktor), rückt es unter die
 zweite Zeile.
 
+## Suche [neu: 2.5a]
+
+| Suche | dunkel | 320 dp, 160 % Schrift | dort dunkel |
+|---|---|---|---|
+| ![](sketches/tasks-search-light.png) | ![](sketches/tasks-search-dark.png) | ![](sketches/tasks-search-320dp-160pct-light.png) | ![](sketches/tasks-search-320dp-160pct-dark.png) |
+
+Aufgaben lassen sich durchsuchen wie Notizen [vorläufig 15]. Es gelten die Regeln der [Notizen-Suche](notes-ui.md): Das Feld
+ersetzt den Kopf, dieselben Hinweise bei kurzen Wörtern, ohne Treffer und bei mehr als 50. Anders ist:
+
+- Gesucht wird immer in allen Listen, auch wenn die Suche in einer Liste beginnt: in Titel, Beschreibung und Vermerk.
+- Ein Treffer zeigt Haken, Menge und Titel, die Fundstelle, wenn nicht alles im Titel steht, und die Liste mit ihrem Zeichen
+  in ihrer Farbe. Fälligkeit und Priorität fehlen, dafür öffnet ein Tipp die Einzelheiten.
+- Erledigtes wird mitgefunden, denn oft sucht man, ob etwas schon erledigt ist. Es ist durchgestrichen und steht an der
+  Stelle, die der Core ihm gibt.
+- Abhaken geht direkt im Treffer. Die Zeile bleibt dabei stehen, solange die Suche offen ist.
+
 ## Farben der Listen
 
 Zehn Möglichkeiten: keine (Grau), Rot, Orange, Gelb, Grün, Türkis, Himmelblau, Blau, Violett, Pink. Gespeichert werden
@@ -103,6 +120,7 @@ Kleinbuchstaben besteht; kennt die App einen nicht, zeigt sie Grau. Indigo fehlt
 
 ## Was aus dem Core kommt
 
-Offene Einträge liefert der Core schon, überfällige je Liste und je Eintrag (`overdue`) liefert Paket 2.12 (core PR 52). Was
+Offene Einträge liefert der Core schon, überfällige je Liste und je Eintrag (`overdue`) sowie die Suche
+(`lists::hits`) liefert Paket 2.12 (core PR 52). Was
 überfällig ist, hängt vom Jetzt und der Zeitzone ab, beides gibt die App mit. Die Zahlen je Abschnitt und je Aufgabe
 zählt sie aus dem Inhalt der Liste.
