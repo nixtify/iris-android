@@ -1,6 +1,7 @@
 package app.iris.assistant
 
 import android.content.Context
+import app.iris.agent.AiConsent
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
 import app.iris.local.LocalStore
@@ -21,7 +22,7 @@ class EntryOrganizer(private val context: Context) {
     /** One proposed change, with the entry as it is now. */
     data class Change(val before: LocalEntry, val title: String, val collection: String)
 
-    fun enabled(): Boolean = IrisCloudPreferences.openRouterConsent(context) && IrisCloudPreferences.aiOrganize(context)
+    fun enabled(): Boolean = AiConsent.given(context) && IrisCloudPreferences.aiOrganize(context)
 
     private fun kindOf(e: LocalEntry): String? = when (e.kind) {
         EntryKind.REMINDER -> "reminder"; EntryKind.LIST_ITEM -> "item"; EntryKind.NOTE -> "note"; else -> null

@@ -147,6 +147,32 @@ class WeatherService(private val context: Context) {
         return ChatCard.WeatherHourly(place.name, points, (spanHours - rows.size).coerceAtLeast(0), if (fahrenheit) "°F" else "°C")
     }
 
+    /** The daily forecast as numbers in [unit]; what Breezy did not send stays null. */
+    data class Forecast(val place: String, val unit: String, val days: List<Day>) {
+        data class Day(val date: LocalDate, val condition: String, val low: Int?, val high: Int?, val rain: Int?)
+    }
+
+    /** The coming [days] days from today for [city] (or the usual place), or null when there is no real forecast ([answer] says why). */
+    fun forecast(city: String?, days: Int, locale: Locale): Forecast? {
+        if (!WeatherStore.enabled(context)) return null
+        val place = BreezyData.match(WeatherStore.places(context), city ?: fallbackCity() ?: return null) ?: return null
+        if (!BreezyData.fresh(place, Instant.now())) return null
+        val zone = ZoneId.systemDefault(); val today = LocalDate.now()
+        val fahrenheit = locale.country in FAHRENHEIT_COUNTRIES
+        fun degrees(kelvin: Double?): Int? = kelvin?.let { Math.round(if (fahrenheit) (it - 273.15) * 1.8 + 32 else it - 273.15).toInt() }
+        // a daily row carries no date of its own; its sunrise tells the day
+        val rows = place.days.mapNotNull { d -> d.sunrise?.let { Instant.ofEpochSecond(it).atZone(zone).toLocalDate() to d } }
+            .distinctBy { it.first }.sortedBy { it.first }.filter { !it.first.isBefore(today) }.take(days)
+        if (rows.isEmpty()) return null
+        return Forecast(place.name, if (fahrenheit) "°F" else "°C", rows.map { (date, d) ->
+            Forecast.Day(date, BreezyData.condition(d.condition, locale.language != "de").trimEnd('.'), degrees(d.minKelvin), degrees(d.maxKelvin), d.rain)
+        })
+    }
+
+    /** Whether [city] was named and Breezy Weather shares no such place. */
+    fun unknownPlace(city: String?): Boolean =
+        city != null && WeatherStore.enabled(context) && WeatherStore.places(context).let { it.isNotEmpty() && BreezyData.match(it, city) == null }
+
     data class WeekAnswer(val text: String, val card: ChatCard.WeatherWeek?, val days: List<org.stypox.dicio.iris.dialog.Entity>, val ok: Boolean = true)
 
     /**

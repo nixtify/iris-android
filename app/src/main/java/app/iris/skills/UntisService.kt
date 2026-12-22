@@ -28,8 +28,7 @@ import app.iris.assistant.LessonMark
 /** What a school question comes back with: the full [text], a short [spoken] form (subject names only) and a [card]. */
 data class UntisAnswer(val text: String, val spoken: String?, val card: ChatCard?, val shown: org.stypox.dicio.iris.dialog.ShownList? = null)
 
-class UntisService(private val context: Context) {
-    private val client = UntisClient()
+class UntisService(private val context: Context, internal val client: UntisClient = UntisClient()) {
 
     val configured: Boolean get() = UntisPrefs.configured(context)
     val server: String get() = UntisPrefs.server(context)
@@ -43,24 +42,20 @@ class UntisService(private val context: Context) {
     suspend fun searchSchools(query: String): List<UntisSchool> = try { client.searchSchools(query) } catch (_: UntisException) { emptyList() }
 
     /** A real login, nothing else. Null means it worked. */
-    suspend fun check(): UntisFailure? {
-        if (!configured) return UntisFailure.SETUP
-        return try {
-            val s = client.login(server, school, user, requireNotNull(UntisPrefs.password(context)))
-            client.logout(s)
-            null
-        } catch (e: UntisException) { e.failure }
+    suspend fun check(): UntisFailure? = try { connected { }; null } catch (e: UntisException) { e.failure }
+
+    /** One login, [ask] with it, and the logout. @throws UntisException when Untis is not set up, refuses or cannot be reached. */
+    internal suspend fun <T> connected(ask: suspend (UntisClient.Session) -> T): T {
+        if (!configured) throw UntisException(UntisFailure.SETUP)
+        val session = client.login(server, school, user, requireNotNull(UntisPrefs.password(context)))
+        return try { ask(session) } finally { runCatching { client.logout(session) } }
     }
 
     suspend fun answer(request: UntisRequest, locale: Locale): String = answerStructured(request, locale).text
 
     suspend fun answerStructured(request: UntisRequest, locale: Locale): UntisAnswer {
         val en = locale.language != "de"
-        if (!configured) return UntisAnswer(failureText(UntisFailure.SETUP, en), null, null)
-        var session: UntisClient.Session? = null
-        return try {
-            val s = client.login(server, school, user, requireNotNull(UntisPrefs.password(context)))
-            session = s
+        return try { connected { s ->
             when (request.view) {
                 UntisView.TIMETABLE, UntisView.CANCELLED -> {
                     val to = minOf(request.to, request.from.plusDays(13))
@@ -103,10 +98,8 @@ class UntisService(private val context: Context) {
                     UntisAnswer(messagesText(items, en), messagesSpoken(items, en), messagesCard(items, locale))
                 }
             }
-        } catch (e: UntisException) {
+        } } catch (e: UntisException) {
             UntisAnswer(failureText(e.failure, en), null, null)
-        } finally {
-            session?.let { runCatching { client.logout(it) } }
         }
     }
 
@@ -160,7 +153,7 @@ class UntisService(private val context: Context) {
     }
 
     /** One actual upcoming/running lesson, with its own room. Never substitute a whole timetable. */
-    private fun singleLessonAnswer(allLessons: List<UntisLesson>, exams: List<UntisExam>, request: UntisRequest, locale: Locale): UntisAnswer {
+    internal fun singleLessonAnswer(allLessons: List<UntisLesson>, exams: List<UntisExam>, request: UntisRequest, locale: Locale): UntisAnswer {
         val lessons = if (request.subjectHint == null) allLessons else allLessons.filter { org.stypox.dicio.iris.dialog.SubjectMatch.matches(displaySubject(it.subject), request.subjectHint) }
         val strings = context.createConfigurationContext(android.content.res.Configuration(context.resources.configuration).apply { setLocale(locale) })
         val real = java.time.LocalDateTime.now()
@@ -205,11 +198,7 @@ class UntisService(private val context: Context) {
     /** The lessons of a period as plain slots for the timetable query engine; null with a short reason text if Untis cannot be read. */
     suspend fun slotsBetween(from: LocalDate, to: LocalDate, locale: Locale): Pair<List<org.stypox.dicio.iris.dialog.Slot>?, String?> {
         val en = locale.language != "de"
-        if (!configured) return null to failureText(UntisFailure.SETUP, en)
-        var session: UntisClient.Session? = null
-        return try {
-            val s = client.login(server, school, user, requireNotNull(UntisPrefs.password(context)))
-            session = s
+        return try { connected { s ->
             val lessons = client.timetable(s, from, minOf(to, from.plusDays(20)))
             val exams = try { client.exams(s, from, minOf(to, from.plusDays(20))) } catch (_: UntisException) { emptyList() }
             val days = (lessons.map { it.date } + exams.map { it.date }).distinct().sorted()
@@ -217,7 +206,7 @@ class UntisService(private val context: Context) {
                 val l = b.lesson
                 org.stypox.dicio.iris.dialog.Slot(l.date, l.start, l.end, displaySubject(l.subject), SchoolSchedule.rooms(l.room), l.teacher, lessonMark(l) == LessonMark.CANCELLED)
             }.sortedWith(compareBy({ it.date }, { it.start })) to null
-        } catch (e: UntisException) { null to failureText(e.failure, en) } finally { session?.let { runCatching { client.logout(it) } } }
+        } } catch (e: UntisException) { null to failureText(e.failure, en) }
     }
 
     private fun dayLabelOf(d: LocalDate, locale: Locale): String {
@@ -249,7 +238,7 @@ class UntisService(private val context: Context) {
     }
 
     /** For cards: the long name from the brackets, with its course marker ("Deutsch GK 2"). */
-    private fun displaySubject(raw: String): String = (Regex("\\(([^)]+)\\)").find(raw)?.groupValues?.get(1) ?: raw).replace(Regex("\\s+"), " ").trim()
+    internal fun displaySubject(raw: String): String = (Regex("\\(([^)]+)\\)").find(raw)?.groupValues?.get(1) ?: raw).replace(Regex("\\s+"), " ").trim()
 
     private fun joinNames(names: List<String>, en: Boolean = false) = when (names.size) {
         0 -> ""; 1 -> names[0]; else -> names.dropLast(1).joinToString(", ") + (if (en) " and " else " und ") + names.last()
@@ -319,7 +308,7 @@ class UntisService(private val context: Context) {
         }
     }
 
-    private fun timetableCard(lessons: List<UntisLesson>, view: UntisView, locale: Locale, exams: List<UntisExam>, alternatives: Boolean = false): ChatCard? {
+    internal fun timetableCard(lessons: List<UntisLesson>, view: UntisView, locale: Locale, exams: List<UntisExam>, alternatives: Boolean = false): ChatCard? {
         val dates = (lessons.map { it.date } + exams.map { it.date }).distinct().sorted()
         if (dates.isEmpty()) return null
         val en = locale.language != "de"
@@ -356,17 +345,17 @@ class UntisService(private val context: Context) {
         return days.takeIf { it.isNotEmpty() }?.let { ChatCard.Timetable(it) }
     }
 
-    private fun homeworkCard(items: List<UntisHomework>, locale: Locale): ChatCard? =
+    internal fun homeworkCard(items: List<UntisHomework>, locale: Locale): ChatCard? =
         items.takeIf { it.isNotEmpty() }?.let { list -> ChatCard.Homework(list.map { ChatCard.Homework.Item(displaySubject(it.subject), it.text, it.dueDate?.let { d -> day(d, locale) }, it.completed) }) }
 
-    private fun examsCard(items: List<UntisExam>, locale: Locale): ChatCard? =
+    internal fun examsCard(items: List<UntisExam>, locale: Locale): ChatCard? =
         items.takeIf { it.isNotEmpty() }?.let { list ->
             ChatCard.Exams(list.sortedBy { it.date }.map { x ->
                 ChatCard.Exams.Item(day(x.date, locale), x.start?.let { hm(it) + (x.end?.let { e -> "–" + hm(e) } ?: "") }, displaySubject(x.subject), x.name.takeIf { it.isNotBlank() }, SchoolSchedule.rooms(x.rooms).takeIf { it.isNotBlank() })
             })
         }
 
-    private fun messagesCard(items: List<org.stypox.dicio.iris.untis.UntisMessage>, locale: Locale): ChatCard? =
+    internal fun messagesCard(items: List<org.stypox.dicio.iris.untis.UntisMessage>, locale: Locale): ChatCard? =
         items.takeIf { it.isNotEmpty() }?.let { list ->
             ChatCard.Messages(list.take(6).map { m ->
                 ChatCard.Messages.Item(m.subject, m.sender.takeIf { it.isNotBlank() }, m.sent?.toLocalDate()?.let { d -> d.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)) }, m.preview.takeIf { it.isNotBlank() }, m.unread)
@@ -376,7 +365,7 @@ class UntisService(private val context: Context) {
 
 /** Shared school projection: one block per actual exam/event and unique room names. */
 private fun isTrip(l: UntisLesson): Boolean = SchoolSchedule.isTrip(l)
-private fun lessonMark(l: UntisLesson): LessonMark = when {
+internal fun lessonMark(l: UntisLesson): LessonMark = when {
     l.state == LessonState.CANCELLED -> LessonMark.CANCELLED
     l.state == LessonState.EXAM -> LessonMark.EXAM
     isTrip(l) -> LessonMark.TRIP

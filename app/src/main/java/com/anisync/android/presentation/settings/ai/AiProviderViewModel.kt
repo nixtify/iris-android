@@ -3,6 +3,7 @@ package com.anisync.android.presentation.settings.ai
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.iris.agent.AiConsent
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -22,6 +23,8 @@ import org.stypox.dicio.iris.provider.VenicePrivacy
 
 data class AiProviderUiState(
     val provider: CloudProviderId = CloudProviderId.OPENROUTER,
+    /** The user picked [provider] themselves; until then it is only a default. */
+    val providerChosen: Boolean = false,
     val enabled: Boolean = false,
     val consent: Boolean = false,
     val hasKey: Boolean = false,
@@ -86,7 +89,8 @@ class AiProviderViewModel @Inject constructor(
     private fun read(old: AiProviderUiState? = null) = AiProviderUiState(
         provider = IrisCloudPreferences.provider(context),
         enabled = LumoPreferences.isEnabled(context),
-        consent = IrisCloudPreferences.openRouterConsent(context),
+        consent = AiConsent.given(context),
+        providerChosen = IrisCloudPreferences.providerChosen(context),
         hasKey = IrisCloudPreferences.hasKey(context),
         model = IrisCloudPreferences.model(context),
         allowPaid = IrisCloudPreferences.allowPaid(context),
@@ -216,18 +220,21 @@ class AiProviderViewModel @Inject constructor(
         }
     }
 
-    fun setEnabled(on: Boolean) {
-        if (!on) VeniceClient.cancelActive()
-        LumoPreferences.setEnabled(context, on)
-        refresh()
+    /** Whether the user already agreed to sending requests to [p]. */
+    fun agreed(p: CloudProviderId): Boolean = AiConsent.given(context, p)
+
+    /** The user agreed to [p] in the dialog: it answers from now on, and the online AI is on. */
+    fun allow(p: CloudProviderId) {
+        AiConsent.give(context, p)
+        LumoPreferences.setEnabled(context, true)
+        if (!IrisCloudPreferences.providerChosen(context) || p != IrisCloudPreferences.provider(context)) setProvider(p) else refresh()
     }
 
-    fun setConsent(on: Boolean) { IrisCloudPreferences.setOpenRouterConsent(context, on); refresh() }
-
-    /** The page's single switch: on after the person allowed sending in the dialog; off stops and withdraws both. */
-    fun setOnline(on: Boolean) {
-        if (on) { IrisCloudPreferences.setOpenRouterConsent(context, true); setEnabled(true) }
-        else { setEnabled(false); IrisCloudPreferences.setOpenRouterConsent(context, false); refresh() }
+    /** The page's single switch turned off: nothing is sent any more, and every yes is taken back. */
+    fun turnOff() {
+        LumoPreferences.setEnabled(context, false)
+        AiConsent.withdraw(context)
+        refresh()
     }
 
     /** Choosing the provider starts Venice with the assistant's model; a model of its own is chosen with [selectVeniceResearch]. */

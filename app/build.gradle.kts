@@ -308,7 +308,7 @@ tasks.withType<Test>().configureEach {
     systemProperty("iris.ortLib", layout.buildDirectory.file("ort-host/libonnxruntime.so").get().asFile.absolutePath)
     if (providers.gradleProperty("iris.uiTests").orNull == "true") {
         useJUnit()
-        include("**/V2UiRenderTest*", "**/ChatFollowTest*", "**/FeatureStormTest*", "**/BrainSmokeTest*", "**/EndToEndTest*", "**/CoreBridgeTest*", "**/TimerNotificationTest*", "**/AssistantPlanTest*")
+        include("**/V2UiRenderTest*", "**/ChatFollowTest*", "**/FeatureStormTest*", "**/BrainSmokeTest*", "**/EndToEndTest*", "**/CoreBridgeTest*", "**/TimerNotificationTest*", "**/OnlineConsentTest*", "**/Agent*Test*", "**/AiConsentTest*")
         systemProperty("iris.screenshotDir", layout.buildDirectory.dir("reports/ui").get().asFile.absolutePath); System.getProperty("iris.only")?.let { systemProperty("iris.only", it) }
         systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
         // Preserve the developer environment's proxy and CA configuration in the test worker.
@@ -419,7 +419,11 @@ val ortHostLib = tasks.register<Copy>("ortHostLib") {
 // The Rust core (git submodule `core`, repository madebycli/iris-core): native library and Kotlin bindings are generated into app/src/main.
 val irisCore = tasks.register<Exec>("irisCore") {
     val core = rootProject.file("core")
-    inputs.files(fileTree(core) { include("crates/**/*.rs", "crates/**/*.toml", "lang/**/*.toml", "Cargo.toml", "Cargo.lock", "build-android.sh", "models/brain/*") })
+    // everything the library is built from: the features (modules) and the persona packs are compiled in, prompt texts included
+    inputs.files(fileTree(core) {
+        include("crates/**/*.rs", "crates/**/*.toml", "lang/**", "modules/**", "personas/**", "models/brain/*")
+        include("Cargo.toml", "Cargo.lock", "build-android.sh")
+    })
     outputs.dir("src/main/jniLibs")
     outputs.dir("src/main/java/uniffi")
     outputs.dir("src/main/assets/brain") // the trained network, copied from the core

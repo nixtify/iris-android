@@ -103,7 +103,7 @@ object LumoSession {
     private fun assistant() = org.stypox.dicio.iris.provider.IrisCloudPreferences.provider.value == org.stypox.dicio.iris.provider.CloudProviderId.LUMO
     private fun researcher() = org.stypox.dicio.iris.provider.IrisCloudPreferences.research.value == org.stypox.dicio.iris.provider.CloudProviderId.LUMO
     private fun authorized() = LumoPreferences.enabled.value && (assistant() || researcher()) &&
-        (web?.context?.let { org.stypox.dicio.iris.provider.IrisCloudPreferences.openRouterConsent(it) } == true)
+        (web?.context?.let { app.iris.agent.AiConsent.given(it) } == true)
     private fun requireCloud() {
         if (!foreground || web == null) throw LumoUnavailable("connect")
         if (!authorized()) throw LumoUnavailable("disabled")

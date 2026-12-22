@@ -9,6 +9,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.core.app.ApplicationProvider
+import app.iris.agent.AiConsent
 import com.anisync.android.data.AppSettings
 import com.anisync.android.presentation.settings.ai.AiProviderScreen
 import com.anisync.android.presentation.settings.ai.AiProviderViewModel
@@ -34,8 +35,8 @@ class V2UiRenderTestAiSettings {
 
     private fun render(name: String, provider: CloudProviderId, on: Boolean, research: CloudProviderId?) {
         LumoPreferences.setEnabled(context, on)
-        IrisCloudPreferences.setOpenRouterConsent(context, on)
         IrisCloudPreferences.setProvider(context, provider)
+        if (on) AiConsent.give(context, provider) else AiConsent.withdraw(context)
         IrisCloudPreferences.setResearch(context, research, if (research == CloudProviderId.LUMO) "lumo-max:thinking" else "")
         compose.setContent {
             val settings = remember { AppSettings(context) }

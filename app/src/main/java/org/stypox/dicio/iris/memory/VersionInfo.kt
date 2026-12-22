@@ -23,7 +23,7 @@ object VersionInfo {
                 .append(", read ").append(if (tracker.permitted) "allowed" else "no").append(", changes ").append(if (tracker.writeEnabled && tracker.writePermitted) "allowed" else "off").append('\n')
             append("- Permissions: contacts ").append(perm(android.Manifest.permission.READ_CONTACTS)).append(", direct call ").append(perm(android.Manifest.permission.CALL_PHONE))
                 .append(", calendar ").append(perm(android.Manifest.permission.READ_CALENDAR)).append('\n')
-            append("- Online AI consent: ").append(org.stypox.dicio.iris.provider.IrisCloudPreferences.openRouterConsent(context)).append("\n\n")
+            append("- Online AI consent: ").append(app.iris.agent.AiConsent.given(context)).append("\n\n")
         }
     }
 }

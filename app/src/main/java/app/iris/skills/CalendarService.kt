@@ -17,6 +17,7 @@ import org.stypox.dicio.iris.agent.Situation
 import org.stypox.dicio.iris.calendar.CalendarDraft
 import org.stypox.dicio.iris.calendar.CalendarStore
 import org.stypox.dicio.iris.calendar.DeviceCalendar
+import org.stypox.dicio.iris.calendar.DeviceEvent
 import org.stypox.dicio.iris.nlu.Period
 import org.stypox.dicio.iris.nlu.RoutedIntent
 
@@ -65,6 +66,15 @@ class CalendarService(private val context: Context) {
             Result.Text(if (e) "Your next appointment: $title, $day, $time." else "Dein nächster Termin: $title, $day, $time.")
         } catch (_: Exception) {
             Result.Text(error(locale, "Die Kalenderdaten konnten nicht gelesen werden.", "Calendar data could not be read."))
+        }
+    }
+
+    /** The appointments from [day] on for [days] days, sorted by their start; null without read access. */
+    suspend fun events(day: LocalDate, days: Int): List<DeviceEvent>? {
+        if (!canRead) return null
+        return withContext(Dispatchers.IO) {
+            val calendars = store.calendars()
+            if (calendars.isEmpty()) emptyList() else store.events(day, days, calendars).sortedBy { it.begin }
         }
     }
 

@@ -317,8 +317,12 @@
     <string name="services_section_search">Web search</string>
     <string name="services_search_engine">Search engine</string>
     <string name="services_search_default">Phone default</string>
-    <string name="services_online_lookups">Online lookups</string>
-    <string name="services_online_lookups_desc">Lyrics, translation, song links</string>
+    <string name="lookup_ask_lyrics">For that I send the title to %1$s. Is that okay? I will remember your answer.</string>
+    <string name="lookup_ask_translation">For that I send the text to %1$s, which passes it on to %2$s. Is that okay? I will remember your answer.</string>
+    <string name="services_lookup_lyrics">Song lyrics</string>
+    <string name="services_lookup_lyrics_desc">Sends the song title to %1$s</string>
+    <string name="services_lookup_translation">Translation</string>
+    <string name="services_lookup_translation_desc">Sends the text to %1$s, which passes it on to %2$s</string>
     <string name="services_time_format">Time format</string>
     <string name="time_auto">Automatic (phone setting)</string>
     <string name="time_24">24-hour</string>
