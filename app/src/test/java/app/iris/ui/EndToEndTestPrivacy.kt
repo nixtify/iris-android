@@ -45,7 +45,7 @@ class EndToEndTestPrivacy {
     @After fun tearDown() { school.signOut(); ConversationLog.setEnabled(context, false); SharedTurns.clear(); CoreBridge.reset() }
 
     /** Every place that keeps a turn, as one text. */
-    private fun kept() = ConversationLog.read(context).joinToString { it.user + it.reply + it.net } + SharedTurns.toJson()
+    private fun kept() = ConversationLog.read(context).joinToString { it.user + it.reply + it.net } + SharedTurns.recent()
 
     @Test fun repeatingAPersonalAnswerKeepsItOutOfTheLogToo() {
         val answer = assistant.say("Zeig mir meinen Stundenplan für morgen")
@@ -66,6 +66,14 @@ class EndToEndTestPrivacy {
         // the clock has nothing to hide
         val time = assistant.say("Wie spät ist es")
         assertEquals(time.text, SharedTurns.recent().last().reply)
+    }
+
+    /** The core opens the first search, the phone's own assistant the second; the answer names what is searched for. */
+    @Test fun whatIsSearchedForStaysOutOfTheLog() {
+        val answers = listOf("Suche im Internet nach Rückenschmerzen Ursachen", "Google mal Scheidungsanwalt Musterstadt").map { assistant.say(it).text }
+        assertTrue("$answers", answers[0].contains("Rückenschmerzen") && answers[1].contains("Scheidungsanwalt"))
+        assertFalse(kept(), Regex("Rückenschmerzen|Scheidungsanwalt", RegexOption.IGNORE_CASE).containsMatchIn(kept()))
+        assertEquals(List(2) { Privacy.HIDDEN to Privacy.HIDDEN }, SharedTurns.recent().map { it.user to it.reply })
     }
 
     /** The model repeats in its own words what a tool told it, so the tools it called decide what is kept. */

@@ -7,7 +7,6 @@ import kotlinx.coroutines.flow.StateFlow
 
 /** Consent, routing and desired model/mode only; never passwords or session tokens. */
 object LumoPreferences {
-    @Volatile var revision: Long = 0; private set
     private var store: SharedPreferences? = null
     private val _selection = MutableStateFlow("" to "")
     val desiredSelection: StateFlow<Pair<String,String>> = _selection
@@ -20,8 +19,6 @@ object LumoPreferences {
             _selection.value = selection()
         }
     }
-    fun localFirst(context: Context): Boolean { initialize(context); return store!!.getBoolean("local-first", true) }
-    fun setLocalFirst(context: Context, value: Boolean) { initialize(context); store!!.edit().putBoolean("local-first", value).apply() }
     fun automaticGuestCleanup(): Boolean = store?.getBoolean("guest-cleanup", true) ?: true
     fun setAutomaticGuestCleanup(context: Context, value: Boolean) { initialize(context); store!!.edit().putBoolean("guest-cleanup", value).apply(); if (!value) setCleanupPending(false) }
     fun messageCount(): Int = store?.getInt("message-count", 0) ?: 0
@@ -41,14 +38,12 @@ object LumoPreferences {
     fun setDesiredSelection(context: Context, choice: LumoChoice) {
         initialize(context)
         rememberSelection(choice.model, choice.response)
-        invalidateProposals()
     }
-    fun invalidateProposals() { revision++ }
     fun isEnabled(context: Context): Boolean { initialize(context); return _enabled.value }
     fun setEnabled(context: Context, value: Boolean) {
         initialize(context)
         store!!.edit().putBoolean("enabled", value).apply()
         _enabled.value = value
-        if (!value) { org.stypox.dicio.iris.provider.CloudBrain.forgetConversation(); revision++; LumoSession.clearReceipt(); LumoSession.abortAll() }
+        if (!value) { org.stypox.dicio.iris.provider.CloudBrain.forgetConversation(); LumoSession.abortAll() }
     }
 }

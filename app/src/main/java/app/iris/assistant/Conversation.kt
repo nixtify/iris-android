@@ -14,8 +14,18 @@ import org.stypox.dicio.iris.nlu.Fallback
  * Each part of the assistant reads and changes this one object, so a turn sees what the turn before left.
  */
 internal class Conversation(private val appSettings: AppSettings) {
-    /** What Iris asked the user back, until it is answered or the user says something else. */
-    var pending: Pending? = null
+    private var asked: Pending? = null
+    private var askedAt = 0L
+    /** What Iris asked the user back, until it is answered, the user says something else, or [QUESTION_MS] passed: an "ok" hours later is no answer to it. */
+    var pending: Pending?
+        get() = asked?.takeIf { SystemClock.elapsedRealtime() - askedAt < QUESTION_MS }
+        set(value) { asked = value; askedAt = SystemClock.elapsedRealtime() }
+
+    /** Forgets a question that was open for too long and returns it. */
+    fun lapsed(): Pending? = asked?.takeIf { pending == null }?.also { asked = null }
+
+    /** The phone itself answered the last line, not a language model (which does not know that answer). */
+    var phoneAnswered = false
 
     /** Last request, shown lists (lessons), recent contact / song / place. */
     val dialog = DialogState()
@@ -60,4 +70,9 @@ internal class Conversation(private val appSettings: AppSettings) {
     /** A sentence for one of the core's features that the core did not understand: say so instead of guessing. */
     fun notUnderstood(lang: String): Reply =
         Reply(if (lang == "de") "Das habe ich nicht verstanden. Sag es bitte noch einmal anders." else "I did not understand that. Please say it another way.", ok = false)
+
+    companion object {
+        /** How long a question waits for its answer. */
+        const val QUESTION_MS = 10 * 60_000L
+    }
 }

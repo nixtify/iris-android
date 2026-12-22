@@ -76,6 +76,7 @@ internal class AgentTexts(private val context: Context, private val lang: String
         "model" -> say(R.string.agent_fail_model, service())
         "provider" -> say(R.string.agent_fail_provider)
         "steps" -> say(R.string.agent_fail_steps)
+        AgentTurns.CORE_FAILED -> say(R.string.agent_fail_core)
         else -> say(R.string.agent_fail_protocol, service())
     }
 
@@ -89,6 +90,7 @@ internal class AgentTexts(private val context: Context, private val lang: String
     fun unreachable(): String = say(R.string.agent_notice_unreachable, service())
     fun offline(): String = say(R.string.agent_notice_offline)
     fun truncated(): String = say(R.string.agent_truncated)
+    fun onlyTalks(): String = say(R.string.agent_only_talks, service())
     fun declined(): String = say(R.string.agent_confirm_no)
     fun yesOrNo(question: String): String = say(R.string.agent_ask_again) + " " + question
     /** Told to the model in place of an answer that stays on the phone. */

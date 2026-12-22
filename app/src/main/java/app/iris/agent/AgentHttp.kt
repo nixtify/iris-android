@@ -1,7 +1,6 @@
 package app.iris.agent
 
 import android.content.Context
-import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import okhttp3.Call
@@ -70,20 +69,21 @@ class AgentHttp(context: Context, client: OkHttpClient = OkHttpClient()) : Http 
         ByteArray(0)
     }
 
-    /** Sends [request] and hands its body to [read], which returns what the response carries, or null when it was too long. */
+    /**
+     * Sends [request] and hands its body to [read], which returns what the response carries, or null when it was too long.
+     *
+     * Whatever goes wrong is a failed response, never an exception: one that reaches the core ends the turn in the middle and leaves
+     * the core's lock on it unusable until the app starts again. Not only the connection throws, a key with a character that no
+     * header can carry does too.
+     */
     private inline fun send(request: HttpRequest, read: (BufferedSource) -> ByteArray?): HttpResponse {
-        val url = request.url.toHttpUrlOrNull() ?: return failed()
-        if (!allowed(context)) return cancelled()
-        val access = access(context, url) ?: return failed()
-        val builder = Request.Builder().url(url)
-        // the core never sends a key; anything that looks like one is dropped, the right one is added below
-        request.headers.filterNot { it.name.equals("Authorization", true) }.forEach { builder.addHeader(it.name, it.value) }
-        access.key?.let { builder.header("Authorization", "Bearer $it") }
-        val type = request.headers.firstOrNull { it.name.equals("Content-Type", true) }?.value?.toMediaTypeOrNull()
-        val body = if (request.method == "GET" || request.method == "HEAD") null else request.body.toRequestBody(type)
-        val call = client.newCall(builder.method(request.method, body).build())
-        running += call
+        var call: Call? = null
         return try {
+            val url = request.url.toHttpUrlOrNull() ?: return failed()
+            if (!allowed(context)) return cancelled()
+            val access = access(context, url) ?: return failed()
+            call = client.newCall(build(request, url, access.key))
+            running += call
             // checked after the call is listed: a stop in between either sees the call or is seen here
             if (stopped) return cancelled()
             sending()
@@ -91,11 +91,21 @@ class AgentHttp(context: Context, client: OkHttpClient = OkHttpClient()) : Http 
                 val content = read(r.body.source()) ?: return failed()
                 HttpResponse(r.code.toUShort(), headers(r.headers), content)
             }
-        } catch (_: IOException) {
+        } catch (_: Exception) {
             if (stopped) cancelled() else failed()
         } finally {
-            running -= call
+            call?.let { running -= it }
         }
+    }
+
+    private fun build(request: HttpRequest, url: HttpUrl, key: String?): Request {
+        val builder = Request.Builder().url(url)
+        // the core never sends a key; anything that looks like one is dropped, the right one is added below
+        request.headers.filterNot { it.name.equals("Authorization", true) }.forEach { builder.addHeader(it.name, it.value) }
+        key?.let { builder.header("Authorization", "Bearer $it") }
+        val type = request.headers.firstOrNull { it.name.equals("Content-Type", true) }?.value?.toMediaTypeOrNull()
+        val body = if (request.method == "GET" || request.method == "HEAD") null else request.body.toRequestBody(type)
+        return builder.method(request.method, body).build()
     }
 
     private fun failed() = HttpResponse(0u, emptyList(), ByteArray(0))

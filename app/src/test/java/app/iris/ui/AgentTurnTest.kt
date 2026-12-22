@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.iris.agent.AgentSettings
 import app.iris.agent.AiConsent
 import app.iris.agent.FakeModel
+import app.iris.agent.TestKeystore
 import app.iris.agent.host.FakeCalendar
 import app.iris.assistant.Assistant
 import app.iris.assistant.ChatCard
@@ -45,6 +46,7 @@ class AgentTurnTest {
     }
     @After fun tearDown() = model.disconnect()
 
+    private fun ownKey(key: String) = IrisCloudPreferences.setCustom(context, "https://llm.example.org/v1", "example-model", key)
     private fun args(vararg values: Pair<String, Any>) = JSONObject(mapOf(*values))
     private fun titles(kind: EntryKind) = store.all(kind).map { it.title }
 
@@ -152,6 +154,35 @@ class AgentTurnTest {
         assertFalse(reply.ok)
         assertTrue(reply.text, reply.text.startsWith("Dein KI-Server war nicht erreichbar. Davor erledigt:"))
         assertTrue(reply.card is ChatCard.LocalItems)
+    }
+
+    /** A key with a character no request can carry fails the turn and nothing after it. */
+    @Test fun aKeyThatCannotBeSentDoesNotLockTheNextTurns() {
+        TestKeystore.install(); ownKey("schlüssel-beispiel")
+        try {
+            assertEquals("Dein KI-Server war nicht erreichbar.", assistant.say("Wer hat die Glühbirne erfunden und warum?").text)
+            assertTrue(model.asked.isEmpty())
+            ownKey("example-key")
+            model.says("Thomas Edison.")
+            assertEquals("Thomas Edison.", assistant.say("Wer hat die Glühbirne erfunden und warum?").text)
+        } finally { IrisCloudPreferences.clearCustomKey(context) }
+    }
+
+    /** The phone takes over, and does not make the user wait for the same model a second time just to tidy up the new entry. */
+    @Test fun anEntryMadeAfterAFailureIsNotTidiedUpOnline() {
+        model.isUnreachable()
+        assistant.say("Setz Brot auf die Einkaufsliste")
+        assertEquals(listOf("Brot"), titles(EntryKind.LIST_ITEM))
+        assertEquals(1, model.asked.size)
+    }
+
+    /** Where the phone answers a plain command itself, no model failed before: only the missing connection says not to ask. */
+    @Test fun anEntryMadeOfflineIsNotTidiedUpOnline() {
+        IrisCloudPreferences.setAiLevel(context, 2)
+        model.online(false)
+        assistant.say("Setz Brot auf die Einkaufsliste")
+        assertEquals(listOf("Brot"), titles(EntryKind.LIST_ITEM))
+        assertTrue(model.asked.isEmpty())
     }
 
     @Test fun offlineThePhoneAnswersWithoutTryingTheNetwork() {

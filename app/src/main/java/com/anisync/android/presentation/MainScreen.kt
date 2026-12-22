@@ -51,7 +51,7 @@ fun MainScreen(toastManager: ToastManager = hiltViewModel<ToastViewModel>().toas
         androidx.compose.runtime.LaunchedEffect(webIdle) { org.stypox.dicio.iris.lumo.LumoSession.setIdle(webIdle) }
         androidx.compose.runtime.LaunchedEffect(Unit) {
             org.stypox.dicio.iris.lumo.LumoSession.configure {
-                org.stypox.dicio.iris.lumo.LumoConfiguration(if (java.util.Locale.getDefault().language == "de") "de" else "en", emptyList())
+                org.stypox.dicio.iris.lumo.LumoConfiguration(if (java.util.Locale.getDefault().language == "de") "de" else "en")
             }
         }
         // A library tab asked for from outside (the assistant window's shortcuts). Setup comes first on a fresh install.

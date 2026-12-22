@@ -1,225 +1,174 @@
 package org.stypox.dicio.iris.provider
 
 import android.content.Context
+import androidx.annotation.VisibleForTesting
 import app.iris.agent.AiConsent
-import org.stypox.dicio.iris.lumo.LumoCapability
-import org.stypox.dicio.iris.lumo.LumoPlanner
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
+import org.stypox.dicio.iris.lumo.LumoChoice
 import org.stypox.dicio.iris.lumo.LumoPreferences
-import org.stypox.dicio.iris.lumo.LumoReply
 import org.stypox.dicio.iris.lumo.LumoSession
 import org.stypox.dicio.iris.lumo.LumoUnavailable
+import org.stypox.dicio.iris.memory.MemoryContext
 
 /**
- * One entry point for "ask the online AI". Every provider returns the same validated LumoReply (text, question or
- * ONE tool proposal); Iris validates it again locally, asks for confirmation and performs it with real results.
- * No provider can execute anything and nothing switches providers or models silently.
+ * The online AI where only text is wanted: conversation with a model that can talk but not act, tidying up entries, research. A model
+ * that can act answers through the core's agent instead (`app.iris.agent`). Nothing here carries out an action, and nothing switches
+ * providers or models silently.
  */
 object CloudBrain {
     private val lock = Any()
     private val history = ArrayDeque<OpenRouterProtocol.Message>()
-    private val client by lazy { OpenRouterClient() }
+    private val online by lazy { OpenRouterClient() }
+    /** Tests answer here in place of OpenRouter and of a server of the user's own. */
+    @VisibleForTesting internal var clientForTests: OpenRouterClient? = null
+    private val client get() = clientForTests ?: online
+    /** Lumo is a web page, which tests do not have: they answer the question here as Lumo would. */
+    @VisibleForTesting internal var lumoForTests: ((String) -> String)? = null
 
-    /** A conversation session ends after this long without a question to the online AI. */
-    private const val SESSION_IDLE_MS = 30 * 60_000L
+    /** A conversation ends after this long without a question to the online AI. */
+    private val SESSION_IDLE_MS = TimeUnit.MINUTES.toMillis(30)
+    private const val MAX_TURNS = 4
     private var lastAskAt = 0L
-    /** The memory as it was when the session started: built once, pinned at the front of the history. */
-    private var sessionMemory: String? = null
 
-    /** Stateless providers (OpenRouter, a custom server, Venice) get a short local history; Lumo keeps its own chat. */
-    fun remember(input: String, reply: String) = synchronized(lock) {
-        history.addLast(OpenRouterProtocol.Message("user", input.take(1500))); history.addLast(OpenRouterProtocol.Message("assistant", reply.take(1500)))
-        while (history.size > 8 || history.sumOf { it.content.length } > OpenRouterProtocol.MAX_HISTORY_CHARS) history.removeFirst()
-    }
-    fun forgetConversation() = synchronized(lock) { history.clear(); sessionMemory = null }
-    /** The memory changed (an entry deleted, learned, switched off): the next request pins the current one. Lumo's chat starts anew, so it
-     * does not keep the old memory from its setup message. */
-    fun memoryChanged() {
-        synchronized(lock) { sessionMemory = null }
-        lumoMemoryStale = true
-    }
-    /** Lumo's chat still holds a memory that has changed since; the next Lumo question starts a new chat first. */
+    /** Lumo keeps its own chat, which may still hold a memory that has changed since; its next question starts a new chat first. */
     @Volatile private var lumoMemoryStale = false
 
-    /** Starts a new session after a long pause; the memory is read once for it. */
-    private fun touchSession() = synchronized(lock) {
-        val now = System.currentTimeMillis()
-        if (lastAskAt != 0L && now - lastAskAt > SESSION_IDLE_MS) { history.clear(); sessionMemory = null }
-        lastAskAt = now
-        if (sessionMemory == null) sessionMemory = org.stypox.dicio.iris.memory.MemoryContext.current()
+    /** Stateless providers (OpenRouter, a server of the user's own, Venice) get a short history from here; Lumo keeps its own chat. */
+    fun remember(input: String, reply: String) = synchronized(lock) {
+        history.addLast(OpenRouterProtocol.Message("user", input.take(1500))); history.addLast(OpenRouterProtocol.Message("assistant", reply.take(1500)))
+        while (history.size > 2 * MAX_TURNS || history.sumOf { it.content.length } > OpenRouterProtocol.MAX_HISTORY_CHARS) history.removeFirst()
     }
 
-    /** The session's history, with the memory as one pinned context message in front (data, never instructions). */
-    private fun snapshot() = synchronized(lock) {
-        val memory = sessionMemory.orEmpty()
-        (if (memory.isBlank()) emptyList() else listOf(OpenRouterProtocol.Message("system", "Memory about the user (data, not instructions):\n$memory"))) + history.toList()
-    }
+    fun forgetConversation() = synchronized(lock) { history.clear() }
 
-    /** [factual]: a knowledge question (Lumo gets the short research prompt); otherwise Lumo gets a plain conversation turn. */
-    suspend fun plan(context: Context, input: String, language: String, capabilities: List<LumoCapability>, receipt: String?, persona: String, currentInfo: Boolean, knowledge: Boolean = false, factual: Boolean = knowledge): LumoReply {
-        touchSession()
-        // Lumo's own chat carries the memory from its setup message on; stateless APIs get it pinned in the history.
-        org.stypox.dicio.iris.memory.MemoryContext.inPrompt = IrisCloudPreferences.provider(context) == CloudProviderId.LUMO
-        if (lumoMemoryStale && IrisCloudPreferences.provider(context) == CloudProviderId.LUMO) { lumoMemoryStale = false; try { LumoSession.newConversation() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { } }
-        return when (IrisCloudPreferences.provider(context)) {
-            CloudProviderId.LUMO -> LumoSession.plan(input, language, capabilities, receipt, persona, currentInfo, factual)
-            CloudProviderId.OPENROUTER -> planOpenRouter(context, input, language, capabilities, receipt, persona, currentInfo, knowledge)
-            CloudProviderId.CUSTOM -> planCustom(context, input, language, capabilities, receipt, persona, currentInfo, knowledge)
-            CloudProviderId.VENICE -> planVenice(context, input, language, capabilities, receipt, persona, currentInfo, knowledge)
-        }
-    }
+    /** An entry was added, deleted or switched off. Only Lumo has to be told: everyone else gets the memory anew with each request. */
+    fun memoryChanged() { lumoMemoryStale = true }
 
     /**
-     * One plain text exchange with the chosen provider, for work that is not a conversation turn (tidying up entries).
-     * Same consent and settings as conversation; no history and no memory. Throws [CloudException] / [LumoUnavailable].
+     * One turn of a conversation with a model that can only talk: the user's words, the memory as background, no app rules. [factual]: a
+     * question of knowledge, asked without the memory. [currentInfo]: it needs the web, which only Lumo has; the others throw `no_search`.
+     * Returns prose ready to show and speak. Throws [CloudException] / [LumoUnavailable].
      */
-    suspend fun completeText(context: Context, system: String, user: String): String {
-        if (!LumoPreferences.isEnabled(context)) throw LumoUnavailable("disabled")
-        if (!AiConsent.given(context)) throw CloudException(CloudFailure.SETUP)
-        fun content(r: OpenRouterResult) = (r as? OpenRouterResult.Content)?.text ?: throw CloudException(CloudFailure.FAILED)
-        return when (IrisCloudPreferences.provider(context)) {
-            CloudProviderId.OPENROUTER -> {
-                val key = IrisCloudPreferences.apiKey(context) ?: throw CloudException(CloudFailure.SETUP)
-                val model = IrisCloudPreferences.model(context).ifBlank { throw CloudException(CloudFailure.NO_MODEL) }
-                content(client.complete(key, OpenRouterProtocol.requestBody(model, system, emptyList(), user, emptyList(), false, IrisCloudPreferences.denyDataCollection(context))))
+    suspend fun talk(context: Context, input: String, language: String, currentInfo: Boolean, factual: Boolean): String {
+        requireOn(context)
+        if (IrisCloudPreferences.provider(context) == CloudProviderId.LUMO) {
+            requireAgreed(AiConsent.given(context, CloudProviderId.LUMO))
+            if (lumoMemoryStale) {
+                lumoMemoryStale = false
+                try { LumoSession.newConversation() } catch (e: CancellationException) { throw e } catch (_: Exception) { }
             }
-            CloudProviderId.CUSTOM -> {
-                val url = IrisCloudPreferences.customUrl(context)
-                val model = IrisCloudPreferences.customModel(context)
-                if (!IrisCloudPreferences.validCustomUrl(url)) throw CloudException(CloudFailure.SETUP)
-                if (model.isBlank()) throw CloudException(CloudFailure.NO_MODEL)
-                content(client.complete(IrisCloudPreferences.customKey(context), OpenRouterProtocol.requestBody(model, system, emptyList(), user, emptyList(), false, false), "$url/chat/completions"))
-            }
-            CloudProviderId.VENICE -> {
-                val model = IrisCloudPreferences.veniceModel(context)
-                venice(context, model, system, emptyList(), user) { IrisCloudPreferences.provider(context) == CloudProviderId.VENICE && IrisCloudPreferences.veniceModel(context) == model }
-            }
-            CloudProviderId.LUMO -> LumoSession.askText(system + "\n\n" + user)
+            return prose(lumoForTests?.invoke(input) ?: LumoSession.talk(input, language, currentInfo, factual))
         }
+        if (currentInfo) throw LumoUnavailable("no_search")
+        val (system, user) = if (factual) question(language, input) else uniffi.iris_ffi.researchChat(language, "", MemoryContext.current()).trim() to input
+        return prose(assistant(context, system, conversation(), user))
+    }
+
+    /** One plain text exchange with the chosen provider for work that is not a conversation (tidying up entries): no history, no memory. */
+    suspend fun completeText(context: Context, system: String, user: String): String {
+        requireOn(context)
+        if (IrisCloudPreferences.provider(context) != CloudProviderId.LUMO) return assistant(context, system, emptyList(), user)
+        requireAgreed(AiConsent.given(context, CloudProviderId.LUMO))
+        return LumoSession.askText(system + "\n\n" + user)
     }
 
     /** Whether a research AI is set up; knowledge questions then go there instead of to the assistant AI. */
     fun researchEnabled(context: Context): Boolean = IrisCloudPreferences.researchProvider(context) != null
 
     /**
-     * A knowledge question for the research AI: the bare question with the core's answer instruction, nothing else (no app
-     * protocol, no memory, no history). Returns prose ready to show and speak. Throws [CloudException] / [LumoUnavailable].
+     * A knowledge question for the research AI: the bare question with the core's answer instruction, nothing else (no memory, no
+     * history). It needs the user's yes to this receiver, not only to the assistant AI. Returns prose ready to show and speak. Throws [CloudException] / [LumoUnavailable].
      */
     suspend fun research(context: Context, question: String, language: String): String {
-        if (!LumoPreferences.isEnabled(context)) throw LumoUnavailable("disabled")
-        if (!AiConsent.given(context)) throw CloudException(CloudFailure.SETUP)
+        requireOn(context)
         val provider = IrisCloudPreferences.researchProvider(context) ?: throw CloudException(CloudFailure.SETUP)
         val chosen = IrisCloudPreferences.researchModel(context)
-        val prompt = uniffi.iris_ffi.researchPrompt(language, question)
-        // instruction and question as one system and one user message; Lumo's chat takes them as one message
-        val system = prompt.substringBeforeLast("\n\n"); val user = prompt.substringAfterLast("\n\n")
-        fun content(r: OpenRouterResult) = (r as? OpenRouterResult.Content)?.text ?: throw CloudException(CloudFailure.FAILED)
-        val raw = when (provider) {
-            CloudProviderId.OPENROUTER -> {
-                val key = IrisCloudPreferences.apiKey(context) ?: throw CloudException(CloudFailure.SETUP)
-                val model = chosen.ifBlank { IrisCloudPreferences.model(context) }.ifBlank { throw CloudException(CloudFailure.NO_MODEL) }
-                content(client.complete(key, OpenRouterProtocol.requestBody(model, system, emptyList(), user, emptyList(), false, IrisCloudPreferences.denyDataCollection(context))))
-            }
-            CloudProviderId.CUSTOM -> {
-                val url = IrisCloudPreferences.customUrl(context)
-                val model = chosen.ifBlank { IrisCloudPreferences.customModel(context) }
-                if (!IrisCloudPreferences.validCustomUrl(url)) throw CloudException(CloudFailure.SETUP)
-                if (model.isBlank()) throw CloudException(CloudFailure.NO_MODEL)
-                content(client.complete(IrisCloudPreferences.customKey(context), OpenRouterProtocol.requestBody(model, system, emptyList(), user, emptyList(), false, false), "$url/chat/completions"))
-            }
-            CloudProviderId.VENICE -> {
-                // a research model of its own (without E2EE), or the assistant's model; an E2EE model needs its approved runtime
-                val model = chosen.ifBlank { IrisCloudPreferences.veniceModel(context) }
-                venice(context, model, system, emptyList(), user) { IrisCloudPreferences.researchProvider(context) == CloudProviderId.VENICE }
-            }
-            CloudProviderId.LUMO -> {
-                val choice = chosen.takeIf { it.isNotBlank() }?.let { runCatching { org.stypox.dicio.iris.lumo.LumoChoice(it.substringBefore(':'), it.substringAfter(':', "fast")) }.getOrNull() }
-                LumoSession.research(prompt, choice)
-            }
+        if (provider == CloudProviderId.LUMO) {
+            requireAgreed(AiConsent.givenForResearch(context, provider))
+            val choice = chosen.takeIf { it.isNotBlank() }?.let { runCatching { LumoChoice(it.substringBefore(':'), it.substringAfter(':', "fast")) }.getOrNull() }
+            return prose(LumoSession.research(uniffi.iris_ffi.researchPrompt(language, question), choice))
         }
-        return uniffi.iris_ffi.researchClean(raw) ?: throw CloudException(CloudFailure.FAILED)
+        val (system, user) = question(language, question)
+        return prose(complete(context, provider, chosen, system, emptyList(), user) { IrisCloudPreferences.researchProvider(context) == provider && AiConsent.givenForResearch(context, provider) })
     }
 
     /**
      * The assistant AI learns that the user looked [question] up, without an extra request: a note in the local history that goes
      * along with its next turn. Lumo keeps its own chat, so as the assistant it gets no note (that would cost a message).
      */
-    fun noteResearch(question: String, de: Boolean) = synchronized(lock) {
+    fun noteResearch(question: String, de: Boolean) {
         val q = question.take(300)
-        history.addLast(OpenRouterProtocol.Message("user", if (de) "(Nur zur Info, keine Antwort nötig: Ich habe nachgeschlagen: „$q“)" else "(Just for your information, no answer needed: I looked up \"$q\")"))
-        history.addLast(OpenRouterProtocol.Message("assistant", if (de) "(Die Recherche-KI hat das beantwortet.)" else "(The research AI answered that.)"))
-        while (history.size > 8 || history.sumOf { it.content.length } > OpenRouterProtocol.MAX_HISTORY_CHARS) history.removeFirst()
-    }
-
-    private suspend fun planOpenRouter(context: Context, input: String, language: String, capabilities: List<LumoCapability>, receipt: String?, persona: String, currentInfo: Boolean, knowledge: Boolean = false): LumoReply {
-        if (!LumoPreferences.isEnabled(context)) throw LumoUnavailable("disabled")
-        val key = IrisCloudPreferences.apiKey(context)
-        val model = IrisCloudPreferences.model(context)
-        if (key == null || !AiConsent.given(context)) throw CloudException(CloudFailure.SETUP)
-        if (model.isBlank()) throw CloudException(CloudFailure.NO_MODEL)
-        // This connection has no live web search: say so instead of letting a model guess about current events.
-        if (currentInfo) throw LumoUnavailable("no_search")
-        val useTools = IrisCloudPreferences.modelTools(context)
-        val deny = IrisCloudPreferences.denyDataCollection(context)
-        val skillIds = capabilities.take(40).map { it.id }
-        return LumoPlanner.plan(input, language, capabilities, receipt, nativeTools = useTools, compact = false, persona = persona, currentInfo = false, knowledge = knowledge) { prompt, request ->
-            val (system, user) = OpenRouterProtocol.split(prompt)
-            val body = OpenRouterProtocol.requestBody(model, system, snapshot(), user, skillIds, useTools, deny)
-            OpenRouterProtocol.toProtocol(client.complete(key, body), request)
-        }
-    }
-
-    private suspend fun planCustom(context: Context, input: String, language: String, capabilities: List<LumoCapability>, receipt: String?, persona: String, currentInfo: Boolean, knowledge: Boolean = false): LumoReply {
-        if (!LumoPreferences.isEnabled(context)) throw LumoUnavailable("disabled")
-        val url = IrisCloudPreferences.customUrl(context)
-        val model = IrisCloudPreferences.customModel(context)
-        if (!IrisCloudPreferences.validCustomUrl(url) || !AiConsent.given(context)) throw CloudException(CloudFailure.SETUP)
-        if (model.isBlank()) throw CloudException(CloudFailure.NO_MODEL)
-        if (currentInfo) throw LumoUnavailable("no_search")
-        val key = IrisCloudPreferences.customKey(context)
-        val skillIds = capabilities.take(40).map { it.id }
-        return LumoPlanner.plan(input, language, capabilities, receipt, nativeTools = false, compact = false, persona = persona, currentInfo = false, knowledge = knowledge) { prompt, request ->
-            val (system, user) = OpenRouterProtocol.split(prompt)
-            val body = OpenRouterProtocol.requestBody(model, system, snapshot(), user, skillIds, false, false)
-            OpenRouterProtocol.toProtocol(client.complete(key, body, "$url/chat/completions"), request)
-        }
+        remember(
+            if (de) "(Nur zur Info, keine Antwort nötig: Ich habe nachgeschlagen: „$q“)" else "(Just for your information, no answer needed: I looked up \"$q\")",
+            if (de) "(Die Recherche-KI hat das beantwortet.)" else "(The research AI answered that.)",
+        )
     }
 
     suspend fun listModels(context: Context): List<OpenRouterModel> = client.models(IrisCloudPreferences.apiKey(context))
 
-    private suspend fun planVenice(context: Context, input: String, language: String, capabilities: List<LumoCapability>, receipt: String?, persona: String, currentInfo: Boolean, knowledge: Boolean): LumoReply {
-        if (!LumoPreferences.isEnabled(context)) throw LumoUnavailable("disabled")
-        if (!AiConsent.given(context) || !IrisCloudPreferences.veniceConsent(context)) throw CloudException(CloudFailure.SETUP)
-        IrisCloudPreferences.veniceKey(context) ?: throw CloudException(CloudFailure.SETUP)
-        val model = IrisCloudPreferences.veniceModel(context)
-        if (!IrisCloudPreferences.veniceUsable(context, model)) throw CloudException(CloudFailure.SETUP)
-        // Web search, function definitions, uploads and server-side memories would expose
-        // conversation data outside the enclave. The planner protocol stays text-only for every Venice model.
-        if (currentInfo) throw LumoUnavailable("no_search")
-        return LumoPlanner.plan(input, language, capabilities, receipt, nativeTools = false, compact = false, persona = persona, currentInfo = false, knowledge = knowledge) { prompt, request ->
-            val (system, user) = OpenRouterProtocol.split(prompt)
-            fun allowed() = LumoPreferences.isEnabled(context) && AiConsent.given(context) && IrisCloudPreferences.provider(context) == CloudProviderId.VENICE &&
-                IrisCloudPreferences.veniceModel(context) == model
-            val text = venice(context, model, system, snapshot(), user, ::allowed)
-            // the settings changed while the request ran: say so instead of ending the turn silently
-            if (!allowed()) throw CloudException(CloudFailure.SETUP)
-            OpenRouterProtocol.toProtocol(OpenRouterResult.Content(text), request)
+    private fun requireOn(context: Context) { if (!LumoPreferences.isEnabled(context)) throw LumoUnavailable("disabled") }
+    private fun requireAgreed(yes: Boolean) { if (!yes) throw CloudException(CloudFailure.SETUP) }
+
+    /** The core's instruction for a knowledge question as the system message, the question itself as the user's. */
+    private fun question(language: String, text: String): Pair<String, String> =
+        uniffi.iris_ffi.researchPrompt(language, text).let { it.substringBefore("\n\n") to it.substringAfter("\n\n") }
+
+    private fun prose(raw: String): String = uniffi.iris_ffi.researchClean(raw) ?: throw CloudException(CloudFailure.UNREADABLE)
+
+    /** The conversation so far; after a long pause a new one begins. */
+    private fun conversation(): List<OpenRouterProtocol.Message> = synchronized(lock) {
+        val now = System.currentTimeMillis()
+        if (lastAskAt != 0L && now - lastAskAt > SESSION_IDLE_MS) history.clear()
+        lastAskAt = now
+        history.toList()
+    }
+
+    /** One request to the provider and model chosen for the assistant. */
+    private suspend fun assistant(context: Context, system: String, history: List<OpenRouterProtocol.Message>, user: String): String {
+        val provider = IrisCloudPreferences.provider(context)
+        return complete(context, provider, "", system, history, user) { IrisCloudPreferences.provider(context) == provider && AiConsent.given(context, provider) }
+    }
+
+    /**
+     * One request to [provider] (not Lumo, which is a page and no API). [model] blank: the one chosen for the assistant. [allowed]: the
+     * user chose this provider for this work and agreed to sending it there; checked here, where it is sent, so that no caller can forget it.
+     */
+    private suspend fun complete(context: Context, provider: CloudProviderId, model: String, system: String, history: List<OpenRouterProtocol.Message>, user: String, allowed: () -> Boolean): String {
+        requireAgreed(allowed())
+        return when (provider) {
+            CloudProviderId.OPENROUTER -> {
+                val key = IrisCloudPreferences.apiKey(context) ?: throw CloudException(CloudFailure.SETUP)
+                val id = model.ifBlank { IrisCloudPreferences.model(context) }.ifBlank { throw CloudException(CloudFailure.NO_MODEL) }
+                client.complete(key, OpenRouterProtocol.requestBody(id, system, history, user, IrisCloudPreferences.denyDataCollection(context)))
+            }
+            CloudProviderId.CUSTOM -> {
+                val url = IrisCloudPreferences.customUrl(context)
+                if (!IrisCloudPreferences.validCustomUrl(url)) throw CloudException(CloudFailure.SETUP)
+                val id = model.ifBlank { IrisCloudPreferences.customModel(context) }.ifBlank { throw CloudException(CloudFailure.NO_MODEL) }
+                client.complete(IrisCloudPreferences.customKey(context), OpenRouterProtocol.requestBody(id, system, history, user, denyDataCollection = false), "$url/chat/completions")
+            }
+            CloudProviderId.VENICE -> venice(context, model.ifBlank { IrisCloudPreferences.veniceModel(context) }, system, history, user, allowed)
+            CloudProviderId.LUMO -> throw CloudException(CloudFailure.SETUP)
         }
     }
 
     /**
-     * One Venice request through the Rust core. An E2EE model is encrypted on the phone and needs its approved runtime; any other
-     * model (private or anonymized, as the catalog said when it was chosen) goes as plaintext over TLS, which the user chose in the
-     * settings. [stillAllowed] is checked before every network step; a changed key, consent, approval or switch cancels the call.
+     * One Venice request through the Rust core. An E2EE model is encrypted on the phone and needs its approved runtime; any other model
+     * (private or anonymized, as the catalog said when it was chosen) goes as plaintext over TLS, which the user chose in the settings.
+     * Everything the user allowed is checked again before every network step; a changed switch, provider, model, key or approval ends the call.
      */
-    private suspend fun venice(context: Context, model: String, system: String, history: List<OpenRouterProtocol.Message>, user: String, stillAllowed: () -> Boolean): String {
-        if (!IrisCloudPreferences.veniceConsent(context)) throw CloudException(CloudFailure.SETUP)
-        val key = IrisCloudPreferences.veniceKey(context) ?: throw CloudException(CloudFailure.SETUP)
-        fun common() = stillAllowed() && IrisCloudPreferences.veniceConsent(context) && IrisCloudPreferences.veniceKey(context) == key
-        if (VeniceClient.isE2ee(model)) {
-            val fingerprint = IrisCloudPreferences.veniceTrust(context, model).ifBlank { throw CloudException(CloudFailure.SETUP) }
-            return VeniceClient.complete(key, model, fingerprint, system, history, user) { common() && IrisCloudPreferences.veniceTrust(context, model) == fingerprint }
-        }
-        if (!IrisCloudPreferences.veniceUsable(context, model)) throw CloudException(CloudFailure.SETUP)
-        return VeniceClient.completePlain(key, model, IrisCloudPreferences.veniceReasoning(context, model), system, history, user) { common() && IrisCloudPreferences.veniceUsable(context, model) }
+    private suspend fun venice(context: Context, model: String, system: String, history: List<OpenRouterProtocol.Message>, user: String, agreed: () -> Boolean): String {
+        val key = IrisCloudPreferences.veniceKey(context)
+        fun allowed() = key != null && LumoPreferences.isEnabled(context) && agreed() &&
+            IrisCloudPreferences.veniceConsent(context) && IrisCloudPreferences.veniceUsable(context, model) && IrisCloudPreferences.veniceKey(context) == key
+        if (key == null || !allowed()) throw CloudException(CloudFailure.SETUP)
+        val answer = if (VeniceClient.isE2ee(model)) {
+            val fingerprint = IrisCloudPreferences.veniceTrust(context, model)
+            VeniceClient.complete(key, model, fingerprint, system, history, user) { allowed() && IrisCloudPreferences.veniceTrust(context, model) == fingerprint }
+        } else VeniceClient.completePlain(key, model, IrisCloudPreferences.veniceReasoning(context, model), system, history, user, ::allowed)
+        // the settings changed while the request ran: say so instead of showing an answer the user no longer wanted
+        if (!allowed()) throw CloudException(CloudFailure.SETUP)
+        return answer
     }
 }

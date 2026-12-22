@@ -122,12 +122,6 @@ object IrisCloudPreferences {
         require(clean.length in 8..400 && clean.none { it.isWhitespace() || it.isISOControl() }) { "invalid key" }
         prefs(context).edit().putString("or-key", secrets.encrypt(clean)).apply()
     }
-    /** Skill ids (media, search, weather, calendar, alarm, timer) that the online AI decides even though Iris understood them. */
-    fun cloudFirst(context: Context): Set<String> = prefs(context).getString("cloud-first", "").orEmpty().split(',').filter { it.isNotBlank() }.toSet()
-    fun setCloudFirst(context: Context, id: String, on: Boolean) {
-        val next = (cloudFirst(context) - id).let { if (on) it + id else it }
-        prefs(context).edit().putString("cloud-first", next.joinToString(",")).apply()
-    }
     fun clearApiKey(context: Context) { prefs(context).edit().remove("or-key").apply(); CloudBrain.forgetConversation() }
 
     fun veniceKey(context: Context): String? = prefs(context).getString("venice-key", null)?.let { secrets.decrypt(it, VENICE_KEY_CONTEXT) }?.takeIf(String::isNotBlank)

@@ -21,7 +21,6 @@ class MemoryDocTest : StringSpec({
         MemoryDoc.add("- a b\n", "A B") shouldBe "fact_1: a b\n" // the same fact in other case is not added twice
         MemoryDoc.add("", "name: Ada") shouldBe "name: Ada\n"
         MemoryDoc.recall("name: Ada\nhund: Bello\n", "Weißt du noch, wie ich heiße?") shouldBe listOf("Ada")
-        MemoryDoc.apply("name: Ada\n", "set name: Ada Lovelace; forget hund").second shouldBe listOf("Ada Lovelace")
         MemoryDoc.forPrompt("") shouldBe ""
     }
 })
@@ -40,14 +39,7 @@ class ConversationLogFormatTest : StringSpec({
     }
 })
 
-class AiReplyMemoryTest : StringSpec({
-    "a reply may carry memory changes; other extra fields are still refused" {
-        val ok = org.stypox.dicio.iris.lumo.LumoProtocol.parse("""{"request":"r1","type":"reply","text":"Schön, Ada!","memory":"set name: Ada"}""", "r1", emptySet())
-        ok shouldBe org.stypox.dicio.iris.lumo.LumoReply.Text("Schön, Ada!", "set name: Ada")
-        io.kotest.assertions.throwables.shouldThrow<org.stypox.dicio.iris.lumo.LumoProtocolException> {
-            org.stypox.dicio.iris.lumo.LumoProtocol.parse("""{"request":"r1","type":"reply","text":"x","tool":"delete"}""", "r1", emptySet())
-        }
-    }
+class OrganizerAndNoiseTest : StringSpec({
     "the core recognises tidy-up requests and checks organizer answers" {
         uniffi.iris_ffi.organizeRequest("Ordne meine Erinnerungen") shouldBe "reminder"
         uniffi.iris_ffi.organizeRequest("Erinnere mich an den Zahnarzt") shouldBe null

@@ -38,6 +38,9 @@ class HostTurn(context: Context, val lang: String, private val view: TurnView = 
     private var working = 0
     private val stoppable = SupervisorJob()
 
+    /** Something was done or looked up on the phone in this turn: its request must not be carried out from the beginning again. */
+    @Volatile var acted = false
+
     /** The text resource in the language of the turn, which need not be the phone's. */
     fun string(id: Int, vararg args: Any): String = strings.getString(id, *args)
 

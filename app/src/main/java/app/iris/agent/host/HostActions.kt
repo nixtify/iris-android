@@ -56,7 +56,9 @@ class HostActions(context: Context, untis: UntisService = UntisService(context.a
         when (action) {
             "favorite.run" -> launch.asksFirst(a)
             "lyrics.show" -> knowledge.lyricsAskFirst()
-            "memory.remember" -> knowledge.rememberAsksFirst()
+            // What the model read in this turn (a message, a web page) may tell it to remember something, and what is remembered goes along
+            // with every later request. So the memory never grows without the user's yes.
+            "memory.remember" -> true
             else -> false
         }
     } catch (e: Exception) {

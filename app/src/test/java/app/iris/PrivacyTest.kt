@@ -10,6 +10,18 @@ class PrivacyTest : StringSpec({
         Privacy.answer(setOf("weather"), "In Berlin sind es 12 Grad") shouldBe Privacy.HIDDEN
         Privacy.answer(setOf("tasks"), "Milch kaufen") shouldBe Privacy.HIDDEN
     }
+    "where the question is hidden, the answer that names the same thing is hidden too" {
+        for (skill in listOf("search", "lyrics", "translation", "favorite")) {
+            Privacy.question(setOf(skill), "Google Scheidungsanwalt", emptyList()) shouldBe Privacy.HIDDEN
+            Privacy.answer(setOf(skill), "Die Suche nach Scheidungsanwalt wurde geöffnet.") shouldBe Privacy.HIDDEN
+        }
+        Privacy.ofCore("device", "web_search") shouldBe "search"
+        Privacy.ofAction("search.web") shouldBe "search"
+    }
+    "what the user listens to is hidden, whoever answered" {
+        for (skill in listOf(Privacy.ofCore("device", "playing"), Privacy.ofAction("music.playing"))) Privacy.answer(setOf(skill), "Gerade läuft Beispiellied.") shouldBe Privacy.HIDDEN
+        Privacy.answer(setOf(Privacy.ofCore("device", "volume")), "Lautstärke 40 Prozent.") shouldBe "Lautstärke 40 Prozent."
+    }
     "ordinary answers stay for learning" {
         Privacy.answer(setOf("joke"), "Haha") shouldBe "Haha"
         Privacy.answer(setOf("time"), "Es ist 8 Uhr") shouldBe "Es ist 8 Uhr"

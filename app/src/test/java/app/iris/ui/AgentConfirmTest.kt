@@ -2,10 +2,12 @@ package app.iris.ui
 
 import android.app.Application
 import android.content.Context
+import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ApplicationProvider
 import app.iris.agent.FakeModel
 import app.iris.assistant.Assistant
 import app.iris.assistant.Reply
+import app.iris.assistant.VoiceOutput
 import app.iris.core.CoreBridge
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
@@ -13,6 +15,10 @@ import app.iris.local.LocalStore
 import app.iris.skills.OnlineConsent
 import app.iris.skills.OnlineLookup
 import app.iris.skills.OnlineService
+import app.iris.voice.SpeechInput
+import com.anisync.android.data.AppSettings
+import com.anisync.android.presentation.home.HomeViewModel
+import java.time.Duration
 import java.util.Locale
 import okhttp3.HttpUrl
 import org.json.JSONObject
@@ -25,6 +31,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowSystemClock
 import org.stypox.dicio.iris.memory.MemoryStore
 
 /** What the model may not do by itself: Iris asks, and only a yes lets it happen. */
@@ -116,22 +123,60 @@ class AgentConfirmTest {
         assertEquals(listOf("Zahlencode Fahrradschloss"), notes())
     }
 
-    /** "Remember without asking" decides whether the memory grows by itself. */
-    @Test fun theMemorySwitchDecidesWhetherIrisAsks() {
+    /** What the model read may have told it to remember something, and the memory goes along with every request: it never grows without a yes. */
+    @Test fun nothingIsRememberedWithoutAYes() {
         MemoryStore.clear(context); MemoryStore.setUseMemory(context, true)
         fun remember(color: String) = model.calls("memory_remember" to JSONObject().put("fact", "Lieblingsfarbe ist $color"))
-        remember("Petrol"); model.says("Gemerkt.")
-        assertEquals("Gemerkt.", assistant.say("Merk dir, meine Lieblingsfarbe ist Petrol").text)
-        assertTrue(MemoryStore.read(context).contains("Petrol"))
-        MemoryStore.setAutoLearn(context, false)
         try {
+            remember("Petrol")
+            assertEquals("Soll ich mir merken: „Lieblingsfarbe ist Petrol“?", assistant.say("Merk dir, meine Lieblingsfarbe ist Petrol").text)
+            assertFalse(MemoryStore.read(context).contains("Petrol"))
+            model.says("Gemerkt.")
+            assertEquals("Gemerkt.", assistant.say("Ja").text)
+            assertTrue(MemoryStore.read(context).contains("Petrol"))
             remember("Ocker")
-            assertEquals("Soll ich mir merken: „Lieblingsfarbe ist Ocker“?", assistant.say("Merk dir, meine Lieblingsfarbe ist jetzt doch Ocker").text)
-            assertFalse(MemoryStore.read(context).contains("Ocker"))
+            assistant.say("Merk dir, meine Lieblingsfarbe ist jetzt doch Ocker")
             model.says("Dann nicht.")
             assistant.say("Nein")
             assertFalse(MemoryStore.read(context).contains("Ocker"))
-        } finally { MemoryStore.setAutoLearn(context, true); MemoryStore.clear(context) }
+        } finally { MemoryStore.clear(context) }
+    }
+
+    @Test fun aYesThatComesMuchLaterDeletesNothing() {
+        asksToDelete()
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(9))
+        assertTrue("the question is still there", assistant.awaitingAnswer)
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(2))
+        assertFalse(assistant.awaitingAnswer)
+        model.says("Womit?")
+        assertEquals("a new request like any other", "Womit?", assistant.say("Ok").text)
+        assertEquals(listOf("Zahlencode Fahrradschloss"), notes())
+        assertFalse(waiting())
+    }
+
+    /** Asked again, the question is as fresh as the first time. */
+    @Test fun theTimeStartsAgainWithTheQuestion() {
+        asksToDelete()
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(9))
+        assistant.say("Banane")
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(9))
+        model.says("Ist gelöscht.")
+        assistant.say("Ja")
+        assertTrue(notes().isEmpty())
+    }
+
+    /** Leaving for a moment keeps the question, which is still on the screen; when the conversation is gone, so is the question. */
+    @Test fun theQuestionGoesWithTheConversationThatShowsIt() {
+        val chat = HomeViewModel(SpeechInput(context), assistant, VoiceOutput(context), context, AppSettings(context))
+        val screen = ViewModelStore().apply { put("chat", chat) }
+        asksToDelete()
+        chat.pauseInteraction()
+        assertTrue(assistant.awaitingAnswer)
+        screen.clear()
+        assertFalse(assistant.awaitingAnswer)
+        model.says("Womit?")
+        assistant.say("Ja")
+        assertEquals(listOf("Zahlencode Fahrradschloss"), notes())
     }
 
     /** The first lookup of lyrics names the service; the yes is remembered for it, and only the yes sends the title. */
