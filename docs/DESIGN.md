@@ -1,9 +1,9 @@
 # Design-Linie der Iris-App
 
 Stand 22.12.2026 (Paket J0). Gilt für alle UI-Pakete: J1 Messenger-Layout, J2 einklappender Kopf, J3 Menüs, 0.5b
-Vorschau-Panel, 0.6 Streaming, 1.9 Ereignisstrom, 1.10 Dazwischenreden, J4 Heute, J5 Einrichtung, J6b Verlauf, 2.2
-Diff, 2.3 und 2.5 Notizen und Aufgaben, 2.10 Ansichten aus dem Chat. Ein Paket verweist auf diese Datei und weicht nur
-mit Begründung im PR davon ab.
+Vorschau-Panel, 0.6 Streaming, 0.6b Vorlesen beim Entstehen, 1.9 Ereignisstrom, 1.10 Dazwischenreden, J4 Heute, J5
+Einrichtung, J6b Verlauf, 2.2 Diff, 2.3 und 2.5 Notizen und Aufgaben, 2.10 Ansichten aus dem Chat. Ein Paket verweist
+auf diese Datei und weicht nur mit Begründung im PR davon ab.
 
 **Grundsatz:** Kein neues Design, sondern das vorhandene weitergedacht. Material 3 Expressive aus der AniSync-Hülle,
 die Orion-Bausteine (`docs/ORION_UI.md`), Farben nur aus dem Theme. Was neu ist, schafft Platz: Der Kopf klappt ein,
@@ -32,7 +32,7 @@ Startbildschirm in `now/home-*` ist aus den echten Bausteinen so zusammengesetzt
 - Kopfleiste fest (`CollapsingTopBarScaffold` mit `pinnedTitle = true`): Titel "Iris", zwei Menüknöpfe
   (Erinnerungen & Timer, Listen & Notizen), Einstellungen. Sie klappt auf dem Chat nicht ein.
 - Die Übersichtskarte (`cards/GlanceCard.kt`) ist das älteste Element des Chats und scrollt mit ihm weg.
-- Blasen: Person rechts, Iris links (`ChatBubble.kt`), das Messenger-Layout steht also schon. Alle Elemente haben
+- Blasen: Person rechts, Iris links (`ChatBubbles.kt`), das Messenger-Layout steht also schon. Alle Elemente haben
   denselben Abstand von 8 dp, Gruppen gibt es nicht.
 - Schwebende Eingabeleiste und Mikrofon (`IrisFloating.kt`), Verlauf mit Folgen der neuesten Zeile (`ChatFollow.kt`).
 - Weiße Schrift liegt in der Übersichtskarte direkt auf den hellen Wolken des Hintergrunds (im Bild oben: Datum und
@@ -41,7 +41,8 @@ Startbildschirm in `now/home-*` ist aus den echten Bausteinen so zusammengesetzt
 - Fragt Iris vor einer Aktion nach, steht die Frage als Text in einer Iris-Blase, ohne Knöpfe (`Pending.AgentConfirm`).
   Eine Antwort kann mehrere Karten tragen.
 - Das Assistentenfenster über anderen Apps (`OverlayActivity`) zeigt dieselben Chat-Zeilen (`ConversationItem`). Die
-  Abschnitte 4, 7, 8 und 9 gelten dort genauso; Heute und die Kopfleiste gibt es nur in der App.
+  Abschnitte 4, 7, 8 und 9 gelten dort für die Zeilen genauso; seine Liste ist heute aber von oben aufgebaut und hat
+  14 dp Rand. Heute und die Kopfleiste gibt es nur in der App.
 - Menüs sind Vollbildseiten mit Orion-Kopf und zwei Tabs (`LocalLibraryScreen.kt`, `LibraryPages.kt`):
 
 | Erinnerungen hell | Erinnerungen dunkel | Listen hell | Listen dunkel |
@@ -151,16 +152,29 @@ Vorschau (Abschnitt 6), nicht als Vollbild.
 4. **Arbeitszeile** (`step`): genau eine Zeile unter der letzten Blase, 14-dp-Kreis und Bezeichnung in
    `labelLarge`/`onSurfaceVariant`, 12 dp eingerückt, keine Fläche. Sie nennt den zuletzt gestarteten Schritt aus den
    String-Ressourcen je Modul ("Stundenplan"), nie den Namen der Aktion; für ein unbekanntes Modul bleiben die Punkte.
-   Ist die Antwort da, verschwindet sie. Keine Liste erledigter Schritte im Chat [neu: 1.9].
+   Ist die Antwort da, verschwindet sie. Während der Arbeit entsteht keine Liste erledigter Schritte; die einzige
+   Ausnahme ist ein Stopp ohne Antwort (unten) [neu: 1.9].
 5. **Antwort** als letzte Iris-Blase, ihre Karten darunter in der Reihenfolge, in der sie entstanden sind.
-6. **Rückfrage** mit Auswahl: Iris-Blase plus Chips darunter (48 dp Tippfläche). **Bestätigung**: Vorschau
-   (Abschnitt 6).
+6. **Rückfrage**: eine normale Iris-Blase, geantwortet wird per Satz. Die Vorschläge des Brain, wenn er unsicher ist,
+   bleiben die `ClarifyCloud` über der Eingabeleiste [Bestand]. **Bestätigung**: Vorschau (Abschnitt 6).
 7. **Hinweis** (etwa "Gemerkt: …" oder nach einem Umbau die Zusammenfassung, je mit "Rückgängig"): 48-dp-Zeile in
-   `surfaceContainer`, Ecken 16 dp, am Ende der Gruppe [neu: Pakete zu Roadmap E2 und 2.2].
+   `surfaceContainer`, Ecken 16 dp, am Ende der Gruppe [neu: Pakete zu Roadmap E2 und 2.2]. Heute fragt Iris vor jedem
+   Merken; solange das so ist, ist die Frage eine Vorschau (0.5b) und der Hinweis folgt nach dem Ja.
 
-**Dazwischenreden** [neu: 1.10]. Die Eingabe bleibt benutzbar, während Iris arbeitet. Ein Einwurf steht sofort als
-Person-Blase im Chat, die Arbeitszeile rückt darunter. Ist das Feld leer, wird aus Senden der Stopp-Knopf: gleicher
-Platz, gleiche Größe, Quadrat statt Pfeil, eigene Beschreibung für TalkBack.
+**Dazwischenreden und Stopp** [neu: 1.10]. Die Eingabe bleibt benutzbar, während Iris arbeitet:
+
+- **Einwurf.** Er steht sofort als Person-Blase im Chat, die Arbeitszeile rückt darunter.
+- **Stopp.** Ist das Feld leer, wird aus Senden der Stopp-Knopf: gleicher Platz, gleiche Größe, Quadrat statt Pfeil,
+  eigene Beschreibung für TalkBack.
+- **Mikrofon.** Ein Tipp hält das Vorlesen an und hört zu; das Mikrofon und die Eingabeleiste sehen dabei aus wie beim
+  normalen Zuhören [Bestand]. Die Arbeit läuft weiter, deshalb bleibt die Arbeitszeile stehen. Das Gesagte wird ein
+  Einwurf. Das Mikrofon stoppt nie die Arbeit, das tut nur der Stopp-Knopf oder ein gesagtes "Stopp".
+- **Gestoppt ohne Antwort.** Normalerweise sagt Iris nach einem Stopp selbst, was erledigt ist. Fehlt ihr Text
+  (`stopped` ohne `text`), steht statt der Arbeitszeile ein Hinweis (Fläche wie Punkt 7): Titel "Gestoppt. Schon
+  erledigt:", darunter je Eintrag aus `done` eine Zeile mit ✓ und der Bezeichnung aus den String-Ressourcen, höchstens
+  fünf, danach "und 3 weitere". Reine Abfragen zählen nicht. Hat Iris noch nichts verändert, steht dort nur
+  "Gestoppt, nichts geändert". Das ist eine Anzeige
+  der App und keine Iris-Blase, denn feste Sätze von Iris gibt es nicht.
 
 **Streaming ohne Springen** [neu: 0.6, noch auf dem heutigen Layout]. Aus den Punkten wird in derselben Zeile die
 Blase; neuer Text kommt unten dazu. Die Liste ist von unten aufgebaut (`reverseLayout`, neueste Zeile Index 0)
@@ -169,7 +183,12 @@ hochgescrollt, bleibt ihr Ausschnitt stehen und der Knopf "Zur neuesten Nachrich
 Regeln:
 
 - Der Core liefert jeweils den ganzen Text bis hier; die App zeigt höchstens einen Stand je Bild. Am Ende steht genau
-  der Endtext, ohne neue Zeile.
+  der Endtext in derselben Blase, außer ein Teil wurde schon vorgelesen (nächster Punkt).
+- **Was vorgelesen wurde, bleibt stehen** [neu: 0.6b]. Beginnt nach einem Werkzeug ein neuer Text, wird der gesprochene
+  Teil des alten eine eigene Iris-Blase und der neue Text beginnt darunter in einer neuen. Sie sieht aus wie ein
+  Zwischensatz: gleiche Gruppe, 4 dp Abstand, keine Marke. Nicht gesprochener Text wird ersetzt.
+- Bricht die Person ab, bleiben die gesprochenen Sätze ebenso stehen, der Rest verschwindet [neu: 0.6b]. Ob Iris
+  gerade spricht, zeigt die Blase nicht an; kein Mitlesen Wort für Wort.
 - Kein `animateContentSize` an der wachsenden Blase: Es hinkt hinterher und lässt die Liste nachfedern.
 - Die Schreibmaschinen-Animation (`ChatBubble(reveal = true)`) gilt nur für Antworten, die nicht gestreamt wurden.
 - Markdown in Blasen (fett, kursiv, Listen) rendert derselbe Baustein wie der Notiz-Editor aus 2.3; bis dahin bleibt
@@ -198,9 +217,9 @@ aufgeklappten Kopf [vorläufig 1].
 
 **Kopplung an den Scroll.** Eingeklappt wird nur durch Scrollen oder durch Inhalt, nie nach Zeit:
 
-- Wischt die Person den Chat nach oben (zu Neuerem), schrumpft zuerst der Kopf, dann scrollt die Liste. Nach unten
-  (zu Älterem) scrollt zuerst die Liste; erst wenn sie an ihrem oberen Ende ist, wächst der Kopf. Grundlage ist
-  `CollapsingTopBarScaffold` (Nested Scroll, Höhe synchron im `onPreScroll`) [Bestand], ohne `pinnedTitle`.
+- Wischt die Person den Chat nach oben (zu Neuerem), schrumpft zuerst der Kopf, dann scrollt die Liste. Nach unten (zu
+  Älterem) scrollt zuerst die Liste; erst wenn sie an ihrem oberen Ende ist, wächst der Kopf [vorläufig 8]. Grundlage
+  ist `CollapsingTopBarScaffold` (Nested Scroll, Höhe synchron im `onPreScroll`) [Bestand], ohne `pinnedTitle`.
 - **Achtung, umgekehrte Liste:** `CollapsingTopBarScaffold` erkennt "oben" an `canScrollBackward == false`. Der Chat
   nutzt `reverseLayout`, dort heißt das "bei der neuesten Nachricht", also unten. Unverändert übernommen, ginge der
   Kopf am falschen Ende auf. J2 gibt dem Baustein die Richtung mit (im Chat `canScrollForward == false`) und testet
@@ -246,11 +265,16 @@ Panel, unten die Eingabeleiste. Die Höhen hängen an `AnchoredDraggableState`.
 Der Chat bleibt in jedem Zustand sichtbar.
 
 **Aufbau** (von oben): Griff (32 × 4 dp in einer 24 dp hohen, ziehbaren Fläche; mit der Titelzeile zusammen mindestens
-48 dp), Titelzeile (Symbol, Titel `titleMediumEmphasized`, Unterzeile "Noch nichts geändert", bei Löschungen mit
-Zusatz: "Noch nichts geändert · löscht 1 Notiz"), Zähler-Chips, Inhalt (scrollt für sich), Knopfzeile. Die Knopfzeile
-klebt unten im Panel und wird zuerst gemessen; der Inhalt bekommt nur den Rest, die Knöpfe werden nie verdrängt.
-"Abbrechen" (umrandet, ✕) links, "Bestätigen" (gefüllt, ✓) rechts, je die halbe Breite, 56 dp. Ecken 28 dp, Fläche
+48 dp), Titelzeile (Symbol, Titel `titleMediumEmphasized`, Unterzeile, bei Löschungen mit Zusatz: "Noch nicht
+übernommen · löscht 1 Notiz"), Zähler-Chips, Inhalt (scrollt für sich), Knopfzeile. Die Knopfzeile klebt unten im
+Panel und wird zuerst gemessen; der Inhalt bekommt nur den Rest, die Knöpfe werden nie verdrängt. "Abbrechen"
+(umrandet, ✕) links, "Bestätigen" (gefüllt, ✓) rechts, je die halbe Breite, 56 dp. Ecken 28 dp, Fläche
 `surfaceContainerLow`, leichte Erhebung; das Panel hält 16 dp Abstand zum Rand wie die Eingabeleiste.
+
+**Unterzeile.** Sie spricht nur über das, was die Vorschau zeigt, nie über den ganzen Auftrag: bei einem Entwurf "Noch
+nicht übernommen", bei einer einzelnen Aktion "Noch nicht gesendet", "Noch nicht gelöscht" oder allgemein "Noch nicht
+ausgeführt". "Noch nichts geändert" wäre falsch, denn Timer, Wecker und Termine aus demselben Auftrag laufen sofort (ADR
+0009, Entscheidung 5) und stehen unter "Schon erledigt" (Abschnitt 7).
 
 **Inhalt.** Das Panel zeigt die Argumente, die der Core geprüft und gespeichert hat, nie Text des Modells: Bei "An Max
 senden" stehen Empfänger und Nachricht genau so da, wie sie rausgehen. In der Grundform (0.5b) ist das eine
@@ -299,10 +323,11 @@ Sprech-Symbol (20 dp, `primary`, Text `bodyMedium`), die den gültigen Satz zeig
 
 - Text: "Sag „Ja, an Sam senden“ oder tippe auf Bestätigen." Kompakt bleibt nur der Satz selbst, im Streifen ersetzt er
   die Unterzeile und darf umbrechen. TalkBack sagt die Zeile an, wenn sie erscheint.
-- Den Satz liefert der Core als `yes_text`, mit dem Ziel aus den geprüften Argumenten. Die App zeigt ihn wörtlich und hat
-  dafür keinen eigenen Text; so steht dort nie ein Satz, den der Core nicht annimmt. Nur der Rahmen ("Sag … oder tippe
-  auf Bestätigen.") ist eine String-Ressource.
-- Die Zeile steht nur nach `needs_named` da, nicht von Anfang an, und geht mit dem nächsten Ergebnis des Core wieder weg.
+- Den Satz liefert der Core als `yes_text`, mit dem Ziel aus den geprüften Argumenten. Die App zeigt ihn wörtlich und
+  hat dafür keinen eigenen Text; so steht dort nie ein Satz, den der Core nicht annimmt. Nur der Rahmen ("Sag … oder
+  tippe auf Bestätigen.") ist eine String-Ressource.
+- Die Zeile steht nur nach `needs_named` da, nicht von Anfang an, und geht mit dem nächsten Ergebnis des Core wieder
+  weg.
 
 Eine Löschung steht außerdem von Anfang an in der Unterzeile des Panels, nicht nur in der Liste.
 Wo es keine Unterzeile gibt (Streifen, kompaktes Panel), steht der Löschzähler "−1" fett in `error`, und TalkBack liest
@@ -312,7 +337,8 @@ Die Sätze im Chat kommen vom Modell; feste Texte gibt es nur auf Knöpfen, in U
 Wie lange eine Vorschau offen bleibt, bestimmt der Core; das Panel rechnet keine eigene Frist. Eine einzelne Aktion
 (Senden, Löschen, Termin) läuft nach 10 Minuten ab (0.5a, Regel 7). Ein Entwurf, also ein Umbau aus 2.2, wartet bis zur
 Entscheidung, auch über einen Neustart, und wird beim Übernehmen neu geprüft. Einzelne Aktionen gibt es nach einem
-Neustart nicht mehr.
+Neustart nicht mehr. Kommt die App in den Vordergrund, holt sie den Stand neu (`agent_open`). Tippt die Person auf den
+Haken einer abgelaufenen Aktion, führt der Core nichts aus, und das Panel zeigt den Grund.
 
 **Worauf sich ein "ja" bezieht** [neu: 0.5b]. Ein bloßes "ja" zählt nur für die Bestätigung, die gerade gefragt ist
 (0.5a, Regeln 9 und 10). Zwei Wege wirken immer, auch wenn sie nur wartet: der Haken an der geöffneten Vorschau und ein
@@ -326,10 +352,11 @@ Vorschau, die noch keinen Haken hat, zeigt, in welchem der zwei Zustände sie is
 
 Höchstens eine Vorschau ist gefragt, und zwar nur, solange die Frage das Letzte im Chat ist. Sobald die Person etwas
 Neues sagt und der nächste Zug beginnt, ist keine mehr gefragt, egal wie er ausgeht; nach einem Neustart ebenso. Endet
-der Zug wieder mit der Frage, ist sie wieder gefragt. Den Zustand (`asked`) und die Uhrzeit (`opened_at`) meldet der Core
-je Bestätigung mit dem Ergebnis des Zugs. Die App leitet beides nie aus Text oder Reihenfolge ab und ändert die Marke
-erst mit dem Ergebnis, überblendet mit `defaultEffectsSpec`, damit sie bei einer Nachfrage nicht flackert. Verliert
-eine Vorschau die Marke, behält sie Größe und Knöpfe.
+der Zug wieder mit der Frage, ist sie wieder gefragt. Den Zustand (`asked`) und die Uhrzeit (`opened_at`) meldet der
+Core je Bestätigung mit dem Ergebnis des Zugs. Die App leitet beides nie aus Text oder Reihenfolge ab und ändert die
+Marke erst mit dem Ergebnis, überblendet mit `defaultEffectsSpec`, damit sie bei einer Nachfrage nicht flackert. Für
+den Core ist während des Zugs schon nichts mehr gefragt: Ein bloßes "ja" als Einwurf führt zur erneuten Frage.
+Verliert eine Vorschau die Marke, behält sie Größe und Knöpfe.
 
 **Zwei zugleich** [neu: 2.2]. Offen sein können höchstens ein Entwurf und eine einzelne Aktion (0.5a, Regel 8;
 ADR 0009), etwa der Umbau vom Nachmittag und eine Nachricht an Sam:
@@ -345,8 +372,9 @@ ADR 0009), etwa der Umbau vom Nachmittag und eine Nachricht an Sam:
   gefragte, und wenn keine gefragt ist, die zuletzt geöffnete.
 - **"Ansehen" tauscht die Größe, nicht die Frage.** Der Entwurf öffnet sich mit seinen Knöpfen; die Aktion bleibt mit
   Rand und Sprechblase als Streifen ohne ✓ und ✕ über der Eingabeleiste. Ein bloßes "ja" meint weiter die Aktion.
-- **Unabhängig.** Wird die Aktion bestätigt, abgelehnt oder läuft sie ab, bleibt der Entwurf, wie er ist, und wird wieder
-  zum Streifen. Er öffnet sich nicht von selbst. Eine neue einzelne Aktion ersetzt die alte; das Panel blendet über.
+- **Unabhängig.** Wird die Aktion bestätigt, abgelehnt oder läuft sie ab, bleibt der Entwurf, wie er ist, und wird
+  wieder zum Streifen. Er öffnet sich nicht von selbst. Eine neue einzelne Aktion ersetzt die alte; das Panel blendet
+  über.
 - **Wenig Platz.** Dem Chat bleiben mindestens 96 dp. Reicht es dafür nicht, verschwindet die Wartezeile, solange die
   Tastatur offen ist.
 
@@ -355,8 +383,20 @@ ADR 0009), etwa der Umbau vom Nachmittag und eine Nachricht an Sam:
 Bestätigung ersetzt eine Ansicht, eine Ansicht nie eine offene Bestätigung; die geht dann in den Streifen und die
 Ansicht öffnet sich als Vollbild.
 
-**Zustimmungen** zu Online-Diensten und Anbietern bleiben Dialoge (`IrisDialog`, `OnlineConsentDialog`). Sie sind eine
-Entscheidung über die App, nicht über einen Vorschlag von Iris.
+**Zustimmungen.** Zwei Fälle, zwei Formen:
+
+- **Anbieter der Online-KI** (Einrichtung, Einstellungen, erneute Frage nach einem Update): Dialog
+  (`OnlineConsentDialog`) [Bestand]. Ohne diese Zustimmung arbeitet das Modell gar nicht, also kann sie nicht Teil eines
+  Gesprächs mit ihm sein.
+- **Dienst, den ein Werkzeug mitten im Auftrag braucht**, heute der Liedtext-Dienst (`lyrics.show`): Vorschau wie bei
+  jeder einzelnen Aktion [neu: 0.5b]. Heute steht die Frage als Text im Chat und nimmt ein gesprochenes Ja; das Ja per
+  Satz bleibt, ein Dialog würde es verbauen. Das Panel zeigt als Titel, was Iris tun will ("Liedtext suchen"), als
+  Unterzeile "Noch nichts gesendet" und als Inhalt, was an wen geht: "Der Titel geht an genius.com." Darunter steht,
+  dass das Ja für diesen Dienst gemerkt wird und sich in den Einstellungen unter "Fähigkeiten" ändern lässt. Ein Nein
+  gilt nur für dieses Mal.
+
+Die Frage zum Übersetzungsdienst kommt nur im Brain vor (dort übersetzt kein Modell) und bleibt Text im Chat, wie alle
+Rückfragen des Brain.
 
 **Kleiner Bildschirm.** Die erste Skizze auf 320 × 640 dp mit 160 % Schrift ging schief: Titel, Unterzeile und
 Zähler-Chips füllten die ganze Teilhöhe, keine Diff-Zeile und keine Knöpfe waren zu sehen, und halb breite Knöpfe
@@ -532,9 +572,9 @@ Begriffe; sie bekommt kein eigenes Design.
 | Kompakte Menüseiten (`OrionPageHero` klappt ein, Tabs im `belowBar`) | Umbau | J3 |
 | `PreviewPanel` (nicht modal, drei Höhen, gefragt, wartet oder bestätigt, Zeile mit dem gültigen Ja, Streifen auch beim leeren Start) | neu | 0.5b |
 | Wartezeile und zwei Vorschauen zugleich | neu | 2.2 |
-| Streaming in der Iris-Blase | Umbau `ChatBubble` | 0.6 |
+| Streaming in der Iris-Blase, gesprochener Teil bleibt stehen | Umbau `ChatBubble` | 0.6, 0.6b |
 | Arbeitszeile, Zwischensätze | neu | 1.9 |
-| Stopp-Knopf in der Eingabeleiste | neu | 1.10 |
+| Stopp-Knopf in der Eingabeleiste, Hinweis "Gestoppt" | neu | 1.10 |
 | Hinweis-Zeile mit Rückgängig | neu | das erste Paket, das sie braucht (2.2, J6b oder Roadmap E2) |
 | `DiffList` (Zeichen, Farbe, Wort, Bewegung) | neu | 2.2 |
 | Markdown-Renderer (Blasen und Editor) | neu | 2.3 |
@@ -543,7 +583,8 @@ Begriffe; sie bekommt kein eigenes Design.
 
 ## 13. Vorläufig entschieden
 
-Die Person hat am 22.12.2026 der Richtung dieses Entwurfs zugestimmt, die sieben Fragen aber nicht einzeln beantwortet.
+Die Person hat am 22.12.2026 der Richtung dieses Entwurfs zugestimmt, die Fragen 1 bis 7 aber nicht einzeln beantwortet;
+Frage 8 kam bei der Prüfung dazu.
 Bis dahin gilt der Vorschlag in der dritten Spalte. Eine andere Antwort ändert diese Tabelle und die Stelle mit
 derselben Nummer im Text.
 
@@ -551,8 +592,9 @@ derselben Nummer im Text.
 |---|---|---|---|---|
 | 1 | Bleibt "Iris" in der eingeklappten Leiste? | Nein. Dort steht der Tag (Wetter, nächstes Ereignis), der Name nur im offenen Kopf. | "Iris" links, der Tag daneben; auf 320 dp bleibt dann kaum Platz für das Ereignis. | J2 |
 | 2 | Gehen Karten über die volle Breite? | Ja. Mit dem Abstand der Blasen blieben auf 320 dp nur 240 dp, etwa für einen Stundenplan. | 48 dp Abstand wie bei Blasen. | J1 |
-| 3 | Wann startet der Chat leer? | Nach einem Neustart der App und nach der Pause, nach der auch ein neues Gespräch beginnt (Paket 1.8, Richtwert 30 Minuten). So passen Anzeige und Kontext zusammen. | Jedes Mal, wenn die App in den Vordergrund kommt. | J6b |
+| 3 | Wann startet der Chat leer? | Nach einem Neustart der App und nach der Pause, nach der auch ein neues Gespräch beginnt (Paket 1.8, Richtwert 30 Minuten). So passen Anzeige und Kontext zusammen. | Jedes Mal, wenn die App in den Vordergrund kommt; so liest sich ADR 0009, Entscheidung 8. | J6b |
 | 4 | Ein Menü oder zwei? | Zwei, wie heute. Das zweite heißt ab Paket 2.4 "Aufgaben & Notizen", weil Listen dann Aufgabenlisten sind. | Ein Menü mit vier Tabs. | J3, 2.5 |
 | 5 | Was heißt "Thema"? | In der UI nur das, worüber man mit Iris redet. Was sie sich in Themen-Dateien merkt (Roadmap E1), heißt dort "Gedächtnis". | Anderes Wort für Gesprächsthemen. | J6b, Roadmap E |
 | 6 | Zeigt die Vorschau auch das fertige Ergebnis ohne Markierungen? | Nein, nur die Änderungen. Ein Umschalter kommt, wenn sich in 2.2 zeigt, dass große Umbauten sonst unlesbar sind. | Umschalter von Anfang an. | 2.2 |
 | 7 | Welche Farbe haben die Blasen der Person? | Der helle Farbton von heute (`primaryContainer`). | Kräftig (`primary`), näher an Messengern, mit manchen Farbpaletten grell. | J1 |
+| 8 | Wann klappt der Kopf in einem langen Gespräch wieder auf? | Am oberen Ende der Liste oder per Tipp auf die Leiste. So bleibt beim Nachlesen der ganze Platz für den Chat. | Sofort, sobald man zurückscrollt. | J2 |
