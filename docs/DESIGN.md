@@ -65,7 +65,7 @@ Präfix der Spalte "Schlüssel".
 | Arbeitszeile | Status line | `step_` | Zeigt, woran Iris gerade arbeitet ("Stundenplan"), gespeist aus `step`-Ereignissen. Ein Zustand, kein Satz. |
 | Zwischensatz | Interim message | `chat_` | Ein `say` des Modells während der Arbeit. Sieht aus wie jede Iris-Blase. |
 | Hinweis | Notice | `notice_` | Kleine Zeile im Chat, etwa "Gemerkt: …" mit Rückgängig (Roadmap E2). |
-| Vorschau | Preview | `preview_` | Das Panel unten, das eine Änderung zur Bestätigung zeigt oder eine Ansicht öffnet. |
+| Vorschau | Preview | `preview_` | Das Panel unten, das eine Änderung zur Bestätigung zeigt oder eine Ansicht öffnet. Eine offene Bestätigung ist "gefragt" oder sie "wartet" (Abschnitt 6). |
 | Änderungen | Changes | `diff_` | Die Diff-Liste in der Vorschau: neu, entfernt, geändert, verschoben, zusammengeführt. |
 | Eingabeleiste | Input bar | `home_` (Bestand) | Textfeld und Mikrofon unten. |
 | Erinnerungen & Timer, Listen & Notizen | Reminders & timers, Lists & notes | `library_` (Bestand) | Die zwei Menüs. Mit Paket 2.4 heißt das zweite "Aufgaben & Notizen" [vorläufig 4]. |
@@ -239,7 +239,7 @@ Panel, unten die Eingabeleiste. Die Höhen hängen an `AnchoredDraggableState`.
 | Zustand | Höhe | Wann |
 |---|---|---|
 | Streifen | 64 dp: Symbol, Titel, Zähler (+2 −1 ~1 ↕2 →1), ✕ und ✓ | offene Tastatur; leerer Start mit offener Bestätigung (Abschnitt 10); auf Wunsch per Ziehen |
-| Teilhöhe | 55 % des Platzes zwischen Kopfleiste und Eingabeleiste | Standard beim Öffnen |
+| Teilhöhe | nach Inhalt, höchstens 55 % des Platzes zwischen Kopfleiste und Eingabeleiste | Standard beim Öffnen |
 | Groß | bis 96 dp unter die Kopfleiste (zwei Chat-Zeilen bleiben sichtbar) | per Ziehen oder TalkBack-Aktion |
 
 Öffnet die Tastatur, geht das Panel in den Streifen und kehrt beim Schließen in seinen vorigen Zustand zurück.
@@ -275,7 +275,41 @@ Wo es keine Unterzeile gibt (Streifen, kompaktes Panel), steht der Löschzähler
 "löscht 1 Notiz".
 Die Sätze im Chat kommen vom Modell; feste Texte gibt es nur auf Knöpfen, in Unterzeilen und in Hinweisen.
 
-Wie lange eine Vorschau offen bleibt, bestimmt der Core. Das Panel rechnet keine eigene Frist.
+Wie lange eine Vorschau offen bleibt, bestimmt der Core; das Panel rechnet keine eigene Frist. Eine einzelne Aktion
+(Senden, Löschen, Termin) läuft nach 10 Minuten ab (0.5a, Regel 7). Ein Entwurf, also ein Umbau aus 2.2, wartet bis zur
+Entscheidung, auch über einen Neustart, und wird beim Übernehmen neu geprüft.
+
+**Worauf sich ein "ja" bezieht** [neu: 0.5b]. Ein bloßes "ja" zählt nur für die Bestätigung, nach der Iris zuletzt
+gefragt hat (0.5a, Regel 4). Der Haken wirkt an jeder geöffneten Vorschau, auch an einer alten. Jede offene Vorschau
+zeigt deshalb, in welchem der zwei Zustände sie ist:
+
+| Zustand | Erkennbar an | TalkBack |
+|---|---|---|
+| **gefragt** | Rand 2 dp in `primary` und Marke "Iris fragt" (Sprechblase mit Fragezeichen, `primaryContainer`) neben dem Titel. Im Streifen und im kompakten Panel ersetzt die Sprechblase das Symbol vorn. | "Iris fragt: Nachricht an Sam" |
+| **wartet** | kein Rand, keine Marke, Unterzeile "Wartet seit 14:10", an einem anderen Tag mit Datum | "Wartet: Schulnotizen neu ordnen, seit 14:10" |
+
+Höchstens eine Vorschau ist gefragt. Stellt Iris danach eine andere Frage oder startet die App neu, ist es keine mehr;
+die Marke verschwindet, die Vorschau bleibt. Fragt Iris wieder nach dem Entwurf, kommt die Marke zurück. Den Zustand
+meldet der Core je Bestätigung; die App leitet ihn weder aus dem Text noch aus der Reihenfolge ab.
+
+**Zwei zugleich** [neu: 2.2]. Offen sein können höchstens ein Entwurf und eine einzelne Aktion (0.5a, Regel 8;
+ADR 0009), etwa der Umbau vom Nachmittag und eine Nachricht an Sam:
+
+| Hell | Dunkel | 320 dp, 160 % Schrift |
+|---|---|---|
+| ![](design/sketches/panel-two-light.png) | ![](design/sketches/panel-two-dark.png) | ![](design/sketches/panel-two-320dp-160pct-light.png) |
+
+- **Gefragt steht unten.** Die gefragte Vorschau liegt direkt über der Eingabeleiste, also dort, wo die Antwort
+  entsteht. Die andere wird darüber zur Wartezeile: mindestens 48 dp, `surfaceContainer`, 8 dp Abstand, Symbol, Titel,
+  "Wartet seit …" und "Ansehen" (kompakt: nur Titel und Pfeil).
+- **Nie zwei Haken.** ✓ und ✕ hat nur die geöffnete Vorschau. Sind beide klein (Tastatur offen), hat sie die gefragte.
+  Ist keine gefragt (leerer Start), sind beide Wartezeilen ohne Knöpfe, und ein Tipp öffnet sie.
+- **"Ansehen" tauscht die Größe, nicht die Frage.** Der Entwurf öffnet sich mit seinen Knöpfen; die Aktion bleibt mit
+  Rand und Sprechblase als Streifen ohne ✓ und ✕ über der Eingabeleiste. Ein "ja" meint weiter die Aktion.
+- **Unabhängig.** Wird die Aktion bestätigt, abgelehnt oder läuft sie ab, bleibt der Entwurf, wie er ist, und wird wieder
+  zum Streifen. Er öffnet sich nicht von selbst. Eine neue einzelne Aktion ersetzt die alte; das Panel blendet über.
+- **Wenig Platz.** Dem Chat bleiben mindestens 96 dp. Reicht es dafür nicht, verschwindet die Wartezeile, solange die
+  Tastatur offen ist.
 
 **Ansichten aus dem Chat** [neu: 2.10]. Dasselbe Panel zeigt eine Notiz, eine Liste, den Kalender oder den ganzen Tag
 (Heute). Statt ✓/✕ hat es dann "Schließen" und "In der App öffnen" (Vollbild). Es gibt nur ein Panel zur Zeit: Eine
@@ -292,7 +326,8 @@ schnitten die Wörter ab ("Ab", "Bes"). Daraus folgen diese Regeln, die das Bild
 - Unter 360 dp Breite oder ab 130 % Schrift ist das Panel kompakt: keine Unterzeile, statt der Chips eine Zeile "+2 −1
   ~1 ↕2 →1", "Abbrechen" als 56-dp-Symbolknopf mit Beschreibung, "Bestätigen" ohne Symbol in der restlichen Breite.
 - Titel, eine ganze Diff-Zeile, der Anfang der nächsten (damit man sieht, dass es weitergeht) und die Knopfzeile müssen
-  zu sehen sein. Passt das in der Teilhöhe nicht, öffnet das Panel groß, wie im Bild; passt auch das nicht (Tastatur offen), als Streifen.
+  zu sehen sein. Passt das in der Teilhöhe nicht, öffnet das Panel groß, wie im Bild; passt auch
+  das nicht (Tastatur offen), als Streifen.
 - Diff-Zeilen brechen um, statt abzuschneiden; der Einzug je Ebene sinkt im kompakten Panel von 20 auf 12 dp.
 
 ![Panel 320 dp, 160 % Schrift](design/sketches/panel-320dp-160pct-light.png)
@@ -395,7 +430,9 @@ nach unten ziehen" (`labelMedium`, `onSurfaceVariant`); sie ist zugleich der Kno
 **Offenes bleibt sichtbar** (Roadmap J, entschieden am 21.12.2026). Ein leerer Start versteckt keine Arbeit, die noch
 auf die Person wartet: Eine offene Bestätigung oder ein laufender Auftrag steht als Streifen (Abschnitt 6) über der
 Eingabeleiste. ✓ und ✕ wirken direkt, ein Tipp auf den Streifen springt in das Gespräch und öffnet die Vorschau. Ein
-laufender Auftrag zeigt statt ✓ und ✕ den Fortschritt und "Stopp".
+laufender Auftrag zeigt statt ✓ und ✕ den Fortschritt und "Stopp". Nach einem Neustart steht dort "Wartet seit …": Ein
+"ja" gilt erst wieder, wenn Iris nach dem Entwurf gefragt hat, der Haken sofort. Sind es zwei, gilt "Zwei zugleich" aus
+Abschnitt 6.
 
 | Start mit offener Bestätigung, hell | dunkel |
 |---|---|
@@ -454,7 +491,8 @@ Begriffe; sie bekommt kein eigenes Design.
 | `TodayHeader` (aufgeklappt, Leiste) | neu, aus `GlanceCard` | J2 (Hülle), J4 (Inhalt) |
 | `IrisMotion` (drei Stufen) | neu | J2 |
 | Kompakte Menüseiten (`OrionPageHero` klappt ein, Tabs im `belowBar`) | Umbau | J3 |
-| `PreviewPanel` (nicht modal, drei Höhen, Streifen auch beim leeren Start) | neu | 0.5b |
+| `PreviewPanel` (nicht modal, drei Höhen, gefragt oder wartet, Streifen auch beim leeren Start) | neu | 0.5b |
+| Wartezeile und zwei Vorschauen zugleich | neu | 2.2 |
 | Streaming in der Iris-Blase | Umbau `ChatBubble` | 0.6 |
 | Arbeitszeile, Zwischensätze | neu | 1.9 |
 | Stopp-Knopf in der Eingabeleiste | neu | 1.10 |
