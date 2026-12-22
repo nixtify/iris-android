@@ -16,7 +16,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,8 +23,6 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.background
@@ -43,7 +40,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -114,7 +110,6 @@ fun HomeScreen(
         else toasts.showToast(ToastType.ERROR, message = noPermissionMsg)
     }
 
-    val lines = viewModel.lines
     val heard by viewModel.heard.collectAsStateWithLifecycle()
     val voiceSession by viewModel.voiceSession.collectAsStateWithLifecycle()
     val glance by viewModel.glance.collectAsStateWithLifecycle()
@@ -228,10 +223,12 @@ fun HomeScreen(
         },
     ) { topContentPadding ->
         Box(modifier = Modifier.fillMaxSize()) {
-            LazyColumn(
+            app.iris.ui.ConversationList(
+                viewModel.lines,
+                card = { ChatCardView(it, viewModel) },
                 state = listState,
-                reverseLayout = true,
-                modifier = Modifier.fillMaxSize().followNewest(listState, lines.size, lines.lastOrNull()?.speaker == Speaker.USER, chatFollow),
+                follow = chatFollow,
+                modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
                     top = topContentPadding + 8.dp,
                     start = 16.dp,
@@ -239,9 +236,7 @@ fun HomeScreen(
                     // Room for the floating controls, so the last line can scroll clear of them.
                     bottom = listPad + 24.dp,
                 ),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(lines.asReversed(), key = { it.id }) { line -> ConversationItem(line, viewModel) }
                 // Oldest at the far end of the list: the glance card heads the conversation.
                 glance?.takeIf { it.weather != null || it.events != null || it.nextAlarm != null || it.weatherNotice != null }?.let { g -> item(key = "glance") { val weekAsk = stringResource(R.string.glance_week_query); com.anisync.android.presentation.home.cards.GlanceCard(g, onWeek = if (g.weather != null) ({ viewModel.send(weekAsk) }) else null) } }
             }

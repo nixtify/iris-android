@@ -1,0 +1,241 @@
+package app.iris.ui
+
+import android.app.Application
+import android.speech.tts.TextToSpeech
+import androidx.test.core.app.ApplicationProvider
+import app.iris.agent.FakeModel
+import app.iris.agent.PlainText
+import app.iris.agent.host.FakeCalendar
+import app.iris.assistant.Assistant
+import app.iris.assistant.ChatCard
+import app.iris.assistant.VoiceOutput
+import app.iris.local.EntryKind
+import app.iris.local.LocalEntry
+import app.iris.local.LocalStore
+import app.iris.voice.SpeechInput
+import com.anisync.android.data.AppSettings
+import com.anisync.android.presentation.home.HomeViewModel
+import com.anisync.android.presentation.home.Line
+import com.anisync.android.presentation.home.Speaker
+import java.time.LocalDate
+import java.util.Locale
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
+import org.robolectric.shadows.ShadowTextToSpeech
+
+/** The answer appears in its line while the model writes it: one line per answer, and in the end exactly the finished text. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = Application::class)
+class AgentStreamingTest {
+    private val context = ApplicationProvider.getApplicationContext<Application>()
+    private val store = LocalStore(context)
+    private val model = FakeModel(context)
+    private lateinit var chat: HomeViewModel
+    private val tomorrow = LocalDate.now().plusDays(1)
+
+    @Before fun setUp() {
+        Locale.setDefault(Locale.GERMAN)
+        EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }
+        model.connect()
+        chat = HomeViewModel(SpeechInput(context), Assistant(context), VoiceOutput(context), context, AppSettings(context))
+    }
+    @After fun tearDown() = model.disconnect()
+
+    private fun until(what: String, done: () -> Boolean) {
+        val end = System.currentTimeMillis() + 20_000
+        while (!done() && System.currentTimeMillis() < end) { ShadowLooper.idleMainLooper(20, TimeUnit.MILLISECONDS); Thread.sleep(2) }
+        assertTrue("$what: ${chat.lines.map { "${it.speaker} ${it.text} working=${it.working}" }}", done())
+    }
+    private val line: Line get() = chat.lines.last()
+    private fun shows(text: String) = until("shows \"$text\"") { line.text == text }
+    private fun answered(text: String) = until("answers \"$text\"") { line.text == text && !line.working }
+    private fun answers() = chat.lines.count { it.speaker == Speaker.IRIS }
+
+    @Test fun theLineGrowsAndEndsAsTheAnswer() {
+        val pen = model.writes()
+        chat.send("Was steht morgen an?")
+        until("asks the model") { line.status != null }
+        assertEquals("", line.text)
+        val answer = line
+        pen.write("Morgen "); shows("Morgen")
+        assertTrue(answer.working && !answer.busy)
+        pen.write("um **15"); shows("Morgen um 15")
+        pen.write(" Uhr** Zahnarzt."); shows("Morgen um 15 Uhr Zahnarzt.")
+        pen.done(); answered("Morgen um 15 Uhr Zahnarzt.")
+        assertTrue("it stays the same line", answer === line)
+        assertEquals(1, answers())
+        assertTrue(answer.streamed)
+    }
+
+    @Test fun afterATextAnActionShowsItsStatusUntilTheNextTextReplacesIt() {
+        val reading = CountDownLatch(1); val goOn = CountDownLatch(1)
+        FakeCalendar({ reading.countDown(); goOn.await(20, TimeUnit.SECONDS) }, FakeCalendar.event("Zahnarzt", tomorrow, 15, 16)).install(context)
+        val first = model.writes(); val second = model.writes()
+        chat.send("Was habe ich morgen vor?")
+        first.write("Ich sehe nach."); shows("Ich sehe nach.")
+        assertFalse(line.busy)
+        first.calls("calendar_show", JSONObject().put("date", "$tomorrow"))
+        until("reads the calendar") { reading.count == 0L && line.busy }
+        assertEquals("Ich sehe nach.", line.text)
+        goOn.countDown()
+        until("asks again") { model.asked.size == 2 }
+        assertEquals("the text stays until there is a new one", "Ich sehe nach.", line.text)
+        assertTrue(line.busy)
+        second.write("Um 15 Uhr"); shows("Um 15 Uhr")
+        assertFalse(line.busy)
+        second.write(" der Zahnarzt."); second.done()
+        answered("Um 15 Uhr der Zahnarzt.")
+        assertTrue(line.card is ChatCard.Agenda)
+        assertEquals(1, answers())
+    }
+
+    /** What the cancelled request still delivers reaches neither the new line nor any other. */
+    @Test fun aNewQuestionTakesTheHalfAnswerAway() {
+        val old = model.writes(); val new = model.writes()
+        chat.send("Erzähl mir eine lange Geschichte über Vulkane")
+        old.write("Es war einmal"); shows("Es war einmal")
+        chat.send("Was ist die Hauptstadt von Frankreich?")
+        ShadowLooper.idleMainLooper()
+        val seen = mutableSetOf<String>()
+        old.write("Es war einmal ein Vulkan")
+        repeat(20) { ShadowLooper.idleMainLooper(20, TimeUnit.MILLISECONDS); Thread.sleep(2); seen += chat.lines.map { it.text } }
+        new.write("Paris"); until("shows the new answer") { seen += chat.lines.map { it.text }; line.text == "Paris" }
+        new.write("."); new.done(); answered("Paris.")
+        assertTrue(seen.toString(), seen.none { it.startsWith("Es war") })
+        assertEquals(listOf("Erzähl mir eine lange Geschichte über Vulkane", "Was ist die Hauptstadt von Frankreich?", "Paris."), chat.lines.map { it.text })
+        assertFalse("the model does not hear of the half answer", model.messages().contains("Es war einmal"))
+    }
+
+    /** The action is finished in peace, but nobody waits for its answer any more. */
+    @Test fun theHalfAnswerGoesAtOnceEvenWhileAnActionRuns() {
+        val reading = CountDownLatch(1); val goOn = CountDownLatch(1)
+        FakeCalendar({ reading.countDown(); goOn.await(20, TimeUnit.SECONDS) }, FakeCalendar.event("Zahnarzt", tomorrow, 15, 16)).install(context)
+        val pen = model.writes()
+        chat.send("Was habe ich morgen vor?")
+        pen.write("Ich sehe nach."); shows("Ich sehe nach.")
+        pen.calls("calendar_show", JSONObject().put("date", "$tomorrow"))
+        until("reads the calendar") { reading.count == 0L }
+        chat.pauseInteraction()
+        ShadowLooper.idleMainLooper()
+        assertEquals(listOf("Was habe ich morgen vor?"), chat.lines.map { it.text })
+        goOn.countDown()
+    }
+
+    @Test fun leavingTheScreenTakesTheHalfAnswerAway() {
+        val pen = model.writes()
+        chat.send("Erzähl mir eine lange Geschichte über Vulkane")
+        pen.write("Es war einmal"); shows("Es war einmal")
+        chat.pauseInteraction()
+        until("the line goes") { answers() == 0 }
+    }
+
+    @Test fun aBreakInTheMiddleIsSaidInPlaceOfTheText() {
+        val pen = model.writes()
+        chat.send("Wer hat die Glühbirne erfunden und warum?")
+        pen.write("Thomas"); shows("Thomas")
+        pen.breaks()
+        answered("Dein KI-Server war nicht erreichbar.")
+        assertEquals(1, answers())
+    }
+
+    @Test fun afterABreakThePhonesAnswerReplacesTheText() {
+        val pen = model.writes()
+        chat.send("Setz Brot auf die Einkaufsliste")
+        pen.write("Ich setze"); shows("Ich setze")
+        pen.breaks()
+        until("the phone answers") { !line.working }
+        assertFalse(line.text, line.text.contains("Ich setze"))
+        assertEquals(listOf("Brot"), store.all(EntryKind.LIST_ITEM).map { it.title })
+        assertEquals(1, answers())
+    }
+
+    @Test fun theQuestionBeforeAnActionStandsBelowTheText() {
+        store.put(LocalEntry(kind = EntryKind.NOTE, title = "Zahlencode Fahrradschloss"))
+        val pen = model.writes()
+        chat.send("Lösch die Notiz mit dem Fahrradschloss")
+        pen.write("Die alte Notiz also."); shows("Die alte Notiz also.")
+        pen.calls("note_remove", JSONObject().put("text", "Zahlencode Fahrradschloss"))
+        answered("Die alte Notiz also.\n\nSoll ich die Notiz „Zahlencode Fahrradschloss“ löschen?")
+        assertEquals(1, answers())
+        model.says("Ist weg.")
+        chat.send("Ja"); answered("Ist weg.")
+        // what goes along with the next request is the question alone
+        model.says("Paris.")
+        chat.send("Was ist die Hauptstadt von Frankreich?"); answered("Paris.")
+        assertTrue(model.messages(), model.messages().contains("Soll ich die Notiz"))
+        assertFalse(model.messages(), model.messages().contains("Die alte Notiz also."))
+    }
+
+    /** The core's own action is named second and shown second, although the phone's cards and the core's reach the app separately. */
+    @Test fun theCardsStandInTheOrderOfTheActions() {
+        FakeCalendar({}, FakeCalendar.event("Zahnarzt", tomorrow, 15, 16)).install(context)
+        val milk = "list_add" to JSONObject().put("list", "Einkaufsliste").put("items", JSONArray(listOf("Milch")))
+        val calendar = "calendar_show" to JSONObject().put("date", "$tomorrow")
+        for (calls in listOf(listOf(milk, calendar), listOf(calendar, milk))) {
+            model.calls(*calls.toTypedArray()); model.says("Beides erledigt.")
+            chat.send("Was steht morgen an, und setz Milch auf die Einkaufsliste")
+            until("shows two cards") { !line.working && line.moreCards.size == 1 }
+            assertEquals(calls.map { if (it === milk) ChatCard.LocalItems::class else ChatCard.Agenda::class }, listOf(line.card!!::class, line.moreCards.single()::class))
+        }
+    }
+
+    /** The core names what came before the question once more after the yes; its card stays with the answer that asked. */
+    @Test fun afterAYesOnlyTheCardsOfTheRestAreShown() {
+        FakeCalendar({}, FakeCalendar.event("Zahnarzt", tomorrow, 15, 16)).install(context)
+        store.put(LocalEntry(kind = EntryKind.NOTE, title = "Zahlencode Fahrradschloss"))
+        fun add(list: String, item: String) = "list_add" to JSONObject().put("list", list).put("items", JSONArray(listOf(item)))
+        model.calls(add("Einkaufsliste", "Brot"), "note_remove" to JSONObject().put("text", "Zahlencode Fahrradschloss"))
+        chat.send("Setz Brot auf die Einkaufsliste, lösch die Notiz mit dem Fahrradschloss, pack den Pass ein und sag, was morgen ansteht")
+        until("asks") { !line.working }
+        assertEquals("Einkaufsliste", (line.card as ChatCard.LocalItems).title)
+        model.calls(add("Packliste", "Pass"), "calendar_show" to JSONObject().put("date", "$tomorrow")); model.says("Alles erledigt.")
+        chat.send("Ja"); answered("Alles erledigt.")
+        val cards = listOf(line.card!!) + line.moreCards
+        assertFalse(cards.toString(), cards.any { it is ChatCard.LocalItems && it.title == "Einkaufsliste" })
+        assertEquals("Packliste", (cards[cards.lastIndex - 1] as ChatCard.LocalItems).title)
+        assertTrue(cards.last() is ChatCard.Agenda)
+    }
+
+    /** The main thread does nothing here while the model writes: the turn goes on without it. */
+    @Test fun manyPiecesDoNotWaitForTheScreen() {
+        val pen = model.writes()
+        chat.send("Zähl bis fünfhundert")
+        until("asks the model") { model.asked.size == 1 }
+        val whole = (1..500).joinToString(" ") { if (it % 50 == 0) "**$it**" else "$it" }
+        whole.split(" ").forEachIndexed { i, word -> pen.write(if (i == 0) word else " $word") }
+        val end = System.currentTimeMillis() + 10_000
+        while (!pen.empty && System.currentTimeMillis() < end) Thread.sleep(5)
+        assertTrue("the core took every piece", pen.empty)
+        assertEquals("nothing was drawn meanwhile", "", line.text)
+        pen.done()
+        answered(PlainText.of(whole))
+    }
+
+    @Test fun theVoiceStartsOnceWithTheFinishedText() {
+        ShadowTextToSpeech.addLanguageAvailability(Locale.GERMAN)
+        until("the voice is loaded") { ShadowTextToSpeech.getLastTextToSpeechInstance()?.let { shadowOf(it).onInitListener.onInit(TextToSpeech.SUCCESS); true } == true }
+        val voice = shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance())
+        val pen = model.writes()
+        chat.send("Was steht morgen an?")
+        pen.write("Der Zahnarzt."); shows("Der Zahnarzt.")
+        pen.write(" Sonst nichts."); shows("Der Zahnarzt. Sonst nichts.")
+        assertTrue(voice.spokenTextList.toString(), voice.spokenTextList.isEmpty())
+        pen.done(); answered("Der Zahnarzt. Sonst nichts.")
+        until("speaks") { voice.spokenTextList.isNotEmpty() }
+        ShadowLooper.idleMainLooper(2, TimeUnit.SECONDS)
+        assertEquals(listOf("Der Zahnarzt. Sonst nichts."), voice.spokenTextList)
+    }
+}

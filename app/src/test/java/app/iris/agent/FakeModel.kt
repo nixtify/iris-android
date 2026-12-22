@@ -13,8 +13,11 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
+import okhttp3.ResponseBody
+import okhttp3.ResponseBody.Companion.asResponseBody
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
+import okio.buffer
 import org.json.JSONArray
 import org.json.JSONObject
 import org.robolectric.Shadows.shadowOf
@@ -69,6 +72,11 @@ internal class FakeModel(private val context: Context) {
     /** The model says [text]. */
     fun says(text: String) = then { stream(it, JSONObject().put("content", text), "stop") }
 
+    /** The model writes its answer piece by piece, as the test tells the returned [Pen]. */
+    fun writes(): Pen = Pen().also { pen ->
+        then { respond(it, 200, pen.source(it.call()).buffer().asResponseBody("text/event-stream".toMediaType())) }
+    }
+
     /** The model calls one tool or several in the same round. */
     fun calls(vararg tools: Pair<String, JSONObject>) = then { chain ->
         val calls = tools.mapIndexed { i, (name, args) ->
@@ -113,6 +121,8 @@ internal class FakeModel(private val context: Context) {
         return respond(chain, 200, "data: $event\n\ndata: [DONE]\n\n", "text/event-stream")
     }
 
-    private fun respond(chain: Interceptor.Chain, status: Int, body: String, type: String = "application/json") = Response.Builder()
-        .request(chain.request()).protocol(Protocol.HTTP_1_1).code(status).message("").body(body.toResponseBody(type.toMediaType())).build()
+    private fun respond(chain: Interceptor.Chain, status: Int, body: String, type: String = "application/json") = respond(chain, status, body.toResponseBody(type.toMediaType()))
+
+    private fun respond(chain: Interceptor.Chain, status: Int, body: ResponseBody) = Response.Builder()
+        .request(chain.request()).protocol(Protocol.HTTP_1_1).code(status).message("").body(body).build()
 }

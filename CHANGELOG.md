@@ -1,5 +1,6 @@
 # Unreleased
 
+- **Answers appear while they are written.** The online AI's answer grows in the chat and in the assistant window instead of appearing at the end. While Iris looks something up in between, its text stays and the step is shown below it. Whoever scrolled up to read keeps their place.
 - **Venice AI: every model, not only E2EE.** The model list shows Venice's live catalog in three groups: E2EE (encrypted, verified runtime, slower), private (text over TLS to Venice, fast, for example Qwen 4 35B A3B) and anonymized (forwarded to the model's maker; off until you switch it on). An E2EE model never falls back to plaintext. Both ways run through the Rust core.
 - **Thinking level per model.** For thinking models: model default, off (fastest, the start setting) or exactly the levels Venice lists for that model (for example low, high, max). Iris reads them from Venice's catalog, so a model that gains levels shows them on the next visit to the settings.
 - **Venice research model of its own,** without E2EE, with its own thinking level.

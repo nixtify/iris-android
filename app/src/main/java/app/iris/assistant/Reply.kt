@@ -17,6 +17,8 @@ data class Reply(
     val suggestions: List<Clarifier.Offer> = emptyList(),
     /** Further cards below [card], when the question was about several things. */
     val moreCards: List<ChatCard> = emptyList(),
+    /** What the model wrote before it asked for a yes; it stays above [text], which is the question. Only shown: not spoken, not kept. */
+    val before: String = "",
 )
 
 /** Iris's own phrase for a situation in the language of the current sentence (the persona pack); "" when it has none. */

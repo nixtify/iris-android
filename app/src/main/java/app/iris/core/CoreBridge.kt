@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.annotation.VisibleForTesting
 import app.iris.agent.AgentHttp
 import app.iris.agent.AgentParts
-import app.iris.agent.AgentText
 import app.iris.agent.host.HostActions
 import app.iris.brain.BrainRuntime
 import app.iris.local.EntryKind
@@ -66,11 +65,10 @@ object CoreBridge {
         val app = context.applicationContext
         val actions = untisForTests?.let { HostActions(app, it) } ?: HostActions(app)
         val http = modelClientForTests?.let { AgentHttp(app, it) } ?: AgentHttp(app)
-        val text = AgentText()
-        val core = IrisCore(WatchedPhone(AndroidPhone(app, actions, text)) { actions.turn })
+        val core = IrisCore(WatchedPhone(AndroidPhone(app, actions)) { actions.turn })
         core.setHttp(http)
         BrainFiles.dir(app)?.let { dir -> core.setBrain(dir.absolutePath, BrainFiles.library()) }
-        AgentParts(core, http, actions, text).also { parts = it }
+        AgentParts(core, http, actions).also { parts = it }
     }
 
     /**
