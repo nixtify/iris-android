@@ -42,13 +42,7 @@ internal class PhoneActions(
     }
 
     suspend fun openApp(name: String, de: Boolean): Reply {
-        val apps = favorites.launchableApps()
-        // 1. what this phone learned in the speech training, 2. sounds alike, 3. the ordinary forgiving match.
-        val alias = AppMatch.alias(context, name)
-        val exact = apps.filter { it.first.equals(alias ?: name, true) }
-        val scored = apps.map { candidate -> candidate to maxOf(FuzzyTitle.score(name, candidate.first), AppMatch.soundScore(name, candidate.first) * .97) }.sortedByDescending { it.second }
-        val top = scored.firstOrNull()?.second ?: 0.0
-        val candidates = if (exact.isNotEmpty()) exact else scored.filter { it.second >= .62 && top - it.second < .07 }.map { it.first }.take(5)
+        val candidates = AppMatch.candidates(context, name, favorites.launchableApps())
         if (candidates.isEmpty()) return Reply(if (de) "Eine App wie \"$name\" finde ich nicht." else "I cannot find an app like \"$name\".", ok = false)
         if (candidates.size > 1) {
             conv.pending = Pending.AppChoose(name, candidates)

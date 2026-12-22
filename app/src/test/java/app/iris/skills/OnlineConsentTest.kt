@@ -6,7 +6,10 @@ import androidx.test.core.app.ApplicationProvider
 import app.iris.assistant.Assistant
 import app.iris.assistant.Reply
 import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -22,6 +25,7 @@ class OnlineConsentTest {
     private val prefs = context.getSharedPreferences("iris-online", Context.MODE_PRIVATE)
 
     @Before fun clean() { prefs.edit().clear().commit() }
+    @After fun network() { OnlineLookup.networkForTests = null }
 
     @Test fun aYesForLyricsDoesNotAllowTranslation() {
         OnlineConsent.set(context, OnlineService.LYRICS, true)
@@ -61,6 +65,32 @@ class OnlineConsentTest {
             val text = context.createConfigurationContext(config).getString(com.anisync.android.R.string.services_lookup_translation_desc, service.host, service.passesTo)
             assertTrue(text, text.contains("lingva.ml") && text.contains("Google Translate"))
         }
+    }
+
+    @Test fun aYesAllowsAndReachesOnlyTheServiceThatWasNamed() {
+        java.util.Locale.setDefault(java.util.Locale.GERMAN)
+        app.iris.core.CoreBridge.reset()
+        val asked = mutableListOf<okhttp3.HttpUrl>()
+        OnlineLookup.networkForTests = { url -> asked += url; """{"translation":"good morning"}""" }
+        val assistant = Assistant(context)
+        assertTrue(say(assistant, "Übersetze guten Morgen ins Englische").text.contains("lingva.ml"))
+        assertTrue("nothing goes out before the answer", asked.isEmpty())
+        val reply = say(assistant, "Ja")
+        assertTrue(reply.text, reply.text.contains("good morning"))
+        assertEquals(listOf("https://lingva.ml/api/v1/auto/en/guten%20morgen"), asked.map { it.toString().lowercase() })
+        assertTrue(OnlineConsent.allowed(context, OnlineService.TRANSLATION))
+        assertFalse(OnlineConsent.allowed(context, OnlineService.LYRICS))
+    }
+
+    @Test fun theLookupItselfSendsNothingWithoutConsent() {
+        var sent = 0
+        OnlineLookup.networkForTests = { sent++; "{}" }
+        OnlineConsent.set(context, OnlineService.LYRICS, true)
+        assertNull(runBlocking { OnlineLookup.translate(context, "guten Morgen", "auto", "en") })
+        assertEquals(0, sent)
+        OnlineConsent.set(context, OnlineService.LYRICS, false)
+        assertNull(runBlocking { OnlineLookup.lyrics(context, "Beispiellied") })
+        assertEquals(0, sent)
     }
 
     private fun say(assistant: Assistant, text: String): Reply {

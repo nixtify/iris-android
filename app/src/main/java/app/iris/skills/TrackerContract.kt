@@ -30,6 +30,9 @@ object TrackerContract {
         return Capabilities(version, flag("write_progress") && flag("write_status"), flag("refresh"), flag("extension_times"), flag("calendar"))
     }
 
+    /** The tracker's name for a list status as the core's modules spell it ("watching", "paused", ...). */
+    fun status(id: String): String = if (id == "watching") "CURRENT" else id.uppercase(java.util.Locale.ROOT)
+
     /** Null if the action is allowed for this show; otherwise a short reason key. Totals unknown means only a non-negative number is checked. */
     fun check(action: Action, item: WatchingItem?, total: Int?): String? = when (action) {
         is Action.SetProgress -> when {

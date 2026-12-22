@@ -3,7 +3,6 @@ package app.iris.skills
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.content.res.Configuration
 import android.net.Uri
 import androidx.core.content.ContextCompat
 import app.iris.assistant.ChatCard
@@ -127,35 +126,35 @@ class TasksOrg(private val context: Context) {
     }
 
     suspend fun answer(request: TaskReadRequest, locale: Locale): Reply {
-        val config = Configuration(context.resources.configuration).apply { setLocale(locale) }
-        val strings = context.createConfigurationContext(config)
+        val strings = context.localized(locale)
         if (request.invalidDate) return Reply(strings.getString(R.string.tasks_org_date_invalid), ok = false)
         return when (val result = read(request.day, request.days)) {
             TasksOrgResult.Missing -> Reply(strings.getString(R.string.tasks_org_missing), ok = false)
             TasksOrgResult.Denied -> Reply(strings.getString(R.string.tasks_org_permission_needed), ok = false)
             TasksOrgResult.Unavailable -> Reply(strings.getString(R.string.tasks_org_unavailable), ok = false)
-            is TasksOrgResult.Ready -> {
-                val title = request.day?.let { day ->
-                    val fmt = DateTimeFormatter.ofPattern("EEEE, d. MMMM", locale)
-                    if (request.days > 1) strings.getString(R.string.tasks_org_range, day.format(fmt), day.plusDays(request.days - 1L).format(fmt))
-                    else strings.getString(R.string.tasks_org_day, day.format(fmt))
-                }
-                    ?: strings.getString(R.string.tasks_org_title)
-                val shown = result.tasks.take(30)
-                val fmt = DateTimeFormatter.ofPattern("EEE, d. MMM", locale)
-                val entries = shown.map { t -> ChatCard.Tasks.Item(t.id, t.title, t.list, t.due?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(fmt) }) }
-                val speech = if (result.tasks.isEmpty()) strings.getString(R.string.tasks_org_empty)
-                    else strings.resources.getQuantityString(R.plurals.tasks_org_count, result.tasks.size, result.tasks.size) + " " + shown.take(5).joinToString(". ") { it.title }
-                Reply(if (entries.isEmpty()) speech else title, card = if (entries.isEmpty()) null else ChatCard.Tasks(title, entries, result.tasks.size - shown.size), spoken = speech, quiet = entries.isNotEmpty())
-            }
+            is TasksOrgResult.Ready -> reply(result, request, locale)
         }
     }
 
-    /** A short answer in [locale] for what Iris cannot do with tasks, with where to go next. */
-    fun say(res: Int, locale: Locale): Reply {
-        val config = Configuration(context.resources.configuration).apply { setLocale(locale) }
-        return Reply(context.createConfigurationContext(config).getString(res), ok = false)
+    /** The tasks that were read, as a card with a short spoken form. */
+    internal fun reply(result: TasksOrgResult.Ready, request: TaskReadRequest, locale: Locale): Reply {
+        val strings = context.localized(locale)
+        val title = request.day?.let { day ->
+            val fmt = DateTimeFormatter.ofPattern("EEEE, d. MMMM", locale)
+            if (request.days > 1) strings.getString(R.string.tasks_org_range, day.format(fmt), day.plusDays(request.days - 1L).format(fmt))
+            else strings.getString(R.string.tasks_org_day, day.format(fmt))
+        }
+            ?: strings.getString(R.string.tasks_org_title)
+        val shown = result.tasks.take(30)
+        val fmt = DateTimeFormatter.ofPattern("EEE, d. MMM", locale)
+        val entries = shown.map { t -> ChatCard.Tasks.Item(t.id, t.title, t.list, t.due?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(fmt) }) }
+        val speech = if (result.tasks.isEmpty()) strings.getString(R.string.tasks_org_empty)
+            else strings.resources.getQuantityString(R.plurals.tasks_org_count, result.tasks.size, result.tasks.size) + " " + shown.take(5).joinToString(". ") { it.title }
+        return Reply(if (entries.isEmpty()) speech else title, card = if (entries.isEmpty()) null else ChatCard.Tasks(title, entries, result.tasks.size - shown.size), spoken = speech, quiet = entries.isNotEmpty())
     }
+
+    /** A short answer in [locale] for what Iris cannot do with tasks, with where to go next. */
+    fun say(res: Int, locale: Locale): Reply = Reply(context.localized(locale).getString(res), ok = false)
 
     fun createIntent(title: String) = Intent(Intent.ACTION_SEND).setType("text/plain")
         .putExtra(Intent.EXTRA_TEXT, title).setPackage("org.tasks")

@@ -20,7 +20,7 @@ class CalendarStore(private val context: Context) {
         return out
     }
     fun events(day: LocalDate, days: Int, calendars: List<DeviceCalendar>): List<DeviceEvent> {
-        require(days in 1..31 && calendars.isNotEmpty())
+        require(days in 1..62 && calendars.isNotEmpty())
         val zone=ZoneId.systemDefault();val start=day.atStartOfDay(zone).toInstant().toEpochMilli();val end=day.plusDays(days.toLong()).atStartOfDay(zone).toInstant().toEpochMilli()
         val uri=C.Instances.CONTENT_URI.buildUpon().also { ContentUris.appendId(it,start);ContentUris.appendId(it,end) }.build()
         val out=mutableListOf<DeviceEvent>();val ids=calendars.map { it.id }.toSet()

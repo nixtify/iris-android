@@ -180,6 +180,8 @@
     <string name="services_section_search">Websuche</string>
     <string name="services_search_engine">Suchmaschine</string>
     <string name="services_search_default">Standard des Telefons</string>
+    <string name="lookup_ask_lyrics">Dafür schicke ich den Titel an %1$s. Ist das okay? Ich merke mir deine Antwort.</string>
+    <string name="lookup_ask_translation">Dafür schicke ich den Text an %1$s, das ihn an %2$s weiterreicht. Ist das okay? Ich merke mir deine Antwort.</string>
     <string name="services_lookup_lyrics">Liedtexte</string>
     <string name="services_lookup_lyrics_desc">Schickt den Liedtitel an %1$s</string>
     <string name="services_lookup_translation">Übersetzung</string>

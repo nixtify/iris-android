@@ -50,6 +50,19 @@ object AppMatch {
         return top.first
     }
 
+    /**
+     * The installed [apps] (label and package) that [heard] may mean, best first: what this phone learned for it, then the exact
+     * name, then what looks or sounds nearly as alike as the best one. More than one means: ask which.
+     */
+    fun candidates(context: Context, heard: String, apps: List<Pair<String, String>>): List<Pair<String, String>> {
+        val name = alias(context, heard) ?: heard
+        val exact = apps.filter { it.first.equals(name, true) }
+        if (exact.isNotEmpty()) return exact
+        val scored = apps.map { it to maxOf(FuzzyTitle.score(heard, it.first), soundScore(heard, it.first) * .97) }.sortedByDescending { it.second }
+        val top = scored.firstOrNull()?.second ?: return emptyList()
+        return scored.filter { it.second >= .62 && top - it.second < .07 }.map { it.first }.take(5)
+    }
+
     fun alias(context: Context, heard: String): String? = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(key(heard), null)
 
     /** Remembers that [heard] means the app [name] (this phone only). */
