@@ -4,12 +4,15 @@ import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import app.iris.agent.AgentSettings
+import app.iris.agent.AgentSettings.Mode
 import app.iris.agent.AiConsent
+import app.iris.agent.AiMode
 import app.iris.agent.FakeModel
 import app.iris.agent.TestKeystore
 import app.iris.agent.host.FakeCalendar
 import app.iris.assistant.Assistant
 import app.iris.assistant.ChatCard
+import app.iris.assistant.Remedy
 import app.iris.local.EntryKind
 import app.iris.local.LocalStore
 import java.time.LocalDate
@@ -83,31 +86,33 @@ class AgentTurnTest {
 
     @Test fun whatThePhoneAnsweredGoesAlongOnlyWhenItIsNotPrivate() {
         store.put(app.iris.local.LocalEntry(kind = EntryKind.NOTE, title = "Zahlencode Fahrradschloss"))
-        IrisCloudPreferences.setAiLevel(context, 2)
+        AiMode.choose(context, Mode.BALANCED)
         assistant.say("Zeig meine Notizen")
         assertTrue("the phone answers this one itself: ${assistant.lastLogNote()}", model.asked.isEmpty())
-        IrisCloudPreferences.setAiLevel(context, 3)
+        AiMode.choose(context, Mode.AI_FIRST)
         model.says("Gern.")
         assistant.say("Danke dir, das war gut so.")
         assertFalse(model.messages(), model.messages().contains("Fahrradschloss"))
     }
 
-    /** "KI-Einsatz": 1 and 2 leave a plain command to the phone, 3 gives everything to the model, 4 all but the easiest. */
-    @Test fun theLevelDecidesWhoAnswers() {
-        for (level in listOf(1, 2, 4)) {
-            IrisCloudPreferences.setAiLevel(context, level)
+    /** "Balanced" leaves a plain command to the phone, "Almost only AI" the easiest; "AI first" and "Only AI" give everything to the model. */
+    @Test fun theModeDecidesWhoAnswers() {
+        for (mode in listOf(Mode.BALANCED, Mode.MOSTLY_AI)) {
+            AiMode.choose(context, mode)
             assistant.say("Timer für 5 Minuten")
-            assertTrue("level $level: ${assistant.lastLogNote()}", model.asked.isEmpty())
+            assertTrue("$mode: ${assistant.lastLogNote()}", model.asked.isEmpty())
         }
-        assertEquals(3, titles(EntryKind.TIMER).size)
-        IrisCloudPreferences.setAiLevel(context, 3)
-        model.says("Läuft schon.")
-        assertEquals("Läuft schon.", assistant.say("Timer für 5 Minuten").text)
-        // two requests in one sentence are the model's at every level
-        for (level in 1..4) {
-            IrisCloudPreferences.setAiLevel(context, level)
+        assertEquals(2, titles(EntryKind.TIMER).size)
+        for (mode in listOf(Mode.AI_FIRST, Mode.ONLY_AI)) {
+            AiMode.choose(context, mode)
+            model.says("Läuft schon.")
+            assertEquals("$mode", "Läuft schon.", assistant.say("Timer für 5 Minuten").text)
+        }
+        // two requests in one sentence are the model's in every mode
+        for (mode in AiMode.choices) {
+            AiMode.choose(context, mode)
             model.says("Erledigt.")
-            assertEquals("level $level", "Erledigt.", assistant.say("Stell einen Timer auf 5 Minuten und setz danach Milch auf die Einkaufsliste").text)
+            assertEquals("$mode", "Erledigt.", assistant.say("Stell einen Timer auf 5 Minuten und setz danach Milch auf die Einkaufsliste").text)
         }
     }
 
@@ -130,11 +135,11 @@ class AgentTurnTest {
         model.isUnreachable()
         val quiet = assistant.say("Setz Brot auf die Einkaufsliste")
         assertEquals(listOf("Brot"), titles(EntryKind.LIST_ITEM))
-        assertFalse("level 3 needs no word about it: ${quiet.text}", quiet.text.contains("erreichbar"))
-        IrisCloudPreferences.setAiLevel(context, 4)
+        assertEquals("this mode promises the phone's answer, so no word about it", null, quiet.notice)
+        AiMode.choose(context, Mode.MOSTLY_AI)
         model.isUnreachable()
         val told = assistant.say("Setz Milch auf die Einkaufsliste und danach Eier")
-        assertTrue(told.text, told.text.startsWith("Dein KI-Server war nicht erreichbar, darum habe ich ohne KI geantwortet."))
+        assertEquals("Dein KI-Server ist gerade nicht erreichbar. Diese Antwort kommt vom Handy.", told.notice)
         assertTrue("Milch" in titles(EntryKind.LIST_ITEM))
     }
 
@@ -142,7 +147,8 @@ class AgentTurnTest {
         model.fails(401)
         val reply = assistant.say("Setz Brot auf die Einkaufsliste")
         assertEquals(listOf("Brot"), titles(EntryKind.LIST_ITEM))
-        assertTrue(reply.text, reply.text.contains("hat den Schlüssel abgelehnt"))
+        assertTrue(reply.notice, reply.notice!!.contains("hat den Schlüssel abgelehnt"))
+        assertEquals(Remedy.AI_SETTINGS, reply.remedy)
     }
 
     /** What was done before the failure is not done a second time by the phone. */
@@ -152,7 +158,7 @@ class AgentTurnTest {
         val reply = assistant.say("Setz Brot auf die Einkaufsliste")
         assertEquals(listOf("Brot"), titles(EntryKind.LIST_ITEM))
         assertFalse(reply.ok)
-        assertTrue(reply.text, reply.text.startsWith("Dein KI-Server war nicht erreichbar. Davor erledigt:"))
+        assertTrue(reply.text, reply.text.startsWith("Dein KI-Server ist gerade nicht erreichbar. Davor erledigt:"))
         assertTrue(reply.card is ChatCard.LocalItems)
     }
 
@@ -160,7 +166,7 @@ class AgentTurnTest {
     @Test fun aKeyThatCannotBeSentDoesNotLockTheNextTurns() {
         TestKeystore.install(); ownKey("schlüssel-beispiel")
         try {
-            assertEquals("Dein KI-Server war nicht erreichbar.", assistant.say("Wer hat die Glühbirne erfunden und warum?").text)
+            assertEquals("Dein KI-Server ist gerade nicht erreichbar.", assistant.say("Wer hat die Glühbirne erfunden und warum?").text)
             assertTrue(model.asked.isEmpty())
             ownKey("example-key")
             model.says("Thomas Edison.")
@@ -178,7 +184,7 @@ class AgentTurnTest {
 
     /** Where the phone answers a plain command itself, no model failed before: only the missing connection says not to ask. */
     @Test fun anEntryMadeOfflineIsNotTidiedUpOnline() {
-        IrisCloudPreferences.setAiLevel(context, 2)
+        AiMode.choose(context, Mode.BALANCED)
         model.online(false)
         assistant.say("Setz Brot auf die Einkaufsliste")
         assertEquals(listOf("Brot"), titles(EntryKind.LIST_ITEM))
@@ -191,17 +197,17 @@ class AgentTurnTest {
         assertEquals(listOf("Brot"), titles(EntryKind.LIST_ITEM))
         val knowledge = assistant.say("Wer hat die Glühbirne erfunden?")
         assertFalse(knowledge.ok)
-        assertTrue(knowledge.text, knowledge.text.contains("du bist gerade offline"))
+        assertTrue(knowledge.text, knowledge.text.contains("kein Internet"))
         assertTrue(model.asked.isEmpty())
     }
 
     /** The core asked the model already; the phone does not send the same question again. */
     @Test fun aQuestionThePhoneCannotAnswerIsAskedOnce() {
-        IrisCloudPreferences.setAiLevel(context, 2)
+        AiMode.choose(context, Mode.BALANCED)
         model.isUnreachable()
         val reply = assistant.say("Wer hat die Glühbirne erfunden und warum?")
         assertEquals(1, model.asked.size)
         assertFalse(reply.ok)
-        assertEquals("Dein KI-Server war nicht erreichbar.", reply.text)
+        assertEquals("Dein KI-Server ist gerade nicht erreichbar.", reply.text)
     }
 }

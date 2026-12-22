@@ -63,6 +63,15 @@ fun MainScreen(toastManager: ToastManager = hiltViewModel<ToastViewModel>().toas
                 popUpTo<com.anisync.android.presentation.navigation.Home>()
             }
         }
+        // The same for the settings of the online AI, after an answer that failed for something to fix there.
+        val pendingAiSettings by com.anisync.android.MainActivity.pendingAiSettings.collectAsStateWithLifecycle()
+        androidx.compose.runtime.LaunchedEffect(pendingAiSettings) {
+            if (!pendingAiSettings) return@LaunchedEffect
+            com.anisync.android.MainActivity.pendingAiSettings.value = false
+            if (settings.onboardingDone.value) navController.navigate(com.anisync.android.presentation.navigation.SettingsAiProvider) {
+                popUpTo<com.anisync.android.presentation.navigation.Home>()
+            }
+        }
         androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
             if (lumoOn && (provider == org.stypox.dicio.iris.provider.CloudProviderId.LUMO || research == org.stypox.dicio.iris.provider.CloudProviderId.LUMO)) {
                 app.iris.lumo.LumoHost(showPage = onSignIn, modifier = androidx.compose.ui.Modifier.fillMaxSize().zIndex(0f))

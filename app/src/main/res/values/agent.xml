@@ -43,24 +43,29 @@
     <string name="agent_confirm_no">Okay, I will not do it.</string>
 
     <string name="agent_fail_authentication">%1$s rejected the key. Check it in Settings, AI assistant.</string>
-    <string name="agent_fail_credits">The credit at %1$s is used up.</string>
+    <string name="agent_fail_credits">The credit at %1$s is used up. Top it up there, or pick another model or provider in Settings, AI assistant.</string>
     <string name="agent_fail_rate_limit">%1$s is getting too many requests right now. Try again in a moment.</string>
-    <string name="agent_fail_network">%1$s could not be reached.</string>
+    <string name="agent_fail_network">%1$s cannot be reached right now.</string>
     <string name="agent_fail_cancelled">Cancelled.</string>
     <string name="agent_fail_model">The chosen model is not available at %1$s right now. Pick another one in Settings, AI assistant.</string>
     <string name="agent_fail_provider">The address of your AI server cannot be used. Check it in Settings, AI assistant.</string>
+    <string name="agent_fail_own_server_tools">Your AI server could not handle the request. Check the model in Settings, AI assistant. If it cannot use tools, turn off “Model can use tools” there.</string>
     <string name="agent_fail_steps">The AI needed too many steps for that; I stopped it.</string>
     <string name="agent_fail_core">Something went wrong on my side.</string>
     <string name="agent_fail_protocol">I could not use the answer from %1$s. Please try again.</string>
-    <string name="agent_fail_offline">I need the online AI for that, and you are offline right now.</string>
+    <string name="agent_fail_offline">I need the online AI for that, and you have no internet right now.</string>
     <string name="agent_fail_after_actions">%1$s Part of your request was already running, so I do not start it again from the beginning.</string>
     <string name="agent_fail_done_before">%1$s Done before that: %2$s</string>
 
-    <string name="agent_notice_unreachable">%1$s could not be reached, so I answered without it.</string>
-    <string name="agent_notice_offline">You are offline, so I answered without the online AI.</string>
+    <string name="agent_notice_unreachable">%1$s cannot be reached right now. This answer comes from the phone.</string>
+    <string name="agent_notice_offline">No internet. This answer comes from the phone.</string>
+    <string name="agent_open_settings">AI settings</string>
+    <string name="agent_send_again">Send again</string>
     <string name="agent_truncated">(The answer was cut off.)</string>
     <string name="agent_only_talks">(%1$s can only answer. Nothing was done on the phone.)</string>
     <string name="agent_history_hidden">(Answered on the phone. The content is private and not shown here.)</string>
+    <string name="agent_history_hidden_action">(Answered on the phone: %1$s. The content is not shown here.)</string>
+    <string name="agent_now">It is now %1$s, %2$s, time zone %3$s.</string>
 
     <string name="agent_hint_renewal">The online AI only joins in again once you agree anew. Iris asks you when you open the app.</string>
     <string name="agent_hint_lumo">Lumo can only answer, not look things up or do them for you, so Iris does that by herself on the phone. If the AI should do it, choose another provider in Settings, AI assistant. Lumo can stay the research AI there.</string>

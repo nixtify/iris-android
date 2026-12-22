@@ -67,13 +67,13 @@ internal class AgentTexts(private val context: Context, private val lang: String
 
     /** Why the model gave no answer ([error] is the core's code), with where to fix it if the user can. */
     fun failure(error: String): String = when (error) {
+        "model", "protocol" -> if (ownServerMayLackTools()) say(R.string.agent_fail_own_server_tools) else say(if (error == "model") R.string.agent_fail_model else R.string.agent_fail_protocol, service())
         "authentication" -> say(R.string.agent_fail_authentication, service())
         "credits" -> say(R.string.agent_fail_credits, service())
         "rate_limit" -> say(R.string.agent_fail_rate_limit, service())
         "network" -> say(R.string.agent_fail_network, service())
         "offline" -> say(R.string.agent_fail_offline)
         "cancelled" -> say(R.string.agent_fail_cancelled)
-        "model" -> say(R.string.agent_fail_model, service())
         "provider" -> say(R.string.agent_fail_provider)
         "steps" -> say(R.string.agent_fail_steps)
         AgentTurns.CORE_FAILED -> say(R.string.agent_fail_core)
@@ -81,7 +81,10 @@ internal class AgentTexts(private val context: Context, private val lang: String
     }
 
     /** The user has to change a setting; a failure that passes by itself is not worth a word when the phone could answer. */
-    fun needsTheUser(error: String): Boolean = error in setOf("authentication", "credits", "model", "provider")
+    fun needsTheUser(error: String): Boolean = error in setOf("authentication", "credits", "model", "provider") || error == "protocol" && ownServerMayLackTools()
+
+    /** A server refuses a request with tools in its own way when its model cannot use them; only the user knows whether that is it. */
+    private fun ownServerMayLackTools(): Boolean = IrisCloudPreferences.provider(context) == CloudProviderId.CUSTOM && IrisCloudPreferences.customTools(context)
 
     fun failedAfter(error: String, done: List<String>): String =
         if (done.isEmpty()) say(R.string.agent_fail_after_actions, failure(error)) else say(R.string.agent_fail_done_before, failure(error), done.joinToString(" "))
@@ -93,6 +96,6 @@ internal class AgentTexts(private val context: Context, private val lang: String
     fun onlyTalks(): String = say(R.string.agent_only_talks, service())
     fun declined(): String = say(R.string.agent_confirm_no)
     fun yesOrNo(question: String): String = say(R.string.agent_ask_again) + " " + question
-    /** Told to the model in place of an answer that stays on the phone. */
-    fun answeredOnThePhone(): String = say(R.string.agent_history_hidden)
+    /** Told to the model in place of an answer that stays on the phone: only which [action] shows the same, so that it can look for itself. */
+    fun answeredOnThePhone(action: String?): String = if (action == null) say(R.string.agent_history_hidden) else say(R.string.agent_history_hidden_action, action)
 }

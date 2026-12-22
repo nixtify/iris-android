@@ -2,7 +2,6 @@ package com.anisync.android.presentation.settings.ai
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -38,6 +37,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.iris.agent.AiConsent
+import app.iris.agent.NoModel
+import app.iris.ui.AiModeChoice
 import app.iris.ui.OnlineConsentDialog
 import com.anisync.android.R
 import com.anisync.android.presentation.settings.SettingsGroup
@@ -54,8 +55,8 @@ import org.stypox.dicio.iris.provider.IrisCloudPreferences
 internal enum class AiSheet { CONSENT, PROVIDER, RESEARCH, RESEARCH_MODEL, OPENROUTER_KEY, OPENROUTER_MODELS, CUSTOM, RULES, VENICE_KEY, VENICE_MODELS, VENICE_REASONING, VENICE_RESEARCH_MODELS, VENICE_RESEARCH_REASONING, LUMO_MODEL, LUMO_RESPONSE }
 
 /**
- * The online AI, in the order a person decides it: whether at all, who answers (assistant AI), who answers knowledge
- * questions (research AI), what the AI takes on, then tidying up entries and the memory. With the AI off only the switch
+ * The online AI, in the order a person decides it: whether at all, who answers (assistant AI), what it takes on
+ * (the mode), who looks things up (research AI), then tidying up entries and the memory. With the AI off only the switch
  * is shown. Each provider's own settings sit directly under the provider they belong to.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -119,9 +120,18 @@ internal fun AiProviderBody(
         ProviderAccess(state.provider, state, viewModel, onOpenLumoSignIn, open)
         ProviderModel(state.provider, state, viewModel, open)
     }
+    if (state.noModel == NoModel.SETUP) Note(stringResource(R.string.ai_mode_waits))
     if (!compact) Note(stringResource(if (state.limit == null) R.string.ai_assistant_note else R.string.ai_assistant_note_talks))
 
-    // Who answers knowledge questions
+    // What it takes on
+    if (!compact) {
+        if (state.limit == null) {
+            SettingsSectionLabel(stringResource(R.string.ai_section_routing))
+            SettingsGroup { AiModeChoice(state.mode, viewModel::setMode) }
+        } else TalkRouting()
+    }
+
+    // Who looks things up, or answers knowledge questions for a model that only talks
     SettingsSectionLabel(stringResource(R.string.ai_section_research))
     SettingsGroup {
         SettingsItem(
@@ -137,10 +147,8 @@ internal fun AiProviderBody(
         }
     }
     if (compact) return
-    Note(stringResource(R.string.ai_research_explain_desc))
+    Note(stringResource(if (state.limit == null) R.string.ai_research_explain_desc else R.string.ai_research_explain_talks))
 
-    // What it takes on
-    if (state.limit == null) AiUse() else TalkRouting()
     Organizing(open)
 
     SettingsSectionLabel(stringResource(R.string.ai_section_memory))
@@ -200,15 +208,6 @@ internal fun Note(text: String) {
 @Composable
 internal fun Busy(on: Boolean) { if (on) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) }
 
-/** For a model that can act: how much of the work it gets. The core decides the rest. */
-@Composable
-private fun AiUse() {
-    val context = LocalContext.current
-    var level by remember { mutableStateOf(IrisCloudPreferences.aiLevel(context)) }
-    SettingsSectionLabel(stringResource(R.string.ai_section_routing))
-    SettingsGroup { AiLevelSlider(level) { level = it; IrisCloudPreferences.setAiLevel(context, it) } }
-}
-
 /** For a model that can only talk: what the phone's assistant asks it. */
 @Composable
 private fun TalkRouting() {
@@ -224,27 +223,6 @@ private fun TalkRouting() {
             checked = followUps, onCheckedChange = { followUps = it; IrisCloudPreferences.setFollowUpsToAi(context, it) })
         SwitchSettingsItem(icon = Icons.Outlined.Forum, title = stringResource(R.string.ai_conversations_title), subtitle = stringResource(R.string.ai_conversations_desc),
             checked = talk, onCheckedChange = { talk = it; IrisCloudPreferences.setConversationsToAi(context, it) })
-    }
-}
-
-/** How much the online AI takes on: four steps, the label and one short line say what the step means. */
-@Composable
-private fun AiLevelSlider(level: Int, onChange: (Int) -> Unit) {
-    val names = listOf(R.string.ai_level_1, R.string.ai_level_2, R.string.ai_level_3, R.string.ai_level_4)
-    val hints = listOf(R.string.ai_level_1_hint, R.string.ai_level_2_hint, R.string.ai_level_3_hint, R.string.ai_level_4_hint)
-    val index = (level - 1).coerceIn(0, 3)
-    androidx.compose.material3.Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        // with large text the level goes below the title instead of breaking inside the word
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(stringResource(R.string.ai_level_title), modifier = Modifier.padding(end = 12.dp), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(names[index]), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-        }
-        androidx.compose.material3.Slider(
-            value = index.toFloat(), onValueChange = { onChange(it.toInt() + 1) }, valueRange = 0f..3f, steps = 2,
-        )
-        Text(stringResource(hints[index]), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
     }
 }
 
@@ -283,6 +261,9 @@ private fun RulesDialog(onDone: () -> Unit) {
     }
 }
 
+/** Venice comes first: Iris's default model runs there. */
+private val OFFERED = listOf(CloudProviderId.VENICE) + (CloudProviderId.entries - CloudProviderId.VENICE)
+
 /** The providers to choose from; [offLabel] adds a first "none" choice (the research AI). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -290,7 +271,7 @@ private fun ProviderSheet(title: String, selected: CloudProviderId?, offLabel: S
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState()) {
         Column(Modifier.padding(horizontal = 8.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-            val choices: List<CloudProviderId?> = (if (offLabel != null) listOf<CloudProviderId?>(null) else emptyList()) + CloudProviderId.entries
+            val choices: List<CloudProviderId?> = (if (offLabel != null) listOf<CloudProviderId?>(null) else emptyList()) + OFFERED
             choices.forEach { p ->
                 SettingsItem(
                     title = p?.let { providerName(it) } ?: offLabel.orEmpty(),

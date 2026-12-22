@@ -74,8 +74,9 @@ class MainActivity : AppCompatActivity() {
         acceptLink(intent)
     }
 
-    /** Takes a library tab out of [intent], once: turning the phone must not navigate there again. */
+    /** Takes the place to go to out of [intent], once: turning the phone must not navigate there again. */
     private fun acceptLink(intent: Intent) {
+        if (intent.getBooleanExtra(EXTRA_AI_SETTINGS, false)) { intent.removeExtra(EXTRA_AI_SETTINGS); pendingAiSettings.value = true }
         val name = intent.getStringExtra(EXTRA_LIBRARY) ?: return
         intent.removeExtra(EXTRA_LIBRARY)
         pendingLibrary.value = EntryKind.entries.find { it.name == name }
@@ -83,13 +84,20 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val EXTRA_LIBRARY = "iris.library"
+        private const val EXTRA_AI_SETTINGS = "iris.ai-settings"
 
         /** The library tab an intent asked for, until the navigation has gone there. */
         val pendingLibrary = MutableStateFlow<EntryKind?>(null)
 
-        /** Opens the app from outside it (the assistant window), on the library tab for [kind] when one is given. */
-        fun open(context: Context, kind: EntryKind?): Intent =
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).apply { if (kind != null) putExtra(EXTRA_LIBRARY, kind.name) }
+        /** An intent asked for the settings of the online AI, until the navigation has gone there. */
+        val pendingAiSettings = MutableStateFlow(false)
+
+        /** Opens the app from outside it (the assistant window): on the library tab for [kind], on the settings of the online AI, or as it is. */
+        fun open(context: Context, kind: EntryKind?, aiSettings: Boolean = false): Intent =
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).apply {
+                if (kind != null) putExtra(EXTRA_LIBRARY, kind.name)
+                if (aiSettings) putExtra(EXTRA_AI_SETTINGS, true)
+            }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

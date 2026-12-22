@@ -78,6 +78,7 @@ fun HomeScreen(
     onOpenLibrary: (app.iris.local.EntryKind) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenSpeechSettings: () -> Unit,
+    onOpenAiSettings: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel(),
 ) {
@@ -134,7 +135,7 @@ fun HomeScreen(
     LaunchedEffect(viewModel.appLink) {
         val link = viewModel.appLink ?: return@LaunchedEffect
         viewModel.appLink = null
-        link.kind?.let(onOpenLibrary)
+        if (link.aiSettings) onOpenAiSettings() else link.kind?.let(onOpenLibrary)
     }
     val density = androidx.compose.ui.platform.LocalDensity.current
     // Measured height of the floating controls (incl. keyboard): the list keeps its end clear of it.

@@ -35,12 +35,12 @@ internal class FakeModel(private val context: Context) {
     val asked: MutableList<JSONObject> = Collections.synchronizedList(mutableListOf())
     private val script = ConcurrentLinkedQueue<(Interceptor.Chain) -> Response>()
 
-    /** The user set up their server, agreed to it, and is online; the AI-use level is "Intelligent" (every request to the model). */
-    fun connect(level: Int = 3) {
+    /** The user set up their server, agreed to it, and is online; by default every request goes to the model and the phone steps in. */
+    fun connect(mode: AgentSettings.Mode = AgentSettings.Mode.AI_FIRST) {
         LumoPreferences.setEnabled(context, true)
         IrisCloudPreferences.setCustom(context, "https://llm.example.org/v1", "example-model", null)
         IrisCloudPreferences.setProvider(context, CloudProviderId.CUSTOM)
-        IrisCloudPreferences.setAiLevel(context, level)
+        AiMode.choose(context, mode)
         AiConsent.give(context, CloudProviderId.CUSTOM)
         online(true)
         CoreBridge.reset()
@@ -55,14 +55,18 @@ internal class FakeModel(private val context: Context) {
         CoreBridge.reset()
         AiConsent.withdraw(context)
         LumoPreferences.setEnabled(context, false)
-        IrisCloudPreferences.setAiLevel(context, 2)
+        AiMode.choose(context, AgentSettings.Mode.ONLY_AI); IrisCloudPreferences.setCustomTools(context, true)
         IrisCloudPreferences.setProvider(context, CloudProviderId.OPENROUTER)
         context.getSharedPreferences("iris-hints", Context.MODE_PRIVATE).edit().clear().commit()
     }
 
-    fun online(on: Boolean) {
+    /** [checked]: Android has seen the internet behind the network, not only a network that promises it. */
+    fun online(on: Boolean, checked: Boolean = on) {
         val connectivity = context.getSystemService(ConnectivityManager::class.java)
-        val network = ShadowNetworkCapabilities.newInstance().also { if (on) shadowOf(it).addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) }
+        val network = ShadowNetworkCapabilities.newInstance().also {
+            if (on) shadowOf(it).addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            if (checked) shadowOf(it).addCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        }
         shadowOf(connectivity).setNetworkCapabilities(connectivity.activeNetwork, network)
     }
 
