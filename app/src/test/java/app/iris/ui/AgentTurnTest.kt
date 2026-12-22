@@ -154,6 +154,14 @@ class AgentTurnTest {
         assertTrue(reply.card is ChatCard.LocalItems)
     }
 
+    /** The phone takes over, and does not make the user wait for the same model a second time just to tidy up the new entry. */
+    @Test fun anEntryMadeAfterAFailureIsNotTidiedUpOnline() {
+        model.isUnreachable()
+        assistant.say("Setz Brot auf die Einkaufsliste")
+        assertEquals(listOf("Brot"), titles(EntryKind.LIST_ITEM))
+        assertEquals(1, model.asked.size)
+    }
+
     @Test fun offlineThePhoneAnswersWithoutTryingTheNetwork() {
         model.online(false)
         assistant.say("Setz Brot auf die Einkaufsliste")

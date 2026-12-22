@@ -3,7 +3,6 @@ package org.stypox.dicio.iris.provider
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
-import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import org.json.JSONObject
 import javax.crypto.KeyGenerator
@@ -37,31 +36,20 @@ class OpenRouterTest : StringSpec({
         OpenRouterCatalog.parse("""{"nothing":1}""").isEmpty() shouldBe true
     }
 
-    "request body offers one controlled function only for tool models and denies data collection on request" {
-        val body = JSONObject(OpenRouterProtocol.requestBody("m/x", "sys", emptyList(), "hi", listOf("alarm", "weather"), true, true))
-        body.getJSONArray("tools").length() shouldBe 1
+    "a request offers no tools and denies data collection when asked to" {
+        val body = JSONObject(OpenRouterProtocol.requestBody("m/x", "sys", listOf(OpenRouterProtocol.Message("user", "before")), "hi", denyDataCollection = true))
         body.getJSONObject("provider").getString("data_collection") shouldBe "deny"
-        val plain = JSONObject(OpenRouterProtocol.requestBody("m/x", "sys", emptyList(), "hi", listOf("alarm"), false, false))
-        plain.has("tools") shouldBe false
-        plain.has("provider") shouldBe false
+        body.has("tools") shouldBe false
+        val messages = body.getJSONArray("messages")
+        List(messages.length()) { messages.getJSONObject(it).getString("role") + " " + messages.getJSONObject(it).getString("content") } shouldBe listOf("system sys", "user before", "user hi")
+        JSONObject(OpenRouterProtocol.requestBody("m/x", "sys", emptyList(), "hi", denyDataCollection = false)).has("provider") shouldBe false
     }
 
-    "tool call becomes the strict protocol with our own request id" {
-        val call = OpenRouterResult.ToolCall("iris_skill", """{"request":"EVIL","skill":"alarm","command":"wecker 7 uhr"}""")
-        val p = JSONObject(OpenRouterProtocol.toProtocol(call, "req-1"))
-        p.getString("request") shouldBe "req-1"
-        p.getString("type") shouldBe "tool"
-        shouldThrow<CloudException> { OpenRouterProtocol.toProtocol(OpenRouterResult.ToolCall("shell", "{}"), "r") }
-        shouldThrow<CloudException> { OpenRouterProtocol.toProtocol(OpenRouterResult.ToolCall("iris_skill", "not json"), "r") }
-    }
-
-    "plain text becomes a reply, error codes map to actionable failures" {
-        JSONObject(OpenRouterProtocol.toProtocol(OpenRouterResult.Content("Hallo"), "r")).getString("type") shouldBe "reply"
+    "the text is the answer, error codes map to actionable failures" {
         for ((code, f) in listOf(401 to CloudFailure.KEY, 402 to CloudFailure.CREDITS, 429 to CloudFailure.RATE, 502 to CloudFailure.MODEL_DOWN, 500 to CloudFailure.FAILED)) {
             shouldThrow<CloudException> { OpenRouterProtocol.parseResponse(code, """{"error":{"code":$code,"message":"x"}}""") }.failure shouldBe f
         }
-        val ok = OpenRouterProtocol.parseResponse(200, """{"choices":[{"message":{"content":"Hi"}}]}""")
-        (ok as OpenRouterResult.Content).text shouldBe "Hi"
+        OpenRouterProtocol.parseResponse(200, """{"choices":[{"message":{"content":"Hi"}}]}""") shouldBe "Hi"
     }
 
     "secret store round trip, tamper and wrong key give no clear text" {

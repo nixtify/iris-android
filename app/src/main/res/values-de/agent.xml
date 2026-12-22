@@ -58,6 +58,7 @@
     <string name="agent_notice_unreachable">%1$s war nicht erreichbar, darum habe ich ohne KI geantwortet.</string>
     <string name="agent_notice_offline">Du bist offline, darum habe ich ohne Online-KI geantwortet.</string>
     <string name="agent_truncated">(Die Antwort wurde abgeschnitten.)</string>
+    <string name="agent_only_talks">(%1$s kann nur antworten. Auf dem Handy ist nichts passiert.)</string>
     <string name="agent_history_hidden">(Auf dem Handy beantwortet. Der Inhalt ist privat und steht hier nicht.)</string>
 
     <string name="agent_hint_renewal">Die Online-KI ist erst wieder dabei, wenn du neu zustimmst. Iris fragt dich danach, wenn du die App öffnest.</string>

@@ -22,7 +22,7 @@ class OpenRouterClient(private val http: OkHttpClient = OkHttpClient.Builder().c
         return OpenRouterCatalog.parse(body)
     }
 
-    suspend fun complete(apiKey: String?, body: String, endpoint: String = OpenRouterProtocol.ENDPOINT): OpenRouterResult {
+    suspend fun complete(apiKey: String?, body: String, endpoint: String = OpenRouterProtocol.ENDPOINT): String {
         val request = Request.Builder().url(endpoint)
             .apply { if (apiKey != null) header("Authorization", "Bearer $apiKey") }
             .header("X-Title", "Iris") // optional attribution header documented by OpenRouter; contains no user data

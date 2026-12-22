@@ -2,6 +2,7 @@ package app.iris.assistant
 
 import android.content.Context
 import app.iris.agent.AgentSettings
+import app.iris.agent.AgentTexts
 import app.iris.agent.AiConsent
 import app.iris.agent.NoModel
 import app.iris.log.IrisLog
@@ -9,12 +10,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.stypox.dicio.iris.lumo.LumoClaims
 import org.stypox.dicio.iris.lumo.LumoPreferences
-import org.stypox.dicio.iris.lumo.LumoReply
-import org.stypox.dicio.iris.lumo.LumoSlot
 import org.stypox.dicio.iris.lumo.LumoUnavailable
-import org.stypox.dicio.iris.memory.MemoryContext
-import org.stypox.dicio.iris.memory.MemoryStore
-import org.stypox.dicio.iris.memory.SharedTurns
 import org.stypox.dicio.iris.provider.CloudBrain
 import org.stypox.dicio.iris.provider.CloudException
 import org.stypox.dicio.iris.provider.CloudFailure
@@ -69,31 +65,14 @@ internal class OnlineAi(
         return try {
             // Lumo can search the web when its connection offers it; a web request asks for that, and falls back to its own knowledge.
             val wantsWeb = WEB_REQUEST.containsMatchIn(text) || LumoClaims.needsCurrentInfo(text)
-            suspend fun ask(web: Boolean) = CloudBrain.plan(context, text, lang, emptyList(), SharedTurns.withReceipt(null), persona = "", currentInfo = web, knowledge = true, factual = research || wantsWeb)
+            suspend fun ask(web: Boolean) = CloudBrain.talk(context, text, lang, currentInfo = web, factual = research || wantsWeb)
             val who = providerName()
             status.value = if (wantsWeb) (if (de) "$who sucht im Web …" else "$who is searching the web …") else (if (de) "Anfrage wird an $who gesendet …" else "Sending the question to $who …")
             val answer = if (wantsWeb) try { ask(true) } catch (e: LumoUnavailable) { if (e.message == "no_search") ask(false) else throw e } else ask(false)
-            when (val r = answer) {
-                is LumoReply.Text -> {
-                    CloudBrain.remember(text, r.text); lastAiAt = System.currentTimeMillis()
-                    // memory changes the model proposed: checked in the core, visible on the Memory screen
-                    // never from a web search: a page must not be able to write into the user's memory
-                    val learned = if (r.memory.isNotBlank() && !wantsWeb && MemoryContext.learning()) MemoryStore.apply(context, r.memory) else emptyList()
-                    val note = learned.filterNot { it.startsWith("−") }.takeIf { it.isNotEmpty() }?.let { if (de) " (Gemerkt: ${it.joinToString("; ")})" else " (Remembered: ${it.joinToString("; ")})" }.orEmpty()
-                    Reply(r.text + note, spoken = r.text)
-                }
-                is LumoReply.Ask -> Reply(when (r.slot) {
-                    LumoSlot.TIME -> if (de) "Um wie viel Uhr?" else "At what time?"
-                    LumoSlot.DATE -> if (de) "Für welchen Tag?" else "For which day?"
-                    LumoSlot.DURATION -> if (de) "Wie lange?" else "For how long?"
-                    LumoSlot.PLACE -> if (de) "Für welchen Ort?" else "For which place?"
-                    LumoSlot.TITLE -> if (de) "Wie soll es heißen?" else "What should it be called?"
-                    else -> if (de) "Dazu fehlt mir noch eine Angabe." else "I need one more detail for that."
-                })
-                is LumoReply.Tool -> Reply(
-                    if (de) "Das kann ich noch nicht ausführen." else "I cannot do that yet.", ok = false,
-                )
-            }
+            CloudBrain.remember(text, answer); lastAiAt = System.currentTimeMillis()
+            // a model that only talks may still say it set the alarm: the user has to know that nothing happened
+            val claimed = !research && !wantsWeb && LumoClaims.unsupportedCompletion(answer)
+            Reply(if (claimed) answer + " " + AgentTexts(context, lang).onlyTalks() else answer)
         } catch (e: LumoUnavailable) {
             log.route = "ai_failed"
             IrisLog.d("Assistant", "provider unavailable: ${e.message}")
@@ -105,11 +84,14 @@ internal class OnlineAi(
                 when (e.failure) {
                     CloudFailure.SETUP, CloudFailure.NO_MODEL -> notConfigured(de, Unready.SETUP)
                     CloudFailure.SECURITY -> if (de) "Die Sicherheitsprüfung für Venice AI ist fehlgeschlagen. Bitte prüfe die KI-Einstellungen." else "The Venice AI security check failed. Please check the AI settings."
+                    CloudFailure.UNREADABLE -> if (de) "${providerName()} hat geantwortet, aber ich konnte die Antwort nicht lesen. Frag bitte noch einmal."
+                    else "${providerName()} answered, but I could not read the answer. Please ask again."
                     else -> if (de) "${providerName()} hat nicht geantwortet. Versuche es später noch einmal."
                     else "${providerName()} did not answer. Try again later."
                 },
                 ok = false,
             )
+        } catch (e: CancellationException) { throw e
         } catch (e: Exception) {
             IrisLog.w("Assistant", "provider error: ${e.javaClass.simpleName}")
             Reply(if (de) "${providerName()} hat geantwortet, aber ich konnte die Antwort nicht lesen. Frag bitte noch einmal." else "${providerName()} answered, but I could not read the answer. Please ask again.", ok = false)

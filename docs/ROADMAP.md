@@ -54,11 +54,13 @@ hier ein.
 
 | Baustein | Stand 21.12. |
 |---|---|
-| Aktionen als typisierte Tools, `iris-agent` (Provider, Tool-Schleife, Bestätigung), Router mit 5 Modi, FFI `agent_turn` | auf core-`main` (Stapel-PR core #11); die App hängt noch am alten Core, Umstieg ist A1 |
+| Aktionen als typisierte Tools, `iris-agent` (Provider, Tool-Schleife, Bestätigung), Router mit 5 Modi, FFI `agent_turn` | auf core-`main` (Stapel-PR core #11); die App nutzt ihn |
 | Brain-Test deterministisch, 600-Zeilen-Regel | auf `main` (core #4 und #6, android #3) |
 | Module (`modules/<id>/`), Wörter in Moduldaten, Tool-Auswahl mit `load_module`, Streaming | auf core-`main` (Stapel-PR core #11) |
 | Eingebaute Spracherkennung entfernt (APK 80,2 auf 61,8 MiB) | auf android-`main` (#4) |
-| Android an den Agent angeschlossen | nur WIP-Entwurf auf Branch `claude/agent-android`, nicht mergen |
+| Android an den Agent angeschlossen (A1, Teil 1) | jede Anfrage läuft über `agent_turn`, die Rückfrage vor einer Aktion steht im Chat, Zustimmung gilt pro Anbieter; der alte JSON-Plan ist entfernt. Es fehlen aus A1: Capability-Registry, Vorschau-Panel, Streaming im Chat, Modi-UI mit Standard "Nur KI" (bis dahin legt der Regler "KI-Einsatz" den Modus fest) |
+| Mehrere Tool-Aufrufe pro Runde (A2) | im Core (#20), lesende Aktionen laufen gleichzeitig, und in der App; ob ein echtes Modell seine Aufrufe bündelt, zeigt erst ein Lauf mit Schlüssel |
+| Modelle, die nur reden (Lumo, Ende-zu-Ende-verschlüsselte, solche ohne Tools) | das Handy antwortet, Gespräch und Wissensfragen gehen nach den Schaltern in den Einstellungen an das Modell; handeln können sie nicht |
 | Notizen | flache Liste, je Notiz max. 200 Zeichen |
 | Listen | Einträge mit Haken, keine Mengen, keine Abschnitte |
 | Gedächtnis | einzelne Fakten bis 200 Zeichen, bis 8 KiB im Prompt |

@@ -20,8 +20,10 @@ import org.json.JSONObject
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowNetworkCapabilities
 import org.stypox.dicio.iris.lumo.LumoPreferences
+import org.stypox.dicio.iris.provider.CloudBrain
 import org.stypox.dicio.iris.provider.CloudProviderId
 import org.stypox.dicio.iris.provider.IrisCloudPreferences
+import org.stypox.dicio.iris.provider.OpenRouterClient
 
 /**
  * A language model on a server of the user's own, played by an interceptor: nothing leaves the test. It answers one request after the
@@ -42,11 +44,14 @@ internal class FakeModel(private val context: Context) {
         AiConsent.give(context, CloudProviderId.CUSTOM)
         online(true)
         CoreBridge.reset()
-        CoreBridge.modelClientForTests = OkHttpClient.Builder().addInterceptor(Interceptor(::serve)).build()
+        val client = OkHttpClient.Builder().addInterceptor(Interceptor(::serve)).build()
+        CoreBridge.modelClientForTests = client
+        CloudBrain.clientForTests = OpenRouterClient(client)
     }
 
     fun disconnect() {
         CoreBridge.modelClientForTests = null
+        CloudBrain.clientForTests = null; CloudBrain.forgetConversation()
         CoreBridge.reset()
         AiConsent.withdraw(context)
         LumoPreferences.setEnabled(context, false)
@@ -71,6 +76,9 @@ internal class FakeModel(private val context: Context) {
         }
         stream(chain, JSONObject().put("tool_calls", JSONArray(calls)), "tool_calls")
     }
+
+    /** The model says [text] in one piece, as [CloudBrain] asks for it. */
+    fun saysAtOnce(text: String) = then { respond(it, 200, JSONObject().put("choices", JSONArray().put(JSONObject().put("message", JSONObject().put("content", text)))).toString()) }
 
     fun fails(status: Int) = then { respond(it, status, """{"error":{"message":"no"}}""") }
     fun isUnreachable() = then { throw IOException("no route") }
