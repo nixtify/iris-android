@@ -37,7 +37,9 @@ Drücken und Ziehen, TalkBack hat "Nach oben" und "Nach unten". Der Knopf heißt
   runter, "Niedrig" (Blau). Die Farbe trägt nur das Zeichen. Rot bleibt Überfälligem vorbehalten, sonst sähen zwei
   verschiedene Dinge gleich aus.
 - **Unteraufgaben** sind eingeklappt, rechts steht "1 von 3" als Knopf. Ein Tipp klappt sie eingerückt darunter auf, dort
-  lassen sie sich abhaken [vorläufig 13]. Erledigte bleiben bei ihrer Aufgabe und wandern nicht nach unten.
+  lassen sie sich abhaken [vorläufig 13]. Erledigte bleiben bei ihrer Aufgabe und wandern nicht nach unten. Der
+  Core erlaubt Unteraufgaben von Unteraufgaben: Die Zahl zählt alle darunter, eingerückt wird höchstens zweimal (je 32 dp),
+  damit auf 320 dp Platz für den Titel bleibt.
 - **Tippflächen:** Der Haken hat 48 × 48 dp, der Rest der Zeile öffnet die Einzelheiten. Wischen nach links löscht (`OrionSwipeRow`) [Bestand].
 - **TalkBack** liest eine Zeile als einen Satz: "Vokabeln Unit 4, überfällig seit 18. Dezember, Priorität hoch, nicht
   erledigt". Aktionen: Verschieben nach …, Löschen, Unteraufgaben zeigen.
@@ -99,8 +101,8 @@ Kleinbuchstaben besteht; kennt die App einen nicht, zeigt sie Grau. Indigo fehlt
   anderen Zeitzone, zeigt die Zeile beide Zeiten.
 - **Ort** ist Name und Adresse als Text, ohne Karte.
 
-## Was der Core dafür noch liefern muss
+## Was aus dem Core kommt
 
-Stand iris-core `main` am 22.12.2026: Eine Liste nennt offene und alle Einträge, aber nicht die überfälligen
-(`crates/iris-store/src/lists/list.rs`, `List`). Die Übersicht braucht diese Zahl. Was überfällig ist, hängt vom Jetzt und der
-Zeitzone ab, beides gibt die App mit.
+Offene Einträge liefert der Core schon, überfällige je Liste und je Eintrag (`overdue`) liefert Paket 2.12 (core PR 52). Was
+überfällig ist, hängt vom Jetzt und der Zeitzone ab, beides gibt die App mit. Die Zahlen je Abschnitt und je Aufgabe
+zählt sie aus dem Inhalt der Liste.

@@ -18,7 +18,8 @@ verweist auf die Tabelle in Abschnitt 13. Die Bilder sind Compose-Renderings aus
   Passt er nicht, bleibt der direkte Elternordner ganz, der Rest wird "…"; ein Tipp darauf zeigt die ausgelassenen Ordner.
 - **Drei Gruppen** mit 12 dp Abstand, ohne Überschriften: Ordner, Angepinntes, Notizen. Leere Gruppen fehlen. Dass eine
   Notiz angepinnt ist, zeigt die Nadel rechts, für TalkBack als Wort.
-- **Ordnerzeile:** Ordner-Symbol im Ton der Seite (Violett), Name, Anzahl mit allen Unterordnern, Pfeil.
+- **Ordnerzeile:** Ordner-Symbol im Ton der Seite (Violett), Name, Anzahl der Notizen samt allen Unterordnern ("Keine
+  Notizen" bei null), Pfeil. Der Kopf zählt genauso.
 - **Notizzeile:** Titel (`titleMedium`, höchstens zwei Zeilen), erste Textzeile ohne Markdown-Zeichen (eine Zeile), dann
   Datum und Schlagworte. Das Datum ist das, nach dem sortiert wird: bei "Erstellt" das der Anlage, sonst das der Änderung.
 - **Anlegen:** Der Knopf "Neue Notiz" legt im offenen Ordner an und öffnet gleich das Bearbeiten.
@@ -34,7 +35,8 @@ Ordner. Griffe zum Ziehen erscheinen nur bei "Manuell"; TalkBack hat dort "Nach 
 | ![](sketches/notes-search-dark.png) | ![](sketches/notes-select-dark.png) | ![](sketches/notes-320dp-160pct-dark.png) |
 
 **Suche** ersetzt den Kopf durch ein Feld und sucht immer in allen Ordnern. Jeder Treffer zeigt Titel, Fundstelle mit
-hervorgehobenem Wort (`tertiaryContainer`) und den Ordner. Bei ein oder zwei Zeichen steht unter dem Feld "Sucht nur in
+hervorgehobenem Wort (`tertiaryContainer`) und den Ordner, ganz oben im Baum "Notizen". Stehen alle Wörter im Titel, fehlt die
+Fundstelle. Der Core liefert die ersten 50; sind es mehr, heißt die Zeile darüber "Die ersten 50 von 212 Treffern". Bei ein oder zwei Zeichen steht unter dem Feld "Sucht nur in
 Titeln, ab drei Zeichen auch im Text". Ohne Treffer: "Nichts gefunden für …".
 
 **Auswahl** beginnt mit langem Drücken oder über "⋮". Die Leiste nennt die Anzahl und bietet Verschieben, Schlagworte und
@@ -85,8 +87,7 @@ die Notiz inzwischen gelöscht, heißt es "Diese Notiz wurde gelöscht." mit "Wi
 **Links:** Zeigt der Text eine andere Adresse als das Ziel, fragt ein Fenster "Diese Adresse öffnen?" und nennt das Ziel
 ganz.
 
-## Was der Core dafür noch liefern muss
+## Was aus dem Core kommt
 
-Stand iris-core `main` am 22.12.2026, `crates/iris-store/src/notes/`: Eine Notiz in der Liste hat keine erste Textzeile
-(`listing.rs`, `Note`), ein Ordner keine Anzahl (`Folder`), ein Treffer keine Fundstelle (`search.rs`). Ohne einen
-kleinen Core-PR müsste die App für jede Zeile die ganze Notiz laden.
+Erste Textzeile (`preview`), Anzahl je Ordner (`notes`) und Fundstelle je Treffer (`hits`) liefert Paket 2.12 (core PR 52),
+ohne dass die App ganze Notizen lädt. Mehr Angaben brauchen diese Seiten nicht.
