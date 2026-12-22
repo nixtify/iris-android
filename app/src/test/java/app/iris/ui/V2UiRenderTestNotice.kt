@@ -67,12 +67,12 @@ class V2UiRenderTestNotice {
     }
     @After fun tearDown() { model.disconnect(); Locale.setDefault(Locale.GERMAN) }
 
-    private fun open(dark: Boolean = false, motion: Boolean = false) {
+    private fun open(dark: Boolean = false, motion: Boolean = false, amoled: Boolean = false) {
         chat = HomeViewModel(SpeechInput(context), Assistant(context), VoiceOutput(context), context, AppSettings(context))
         compose.setContent {
             val settings = remember { AppSettings(context).apply { setBouncyAnimations(motion) } }
             CompositionLocalProvider(LocalAppSettings provides settings) {
-                AppTheme(darkTheme = dark, dynamicColor = false) {
+                AppTheme(darkTheme = dark, dynamicColor = false, amoled = amoled) {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                         LazyColumn(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { items(chat.lines, key = { it.id }) { ConversationItem(it, chat) } }
                     }
@@ -109,6 +109,13 @@ class V2UiRenderTestNotice {
         send("Add bread to the shopping list")
         assertEquals("Your AI server cannot be reached right now. This answer comes from the phone.", chat.lines[1].text)
         picture("notice-unreachable-en-small-dark")
+    }
+
+    @Test @Config(qualifiers = "de-rDE-w320dp-h700dp-xhdpi", fontScale = 1.6f)
+    fun theNoticeOnASmallScreenOnPureBlack() {
+        Locale.setDefault(Locale.GERMAN); open(dark = true, amoled = true); model.online(false)
+        send("Setz Brot auf die Einkaufsliste")
+        picture("notice-offline-de-small-amoled")
     }
 
     /** The failure leads to the setting; after that the same words go out again without being typed or shown twice. */

@@ -43,7 +43,7 @@ fun AiModeChoice(chosen: Mode, onChoose: (Mode) -> Unit, modifier: Modifier = Mo
 @Composable
 internal fun AiModeInQuestion(mode: Mode, onChoose: (Mode) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
-    if (open) return AiModeChoice(mode, onChoose, Modifier.clip(MaterialTheme.shapes.large), MaterialTheme.colorScheme.surfaceContainerHighest)
+    if (open) return AiModeChoice(mode, onChoose, Modifier.clip(MaterialTheme.shapes.extraLarge), MaterialTheme.colorScheme.surfaceContainerHighest)
     val name = modeText(mode)
     Column {
         Text(stringResource(R.string.ai_consent_mode, stringResource(name.title), stringResource(name.sentence)), style = MaterialTheme.typography.bodyMedium)

@@ -43,7 +43,7 @@ class V2UiRenderTestAiSettings {
     @get:Rule val compose = createComposeRule()
     private val context get() = ApplicationProvider.getApplicationContext<Application>()
 
-    private fun render(name: String, provider: CloudProviderId, on: Boolean, research: CloudProviderId?, dark: Boolean = false) {
+    private fun render(name: String, provider: CloudProviderId, on: Boolean, research: CloudProviderId?, dark: Boolean = false, amoled: Boolean = false) {
         LumoPreferences.setEnabled(context, on)
         IrisCloudPreferences.setProvider(context, provider)
         if (on) AiConsent.give(context, provider) else AiConsent.withdraw(context)
@@ -51,7 +51,7 @@ class V2UiRenderTestAiSettings {
         compose.setContent {
             val settings = remember { AppSettings(context) }
             CompositionLocalProvider(LocalAppSettings provides settings) {
-                com.anisync.android.ui.theme.AppTheme(darkTheme = dark, dynamicColor = false) {
+                com.anisync.android.ui.theme.AppTheme(darkTheme = dark, dynamicColor = false, amoled = amoled) {
                     Surface { AiProviderScreen(onBackClick = {}, onOpenLumoSignIn = {}, viewModel = AiProviderViewModel(context)) }
                 }
             }
@@ -86,6 +86,7 @@ class V2UiRenderTestAiSettings {
     }
 
     @Test fun theModesInTheDark() { ownServer(Mode.ONLY_AI); render("ai-modes-de-dark", CloudProviderId.CUSTOM, true, null, dark = true) }
+    @Test fun theModesOnPureBlack() { ownServer(Mode.ONLY_AI); render("ai-modes-de-amoled", CloudProviderId.CUSTOM, true, null, dark = true, amoled = true) }
 
     @Config(qualifiers = "en-rUS-w393dp-h3600dp-xhdpi")
     @Test fun theModesInEnglish() { ownServer(Mode.AI_FIRST); render("ai-modes-en", CloudProviderId.CUSTOM, true, null) }
@@ -96,6 +97,9 @@ class V2UiRenderTestAiSettings {
     /** The narrowest phones, with large text. */
     @Config(qualifiers = "de-rDE-w320dp-h5600dp-xhdpi", fontScale = 1.6f)
     @Test fun aServerWhoseModelCanActOnASmallScreen() { ownServer(Mode.ONLY_AI); render("ai-custom-small", CloudProviderId.CUSTOM, true, null) }
+
+    @Config(qualifiers = "de-rDE-w320dp-h5600dp-xhdpi", fontScale = 1.6f)
+    @Test fun aServerWhoseModelCanActOnASmallScreenInTheDark() { ownServer(Mode.ONLY_AI); render("ai-custom-small-dark", CloudProviderId.CUSTOM, true, null, dark = true) }
 
     @Config(qualifiers = "en-rUS-w320dp-h5600dp-xhdpi", fontScale = 1.6f)
     @Test fun theModesInEnglishOnASmallScreenInTheDark() { ownServer(Mode.MOSTLY_AI); render("ai-custom-small-en-dark", CloudProviderId.CUSTOM, true, null, dark = true) }
