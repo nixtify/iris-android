@@ -23,6 +23,8 @@ object CloudBrain {
     /** Tests answer here in place of OpenRouter and of a server of the user's own. */
     @VisibleForTesting internal var clientForTests: OpenRouterClient? = null
     private val client get() = clientForTests ?: online
+    /** Lumo is a web page, which tests do not have: they answer the question here as Lumo would. */
+    @VisibleForTesting internal var lumoForTests: ((String) -> String)? = null
 
     /** A conversation ends after this long without a question to the online AI. */
     private val SESSION_IDLE_MS = TimeUnit.MINUTES.toMillis(30)
@@ -56,7 +58,7 @@ object CloudBrain {
                 lumoMemoryStale = false
                 try { LumoSession.newConversation() } catch (e: CancellationException) { throw e } catch (_: Exception) { }
             }
-            return LumoSession.talk(input, language, currentInfo, factual)
+            return prose(lumoForTests?.invoke(input) ?: LumoSession.talk(input, language, currentInfo, factual))
         }
         if (currentInfo) throw LumoUnavailable("no_search")
         val (system, user) = if (factual) question(language, input) else uniffi.iris_ffi.researchChat(language, "", MemoryContext.current()).trim() to input
