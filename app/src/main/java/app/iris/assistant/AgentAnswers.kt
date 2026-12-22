@@ -123,7 +123,9 @@ internal class AgentAnswers(
             }
             is AgentResult.Failed -> {
                 log.route = "ai_failed"; log.netPath += " failed: ${result.error}"
-                reply(if (done.actions.isEmpty()) texts.failure(result.error) else texts.failedAfter(result.error, done.replies.map { it.text }.filter { it.isNotBlank() }), ok = false)
+                // a turn the core did not finish does not say what it did, only that it did something
+                val begun = done.actions.isNotEmpty() || result.error == AgentTurns.CORE_FAILED
+                reply(if (!begun) texts.failure(result.error) else texts.failedAfter(result.error, done.replies.map { it.text }.filter { it.isNotBlank() }), ok = false)
             }
         }
     }

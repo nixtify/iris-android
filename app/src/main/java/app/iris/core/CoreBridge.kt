@@ -13,6 +13,7 @@ import app.iris.log.IrisLog
 import app.iris.skills.UntisService
 import okhttp3.OkHttpClient
 import org.json.JSONObject
+import uniffi.iris_ffi.InternalException
 import uniffi.iris_ffi.IrisCore
 import java.time.ZoneId
 
@@ -38,12 +39,12 @@ object CoreBridge {
 
     /** Whether a skill of the core is waiting for an answer (the microphone should open again). */
     @Synchronized
-    fun awaitingAnswer(): Boolean = core?.awaitsAnswer() ?: false
+    fun awaitingAnswer(): Boolean = try { core?.awaitsAnswer() ?: false } catch (e: Throwable) { unavailable(e); false }
 
     /** Something other than the core answered: its "say that again" and "do that again" must not reach back past it. */
     @Synchronized
     fun answeredElsewhere() {
-        try { core?.answeredElsewhere() } catch (e: Throwable) { if (e is LinkageError) broken = true }
+        try { core?.answeredElsewhere() } catch (e: Throwable) { unavailable(e) }
     }
 
     /** The user dismissed the question the core waits on: it goes, and only it. Entries and running timers stay. */
@@ -66,7 +67,7 @@ object CoreBridge {
         val actions = untisForTests?.let { HostActions(app, it) } ?: HostActions(app)
         val http = modelClientForTests?.let { AgentHttp(app, it) } ?: AgentHttp(app)
         val text = AgentText()
-        val core = IrisCore(AndroidPhone(app, actions, text))
+        val core = IrisCore(WatchedPhone(AndroidPhone(app, actions, text)) { actions.turn })
         core.setHttp(http)
         BrainFiles.dir(app)?.let { dir -> core.setBrain(dir.absolutePath, BrainFiles.library()) }
         AgentParts(core, http, actions, text).also { parts = it }
@@ -85,10 +86,7 @@ object CoreBridge {
         if (broken) return
         try {
             engine(context).rang(id)
-        } catch (e: Throwable) {
-            IrisLog.w("Core", "rust core unavailable: ${e.javaClass.simpleName}")
-            if (e is LinkageError) broken = true
-        }
+        } catch (e: Throwable) { unavailable(e) }
     }
 
     /** What the network makes of a sentence (JSON of `IrisCore.understand`), or null when it cannot run. */
@@ -117,10 +115,26 @@ object CoreBridge {
 
     private fun unavailable(e: Throwable) {
         IrisLog.w("Core", "rust core unavailable: ${e.javaClass.simpleName}: ${e.message?.take(120)}")
-        if (e is LinkageError) broken = true
+        giveUp(e)
     }
 
-    /** Drops the loaded core and everything it remembers (open questions, the list talked about last). For tests. */
+    /** A turn that ran outside this object's lock ended with [e]. The class, not the message: a message may quote what the user said. */
+    @Synchronized
+    internal fun agentFailed(e: Throwable) {
+        IrisLog.w("Agent", "the core failed in a turn: ${e.javaClass.simpleName}")
+        giveUp(e)
+    }
+
+    /**
+     * After a panic the locks the core held stay unusable, and every later call would fail as well: the next one gets a new core. What
+     * the old one remembered (open questions, the list talked about last) is gone; entries and timers are the app's and stay.
+     */
+    private fun giveUp(e: Throwable) {
+        if (e is LinkageError) broken = true
+        if (e is InternalException) reset()
+    }
+
+    /** Drops the loaded core and everything it remembers. */
     @Synchronized
     internal fun reset() { parts = null }
 
@@ -138,9 +152,7 @@ object CoreBridge {
             if (json.getString("kind") == "unhandled") null else reply(json)
         } catch (e: Throwable) {
             // A missing or broken native library must never take the assistant down: the Kotlin path answers.
-            IrisLog.w("Core", "rust core unavailable: ${e.javaClass.simpleName}: ${e.message?.take(120)}")
-            if (e is LinkageError) broken = true
-            null
+            unavailable(e); null
         }
     }
 
