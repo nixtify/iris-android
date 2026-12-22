@@ -133,6 +133,21 @@ class AgentHttpTest {
         assertEquals(0u.toUShort(), http.execute(post("https://openrouter.ai/api/v1/x")).status)
     }
 
+    /** An exception would reach the core as a panic and leave its turns locked until the app starts again. */
+    @Test fun aRequestThatCannotBeBuiltIsAFailureAndNoException() {
+        assertEquals(0u.toUShort(), http.execute(post("https://openrouter.ai/api/v1/x", HttpHeader("X-Example", "schlüssel"))).status)
+        for (key in listOf("schlüssel-beispiel", "example\nkey")) {
+            IrisCloudPreferences.setCustom(context, "https://llm.example.org/v1", "example-model", key)
+            IrisCloudPreferences.setProvider(context, CloudProviderId.CUSTOM)
+            assertEquals(0u.toUShort(), http.execute(post("https://llm.example.org/v1/x")).status)
+            assertEquals(0u.toUShort(), http.stream(post("https://llm.example.org/v1/x")) { true }.status)
+            IrisCloudPreferences.setProvider(context, CloudProviderId.OPENROUTER)
+        }
+        assertTrue(sent.isEmpty())
+        answer = { error("not an IOException") }
+        assertEquals(0u.toUShort(), http.execute(post("https://openrouter.ai/api/v1/x")).status)
+    }
+
     @Test fun stoppingATurnEndsTheRunningRequestAndTheNextOnesUntilANewTurn() {
         val waiting = CountDownLatch(1); val released = CountDownLatch(1)
         answer = { waiting.countDown(); released.await(5, TimeUnit.SECONDS); throw IOException("Canceled") }
