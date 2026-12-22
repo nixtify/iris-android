@@ -68,6 +68,14 @@ class EndToEndTestPrivacy {
         assertEquals(time.text, SharedTurns.recent().last().reply)
     }
 
+    /** The core opens the first search, the phone's own assistant the second; the answer names what is searched for. */
+    @Test fun whatIsSearchedForStaysOutOfTheLog() {
+        val answers = listOf("Suche im Internet nach Rückenschmerzen Ursachen", "Google mal Scheidungsanwalt Musterstadt").map { assistant.say(it).text }
+        assertTrue("$answers", answers[0].contains("Rückenschmerzen") && answers[1].contains("Scheidungsanwalt"))
+        assertFalse(kept(), Regex("Rückenschmerzen|Scheidungsanwalt", RegexOption.IGNORE_CASE).containsMatchIn(kept()))
+        assertEquals(List(2) { Privacy.HIDDEN to Privacy.HIDDEN }, SharedTurns.recent().map { it.user to it.reply })
+    }
+
     /** The model repeats in its own words what a tool told it, so the tools it called decide what is kept. */
     @Test fun whatTheModelLookedUpStaysOutOfTheLog() {
         val tomorrow = LocalDate.now().plusDays(1)

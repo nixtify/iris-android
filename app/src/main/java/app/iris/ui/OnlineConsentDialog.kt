@@ -15,29 +15,33 @@ import app.iris.agent.AgentSettings
 import app.iris.agent.AiConsent
 import com.anisync.android.R
 import com.anisync.android.presentation.settings.components.IrisDialog
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.stypox.dicio.iris.lumo.LumoPreferences
 import org.stypox.dicio.iris.provider.CloudProviderId
 import org.stypox.dicio.iris.provider.IrisCloudPreferences
 
 /**
- * The question before anything goes to an online AI: which service, what it is sent, whom it passes that on to. [onAllow] and
+ * The question before anything goes to an online AI: which service, what it is sent for this [use], whom it passes that on to. [onAllow] and
  * [onRefuse] are the two buttons; [onLater] is closing the question without an answer, which allows nothing.
  */
 @Composable
-fun OnlineConsentDialog(provider: CloudProviderId, onAllow: () -> Unit, onRefuse: () -> Unit, onLater: () -> Unit = onRefuse, again: Boolean = false) {
+fun OnlineConsentDialog(provider: CloudProviderId, onAllow: () -> Unit, onRefuse: () -> Unit, onLater: () -> Unit = onRefuse, again: Boolean = false, use: AiConsent.Use = AiConsent.Use.ASSISTANT) {
     val context = LocalContext.current
     val name = serviceName(provider)
+    val research = IrisCloudPreferences.researchProvider(context).takeIf { use == AiConsent.Use.ASSISTANT && it != provider }
     IrisDialog(
         title = stringResource(R.string.ai_consent_title, name),
         confirmLabel = stringResource(R.string.ai_consent_allow), cancelLabel = stringResource(R.string.ai_consent_refuse), confirmEnabled = true,
         onConfirm = onAllow, onDismiss = onLater, onCancel = onRefuse,
     ) {
         if (again) Paragraph(stringResource(R.string.ai_consent_again))
-        Paragraph(stringResource(if (provider == CloudProviderId.LUMO) R.string.ai_consent_what_lumo else R.string.ai_consent_what, name))
+        Paragraph(stringResource(when {
+            use == AiConsent.Use.RESEARCH -> R.string.ai_consent_what_research
+            provider == CloudProviderId.LUMO -> R.string.ai_consent_what_lumo
+            else -> R.string.ai_consent_what
+        }, name))
         Paragraph(stringResource(R.string.ai_consent_clear_text))
-        if (provider == CloudProviderId.OPENROUTER) Paragraph(stringResource(R.string.ai_consent_passes_openrouter))
-        IrisCloudPreferences.researchProvider(context)?.takeIf { it != provider }?.let { Paragraph(stringResource(R.string.ai_consent_research, serviceName(it))) }
+        if (research != null) Paragraph(stringResource(R.string.ai_consent_research, serviceName(research)))
+        if (CloudProviderId.OPENROUTER in listOf(provider, research)) Paragraph(stringResource(R.string.ai_consent_passes_openrouter))
         if (again && AgentSettings.limit(context) == null) Paragraph(stringResource(R.string.ai_consent_switches))
         Paragraph(stringResource(R.string.ai_consent_off))
     }
@@ -54,7 +58,7 @@ fun OnlineConsentRenewal() {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { provider = AiConsent.renewal(context) }
     provider?.let { asked ->
         OnlineConsentDialog(asked, again = true,
-            onAllow = { AiConsent.give(context, asked); provider = null },
+            onAllow = { AiConsent.giveWithResearch(context, asked); provider = null },
             onRefuse = { LumoPreferences.setEnabled(context, false); AiConsent.withdraw(context); provider = null },
             onLater = { provider = null })
     }
@@ -70,7 +74,7 @@ private fun serviceName(provider: CloudProviderId): String = when (provider) {
     CloudProviderId.LUMO -> stringResource(R.string.ai_provider_lumo)
     CloudProviderId.VENICE -> stringResource(R.string.ai_provider_venice)
     CloudProviderId.CUSTOM -> {
-        val host = IrisCloudPreferences.customUrl(LocalContext.current).toHttpUrlOrNull()?.host
-        if (host == null) stringResource(R.string.ai_consent_own_server) else stringResource(R.string.ai_consent_own_server_at, host)
+        val address = AiConsent.ownServer(LocalContext.current)
+        if (address == null) stringResource(R.string.ai_consent_own_server) else stringResource(R.string.ai_consent_own_server_at, address)
     }
 }

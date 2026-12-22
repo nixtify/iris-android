@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONObject
 import org.json.JSONTokener
+import org.stypox.dicio.iris.provider.CloudProviderId
 import java.net.URI
 import kotlin.coroutines.resume
 
@@ -100,10 +101,12 @@ object LumoSession {
         catch (e: CancellationException) { if (currentCoroutineContext().isActive) throw LumoUnavailable("cancelled") else throw e }
     }
     /** Lumo answers conversation turns only as the assistant AI; as the research AI it gets knowledge questions alone. */
-    private fun assistant() = org.stypox.dicio.iris.provider.IrisCloudPreferences.provider.value == org.stypox.dicio.iris.provider.CloudProviderId.LUMO
-    private fun researcher() = org.stypox.dicio.iris.provider.IrisCloudPreferences.research.value == org.stypox.dicio.iris.provider.CloudProviderId.LUMO
-    private fun authorized() = LumoPreferences.enabled.value && (assistant() || researcher()) &&
-        (web?.context?.let { app.iris.agent.AiConsent.given(it) } == true)
+    private fun assistant() = org.stypox.dicio.iris.provider.IrisCloudPreferences.provider.value == CloudProviderId.LUMO
+    private fun researcher() = org.stypox.dicio.iris.provider.IrisCloudPreferences.research.value == CloudProviderId.LUMO
+    private fun authorized() = web?.context?.let(::allowed) == true
+    /** The user chose Lumo and agreed to it, for the work it was chosen for. */
+    internal fun allowed(context: android.content.Context): Boolean = LumoPreferences.isEnabled(context) &&
+        (assistant() && app.iris.agent.AiConsent.given(context, CloudProviderId.LUMO) || researcher() && app.iris.agent.AiConsent.givenForResearch(context, CloudProviderId.LUMO))
     private fun requireCloud() {
         if (!foreground || web == null) throw LumoUnavailable("connect")
         if (!authorized()) throw LumoUnavailable("disabled")

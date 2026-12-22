@@ -37,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.iris.agent.AiConsent
 import app.iris.ui.OnlineConsentDialog
 import com.anisync.android.R
 import com.anisync.android.presentation.settings.SettingsGroup
@@ -107,7 +108,7 @@ internal fun AiProviderBody(
             subtitle = if (compact) null else stringResource(R.string.ai_enable_desc),
             checked = state.online,
             // who answers comes first, because the question that follows names the service
-            onCheckedChange = { if (!it) viewModel.turnOff() else open(if (state.providerChosen) AiSheet.CONSENT else AiSheet.PROVIDER) },
+            onCheckedChange = { if (!it) viewModel.turnOff() else open(if (state.providerChosen) question(state.provider, state) else AiSheet.PROVIDER) },
         )
     }
     if (!state.online) return
@@ -125,7 +126,8 @@ internal fun AiProviderBody(
     SettingsGroup {
         SettingsItem(
             icon = Icons.Outlined.Search, title = stringResource(R.string.ai_research_provider),
-            subtitle = state.research?.let { providerName(it) } ?: stringResource(R.string.ai_research_off),
+            subtitle = state.research?.let { if (state.researchConsent) providerName(it) else stringResource(R.string.ai_research_not_allowed, providerName(it)) }
+                ?: stringResource(R.string.ai_research_off),
             onClick = { open(AiSheet.RESEARCH) },
         )
         state.research?.let { research ->
@@ -147,26 +149,42 @@ internal fun AiProviderBody(
     }
 }
 
+/** What comes before a provider may be used: the question whether it may, and before that the address the question names. */
+private fun question(provider: CloudProviderId, state: AiProviderUiState): AiSheet =
+    if (provider == CloudProviderId.CUSTOM && state.customUrl.isBlank()) AiSheet.CUSTOM else AiSheet.CONSENT
+
 /** The dialogs and sheets of the AI settings, one at a time. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AiSheets(sheet: AiSheet?, state: AiProviderUiState, viewModel: AiProviderViewModel, setSheet: (AiSheet?) -> Unit) {
-    // the provider the question is about, when it is not the one in use
+    // the provider just picked and what for, while its question is open; it is not in use before the yes
     var asked by rememberSaveable { mutableStateOf<CloudProviderId?>(null) }
+    var use by rememberSaveable { mutableStateOf(AiConsent.Use.ASSISTANT) }
+    val done = { asked = null; use = AiConsent.Use.ASSISTANT; setSheet(null) }
+    fun pick(provider: CloudProviderId, forUse: AiConsent.Use) {
+        if (state.online && viewModel.agreed(provider, forUse)) { viewModel.choose(provider, forUse); done() }
+        else { asked = provider; use = forUse; setSheet(question(provider, state)) }
+    }
     when (sheet) {
-        AiSheet.CONSENT -> OnlineConsentDialog(asked ?: state.provider,
-            onAllow = { viewModel.allow(asked ?: state.provider); asked = null; setSheet(null) }, onRefuse = { asked = null; setSheet(null) })
+        AiSheet.CONSENT -> (asked ?: state.provider).let { provider ->
+            OnlineConsentDialog(provider, use = use, onAllow = { viewModel.allow(provider, use); done() }, onRefuse = done)
+        }
         AiSheet.PROVIDER -> ProviderSheet(stringResource(R.string.ai_provider), state.provider.takeIf { state.providerChosen }, offLabel = null,
-            onPick = { picked ->
-                if (picked == null || state.online && viewModel.agreed(picked)) { picked?.let(viewModel::setProvider); setSheet(null) }
-                else { asked = picked; setSheet(AiSheet.CONSENT) }
-            }, onDismiss = { setSheet(null) })
+            onPick = { it?.let { picked -> pick(picked, AiConsent.Use.ASSISTANT) } }, onDismiss = done)
         AiSheet.RESEARCH -> ProviderSheet(stringResource(R.string.ai_research_provider), state.research, offLabel = stringResource(R.string.ai_research_off),
-            onPick = { viewModel.setResearch(it); setSheet(null) }, onDismiss = { setSheet(null) })
+            onPick = { if (it == null) { viewModel.setResearch(null); done() } else pick(it, AiConsent.Use.RESEARCH) }, onDismiss = done)
         AiSheet.RESEARCH_MODEL -> ResearchModelSheet(state, viewModel) { setSheet(null) }
         AiSheet.OPENROUTER_KEY -> OpenRouterKeyDialog(state, viewModel) { setSheet(null) }
         AiSheet.OPENROUTER_MODELS -> OpenRouterModelSheet(state, viewModel) { setSheet(null) }
-        AiSheet.CUSTOM -> CustomServerDialog(state, viewModel) { setSheet(null) }
+        AiSheet.CUSTOM -> CustomServerDialog(state, viewModel, onDismiss = done, onSaved = {
+            // a new address is a new receiver: whoever is to use it needs a yes for it
+            if (asked == null && state.provider != CloudProviderId.CUSTOM && state.research == CloudProviderId.CUSTOM) use = AiConsent.Use.RESEARCH
+            when {
+                !viewModel.agreed(CloudProviderId.CUSTOM, use) -> { asked = CloudProviderId.CUSTOM; setSheet(AiSheet.CONSENT) }
+                asked != null -> { viewModel.choose(CloudProviderId.CUSTOM, use); done() }
+                else -> done()
+            }
+        })
         AiSheet.RULES -> RulesDialog { setSheet(null) }
         else -> Unit
     }

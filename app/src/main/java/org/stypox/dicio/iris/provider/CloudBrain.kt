@@ -49,8 +49,9 @@ object CloudBrain {
      * Returns prose ready to show and speak. Throws [CloudException] / [LumoUnavailable].
      */
     suspend fun talk(context: Context, input: String, language: String, currentInfo: Boolean, factual: Boolean): String {
-        requireAllowed(context)
+        requireOn(context)
         if (IrisCloudPreferences.provider(context) == CloudProviderId.LUMO) {
+            requireAgreed(AiConsent.given(context, CloudProviderId.LUMO))
             if (lumoMemoryStale) {
                 lumoMemoryStale = false
                 try { LumoSession.newConversation() } catch (e: CancellationException) { throw e } catch (_: Exception) { }
@@ -64,8 +65,10 @@ object CloudBrain {
 
     /** One plain text exchange with the chosen provider for work that is not a conversation (tidying up entries): no history, no memory. */
     suspend fun completeText(context: Context, system: String, user: String): String {
-        requireAllowed(context)
-        return if (IrisCloudPreferences.provider(context) == CloudProviderId.LUMO) LumoSession.askText(system + "\n\n" + user) else assistant(context, system, emptyList(), user)
+        requireOn(context)
+        if (IrisCloudPreferences.provider(context) != CloudProviderId.LUMO) return assistant(context, system, emptyList(), user)
+        requireAgreed(AiConsent.given(context, CloudProviderId.LUMO))
+        return LumoSession.askText(system + "\n\n" + user)
     }
 
     /** Whether a research AI is set up; knowledge questions then go there instead of to the assistant AI. */
@@ -73,18 +76,19 @@ object CloudBrain {
 
     /**
      * A knowledge question for the research AI: the bare question with the core's answer instruction, nothing else (no memory, no
-     * history). Returns prose ready to show and speak. Throws [CloudException] / [LumoUnavailable].
+     * history). It needs the user's yes to this receiver, not only to the assistant AI. Returns prose ready to show and speak. Throws [CloudException] / [LumoUnavailable].
      */
     suspend fun research(context: Context, question: String, language: String): String {
-        requireAllowed(context)
+        requireOn(context)
         val provider = IrisCloudPreferences.researchProvider(context) ?: throw CloudException(CloudFailure.SETUP)
         val chosen = IrisCloudPreferences.researchModel(context)
         if (provider == CloudProviderId.LUMO) {
+            requireAgreed(AiConsent.givenForResearch(context, provider))
             val choice = chosen.takeIf { it.isNotBlank() }?.let { runCatching { LumoChoice(it.substringBefore(':'), it.substringAfter(':', "fast")) }.getOrNull() }
             return prose(LumoSession.research(uniffi.iris_ffi.researchPrompt(language, question), choice))
         }
         val (system, user) = question(language, question)
-        return prose(complete(context, provider, chosen, system, emptyList(), user) { IrisCloudPreferences.researchProvider(context) == provider })
+        return prose(complete(context, provider, chosen, system, emptyList(), user) { IrisCloudPreferences.researchProvider(context) == provider && AiConsent.givenForResearch(context, provider) })
     }
 
     /**
@@ -101,10 +105,8 @@ object CloudBrain {
 
     suspend fun listModels(context: Context): List<OpenRouterModel> = client.models(IrisCloudPreferences.apiKey(context))
 
-    private fun requireAllowed(context: Context) {
-        if (!LumoPreferences.isEnabled(context)) throw LumoUnavailable("disabled")
-        if (!AiConsent.given(context)) throw CloudException(CloudFailure.SETUP)
-    }
+    private fun requireOn(context: Context) { if (!LumoPreferences.isEnabled(context)) throw LumoUnavailable("disabled") }
+    private fun requireAgreed(yes: Boolean) { if (!yes) throw CloudException(CloudFailure.SETUP) }
 
     /** The core's instruction for a knowledge question as the system message, the question itself as the user's. */
     private fun question(language: String, text: String): Pair<String, String> =
@@ -123,27 +125,30 @@ object CloudBrain {
     /** One request to the provider and model chosen for the assistant. */
     private suspend fun assistant(context: Context, system: String, history: List<OpenRouterProtocol.Message>, user: String): String {
         val provider = IrisCloudPreferences.provider(context)
-        return complete(context, provider, "", system, history, user) { IrisCloudPreferences.provider(context) == provider }
+        return complete(context, provider, "", system, history, user) { IrisCloudPreferences.provider(context) == provider && AiConsent.given(context, provider) }
     }
 
     /**
-     * One request to [provider] (not Lumo, which is a page and no API). [model] blank: the one chosen for the assistant. [stillChosen]: the
-     * user has not picked another provider for this work meanwhile.
+     * One request to [provider] (not Lumo, which is a page and no API). [model] blank: the one chosen for the assistant. [allowed]: the
+     * user chose this provider for this work and agreed to sending it there; checked here, where it is sent, so that no caller can forget it.
      */
-    private suspend fun complete(context: Context, provider: CloudProviderId, model: String, system: String, history: List<OpenRouterProtocol.Message>, user: String, stillChosen: () -> Boolean): String = when (provider) {
-        CloudProviderId.OPENROUTER -> {
-            val key = IrisCloudPreferences.apiKey(context) ?: throw CloudException(CloudFailure.SETUP)
-            val id = model.ifBlank { IrisCloudPreferences.model(context) }.ifBlank { throw CloudException(CloudFailure.NO_MODEL) }
-            client.complete(key, OpenRouterProtocol.requestBody(id, system, history, user, IrisCloudPreferences.denyDataCollection(context)))
+    private suspend fun complete(context: Context, provider: CloudProviderId, model: String, system: String, history: List<OpenRouterProtocol.Message>, user: String, allowed: () -> Boolean): String {
+        requireAgreed(allowed())
+        return when (provider) {
+            CloudProviderId.OPENROUTER -> {
+                val key = IrisCloudPreferences.apiKey(context) ?: throw CloudException(CloudFailure.SETUP)
+                val id = model.ifBlank { IrisCloudPreferences.model(context) }.ifBlank { throw CloudException(CloudFailure.NO_MODEL) }
+                client.complete(key, OpenRouterProtocol.requestBody(id, system, history, user, IrisCloudPreferences.denyDataCollection(context)))
+            }
+            CloudProviderId.CUSTOM -> {
+                val url = IrisCloudPreferences.customUrl(context)
+                if (!IrisCloudPreferences.validCustomUrl(url)) throw CloudException(CloudFailure.SETUP)
+                val id = model.ifBlank { IrisCloudPreferences.customModel(context) }.ifBlank { throw CloudException(CloudFailure.NO_MODEL) }
+                client.complete(IrisCloudPreferences.customKey(context), OpenRouterProtocol.requestBody(id, system, history, user, denyDataCollection = false), "$url/chat/completions")
+            }
+            CloudProviderId.VENICE -> venice(context, model.ifBlank { IrisCloudPreferences.veniceModel(context) }, system, history, user, allowed)
+            CloudProviderId.LUMO -> throw CloudException(CloudFailure.SETUP)
         }
-        CloudProviderId.CUSTOM -> {
-            val url = IrisCloudPreferences.customUrl(context)
-            if (!IrisCloudPreferences.validCustomUrl(url)) throw CloudException(CloudFailure.SETUP)
-            val id = model.ifBlank { IrisCloudPreferences.customModel(context) }.ifBlank { throw CloudException(CloudFailure.NO_MODEL) }
-            client.complete(IrisCloudPreferences.customKey(context), OpenRouterProtocol.requestBody(id, system, history, user, denyDataCollection = false), "$url/chat/completions")
-        }
-        CloudProviderId.VENICE -> venice(context, model.ifBlank { IrisCloudPreferences.veniceModel(context) }, system, history, user, stillChosen)
-        CloudProviderId.LUMO -> throw CloudException(CloudFailure.SETUP)
     }
 
     /**
@@ -151,9 +156,9 @@ object CloudBrain {
      * (private or anonymized, as the catalog said when it was chosen) goes as plaintext over TLS, which the user chose in the settings.
      * Everything the user allowed is checked again before every network step; a changed switch, provider, model, key or approval ends the call.
      */
-    private suspend fun venice(context: Context, model: String, system: String, history: List<OpenRouterProtocol.Message>, user: String, stillChosen: () -> Boolean): String {
+    private suspend fun venice(context: Context, model: String, system: String, history: List<OpenRouterProtocol.Message>, user: String, agreed: () -> Boolean): String {
         val key = IrisCloudPreferences.veniceKey(context)
-        fun allowed() = key != null && LumoPreferences.isEnabled(context) && AiConsent.given(context) && stillChosen() &&
+        fun allowed() = key != null && LumoPreferences.isEnabled(context) && agreed() &&
             IrisCloudPreferences.veniceConsent(context) && IrisCloudPreferences.veniceUsable(context, model) && IrisCloudPreferences.veniceKey(context) == key
         if (key == null || !allowed()) throw CloudException(CloudFailure.SETUP)
         val answer = if (VeniceClient.isE2ee(model)) {
