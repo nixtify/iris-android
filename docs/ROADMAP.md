@@ -233,8 +233,8 @@ Anthropic (Dateibefehle). Riko zeigt die Untergrenze: Dort ist das Gedächtnis d
   - nach dem Gespräch: ein günstiger Modell-Lauf liest das Gespräch, schreibt den Tagebuch-Eintrag und bringt Profil
     und Themen-Dateien auf Stand. Widersprüche ersetzen Altes, Einträge tragen ein Datum.
   Was neu gemerkt wurde, zeigt der Chat als kleinen Hinweis mit Rückgängig.
-  Offen: Seit iris-core #43 fragt Iris vor dem Merken, wenn sie im selben Zug schon etwas nachgesehen hat, sonst könnte
-  eine fremde Nachricht ins Gedächtnis schreiben. Das gilt, bis entschieden ist, wann ein Hinweis mit Rückgängig reicht.
+  Offen: Heute fragt die App vor jedem Merken. Der Core verlangt die Frage seit iris-core #43 nur, wenn Iris im selben
+  Zug schon etwas nachgesehen hat, sonst könnte eine fremde Nachricht ins Gedächtnis schreiben. Das gilt, bis entschieden ist, wann ein Hinweis mit Rückgängig reicht.
   Der Lauf nach dem Gespräch braucht denselben Schutz.
 - E3. **Erinnerungen vorschlagen:** Nenne ich ein Vorhaben mit Zeitpunkt ("ich muss Freitag zum Zahnarzt"), bietet
   Iris im selben Gespräch eine Erinnerung an. Einstellung: fragen (Standard), selbst setzen, aus.
