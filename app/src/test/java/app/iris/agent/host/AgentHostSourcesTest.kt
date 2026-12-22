@@ -10,18 +10,9 @@ import android.database.MatrixCursor
 import android.net.Uri
 import android.os.Bundle
 import androidx.test.core.app.ApplicationProvider
-import app.iris.agent.TestKeystore
 import app.iris.assistant.ChatCard
-import app.iris.skills.UntisService
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Collections
-import okhttp3.OkHttpClient
-import okhttp3.Protocol
-import okhttp3.Response
-import okhttp3.ResponseBody.Companion.toResponseBody
-import okio.Buffer
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
@@ -34,8 +25,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowContentResolver
-import org.stypox.dicio.iris.untis.UntisClient
-import org.stypox.dicio.iris.untis.UntisPrefs
 
 /** School and anime data for the model, from invented answers of the school's server and of the tracker app. */
 @RunWith(RobolectricTestRunner::class)
@@ -43,36 +32,19 @@ import org.stypox.dicio.iris.untis.UntisPrefs
 class AgentHostSourcesTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val day = LocalDate.now().plusDays(1)
-    private val asked = Collections.synchronizedList(mutableListOf<String>())
-    private val school = mutableMapOf<String, String>()
-    private val untis = UntisClient(OkHttpClient.Builder().addInterceptor { chain ->
-        val request = chain.request()
-        val method = request.body?.let { b -> JSONObject(Buffer().also(b::writeTo).readUtf8()).getString("method") } ?: request.url.encodedPath.substringAfterLast("WebUntis/")
-        asked += method
-        val body = school[method] ?: """{"error":{"code":-8500}}"""
-        Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("").body(body.toResponseBody()).build()
-    }.build())
-    private val actions = HostActions(context, UntisService(context, untis))
+    private val server = FakeSchool(context)
+    private val actions = HostActions(context, server.untis)
 
     @Before fun begin() {
-        TestKeystore.install()
-        UntisPrefs.save(context, "schule.example.org", "Musterschule", "max.muster", "example-password")
-        school["authenticate"] = """{"result":{"sessionId":"S","personId":1,"personType":5,"klasseId":2}}"""
-        school["logout"] = """{"result":null}"""
+        server.signIn()
         actions.turn = HostTurn(context, "de")
     }
 
-    @After fun end() = UntisPrefs.clear(context)
+    @After fun end() = server.signOut()
 
     private fun call(action: String, vararg args: Pair<String, Any>) = JSONObject(actions.call(action, JSONObject(mapOf(*args)).toString()))
-    private fun number(d: LocalDate) = d.format(DateTimeFormatter.BASIC_ISO_DATE).toInt()
-
-    private fun lesson(from: Int, to: Int, subject: String, vararg extra: Pair<String, Any>) = JSONObject(mapOf("date" to number(day), "startTime" to from, "endTime" to to, *extra))
-        .put("su", JSONArray().put(JSONObject().put("name", subject))).put("ro", JSONArray().put(JSONObject().put("name", "R1"))).put("te", JSONArray().put(JSONObject().put("name", "MUS")))
-
     @Test fun lessonsComeWithTimeRoomTeacherAndState() {
-        school["getTimetable"] = JSONObject().put("result", JSONArray().put(lesson(800, 845, "Mathematik")).put(lesson(850, 935, "Deutsch", "code" to "cancelled"))).toString()
-        school["api/exams"] = """{"data":{"exams":[]}}"""
+        server.lessons(server.lesson(day, 800, 845, "Mathematik"), server.lesson(day, 850, 935, "Deutsch", "code" to "cancelled"))
         val days = call("school.timetable", "date" to day.toString()).getJSONArray("days")
         assertEquals("$day", days.getJSONObject(0).getString("date"))
         val lessons = days.getJSONObject(0).getJSONArray("lessons")
@@ -83,14 +55,14 @@ class AgentHostSourcesTest {
         assertEquals(1, changes.length())
         assertEquals("Mathematik", call("school.next_lesson", "subject" to "Mathe").getJSONObject("lesson").getString("subject"))
         assertTrue(call("school.next_lesson", "subject" to "Physik").isNull("lesson"))
-        assertEquals("every login is closed again", asked.count { it == "authenticate" }, asked.count { it == "logout" })
+        assertEquals("every login is closed again", server.asked.count { it == "authenticate" }, server.asked.count { it == "logout" })
         assertTrue(actions.turn.cards().first() is ChatCard.Timetable)
     }
 
     @Test fun homeworkAndExamsAreNarrowedToASubject() {
-        school["api/homeworks/lessons"] = """{"data":{"lessons":[{"id":1,"subject":"Mathematik"},{"id":2,"subject":"Deutsch"}],"homeworks":[
-            {"lessonId":1,"dueDate":${number(day)},"text":"S. 12 Nr. 3","completed":false},{"lessonId":2,"dueDate":${number(day)},"text":"Gedicht lernen","completed":true}]}}"""
-        school["api/exams"] = """{"data":{"exams":[{"examDate":${number(day)},"startTime":1000,"endTime":1130,"subject":"Mathematik","name":"Klausur 1","rooms":["R1"]}]}}"""
+        server.answers["api/homeworks/lessons"] = """{"data":{"lessons":[{"id":1,"subject":"Mathematik"},{"id":2,"subject":"Deutsch"}],"homeworks":[
+            {"lessonId":1,"dueDate":${server.number(day)},"text":"S. 12 Nr. 3","completed":false},{"lessonId":2,"dueDate":${server.number(day)},"text":"Gedicht lernen","completed":true}]}}"""
+        server.answers["api/exams"] = """{"data":{"exams":[{"examDate":${server.number(day)},"startTime":1000,"endTime":1130,"subject":"Mathematik","name":"Klausur 1","rooms":["R1"]}]}}"""
         assertEquals(2, call("school.homework").getJSONArray("homework").length())
         assertEquals("""[{"due":"$day","subject":"Mathematik","text":"S. 12 Nr. 3","done":false}]""", call("school.homework", "subject" to "Mathematik").getJSONArray("homework").toString())
         assertEquals("""[{"date":"$day","start":"10:00","end":"11:30","subject":"Mathematik","kind":"Klausur 1","room":"R1"}]""", call("school.exams").getJSONArray("exams").toString())
@@ -98,7 +70,7 @@ class AgentHostSourcesTest {
     }
 
     @Test fun aRefusedLoginIsNamedAndNeverReadsAsNoLessons() {
-        school["authenticate"] = """{"error":{"code":-8504}}"""
+        server.answers["authenticate"] = """{"error":{"code":-8504}}"""
         val refused = call("school.timetable")
         assertEquals("denied", refused.getString("error"))
         assertTrue(refused.getString("message"), refused.getString("message").contains("Anmeldung"))

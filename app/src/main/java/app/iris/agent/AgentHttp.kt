@@ -108,7 +108,7 @@ class AgentHttp(context: Context, client: OkHttpClient = OkHttpClient()) : Http 
         private const val CANCELLED: UShort = 499u
 
         /** The online AI is on and the user agreed to it; asked again for every request, so switching it off takes effect at once. */
-        private fun allowed(context: Context) = LumoPreferences.isEnabled(context) && IrisCloudPreferences.openRouterConsent(context)
+        private fun allowed(context: Context) = LumoPreferences.isEnabled(context) && AiConsent.given(context)
 
         /** Whether [url] is the chosen provider's own address, and the key for it. Null for every other address. */
         internal fun access(context: Context, url: HttpUrl): Access? = when (IrisCloudPreferences.provider(context)) {

@@ -44,7 +44,7 @@ class AgentHttpTest {
     @Before fun setUp() {
         TestKeystore.install()
         LumoPreferences.setEnabled(context, true)
-        IrisCloudPreferences.setOpenRouterConsent(context, true)
+        CloudProviderId.entries.forEach { AiConsent.give(context, it) }
         IrisCloudPreferences.setApiKey(context, "openrouter-example-key")
         IrisCloudPreferences.setVeniceKey(context, "venice-example-key")
         IrisCloudPreferences.setVeniceConsent(context, true)
@@ -53,7 +53,7 @@ class AgentHttpTest {
 
     @After fun tearDown() {
         IrisCloudPreferences.clearApiKey(context); IrisCloudPreferences.clearVeniceKey(context); IrisCloudPreferences.clearCustomKey(context)
-        IrisCloudPreferences.setVeniceConsent(context, false); IrisCloudPreferences.setOpenRouterConsent(context, false)
+        IrisCloudPreferences.setVeniceConsent(context, false); AiConsent.withdraw(context)
         IrisCloudPreferences.setProvider(context, CloudProviderId.OPENROUTER)
         LumoPreferences.setEnabled(context, false)
     }
@@ -92,9 +92,11 @@ class AgentHttpTest {
     }
 
     @Test fun nothingIsSentWithoutConsentOrWithTheOnlineAiOff() {
-        IrisCloudPreferences.setOpenRouterConsent(context, false)
+        AiConsent.withdraw(context)
         assertEquals(499u.toUShort(), http.execute(post("https://openrouter.ai/api/v1/x")).status)
-        IrisCloudPreferences.setOpenRouterConsent(context, true); LumoPreferences.setEnabled(context, false)
+        AiConsent.give(context, CloudProviderId.CUSTOM)
+        assertEquals("a yes to another provider", 499u.toUShort(), http.execute(post("https://openrouter.ai/api/v1/x")).status)
+        CloudProviderId.entries.forEach { AiConsent.give(context, it) }; LumoPreferences.setEnabled(context, false)
         assertEquals(499u.toUShort(), http.execute(post("https://openrouter.ai/api/v1/x")).status)
         LumoPreferences.setEnabled(context, true); IrisCloudPreferences.setProvider(context, CloudProviderId.VENICE); IrisCloudPreferences.setVeniceConsent(context, false)
         assertEquals("Venice has a consent of its own", 0u.toUShort(), http.execute(post("https://api.venice.ai/api/v1/x")).status)

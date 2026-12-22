@@ -12,6 +12,9 @@ internal class TurnLog(private val context: Context) {
     var route = "local"
     var reason = ""
     var skill = ""
+    /** Skills whose data the answer holds besides [skill]: what it repeats ("Sag das nochmal"). Decides what may be kept ([Privacy]). */
+    val holds = mutableSetOf<String>()
+    val skills: Set<String> get() = holds + skill
     /** Place names said in the current line; masked in the log. */
     val places = mutableListOf<String>()
     var netTop = ""
@@ -21,7 +24,7 @@ internal class TurnLog(private val context: Context) {
 
     /** A new line starts: nothing of the last one is kept. */
     fun reset() {
-        route = "local"; reason = ""; skill = ""; places.clear(); netTop = ""; netPlan = ""; netPath = ""; netHeads = ""
+        route = "local"; reason = ""; skill = ""; holds.clear(); places.clear(); netTop = ""; netPlan = ""; netPath = ""; netHeads = ""
     }
 
     /** The network's view of the line, for the on-device log. */

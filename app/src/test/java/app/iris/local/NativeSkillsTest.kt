@@ -21,8 +21,8 @@ class NativeSkillsTest : StringSpec({
     }
     "one-shot reminders have no next occurrence" { LocalEntry(kind = EntryKind.REMINDER, title = "one", dueAt = 1).nextAfter(2).shouldBeNull() }
     "native private data never enters logs or cloud recent turns" {
-        Privacy.question("local", "Erinnere mich an meinen Arzt", false, emptyList()) shouldBe Privacy.HIDDEN
-        Privacy.answer("local", "Medical reminder", false) shouldBe Privacy.HIDDEN
+        Privacy.question(setOf("local"), "Erinnere mich an meinen Arzt", emptyList()) shouldBe Privacy.HIDDEN
+        Privacy.answer(setOf("local"), "Medical reminder") shouldBe Privacy.HIDDEN
     }
     "times are worded relative to today" {
         val de = java.util.Locale.GERMAN

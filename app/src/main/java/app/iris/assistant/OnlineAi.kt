@@ -1,6 +1,7 @@
 package app.iris.assistant
 
 import android.content.Context
+import app.iris.agent.AiConsent
 import app.iris.log.IrisLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,7 +42,7 @@ internal class OnlineAi(
         val de = lang == "de"
         log.route = "ai"; log.reason = "no_local_match"
         // One consent covers whichever provider is chosen: nothing leaves the phone without it.
-        if (!IrisCloudPreferences.openRouterConsent(context) || !LumoPreferences.isEnabled(context)) {
+        if (!AiConsent.given(context) || !LumoPreferences.isEnabled(context)) {
             log.route = "ai_failed"; log.reason = "ai_off"
             return Reply(notConfigured(de, Unready.OFF), ok = false)
         }

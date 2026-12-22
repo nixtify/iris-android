@@ -295,7 +295,7 @@ fun OnboardingScreen(
                                 row(R.string.onb_done_weather, org.stypox.dicio.iris.weather.WeatherStore.enabled(context)),
                                 row(R.string.onb_done_tasks, app.iris.skills.TasksChoice.enabled(context)),
                                 row(R.string.onb_done_school, app.iris.skills.UntisService(context).configured),
-                                row(R.string.onb_done_ai, org.stypox.dicio.iris.provider.IrisCloudPreferences.openRouterConsent(context)),
+                                row(R.string.onb_done_ai, app.iris.agent.AiConsent.given(context)),
                             )
                         }
                     },

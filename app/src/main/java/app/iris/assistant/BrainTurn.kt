@@ -1,6 +1,7 @@
 package app.iris.assistant
 
 import android.content.Context
+import app.iris.agent.AiConsent
 import app.iris.brain.BrainRuntime
 import app.iris.brain.Understanding
 import app.iris.log.IrisLog
@@ -49,7 +50,7 @@ internal class BrainTurn(
         val heads = u.heads.filterValues { it.p >= 0.5f && it.label != "none" }.mapValues { it.value.label }
         log.netHeads = (if (exp.isNotEmpty()) "expect=$exp${if (slot.isNotEmpty()) ":$slot" else ""} " else "") + heads.entries.joinToString(" ") { "${it.key}=${it.value}" } + " | ctx: " + dialog.summary(exp, slot)
         log.netPath = "net"
-        val online = IrisCloudPreferences.openRouterConsent(context)
+        val online = AiConsent.given(context)
         val lastLabel = dialog.lastFrameFresh()?.label
         val act = u.act
         IrisLog.d("Brain", "act=${act.label} p=${"%.2f".format(act.p)} exp=$exp")
@@ -77,7 +78,7 @@ internal class BrainTurn(
         return when (act.label) {
             "op_confirm", "op_deny", "op_answer", "op_pick" -> questions.answerOpen(open, act.label, text, lang, locale, say, online, lastLabel)
             "op_repeat" -> dialog.lastFrameFresh()?.let { last -> log.netPath = "repeat action ${last.label}"; log.netPlan = "op_repeat"; frames.runStep(last, text, lang, locale, say) } ?: nothingToRefer()
-            "op_say_again" -> dialog.replyFresh()?.let { log.netPath = "repeat text"; log.netPlan = "op_say_again"; Reply(it) } ?: nothingToRefer()
+            "op_say_again" -> dialog.replyFresh()?.let { log.holds += conv.lastSkills; log.netPath = "repeat text"; log.netPlan = "op_say_again"; Reply(it) } ?: nothingToRefer()
             "op_list" -> shown.askShown(heads, text, de)?.also { log.netPath = "list memory"; log.netPlan = "op_list nav=${heads["nav"]} attr=${heads["attr"]}" } ?: nothingToRefer()
             "op_revise" -> {
                 val last = dialog.lastFrameFresh()
