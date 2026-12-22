@@ -65,7 +65,7 @@ Präfix der Spalte "Schlüssel".
 | Arbeitszeile | Status line | `step_` | Zeigt, woran Iris gerade arbeitet ("Stundenplan"), gespeist aus `step`-Ereignissen. Ein Zustand, kein Satz. |
 | Zwischensatz | Interim message | `chat_` | Ein `say` des Modells während der Arbeit. Sieht aus wie jede Iris-Blase. |
 | Hinweis | Notice | `notice_` | Kleine Zeile im Chat, etwa "Gemerkt: …" mit Rückgängig (Roadmap E2). |
-| Vorschau | Preview | `preview_` | Das Panel unten, das eine Änderung zur Bestätigung zeigt oder eine Ansicht öffnet. Eine offene Bestätigung ist "gefragt" oder sie "wartet" (Abschnitt 6). |
+| Vorschau | Preview | `preview_` | Das Panel unten, das eine Änderung zur Bestätigung zeigt oder eine Ansicht öffnet. Eine offene Bestätigung ist "gefragt", sie "wartet" oder ist "bestätigt" (Abschnitt 6). |
 | Änderungen | Changes | `diff_` | Die Diff-Liste in der Vorschau: neu, entfernt, geändert, verschoben, zusammengeführt. |
 | Eingabeleiste | Input bar | `home_` (Bestand) | Textfeld und Mikrofon unten. |
 | Erinnerungen & Timer, Listen & Notizen | Reminders & timers, Lists & notes | `library_` (Bestand) | Die zwei Menüs. Mit Paket 2.4 heißt das zweite "Aufgaben & Notizen" [vorläufig 4]. |
@@ -262,7 +262,7 @@ Modell unter den Regeln des Core, nie ein Textvergleich in Kotlin. Das Panel zei
 
 | Ergebnis | Panel | Chat |
 |---|---|---|
-| Ja oder Haken | der ✓-Knopf füllt sich kurz, das Panel schließt | Iris antwortet, darunter ein Hinweis mit "Rückgängig", wenn es sich zurücknehmen lässt |
+| Ja oder Haken | schließt mit dem Ergebnis; nach dem Haken steht bis dahin "Bestätigt, wird gleich ausgeführt" | Iris antwortet, darunter ein Hinweis mit "Rückgängig", wenn es sich zurücknehmen lässt |
 | Nein oder ✕ | schließt; ein Entwurf, der nur wartet, bleibt bei einem bloßen "nein" offen | Iris antwortet oder fragt nach |
 | Änderung ("lieber um 17 Uhr") | blendet zur neuen Fassung über, sobald sie da ist; kommt keine, schließt es | Iris nennt die Änderung |
 | Etwas anderes ("wie wird das Wetter?") | bleibt offen, ist aber nicht mehr gefragt | normale Antwort |
@@ -270,8 +270,24 @@ Modell unter den Regeln des Core, nie ein Textvergleich in Kotlin. Das Panel zei
 | Ja ohne die nötige Benennung (`needs_named`) | bleibt gefragt und zeigt, wie das Ja lautet | Iris fragt nach |
 | Abgelaufen, oder die Übernahme geht nicht mehr | der Grund steht im Panel, bei einem Diff an der betroffenen Zeile; ✓ ist gesperrt | Iris fragt neu |
 
-Der Haken bleibt bedienbar, während Iris noch auf einen Satz antwortet. Er führt nur die Fassung aus, die im Panel
-steht; hat der Core sie inzwischen geschlossen, tut er nichts, und das Panel zeigt den neuen Stand.
+**Bestätigt, aber noch nicht ausgeführt** [neu: 0.5b]. Der Haken bleibt bedienbar, während Iris noch auf einen Satz
+antwortet. Der Core merkt das Ja sofort vor und führt es nach der laufenden Antwort aus, höchstens einmal (0.5a, Regel
+11). Das kann einige Sekunden dauern, deshalb hat das Panel dafür einen eigenen Zustand (`confirmed`):
+
+| Hell | Dunkel | 320 dp, 160 % Schrift |
+|---|---|---|
+| ![](design/sketches/panel-confirmed-light.png) | ![](design/sketches/panel-confirmed-dark.png) | ![](design/sketches/panel-confirmed-320dp-160pct-light.png) |
+
+- Mit dem Tippen verschwinden ✓ und ✕ sofort, dazu Rand und Marke "Iris fragt". An ihrer Stelle stehen ein 20-dp-Kreis
+  und "Bestätigt, wird gleich ausgeführt" (`bodyMedium`), in derselben Höhe, damit das Panel nicht springt. Im Streifen
+  steht der Text statt der Unterzeile und der Kreis statt der Knöpfe.
+- Der Inhalt bleibt lesbar, und die Unterzeile bleibt wahr ("Noch nicht gesendet"), bis das Ergebnis da ist. TalkBack
+  sagt den Hinweis an, der Fokus geht vom verschwundenen Knopf auf ihn.
+- Zurücknehmen lässt sich der Haken in diesem Zustand nicht. ✕ wirkt während der Antwort sofort, aber nur, solange der
+  Haken nicht getippt ist.
+- Antwortet der Core auf den Haken mit `not_found`, hat der laufende Zug die Bestätigung schon ausgeführt oder
+  geschlossen. Das Panel schließt ohne Fehlermeldung; was passiert ist, sagt Iris' Antwort.
+- Läuft gerade kein Zug, ist der Zustand nur kurz oder gar nicht zu sehen.
 
 **Wenn das Ja die Aktion nennen muss** [neu: 0.5b]. Löschen, Senden und Bezahlen brauchen einen Satz, der die Aktion
 nennt; "sieht gut aus" genügt nicht. Meldet der Core `needs_named`, erscheint über den Knöpfen eine Zeile mit
@@ -283,9 +299,9 @@ Sprech-Symbol (20 dp, `primary`, Text `bodyMedium`), die den gültigen Satz zeig
 
 - Text: "Sag „Ja, an Sam senden“ oder tippe auf Bestätigen." Kompakt bleibt nur der Satz selbst, im Streifen ersetzt er
   die Unterzeile und darf umbrechen. TalkBack sagt die Zeile an, wenn sie erscheint.
-- Der Satz ist eine String-Ressource je Art der Aktion ("Ja, löschen", "Ja, an %s senden", "Ja, bezahlen"). Der Name
-  kommt aus den geprüften Argumenten, nie aus dem Text des Modells. Ein Test prüft je Sprache, dass der Core genau
-  diesen Satz annimmt; sonst zeigt die App einen Satz, der nicht wirkt.
+- Den Satz liefert der Core als `yes_text`, mit dem Ziel aus den geprüften Argumenten. Die App zeigt ihn wörtlich und hat
+  dafür keinen eigenen Text; so steht dort nie ein Satz, den der Core nicht annimmt. Nur der Rahmen ("Sag … oder tippe
+  auf Bestätigen.") ist eine String-Ressource.
 - Die Zeile steht nur nach `needs_named` da, nicht von Anfang an, und geht mit dem nächsten Ergebnis des Core wieder weg.
 
 Eine Löschung steht außerdem von Anfang an in der Unterzeile des Panels, nicht nur in der Liste.
@@ -301,7 +317,7 @@ Neustart nicht mehr.
 **Worauf sich ein "ja" bezieht** [neu: 0.5b]. Ein bloßes "ja" zählt nur für die Bestätigung, die gerade gefragt ist
 (0.5a, Regeln 9 und 10). Zwei Wege wirken immer, auch wenn sie nur wartet: der Haken an der geöffneten Vorschau und ein
 Satz, der die Aktion selbst nennt ("ja, an Sam senden"), solange er nur auf eine offene Bestätigung passt. Jede offene
-Vorschau zeigt, in welchem der zwei Zustände sie ist:
+Vorschau, die noch keinen Haken hat, zeigt, in welchem der zwei Zustände sie ist:
 
 | Zustand | Erkennbar an | TalkBack |
 |---|---|---|
@@ -514,7 +530,7 @@ Begriffe; sie bekommt kein eigenes Design.
 | `TodayHeader` (aufgeklappt, Leiste) | neu, aus `GlanceCard` | J2 (Hülle), J4 (Inhalt) |
 | `IrisMotion` (drei Stufen) | neu | J2 |
 | Kompakte Menüseiten (`OrionPageHero` klappt ein, Tabs im `belowBar`) | Umbau | J3 |
-| `PreviewPanel` (nicht modal, drei Höhen, gefragt oder wartet, Zeile mit dem gültigen Ja, Streifen auch beim leeren Start) | neu | 0.5b |
+| `PreviewPanel` (nicht modal, drei Höhen, gefragt, wartet oder bestätigt, Zeile mit dem gültigen Ja, Streifen auch beim leeren Start) | neu | 0.5b |
 | Wartezeile und zwei Vorschauen zugleich | neu | 2.2 |
 | Streaming in der Iris-Blase | Umbau `ChatBubble` | 0.6 |
 | Arbeitszeile, Zwischensätze | neu | 1.9 |
