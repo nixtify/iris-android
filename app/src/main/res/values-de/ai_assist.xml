@@ -40,6 +40,7 @@
     <string name="ai_consent_refuse">Nein</string>
     <string name="ai_assistant_note">Die Assistenz-KI führt Gespräche, sieht für dich nach und erledigt Dinge auf dem Handy. Vor dem Löschen, Senden und Anrufen fragt Iris dich.</string>
     <string name="ai_assistant_note_talks">Dieses Modell führt nur Gespräche und räumt Einträge auf. Nachsehen und erledigen kann es nichts, das macht Iris allein auf dem Handy. Wissensfragen beantwortet es nur, wenn unten keine Recherche-KI gewählt ist.</string>
+    <string name="ai_mode_needs_no_e2ee">Mit einem Modell ohne „E2EE“ sieht die KI auch für dich nach und erledigt Dinge, und du wählst hier, wie viel sie übernimmt. Venice bekommt deine Fragen dann als Text.</string>
     <string name="ai_key_openrouter">OpenRouter-Schlüssel</string>
     <string name="ai_custom_server">Server</string>
     <string name="ai_custom_tools">Modell kann Werkzeuge benutzen</string>

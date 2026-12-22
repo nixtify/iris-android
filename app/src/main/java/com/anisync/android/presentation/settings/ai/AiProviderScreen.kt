@@ -128,7 +128,10 @@ internal fun AiProviderBody(
         if (state.limit == null) {
             SettingsSectionLabel(stringResource(R.string.ai_section_routing))
             SettingsGroup { AiModeChoice(state.mode, viewModel::setMode) }
-        } else TalkRouting()
+        } else {
+            TalkRouting()
+            if (state.limit == NoModel.E2EE) Note(stringResource(R.string.ai_mode_needs_no_e2ee))
+        }
     }
 
     // Who looks things up, or answers knowledge questions for a model that only talks

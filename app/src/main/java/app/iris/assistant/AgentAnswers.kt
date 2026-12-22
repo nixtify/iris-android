@@ -43,7 +43,8 @@ internal class AgentAnswers(
     /** The notice under the answers since the model last answered: it is said once, not with every answer. */
     private var saidNotice: String? = null
 
-    private class Notice(val text: String, val remedy: Remedy? = null)
+    /** [phone]: the [text] says that the phone answered. */
+    private class Notice(val text: String, val phone: Boolean, val remedy: Remedy? = null)
 
     private val view = object : TurnView {
         override fun status(text: String?) { status.value = text }
@@ -91,7 +92,7 @@ internal class AgentAnswers(
             is AgentResult.Local -> {
                 log.reason = result.reason
                 if (result.reason == "offline") failure = "offline"
-                if (result.offline) notice = Notice(AgentTexts(context, lang).offline())
+                if (result.offline) notice = Notice(AgentTexts(context, lang).offline(), phone = true)
                 null
             }
             is AgentResult.Turn -> finish(result, host)
@@ -108,8 +109,8 @@ internal class AgentAnswers(
             // nothing was carried out yet, so the phone can take the whole request; otherwise it would do things twice
             if (done.actions.isEmpty() && result.fallback != AgentResult.Fallback.ERROR) {
                 notice = when {
-                    result.fallback == AgentResult.Fallback.LOCAL_WITH_NOTICE -> Notice(if (Connection.online(context)) texts.unreachable() else texts.offline())
-                    texts.needsTheUser(result.error) -> Notice(texts.failure(result.error), remedy(texts, result.error))
+                    result.fallback == AgentResult.Fallback.LOCAL_WITH_NOTICE -> Notice(if (Connection.online(context)) texts.unreachable() else texts.offline(), phone = true)
+                    texts.needsTheUser(result.error) -> Notice(texts.failure(result.error), phone = false, remedy(texts, result.error))
                     else -> null
                 }
                 return null
@@ -186,9 +187,10 @@ internal class AgentAnswers(
 
     /** [reply] as the user gets it: with why the phone answered, and a [hint] about a setting, which is for reading only. */
     fun withNotice(reply: Reply, hint: String?): Reply {
-        val now = notice
+        // the phone may have given the question to the research AI: then the answer is not the phone's
+        val now = notice?.takeUnless { it.phone && log.route == "ai" }
         val heard = now != null && now.text != saidNotice
-        if (now != null) saidNotice = now.text else if (log.route == "ai") saidNotice = null
+        if (now != null) saidNotice = now.text else if (notice == null && log.route == "ai") saidNotice = null
         if (now == null && hint == null) return reply
         val said = reply.spoken ?: reply.text
         return reply.copy(

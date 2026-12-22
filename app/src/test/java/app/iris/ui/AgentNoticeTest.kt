@@ -7,6 +7,7 @@ import app.iris.agent.AgentSettings.Mode
 import app.iris.agent.AiConsent
 import app.iris.agent.AiMode
 import app.iris.agent.FakeModel
+import app.iris.agent.TestKeystore
 import app.iris.assistant.Assistant
 import app.iris.assistant.Remedy
 import app.iris.assistant.Reply
@@ -23,6 +24,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.stypox.dicio.iris.provider.CloudProviderId
 import org.stypox.dicio.iris.provider.IrisCloudPreferences
 
 /** "Only AI" when the online AI does not answer: what the user is told, who answers instead, and what helps. */
@@ -89,6 +91,39 @@ class AgentNoticeTest {
         val reply = assistant.say("Setz Brot auf die Einkaufsliste")
         assertHeard(unreachable, reply)
         assertEquals(listOf("Brot"), list())
+    }
+
+    /** The user's server is gone, and the phone gives the question to the research AI: that answer is not the phone's. */
+    @Test fun anAnswerOfTheResearchAiIsNotSaidToComeFromThePhone() {
+        val question = "Wer hat die Glühbirne erfunden?"
+        researchWithOpenRouter {
+            model.isUnreachable(); model.saysAtOnce("Thomas Edison gilt als ihr Erfinder.")
+            val researched = assistant.say(question)
+            assertEquals("Thomas Edison gilt als ihr Erfinder.", researched.text)
+            assertTrue(assistant.lastLogNote(), assistant.lastLogNote().contains("route=ai "))
+            assertNull(researched.notice)
+            assertFalse(researched.spoken.orEmpty(), researched.spoken.orEmpty().contains("vom Handy"))
+            // the phone's own answer after it still says so, aloud because nobody heard it yet
+            model.isUnreachable()
+            val phone = assistant.say("Setz Brot auf die Einkaufsliste")
+            assertHeard(unreachable, phone)
+            assertTrue(phone.spoken, phone.spoken!!.startsWith(unreachable))
+            // once is enough: a researched answer in between does not make it news again
+            model.isUnreachable(); model.saysAtOnce("Thomas Edison.")
+            assertNull(assistant.say(question).notice)
+            model.isUnreachable()
+            val again = assistant.say("Setz Milch auf die Einkaufsliste")
+            assertHeard(unreachable, again)
+            assertFalse(again.spoken.orEmpty(), again.spoken.orEmpty().contains(unreachable))
+        }
+    }
+
+    private fun researchWithOpenRouter(block: () -> Unit) {
+        TestKeystore.install()
+        IrisCloudPreferences.setApiKey(context, "openrouter-example-key")
+        IrisCloudPreferences.setResearch(context, CloudProviderId.OPENROUTER, "example/model")
+        AiConsent.give(context, CloudProviderId.OPENROUTER, AiConsent.Use.RESEARCH)
+        try { block() } finally { IrisCloudPreferences.setResearch(context, null, ""); IrisCloudPreferences.clearApiKey(context) }
     }
 
     /** Nothing was done and the phone does not step in: the reason, the way to the setting, and the same words can be sent again. */

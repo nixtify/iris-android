@@ -33,6 +33,7 @@ import org.robolectric.annotation.GraphicsMode
 import org.stypox.dicio.iris.lumo.LumoPreferences
 import org.stypox.dicio.iris.provider.CloudProviderId
 import org.stypox.dicio.iris.provider.IrisCloudPreferences
+import org.stypox.dicio.iris.provider.VeniceModel
 import java.io.File
 
 /** The AI settings page as a person sees it, rendered whole (tall window) for review. */
@@ -111,6 +112,19 @@ class V2UiRenderTestAiSettings {
         name(R.string.ai_mode_waits).assertExists()
         name(R.string.ai_model_none).assertExists()
     }
+
+    /** Who keeps the encrypted model finds out here what the modes need. */
+    private fun encrypted(picture: String, dark: Boolean) {
+        IrisCloudPreferences.setVeniceModel(context, VeniceModel("e2ee-example-model", "Beispiel"))
+        try {
+            render(picture, CloudProviderId.VENICE, true, null, dark)
+            name(R.string.ai_mode_only_ai).assertDoesNotExist()
+            name(R.string.ai_mode_needs_no_e2ee).assertExists()
+        } finally { IrisCloudPreferences.forget(context, "venice-model") }
+    }
+    @Test fun anEncryptedModel() = encrypted("ai-e2ee", dark = false)
+    @Config(qualifiers = "de-rDE-w320dp-h5600dp-xhdpi", fontScale = 1.6f)
+    @Test fun anEncryptedModelOnASmallScreenInTheDark() = encrypted("ai-e2ee-small-dark", dark = true)
 
     @Test fun lumo() = render("ai-lumo", CloudProviderId.LUMO, true, null)
     @Test fun off() = render("ai-off", CloudProviderId.OPENROUTER, false, null)

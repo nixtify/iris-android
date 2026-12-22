@@ -40,6 +40,7 @@
     <string name="ai_consent_refuse">No</string>
     <string name="ai_assistant_note">The assistant AI holds conversations, looks things up and gets things done on the phone. Before deleting, sending and calling, Iris asks you.</string>
     <string name="ai_assistant_note_talks">This model only holds conversations and tidies up entries. It cannot look things up or get them done; Iris does that by herself on the phone. It answers knowledge questions only if no research AI is chosen below.</string>
+    <string name="ai_mode_needs_no_e2ee">With a model without “E2EE” the AI also looks things up for you and gets things done, and you choose here how much it takes on. Venice then receives your questions as text.</string>
     <string name="ai_key_openrouter">OpenRouter key</string>
     <string name="ai_custom_server">Server</string>
     <string name="ai_custom_tools">Model can use tools</string>
