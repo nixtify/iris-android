@@ -14,9 +14,7 @@
     <string name="ai_rules_hint">Deine Regeln</string>
     <string name="ai_rules_save">Speichern</string>
     <string name="memory_use_title">Gedächtnis nutzen</string>
-    <string name="memory_use_desc">Was Iris sich gemerkt hat, geht mit deinen Anfragen an die Online-KI. Aus: Es wird nichts gesendet und nichts gelöscht.</string>
-    <string name="memory_learn_title">Ohne Rückfrage merken</string>
-    <string name="memory_learn_desc">Die Online-KI darf sich etwas über dich merken („Ich heiße Ada“). Aus: Iris fragt dich vorher. Jeder Eintrag lässt sich hier löschen.</string>
+    <string name="memory_use_desc">Was Iris sich gemerkt hat, geht mit deinen Anfragen an die Online-KI. Bevor sie sich etwas Neues merkt, fragt sie dich. Aus: Es wird nichts gesendet und nichts gelöscht.</string>
     <string name="ai_section_research">Recherche-KI</string>
     <string name="ai_research_provider">Wissensfragen beantwortet</string>
     <string name="ai_research_not_allowed">%1$s, noch nicht erlaubt. Tippe zum Auswählen.</string>

@@ -64,14 +64,6 @@ fun MemoryScreen(
                 checked = state.useMemory,
                 onCheckedChange = viewModel::setUseMemory,
             )
-            SwitchSettingsItem(
-                icon = Icons.Outlined.History,
-                title = stringResource(R.string.memory_learn_title),
-                subtitle = stringResource(R.string.memory_learn_desc),
-                checked = state.autoLearn,
-                onCheckedChange = viewModel::setAutoLearn,
-                enabled = state.useMemory,
-            )
             if (state.facts.isEmpty()) {
                 SettingsItem(
                     icon = Icons.Outlined.Psychology,
