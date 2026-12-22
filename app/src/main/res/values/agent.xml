@@ -20,6 +20,13 @@
     <string name="agent_ask_alarm_dismiss_at">Shall I switch off the alarm at %1$s?</string>
     <string name="agent_ask_alarm_dismiss_next">Shall I switch off the next alarm?</string>
     <string name="agent_ask_reminder_delete">Shall I delete the reminder “%1$s”?</string>
+    <string name="agent_ask_reminder_delete_at">Shall I delete the reminder “%1$s” (%2$s)?</string>
+    <!-- a day and a time: "tomorrow at 4:00 PM" -->
+    <string name="agent_moment">%1$s at %2$s</string>
+    <plurals name="agent_ask_reminder_clear_count">
+        <item quantity="one">Shall I delete your open reminder?</item>
+        <item quantity="other">Shall I delete all %1$d open reminders?</item>
+    </plurals>
     <string name="agent_ask_reminder_clear">Shall I delete all open reminders?</string>
     <string name="agent_ask_list_remove">Shall I take “%1$s” off the list?</string>
     <string name="agent_ask_list_remove_from">Shall I take “%1$s” off the list %2$s?</string>
@@ -30,6 +37,7 @@
     <string name="agent_ask_calendar_event_at">Shall I put “%1$s” in your calendar for %2$s at %3$s?</string>
     <string name="agent_ask_reply">Shall I send this reply: “%1$s”?</string>
     <string name="agent_ask_reply_to">Shall I reply to %1$s: “%2$s”?</string>
+    <string name="agent_ask_reply_to_in">Shall I reply to %1$s in %2$s: “%3$s”?</string>
     <string name="agent_ask_call">Shall I call %1$s?</string>
     <string name="agent_ask_anime_progress">Shall I set “%1$s” to episode %2$d?</string>
     <string name="agent_ask_anime_status">Shall I set “%1$s” to %2$s?</string>

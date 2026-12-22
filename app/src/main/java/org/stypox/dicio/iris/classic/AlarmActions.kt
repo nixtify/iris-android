@@ -68,12 +68,21 @@ class AlarmActions(private val context: Context, private val clock: () -> ZonedD
 
     companion object { const val GOOGLE_CLOCK="com.google.android.deskclock" }
 
-    fun nextAlarm(): ZonedDateTime? {
-        val info = context.getSystemService(AlarmManager::class.java)?.nextAlarmClock ?: return null
-        return Instant.ofEpochMilli(info.triggerTime).atZone(ZoneId.systemDefault())
-    }
+    private fun next(): AlarmManager.AlarmClockInfo? = context.getSystemService(AlarmManager::class.java)?.nextAlarmClock
+
+    /** The alarm that rings next, or null when Android reports none, or only a timer of Iris' own ([nextHidden]). */
+    fun nextAlarm(): ZonedDateTime? = next()?.takeUnless(::own)?.let { Instant.ofEpochMilli(it.triggerTime).atZone(ZoneId.systemDefault()) }
+
+    /**
+     * One of Iris' own timers or reminders comes first (`ReminderScheduler.asClock`). Android names only the first of all, so whether the
+     * user has set an alarm after it is not known.
+     */
+    val nextHidden: Boolean get() = next()?.let(::own) == true
+
+    private fun own(info: AlarmManager.AlarmClockInfo) = info.showIntent?.creatorPackage == context.packageName
 
     fun describeNext(): ActionResult {
+        if (nextHidden) return ActionResult(false, "Gerade kommt zuerst ein Timer oder eine Erinnerung von mir. Welcher Wecker danach klingelt, sagt mir Android nicht.")
         val n = nextAlarm() ?: return ActionResult(true, "Es ist kein Wecker gestellt.")
         return ActionResult(true, "Der nächste Wecker klingelt ${n.format(dayFmt)} um ${n.format(timeFmt)} Uhr.", n.format(timeFmt))
     }

@@ -17,7 +17,14 @@ data class Reply(
     val suggestions: List<Clarifier.Offer> = emptyList(),
     /** Further cards below [card], when the question was about several things. */
     val moreCards: List<ChatCard> = emptyList(),
-)
+) {
+    /** This reply with [extra] below its other cards. */
+    internal fun withCard(extra: ChatCard?): Reply = when {
+        extra == null -> this
+        card == null -> copy(card = extra)
+        else -> copy(moreCards = moreCards + extra)
+    }
+}
 
 /** Iris's own phrase for a situation in the language of the current sentence (the persona pack); "" when it has none. */
 internal typealias Say = (Situation, Map<String, String>) -> String

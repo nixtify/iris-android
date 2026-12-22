@@ -1,6 +1,5 @@
 package app.iris.local
 
-import android.Manifest
 import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -9,14 +8,11 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import com.anisync.android.MainActivity
 import com.anisync.android.R
 import java.util.concurrent.Executors
@@ -30,6 +26,7 @@ import java.util.concurrent.Executors
 class ReminderScheduler(private val context: Context) {
     private val alarms get() = context.getSystemService(AlarmManager::class.java)
     private val manager get() = context.getSystemService(NotificationManager::class.java)
+    private val access = RingAccess(context)
 
     private fun ensureChannels() {
         manager.createNotificationChannel(NotificationChannel(REMINDERS, context.getString(R.string.local_reminders), NotificationManager.IMPORTANCE_HIGH))
@@ -54,19 +51,22 @@ class ReminderScheduler(private val context: Context) {
     }
 
     /** The system page of the timer-finished channel: sound, importance and Do Not Disturb exceptions as Android applies them. */
-    fun ringSettings(): Intent = Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
-        .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
-        .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, TIMER_RING)
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    fun ringSettings(): Intent = access.channelSettings(TIMER_RING)
 
-    private fun channelOpen(id: String) = manager.getNotificationChannel(id)?.importance != NotificationManager.IMPORTANCE_NONE
+    fun notificationsAllowed(kind: EntryKind? = null): Boolean = access.notificationsAllowed(kind)
 
-    fun notificationsAllowed(kind: EntryKind? = null): Boolean =
-        NotificationManagerCompat.from(context).areNotificationsEnabled() &&
-            (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&
-            (when (kind) { EntryKind.REMINDER -> listOf(REMINDERS); EntryKind.TIMER -> listOf(TIMER_RING); else -> listOf(REMINDERS, TIMER_RING) }).all(::channelOpen)
+    fun exactAllowed(): Boolean = access.exactAllowed()
 
-    fun exactAllowed(): Boolean = Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()
+    /**
+     * Plans [entry] for the core, which tells the user what became of it: true only when they will notice it. A reminder nobody would
+     * notice now is planned all the same, so that it comes once the user allows it; a timer is not, a forgotten one helps nobody.
+     */
+    fun scheduleHeard(entry: LocalEntry): Boolean {
+        // a paused timer does not ring anyway
+        if (entry.paused || access.notificationsAllowed(entry.kind)) return schedule(entry)
+        if (entry.kind != EntryKind.TIMER) schedule(entry)
+        return false
+    }
 
     fun schedule(entry: LocalEntry): Boolean {
         if (!entry.pending || entry.dueAt == null) return false
@@ -74,8 +74,11 @@ class ReminderScheduler(private val context: Context) {
         if (entry.paused) { alarms.cancel(operation(entry)); showRunning(entry); return true }
         val at = entry.dueAt.coerceAtLeast(System.currentTimeMillis() + 1000)
         val planned = try {
-            if (exactAllowed()) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, operation(entry))
-            else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, operation(entry))
+            when {
+                !exactAllowed() -> alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, operation(entry))
+                asClock(entry) -> alarms.setAlarmClock(AlarmManager.AlarmClockInfo(at, openIris()), operation(entry))
+                else -> alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, operation(entry))
+            }
             true
         } catch (_: SecurityException) {
             try { alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, operation(entry)); true }
@@ -85,12 +88,19 @@ class ReminderScheduler(private val context: Context) {
         return planned
     }
 
+    /**
+     * Whether [entry] is planned like the alarm of a clock, which Android never puts off. Not the rule, because it then also counts as
+     * the phone's next alarm (AlarmActions leaves it out). Needed where an ordinary exact alarm can come late: while Iris' battery use
+     * is restricted, and for timers up to Android 11, which lets an app ring only once in nine minutes while the phone sleeps.
+     */
+    private fun asClock(entry: LocalEntry) = access.batteryRestricted() || (Build.VERSION.SDK_INT < 31 && entry.kind == EntryKind.TIMER)
+
     /** The countdown in the notification shade while a timer runs; silent, and gone when the timer ends or is stopped. */
     private fun showRunning(entry: LocalEntry) {
         if (!notificationsAllowed(EntryKind.TIMER)) return
         try {
             ensureChannels()
-            if (!channelOpen(TIMER_RUNNING)) return
+            if (!access.channelOpen(TIMER_RUNNING)) return
             // The remaining time is the main line; the label stays under it. Paused shows a fixed time, running a countdown the
             // system itself updates (no app wake-ups).
             fun timerView(layout: Int) = android.widget.RemoteViews(context.packageName, layout).apply {
@@ -147,16 +157,22 @@ class ReminderScheduler(private val context: Context) {
         }
     }
 
-    fun deliver(id: String, dueAt: Long) = synchronized(LocalStore.lock) {
+    fun deliver(id: String, dueAt: Long) {
+        // Told to the core only after the store is free again: a sentence it works on holds the core and waits for the store.
+        if (show(id, dueAt) == EntryKind.REMINDER) app.iris.core.CoreBridge.rang(context, id)
+    }
+
+    /** Shows what is due and plans what comes next. Returns what rang, null when nothing did. */
+    private fun show(id: String, dueAt: Long): EntryKind? = synchronized(LocalStore.lock) {
         val store = LocalStore(context)
-        val entry = store.get(id)?.takeIf { it.pending && !it.paused && it.dueAt == dueAt } ?: return@synchronized
-        if (dueAt > System.currentTimeMillis() + 1000) { schedule(entry); return@synchronized }
-        // Keep blocked reminders pending: returning to Iris after granting access replans them.
-        if (!notificationsAllowed(entry.kind)) return@synchronized
+        val entry = store.get(id)?.takeIf { it.pending && !it.paused && it.dueAt == dueAt } ?: return null
+        if (dueAt > System.currentTimeMillis() + 1000) { schedule(entry); return null }
+        // Keep blocked reminders pending: they are planned again once the user allows them.
+        if (!notificationsAllowed(entry.kind)) return null
         ensureChannels()
         val timer = entry.kind == EntryKind.TIMER
         val channelId = if (timer) TIMER_RING else REMINDERS
-        if (!channelOpen(channelId)) return@synchronized
+        if (!access.channelOpen(channelId)) return null
         val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_local_reminder)
             .setContentTitle(context.getString(if (timer) R.string.local_timer_finished else R.string.local_reminder))
@@ -175,11 +191,11 @@ class ReminderScheduler(private val context: Context) {
         val notification = builder.build()
         // A timer keeps ringing until someone reacts, like a clock's.
         if (timer) notification.flags = notification.flags or Notification.FLAG_INSISTENT
-        try { manager.notify(entry.id, NOTIFICATION, notification) } catch (_: SecurityException) { return@synchronized }
-        if (!timer) app.iris.core.CoreBridge.rang(context, entry.id)
+        try { manager.notify(entry.id, NOTIFICATION, notification) } catch (_: SecurityException) { return null }
         val next = entry.nextAfter(System.currentTimeMillis())
         store.put(next ?: entry.copy(pending = false))
         if (next != null) schedule(next)
+        entry.kind
     }
 
     /** "Done"/"Stop" on the notification, or the notification swiped away. A finished timer is removed; a reminder stays in the list as delivered. */
@@ -279,44 +295,54 @@ class ReminderScheduler(private val context: Context) {
         const val ACTION_RESUME = "app.iris.TIMER_RESUME"
         const val ACTION_ADD = "app.iris.TIMER_ADD"
         const val ACTION_RESTART = "app.iris.TIMER_RESTART"
-        private const val REMINDERS = "iris-reminders"
-        private const val TIMER_RING = "iris-timer-alarm"
+        internal const val REMINDERS = "iris-reminders"
+        internal const val TIMER_RING = "iris-timer-alarm"
         private const val TIMER_RUNNING = "iris-timer-running"
         private const val NOTIFICATION = 1
         /** How long a finished timer rings by itself. */
         const val RING_MILLIS = 5 * 60_000L
         const val SNOOZE_MILLIS = 10 * 60_000L
+
+        private val executor = Executors.newSingleThreadExecutor()
+
+        /** Runs [work] with a scheduler, one after the other and off the caller's thread; [done] always follows. */
+        internal fun inBackground(context: Context, done: () -> Unit = {}, work: ReminderScheduler.() -> Unit) = executor.execute {
+            try { ReminderScheduler(context.applicationContext).work() }
+            catch (e: RuntimeException) { app.iris.log.IrisLog.w("Reminder", "delivery failed: ${e.javaClass.simpleName}") }
+            finally { done() }
+        }
+
+        /** Plans everything open again, off the caller's thread. */
+        fun replanSoon(context: Context) = inBackground(context) { replan() }
     }
 }
 
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val system = setOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED, Intent.ACTION_TIME_CHANGED,
-            Intent.ACTION_TIMEZONE_CHANGED, AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED)
-        val own = setOf(ReminderScheduler.ACTION_DUE, ReminderScheduler.ACTION_DONE, ReminderScheduler.ACTION_SNOOZE,
-            ReminderScheduler.ACTION_PAUSE, ReminderScheduler.ACTION_RESUME, ReminderScheduler.ACTION_ADD, ReminderScheduler.ACTION_RESTART)
         val action = intent.action
-        if (action !in system && action !in own) return
         val id = intent.getStringExtra("id")
-        val pending = goAsync()
-        executor.execute {
-            try {
-                val scheduler = ReminderScheduler(context.applicationContext)
-                when {
-                    action in system -> scheduler.replan()
-                    id == null -> Unit
-                    action == ReminderScheduler.ACTION_DUE -> scheduler.deliver(id, intent.getLongExtra("dueAt", 0L))
-                    action == ReminderScheduler.ACTION_DONE -> scheduler.done(id)
-                    action == ReminderScheduler.ACTION_SNOOZE -> scheduler.snooze(id)
-                    action == ReminderScheduler.ACTION_PAUSE -> scheduler.pause(id)
-                    action == ReminderScheduler.ACTION_RESUME -> scheduler.resume(id)
-                    action == ReminderScheduler.ACTION_ADD -> scheduler.extend(id, 60_000)
-                    action == ReminderScheduler.ACTION_RESTART -> scheduler.restart(id)
-                }
-            } catch (e: RuntimeException) {
-                app.iris.log.IrisLog.w("Reminder", "delivery failed: ${e.javaClass.simpleName}")
-            } finally { pending.finish() }
+        val step: ReminderScheduler.() -> Unit = when {
+            action in SYSTEM -> ({ replan() })
+            id == null -> return
+            else -> when (action) {
+                ReminderScheduler.ACTION_DUE -> ({ deliver(id, intent.getLongExtra("dueAt", 0L)) })
+                ReminderScheduler.ACTION_DONE -> ({ done(id) })
+                ReminderScheduler.ACTION_SNOOZE -> ({ snooze(id) })
+                ReminderScheduler.ACTION_PAUSE -> ({ pause(id) })
+                ReminderScheduler.ACTION_RESUME -> ({ resume(id) })
+                ReminderScheduler.ACTION_ADD -> ({ extend(id, 60_000) })
+                ReminderScheduler.ACTION_RESTART -> ({ restart(id) })
+                else -> return
+            }
         }
+        val pending = goAsync()
+        ReminderScheduler.inBackground(context, done = { pending?.finish() }, work = step)
     }
-    companion object { private val executor = Executors.newSingleThreadExecutor() }
+
+    private companion object {
+        /** After each of these, what is open has to be planned anew: the alarms are gone, or they can come on time (or at all) only now. */
+        val SYSTEM = setOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED,
+            AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED,
+            NotificationManager.ACTION_APP_BLOCK_STATE_CHANGED, NotificationManager.ACTION_NOTIFICATION_CHANNEL_BLOCK_STATE_CHANGED)
+    }
 }
