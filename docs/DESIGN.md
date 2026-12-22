@@ -263,34 +263,57 @@ Modell unter den Regeln des Core, nie ein Textvergleich in Kotlin. Das Panel zei
 | Ergebnis | Panel | Chat |
 |---|---|---|
 | Ja oder Haken | der ✓-Knopf füllt sich kurz, das Panel schließt | Iris antwortet, darunter ein Hinweis mit "Rückgängig", wenn es sich zurücknehmen lässt |
-| Nein oder ✕ | schließt | Iris antwortet |
-| Änderung ("lieber um 17 Uhr") | bleibt offen und blendet zur neuen Fassung über, sobald sie da ist; bis dahin sind ✓ und ✕ gesperrt | Iris nennt die Änderung |
-| Etwas anderes ("wie wird das Wetter?") | bleibt unverändert offen | normale Antwort |
-| Ja reicht nicht | bleibt offen | Iris fragt nach und sagt, wie die Bestätigung lautet |
+| Nein oder ✕ | schließt; ein Entwurf, der nur wartet, bleibt bei einem bloßen "nein" offen | Iris antwortet oder fragt nach |
+| Änderung ("lieber um 17 Uhr") | blendet zur neuen Fassung über, sobald sie da ist; kommt keine, schließt es | Iris nennt die Änderung |
+| Etwas anderes ("wie wird das Wetter?") | bleibt offen, ist aber nicht mehr gefragt | normale Antwort |
+| Bloßes "ja" zu etwas, das nicht gefragt ist | bleibt offen und ist jetzt gefragt; nichts wird ausgeführt | Iris fragt neu |
+| Ja ohne die nötige Benennung (`needs_named`) | bleibt gefragt und zeigt, wie das Ja lautet | Iris fragt nach |
 | Abgelaufen, oder die Übernahme geht nicht mehr | der Grund steht im Panel, bei einem Diff an der betroffenen Zeile; ✓ ist gesperrt | Iris fragt neu |
 
-"Ja reicht nicht" gilt für Löschen, Senden und Bezahlen: Dort muss der Satz die Aktion nennen ("ja, löschen"), "sieht
-gut aus" genügt nicht. Deshalb steht eine Löschung immer schon in der Unterzeile des Panels, nicht nur in der Liste.
+Der Haken bleibt bedienbar, während Iris noch auf einen Satz antwortet. Er führt nur die Fassung aus, die im Panel
+steht; hat der Core sie inzwischen geschlossen, tut er nichts, und das Panel zeigt den neuen Stand.
+
+**Wenn das Ja die Aktion nennen muss** [neu: 0.5b]. Löschen, Senden und Bezahlen brauchen einen Satz, der die Aktion
+nennt; "sieht gut aus" genügt nicht. Meldet der Core `needs_named`, erscheint über den Knöpfen eine Zeile mit
+Sprech-Symbol (20 dp, `primary`, Text `bodyMedium`), die den gültigen Satz zeigt:
+
+| Hell | Dunkel | 320 dp, 160 % Schrift |
+|---|---|---|
+| ![](design/sketches/panel-named-light.png) | ![](design/sketches/panel-named-dark.png) | ![](design/sketches/panel-named-320dp-160pct-light.png) |
+
+- Text: "Sag „Ja, an Sam senden“ oder tippe auf Bestätigen." Kompakt bleibt nur der Satz selbst, im Streifen ersetzt er
+  die Unterzeile und darf umbrechen. TalkBack sagt die Zeile an, wenn sie erscheint.
+- Der Satz ist eine String-Ressource je Art der Aktion ("Ja, löschen", "Ja, an %s senden", "Ja, bezahlen"). Der Name
+  kommt aus den geprüften Argumenten, nie aus dem Text des Modells. Ein Test prüft je Sprache, dass der Core genau
+  diesen Satz annimmt; sonst zeigt die App einen Satz, der nicht wirkt.
+- Die Zeile steht nur nach `needs_named` da, nicht von Anfang an, und geht mit dem nächsten Ergebnis des Core wieder weg.
+
+Eine Löschung steht außerdem von Anfang an in der Unterzeile des Panels, nicht nur in der Liste.
 Wo es keine Unterzeile gibt (Streifen, kompaktes Panel), steht der Löschzähler "−1" fett in `error`, und TalkBack liest
 "löscht 1 Notiz".
 Die Sätze im Chat kommen vom Modell; feste Texte gibt es nur auf Knöpfen, in Unterzeilen und in Hinweisen.
 
 Wie lange eine Vorschau offen bleibt, bestimmt der Core; das Panel rechnet keine eigene Frist. Eine einzelne Aktion
 (Senden, Löschen, Termin) läuft nach 10 Minuten ab (0.5a, Regel 7). Ein Entwurf, also ein Umbau aus 2.2, wartet bis zur
-Entscheidung, auch über einen Neustart, und wird beim Übernehmen neu geprüft.
+Entscheidung, auch über einen Neustart, und wird beim Übernehmen neu geprüft. Einzelne Aktionen gibt es nach einem
+Neustart nicht mehr.
 
-**Worauf sich ein "ja" bezieht** [neu: 0.5b]. Ein bloßes "ja" zählt nur für die Bestätigung, nach der Iris zuletzt
-gefragt hat (0.5a, Regel 4). Der Haken wirkt an jeder geöffneten Vorschau, auch an einer alten. Jede offene Vorschau
-zeigt deshalb, in welchem der zwei Zustände sie ist:
+**Worauf sich ein "ja" bezieht** [neu: 0.5b]. Ein bloßes "ja" zählt nur für die Bestätigung, die gerade gefragt ist
+(0.5a, Regeln 9 und 10). Zwei Wege wirken immer, auch wenn sie nur wartet: der Haken an der geöffneten Vorschau und ein
+Satz, der die Aktion selbst nennt ("ja, an Sam senden"), solange er nur auf eine offene Bestätigung passt. Jede offene
+Vorschau zeigt, in welchem der zwei Zustände sie ist:
 
 | Zustand | Erkennbar an | TalkBack |
 |---|---|---|
 | **gefragt** | Rand 2 dp in `primary` und Marke "Iris fragt" (Sprechblase mit Fragezeichen, `primaryContainer`) neben dem Titel. Im Streifen und im kompakten Panel ersetzt die Sprechblase das Symbol vorn. | "Iris fragt: Nachricht an Sam" |
 | **wartet** | kein Rand, keine Marke, Unterzeile "Wartet seit 14:10", an einem anderen Tag mit Datum | "Wartet: Schulnotizen neu ordnen, seit 14:10" |
 
-Höchstens eine Vorschau ist gefragt. Stellt Iris danach eine andere Frage oder startet die App neu, ist es keine mehr;
-die Marke verschwindet, die Vorschau bleibt. Fragt Iris wieder nach dem Entwurf, kommt die Marke zurück. Den Zustand
-meldet der Core je Bestätigung; die App leitet ihn weder aus dem Text noch aus der Reihenfolge ab.
+Höchstens eine Vorschau ist gefragt, und zwar nur, solange die Frage das Letzte im Chat ist. Sobald die Person etwas
+Neues sagt und der nächste Zug beginnt, ist keine mehr gefragt, egal wie er ausgeht; nach einem Neustart ebenso. Endet
+der Zug wieder mit der Frage, ist sie wieder gefragt. Den Zustand (`asked`) und die Uhrzeit (`opened_at`) meldet der Core
+je Bestätigung mit dem Ergebnis des Zugs. Die App leitet beides nie aus Text oder Reihenfolge ab und ändert die Marke
+erst mit dem Ergebnis, überblendet mit `defaultEffectsSpec`, damit sie bei einer Nachfrage nicht flackert. Verliert
+eine Vorschau die Marke, behält sie Größe und Knöpfe.
 
 **Zwei zugleich** [neu: 2.2]. Offen sein können höchstens ein Entwurf und eine einzelne Aktion (0.5a, Regel 8;
 ADR 0009), etwa der Umbau vom Nachmittag und eine Nachricht an Sam:
@@ -302,10 +325,10 @@ ADR 0009), etwa der Umbau vom Nachmittag und eine Nachricht an Sam:
 - **Gefragt steht unten.** Die gefragte Vorschau liegt direkt über der Eingabeleiste, also dort, wo die Antwort
   entsteht. Die andere wird darüber zur Wartezeile: mindestens 48 dp, `surfaceContainer`, 8 dp Abstand, Symbol, Titel,
   "Wartet seit …" und "Ansehen" (kompakt: nur Titel und Pfeil).
-- **Nie zwei Haken.** ✓ und ✕ hat nur die geöffnete Vorschau. Sind beide klein (Tastatur offen), hat sie die gefragte.
-  Ist keine gefragt (leerer Start), sind beide Wartezeilen ohne Knöpfe, und ein Tipp öffnet sie.
+- **Nie zwei Haken.** ✓ und ✕ hat nur die geöffnete Vorschau. Sind beide klein (Tastatur offen), hat sie die
+  gefragte, und wenn keine gefragt ist, die zuletzt geöffnete.
 - **"Ansehen" tauscht die Größe, nicht die Frage.** Der Entwurf öffnet sich mit seinen Knöpfen; die Aktion bleibt mit
-  Rand und Sprechblase als Streifen ohne ✓ und ✕ über der Eingabeleiste. Ein "ja" meint weiter die Aktion.
+  Rand und Sprechblase als Streifen ohne ✓ und ✕ über der Eingabeleiste. Ein bloßes "ja" meint weiter die Aktion.
 - **Unabhängig.** Wird die Aktion bestätigt, abgelehnt oder läuft sie ab, bleibt der Entwurf, wie er ist, und wird wieder
   zum Streifen. Er öffnet sich nicht von selbst. Eine neue einzelne Aktion ersetzt die alte; das Panel blendet über.
 - **Wenig Platz.** Dem Chat bleiben mindestens 96 dp. Reicht es dafür nicht, verschwindet die Wartezeile, solange die
@@ -430,9 +453,9 @@ nach unten ziehen" (`labelMedium`, `onSurfaceVariant`); sie ist zugleich der Kno
 **Offenes bleibt sichtbar** (Roadmap J, entschieden am 21.12.2026). Ein leerer Start versteckt keine Arbeit, die noch
 auf die Person wartet: Eine offene Bestätigung oder ein laufender Auftrag steht als Streifen (Abschnitt 6) über der
 Eingabeleiste. ✓ und ✕ wirken direkt, ein Tipp auf den Streifen springt in das Gespräch und öffnet die Vorschau. Ein
-laufender Auftrag zeigt statt ✓ und ✕ den Fortschritt und "Stopp". Nach einem Neustart steht dort "Wartet seit …": Ein
-"ja" gilt erst wieder, wenn Iris nach dem Entwurf gefragt hat, der Haken sofort. Sind es zwei, gilt "Zwei zugleich" aus
-Abschnitt 6.
+laufender Auftrag zeigt statt ✓ und ✕ den Fortschritt und "Stopp". Nach einem Neustart oder einer langen Pause kann nur
+noch ein Entwurf offen sein. Er steht als "Wartet seit …" da: Der Haken wirkt sofort, auf ein bloßes "ja" fragt Iris
+erst nach.
 
 | Start mit offener Bestätigung, hell | dunkel |
 |---|---|
@@ -491,7 +514,7 @@ Begriffe; sie bekommt kein eigenes Design.
 | `TodayHeader` (aufgeklappt, Leiste) | neu, aus `GlanceCard` | J2 (Hülle), J4 (Inhalt) |
 | `IrisMotion` (drei Stufen) | neu | J2 |
 | Kompakte Menüseiten (`OrionPageHero` klappt ein, Tabs im `belowBar`) | Umbau | J3 |
-| `PreviewPanel` (nicht modal, drei Höhen, gefragt oder wartet, Streifen auch beim leeren Start) | neu | 0.5b |
+| `PreviewPanel` (nicht modal, drei Höhen, gefragt oder wartet, Zeile mit dem gültigen Ja, Streifen auch beim leeren Start) | neu | 0.5b |
 | Wartezeile und zwei Vorschauen zugleich | neu | 2.2 |
 | Streaming in der Iris-Blase | Umbau `ChatBubble` | 0.6 |
 | Arbeitszeile, Zwischensätze | neu | 1.9 |
