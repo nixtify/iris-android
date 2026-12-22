@@ -3,7 +3,7 @@ name: ui
 description: Build or change screens, cards, settings or components of the Iris app (Jetpack Compose). Use for any visual or interaction change.
 ---
 
-Iris uses Material 3 Expressive with building blocks adapted from Orion Store (GPL-3.0). Before writing new UI:
+Iris uses Material 3 Expressive with building blocks adapted from Orion Store (GPL-3.0). Before writing new UI, read `docs/DESIGN.md`: it fixes the terms, spacing, motion and components all UI packages share, and a change that departs from it says why in its PR. Then:
 
 1. Look for an existing component first: `presentation/components/` (shared), `presentation/components/orion/` (adapted Orion blocks: `springClick`, `reveal`, `GroupItem`, `CtaButton`, `MorphShape`, `SwipeRow`, chat bubbles), `presentation/home/cards/` (chat cards). `docs/ORION_UI.md` lists what was taken and why.
 2. Follow the screen pattern already used: one `StateFlow<…UiState>` per screen, user input through one `onAction(…Action)` function.
