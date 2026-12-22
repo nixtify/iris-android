@@ -1,21 +1,27 @@
 # Design-Linie der Iris-App
 
-Stand 21.12.2026 (Paket J0). Gilt für alle UI-Pakete: J1 Messenger-Layout, J2 einklappender Kopf, J3 Menüs,
-0.5 Vorschau-Panel, 0.6 Streaming, J4 Heute, J5 Einrichtung, J6b Verlauf, 2.2 Diff, 2.3 und 2.5 Notizen und Aufgaben,
-2.10 Ansichten aus dem Chat. Ein Paket verweist auf diese Datei und weicht nur mit Begründung im PR davon ab.
+Stand 22.12.2026 (Paket J0). Gilt für alle UI-Pakete: J1 Messenger-Layout, J2 einklappender Kopf, J3 Menüs, 0.5b
+Vorschau-Panel, 0.6 Streaming, 1.9 Ereignisstrom, 1.10 Dazwischenreden, J4 Heute, J5 Einrichtung, J6b Verlauf, 2.2
+Diff, 2.3 und 2.5 Notizen und Aufgaben, 2.10 Ansichten aus dem Chat. Ein Paket verweist auf diese Datei und weicht nur
+mit Begründung im PR davon ab.
 
 **Grundsatz:** Kein neues Design, sondern das vorhandene weitergedacht. Material 3 Expressive aus der AniSync-Hülle,
 die Orion-Bausteine (`docs/ORION_UI.md`), Farben nur aus dem Theme. Was neu ist, schafft Platz: Der Kopf klappt ein,
 Menüs werden flacher, Vorschauen öffnen sich im Chat statt darüber.
 
-Markierungen: **[Bestand]** gibt es schon im Code, **[neu: Paket]** entsteht in diesem Paket, **[offen]** entscheidet
-die Person (Liste am Ende). Bilder: `docs/design/now/` (heutiger Stand) und `docs/design/sketches/` (Skizzen), beide
-hell und dunkel, mit erfundenen Daten. Die Skizzen sind Compose-Renderings aus dem echten Theme und, wo es sie gibt,
-den echten Komponenten (Blasen, Eingabeleiste, Wetterhintergrund, Terminkarte); was neu ist, ist ein Prototyp und
-noch kein App-Code. Weil die Blasen echt sind, zeigen die Skizzen noch die heutigen Ecken, nicht die Gruppen-Ecken aus
-Abschnitt 4. Der Prototyp liegt nach der Vorgabe von J0 nicht im Repository; die Bilder sind Robolectric-Renderings
-wie die übrigen UI-Bilder (`-Piris.uiTests=true`). Der heutige Startbildschirm in `now/home-*` ist aus den echten
-Bausteinen so zusammengesetzt, wie `HomeScreen.kt` sie anordnet (ohne ViewModel).
+**Zuständigkeit:** Diese Datei sagt, wie etwas aussieht und sich anfühlt. Was der Core speichert, entscheidet und
+meldet, steht in den ADRs (vor allem core `docs/adr/0009`) und in `docs/ROADMAP.md`; bei Widerspruch gelten die.
+
+Markierungen: **[Bestand]** gibt es schon im Code, **[neu: Paket]** entsteht in diesem Paket, **[vorläufig N]** ist
+ein Vorschlag, den die Person noch nicht einzeln bestätigt hat (Frage N in Abschnitt 13). Er gilt, bis sie anders
+entscheidet, und wird so gebaut, dass er sich ohne Umbau ändern lässt. Bilder: `docs/design/now/` (heutiger Stand) und
+`docs/design/sketches/` (Skizzen), beide hell und dunkel, mit erfundenen Daten. Die Skizzen sind Compose-Renderings
+aus dem echten Theme und, wo es sie gibt, den echten Komponenten (Blasen, Eingabeleiste, Wetterhintergrund,
+Terminkarte); was neu ist, ist ein Prototyp und noch kein App-Code. Weil die Blasen echt sind, zeigen die Skizzen noch
+die heutigen Ecken, nicht die Gruppen-Ecken aus Abschnitt 4. Der Prototyp liegt nach der Vorgabe von J0 nicht im
+Repository; die Bilder sind Robolectric-Renderings wie die übrigen UI-Bilder (`-Piris.uiTests=true`). Der heutige
+Startbildschirm in `now/home-*` ist aus den echten Bausteinen so zusammengesetzt, wie `HomeScreen.kt` sie anordnet
+(ohne ViewModel).
 
 ## 1. Heutiger Stand
 
@@ -25,13 +31,17 @@ Bausteinen so zusammengesetzt, wie `HomeScreen.kt` sie anordnet (ohne ViewModel)
 
 - Kopfleiste fest (`CollapsingTopBarScaffold` mit `pinnedTitle = true`): Titel "Iris", zwei Menüknöpfe
   (Erinnerungen & Timer, Listen & Notizen), Einstellungen. Sie klappt auf dem Chat nicht ein.
-- Die "Mein Tag"-Karte (`cards/GlanceCard.kt`) ist das älteste Element des Chats und scrollt mit ihm weg.
+- Die Übersichtskarte (`cards/GlanceCard.kt`) ist das älteste Element des Chats und scrollt mit ihm weg.
 - Blasen: Person rechts, Iris links (`ChatBubble.kt`), das Messenger-Layout steht also schon. Alle Elemente haben
   denselben Abstand von 8 dp, Gruppen gibt es nicht.
 - Schwebende Eingabeleiste und Mikrofon (`IrisFloating.kt`), Verlauf mit Folgen der neuesten Zeile (`ChatFollow.kt`).
-- Weiße Schrift liegt in "Mein Tag" direkt auf den hellen Wolken des Hintergrunds (im Bild oben: Datum und Ort). Das
-  ist schwer lesbar; J4 hält die Wolken aus der Textzone oder legt einen Schleier hinter den Text und prüft den
-  Kontrast im Test.
+- Weiße Schrift liegt in der Übersichtskarte direkt auf den hellen Wolken des Hintergrunds (im Bild oben: Datum und
+  Ort). Das ist schwer lesbar; J4 hält die Wolken aus der Textzone oder legt einen Schleier hinter den Text und prüft
+  den Kontrast im Test.
+- Fragt Iris vor einer Aktion nach, steht die Frage als Text in einer Iris-Blase, ohne Knöpfe (`Pending.AgentConfirm`).
+  Eine Antwort kann mehrere Karten tragen.
+- Das Assistentenfenster über anderen Apps (`OverlayActivity`) zeigt dieselben Chat-Zeilen (`ConversationItem`). Die
+  Abschnitte 4, 7, 8 und 9 gelten dort genauso; Heute und die Kopfleiste gibt es nur in der App.
 - Menüs sind Vollbildseiten mit Orion-Kopf und zwei Tabs (`LocalLibraryScreen.kt`, `LibraryPages.kt`):
 
 | Erinnerungen hell | Erinnerungen dunkel | Listen hell | Listen dunkel |
@@ -45,19 +55,20 @@ Präfix der Spalte "Schlüssel".
 
 | Deutsch (UI) | Englisch (UI) | Schlüssel | Was es ist |
 |---|---|---|---|
-| Heute | Today | `today_` | Der Kopfbereich mit dem Tagesüberblick, aufgeklappt oder als Leiste. Ersetzt "Mein Tag"/Glance. Intern auch "Briefing", in der UI nie. |
+| Heute | Today | `today_` | Der Kopfbereich mit dem Tagesüberblick, aufgeklappt oder als Leiste. Ersetzt die heutige Übersichtskarte (`GlanceCard`). Intern auch "Briefing", in der UI nie. |
 | Kopfleiste | Top bar | `bar_` | Der eingeklappte Kopf: 64 dp, eine Zeile Heute, Menüs, Einstellungen. |
 | Chat | Chat | `chat_` | Der Verlauf auf dem Startbildschirm. |
-| Thema | Topic | `topic_` | Ein gespeicherter Gesprächsfaden, der sich mit Kontext fortsetzen lässt (J6). Nicht dasselbe wie die Themen-Dateien des Gedächtnisses, siehe [offen 5]. |
+| Thema | Topic | `topic_` | Worauf man zurückkommt ("Einkauf", "Matheklausur"). Hat einen Titel und ein oder mehrere Gespräche und lässt sich mit Kontext fortsetzen (J6). Nicht die Themen-Dateien des Gedächtnisses [vorläufig 5]. |
+| Gespräch | Conversation | `conversation_` | Einmal am Stück miteinander reden. Ein neues beginnt nach einer Pause (Paket 1.8, Richtwert 30 Minuten) oder auf Wunsch (ADR 0009, Entscheidung 8). |
 | Blase | Bubble | `chat_bubble_` | Eine Nachricht der Person (rechts) oder von Iris (links). |
 | Karte | Card | `card_` | Daten aus einem Werkzeug, auf der Iris-Seite (`ChatCard`). Wird aus Daten gebaut, nie aus dem Antworttext. |
-| Schritt | Step | `step_` | Zeile für ein laufendes oder fertiges Werkzeug (`step`-Ereignis). Ein Zustand, kein Satz. |
+| Arbeitszeile | Status line | `step_` | Zeigt, woran Iris gerade arbeitet ("Stundenplan"), gespeist aus `step`-Ereignissen. Ein Zustand, kein Satz. |
 | Zwischensatz | Interim message | `chat_` | Ein `say` des Modells während der Arbeit. Sieht aus wie jede Iris-Blase. |
 | Hinweis | Notice | `notice_` | Kleine Zeile im Chat, etwa "Gemerkt: …" mit Rückgängig (Roadmap E2). |
 | Vorschau | Preview | `preview_` | Das Panel unten, das eine Änderung zur Bestätigung zeigt oder eine Ansicht öffnet. |
-| Änderungen | Changes | `diff_` | Die Diff-Liste in der Vorschau: neu, entfernt, geändert, verschoben. |
+| Änderungen | Changes | `diff_` | Die Diff-Liste in der Vorschau: neu, entfernt, geändert, verschoben, zusammengeführt. |
 | Eingabeleiste | Input bar | `home_` (Bestand) | Textfeld und Mikrofon unten. |
-| Erinnerungen & Timer, Listen & Notizen | Reminders & timers, Lists & notes | `library_` (Bestand) | Die zwei Menüs. Mit Paket 2.4 heißt das zweite "Aufgaben & Notizen" [offen 4]. |
+| Erinnerungen & Timer, Listen & Notizen | Reminders & timers, Lists & notes | `library_` (Bestand) | Die zwei Menüs. Mit Paket 2.4 heißt das zweite "Aufgaben & Notizen" [vorläufig 4]. |
 
 Verboten in der UI: "Session", "Prompt", "Tool", "Briefing", "Glance", "Canvas". Das sind Wörter für Entwickler.
 
@@ -95,10 +106,10 @@ umgebaut wird.
 | Heute (aufgeklappt) | nach Inhalt, höchstens 50 % der Fensterhöhe [neu: J2] | |
 | Eingabeleiste einzeilig / Mikrofon | 60 dp / 68 dp, gemeinsame Unterkante | `IrisFloating.kt` |
 | Schwebender Bereich unten | 88 dp + Einsatz von Navigationsleiste oder Tastatur | `FloatingControlsHeight` |
-| Vorschau als Streifen | 64 dp [neu: 0.5] | |
+| Vorschau als Streifen | 64 dp [neu: 0.5b] | |
 | Knöpfe "Bestätigen"/"Abbrechen" | 56 dp (`ButtonDefaults.MediumContainerHeight`) | `OrionCtaButton` |
 | Zeilen in Listen, Heute, Diff | mindestens 48 dp | |
-| Schritt-Zeile, Trenner | mindestens 32 dp (nicht antippbar) | |
+| Arbeitszeile, Trenner | mindestens 32 dp (nicht antippbar) | |
 
 **Tippflächen mindestens 48 × 48 dp.** M3-Knöpfe sorgen dafür selbst
 (`minimumInteractiveComponentSize`), auch wenn sie kleiner gezeichnet sind wie der 40-dp-Senden-Knopf. Eigene
@@ -128,35 +139,45 @@ letzte Blase der Gruppe den "Schwanz" unten. Das ist derselbe Rhythmus wie `Orio
 klein). Uhrzeiten stehen nicht an jeder Blase, sondern im Trenner und in der Beschreibung für TalkBack.
 
 **Karten** gehören zur Iris-Gruppe: 4 dp unter der Blase, linksbündig, volle Breite des Inhalts (sie brauchen den
-Platz auf 320 dp) [offen 2]. Rahmen ist `OrionCard` [Bestand]; eine Karte, die etwas öffnen kann, öffnet es in der
+Platz auf 320 dp) [vorläufig 2]. Rahmen ist `OrionCard` [Bestand]; eine Karte, die etwas öffnen kann, öffnet es in der
 Vorschau (Abschnitt 6), nicht als Vollbild.
 
-**Reihenfolge eines Zugs** (Ereignisse nach Roadmap B, Paket 1.9):
+**Reihenfolge eines Zugs** (Roadmap B, Pakete 1.9 und 1.10):
 
 1. Person-Blase erscheint sofort (Eintritt `OrionMessageEntrance`, Ursprung rechts unten) [Bestand].
 2. Solange nichts vom Modell da ist: drei Punkte in einer Iris-Blase (`WorkingBubble`) [Bestand].
-3. `say` → Iris-Blase. Zwischensätze sind normale Iris-Blasen derselben Gruppe, kein eigener Stil. Sätze, die
-   schneller als etwa 2 s aufeinander folgen, verschmelzen zu einer Blase (Roadmap B2) [neu: 1.9].
-4. `step` → **Schritt-Zeile** unter der letzten Blase: 16-dp-Symbol (Kreis läuft, Haken fertig, Ausrufezeichen
-   Fehler), Bezeichnung in `labelLarge`/`onSurfaceVariant`, 12 dp eingerückt, keine Fläche. Die Bezeichnung ist ein
-   Zustand ("Stundenplan gelesen"), kein Satz, und kommt aus den Sprachdaten des Moduls, nicht aus Kotlin
-   [neu: 1.9, Feld in `modules/<id>/lang/`]. Mehr als drei fertige Schritte fallen zu einer Zeile "4 Schritte"
-   zusammen, die sich aufklappen lässt. Das ersetzt die Beschriftung in `WorkingBubble`.
-5. Karte(n), dann die Antwort als letzte Iris-Blase der Gruppe.
-6. `ask` mit Auswahl → Iris-Blase plus Chips darunter (Höhe 48 dp Tippfläche). `confirm` → Vorschau (Abschnitt 6).
-7. Hinweise (etwa "Gemerkt: …", Rückgängig) als 48-dp-Zeile in `surfaceContainer`, Ecken 16 dp, am Ende der Gruppe
-   [neu: Paket zu Roadmap E2].
+3. **Zwischensatz** (`say`): eine bleibende Iris-Blase derselben Gruppe, kein eigener Stil. Folgt der nächste
+   schneller als 2 s, kommt er in dieselbe Blase [neu: 1.9].
+4. **Arbeitszeile** (`step`): genau eine Zeile unter der letzten Blase, 14-dp-Kreis und Bezeichnung in
+   `labelLarge`/`onSurfaceVariant`, 12 dp eingerückt, keine Fläche. Sie nennt den zuletzt gestarteten Schritt aus den
+   String-Ressourcen je Modul ("Stundenplan"), nie den Namen der Aktion; für ein unbekanntes Modul bleiben die Punkte.
+   Ist die Antwort da, verschwindet sie. Keine Liste erledigter Schritte im Chat [neu: 1.9].
+5. **Antwort** als letzte Iris-Blase, ihre Karten darunter in der Reihenfolge, in der sie entstanden sind.
+6. **Rückfrage** mit Auswahl: Iris-Blase plus Chips darunter (48 dp Tippfläche). **Bestätigung**: Vorschau
+   (Abschnitt 6).
+7. **Hinweis** (etwa "Gemerkt: …" oder nach einem Umbau die Zusammenfassung, je mit "Rückgängig"): 48-dp-Zeile in
+   `surfaceContainer`, Ecken 16 dp, am Ende der Gruppe [neu: Pakete zu Roadmap E2 und 2.2].
 
-**Streaming ohne Springen** [neu: 0.6]. Die Liste ist von unten aufgebaut (`reverseLayout`, neueste Zeile Index 0)
-[Bestand]. Die wachsende Blase wächst nach oben und schiebt Älteres weg, solange die Person der neuesten Zeile folgt
-(`followNewest`). Hat sie hochgescrollt, bleibt ihr Ausschnitt stehen und der Knopf "Zur neuesten Nachricht" erscheint
-[Bestand]. Regeln: Text wird angehängt, wie er kommt; kein `animateContentSize` an der wachsenden Blase (es hinkt
-hinterher und lässt die Liste nachfedern); die Schreibmaschinen-Animation (`ChatBubble(reveal = true)`) gilt nur für
-Antworten, die nicht gestreamt wurden, nie für beides zugleich. Markdown in Blasen (fett, kursiv, Listen) rendert
-derselbe Baustein wie der Notiz-Editor aus 2.3; bis dahin bleibt Text Text.
+**Dazwischenreden** [neu: 1.10]. Die Eingabe bleibt benutzbar, während Iris arbeitet. Ein Einwurf steht sofort als
+Person-Blase im Chat, die Arbeitszeile rückt darunter. Ist das Feld leer, wird aus Senden der Stopp-Knopf: gleicher
+Platz, gleiche Größe, Quadrat statt Pfeil, eigene Beschreibung für TalkBack.
 
-**Trenner** [neu: J6b]: 32 dp, Linie in `outlineVariant`, Text `labelMedium` mittig: "Gestern, 18:20 · Einkauf".
-Er steht über dem ersten Element eines Themas oder eines anderen Tages.
+**Streaming ohne Springen** [neu: 0.6, noch auf dem heutigen Layout]. Aus den Punkten wird in derselben Zeile die
+Blase; neuer Text kommt unten dazu. Die Liste ist von unten aufgebaut (`reverseLayout`, neueste Zeile Index 0)
+[Bestand] und schiebt Älteres nach oben, solange die Person der neuesten Zeile folgt (`followNewest`). Hat sie
+hochgescrollt, bleibt ihr Ausschnitt stehen und der Knopf "Zur neuesten Nachricht springen" erscheint [Bestand].
+Regeln:
+
+- Der Core liefert jeweils den ganzen Text bis hier; die App zeigt höchstens einen Stand je Bild. Am Ende steht genau
+  der Endtext, ohne neue Zeile.
+- Kein `animateContentSize` an der wachsenden Blase: Es hinkt hinterher und lässt die Liste nachfedern.
+- Die Schreibmaschinen-Animation (`ChatBubble(reveal = true)`) gilt nur für Antworten, die nicht gestreamt wurden.
+- Markdown in Blasen (fett, kursiv, Listen) rendert derselbe Baustein wie der Notiz-Editor aus 2.3; bis dahin bleibt
+  es bei Klartext: Das Modell soll kein Markdown schreiben, und `PlainText` (kommt mit dem App-Umstieg) entfernt Reste.
+
+**Trenner** [neu: J6b]: 32 dp, Linie in `outlineVariant`, Text `labelMedium` mittig: "Gestern, 18:20 · Schule".
+Er steht über dem ersten Element jedes Gesprächs und nennt Zeit und Titel des Themas. Solange das Thema noch keinen
+Titel hat, steht dort der vorläufige aus der ersten Nachricht.
 
 ## 5. Kopfbereich: Heute und Kopfleiste
 
@@ -166,24 +187,27 @@ Er steht über dem ersten Element eines Themas oder eines anderen Tages.
 | ![](design/sketches/header-expanded-dark.png) | ![](design/sketches/header-collapsed-dark.png) |
 
 **Aufgeklappt** (Heute, [neu: J2 Hülle, J4 Inhalt]): Zeile mit "Iris", Menüs und Einstellungen; darunter die
-Wetterfläche aus `GlanceCard` (Verlauf `skyColors`, bewegter `WeatherBackdrop`, 32 dp) [Bestand]; darunter
-"Als Nächstes" mit höchstens drei Zeilen (Stunde, Termin, fällige Aufgabe, laufender Timer, je nachdem, was zuerst
-kommt) und "Ganzer Tag", das den ganzen Tag in der Vorschau öffnet. Höchstens 50 % der Fensterhöhe, damit der Chat
-nie verschwindet.
+Wetterfläche aus `GlanceCard` (Verlauf `skyColors`, bewegter `WeatherBackdrop`, 32 dp) [Bestand]; darunter "Als
+Nächstes" mit höchstens drei Zeilen (Stunde, Termin, fällige Aufgabe, laufender Timer, nächster Wecker, je nachdem,
+was zuerst kommt; so steht abends der Wecker für morgen da) und "Ganzer Tag", das den ganzen Tag in der Vorschau
+öffnet. Höchstens 50 % der Fensterhöhe, damit der Chat nie verschwindet.
 
 **Eingeklappt** (Kopfleiste, 64 dp): Wettersymbol, Temperatur, das nächste Ereignis in einer Zeile (abgeschnitten mit
 "…"), rechts die zwei Menüs und Einstellungen. Ein Tipp auf die Zeile klappt auf. Der Name "Iris" steht nur im
-aufgeklappten Kopf [offen 1].
+aufgeklappten Kopf [vorläufig 1].
 
 **Kopplung an den Scroll.** Eingeklappt wird nur durch Scrollen oder durch Inhalt, nie nach Zeit:
 
 - Wischt die Person den Chat nach oben (zu Neuerem), schrumpft zuerst der Kopf, dann scrollt die Liste. Nach unten
-  (zu Älterem) scrollt zuerst die Liste; erst wenn sie am Anfang des aktuellen Themas ist, wächst der Kopf. Das ist
-  genau die Logik von `CollapsingTopBarScaffold` (Nested Scroll, Höhe synchron im `onPreScroll`) [Bestand]; J2 nutzt
-  sie für den Chat statt `pinnedTitle`.
-- Wenn eine neue Zeile nicht mehr in den freien Platz passt und die Person der neuesten Zeile folgt, schrumpft der Kopf
-  um genau den fehlenden Platz, mit derselben Feder wie das Folgen. So wird der Kopf "kleiner, wenn mehr Einträge da
-  sind", ohne Zeitgeber.
+  (zu Älterem) scrollt zuerst die Liste; erst wenn sie an ihrem oberen Ende ist, wächst der Kopf. Grundlage ist
+  `CollapsingTopBarScaffold` (Nested Scroll, Höhe synchron im `onPreScroll`) [Bestand], ohne `pinnedTitle`.
+- **Achtung, umgekehrte Liste:** `CollapsingTopBarScaffold` erkennt "oben" an `canScrollBackward == false`. Der Chat
+  nutzt `reverseLayout`, dort heißt das "bei der neuesten Nachricht", also unten. Unverändert übernommen, ginge der
+  Kopf am falschen Ende auf. J2 gibt dem Baustein die Richtung mit (im Chat `canScrollForward == false`) und testet
+  beide Enden.
+- Wenn eine neue Zeile nicht mehr in den freien Platz passt und die Person der neuesten Zeile folgt, klappt der Kopf
+  zur Leiste ein, mit derselben Feder wie das Einrasten. So macht er Platz, sobald der Chat ihn braucht, ohne
+  Zeitgeber.
 - Nach dem Loslassen rastet der Kopf auf ganz offen oder ganz zu ein (Feder `StiffnessMedium`) [Bestand]. Zwischenhöhen
   gibt es nur während der Geste.
 - Zieht die Person bei ganz offenem Kopf weiter nach unten, beginnt die Zieh-Geste für ältere Nachrichten
@@ -193,10 +217,11 @@ Inhalt beim Einklappen: Die Wetterfläche schrumpft und blendet aus (Alpha über
 nächstes Ereignis wandern in die Leiste. Kein Element springt: Jede Größe ist eine Funktion der Kopfhöhe.
 
 **Menüs** [neu: J3]. Erinnerungen & Timer sowie Listen & Notizen bleiben zwei Einträge, weil es zwei Denkweisen sind
-(Zeit gegen Inhalt) [offen 4]. Platz sparen J3 so: Der Orion-Seitenkopf (`OrionPageHero`, heute rund 260 dp bis zu den Tabs, Bild `library-lists-*`) klappt
-mit demselben Verhalten zu einer 64-dp-Leiste ein; die Tabs sitzen als verbundene `ToggleButton`s im `belowBar`-Platz
-(48 dp) unter der Leiste und bleiben stehen; der Schnell-Timer (`TimerLaunchPad`) wird zu einer Chip-Zeile mit den
-Standardlängen. J3 nennt die Höhe bis zum ersten Eintrag vorher und nachher.
+(Zeit gegen Inhalt) [vorläufig 4]. Platz spart J3 so: Der Orion-Seitenkopf (`OrionPageHero`, heute rund 260 dp bis zu
+den Tabs, Bild `library-lists-*`) klappt mit demselben Verhalten zu einer 64-dp-Leiste ein; die Tabs sitzen als
+verbundene `ToggleButton`s im `belowBar`-Platz (48 dp) unter der Leiste und bleiben stehen; der Schnell-Timer
+(`TimerLaunchPad`) wird zu einer Chip-Zeile mit den Standardlängen. J3 nennt die Höhe bis zum ersten Eintrag vorher
+und nachher.
 
 ## 6. Vorschau-Panel
 
@@ -204,7 +229,7 @@ Standardlängen. J3 nennt die Höhe bis zum ersten Eintrag vorher und nachher.
 |---|---|---|
 | ![](design/sketches/panel-light.png) | ![](design/sketches/panel-dark.png) | ![](design/sketches/panel-minimized-light.png) |
 
-**Neuer Baustein** [neu: 0.5]: `PreviewPanel` unter `presentation/components/`. `AppModalBottomSheet` passt nicht: Es
+**Neuer Baustein** [neu: 0.5b]: `PreviewPanel` unter `presentation/components/`. `AppModalBottomSheet` passt nicht: Es
 ist modal, legt einen Scrim über den Chat und nimmt der Eingabeleiste den Fokus. Das Panel ist nicht modal und liegt im
 Layout zwischen Chat und Eingabeleiste: oben Kopfleiste, darunter der Chat (wird kürzer, bleibt scrollbar), dann das
 Panel, unten die Eingabeleiste. Die Höhen hängen an `AnchoredDraggableState`.
@@ -213,7 +238,7 @@ Panel, unten die Eingabeleiste. Die Höhen hängen an `AnchoredDraggableState`.
 
 | Zustand | Höhe | Wann |
 |---|---|---|
-| Streifen | 64 dp: Symbol, Titel, Zähler (+2 −1 ~1 ↕3), ✕ und ✓ | offene Tastatur; Fensterhöhe unter 600 dp; auf Wunsch per Ziehen |
+| Streifen | 64 dp: Symbol, Titel, Zähler (+2 −1 ~1 ↕2 →1), ✕ und ✓ | offene Tastatur; leerer Start mit offener Bestätigung (Abschnitt 10); auf Wunsch per Ziehen |
 | Teilhöhe | 55 % des Platzes zwischen Kopfleiste und Eingabeleiste | Standard beim Öffnen |
 | Groß | bis 96 dp unter die Kopfleiste (zwei Chat-Zeilen bleiben sichtbar) | per Ziehen oder TalkBack-Aktion |
 
@@ -221,37 +246,54 @@ Panel, unten die Eingabeleiste. Die Höhen hängen an `AnchoredDraggableState`.
 Der Chat bleibt in jedem Zustand sichtbar.
 
 **Aufbau** (von oben): Griff (32 × 4 dp in einer 24 dp hohen, ziehbaren Fläche; mit der Titelzeile zusammen mindestens
-48 dp), Titelzeile (Symbol, Titel `titleMediumEmphasized`, Unterzeile "Vorschau, noch nichts geändert"),
-Zähler-Chips, Inhalt (scrollt für sich), Knopfzeile. Die Knopfzeile klebt unten im Panel und wird zuerst gemessen; der Inhalt bekommt nur den Rest, die Knöpfe
-werden nie verdrängt. "Abbrechen" (umrandet, ✕) links, "Bestätigen" (gefüllt, ✓) rechts, je die halbe Breite, 56 dp.
-Ecken 28 dp, Fläche `surfaceContainerLow`, leichte Erhebung; das Panel hält 16 dp Abstand zum Rand wie die
-Eingabeleiste.
+48 dp), Titelzeile (Symbol, Titel `titleMediumEmphasized`, Unterzeile "Noch nichts geändert", bei Löschungen mit
+Zusatz: "Noch nichts geändert · löscht 1 Notiz"), Zähler-Chips, Inhalt (scrollt für sich), Knopfzeile. Die Knopfzeile
+klebt unten im Panel und wird zuerst gemessen; der Inhalt bekommt nur den Rest, die Knöpfe werden nie verdrängt.
+"Abbrechen" (umrandet, ✕) links, "Bestätigen" (gefüllt, ✓) rechts, je die halbe Breite, 56 dp. Ecken 28 dp, Fläche
+`surfaceContainerLow`, leichte Erhebung; das Panel hält 16 dp Abstand zum Rand wie die Eingabeleiste.
 
-**Bestätigen per Satz.** Was die Person bei offenem Panel tippt oder sagt, wird eine normale Person-Blase. Was der Satz
-bedeutet (ja, nein, oder eine Änderung wie "lass den Ordner Mathe weg"), entscheidet der Core aus dem Gespräch, nicht
-Kotlin per Textvergleich. Das Panel zeigt nur das Ergebnis: Bestätigt → der ✓-Knopf füllt sich kurz, das Panel
-schließt, im Chat bleibt ein Schritt "Notizen neu geordnet" mit Rückgängig. Abgebrochen → Panel schließt, Schritt
-"Abgebrochen". Geändert → das Panel bleibt offen und zeigt die neue Fassung; die Zähler blenden über.
+**Inhalt.** Das Panel zeigt die Argumente, die der Core geprüft und gespeichert hat, nie Text des Modells: Bei "An Max
+senden" stehen Empfänger und Nachricht genau so da, wie sie rausgehen. In der Grundform (0.5b) ist das eine
+Zusammenfassung der Aktion, ab 2.2 der Diff.
 
-Ein Satz bei offener Vorschau ist deshalb die Antwort auf die wartende Bestätigung, kein neuer Zug: `Agent::start`
-verwirft eine wartende Bestätigung, ihre Aktion liefe dann nie. Heute kennt `Agent::confirm` nur ja oder nein; wie ein
-Satz dorthin kommt und wie eine Änderung als neue Fassung zurückkommt, legen 0.5 und 2.2 im Core fest. Verfällt eine
-Vorschau trotzdem (App geschlossen, Thema gewechselt), schließt das Panel mit dem Schritt "Nicht ausgeführt".
+**Bestätigen per Haken oder per Satz** (Verhalten: Paket 0.5a, ADR 0009). Beides geht immer; der Haken ist nie Pflicht.
+Ein Satz bei offener Vorschau wird eine normale Person-Blase und geht an den Core. Was er bedeutet, entscheidet das
+Modell unter den Regeln des Core, nie ein Textvergleich in Kotlin. Das Panel zeigt nur das Ergebnis:
+
+| Ergebnis | Panel | Chat |
+|---|---|---|
+| Ja oder Haken | der ✓-Knopf füllt sich kurz, das Panel schließt | Iris antwortet, darunter ein Hinweis mit "Rückgängig", wenn es sich zurücknehmen lässt |
+| Nein oder ✕ | schließt | Iris antwortet |
+| Änderung ("lieber um 17 Uhr") | bleibt offen und blendet zur neuen Fassung über, sobald sie da ist; bis dahin sind ✓ und ✕ gesperrt | Iris nennt die Änderung |
+| Etwas anderes ("wie wird das Wetter?") | bleibt unverändert offen | normale Antwort |
+| Ja reicht nicht | bleibt offen | Iris fragt nach und sagt, wie die Bestätigung lautet |
+| Abgelaufen, oder die Übernahme geht nicht mehr | der Grund steht im Panel, bei einem Diff an der betroffenen Zeile; ✓ ist gesperrt | Iris fragt neu |
+
+"Ja reicht nicht" gilt für Löschen, Senden und Bezahlen: Dort muss der Satz die Aktion nennen ("ja, löschen"), "sieht
+gut aus" genügt nicht. Deshalb steht eine Löschung immer schon in der Unterzeile des Panels, nicht nur in der Liste.
+Wo es keine Unterzeile gibt (Streifen, kompaktes Panel), steht der Löschzähler "−1" fett in `error`, und TalkBack liest
+"löscht 1 Notiz".
+Die Sätze im Chat kommen vom Modell; feste Texte gibt es nur auf Knöpfen, in Unterzeilen und in Hinweisen.
+
+Wie lange eine Vorschau offen bleibt, bestimmt der Core. Das Panel rechnet keine eigene Frist.
 
 **Ansichten aus dem Chat** [neu: 2.10]. Dasselbe Panel zeigt eine Notiz, eine Liste, den Kalender oder den ganzen Tag
-(Heute). Statt ✓/✕ hat es dann "Schließen" und "In der App öffnen" (Vollbild). Es gibt nur ein Panel zur Zeit; eine
-neue Vorschau ersetzt die Ansicht.
+(Heute). Statt ✓/✕ hat es dann "Schließen" und "In der App öffnen" (Vollbild). Es gibt nur ein Panel zur Zeit: Eine
+Bestätigung ersetzt eine Ansicht, eine Ansicht nie eine offene Bestätigung; die geht dann in den Streifen und die
+Ansicht öffnet sich als Vollbild.
+
+**Zustimmungen** zu Online-Diensten und Anbietern bleiben Dialoge (`IrisDialog`, `OnlineConsentDialog`). Sie sind eine
+Entscheidung über die App, nicht über einen Vorschlag von Iris.
 
 **Kleiner Bildschirm.** Die erste Skizze auf 320 × 640 dp mit 160 % Schrift ging schief: Titel, Unterzeile und
 Zähler-Chips füllten die ganze Teilhöhe, keine Diff-Zeile und keine Knöpfe waren zu sehen, und halb breite Knöpfe
 schnitten die Wörter ab ("Ab", "Bes"). Daraus folgen diese Regeln, die das Bild unten erfüllt:
 
-- Unter 360 dp Breite oder ab 130 % Schrift ist das Panel kompakt: keine Unterzeile, statt der Chips eine Zeile
-  "+2 −1 ~1 ↕3", "Abbrechen" als 56-dp-Symbolknopf mit Beschreibung, "Bestätigen" ohne Symbol in der restlichen Breite.
-- Die Teilhöhe muss Titel, mindestens zwei Diff-Zeilen und die Knopfzeile zeigen. Passt das nicht, öffnet das Panel
-  groß; passt auch das nicht (Tastatur offen), als Streifen.
-- Diff-Zeilen brechen um, statt abzuschneiden; der Einzug je Ebene sinkt im kompakten Panel auf 12 dp (im Bild noch
-  20 dp; prüft 2.2).
+- Unter 360 dp Breite oder ab 130 % Schrift ist das Panel kompakt: keine Unterzeile, statt der Chips eine Zeile "+2 −1
+  ~1 ↕2 →1", "Abbrechen" als 56-dp-Symbolknopf mit Beschreibung, "Bestätigen" ohne Symbol in der restlichen Breite.
+- Titel, eine ganze Diff-Zeile, der Anfang der nächsten (damit man sieht, dass es weitergeht) und die Knopfzeile müssen
+  zu sehen sein. Passt das in der Teilhöhe nicht, öffnet das Panel groß, wie im Bild; passt auch das nicht (Tastatur offen), als Streifen.
+- Diff-Zeilen brechen um, statt abzuschneiden; der Einzug je Ebene sinkt im kompakten Panel von 20 auf 12 dp.
 
 ![Panel 320 dp, 160 % Schrift](design/sketches/panel-320dp-160pct-light.png)
 
@@ -266,11 +308,14 @@ Wort** zusammen, nie Farbe allein (WCAG 1.4.1, Farbsehschwäche):
 | entfernt | `−` (U+2212) | `errorContainer` / `onErrorContainer` | Titel durchgestrichen |
 | geändert | `~` | `tertiaryContainer` / `onTertiaryContainer` | Unterzeile "Titel war …" bzw. alter Text durchgestrichen, neuer darunter |
 | verschoben | `↕` | `secondaryContainer` / `onSecondaryContainer` | Unterzeile "aus „Ordner“" |
+| zusammengeführt | `→` | `secondaryContainer` / `onSecondaryContainer` | Unterzeile "in „Zielnotiz“"; zählt nicht als entfernt, solange der Text wörtlich erhalten bleibt (ADR 0009) |
+| schon erledigt | `✓` | `surfaceContainerHigh` / `onSurfaceVariant` | was im selben Auftrag schon lief, etwa ein Timer; eigener Abschnitt "Schon erledigt" unter dem Baum |
 
 Material 3 hat keine Erfolgsfarbe, deshalb Grün über `orionTonal`: HSL-Helligkeit der Fläche 0,88 und der Schrift 0,30
-in hell, 0,26 und 0,82 in dunkel (`orionTonal` in `OrionPrimitives.kt`). Die Zeilenfläche ist die Farbe mit 55 % Deckkraft, das Zeichen sitzt in einem
-22-dp-Kreis in voller Farbe. 2.2 prüft den Kontrast von Text zu Fläche mit mindestens 4,5 : 1 in hell, dunkel und AMOLED
-im Test.
+in hell, 0,26 und 0,82 in dunkel (`orionTonal` in `OrionPrimitives.kt`). Die Zeilenfläche ist die Farbe mit 55 %
+Deckkraft, das Zeichen sitzt in einem
+22-dp-Kreis in voller Farbe, der mit der Schriftgröße mitwächst. 2.2 prüft den Kontrast von Text zu Fläche mit
+mindestens 4,5 : 1 in hell, dunkel und AMOLED im Test.
 
 Aufbau: oben Zähler-Chips ("+ 2 neu", "− 1 entfernt" …), dann der Baum mit 20 dp Einzug je Ebene. Unveränderte
 Einträge fallen zu einer Zeile "12 unverändert" zusammen. Ab 50 Änderungen zeigt die Liste Gruppen pro Ordner, die
@@ -323,9 +368,9 @@ Die Einstellung hat heute nur einen englischen Text (`setting_bouncy` fehlt in `
 
 - Jede Geste hat eine TalkBack-Aktion mit demselben Ergebnis:
   - Zieh-Geste für ältere Nachrichten → Aktion "Frühere Nachrichten zeigen" an der Liste und ein sichtbarer Knopf am
-    Anfang des Themas [neu: J6b].
+    oberen Ende der Liste [neu: J6b].
   - Wischen in Listen → `customActions` wie in `OrionSwipeRow` [Bestand].
-  - Panel ziehen → Aktionen "Größer", "Kleiner"; ✓ und ✕ sind normale Knöpfe [neu: 0.5].
+  - Panel ziehen → Aktionen "Größer", "Kleiner"; ✓ und ✕ sind normale Knöpfe [neu: 0.5b].
   - Kopf ein- und ausklappen → die Kopfleiste ist ein Knopf mit `onClickLabel` "Heute aufklappen" [neu: J2].
   - Langes Drücken am Mikrofon (Kurzbefehle) behält seine bestehende Aktion [Bestand].
 - Das Panel ist eine eigene Fläche mit `paneTitle`; beim Öffnen wird der Titel angesagt (wie `ClarifyCloud`), der Fokus
@@ -345,20 +390,37 @@ Die Einstellung hat heute nur einen englischen Text (`setting_bouncy` fehlt in `
 Begrüßungssatz: In "Nur KI" hat Iris keine festen Sätze, die heutige Begrüßungszeile (`HomeViewModel.ensureWelcome`)
 gehört dann weg. Gibt es frühere Nachrichten, steht unter Heute eine leise Zeile mit Symbol: "Frühere Nachrichten:
 nach unten ziehen" (`labelMedium`, `onSurfaceVariant`); sie ist zugleich der Knopf für TalkBack. Wann "nach dem
-Öffnen" ist, siehe [offen 3].
+Öffnen" ist, siehe [vorläufig 3].
 
-**Zieh-Geste.** Am Anfang des Themas, Kopf ganz offen, weiter nach unten ziehen:
+**Offenes bleibt sichtbar** (Roadmap J, entschieden am 21.12.2026). Ein leerer Start versteckt keine Arbeit, die noch
+auf die Person wartet: Eine offene Bestätigung oder ein laufender Auftrag steht als Streifen (Abschnitt 6) über der
+Eingabeleiste. ✓ und ✕ wirken direkt, ein Tipp auf den Streifen springt in das Gespräch und öffnet die Vorschau. Ein
+laufender Auftrag zeigt statt ✓ und ✕ den Fortschritt und "Stopp".
+
+| Start mit offener Bestätigung, hell | dunkel |
+|---|---|
+| ![](design/sketches/start-open-light.png) | ![](design/sketches/start-open-dark.png) |
+
+**Zieh-Geste.** Am oberen Ende der Liste, Kopf ganz offen, weiter nach unten ziehen:
 
 - Widerstand: Der Inhalt folgt mit `y = D · (1 − e^(−x / D))`, D = 120 dp. Er kommt also nie weiter als 120 dp, egal
   wie weit der Finger zieht; bei x = 120 dp Fingerweg sind es rund 76 dp.
-- Ein Kreis füllt sich; voll ist er bei 72 dp Inhaltsweg (rund 110 dp Fingerweg, denn x = −120 · ln(1 − 72/120)). Dort ein Haptik-Tick
-  (`HapticFeedbackType.GestureThresholdActivate` über `rememberHapticFeedback()`, das die Haptik-Einstellung beachtet), der Kreis wird `primary`.
-- Loslassen vor der Schwelle: federt zurück (`defaultSpatialSpec`). Nach der Schwelle: das vorige Thema erscheint über
-  dem aktuellen mit seinem Trenner, der Kopf klappt ein, die Liste bleibt dort stehen, wo der Finger losließ.
-- Jedes weitere Ziehen am neuen Anfang holt das nächstältere Thema.
+- Ein Kreis füllt sich; voll ist er bei 72 dp Inhaltsweg (rund 110 dp Fingerweg, denn x = −120 · ln(1 − 72/120)). Dort
+  ein Haptik-Tick (`HapticFeedbackType.GestureThresholdActivate` über `rememberHapticFeedback()`, das die
+  Haptik-Einstellung beachtet), der Kreis wird `primary`.
+- Loslassen vor der Schwelle: federt zurück (`defaultSpatialSpec`). Nach der Schwelle: das vorige Gespräch erscheint
+  über dem aktuellen mit seinem Trenner, der Kopf klappt ein, die Liste bleibt dort stehen, wo der Finger losließ.
+- Ein langes Gespräch kommt seitenweise nach (`history.page`), beim Weiterscrollen von selbst. Die Geste braucht es nur
+  für das jeweils nächstältere Gespräch.
 
-**Themen fortsetzen** [neu: J6b, Daten J6a]. Ein Tipp auf einen Trenner bietet "Hier weitermachen": Die nächste
-Nachricht gehört zu diesem Thema und bekommt seinen Kontext. Die Themenliste erreicht man über die Kopfleiste.
+**Themen fortsetzen** [neu: J6b, Daten J6a]. Drei Wege, ein Ergebnis:
+
+- Ein Tipp auf einen Trenner bietet "Hier weitermachen".
+- Die Themenliste, erreichbar über die Kopfleiste, zeigt Titel und letztes Datum; Themen lassen sich dort umbenennen.
+- Das Modell greift ein Thema selbst auf.
+
+In jedem Fall steht danach ein Hinweis im Chat: "Weiter bei: Matheklausur" mit "Rückgängig". So ist immer sichtbar,
+welchen Kontext Iris gerade hat.
 
 ## 11. Heute, ganzer Tag
 
@@ -388,34 +450,32 @@ Begriffe; sie bekommt kein eigenes Design.
 | Baustein | Stand | Paket |
 |---|---|---|
 | `ChatBubble`, `WorkingBubble`, `OrionMessageEntrance`, `ChatFollow` | Bestand, Gruppen-Ecken neu | J1 |
-| `CollapsingTopBarScaffold` (Nested Scroll, Einrasten) | Bestand, für den Chat ohne `pinnedTitle` | J2 |
+| `CollapsingTopBarScaffold` (Nested Scroll, Einrasten) | Bestand, bekommt die Richtung der Liste, für den Chat ohne `pinnedTitle` | J2 |
 | `TodayHeader` (aufgeklappt, Leiste) | neu, aus `GlanceCard` | J2 (Hülle), J4 (Inhalt) |
 | `IrisMotion` (drei Stufen) | neu | J2 |
 | Kompakte Menüseiten (`OrionPageHero` klappt ein, Tabs im `belowBar`) | Umbau | J3 |
-| `PreviewPanel` (nicht modal, drei Höhen) | neu | 0.5 |
+| `PreviewPanel` (nicht modal, drei Höhen, Streifen auch beim leeren Start) | neu | 0.5b |
 | Streaming in der Iris-Blase | Umbau `ChatBubble` | 0.6 |
-| `StepRow`, Zwischensätze, Hinweis-Zeile | neu | 1.9 |
+| Arbeitszeile, Zwischensätze | neu | 1.9 |
+| Stopp-Knopf in der Eingabeleiste | neu | 1.10 |
+| Hinweis-Zeile mit Rückgängig | neu | das erste Paket, das sie braucht (2.2, J6b oder Roadmap E2) |
 | `DiffList` (Zeichen, Farbe, Wort, Bewegung) | neu | 2.2 |
 | Markdown-Renderer (Blasen und Editor) | neu | 2.3 |
 | `TopicDivider`, Zieh-Geste, Themenliste | neu | J6b |
 | Ansichten in der Vorschau | neu | 2.10 |
 
-## 13. Offene Designfragen
+## 13. Vorläufig entschieden
 
-Jede mit Vorschlag. Bis zur Entscheidung gilt der Vorschlag.
+Die Person hat am 22.12.2026 der Richtung dieses Entwurfs zugestimmt, die sieben Fragen aber nicht einzeln beantwortet.
+Bis dahin gilt der Vorschlag in der dritten Spalte. Eine andere Antwort ändert diese Tabelle und die Stelle mit
+derselben Nummer im Text.
 
-1. **Name "Iris" in der eingeklappten Leiste?** Vorschlag: nein, dort steht der Tag (Wetter, nächstes Ereignis), der
-   Name nur im aufgeklappten Kopf. Alternative: "Iris" links, Tag rechts daneben; kostet auf 320 dp die Zeile.
-2. **Karten volle Breite oder wie Blasen mit 48 dp Abstand zur Gegenseite?** Vorschlag: volle Breite; auf 320 dp
-   blieben sonst 240 dp für einen Stundenplan. Die Zugehörigkeit zu Iris zeigt die Gruppe.
-3. **Wann startet der Bildschirm leer?** Vorschlag: nach einem Kaltstart und wenn die App länger als die Gesprächspause
-   aus Paket 1.8 im Hintergrund war; ein kurzer Wechsel in eine andere App lässt den Chat stehen. So passen Anzeige und
-   Kontext zusammen. Alternative: jedes Mal, wenn die App in den Vordergrund kommt.
-4. **Menüs:** zwei Einträge behalten (Vorschlag) oder einer mit vier Tabs? Und heißt der zweite nach Paket 2.4
-   "Aufgaben & Notizen"? Vorschlag: ja, weil Listen dann Aufgabenlisten sind (Entscheidung 2).
-5. **"Thema" doppelt belegt.** Der Chat-Faden heißt Thema; das Gedächtnis hat "Themen-Dateien" (Roadmap E1).
-   Vorschlag: in der UI nur der Faden ist ein Thema, die Dateien heißen dort "Gedächtnis" bzw. "Über mich".
-6. **Ansicht "Nachher" im Diff:** nur die Änderungen (Vorschlag), oder zusätzlich ein Umschalter auf das saubere
-   Ergebnis ohne Markierungen? Vorschlag: Umschalter erst, wenn 2.2 zeigt, dass große Umbauten sonst unlesbar sind.
-7. **Bubble-Farbe der Person:** `primaryContainer` bleibt (Vorschlag). Eine kräftigere Variante (`primary` mit
-   `onPrimary`) wäre näher an Messengern, wirkt mit dynamischen Farben aber oft grell.
+| Nr. | Frage | Vorläufig gilt | Alternative | Betrifft |
+|---|---|---|---|---|
+| 1 | Bleibt "Iris" in der eingeklappten Leiste? | Nein. Dort steht der Tag (Wetter, nächstes Ereignis), der Name nur im offenen Kopf. | "Iris" links, der Tag daneben; auf 320 dp bleibt dann kaum Platz für das Ereignis. | J2 |
+| 2 | Gehen Karten über die volle Breite? | Ja. Mit dem Abstand der Blasen blieben auf 320 dp nur 240 dp, etwa für einen Stundenplan. | 48 dp Abstand wie bei Blasen. | J1 |
+| 3 | Wann startet der Chat leer? | Nach einem Neustart der App und nach der Pause, nach der auch ein neues Gespräch beginnt (Paket 1.8, Richtwert 30 Minuten). So passen Anzeige und Kontext zusammen. | Jedes Mal, wenn die App in den Vordergrund kommt. | J6b |
+| 4 | Ein Menü oder zwei? | Zwei, wie heute. Das zweite heißt ab Paket 2.4 "Aufgaben & Notizen", weil Listen dann Aufgabenlisten sind. | Ein Menü mit vier Tabs. | J3, 2.5 |
+| 5 | Was heißt "Thema"? | In der UI nur das, worüber man mit Iris redet. Was sie sich in Themen-Dateien merkt (Roadmap E1), heißt dort "Gedächtnis". | Anderes Wort für Gesprächsthemen. | J6b, Roadmap E |
+| 6 | Zeigt die Vorschau auch das fertige Ergebnis ohne Markierungen? | Nein, nur die Änderungen. Ein Umschalter kommt, wenn sich in 2.2 zeigt, dass große Umbauten sonst unlesbar sind. | Umschalter von Anfang an. | 2.2 |
+| 7 | Welche Farbe haben die Blasen der Person? | Der helle Farbton von heute (`primaryContainer`). | Kräftig (`primary`), näher an Messengern, mit manchen Farbpaletten grell. | J1 |
