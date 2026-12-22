@@ -173,7 +173,7 @@ Regeln:
 - Kein `animateContentSize` an der wachsenden Blase: Es hinkt hinterher und lässt die Liste nachfedern.
 - Die Schreibmaschinen-Animation (`ChatBubble(reveal = true)`) gilt nur für Antworten, die nicht gestreamt wurden.
 - Markdown in Blasen (fett, kursiv, Listen) rendert derselbe Baustein wie der Notiz-Editor aus 2.3; bis dahin bleibt
-  es bei Klartext: Das Modell soll kein Markdown schreiben, und `PlainText` (kommt mit dem App-Umstieg) entfernt Reste.
+  es bei Klartext: Das Modell soll kein Markdown schreiben, und `PlainText` entfernt Reste.
 
 **Trenner** [neu: J6b]: 32 dp, Linie in `outlineVariant`, Text `labelMedium` mittig: "Gestern, 18:20 · Schule".
 Er steht über dem ersten Element jedes Gesprächs und nennt Zeit und Titel des Themas. Solange das Thema noch keinen
