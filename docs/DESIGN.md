@@ -585,6 +585,8 @@ Begriffe; sie bekommt kein eigenes Design.
 | `TopicDivider`, Zieh-Geste, Themenliste | neu | J6b |
 | Ansichten in der Vorschau | neu | 2.10 |
 | `DialItem` (Regler mit benannten Stufen) | neu, aus `AiLevelSlider` | 1.13c |
+| Unterseiten der Einstellungen mit Farbe und Symbol | Umbau: `SettingsScreenScaffold` findet das Aussehen heute nur über den Titel der Seite | 1.13c |
+| Snackbar auf Einstellungsseiten ("Rückgängig", "Jetzt verwenden") | neu im Gerüst `SettingsScreenScaffold` | 1.13c |
 
 ## 13. Vorläufig entschieden
 
@@ -605,4 +607,4 @@ derselben Nummer im Text.
 | 8 | Wann klappt der Kopf in einem langen Gespräch wieder auf? | Am oberen Ende der Liste oder per Tipp auf die Leiste. So bleibt beim Nachlesen der ganze Platz für den Chat. | Sofort, sobald man zurückscrollt. | J2 |
 | 9 | Wo steht die Persönlichkeit? | Als eigene Kachel in den Einstellungen, damit man sie findet. | Als Abschnitt auf der Seite KI-Assistent. | 1.13c |
 | 10 | Wie heißt die App, wenn ein anderer Charakter spricht? | Weiter Iris, auch im Kopf und beim Aktivierungswort. Der Name des Charakters steht nur auf der Seite Persönlichkeit. | Der Name des Charakters steht auch oben im Chat. | 1.13c |
-| 11 | Zeigt jeder Regler einen Beispielsatz? | Ja, einen kurzen je Stufe, fest im Charakter hinterlegt, also ohne Kosten. Braucht ein Feld in 1.13a; bis dahin nur die Beschreibung. | Nur die Beschreibung. | 1.13a, 1.13c |
+| 11 | Zeigt jeder Regler einen Beispielsatz? | Ja, einen kurzen je Stufe, fest im Charakter hinterlegt (`example`), also ohne Kosten. Er geht nie ans Modell. | Nur die Beschreibung. | 1.13a, 1.13c |
