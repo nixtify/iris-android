@@ -136,10 +136,11 @@ internal class AgentAnswers(
             }
             is AgentResult.Failed -> {
                 log.route = "ai_failed"; log.netPath += " failed: ${result.error}"
-                // a turn the core did not finish does not say what it did, only that it did something
+                // a turn the core did not finish does not say what it did; the phone knows whether something was begun and whether it worked
                 val begun = done.actions.isNotEmpty() || result.error == AgentTurns.CORE_FAILED
+                val worked = done.actions.any { it.ok } || host.succeeded
                 if (!begun) failed(texts, result.error)
-                else reply(texts.failedAfter(result.error, done.replies.map { it.text }.filter { it.isNotBlank() }), ok = false).copy(remedy = remedy(texts, result.error))
+                else reply(texts.failedAfter(result.error, done.replies.map { it.text }.filter { it.isNotBlank() }, worked), ok = false).copy(remedy = remedy(texts, result.error))
             }
         }
     }

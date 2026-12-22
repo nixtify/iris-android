@@ -51,6 +51,8 @@ class HomeViewModel @Inject constructor(
     private val settings: com.anisync.android.data.AppSettings,
 ) : ViewModel() {
     private val focus = app.iris.voice.ListenFocus(appContext)
+    /** Tells the assistant, which the chat and the assistant window share, which of them speaks. */
+    private val window = Any()
     private var answerJob: Job? = null
     private val _listening = MutableStateFlow(false)
     /** True for the whole voice conversation: listening, thinking, speaking. The input bar is locked meanwhile. */
@@ -127,7 +129,7 @@ class HomeViewModel @Inject constructor(
     private fun stopVoice() {
         speech.stop(); voice.stop(); answerJob?.cancel(); listenJob?.cancel()
         // Ending the voice conversation while Iris waited for an answer dismisses that question (timers and entries stay).
-        assistant.cancelOpenQuestion()
+        assistant.cancelOpenQuestion(window)
         _voiceSession.value = false
     }
 
@@ -193,7 +195,7 @@ class HomeViewModel @Inject constructor(
     }
 
     /** The conversation leaves the screen for good: a question nobody can see any more must not be answered by the next "ok". */
-    override fun onCleared() { pauseInteraction(); assistant.cancelOpenQuestion() }
+    override fun onCleared() { pauseInteraction(); assistant.cancelOpenQuestion(window) }
 
     private val _glance = MutableStateFlow<app.iris.skills.Glance?>(null)
     /** Today at a glance, shown as the big card above the conversation. */
@@ -296,7 +298,7 @@ class HomeViewModel @Inject constructor(
             val steps = launch { assistant.status.collect { thinking.status = it } }
             val announcer = launch { assistant.announce.collect { line -> voice.speak(line, null) } }
             val reply = try {
-                if (selectedToken == null) assistant.respond(clean) else assistant.chooseSuggestion(selectedToken)
+                if (selectedToken == null) assistant.respond(clean, window) else assistant.chooseSuggestion(selectedToken, window)
             } catch (e: CancellationException) {
                 giveUp(thinking); throw e
             } catch (e: Exception) {

@@ -55,6 +55,7 @@
     <string name="agent_fail_protocol">I could not use the answer from %1$s. Please try again.</string>
     <string name="agent_fail_offline">I need the online AI for that, and you have no internet right now.</string>
     <string name="agent_fail_after_actions">%1$s Part of your request was already running, so I do not start it again from the beginning.</string>
+    <string name="agent_fail_maybe_done">%1$s Part of it may have been done all the same. Please have a quick look before you ask again.</string>
     <string name="agent_fail_done_before">%1$s Done before that: %2$s</string>
 
     <string name="notice_unreachable">%1$s cannot be reached right now. This answer comes from the phone.</string>

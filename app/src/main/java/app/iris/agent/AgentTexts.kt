@@ -86,8 +86,12 @@ internal class AgentTexts(private val context: Context, private val lang: String
     /** A server refuses a request with tools in its own way when its model cannot use them; only the user knows whether that is it. */
     private fun ownServerMayLackTools(): Boolean = IrisCloudPreferences.provider(context) == CloudProviderId.CUSTOM && IrisCloudPreferences.customTools(context)
 
-    fun failedAfter(error: String, done: List<String>): String =
-        if (done.isEmpty()) say(R.string.agent_fail_after_actions, failure(error)) else say(R.string.agent_fail_done_before, failure(error), done.joinToString(" "))
+    /** The turn failed after something was begun: [done] is what Iris can name of it, [worked] whether any of it is known to have worked. */
+    fun failedAfter(error: String, done: List<String>, worked: Boolean): String = when {
+        done.isNotEmpty() -> say(R.string.agent_fail_done_before, failure(error), done.joinToString(" "))
+        worked -> say(R.string.agent_fail_after_actions, failure(error))
+        else -> say(R.string.agent_fail_maybe_done, failure(error))
+    }
 
     fun thinking(): String = say(R.string.agent_status_thinking, service())
     fun unreachable(): String = say(R.string.notice_unreachable, service())

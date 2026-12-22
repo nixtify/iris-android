@@ -40,6 +40,8 @@ class HostTurn(context: Context, val lang: String, private val view: TurnView = 
 
     /** Something was done or looked up on the phone in this turn: its request must not be carried out from the beginning again. */
     @Volatile var acted = false
+    /** At least one of these things worked. While only [acted] is set, nobody knows whether anything came of it. */
+    @Volatile var succeeded = false
 
     /** The text resource in the language of the turn, which need not be the phone's. */
     fun string(id: Int, vararg args: Any): String = strings.getString(id, *args)

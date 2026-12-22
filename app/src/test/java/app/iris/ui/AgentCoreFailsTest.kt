@@ -12,12 +12,17 @@ import app.iris.agent.FakeModel
 import app.iris.agent.host.HostActions
 import app.iris.agent.host.HostTurn
 import app.iris.assistant.Assistant
+import app.iris.assistant.Reply
+import app.iris.core.AndroidPhone
 import app.iris.core.CoreBridge
+import app.iris.core.CoreChoice
+import app.iris.core.WatchedPhone
 import app.iris.local.EntryKind
 import app.iris.local.LocalStore
 import java.time.LocalDate
 import java.util.Locale
 import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -72,14 +77,41 @@ class AgentCoreFailsTest {
         assertEquals(AgentResult.Fallback.ERROR, result.fallback)
     }
 
+    /** The stopwatch is no entry, only a plain value the phone keeps: that counts as well. */
+    @Test fun aStopwatchCommandIsNotCarriedOutAgain() = runBlocking {
+        val host = HostTurn(context, "de")
+        val phone = WatchedPhone(AndroidPhone(context, HostActions(context), AgentText())) { host }
+        val result = turns { phone.keep("stopwatch.started", null) }.turn(JSONObject(), host) as AgentResult.Failed
+        assertEquals(AgentResult.Fallback.ERROR, result.fallback)
+    }
+
+    /** The model books an appointment in the [calendar], and [then] the next thing happens to it. */
+    private fun books(calendar: (JSONObject) -> String?, then: () -> Unit = {}): Reply {
+        CoreBridge.eventWriterForTests = calendar
+        model.calls("calendar_event" to JSONObject().put("title", "Zahnarzt").put("date", "${LocalDate.now().plusDays(1)}").put("time", "15:00"))
+        then()
+        assistant.say("Trag morgen um 15 Uhr den Zahnarzt in den Kalender ein")
+        assertTrue(assistant.awaitingAnswer)
+        return assistant.say("Ja")
+    }
+
+    /** The calendar refused, then the server is gone: Iris does not claim that a part of it was done. */
+    @Test fun afterAnActionThatFailedNothingIsSaidToBeDone() {
+        val reply = books({ null }) { model.isUnreachable() }
+        assertFalse(reply.ok)
+        assertEquals("Dein KI-Server ist gerade nicht erreichbar. $MAYBE", reply.text)
+    }
+
+    @Test fun afterAnActionThatWorkedItIsNamed() {
+        val reply = books({ "Beispielkalender" }) { model.isUnreachable() }
+        assertTrue(reply.text, reply.text.startsWith("Dein KI-Server ist gerade nicht erreichbar. Davor erledigt:"))
+    }
+
     /** The calendar throws while the core waits for it, with the core's locks held: a panic in the real core. */
     @Test fun afterAPanicBothThePhoneAndTheModelGoOn() {
-        CoreBridge.eventWriterForTests = { error("the calendar is broken") }
-        model.calls("calendar_event" to JSONObject().put("title", "Zahnarzt").put("date", "${LocalDate.now().plusDays(1)}").put("time", "15:00"))
-        var reply = assistant.say("Trag morgen um 15 Uhr den Zahnarzt in den Kalender ein")
-        if (assistant.awaitingAnswer) reply = assistant.say("Ja")
+        val reply = books({ error("the calendar is broken") })
         assertFalse(reply.ok)
-        assertEquals("Bei mir ist dabei etwas schiefgegangen. Ein Teil deiner Anfrage lief da schon, deshalb fange ich sie nicht noch einmal von vorn an.", reply.text)
+        assertEquals("Bei mir ist dabei etwas schiefgegangen. $MAYBE", reply.text)
 
         model.isUnreachable()
         val timer = assistant.say("Timer für 5 Minuten")
@@ -87,5 +119,24 @@ class AgentCoreFailsTest {
         assertEquals(1, store.all(EntryKind.TIMER).size)
         model.says("Paris.")
         assertEquals("Paris.", assistant.say("Was ist die Hauptstadt von Frankreich?").text)
+    }
+
+    /** The list was written before the calendar threw: here a part of the request is known to be done. */
+    @Test fun whatWorkedBeforeThePanicIsSaid() {
+        CoreChoice.setDestination(context, "calendar")
+        try {
+            CoreBridge.eventWriterForTests = { error("the calendar is broken") }
+            model.calls(
+                "list_add" to JSONObject().put("list", "Einkaufsliste").put("items", JSONArray(listOf("Brot"))),
+                "reminder_create" to JSONObject().put("title", "Brot backen").put("date", "${LocalDate.now().plusDays(1)}").put("time", "15:00"),
+            )
+            val reply = assistant.say("Setz Brot auf die Einkaufsliste und erinnere mich morgen um 15 Uhr ans Backen")
+            assertEquals("Bei mir ist dabei etwas schiefgegangen. Ein Teil deiner Anfrage lief da schon, deshalb fange ich sie nicht noch einmal von vorn an.", reply.text)
+            assertEquals(listOf("Brot"), store.all(EntryKind.LIST_ITEM).map { it.title })
+        } finally { CoreChoice.setDestination(context, "local") }
+    }
+
+    private companion object {
+        const val MAYBE = "Vielleicht ist ein Teil davon trotzdem erledigt. Sieh bitte kurz nach, bevor du es noch einmal sagst."
     }
 }

@@ -55,6 +55,7 @@
     <string name="agent_fail_protocol">Mit der Antwort von %1$s konnte ich nichts anfangen. Versuch es bitte noch einmal.</string>
     <string name="agent_fail_offline">Dafür brauche ich die Online-KI, und du hast gerade kein Internet.</string>
     <string name="agent_fail_after_actions">%1$s Ein Teil deiner Anfrage lief da schon, deshalb fange ich sie nicht noch einmal von vorn an.</string>
+    <string name="agent_fail_maybe_done">%1$s Vielleicht ist ein Teil davon trotzdem erledigt. Sieh bitte kurz nach, bevor du es noch einmal sagst.</string>
     <string name="agent_fail_done_before">%1$s Davor erledigt: %2$s</string>
 
     <string name="notice_unreachable">%1$s ist gerade nicht erreichbar. Diese Antwort kommt vom Handy.</string>
