@@ -176,6 +176,15 @@ class AgentTurnTest {
         assertEquals(1, model.asked.size)
     }
 
+    /** Where the phone answers a plain command itself, no model failed before: only the missing connection says not to ask. */
+    @Test fun anEntryMadeOfflineIsNotTidiedUpOnline() {
+        IrisCloudPreferences.setAiLevel(context, 2)
+        model.online(false)
+        assistant.say("Setz Brot auf die Einkaufsliste")
+        assertEquals(listOf("Brot"), titles(EntryKind.LIST_ITEM))
+        assertTrue(model.asked.isEmpty())
+    }
+
     @Test fun offlineThePhoneAnswersWithoutTryingTheNetwork() {
         model.online(false)
         assistant.say("Setz Brot auf die Einkaufsliste")

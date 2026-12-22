@@ -30,6 +30,22 @@ internal class BrainTurn(
     private val questions: OpenQuestions,
     private val shown: ShownAnswers,
 ) {
+    /**
+     * Whether [text] only points back at what the phone just answered ("und übermorgen?", "die dritte", "nochmal"). The model does not know
+     * that answer, and the core judges a sentence without the conversation, so it would take these for something new.
+     */
+    suspend fun refersBack(text: String): Boolean {
+        if (!conv.phoneAnswered) return false
+        val dialog = conv.dialog
+        val act = BrainRuntime.understand(context, dialog.brainContext(), text)?.act ?: return false
+        return act.p >= NET_MIN_CONFIDENCE && when (act.label) {
+            "op_revise" -> dialog.lastFrameFresh() != null
+            "op_list" -> dialog.brainContext().shown.isNotEmpty()
+            "op_repeat", "op_say_again" -> dialog.replyFresh() != null
+            else -> false
+        }
+    }
+
     suspend fun turn(text: String, lang: String, locale: Locale, say: Say, originalInput: String = text): Reply {
         val de = lang == "de"
         val today = LocalDate.now()

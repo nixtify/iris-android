@@ -21,6 +21,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.stypox.dicio.iris.memory.MemoryStore
+import org.stypox.dicio.iris.provider.CloudBrain
 import org.stypox.dicio.iris.provider.CloudProviderId
 import org.stypox.dicio.iris.provider.IrisCloudPreferences
 import org.stypox.dicio.iris.provider.VeniceModel
@@ -34,7 +35,7 @@ class AgentTalkOnlyTest {
     private lateinit var assistant: Assistant
 
     @Before fun setUp() { Locale.setDefault(Locale.GERMAN); model.connect(level = 4); assistant = Assistant(context) }
-    @After fun tearDown() = model.disconnect()
+    @After fun tearDown() { CloudBrain.lumoForTests = null; model.disconnect() }
 
     private fun use(provider: CloudProviderId) { IrisCloudPreferences.setProvider(context, provider); AiConsent.give(context, provider) }
 
@@ -99,6 +100,21 @@ class AgentTalkOnlyTest {
             assertTrue(sent().toString(), sent().first().second.contains("Petrol"))
             assertFalse("the user's words stay their own message", sent().last().second.contains("Petrol"))
         } finally { MemoryStore.clear(context); IrisCloudPreferences.clearApiKey(context) }
+    }
+
+    /** Lumo writes Markdown and names its sources as links; none of it is shown or read out. */
+    @Test fun lumosAnswerComesAsPlainText() {
+        use(CloudProviderId.LUMO)
+        assistant.say("Stell einen Timer auf 5 Minuten") // takes the hint that is shown once
+        CloudBrain.lumoForTests = { "## Glühbirne\n\n- **Thomas Edison** gilt als Erfinder.\n- Das Patent stammt von 1880.\n\n[Beispielseite](https://example.org/edison)" }
+        val answer = assistant.say("Wer hat die Glühbirne erfunden?")
+        for (said in listOf(answer.text, answer.spoken ?: answer.text)) {
+            assertTrue(said, said.contains("Thomas Edison gilt als Erfinder."))
+            for (mark in listOf("**", "##", "- ", "](", "https://")) assertFalse("$mark in: $said", said.contains(mark))
+        }
+        // nothing readable is left: said plainly instead of an empty bubble
+        CloudBrain.lumoForTests = { " \n" }
+        assertEquals("Lumo hat geantwortet, aber ich konnte die Antwort nicht lesen. Frag bitte noch einmal.", assistant.say("Wer hat das Telefon erfunden?").text)
     }
 
     /** It has no hands: when it claims to have done something, the user is told that nothing happened. */

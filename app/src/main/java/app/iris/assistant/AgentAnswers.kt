@@ -52,6 +52,9 @@ internal class AgentAnswers(
     /** A new line of the user begins. */
     fun begin() { failure = null; notice = null }
 
+    /** Whether a request goes to the model only when the phone does not understand it. */
+    val balanced: Boolean get() = AgentSettings.mode(context) == AgentSettings.Mode.BALANCED
+
     /** The model's answer to [input], or null when the core gave it to the phone, or the model failed and the phone steps in. */
     suspend fun turn(input: String, lang: String): Reply? = ask(input, lang, AgentSettings.mode(context))
 
@@ -123,7 +126,9 @@ internal class AgentAnswers(
             }
             is AgentResult.Failed -> {
                 log.route = "ai_failed"; log.netPath += " failed: ${result.error}"
-                reply(if (done.actions.isEmpty()) texts.failure(result.error) else texts.failedAfter(result.error, done.replies.map { it.text }.filter { it.isNotBlank() }), ok = false)
+                // a turn the core did not finish does not say what it did, only that it did something
+                val begun = done.actions.isNotEmpty() || result.error == AgentTurns.CORE_FAILED
+                reply(if (!begun) texts.failure(result.error) else texts.failedAfter(result.error, done.replies.map { it.text }.filter { it.isNotBlank() }), ok = false)
             }
         }
     }
@@ -140,7 +145,7 @@ internal class AgentAnswers(
                 when (act.label) { "op_confirm" -> true; "op_deny" -> false; else -> null }
             }
         }
-        if (yes == null && Fallback.wordCount(input) <= 2) { log.skill = "agent"; return Reply(texts.yesOrNo(open.question), ok = false) }
+        if (yes == null && Fallback.wordCount(input) <= 2) { log.skill = "agent"; conv.pending = open; return Reply(texts.yesOrNo(open.question), ok = false) }
         conv.pending = null
         if (yes == null) { turns.drop(); return null }
         if (yes) open.service?.let(lookups::allow)

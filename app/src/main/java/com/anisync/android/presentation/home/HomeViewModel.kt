@@ -186,7 +186,8 @@ class HomeViewModel @Inject constructor(
         _voiceSession.value = false
     }
 
-    override fun onCleared() { pauseInteraction() }
+    /** The conversation leaves the screen for good: a question nobody can see any more must not be answered by the next "ok". */
+    override fun onCleared() { pauseInteraction(); assistant.cancelOpenQuestion() }
 
     private val _glance = MutableStateFlow<app.iris.skills.Glance?>(null)
     /** Today at a glance, shown as the big card above the conversation. */

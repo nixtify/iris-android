@@ -76,6 +76,7 @@ internal class AgentTexts(private val context: Context, private val lang: String
         "model" -> say(R.string.agent_fail_model, service())
         "provider" -> say(R.string.agent_fail_provider)
         "steps" -> say(R.string.agent_fail_steps)
+        AgentTurns.CORE_FAILED -> say(R.string.agent_fail_core)
         else -> say(R.string.agent_fail_protocol, service())
     }
 

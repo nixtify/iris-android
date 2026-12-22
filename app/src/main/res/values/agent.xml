@@ -50,6 +50,7 @@
     <string name="agent_fail_model">The chosen model is not available at %1$s right now. Pick another one in Settings, AI assistant.</string>
     <string name="agent_fail_provider">The address of your AI server cannot be used. Check it in Settings, AI assistant.</string>
     <string name="agent_fail_steps">The AI needed too many steps for that; I stopped it.</string>
+    <string name="agent_fail_core">Something went wrong on my side.</string>
     <string name="agent_fail_protocol">I could not use the answer from %1$s. Please try again.</string>
     <string name="agent_fail_offline">I need the online AI for that, and you are offline right now.</string>
     <string name="agent_fail_after_actions">%1$s Part of your request was already running, so I do not start it again from the beginning.</string>

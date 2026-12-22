@@ -117,6 +117,7 @@ class Assistant internal constructor(
     private suspend fun respondTurn(input: String, pickedToken: String?): Reply {
         status.value = null
         log.reset(); agent.begin()
+        if (conv.lapsed() is Pending.AgentConfirm) agent.drop()
         if (awaitingAnswer) log.holds += Privacy.DIALOG
         val answered = try {
             if (pickedToken != null) {
@@ -150,6 +151,7 @@ class Assistant internal constructor(
         val loggedInput = Privacy.question(log.skills, input, log.places)
         val loggedReply = Privacy.answer(log.skills, reply.text)
         conv.lastSkills = log.skills
+        conv.phoneAnswered = log.route == "local"
         SharedTurns.add(if (log.route == "ai") TurnRoute.CLOUD else TurnRoute.LOCAL, loggedInput, loggedReply)
         ConversationLog.append(context, ConversationLogFormat.entry(System.currentTimeMillis(), lang, log.route, log.reason.trim(), log.skill, loggedInput, loggedReply, netInfo))
         // Which way the turn went and why, for a shared log: no question, no answer.
@@ -177,8 +179,10 @@ class Assistant internal constructor(
         if (conv.pending == null && organizing.enabled()) uniffi.iris_ffi.organizeRequest(text)?.let { what -> return organizing.organizeAll(what, text, lang) }
 
         // Every request goes to the core's agent, which decides by the user's settings whether the model or the phone answers. Exact things
-        // stay out of it: the answer to a question of the phone's own, a tapped reading, a phrase the user made up.
-        if (conv.pending == null && conv.selectedOffer == null && !favorites.knows(text)) agent.turn(input, lang)?.let { return it }
+        // stay out of it: the answer to a question of the phone's own, a tapped reading, a phrase the user made up. So does, where the model
+        // is only asked for what the phone does not understand, "und übermorgen?" after an answer of the phone.
+        if (conv.pending == null && conv.selectedOffer == null && !favorites.knows(text) && !(agent.balanced && brain.refersBack(text)))
+            agent.turn(input, lang)?.let { return it }
 
         // The phone answers. The Rust core's skills first: timers, reminders, lists, notes, alarms, the clock, undo and its own questions.
         // What it does not claim goes to the services below (weather, calendar, school, calls, the online AI, ...).

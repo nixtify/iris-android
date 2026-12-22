@@ -28,9 +28,6 @@ internal class KnowledgeActions(private val context: Context, private val offere
     /** The title goes to an online service of its own: the first time the user is asked, and the question names the service. */
     fun lyricsAskFirst(): Boolean = !OnlineConsent.allowed(context, OnlineService.LYRICS)
 
-    /** With "Remember without asking" off, nothing is noted about the user before they said yes to it. */
-    fun rememberAsksFirst(): Boolean = !MemoryStore.autoLearn(context)
-
     /** The research AI gets the bare question, no memory and no conversation. */
     private suspend fun HostTurn.research(question: String): JSONObject {
         if (!CloudBrain.researchEnabled(context)) return failure("unavailable")
