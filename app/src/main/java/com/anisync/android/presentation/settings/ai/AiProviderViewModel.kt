@@ -3,7 +3,9 @@ package com.anisync.android.presentation.settings.ai
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.iris.agent.AgentSettings
 import app.iris.agent.AiConsent
+import app.iris.agent.NoModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -25,6 +27,8 @@ data class AiProviderUiState(
     val provider: CloudProviderId = CloudProviderId.OPENROUTER,
     /** The user picked [provider] themselves; until then it is only a default. */
     val providerChosen: Boolean = false,
+    /** Why the chosen model can only talk and not act; null when it can. */
+    val limit: NoModel? = null,
     val enabled: Boolean = false,
     val consent: Boolean = false,
     val hasKey: Boolean = false,
@@ -88,6 +92,7 @@ class AiProviderViewModel @Inject constructor(
 
     private fun read(old: AiProviderUiState? = null) = AiProviderUiState(
         provider = IrisCloudPreferences.provider(context),
+        limit = AgentSettings.limit(context),
         enabled = LumoPreferences.isEnabled(context),
         consent = AiConsent.given(context),
         providerChosen = IrisCloudPreferences.providerChosen(context),

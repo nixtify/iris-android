@@ -36,6 +36,7 @@ fun ConversationItem(line: Line, viewModel: HomeViewModel, modifier: Modifier = 
             reveal = animate && motion && line.speaker != Speaker.USER,
         )
         line.card?.let { card -> ChatCardView(card, viewModel) }
+        line.moreCards.forEach { card -> ChatCardView(card, viewModel) }
     }
     }
 }

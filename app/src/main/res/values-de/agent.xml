@@ -11,4 +11,57 @@
     <string name="agent_status_school">Untis wird abgefragt …</string>
     <string name="agent_status_research">Wird recherchiert …</string>
     <string name="agent_status_tracker">Anime-Tracker wird abgefragt …</string>
+
+    <string name="agent_today">heute</string>
+    <string name="agent_tomorrow">morgen</string>
+    <string name="agent_own_server">Dein KI-Server</string>
+    <string name="agent_status_thinking">%1$s denkt nach …</string>
+
+    <string name="agent_ask_alarm_dismiss_at">Soll ich den Wecker um %1$s ausschalten?</string>
+    <string name="agent_ask_alarm_dismiss_next">Soll ich den nächsten Wecker ausschalten?</string>
+    <string name="agent_ask_reminder_delete">Soll ich die Erinnerung „%1$s“ löschen?</string>
+    <string name="agent_ask_reminder_clear">Soll ich alle offenen Erinnerungen löschen?</string>
+    <string name="agent_ask_list_remove">Soll ich „%1$s“ von der Liste nehmen?</string>
+    <string name="agent_ask_list_remove_from">Soll ich „%1$s“ von der Liste %2$s nehmen?</string>
+    <string name="agent_ask_list_clear">Soll ich die Liste %1$s leeren?</string>
+    <string name="agent_ask_note_remove">Soll ich die Notiz „%1$s“ löschen?</string>
+    <string name="agent_ask_note_clear">Soll ich alle Notizen löschen?</string>
+    <string name="agent_ask_calendar_event">Soll ich „%1$s“ für %2$s in deinen Kalender eintragen?</string>
+    <string name="agent_ask_calendar_event_at">Soll ich „%1$s“ für %2$s um %3$s in deinen Kalender eintragen?</string>
+    <string name="agent_ask_reply">Soll ich diese Antwort senden: „%1$s“?</string>
+    <string name="agent_ask_reply_to">Soll ich %1$s antworten: „%2$s“?</string>
+    <string name="agent_ask_call">Soll ich %1$s anrufen?</string>
+    <string name="agent_ask_anime_progress">Soll ich „%1$s“ auf Folge %2$d setzen?</string>
+    <string name="agent_ask_anime_status">Soll ich „%1$s“ auf %2$s setzen?</string>
+    <string name="agent_ask_anime_refresh">Soll ich die Tracker-App aktualisieren lassen?</string>
+    <string name="agent_ask_memory_remember">Soll ich mir merken: „%1$s“?</string>
+    <string name="agent_ask_memory_forget">Soll ich „%1$s“ vergessen?</string>
+    <string name="agent_ask_generic">Soll ich das machen?</string>
+    <string name="agent_ask_again">Sag bitte ja oder nein.</string>
+    <string name="agent_ask_favorite">Soll ich „%1$s“ ausführen?</string>
+
+    <string name="agent_confirm_no">Okay, dann mache ich das nicht.</string>
+
+    <string name="agent_fail_authentication">%1$s hat den Schlüssel abgelehnt. Prüfe ihn unter Einstellungen, KI-Assistent.</string>
+    <string name="agent_fail_credits">Das Guthaben bei %1$s ist aufgebraucht.</string>
+    <string name="agent_fail_rate_limit">%1$s bekommt gerade zu viele Anfragen. Versuch es gleich noch einmal.</string>
+    <string name="agent_fail_network">%1$s war nicht erreichbar.</string>
+    <string name="agent_fail_cancelled">Abgebrochen.</string>
+    <string name="agent_fail_model">Das gewählte Modell ist bei %1$s gerade nicht verfügbar. Wähle unter Einstellungen, KI-Assistent ein anderes.</string>
+    <string name="agent_fail_provider">Die Adresse deines KI-Servers ist nicht nutzbar. Prüfe sie unter Einstellungen, KI-Assistent.</string>
+    <string name="agent_fail_steps">Die KI hat dafür zu viele Schritte gebraucht, ich habe abgebrochen.</string>
+    <string name="agent_fail_protocol">Mit der Antwort von %1$s konnte ich nichts anfangen. Versuch es bitte noch einmal.</string>
+    <string name="agent_fail_offline">Dafür brauche ich die Online-KI, und du bist gerade offline.</string>
+    <string name="agent_fail_after_actions">%1$s Ein Teil deiner Anfrage lief da schon, deshalb fange ich sie nicht noch einmal von vorn an.</string>
+    <string name="agent_fail_done_before">%1$s Davor erledigt: %2$s</string>
+
+    <string name="agent_notice_unreachable">%1$s war nicht erreichbar, darum habe ich ohne KI geantwortet.</string>
+    <string name="agent_notice_offline">Du bist offline, darum habe ich ohne Online-KI geantwortet.</string>
+    <string name="agent_truncated">(Die Antwort wurde abgeschnitten.)</string>
+    <string name="agent_history_hidden">(Auf dem Handy beantwortet. Der Inhalt ist privat und steht hier nicht.)</string>
+
+    <string name="agent_hint_renewal">Die Online-KI ist erst wieder dabei, wenn du neu zustimmst. Iris fragt dich danach, wenn du die App öffnest.</string>
+    <string name="agent_hint_lumo">Lumo kann nur antworten, aber nichts für dich nachsehen oder erledigen. Das macht Iris deshalb allein auf dem Handy. Soll die KI das übernehmen, wähle unter Einstellungen, KI-Assistent einen anderen Anbieter. Lumo kann dort Recherche-KI bleiben.</string>
+    <string name="agent_hint_e2ee">Dein Modell ist Ende-zu-Ende verschlüsselt und kann nur antworten, aber nichts für dich nachsehen oder erledigen. Das macht Iris deshalb allein auf dem Handy. Soll die KI das übernehmen, wähle unter Einstellungen, KI-Assistent ein Modell ohne „E2EE“.</string>
+    <string name="agent_hint_no_tools">Dein Modell kann nur antworten, aber nichts für dich nachsehen oder erledigen. Das macht Iris deshalb allein auf dem Handy. Soll die KI das übernehmen, wähle unter Einstellungen, KI-Assistent ein Modell, das Werkzeuge unterstützt.</string>
 </resources>

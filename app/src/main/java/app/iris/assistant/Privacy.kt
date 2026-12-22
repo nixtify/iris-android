@@ -1,5 +1,7 @@
 package app.iris.assistant
 
+import app.iris.agent.AgentResult
+
 /**
  * What may be written to the conversation log and handed to the online AI as "recent turns".
  * Personal answers (school data, places, calendar, tasks, contacts, saved facts, anime lists) are replaced by a marker, so neither
@@ -31,6 +33,26 @@ object Privacy {
         skill in setOf("reminder", "lists", "notes", "timer") || intent == "undo" || intent in setOf("notifications", "reply") -> "local"
         else -> "core"
     }
+
+    /** Actions of the model that tell nothing personal, by their module; every other action counts as private until it is listed here. */
+    private val publicModules = setOf("alarm", "app", "battery", "calculator", "clock", "convert", "device", "flashlight", "joke", "music", "research", "settings", "song", "stopwatch", "translate")
+
+    /** The skill whose data an action of the model holds ([id] is the core's, such as `school.timetable`). */
+    fun ofAction(id: String): String = when (val module = id.substringBefore('.')) {
+        "school" -> "untis"
+        "calendar" -> if (id == "calendar.event") "calendar_create" else "calendar_query"
+        "day" -> "overview"
+        "task" -> "tasks"
+        "anime" -> "tracker"
+        "weather", "call", "navigation", "memory", "lyrics", "search", "favorite" -> module
+        "reminder", "list", "note", "timer", "entry", "notification" -> "local"
+        in publicModules -> "agent"
+        else -> DIALOG
+    }
+
+    /** The places an action of the model names in its arguments. */
+    fun places(action: AgentResult.Action): List<String> =
+        listOf("place", "to", "destination").mapNotNull { name -> action.args.optString(name).takeIf { it.isNotBlank() && !action.args.isNull(name) } }
 
     /** [text] as it may be kept, when it holds data of [skills]. */
     fun answer(skills: Collection<String>, text: String): String = if (skills.any { it in privateAnswers }) HIDDEN else text

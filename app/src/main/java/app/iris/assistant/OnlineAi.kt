@@ -1,7 +1,9 @@
 package app.iris.assistant
 
 import android.content.Context
+import app.iris.agent.AgentSettings
 import app.iris.agent.AiConsent
+import app.iris.agent.NoModel
 import app.iris.log.IrisLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,7 +30,17 @@ internal class OnlineAi(
     private val context: Context,
     private val log: TurnLog,
     private val status: MutableStateFlow<String?>,
+    private val agent: AgentAnswers,
 ) {
+    /** The chosen model holds conversations but cannot act (Lumo, end-to-end encrypted ones), so every request reaches the phone's assistant first. */
+    private val talksOnly: Boolean get() = AgentSettings.noModel(context)?.talksOnly == true
+
+    // Where the phone's assistant asks the online AI by itself. A model that can act had its chance at the request before; one that only
+    // talks is asked for what its switches in the settings say.
+    val takesKnowledge: Boolean get() = !talksOnly || IrisCloudPreferences.knowledgeToAi(context)
+    val takesFollowUps: Boolean get() = talksOnly && IrisCloudPreferences.followUpsToAi(context)
+    val takesConversations: Boolean get() = talksOnly && IrisCloudPreferences.conversationsToAi(context)
+
     private var lastAiAt = 0L
 
     /** The question last answered by the research AI, for a follow-up such as "und der 18.?". */
@@ -48,6 +60,11 @@ internal class OnlineAi(
         }
         // A knowledge question with a research AI set up: the strong model answers, the assistant AI only gets a note.
         if (research && CloudBrain.researchEnabled(context)) return askResearch(text, lang)
+        when (AgentSettings.noModel(context)) {
+            null -> return agent.handOver(text, lang)
+            NoModel.SETUP -> { log.route = "ai_failed"; log.reason = "ai_setup"; return Reply(notConfigured(de, Unready.SETUP), ok = false) }
+            else -> Unit
+        }
         lastResearch = null
         return try {
             // Lumo can search the web when its connection offers it; a web request asks for that, and falls back to its own knowledge.

@@ -5,6 +5,10 @@ import app.iris.assistant.ChatCard
 import app.iris.skills.localized
 import java.util.Locale
 import java.util.concurrent.ConcurrentLinkedQueue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 
 /** What the user sees while the phone works on a turn. Called from any thread. */
 interface TurnView {
@@ -32,6 +36,7 @@ class HostTurn(context: Context, val lang: String, private val view: TurnView = 
     private val shown = ConcurrentLinkedQueue<ChatCard>()
     private val statusLine = Any()
     private var working = 0
+    private val stoppable = SupervisorJob()
 
     /** The text resource in the language of the turn, which need not be the phone's. */
     fun string(id: Int, vararg args: Any): String = strings.getString(id, *args)
@@ -46,6 +51,12 @@ class HostTurn(context: Context, val lang: String, private val view: TurnView = 
     fun cards(): List<ChatCard> = shown.toList()
 
     fun status(id: Int) = synchronized(statusLine) { view.status(string(id)) }
+
+    /** The user ended the turn: what runs in [untilStopped] ends, everything else is finished. */
+    fun stop() = stoppable.cancel()
+
+    /** For a long lookup that changes nothing: it fails with a CancellationException as soon as the user ends the turn. */
+    internal suspend fun <T> untilStopped(lookup: suspend () -> T): T = CoroutineScope(stoppable + Dispatchers.IO).async { lookup() }.await()
 
     /** Runs one action; the status line goes when the last one running at the same time is done. */
     internal suspend fun <T> during(action: suspend () -> T): T {

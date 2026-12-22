@@ -7,9 +7,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.test.core.app.ApplicationProvider
 import app.iris.agent.AiConsent
+import com.anisync.android.R
 import com.anisync.android.data.AppSettings
 import com.anisync.android.presentation.settings.ai.AiProviderScreen
 import com.anisync.android.presentation.settings.ai.AiProviderViewModel
@@ -52,6 +54,23 @@ class V2UiRenderTestAiSettings {
     }
 
     @Test fun veniceWithLumoResearch() = render("ai-venice-lumo", CloudProviderId.VENICE, true, CloudProviderId.LUMO)
+    /** A model that can act: the "AI use" slider, without the switches for what a model that only talks is asked. */
+    @Test fun aServerWhoseModelCanAct() {
+        IrisCloudPreferences.setCustom(context, "https://llm.example.org/v1", "example-model", null)
+        IrisCloudPreferences.setAiLevel(context, 4)
+        render("ai-custom", CloudProviderId.CUSTOM, true, null)
+        compose.onNodeWithText(context.getString(R.string.ai_level_4_hint)).assertExists()
+        compose.onNodeWithText(context.getString(R.string.ai_knowledge_title)).assertDoesNotExist()
+    }
+
+    /** The narrowest phones, with large text. */
+    @Config(qualifiers = "de-rDE-w320dp-h5200dp-xhdpi", fontScale = 1.6f)
+    @Test fun aServerWhoseModelCanActOnASmallScreen() {
+        IrisCloudPreferences.setCustom(context, "https://llm.example.org/v1", "example-model", null)
+        IrisCloudPreferences.setAiLevel(context, 2)
+        render("ai-custom-small", CloudProviderId.CUSTOM, true, null)
+    }
+
     @Test fun lumo() = render("ai-lumo", CloudProviderId.LUMO, true, null)
     @Test fun off() = render("ai-off", CloudProviderId.OPENROUTER, false, null)
 }

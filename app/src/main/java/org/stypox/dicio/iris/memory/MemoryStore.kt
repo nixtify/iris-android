@@ -31,7 +31,7 @@ object MemoryStore {
     fun setUseMemory(context: Context, value: Boolean) { prefs(context).edit().putBoolean("use-memory", value).apply() }
     fun clear(context: Context) { synchronized(this) { file(context).delete() }; changed() }
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences("iris-memory", Context.MODE_PRIVATE)
-    /** The online AI may propose entries inside its replies (checked, limited, visible on the Memory screen). On by default. */
+    /** The online AI may note something about the user without Iris asking first (visible on the Memory screen). On by default. */
     fun autoLearn(context: Context): Boolean = prefs(context).getBoolean("auto-learn", true)
     fun setAutoLearn(context: Context, value: Boolean) { prefs(context).edit().putBoolean("auto-learn", value).apply() }
     fun install(context: Context) {

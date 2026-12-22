@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import app.iris.agent.AgentSettings
 import app.iris.agent.AiConsent
 import com.anisync.android.R
 import com.anisync.android.presentation.settings.components.IrisDialog
@@ -37,6 +38,7 @@ fun OnlineConsentDialog(provider: CloudProviderId, onAllow: () -> Unit, onRefuse
         Paragraph(stringResource(R.string.ai_consent_clear_text))
         if (provider == CloudProviderId.OPENROUTER) Paragraph(stringResource(R.string.ai_consent_passes_openrouter))
         IrisCloudPreferences.researchProvider(context)?.takeIf { it != provider }?.let { Paragraph(stringResource(R.string.ai_consent_research, serviceName(it))) }
+        if (again && AgentSettings.limit(context) == null) Paragraph(stringResource(R.string.ai_consent_switches))
         Paragraph(stringResource(R.string.ai_consent_off))
     }
 }

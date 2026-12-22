@@ -33,6 +33,9 @@ internal class FavoriteAnswers(private val favorites: FavoritesService, private 
         return Reply(say(Situation.USER_ACTION_CONFIRM, mapOf("action" to m.action.name)))
     }
 
+    /** [text] is one of the phrases the user made up themselves. */
+    fun knows(text: String): Boolean = favorites.match(text) != null
+
     fun run(action: UserAction, say: Say): Reply {
         val ok = favorites.run(action)
         IrisLog.d("Assistant", "favorite run ok=$ok")
