@@ -71,6 +71,8 @@ data class AiProviderUiState(
     /** The research AI for knowledge questions; null: the assistant AI answers them. */
     val research: CloudProviderId? = null,
     val researchModel: String = "",
+    /** The user agreed to sending knowledge questions to [research]. */
+    val researchConsent: Boolean = false,
 ) {
     /** One switch for the person: on means the online AI is used and sending was allowed. */
     val online: Boolean get() = enabled && consent
@@ -121,6 +123,7 @@ class AiProviderViewModel @Inject constructor(
         veniceFailed = old?.veniceFailed ?: false,
         veniceInspection = old?.veniceInspection,
         research = IrisCloudPreferences.researchProvider(context),
+        researchConsent = IrisCloudPreferences.researchProvider(context)?.let { AiConsent.givenForResearch(context, it) } ?: false,
         researchModel = IrisCloudPreferences.researchModel(context),
         venicePrivacy = IrisCloudPreferences.venicePrivacy(context),
         veniceAnonymized = IrisCloudPreferences.veniceAnonymized(context),
@@ -225,14 +228,21 @@ class AiProviderViewModel @Inject constructor(
         }
     }
 
-    /** Whether the user already agreed to sending requests to [p]. */
-    fun agreed(p: CloudProviderId): Boolean = AiConsent.given(context, p)
+    /** Whether the user already agreed to sending [p] what this [use] takes. */
+    fun agreed(p: CloudProviderId, use: AiConsent.Use): Boolean = AiConsent.given(context, p, use)
 
-    /** The user agreed to [p] in the dialog: it answers from now on, and the online AI is on. */
-    fun allow(p: CloudProviderId) {
-        AiConsent.give(context, p)
-        LumoPreferences.setEnabled(context, true)
-        if (!IrisCloudPreferences.providerChosen(context) || p != IrisCloudPreferences.provider(context)) setProvider(p) else refresh()
+    /** [p] does this work from now on. It is asked nothing before the user agreed to it ([allow]). */
+    fun choose(p: CloudProviderId, use: AiConsent.Use) {
+        if (use == AiConsent.Use.RESEARCH) { if (p != IrisCloudPreferences.researchProvider(context)) setResearch(p) }
+        else if (!IrisCloudPreferences.providerChosen(context) || p != IrisCloudPreferences.provider(context)) setProvider(p)
+        refresh()
+    }
+
+    /** The user said yes to the question about [p]: the online AI is on, and [p] does this work. */
+    fun allow(p: CloudProviderId, use: AiConsent.Use) {
+        if (use == AiConsent.Use.RESEARCH) AiConsent.give(context, p, use)
+        else { AiConsent.giveWithResearch(context, p); LumoPreferences.setEnabled(context, true) }
+        choose(p, use)
     }
 
     /** The page's single switch turned off: nothing is sent any more, and every yes is taken back. */
@@ -258,10 +268,10 @@ class AiProviderViewModel @Inject constructor(
         }
     }
 
-    fun saveCustom(url: String, model: String, key: String) {
-        try { IrisCloudPreferences.setCustom(context, url, model, key); refresh() }
-        catch (_: IllegalArgumentException) { _state.value = _state.value.copy(customError = true) }
-    }
+    /** False when the address or the model cannot be used; the dialog then shows it. */
+    fun saveCustom(url: String, model: String, key: String): Boolean =
+        try { IrisCloudPreferences.setCustom(context, url, model, key); refresh(); true }
+        catch (_: IllegalArgumentException) { _state.value = _state.value.copy(customError = true); false }
     fun clearCustomKey() { IrisCloudPreferences.clearCustomKey(context); refresh() }
 
     fun clearKey() { IrisCloudPreferences.clearApiKey(context); refresh() }

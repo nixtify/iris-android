@@ -43,6 +43,22 @@ class AiConsentTest {
         assertFalse(CloudProviderId.entries.any { AiConsent.given(context, it) })
     }
 
+    /** The question names the address, so the yes is for that address. */
+    @Test fun aYesToAServerOfTheUsersOwnCountsForItsAddress() {
+        fun address(url: String) = IrisCloudPreferences.setCustom(context, url, "example-model", null)
+        IrisCloudPreferences.setProvider(context, CloudProviderId.CUSTOM)
+        address("https://llm.example.org/v1")
+        AiConsent.give(context, CloudProviderId.CUSTOM)
+        address("https://llm.example.org/api/v2")
+        assertTrue("another path on the same server", AiConsent.given(context))
+        for (other in listOf("https://other.example.org/v1", "https://llm.example.org:8443/v1", "http://192.168.0.2/v1")) {
+            address(other)
+            assertFalse(other, AiConsent.given(context))
+        }
+        address("https://llm.example.org/v1")
+        assertTrue("back at the address the user agreed to", AiConsent.given(context))
+    }
+
     @Test fun theYesOfAnEarlierVersionAllowsNothingAndIsAskedAboutOnce() {
         agreedInAnEarlierVersion()
         IrisCloudPreferences.setProvider(context, CloudProviderId.VENICE)

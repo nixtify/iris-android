@@ -13,13 +13,13 @@ object Privacy {
 
     /** Not a skill: the line answered a question of Iris's ("Wie soll der Termin heißen?"), so both sides may name anything. */
     const val DIALOG = "dialog"
+    /** What the user listens to right now. */
+    private const val PLAYING = "playing"
 
-    /** Skills whose ANSWER contains personal data. "local" are Iris's own reminders, timers, lists and notes. */
-    private val privateAnswers = setOf(
-        DIALOG, "local", "untis", "weather", "calendar", "calendar_query", "calendar_create", "overview", "tasks", "tracker", "call", "navigation", "memory", "organize",
-    )
-    /** Skills whose QUESTION itself contains personal data (names, facts, titles, what is searched or listened to), so the wording is hidden too. */
+    /** Skills whose QUESTION itself contains personal data (names, facts, titles, what is searched or listened to). "local" are Iris's own reminders, timers, lists and notes. */
     private val privateQuestions = setOf(DIALOG, "local", "calendar_create", "tasks", "call", "navigation", "memory", "search", "lyrics", "translation", "tracker", "favorite", "favorites")
+    /** Skills whose ANSWER contains personal data: every one with a private question, because the answer names what was asked for, and those whose question alone tells nothing. */
+    private val privateAnswers = privateQuestions + setOf("untis", "weather", "calendar", "calendar_query", "overview", "organize", PLAYING)
 
     /** Words after a preposition that are not a place ("for the next week"). */
     private val notPlace = Regex("(?iu)^(?:the|a|an|next|this|that|today|tomorrow|tonight|now|me|my|us|den|dem|der|die|das|ein\\w*|nächste\\w*|diese\\w*|morgen|heute|übermorgen|jetzt|mich|mir|uns|week|woche|weekend|wochenende|all|alle\\w*)\\b")
@@ -30,18 +30,21 @@ object Privacy {
 
     /** The skill whose data an answer of the core holds: its entries are the user's own words, the clock and the volume are not. */
     fun ofCore(skill: String, intent: String): String = when {
+        intent == "web_search" -> "search"
+        intent == PLAYING -> PLAYING
         skill in setOf("reminder", "lists", "notes", "timer") || intent == "undo" || intent in setOf("notifications", "reply") -> "local"
         else -> "core"
     }
 
     /** Actions of the model that tell nothing personal, by their module; every other action counts as private until it is listed here. */
-    private val publicModules = setOf("alarm", "app", "battery", "calculator", "clock", "convert", "device", "flashlight", "joke", "music", "research", "settings", "song", "stopwatch", "translate")
+    private val publicModules = setOf("alarm", "app", "battery", "calculator", "clock", "convert", "device", "flashlight", "joke", "research", "settings", "song", "stopwatch", "translate")
 
     /** The skill whose data an action of the model holds ([id] is the core's, such as `school.timetable`). */
     fun ofAction(id: String): String = when (val module = id.substringBefore('.')) {
         "school" -> "untis"
         "calendar" -> if (id == "calendar.event") "calendar_create" else "calendar_query"
         "day" -> "overview"
+        "music" -> if (id == "music.playing") PLAYING else "agent"
         "task" -> "tasks"
         "anime" -> "tracker"
         "weather", "call", "navigation", "memory", "lyrics", "search", "favorite" -> module

@@ -225,12 +225,12 @@ internal fun OpenRouterModelSheet(state: AiProviderUiState, viewModel: AiProvide
 }
 
 @Composable
-internal fun CustomServerDialog(state: AiProviderUiState, viewModel: AiProviderViewModel, onDone: () -> Unit) {
+internal fun CustomServerDialog(state: AiProviderUiState, viewModel: AiProviderViewModel, onDismiss: () -> Unit, onSaved: () -> Unit) {
     var url by rememberSaveable { mutableStateOf(state.customUrl) }
     var model by rememberSaveable { mutableStateOf(state.customModel) }
     var key by remember { mutableStateOf("") }
     IrisDialog(title = stringResource(R.string.ai_provider_custom), confirmLabel = stringResource(R.string.ai_key_save), cancelLabel = stringResource(android.R.string.cancel),
-        confirmEnabled = url.isNotBlank() && model.isNotBlank(), onConfirm = { viewModel.saveCustom(url, model, key); key = ""; onDone() }, onDismiss = onDone) {
+        confirmEnabled = url.isNotBlank() && model.isNotBlank(), onConfirm = { if (viewModel.saveCustom(url, model, key)) { key = ""; onSaved() } }, onDismiss = onDismiss) {
         IrisTextField(url, { url = it }, stringResource(R.string.ai_custom_url), isError = state.customError)
         IrisTextField(model, { model = it }, stringResource(R.string.ai_model))
         IrisTextField(key, { key = it }, stringResource(R.string.ai_key_label), secret = true)
