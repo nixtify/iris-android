@@ -57,8 +57,8 @@
     <string name="agent_fail_after_actions">%1$s Part of your request was already running, so I do not start it again from the beginning.</string>
     <string name="agent_fail_done_before">%1$s Done before that: %2$s</string>
 
-    <string name="agent_notice_unreachable">%1$s cannot be reached right now. This answer comes from the phone.</string>
-    <string name="agent_notice_offline">No internet. This answer comes from the phone.</string>
+    <string name="notice_unreachable">%1$s cannot be reached right now. This answer comes from the phone.</string>
+    <string name="notice_offline">No internet. This answer comes from the phone.</string>
     <string name="agent_open_settings">AI settings</string>
     <string name="agent_send_again">Send again</string>
     <string name="agent_truncated">(The answer was cut off.)</string>

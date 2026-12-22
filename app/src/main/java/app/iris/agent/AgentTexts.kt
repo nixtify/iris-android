@@ -90,8 +90,8 @@ internal class AgentTexts(private val context: Context, private val lang: String
         if (done.isEmpty()) say(R.string.agent_fail_after_actions, failure(error)) else say(R.string.agent_fail_done_before, failure(error), done.joinToString(" "))
 
     fun thinking(): String = say(R.string.agent_status_thinking, service())
-    fun unreachable(): String = say(R.string.agent_notice_unreachable, service())
-    fun offline(): String = say(R.string.agent_notice_offline)
+    fun unreachable(): String = say(R.string.notice_unreachable, service())
+    fun offline(): String = say(R.string.notice_offline)
     fun truncated(): String = say(R.string.agent_truncated)
     fun onlyTalks(): String = say(R.string.agent_only_talks, service())
     fun declined(): String = say(R.string.agent_confirm_no)
