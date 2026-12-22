@@ -61,6 +61,7 @@ hier ein.
 | Android an den Agent angeschlossen (A1, Teil 1) | jede Anfrage läuft über `agent_turn`, die Rückfrage vor einer Aktion steht im Chat, Zustimmung gilt pro Anbieter; der alte JSON-Plan ist entfernt. Es fehlen aus A1: Capability-Registry, Vorschau-Panel, Streaming im Chat, Modi-UI mit Standard "Nur KI" (bis dahin legt der Regler "KI-Einsatz" den Modus fest) |
 | Mehrere Tool-Aufrufe pro Runde (A2) | im Core (#20), lesende Aktionen laufen gleichzeitig, und in der App; ob ein echtes Modell seine Aufrufe bündelt, zeigt erst ein Lauf mit Schlüssel |
 | Modelle, die nur reden (Lumo, Ende-zu-Ende-verschlüsselte, solche ohne Tools) | das Handy antwortet, Gespräch und Wissensfragen gehen nach den Schaltern in den Einstellungen an das Modell; handeln können sie nicht |
+| Design-Spec (J0) | `docs/DESIGN.md` mit Skizzen (22.12.); acht Punkte darin gelten vorläufig, bis sie einzeln bestätigt sind |
 | Notizen | flache Liste, je Notiz max. 200 Zeichen |
 | Listen | Einträge mit Haken, keine Mengen, keine Abschnitte |
 | Gedächtnis | einzelne Fakten bis 200 Zeichen, bis 8 KiB im Prompt |
