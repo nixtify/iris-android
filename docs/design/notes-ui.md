@@ -1,0 +1,92 @@
+# Notizen
+
+Teil der Design-Linie, ergänzt `docs/DESIGN.md`. Gilt für Paket 2.3 (a Ordner und Suche, b Lesen und Bearbeiten). Raster,
+Farben, Bewegung und Zugänglichkeit stehen dort und werden hier nicht wiederholt. Markierungen wie dort; [vorläufig N]
+verweist auf die Tabelle in Abschnitt 13. Die Bilder sind Compose-Renderings aus dem echten Theme; alle Notizen sind erfunden.
+
+| Übersicht | Im Ordner, sortiert "Manuell" | Sortieren |
+|---|---|---|
+| ![](sketches/notes-light.png) | ![](sketches/notes-folder-light.png) | ![](sketches/notes-sort-light.png) |
+| ![](sketches/notes-dark.png) | ![](sketches/notes-folder-dark.png) | ![](sketches/notes-sort-dark.png) |
+
+## Ordner
+
+- **Kopf** wie in J3, höchstens 128 dp offen, 64 dp zu. Suche, Sortierung und "⋮" sind Symbole in der Leiste und kosten
+  keine eigene Zeile. Im Menü "⋮" stehen "Neuer Ordner" und "Auswählen", im Ordner dazu "Umbenennen", "Verschieben" und "Löschen".
+- **Unter dem Kopf** stehen 48 dp, die stehen bleiben: ganz oben im Baum die Reiter, in einem Ordner der **Pfad**. Der
+  Ordner selbst ist der Titel, der Pfad nennt nur, was darüber liegt. Jeder Teil ist ein Knopf (mindestens 48 dp hoch).
+  Passt er nicht, bleibt der direkte Elternordner ganz, der Rest wird "…"; ein Tipp darauf zeigt die ausgelassenen Ordner.
+- **Drei Gruppen** mit 12 dp Abstand, ohne Überschriften: Ordner, Angepinntes, Notizen. Leere Gruppen fehlen. Dass eine
+  Notiz angepinnt ist, zeigt die Nadel rechts, für TalkBack als Wort.
+- **Ordnerzeile:** Ordner-Symbol im Ton der Seite (Violett), Name, Anzahl mit allen Unterordnern, Pfeil.
+- **Notizzeile:** Titel (`titleMedium`, höchstens zwei Zeilen), erste Textzeile ohne Markdown-Zeichen (eine Zeile), dann
+  Datum und Schlagworte. Das Datum ist das, nach dem sortiert wird: bei "Erstellt" das der Anlage, sonst das der Änderung.
+- **Anlegen:** Der Knopf "Neue Notiz" legt im offenen Ordner an und öffnet gleich das Bearbeiten.
+- **Leerer Ordner:** `OrionEmptyState` mit "Hier ist noch nichts" und dem Knopf.
+
+**Sortieren** öffnet unten ein Fenster: wonach, darunter die Richtung in Worten, die zur Wahl passen ("Neueste zuerst" /
+"Älteste zuerst", "A bis Z" / "Z bis A"). Bei "Manuell" fehlt die Richtung. Eine Wahl wirkt sofort und gilt für diesen
+Ordner. Griffe zum Ziehen erscheinen nur bei "Manuell"; TalkBack hat dort "Nach oben" und "Nach unten".
+
+| Suche | Auswahl | 320 dp, 160 % Schrift |
+|---|---|---|
+| ![](sketches/notes-search-light.png) | ![](sketches/notes-select-light.png) | ![](sketches/notes-320dp-160pct-light.png) |
+| ![](sketches/notes-search-dark.png) | ![](sketches/notes-select-dark.png) | ![](sketches/notes-320dp-160pct-dark.png) |
+
+**Suche** ersetzt den Kopf durch ein Feld und sucht immer in allen Ordnern. Jeder Treffer zeigt Titel, Fundstelle mit
+hervorgehobenem Wort (`tertiaryContainer`) und den Ordner. Bei ein oder zwei Zeichen steht unter dem Feld "Sucht nur in
+Titeln, ab drei Zeichen auch im Text". Ohne Treffer: "Nichts gefunden für …".
+
+**Auswahl** beginnt mit langem Drücken oder über "⋮". Die Leiste nennt die Anzahl und bietet Verschieben, Schlagworte und
+Löschen, ✕ und Zurück beenden sie. Gewählte Zeilen haben Haken und Farbe. Ordner lassen sich genauso wählen. Danach meldet eine Snackbar mit
+"Rückgängig" den ganzen Schritt ("2 Notizen gelöscht"). Nur ein voller Ordner fragt vorher, mit der Anzahl.
+
+**Fenster:** Neuer Ordner und Umbenennen öffnen unten ein Fenster mit einem Feld, Verschieben eine Liste der Ordner mit
+Einrückung, Schlagworte eine Liste zum Anhaken mit "Neues Schlagwort". Lehnt der Core etwas ab, steht der Grund als Satz am
+Feld und das Fenster bleibt offen: "Hier gibt es schon einen Ordner Mathe." Einen Ordner in sich selbst zu verschieben geht nicht:
+Er und seine Unterordner sind in der Auswahl gesperrt.
+
+## Lesen und Bearbeiten
+
+| Lesen | Bearbeiten | Gleichzeitig geändert | 320 dp, 160 % Schrift |
+|---|---|---|---|
+| ![](sketches/note-read-light.png) | ![](sketches/note-edit-light.png) | ![](sketches/note-conflict-light.png) | ![](sketches/note-edit-320dp-160pct-light.png) |
+| ![](sketches/note-read-dark.png) | ![](sketches/note-edit-dark.png) | ![](sketches/note-conflict-dark.png) | ![](sketches/note-edit-320dp-160pct-dark.png) |
+
+- **Eine Seite, zwei Zustände.** Titel und Text behalten beim Wechsel Schriftgröße und linken Rand. Beim Bearbeiten
+  verschwinden Ordner, Datum und Schlagworte, damit über der Tastatur mehr Text steht.
+- **Zum Bearbeiten** führt ein Tipp in den Text, der Cursor steht dann an dieser Stelle, oder der Stift unten rechts
+  [vorläufig 12]. Den Stift braucht es für TalkBack und für kurze Notizen. Ein Tipp auf einen Haken hakt nur ab, ein Tipp
+  auf einen Link öffnet ihn.
+- **"Fertig"** und Zurück beenden das Bearbeiten, ein zweites Zurück verlässt die Notiz. Einen Knopf zum Speichern gibt es
+  nicht. Neben dem Pfeil steht "Gespeichert", beim Schreiben "Speichert …", bei einem Fehler "Nicht gespeichert" mit
+  "Erneut" in `error`.
+- **Text:** `bodyLarge`, Titel `headlineMedium`, Überschriften in drei Größen (`titleLarge`, `titleMedium`,
+  `titleSmall`), tiefere Ebenen wie die dritte. Zitat mit 3-dp-Strich in `primary`, Code in `surfaceContainerHigh`.
+- **Markdown-Zeichen** stehen beim Bearbeiten blass da (`outline`). Eine Ausnahme sind Haken: `- [ ]` bleibt im Text und
+  behält seine Breite, darüber wird ein Kästchen gezeichnet. So springt der Cursor nicht, und niemand liest eckige
+  Klammern. Ob das im Textfeld sauber geht, ist **nicht geprüft**; das klärt 2.3b zuerst, sonst stehen auch diese Zeichen blass da.
+- **Haken** haben beim Lesen eine 48 dp hohe Zeile. Beim Bearbeiten richtet sich die Zeile nach dem Text, die Tippfläche
+  bleibt mindestens 48 dp breit. Erledigtes ist durchgestrichen und `onSurfaceVariant`.
+
+**Leiste über der Tastatur** [neu: 2.3b, `FormatBar`]: 52 dp, Knöpfe mit 48 dp Tippfläche in dieser Reihenfolge: Überschrift,
+fett, kursiv, Haken, Aufzählung, Nummern, Einrücken, dann fest am rechten Rand Rückgängig. Was an der Schreibstelle gilt,
+ist hinterlegt (`secondaryContainer`). Passt sie nicht, scrollt der linke Teil seitlich, Rückgängig bleibt stehen. Mehrmaliges
+Tippen auf Überschrift geht durch die drei Größen und zurück zu Text.
+
+**Ohne Titel:** Der Core verlangt einen Titel. Bleibt das Feld leer, wird beim Verlassen die erste Textzeile zum Titel, höchstens 200
+Zeichen lang. Eine Notiz ohne Titel und ohne Text wird nicht angelegt.
+
+**Gleichzeitig geändert:** Unter der Leiste steht eine Fläche in `tertiaryContainer`: "Iris hat diese Notiz gerade
+geändert." mit "Meine behalten" und "Neue laden". Der Text darunter bleibt, wie er ist, und das Schreiben geht weiter.
+Beides lässt sich rückgängig machen. TalkBack sagt die Zeile an, der Fokus bleibt im Text. Wurde
+die Notiz inzwischen gelöscht, heißt es "Diese Notiz wurde gelöscht." mit "Wiederherstellen" und "Schließen".
+
+**Links:** Zeigt der Text eine andere Adresse als das Ziel, fragt ein Fenster "Diese Adresse öffnen?" und nennt das Ziel
+ganz.
+
+## Was der Core dafür noch liefern muss
+
+Stand iris-core `main` am 22.12.2026, `crates/iris-store/src/notes/`: Eine Notiz in der Liste hat keine erste Textzeile
+(`listing.rs`, `Note`), ein Ordner keine Anzahl (`Folder`), ein Treffer keine Fundstelle (`search.rs`). Ohne einen
+kleinen Core-PR müsste die App für jede Zeile die ganze Notiz laden.

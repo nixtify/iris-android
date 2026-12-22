@@ -10,7 +10,8 @@ die Orion-Bausteine (`docs/ORION_UI.md`), Farben nur aus dem Theme. Was neu ist,
 Menüs werden flacher, Vorschauen öffnen sich im Chat statt darüber.
 
 **Einzelne Seiten** haben eine eigene Datei, damit diese hier lesbar bleibt: [Persönlichkeit](design/persona.md) (1.13c,
-1.21). Offene Fragen aller Dateien stehen gesammelt in Abschnitt 13.
+1.21), [Notizen](design/notes-ui.md) (2.3) und [Aufgaben](design/tasks-ui.md) (2.5).
+Offene Fragen aller Dateien stehen gesammelt in Abschnitt 13.
 
 **Zuständigkeit:** Diese Datei sagt, wie etwas aussieht und sich anfühlt. Was der Core speichert, entscheidet und
 meldet, steht in den ADRs (vor allem core `docs/adr/0009`) und in `docs/ROADMAP.md`; bei Widerspruch gelten die.
@@ -74,6 +75,8 @@ Präfix der Spalte "Schlüssel".
 | Eingabeleiste | Input bar | `home_` (Bestand) | Textfeld und Mikrofon unten. |
 | Erinnerungen & Timer, Listen & Notizen | Reminders & timers, Lists & notes | `library_` (Bestand) | Die zwei Menüs. Mit Paket 2.4 heißt das zweite "Aufgaben & Notizen" [vorläufig 4]. |
 | Persönlichkeit | Personality | `persona_` | Die Einstellungsseite für Charakter, Regler und Anrede. Der Charakter ist, wer spricht; ein Regler hat benannte Stufen. |
+| Notiz, Ordner, Schlagwort | Note, Folder, Tag | `notes_` | Eine Notiz hat Titel und Text und liegt in einem Ordner. Schlagworte teilen sich Notizen und Aufgaben. |
+| Liste, Abschnitt, Eintrag, Unteraufgabe | List, Section, Item, Subtask | `tasks_` | "Aufgaben" heißt der Reiter; in einer Liste stehen Einträge, denn "15 Brötchen" ist keine Aufgabe. |
 
 Verboten in der UI: "Session", "Prompt", "Tool", "Briefing", "Glance", "Canvas", "Persona". Das sind Wörter für Entwickler.
 
@@ -587,6 +590,9 @@ Begriffe; sie bekommt kein eigenes Design.
 | `DialItem` (Regler mit benannten Stufen) | neu, aus `AiLevelSlider` | 1.13c |
 | Unterseiten der Einstellungen mit Farbe und Symbol | Umbau: `SettingsScreenScaffold` findet das Aussehen heute nur über den Titel der Seite | 1.13c |
 | Snackbar auf Einstellungsseiten ("Rückgängig", "Jetzt verwenden") | neu im Gerüst `SettingsScreenScaffold` | 1.13c |
+| `FormatBar` (Leiste über der Tastatur) | neu | 2.3b |
+| `TaskRow` (Eintrag, zeigt nur Gesetztes) | neu | 2.5a |
+| Sortierfenster (Notizen und Aufgaben) | neu | 2.3a |
 
 ## 13. Vorläufig entschieden
 
@@ -608,3 +614,6 @@ derselben Nummer im Text.
 | 9 | Wo steht die Persönlichkeit? | Als eigene Kachel in den Einstellungen, damit man sie findet. | Als Abschnitt auf der Seite KI-Assistent. | 1.13c |
 | 10 | Wie heißt die App, wenn ein anderer Charakter spricht? | Weiter Iris, auch im Kopf und beim Aktivierungswort. Der Name des Charakters steht nur auf der Seite Persönlichkeit. | Der Name des Charakters steht auch oben im Chat. | 1.13c |
 | 11 | Zeigt jeder Regler einen Beispielsatz? | Ja, einen kurzen je Stufe, fest im Charakter hinterlegt (`example`), also ohne Kosten. Er geht nie ans Modell. | Nur die Beschreibung. | 1.13a, 1.13c |
+| 12 | Wie beginnt man, eine Notiz zu bearbeiten? | Tipp in den Text, der Cursor steht gleich dort, oder Tipp auf den Stift. | Nur der Stift; dann öffnet ein versehentlicher Tipp nie die Tastatur. | 2.3b |
+| 13 | Zeigt die Liste Unteraufgaben sofort? | Nein, eingeklappt mit "1 von 3". Ein Tipp darauf zeigt sie zum Abhaken. | Immer offen; lange Listen werden dann schnell unübersichtlich. | 2.5a |
+| 14 | Wohin geht ein erledigter Eintrag? | Nach zwei Sekunden nach unten zu "Erledigt", eingeklappt. | Er bleibt durchgestrichen an seinem Platz, bis man aufräumt. | 2.5a |
