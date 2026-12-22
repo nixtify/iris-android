@@ -142,7 +142,7 @@ internal class AgentAnswers(
                 when (act.label) { "op_confirm" -> true; "op_deny" -> false; else -> null }
             }
         }
-        if (yes == null && Fallback.wordCount(input) <= 2) { log.skill = "agent"; return Reply(texts.yesOrNo(open.question), ok = false) }
+        if (yes == null && Fallback.wordCount(input) <= 2) { log.skill = "agent"; conv.pending = open; return Reply(texts.yesOrNo(open.question), ok = false) }
         conv.pending = null
         if (yes == null) { turns.drop(); return null }
         if (yes) open.service?.let(lookups::allow)

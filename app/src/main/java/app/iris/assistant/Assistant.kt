@@ -117,6 +117,7 @@ class Assistant internal constructor(
     private suspend fun respondTurn(input: String, pickedToken: String?): Reply {
         status.value = null
         log.reset(); agent.begin()
+        if (conv.lapsed() is Pending.AgentConfirm) agent.drop()
         if (awaitingAnswer) log.holds += Privacy.DIALOG
         val answered = try {
             if (pickedToken != null) {
