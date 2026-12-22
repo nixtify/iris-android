@@ -22,17 +22,17 @@ sealed interface AgentResult {
 
     enum class Fallback { LOCAL, LOCAL_WITH_NOTICE, ERROR }
 
-    /** An action that was carried out. */
-    data class Action(val id: String, val args: JSONObject)
+    /** An action that was tried; [ok]: it worked. */
+    data class Action(val id: String, val args: JSONObject, val ok: Boolean)
 
-    /** The [actions] carried out so far, and what the core's own skills said to them (with their entries). */
+    /** The [actions] tried so far, and what the core's own skills said to them (with their entries). */
     data class Done(val actions: List<Action> = emptyList(), val replies: List<CoreReply> = emptyList())
 
     companion object {
         fun parse(json: JSONObject): AgentResult {
             val reason = json.optString("reason")
             val done = Done(
-                json.optJSONArray("done").rows { Action(it.optString("id"), it.optJSONObject("args") ?: JSONObject()) },
+                json.optJSONArray("done").rows { Action(it.optString("id"), it.optJSONObject("args") ?: JSONObject(), it.optJSONObject("result")?.optBoolean("ok") ?: false) },
                 json.optJSONArray("replies").rows(CoreBridge::reply),
             )
             return when (json.optString("kind")) {

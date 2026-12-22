@@ -93,15 +93,22 @@ class Assistant internal constructor(
     /** True while Iris has asked something back and waits for the answer (so voice mode can reopen the microphone). */
     val awaitingAnswer: Boolean get() = conv.awaitingAnswer
 
-    /** The answer to one line, also noted in the short shared memory and (only if the user turned it on) the on-device log. */
-    suspend fun respond(input: String): Reply = respondTurn(input, null)
+    /**
+     * The answer to one line, also noted in the short shared memory and (only if the user turned it on) the on-device log. The chat and
+     * the assistant window share this one assistant; [window] tells them apart (any object of the window's own).
+     */
+    suspend fun respond(input: String, window: Any? = null): Reply = respondTurn(input, null, window)
 
     /** A tap selects an exact, still-current offer; it is not transcribed or classified again. */
-    suspend fun chooseSuggestion(token: String): Reply = respondTurn("", token)
+    suspend fun chooseSuggestion(token: String, window: Any? = null): Reply = respondTurn("", token, window)
     fun dismissSuggestions() { conv.offers = emptyList() }
 
-    /** The user dismissed whatever Iris was waiting for (a swipe, the end of the voice conversation): all open questions go, and nothing else. */
-    fun cancelOpenQuestion() {
+    /**
+     * The user dismissed whatever Iris was waiting for in [window] (a swipe, the end of the voice conversation): all open questions go,
+     * and nothing else. A question asked in the other window stays, because it can still be read and answered there.
+     */
+    fun cancelOpenQuestion(window: Any? = null) {
+        if (conv.window !== window) return
         if (conv.pending is Pending.AgentConfirm) agent.drop()
         conv.cancelOpenQuestion()
     }
@@ -114,8 +121,9 @@ class Assistant internal constructor(
 
     fun launch(pkg: String?, url: String?): Boolean = phone.launch(pkg, url)
 
-    private suspend fun respondTurn(input: String, pickedToken: String?): Reply {
+    private suspend fun respondTurn(input: String, pickedToken: String?, window: Any?): Reply {
         status.value = null
+        conv.window = window
         log.reset(); agent.begin()
         if (conv.lapsed() is Pending.AgentConfirm) agent.drop()
         if (awaitingAnswer) log.holds += Privacy.DIALOG
