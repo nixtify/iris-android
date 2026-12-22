@@ -2,12 +2,10 @@ package app.iris.ui
 
 import android.app.Application
 import android.content.Context
-import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ApplicationProvider
 import app.iris.agent.FakeModel
 import app.iris.assistant.Assistant
 import app.iris.assistant.Reply
-import app.iris.assistant.VoiceOutput
 import app.iris.core.CoreBridge
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
@@ -15,9 +13,6 @@ import app.iris.local.LocalStore
 import app.iris.skills.OnlineConsent
 import app.iris.skills.OnlineLookup
 import app.iris.skills.OnlineService
-import app.iris.voice.SpeechInput
-import com.anisync.android.data.AppSettings
-import com.anisync.android.presentation.home.HomeViewModel
 import java.time.Duration
 import java.util.Locale
 import okhttp3.HttpUrl
@@ -163,20 +158,6 @@ class AgentConfirmTest {
         model.says("Ist gelöscht.")
         assistant.say("Ja")
         assertTrue(notes().isEmpty())
-    }
-
-    /** Leaving for a moment keeps the question, which is still on the screen; when the conversation is gone, so is the question. */
-    @Test fun theQuestionGoesWithTheConversationThatShowsIt() {
-        val chat = HomeViewModel(SpeechInput(context), assistant, VoiceOutput(context), context, AppSettings(context))
-        val screen = ViewModelStore().apply { put("chat", chat) }
-        asksToDelete()
-        chat.pauseInteraction()
-        assertTrue(assistant.awaitingAnswer)
-        screen.clear()
-        assertFalse(assistant.awaitingAnswer)
-        model.says("Womit?")
-        assistant.say("Ja")
-        assertEquals(listOf("Zahlencode Fahrradschloss"), notes())
     }
 
     /** The first lookup of lyrics names the service; the yes is remembered for it, and only the yes sends the title. */

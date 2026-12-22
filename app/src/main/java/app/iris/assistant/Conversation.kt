@@ -24,6 +24,9 @@ internal class Conversation(private val appSettings: AppSettings) {
     /** Forgets a question that was open for too long and returns it. */
     fun lapsed(): Pending? = asked?.takeIf { pending == null }?.also { asked = null }
 
+    /** The window the last line was said in. What Iris asks back belongs to it: the other window neither shows the question nor ends it. */
+    var window: Any? = null
+
     /** The phone itself answered the last line, not a language model (which does not know that answer). */
     var phoneAnswered = false
 

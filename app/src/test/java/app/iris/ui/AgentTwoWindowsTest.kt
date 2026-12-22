@@ -1,0 +1,105 @@
+package app.iris.ui
+
+import android.app.Application
+import androidx.lifecycle.ViewModelStore
+import androidx.test.core.app.ApplicationProvider
+import app.iris.agent.FakeModel
+import app.iris.assistant.Assistant
+import app.iris.assistant.VoiceOutput
+import app.iris.local.EntryKind
+import app.iris.local.LocalEntry
+import app.iris.local.LocalStore
+import app.iris.voice.SpeechInput
+import com.anisync.android.data.AppSettings
+import com.anisync.android.presentation.home.HomeViewModel
+import com.anisync.android.presentation.home.Speaker
+import java.util.Locale
+import java.util.concurrent.TimeUnit
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
+
+/** The chat and the assistant window share one assistant: a question belongs to the window it was asked in and goes with it, not with the other. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = Application::class)
+class AgentTwoWindowsTest {
+    private val context = ApplicationProvider.getApplicationContext<Application>()
+    private val store = LocalStore(context)
+    private val model = FakeModel(context)
+    private lateinit var assistant: Assistant
+    private lateinit var chat: Window
+    private lateinit var overlay: Window
+
+    private inner class Window {
+        val view = HomeViewModel(SpeechInput(context), assistant, VoiceOutput(context), context, AppSettings(context))
+        private val screen = ViewModelStore().apply { put("window", view) }
+        fun close() = screen.clear()
+
+        /** Sends [text] and returns the answer. The test's thread is the main thread, which has to go on working meanwhile. */
+        fun say(text: String): String {
+            view.send(text)
+            val end = System.currentTimeMillis() + 20_000
+            fun answered() = view.lines.last().let { it.speaker == Speaker.IRIS && !it.working && it.text.isNotBlank() }
+            while (!answered() && System.currentTimeMillis() < end) { ShadowLooper.idleMainLooper(20, TimeUnit.MILLISECONDS); Thread.sleep(5) }
+            assertTrue(view.lines.map { it.text }.toString(), answered())
+            return view.lines.last().text
+        }
+    }
+
+    @Before fun setUp() {
+        Locale.setDefault(Locale.GERMAN)
+        EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }
+        store.put(LocalEntry(kind = EntryKind.NOTE, title = "Zahlencode Fahrradschloss"))
+        model.connect()
+        assistant = Assistant(context)
+        chat = Window(); overlay = Window()
+    }
+    @After fun tearDown() { chat.close(); overlay.close(); model.disconnect() }
+
+    private fun notes() = store.all(EntryKind.NOTE).map { it.title }
+
+    private fun Window.isAsked() {
+        model.calls("note_remove" to JSONObject().put("text", "Zahlencode Fahrradschloss"))
+        assertEquals("Soll ich die Notiz „Zahlencode Fahrradschloss“ löschen?", say("Lösch die Notiz mit dem Fahrradschloss"))
+    }
+
+    @Test fun closingTheOtherWindowLeavesTheQuestion() {
+        chat.isAsked()
+        chat.view.pauseInteraction()
+        overlay.close()
+        assertTrue(assistant.awaitingAnswer)
+        model.says("Ist gelöscht.")
+        assertEquals("Ist gelöscht.", chat.say("Ja"))
+        assertTrue(notes().isEmpty())
+    }
+
+    /** Leaving for a moment keeps the question, which is still on the screen; when the window is gone, so is the question. */
+    @Test fun closingTheWindowThatAskedEndsTheQuestion() {
+        overlay.isAsked()
+        overlay.view.pauseInteraction()
+        assertTrue(assistant.awaitingAnswer)
+        overlay.close()
+        assertFalse(assistant.awaitingAnswer)
+        model.says("Womit?")
+        assertEquals("Womit?", chat.say("Ja"))
+        assertEquals(listOf("Zahlencode Fahrradschloss"), notes())
+    }
+
+    /** What was last said in the other window settled the question there; closing the first one must not take the new one along. */
+    @Test fun theQuestionMovesToTheWindowThatWentOn() {
+        chat.isAsked()
+        overlay.isAsked()
+        chat.close()
+        assertTrue(assistant.awaitingAnswer)
+        overlay.close()
+        assertFalse(assistant.awaitingAnswer)
+    }
+}
