@@ -52,6 +52,9 @@ internal class AgentAnswers(
     /** A new line of the user begins. */
     fun begin() { failure = null; notice = null }
 
+    /** Whether a request goes to the model only when the phone does not understand it. */
+    val balanced: Boolean get() = AgentSettings.mode(context) == AgentSettings.Mode.BALANCED
+
     /** The model's answer to [input], or null when the core gave it to the phone, or the model failed and the phone steps in. */
     suspend fun turn(input: String, lang: String): Reply? = ask(input, lang, AgentSettings.mode(context))
 

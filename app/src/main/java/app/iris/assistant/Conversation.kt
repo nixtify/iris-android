@@ -24,6 +24,9 @@ internal class Conversation(private val appSettings: AppSettings) {
     /** Forgets a question that was open for too long and returns it. */
     fun lapsed(): Pending? = asked?.takeIf { pending == null }?.also { asked = null }
 
+    /** The phone itself answered the last line, not a language model (which does not know that answer). */
+    var phoneAnswered = false
+
     /** Last request, shown lists (lessons), recent contact / song / place. */
     val dialog = DialogState()
     /** Typed things shown earlier and carried values (place), 7 days. */
