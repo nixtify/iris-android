@@ -31,6 +31,8 @@ import app.iris.local.EntryKind
 import app.iris.local.Phone.allowNotifications
 import app.iris.local.Phone.closeChannel
 import app.iris.local.Phone.exactAlarms
+import app.iris.local.Phone.muteChannel
+import app.iris.local.Phone.openChannel
 import app.iris.local.Phone.restrictBattery
 import app.iris.local.RingFinding
 import app.iris.local.RingOutcome
@@ -114,6 +116,38 @@ class V2UiRenderTestRing {
         capture("ring-battery")
         compose.onAllNodesWithText("Einstellung öffnen")[0].performClick()
         compose.runOnIdle { assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, opened()?.action) }
+    }
+
+    private fun mutedCards(dark: Boolean) {
+        muteChannel(context, "iris-timer-alarm"); openChannel(context, "iris-reminders")
+        compose.setContent { Page(dark = dark) {
+            RingCard(ChatCard.Ring(setOf(timer.copy(outcome = RingOutcome.SOUNDLESS))))
+            RingCard(ChatCard.Ring(setOf(reminder, timer)))
+        } }
+        compose.onNodeWithText("Der Timer läuft, klingelt aber ohne Ton. Diese Art von Benachrichtigung ist für Iris stumm gestellt.").assertExists()
+        // what kept the timer from being set is gone. Muted never does, so the card says that it can be set; the reminder is heard
+        compose.onNodeWithText("Du kannst den Timer jetzt stellen, er klingelt aber ohne Ton. Diese Art von Benachrichtigung ist für Iris stumm gestellt.").assertExists()
+        compose.onAllNodesWithText("Kein Ton").assertCountEquals(2)
+        capture(if (dark) "ring-muted-dark" else "ring-muted-light")
+        compose.onAllNodesWithText("Einstellung öffnen")[0].performClick()
+        compose.runOnIdle { opened().let { assertEquals(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS to "iris-timer-alarm", it?.action to it?.getStringExtra(Settings.EXTRA_CHANNEL_ID)) } }
+    }
+
+    /** Only reminders are muted: the timer that was not set would be heard now. */
+    @Test fun aMutedReminderIsNoReasonForTheTimer() {
+        openChannel(context, "iris-timer-alarm"); muteChannel(context, "iris-reminders")
+        compose.setContent { Page { RingCard(ChatCard.Ring(setOf(reminder, timer))) } }
+        compose.onNodeWithText("Timer klingeln jetzt. Bitte stell den Timer noch einmal. Die Erinnerung ist gespeichert, kommt aber ohne Ton. Diese Art von Benachrichtigung ist für Iris stumm gestellt.").assertExists()
+    }
+
+    @Test fun aMutedChannelLight() = mutedCards(dark = false)
+    @Test fun aMutedChannelDark() = mutedCards(dark = true)
+
+    @Test @Config(qualifiers = "de-rDE-w320dp-h1100dp-xhdpi")
+    fun aMutedChannelWithLargeTextOnASmallPhone() {
+        for (id in listOf("iris-timer-alarm", "iris-reminders")) muteChannel(context, id)
+        compose.setContent { Page(fontScale = 1.6f) { RingCard(ChatCard.Ring(setOf(timer, reminder).map { it.copy(outcome = RingOutcome.SOUNDLESS) }.toSet())) } }
+        capture("ring-muted-small-large-text")
     }
 
     @Test fun oneClosedChannelIsOpenedDirectly() {

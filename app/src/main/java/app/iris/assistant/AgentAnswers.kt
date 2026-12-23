@@ -138,7 +138,7 @@ internal class AgentAnswers(
         keepPrivate(done)
         // what the phone still lacks for a ring stands below, whatever else is shown
         val shown = shown(done, host)
-        val cards = cards(shown, host).takeLast(MAX_CARDS) + permissions.of(done.actions.drop(told))
+        val cards = cards(shown, host).takeLast(MAX_CARDS) + permissions.of(done.actions.drop(told), host.rings())
         fun reply(text: String, ok: Boolean = true) = Reply(text, ok = ok, card = cards.firstOrNull(), moreCards = cards.drop(1))
         return when (result) {
             is AgentResult.Answer -> {
