@@ -2,6 +2,8 @@
 <!-- The assistant's turns with the language model: what the phone does for them. -->
 <resources>
     <string name="agent_untitled">Ohne Titel</string>
+    <!-- behind a contact's name, when only another number of the same name has a label: "Sam (ohne Bezeichnung)" -->
+    <string name="agent_contact_no_label">ohne Bezeichnung</string>
     <string name="agent_charging">lädt</string>
     <string name="agent_status_weather">Wetterdaten werden abgerufen …</string>
     <string name="agent_status_calendar">Kalender wird durchsucht …</string>

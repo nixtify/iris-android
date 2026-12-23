@@ -30,9 +30,8 @@ internal class HostActions(
     capabilities: Lazy<Capabilities> = lazy { Capabilities.of(context) },
 ) {
     private val capabilities by capabilities
-    private val offered = OfferedChoices()
-    private val launch = LaunchActions(context.applicationContext, offered)
-    private val knowledge = KnowledgeActions(context.applicationContext, offered)
+    private val launch = LaunchActions(context.applicationContext)
+    private val knowledge = KnowledgeActions(context.applicationContext)
     private val forwardedActions: Map<String, HostAction> = buildMap {
         for (area in listOf(launch.actions, knowledge.actions, DeviceActions(context.applicationContext).actions, DayActions(context.applicationContext).actions,
             SchoolActions(untis).actions, AnimeActions(context.applicationContext).actions)) putAll(area)
