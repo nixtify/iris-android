@@ -25,6 +25,8 @@ data class Reply(
     val remedy: Remedy? = null,
     /** Nobody answered and nothing was done: the same line can be sent again as it is. */
     val retry: Boolean = false,
+    /** [text] is the model's (or its question), and may repeat what was looked up: as the core said it. Null for everything else, which the core takes for a yes. */
+    val informed: Boolean? = null,
 ) {
     /** This reply with [extra] below its other cards. */
     internal fun withCard(extra: ChatCard?): Reply = when {

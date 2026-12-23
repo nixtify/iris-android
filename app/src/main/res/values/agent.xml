@@ -2,6 +2,8 @@
 <!-- The assistant's turns with the language model: what the phone does for them. -->
 <resources>
     <string name="agent_untitled">Untitled</string>
+    <!-- behind a contact's name, when only another number of the same name has a label: "Sam (no label)" -->
+    <string name="agent_contact_no_label">no label</string>
     <string name="agent_charging">charging</string>
     <string name="agent_status_weather">Fetching the weather …</string>
     <string name="agent_status_calendar">Searching the calendar …</string>
@@ -17,12 +19,21 @@
     <string name="agent_own_server">Your AI server</string>
     <string name="agent_status_thinking">%1$s is thinking …</string>
 
-    <string name="agent_ask_alarm_dismiss_at">Shall I switch off the alarm at %1$s?</string>
+    <!-- %1$s is when the alarm rings: "at 7:00 AM", "tomorrow at 7:00 AM" -->
+    <string name="agent_ask_alarm_dismiss">Shall I switch off the alarm %1$s?</string>
+    <string name="agent_ask_alarm_dismiss_next_at">Shall I switch off the next alarm %1$s?</string>
     <string name="agent_ask_alarm_dismiss_next">Shall I switch off the next alarm?</string>
+    <string name="agent_ask_alarm_dismiss_ringing">Shall I switch off the alarm?</string>
+    <string name="agent_ask_alarm_or_next">If something else is ringing right now, it hits the next one: %1$s.</string>
+    <string name="agent_ask_alarm_or_unknown">If something else is ringing right now, it hits the next one in your clock app. I do not know when that rings.</string>
+    <string name="agent_ask_alarm_or_that_time">If something else is ringing right now, it hits the next one at that time.</string>
     <string name="agent_ask_reminder_delete">Shall I delete the reminder “%1$s”?</string>
     <string name="agent_ask_reminder_delete_at">Shall I delete the reminder “%1$s” (%2$s)?</string>
     <!-- a day and a time: "tomorrow at 4:00 PM" -->
     <string name="agent_moment">%1$s at %2$s</string>
+    <!-- a weekday or a date, and a time: "on Friday at 4:00 PM" -->
+    <string name="agent_moment_on">on %1$s at %2$s</string>
+    <string name="agent_at_time">at %1$s</string>
     <plurals name="agent_ask_reminder_clear_count">
         <item quantity="one">Shall I delete your open reminder?</item>
         <item quantity="other">Shall I delete all %1$d open reminders?</item>

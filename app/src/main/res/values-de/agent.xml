@@ -2,6 +2,8 @@
 <!-- The assistant's turns with the language model: what the phone does for them. -->
 <resources>
     <string name="agent_untitled">Ohne Titel</string>
+    <!-- behind a contact's name, when only another number of the same name has a label: "Sam (ohne Bezeichnung)" -->
+    <string name="agent_contact_no_label">ohne Bezeichnung</string>
     <string name="agent_charging">lädt</string>
     <string name="agent_status_weather">Wetterdaten werden abgerufen …</string>
     <string name="agent_status_calendar">Kalender wird durchsucht …</string>
@@ -17,12 +19,21 @@
     <string name="agent_own_server">Dein KI-Server</string>
     <string name="agent_status_thinking">%1$s denkt nach …</string>
 
-    <string name="agent_ask_alarm_dismiss_at">Soll ich den Wecker um %1$s ausschalten?</string>
+    <!-- %1$s is when the alarm rings: "um 07:00", "morgen um 07:00" -->
+    <string name="agent_ask_alarm_dismiss">Soll ich den Wecker %1$s ausschalten?</string>
+    <string name="agent_ask_alarm_dismiss_next_at">Soll ich den nächsten Wecker %1$s ausschalten?</string>
     <string name="agent_ask_alarm_dismiss_next">Soll ich den nächsten Wecker ausschalten?</string>
+    <string name="agent_ask_alarm_dismiss_ringing">Soll ich den Wecker ausschalten?</string>
+    <string name="agent_ask_alarm_or_next">Falls gerade etwas anderes klingelt, trifft es den nächsten: %1$s.</string>
+    <string name="agent_ask_alarm_or_unknown">Falls gerade etwas anderes klingelt, trifft es den nächsten in deiner Uhr-App. Wann der klingelt, weiß ich nicht.</string>
+    <string name="agent_ask_alarm_or_that_time">Falls gerade etwas anderes klingelt, trifft es den nächsten um diese Uhrzeit.</string>
     <string name="agent_ask_reminder_delete">Soll ich die Erinnerung „%1$s“ löschen?</string>
     <string name="agent_ask_reminder_delete_at">Soll ich die Erinnerung „%1$s“ (%2$s) löschen?</string>
     <!-- a day and a time: "morgen um 16:00" -->
     <string name="agent_moment">%1$s um %2$s</string>
+    <!-- a weekday or a date, and a time: "am Freitag um 16:00" -->
+    <string name="agent_moment_on">am %1$s um %2$s</string>
+    <string name="agent_at_time">um %1$s</string>
     <plurals name="agent_ask_reminder_clear_count">
         <item quantity="one">Soll ich deine offene Erinnerung löschen?</item>
         <item quantity="other">Soll ich alle %1$d offenen Erinnerungen löschen?</item>
