@@ -74,7 +74,6 @@
     <string name="pane_close">Schließen</string>
     <string name="pane_placeholder_settings">Wähle eine Einstellung, um sie hier anzupassen</string>
     <string name="onboarding_continue">Weiter</string>
-    <string name="onboarding_skip">Überspringen</string>
     <string name="onboarding_step_of">SCHRITT %1$d VON %2$d</string>
     <string name="alert_rate_limit_notice">Es wird langsamer geladen, um das Ratenlimit des Dienstes einzuhalten…</string>
     <string name="alert_retrying_in">Erneuter Versuch in %1$ds</string>
@@ -102,13 +101,6 @@
     <string name="voice_open_system_desc">Stimmen und Sprachen stellst du in der Engine selbst oder in Android ein</string>
     <string name="voice_speed">Sprechtempo</string>
     <string name="voice_speed_tap">zum Ändern tippen</string>
-    <string name="onb_listen_title">Wähle, wie ich zuhöre</string>
-    <string name="onb_listen_body">Dienst für die Spracheingabe.</string>
-    <string name="onb_speak_title">Wähle meine Stimme</string>
-    <string name="onb_speak_body">Engine für die Sprachausgabe.</string>
-    <string name="onb_models_note">Modelle verwaltet die Erkennungs-App.</string>
-    <string name="onb_voice_note">Engine jederzeit in den Einstellungen änderbar.</string>
-    <string name="onb_none_found">Auf diesem Handy wurde noch nichts gefunden.</string>
     <string name="settings_general">Allgemein</string>
     <string name="settings_general_desc">Sprache, Zeitformat und Bedienung</string>
     <string name="reminder_dest_local">Erinnerungen bleiben in Iris</string>

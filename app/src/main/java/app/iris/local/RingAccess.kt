@@ -53,6 +53,13 @@ class RingAccess(private val context: Context) {
     /** Nothing keeps an alarm from coming at its minute. */
     fun onTime(): Boolean = exactAllowed() && !batteryRestricted()
 
+    /** Everything that keeps timers and reminders from being heard, or from being on time. */
+    fun obstacles(): List<RingObstacle> = buildList {
+        if (!appAllowed()) add(RingObstacle.NOTIFICATIONS) else if (!notificationsAllowed()) add(RingObstacle.CHANNEL)
+        if (batteryRestricted()) add(RingObstacle.BATTERY)
+        if (!exactAllowed()) add(RingObstacle.EXACT_ALARMS)
+    }
+
     /** What still stands in the way of [findings] now; null when nothing does any more. */
     fun obstacle(findings: Collection<RingFinding>): RingObstacle? {
         return when {

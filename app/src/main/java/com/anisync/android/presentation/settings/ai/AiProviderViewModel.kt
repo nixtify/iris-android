@@ -7,6 +7,8 @@ import app.iris.agent.AgentSettings
 import app.iris.agent.AiConsent
 import app.iris.agent.AiMode
 import app.iris.agent.DefaultModel
+import app.iris.agent.KeyCheck
+import app.iris.agent.KeyState
 import app.iris.agent.NoModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -82,9 +84,16 @@ data class AiProviderUiState(
     val researchModel: String = "",
     /** The user agreed to sending knowledge questions to [research]. */
     val researchConsent: Boolean = false,
+    /** What [provider] said about the saved key; null when it was not asked. */
+    val keyCheck: KeyState? = null,
 ) {
     /** One switch for the person: on means the online AI is used and sending was allowed. */
     val online: Boolean get() = enabled && consent
+
+    /** Venice's catalog is known and does not list the default model: the user has to choose. */
+    val defaultMissing: Boolean get() = veniceModels.isNotEmpty() && veniceModel.isBlank()
+
+    fun checkOf(p: CloudProviderId): KeyState? = keyCheck.takeIf { p == provider }
 }
 
 /**
@@ -100,6 +109,9 @@ class AiProviderViewModel @Inject constructor(
     val state: StateFlow<AiProviderUiState> = _state
     private var veniceJob: kotlinx.coroutines.Job? = null
     private var veniceGeneration = 0
+    private var keyJob: kotlinx.coroutines.Job? = null
+    /** The provider that gave the answer in the state. */
+    private var checked: CloudProviderId? = null
 
     private fun read(old: AiProviderUiState? = null) = AiProviderUiState(
         provider = IrisCloudPreferences.provider(context),
@@ -134,6 +146,7 @@ class AiProviderViewModel @Inject constructor(
         veniceBusy = old?.veniceBusy ?: false,
         veniceFailed = old?.veniceFailed ?: false,
         veniceInspection = old?.veniceInspection,
+        keyCheck = old?.keyCheck,
         research = IrisCloudPreferences.researchProvider(context),
         researchConsent = IrisCloudPreferences.researchProvider(context)?.let { AiConsent.givenForResearch(context, it) } ?: false,
         researchModel = IrisCloudPreferences.researchModel(context),
@@ -169,7 +182,33 @@ class AiProviderViewModel @Inject constructor(
         }
     }
 
-    private fun syncVeniceModels(models: List<VeniceModel>) { DefaultModel.learn(context, models); refresh() }
+    private fun syncVeniceModels(models: List<VeniceModel>) {
+        DefaultModel.learn(context, models)
+        _state.value = _state.value.copy(veniceModels = models)
+        refresh()
+    }
+
+    /** Asks the provider in use whether it takes the saved key; no one is asked before the yes ([KeyCheck]). */
+    fun checkKey() {
+        keyJob?.cancel()
+        val provider = IrisCloudPreferences.provider(context)
+        val possible = KeyCheck.possible(context, provider)
+        _state.value = _state.value.copy(keyCheck = if (possible) KeyState.CHECKING else null)
+        if (!possible) return
+        keyJob = viewModelScope.launch {
+            val result = KeyCheck.run(context, provider)
+            checked = provider
+            _state.value = _state.value.copy(keyCheck = result)
+            if (result == KeyState.VALID && _state.value.veniceModels.isEmpty()) readVeniceCatalog()
+        }
+    }
+
+    /** Back on the page: the settings may have changed elsewhere, and there may be a connection or credit now. */
+    fun resume() {
+        refresh()
+        val state = _state.value
+        if (state.keyCheck != KeyState.CHECKING && (state.keyCheck != KeyState.VALID || checked != state.provider)) checkKey()
+    }
 
     fun setMode(mode: AgentSettings.Mode) { AiMode.choose(context, mode); refresh() }
     fun setCustomTools(on: Boolean) { IrisCloudPreferences.setCustomTools(context, on); refresh() }
@@ -193,7 +232,7 @@ class AiProviderViewModel @Inject constructor(
         }
     }
 
-    fun setProvider(p: CloudProviderId) { cancelVenice(); IrisCloudPreferences.setProvider(context, p); refresh() }
+    fun setProvider(p: CloudProviderId) { cancelVenice(); IrisCloudPreferences.setProvider(context, p); refresh(); checkKey() }
 
     private fun cancelVenice() {
         veniceGeneration++
@@ -202,10 +241,10 @@ class AiProviderViewModel @Inject constructor(
     }
     fun saveVeniceKey(key: String): Boolean {
         cancelVenice()
-        return try { IrisCloudPreferences.setVeniceKey(context, key); refresh(); readVeniceCatalog(); true }
+        return try { IrisCloudPreferences.setVeniceKey(context, key); refresh(); readVeniceCatalog(); checkKey(); true }
         catch (_: IllegalArgumentException) { _state.value = _state.value.copy(veniceKeyError = true); false }
     }
-    fun clearVeniceKey() { cancelVenice(); IrisCloudPreferences.clearVeniceKey(context); refresh() }
+    fun clearVeniceKey() { cancelVenice(); IrisCloudPreferences.clearVeniceKey(context); refresh(); checkKey() }
     fun setVeniceConsent(on: Boolean) { cancelVenice(); IrisCloudPreferences.setVeniceConsent(context, on); refresh() }
     fun selectVeniceModel(model: VeniceModel) { cancelVenice(); runCatching { IrisCloudPreferences.setVeniceModel(context, model) }; refresh() }
     fun setVeniceAnonymized(on: Boolean) { cancelVenice(); IrisCloudPreferences.setVeniceAnonymized(context, on); refresh() }
@@ -261,6 +300,7 @@ class AiProviderViewModel @Inject constructor(
         if (use == AiConsent.Use.RESEARCH) AiConsent.give(context, p, use)
         else { AiConsent.giveWithResearch(context, p); LumoPreferences.setEnabled(context, true) }
         choose(p, use)
+        if (use == AiConsent.Use.ASSISTANT) checkKey()
     }
 
     /** The page's single switch turned off: nothing is sent any more, and every yes is taken back. */
@@ -268,6 +308,7 @@ class AiProviderViewModel @Inject constructor(
         LumoPreferences.setEnabled(context, false)
         AiConsent.withdraw(context)
         refresh()
+        checkKey()
     }
 
     /** Choosing the provider starts Venice with the assistant's model; a model of its own is chosen with [selectVeniceResearch]. */
@@ -277,22 +318,18 @@ class AiProviderViewModel @Inject constructor(
         refresh()
     }
 
-    fun saveKey(key: String) {
-        try {
-            IrisCloudPreferences.setApiKey(context, key)
-            refresh()
-        } catch (_: IllegalArgumentException) {
-            _state.value = _state.value.copy(keyError = true)
-        }
-    }
+    /** False when it cannot be a key; the dialog then shows it. */
+    fun saveKey(key: String): Boolean =
+        try { IrisCloudPreferences.setApiKey(context, key); refresh(); checkKey(); true }
+        catch (_: IllegalArgumentException) { _state.value = _state.value.copy(keyError = true); false }
 
     /** False when the address or the model cannot be used; the dialog then shows it. */
     fun saveCustom(url: String, model: String, key: String): Boolean =
-        try { IrisCloudPreferences.setCustom(context, url, model, key); refresh(); true }
+        try { IrisCloudPreferences.setCustom(context, url, model, key); refresh(); checkKey(); true }
         catch (_: IllegalArgumentException) { _state.value = _state.value.copy(customError = true); false }
-    fun clearCustomKey() { IrisCloudPreferences.clearCustomKey(context); refresh() }
+    fun clearCustomKey() { IrisCloudPreferences.clearCustomKey(context); refresh(); checkKey() }
 
-    fun clearKey() { IrisCloudPreferences.clearApiKey(context); refresh() }
+    fun clearKey() { IrisCloudPreferences.clearApiKey(context); refresh(); checkKey() }
     fun setAllowPaid(on: Boolean) { IrisCloudPreferences.setAllowPaid(context, on); refresh() }
     fun setDenyDataCollection(on: Boolean) { IrisCloudPreferences.setDenyDataCollection(context, on); refresh() }
 

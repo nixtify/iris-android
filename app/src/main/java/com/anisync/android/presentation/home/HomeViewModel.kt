@@ -296,13 +296,6 @@ class HomeViewModel @Inject constructor(
     val lines = mutableStateListOf<Line>()
     var draft by mutableStateOf("")
     private var nextId = 0L
-    private var welcomed = false
-
-    fun ensureWelcome(text: String) {
-        if (welcomed) return
-        welcomed = true
-        lines += Line(nextId++, Speaker.SYSTEM, text, fresh = true)
-    }
 
     /** The user pressed send: show the line, let the assistant answer, then speak the answer if a voice is set up. */
     fun send(text: String) {

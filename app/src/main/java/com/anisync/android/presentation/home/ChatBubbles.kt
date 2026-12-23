@@ -33,7 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 /** Who said a line in the conversation. */
-enum class Speaker { USER, IRIS, SYSTEM }
+enum class Speaker { USER, IRIS }
 
 /**
  * One message bubble. Shapes use the same big-corner/small-corner rhythm as AniSync's grouped
@@ -58,11 +58,6 @@ fun ChatBubble(
         )
         Speaker.IRIS -> BubbleStyle(
             scheme.surfaceContainerHigh, scheme.onSurface,
-            RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 6.dp, bottomEnd = 24.dp),
-            Alignment.Start,
-        )
-        Speaker.SYSTEM -> BubbleStyle(
-            scheme.secondaryContainer.copy(alpha = 0.5f), scheme.onSecondaryContainer,
             RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 6.dp, bottomEnd = 24.dp),
             Alignment.Start,
         )

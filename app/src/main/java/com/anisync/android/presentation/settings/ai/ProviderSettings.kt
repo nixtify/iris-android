@@ -34,6 +34,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -45,9 +46,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.iris.agent.KeyState
 import com.anisync.android.R
 import com.anisync.android.presentation.settings.SettingsBlock
 import com.anisync.android.presentation.settings.SettingsGroup
@@ -64,24 +70,29 @@ import org.stypox.dicio.iris.provider.CloudProviderId
 import org.stypox.dicio.iris.provider.VeniceModel
 import org.stypox.dicio.iris.provider.VenicePrivacy
 
-/** What a provider needs before it can answer: a key, a server address, a sign-in, an approval. */
+/**
+ * What a provider needs before it can answer: a key, a server address, a sign-in, an approval. [setup]: only what is needed to get going, and
+ * before the user's yes ([AiProviderUiState.online]) nothing that would ask the provider anything.
+ */
 @Composable
-internal fun ProviderAccess(p: CloudProviderId, state: AiProviderUiState, viewModel: AiProviderViewModel, onLumoPage: () -> Unit, open: (AiSheet) -> Unit) {
+internal fun ProviderAccess(p: CloudProviderId, state: AiProviderUiState, viewModel: AiProviderViewModel, onLumoPage: () -> Unit, setup: Boolean = false,
+    open: (AiSheet) -> Unit) {
     val context = LocalContext.current
     when (p) {
         CloudProviderId.OPENROUTER -> {
-            KeyItem(stringResource(R.string.ai_key_openrouter), state.hasKey, onClick = { open(AiSheet.OPENROUTER_KEY) }, onRemove = viewModel::clearKey)
-            ConnectionCheck(state, viewModel, ready = state.hasKey)
+            KeyItem(stringResource(R.string.ai_key_openrouter), state.hasKey, state.checkOf(p), viewModel::checkKey, onClick = { open(AiSheet.OPENROUTER_KEY) }, onRemove = viewModel::clearKey)
+            if (!setup) ConnectionCheck(state, viewModel, ready = state.hasKey)
         }
         CloudProviderId.CUSTOM -> {
             SettingsItem(icon = Icons.Outlined.Dns, title = stringResource(R.string.ai_custom_server),
                 subtitle = state.customUrl.ifBlank { stringResource(R.string.ai_custom_setup) }, onClick = { open(AiSheet.CUSTOM) })
-            ConnectionCheck(state, viewModel, ready = state.customUrl.isNotBlank())
+            if (!setup) ConnectionCheck(state, viewModel, ready = state.customUrl.isNotBlank())
         }
         CloudProviderId.VENICE -> {
-            KeyItem(stringResource(R.string.venice_key), state.veniceHasKey, onClick = { open(AiSheet.VENICE_KEY) }, onRemove = viewModel::clearVeniceKey)
+            KeyItem(stringResource(R.string.venice_key), state.veniceHasKey, state.checkOf(p), viewModel::checkKey, onClick = { open(AiSheet.VENICE_KEY) }, onRemove = viewModel::clearVeniceKey)
             if (!state.veniceHasKey) SettingsItem(icon = Icons.AutoMirrored.Outlined.OpenInNew, title = stringResource(R.string.venice_account), subtitle = stringResource(R.string.venice_account_detail),
                 onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://venice.ai/settings/api"))) })
+            if (setup && !state.online) return
             SettingsItem(icon = Icons.Outlined.Memory, title = stringResource(R.string.ai_model), subtitle = if (state.veniceModel.isBlank()) stringResource(R.string.ai_model_none) else veniceModelName(state.veniceModel) + " · " + privacyName(state.venicePrivacy),
                 enabled = state.veniceHasKey && !state.veniceBusy, onClick = { open(AiSheet.VENICE_MODELS); viewModel.loadVeniceModels() })
             if (state.venicePrivacy == VenicePrivacy.E2EE) {
@@ -89,7 +100,7 @@ internal fun ProviderAccess(p: CloudProviderId, state: AiProviderUiState, viewMo
                     subtitle = stringResource(if (state.veniceTrust.isBlank()) R.string.venice_trust_missing else R.string.venice_trust_saved),
                     enabled = state.veniceHasKey && !state.veniceBusy, onClick = viewModel::inspectVenice,
                     trailingContent = { if (state.veniceTrust.isNotBlank()) IconButton(onClick = viewModel::clearVeniceTrust) { Icon(Icons.Outlined.Delete, stringResource(R.string.venice_forget_trust)) } })
-            } else if (state.veniceModel.isNotBlank()) {
+            } else if (state.veniceModel.isNotBlank() && !setup) {
                 if (state.veniceReasoningChoices.isNotEmpty())
                     SettingsItem(icon = Icons.Outlined.Psychology, title = stringResource(R.string.venice_reasoning),
                         subtitle = reasoningName(state.veniceReasoning, state.veniceDefaultEffort), onClick = { open(AiSheet.VENICE_REASONING) })
@@ -102,14 +113,16 @@ internal fun ProviderAccess(p: CloudProviderId, state: AiProviderUiState, viewMo
                         color = if (state.venicePrivacy == VenicePrivacy.ANONYMIZED && !state.veniceAnonymized) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            SwitchSettingsItem(icon = Icons.Outlined.Public, title = stringResource(R.string.venice_anonymized), subtitle = stringResource(R.string.venice_anonymized_detail),
+            if (!setup) SwitchSettingsItem(icon = Icons.Outlined.Public, title = stringResource(R.string.venice_anonymized), subtitle = stringResource(R.string.venice_anonymized_detail),
                 checked = state.veniceAnonymized, onCheckedChange = viewModel::setVeniceAnonymized)
-            SwitchSettingsItem(icon = Icons.Outlined.Payments, title = stringResource(R.string.venice_consent), subtitle = stringResource(R.string.venice_consent_detail),
+            // the yes in setup covers the bill
+            if (!setup || !state.veniceConsent) SwitchSettingsItem(icon = Icons.Outlined.Payments, title = stringResource(R.string.venice_consent), subtitle = stringResource(R.string.venice_consent_detail),
                 checked = state.veniceConsent, onCheckedChange = viewModel::setVeniceConsent)
             if (state.veniceBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (state.veniceFailed) SettingsBlock { Text(stringResource(R.string.venice_failed), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         }
         CloudProviderId.LUMO -> {
+            if (setup && !state.online) return
             val connection by LumoSession.connection.collectAsStateWithLifecycle()
             SettingsItem(icon = Icons.Outlined.Link, title = stringResource(R.string.lumo_status),
                 subtitle = stringResource(when {
@@ -119,7 +132,7 @@ internal fun ProviderAccess(p: CloudProviderId, state: AiProviderUiState, viewMo
                 }),
                 // ready: show the page; otherwise straight to Proton's sign-in
                 onClick = { if (!connection.pageReady) LumoSession.openLogin(); onLumoPage() })
-            LumoManage(state, viewModel, onLumoPage)
+            if (!setup) LumoManage(state, viewModel, onLumoPage)
         }
     }
 }
@@ -189,19 +202,41 @@ internal fun ResearchModelSheet(state: AiProviderUiState, viewModel: AiProviderV
     }
 }
 
+/** The key's row: whether there is one, and below it what the provider said about it. */
 @Composable
-private fun KeyItem(title: String, saved: Boolean, onClick: () -> Unit, onRemove: () -> Unit) {
+private fun KeyItem(title: String, saved: Boolean, check: KeyState?, onCheck: () -> Unit, onClick: () -> Unit, onRemove: () -> Unit) {
     SettingsItem(icon = Icons.Outlined.Key, title = title, subtitle = stringResource(if (saved) R.string.ai_key_saved else R.string.ai_key_missing), onClick = onClick,
         trailingContent = { if (saved) IconButton(onClick = onRemove) { Icon(Icons.Outlined.Delete, stringResource(R.string.ai_key_remove)) } })
+    if (saved) KeyResult(check, onCheck)
 }
 
 @Composable
-internal fun OpenRouterKeyDialog(state: AiProviderUiState, viewModel: AiProviderViewModel, onDone: () -> Unit) {
+private fun KeyResult(check: KeyState?, onCheck: () -> Unit) {
+    val text = when (check) {
+        null -> return
+        KeyState.CHECKING -> R.string.setup_key_checking
+        KeyState.VALID -> R.string.setup_key_valid
+        KeyState.REFUSED -> R.string.setup_key_refused
+        KeyState.NO_CREDIT -> R.string.setup_key_no_credit
+        KeyState.OFFLINE -> R.string.setup_key_offline
+        KeyState.UNCHECKED -> R.string.setup_key_unchecked
+    }
+    val wrong = check == KeyState.REFUSED || check == KeyState.NO_CREDIT || check == KeyState.OFFLINE
+    SettingsBlock {
+        // read out when it changes: the answer comes after the dialog is gone
+        Text(stringResource(text), Modifier.testTag("key-result").semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium,
+            color = if (wrong) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+        if (check.again) TextButton(onClick = onCheck) { Text(stringResource(R.string.setup_key_again)) }
+    }
+}
+
+@Composable
+internal fun OpenRouterKeyDialog(state: AiProviderUiState, viewModel: AiProviderViewModel, onSaved: () -> Unit, onDone: () -> Unit) {
     // API keys must not be saved into the Activity's saved instance state.
     var key by remember { mutableStateOf("") }
     IrisDialog(title = stringResource(R.string.ai_key_openrouter), confirmLabel = stringResource(R.string.ai_key_save), cancelLabel = stringResource(android.R.string.cancel),
-        confirmEnabled = key.isNotBlank(), onConfirm = { viewModel.saveKey(key); key = ""; onDone() }, onDismiss = onDone) {
-        IrisTextField(key, { key = it }, stringResource(R.string.ai_key_label), secret = true, isError = state.keyError)
+        confirmEnabled = key.isNotBlank(), onConfirm = { if (viewModel.saveKey(key)) { key = ""; onDone(); onSaved() } }, onDismiss = onDone, secure = true) {
+        IrisTextField(key, { key = it }, stringResource(R.string.ai_key_label), secret = true, isError = state.keyError, paste = true)
         if (state.keyError) Text(stringResource(R.string.ai_key_invalid), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
     }
 }
@@ -233,23 +268,23 @@ internal fun CustomServerDialog(state: AiProviderUiState, viewModel: AiProviderV
     var model by rememberSaveable { mutableStateOf(state.customModel) }
     var key by remember { mutableStateOf("") }
     IrisDialog(title = stringResource(R.string.ai_provider_custom), confirmLabel = stringResource(R.string.ai_key_save), cancelLabel = stringResource(android.R.string.cancel),
-        confirmEnabled = url.isNotBlank() && model.isNotBlank(), onConfirm = { if (viewModel.saveCustom(url, model, key)) { key = ""; onSaved() } }, onDismiss = onDismiss) {
+        confirmEnabled = url.isNotBlank() && model.isNotBlank(), onConfirm = { if (viewModel.saveCustom(url, model, key)) { key = ""; onSaved() } }, onDismiss = onDismiss, secure = true) {
         IrisTextField(url, { url = it }, stringResource(R.string.ai_custom_url), isError = state.customError)
         IrisTextField(model, { model = it }, stringResource(R.string.ai_model))
-        IrisTextField(key, { key = it }, stringResource(R.string.ai_key_label), secret = true)
+        IrisTextField(key, { key = it }, stringResource(R.string.ai_key_label), secret = true, paste = true)
     }
 }
 
 /** Venice's key dialog, model list and runtime approval; and Lumo's model and mode choices. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ProviderSheets(sheet: AiSheet?, state: AiProviderUiState, viewModel: AiProviderViewModel, onDone: () -> Unit) {
+internal fun ProviderSheets(sheet: AiSheet?, state: AiProviderUiState, viewModel: AiProviderViewModel, onKeySaved: () -> Unit = {}, onDone: () -> Unit) {
     when (sheet) {
         AiSheet.VENICE_KEY -> {
             var key by remember { mutableStateOf("") }
             IrisDialog(title = stringResource(R.string.venice_key), confirmLabel = stringResource(R.string.ai_key_save), cancelLabel = stringResource(android.R.string.cancel),
-                confirmEnabled = key.isNotBlank(), onConfirm = { if (viewModel.saveVeniceKey(key)) { key = ""; onDone() } }, onDismiss = { key = ""; onDone() }) {
-                IrisTextField(key, { key = it }, stringResource(R.string.ai_key_label), secret = true, isError = state.veniceKeyError)
+                confirmEnabled = key.isNotBlank(), onConfirm = { if (viewModel.saveVeniceKey(key)) { key = ""; onDone(); onKeySaved() } }, onDismiss = { key = ""; onDone() }, secure = true) {
+                IrisTextField(key, { key = it }, stringResource(R.string.ai_key_label), secret = true, isError = state.veniceKeyError, paste = true)
                 if (state.veniceKeyError) Text(stringResource(R.string.ai_key_invalid), color = MaterialTheme.colorScheme.error)
             }
         }

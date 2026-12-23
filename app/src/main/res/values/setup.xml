@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_open">Open setup</string>
+    <string name="setup_open_desc">Go through it page by page. Your settings stay.</string>
+    <string name="setup_paste">Paste</string>
+    <string name="welcome_ai_title">Ask anything</string>
+    <string name="welcome_ai_body">An online AI of your choice answers and helps with bigger tasks.</string>
+    <string name="setup_ai_title">Online AI</string>
+    <string name="setup_ai_body">With it Iris answers any question. Without it, timers, reminders, notes and lists still work on the phone.</string>
+    <string name="setup_ai_without">Without online AI</string>
+    <string name="setup_ai_nothing_sent">Nothing goes online until you agree.</string>
+    <string name="setup_ai_ask">Nothing goes online until you agree. “Continue” asks you, then the key is checked.</string>
+    <string name="setup_ai_no_default">Venice does not list the usual model right now. Please pick one under “Model”.</string>
+    <string name="setup_ai_billed">%1$s charges the requests to your account there.</string>
+    <string name="setup_ai_off">Off. Timers, reminders, notes and lists work on the phone. Iris cannot answer open questions then.</string>
+    <string name="setup_key_checking">Checking the key …</string>
+    <string name="setup_key_valid">The key works.</string>
+    <string name="setup_key_refused">The key was not accepted. Copy it again, it may be incomplete or expired.</string>
+    <string name="setup_key_no_credit">The key is right, but there is no credit on it.</string>
+    <string name="setup_key_offline">No connection. The key has not been checked yet.</string>
+    <string name="setup_key_unchecked">Not checked. Your first question will show whether the key works.</string>
+    <string name="setup_key_again">Check again</string>
+    <string name="setup_speech_title">Listening and speaking</string>
+    <string name="setup_speech_body">You can type everything too.</string>
+    <string name="setup_listen">Listening</string>
+    <string name="setup_speak">Speaking</string>
+    <string name="setup_try_listen">Say something</string>
+    <string name="setup_try_speak">Hear the voice</string>
+    <string name="setup_heard">Understood: “%1$s”</string>
+    <string name="setup_refused">Not allowed. A tap opens the Android settings.</string>
+    <string name="setup_ring_title">Ringing on time</string>
+    <string name="setup_ring_body">So that you hear timers and reminders.</string>
+    <string name="setup_ring_channel">Notifications for timers and reminders</string>
+    <string name="setup_ring_battery">Battery use in the background</string>
+    <string name="setup_ring_ok">Timers and reminders ring on time.</string>
+    <string name="setup_ring_late">Android restricts the battery use. It may ring too late.</string>
+    <string name="setup_assistant_on">The system gesture opens Iris.</string>
+    <string name="setup_assistant_off">The system gesture does not open Iris.</string>
+    <string name="setup_no_microphone">The microphone is not allowed.</string>
+    <string name="setup_done_title">This is where things stand</string>
+    <string name="setup_done_body">Tap a line to change it. You can do that later in the settings too.</string>
+    <string name="setup_done_works">Works</string>
+    <string name="setup_done_open">Off or still open</string>
+    <string name="setup_done_more">More, if you like</string>
+    <string name="setup_services">School, tasks, weather</string>
+    <string name="setup_services_desc">Connect what you use.</string>
+</resources>

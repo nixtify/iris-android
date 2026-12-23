@@ -71,7 +71,6 @@
     <string name="pane_close">بستن</string>
     <string name="pane_placeholder_settings">تنظیمی را برای ویرایش در اینجا انتخاب کنید</string>
     <string name="onboarding_continue">ادامه</string>
-    <string name="onboarding_skip">رد شدن</string>
     <string name="onboarding_step_of">مرحله %1$d از %2$d</string>
     <string name="alert_retrying_in">تلاش مجدد تا %1$d ثانیه دیگر</string>
     <string name="toast_title_validation">این ویرایش پذیرفته نشد</string>
