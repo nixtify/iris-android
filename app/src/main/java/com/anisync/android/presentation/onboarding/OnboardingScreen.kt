@@ -75,6 +75,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.iris.ui.motion.IrisMotion
 import com.anisync.android.R
 import com.anisync.android.presentation.onboarding.components.OnboardingBody
 import com.anisync.android.presentation.onboarding.components.OnboardingColumn
@@ -356,9 +357,9 @@ internal fun StepScaffold(
 @Composable
 internal fun WelcomeStep(onStart: () -> Unit) {
     val margin = onboardingMargin()
-    val motion by com.anisync.android.presentation.util.LocalAppSettings.current.bouncyAnimations.collectAsStateWithLifecycle()
+    val decorates = IrisMotion.level.decorates
     var shape by remember { androidx.compose.runtime.mutableIntStateOf(0) }
-    LaunchedEffect(motion) { while (motion) { kotlinx.coroutines.delay(2200); shape++ } }
+    LaunchedEffect(decorates) { while (decorates) { kotlinx.coroutines.delay(2200); shape++ } }
     val points = listOf(
         Triple(Icons.Outlined.Mic, R.string.welcome_voice_title, R.string.welcome_voice_body),
         Triple(Icons.Outlined.NotificationsActive, R.string.welcome_day_title, R.string.welcome_day_body),

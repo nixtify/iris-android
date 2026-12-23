@@ -30,10 +30,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableFloatStateOf
-import com.anisync.android.presentation.util.LocalAppSettings
+import app.iris.ui.motion.IrisMotion
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -51,8 +50,7 @@ import app.iris.assistant.StatusKind
 @Composable
 fun StatusCard(card: ChatCard.Status, modifier: Modifier = Modifier) {
     val on = card.kind == StatusKind.FLASHLIGHT_ON
-    val motion by LocalAppSettings.current.bouncyAnimations.collectAsState()
-    val glow by if (on && motion) rememberInfiniteTransition(label = "glow").animateFloat(0.55f, 1f, infiniteRepeatable(tween(1400), RepeatMode.Reverse), label = "g") else remember { mutableFloatStateOf(1f) }
+    val glow by if (on && IrisMotion.level.decorates) rememberInfiniteTransition(label = "glow").animateFloat(0.55f, 1f, infiniteRepeatable(tween(1400), RepeatMode.Reverse), label = "g") else remember { mutableFloatStateOf(1f) }
     val container = if (on) Color(0xFF4A3F00) else MaterialTheme.colorScheme.surfaceContainerHigh
     val accent = if (on) Color(0xFFFFD54F) else MaterialTheme.colorScheme.primary
     Surface(color = container, shape = MaterialTheme.shapes.extraLarge, modifier = modifier.fillMaxWidth()) {

@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import app.iris.assistant.Clarifier
+import app.iris.ui.motion.IrisMotion
 import com.anisync.android.R
 import kotlin.math.PI
 import kotlin.math.max
@@ -38,15 +39,17 @@ import kotlin.math.sin
 
 /** One Material surface group, anchored at the input's left edge. Gaps are genuinely transparent. */
 @Composable
-fun ClarifyCloud(suggestions: List<Clarifier.Offer>, motion: Boolean, onPick: (Clarifier.Offer) -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+fun ClarifyCloud(suggestions: List<Clarifier.Offer>, onPick: (Clarifier.Offer) -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     var shown by remember { mutableStateOf(suggestions.take(Clarifier.MAX)) }
     LaunchedEffect(suggestions) { if (suggestions.isNotEmpty()) shown = suggestions.take(Clarifier.MAX) }
+    val moves = IrisMotion.level.moves
+    val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     AnimatedVisibility(
         visible = suggestions.isNotEmpty(), modifier = modifier,
-        enter = scaleIn(if (motion) spring(.72f, Spring.StiffnessMediumLow) else tween(0), initialScale = .78f, transformOrigin = TransformOrigin(0f, 1f)) +
-            fadeIn(tween(if (motion) 130 else 0)) + slideInVertically(tween(if (motion) 210 else 0)) { it / 6 },
-        exit = scaleOut(tween(if (motion) 140 else 0), targetScale = .84f, transformOrigin = TransformOrigin(0f, 1f)) +
-            fadeOut(tween(if (motion) 130 else 0)) + slideOutVertically(tween(if (motion) 140 else 0)) { it / 5 },
+        enter = if (!moves) fadeIn(fade) else scaleIn(IrisMotion.bouncySpring(.72f, Spring.StiffnessMediumLow), initialScale = .78f, transformOrigin = TransformOrigin(0f, 1f)) +
+            fadeIn(tween(130)) + slideInVertically(tween(210)) { it / 6 },
+        exit = if (!moves) fadeOut(fade) else scaleOut(tween(140), targetScale = .84f, transformOrigin = TransformOrigin(0f, 1f)) +
+            fadeOut(tween(130)) + slideOutVertically(tween(140)) { it / 5 },
     ) {
         val threshold = with(LocalDensity.current) { 44.dp.toPx() }
         var dragged by remember { mutableFloatStateOf(0f) }
@@ -54,7 +57,7 @@ fun ClarifyCloud(suggestions: List<Clarifier.Offer>, motion: Boolean, onPick: (C
         val pane = stringResource(R.string.clarify_accessibility_title)
         val entries = if (suggestions.isNotEmpty()) suggestions.take(Clarifier.MAX) else shown
         val colors = MaterialTheme.colorScheme
-        val phase = if (motion) {
+        val phase = if (IrisMotion.level.decorates) {
             rememberInfiniteTransition(label = "thought-outline").animateFloat(0f, (2 * PI).toFloat(), infiniteRepeatable(tween(5800, easing = LinearEasing)), label = "breath")
         } else remember { mutableFloatStateOf(0f) }
         // Intrinsic width follows the longest label, capped only by the host pane. Long labels wrap.
