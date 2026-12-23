@@ -105,8 +105,25 @@ class ConfirmedTargetTest : StringSpec({
         contacts(contact("Oma", "0151 1111111"), contact("Oma", "+49 151 1111111"), contact("Oma", "+43 151 1111111")).aim("Oma", ::none).shouldBeInstanceOf<Aim.Offer<Entry>>()
         contacts(contact("Blumen", "0800 BLUMEN"), contact("Blumen", "0800 GARTEN")).aim("Blumen", ::none).shouldBeInstanceOf<Aim.Offer<Entry>>()
     }
-    "a contact without a name is not offered, because its name is the number" {
-        contacts(contact("+49 151 5551234", "+49 151 5551234"), contact("Sam", "0151 5555678")).offered("0151") shouldContainExactly listOf("Sam (Mobil)")
+    "a number saved with its country code and without it is one target in every country" {
+        fun one(short: String, full: String) = contacts(contact("Sam", short), contact("Sam", full)).aim("Sam", ::none)
+        for ((short, full) in listOf(
+            "555 123 4567" to "+1 555 123 4567", "1 555 123 4567" to "+1 555 123 4567", "612 345 678" to "+34 612 345 678", "12 34 56 78" to "+45 12 34 56 78",
+            "555 1234" to "+354 555 1234", "06 1234567" to "+39 06 1234567", "0151 5551234" to "0049 151 5551234",
+        )) one(short, full).shouldBeInstanceOf<Aim.Hit<Entry>>().value.number shouldBe full
+        // an emergency number, a piece of an area code, another country's number
+        for ((short, full) in listOf("112" to "+49 112", "9 1234567" to "+49 89 1234567", "0234567" to "+43 1 234567", "555 123 4567" to "+1 555 123 4568")) {
+            one(short, full).shouldBeInstanceOf<Aim.Offer<Entry>>()
+        }
+    }
+    "a contact without a name is not offered under any of its numbers, because its name is a number" {
+        val nameless = "+49 151 5551234"
+        contacts(contact(nameless, nameless), contact(nameless, "030 5559876", "Privat"), contact("Sam", "0151 5555678")).offered("0151") shouldContainExactly listOf("Sam (Mobil)")
+    }
+    "a name with a number in it is a name" {
+        for ((name, number) in listOf("Taxi 22456" to "22456", "Notruf 112" to "112")) {
+            contacts(contact(name, number)).aim(name, ::none).shouldBeInstanceOf<Aim.Hit<Entry>>().value.number shouldBe number
+        }
     }
     "a show goes by both titles, and two shows of one title by their number" {
         val shows = listOf(show(5, "Rei Zokuhen", "Beispielserie"), show(6, "Rei", "Beispielserie"), show(7, "Doppelt"), show(8, "Doppelt"))

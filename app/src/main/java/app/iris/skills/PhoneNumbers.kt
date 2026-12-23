@@ -24,6 +24,24 @@ object PhoneNumbers {
         return if (full) "+" + dialled(number.replace("(0)", "")).removePrefix("+").removePrefix("00") else dialled(number)
     }
 
-    private fun sameWithoutCountry(short: String, full: String): Boolean =
-        short.length > 1 && short.startsWith("0") && full.endsWith(short.drop(1)) && full.length - short.length in 1..3
+    /** Whether [full], which starts with "+", is [short] behind a country code. */
+    private fun sameWithoutCountry(short: String, full: String): Boolean {
+        // most countries put a zero before the number at home, others (USA, Spain, Poland, Denmark) nothing; in the USA the code itself may stand there without "+"
+        fun behindCode(home: String) = full.endsWith(home) && isCountry(full.dropLast(home.length))
+        return short.length > 1 && short.startsWith("0") && behindCode(short.drop(1)) || short.length >= SHORTEST && (full == "+$short" || behindCode(short))
+    }
+
+    /** "+49" is a country code, "+498" is one with the beginning of an area code behind it: no code is the beginning of another. */
+    private fun isCountry(start: String): Boolean = start.length == 1 + when {
+        start.length < 2 -> return false
+        start[1] in "17" -> 1
+        start.substring(1).take(2) in twoDigits -> 2
+        else -> 3
+    }
+
+    /** The country codes of two digits (ITU-T E.164). Behind "+1" and "+7" nothing follows, every other one has three. */
+    private val twoDigits = "20 27 30 31 32 33 34 36 39 40 41 43 44 45 46 47 48 49 51 52 53 54 55 56 57 58 60 61 62 63 64 65 66 81 82 84 86 90 91 92 93 94 95 98".split(" ").toSet()
+
+    /** A number without a zero in front must be at least this long to be a whole one: "112" is not "+49 112". */
+    private const val SHORTEST = 7
 }

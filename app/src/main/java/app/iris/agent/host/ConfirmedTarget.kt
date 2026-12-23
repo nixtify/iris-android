@@ -78,8 +78,8 @@ internal fun favoriteTargets(favorites: List<UserAction>): Targets<UserAction> =
  * four are the same too. When nine do not do, no choice leads to one number and nobody is called.
  */
 internal fun contactTargets(entries: List<ChatCard.Contacts.Entry>, noLabel: String): Targets<ChatCard.Contacts.Entry> {
-    // a contact saved without a name is listed under its number, which would then go to the model as a name
-    val named = entries.filterNot { it.name.filter(Char::isDigit) == it.number.filter(Char::isDigit) }
+    // Android lists a contact without a name under its first number, which would then go to the model as a name, with its other numbers too
+    val named = entries.filterNot { it.name.any(Char::isDigit) && it.name.none(Char::isLetter) }
     val numbers = named.groupBy { sameName(it.name) }.values.flatMap { same -> PhoneNumbers.distinct(same) { it.number } }
     return Targets(numbers.map { e ->
         val label = e.label?.takeIf { it.isNotBlank() }
