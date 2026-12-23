@@ -66,12 +66,12 @@ class AgentRingTest {
         assertTrue("no timer, no alarm, no countdown", titles(EntryKind.TIMER).isEmpty() && alarms(context).isEmpty() && shown(context).isEmpty())
     }
 
-    /** The server is gone after the timer was refused: Iris does not say that something was done, and the card is there. */
-    @Test fun aRefusedTimerIsNotCalledDoneWhenTheModelFails() {
+    /** The server is gone after the timer was refused: nothing was done, so the phone takes the request, and says why there is no timer. */
+    @Test fun afterARefusedTimerThePhoneStepsIn() {
         model.calls(timer); model.isUnreachable()
         val reply = assistant.say("Stell einen Timer auf fünf Minuten")
         assertFalse(reply.ok)
-        assertTrue(reply.text, reply.text.contains("Vielleicht ist ein Teil davon trotzdem erledigt"))
+        assertTrue(reply.text, reply.text.startsWith("Den Timer für 5 Minuten habe ich nicht gestellt."))
         assertEquals(setOf(RingFinding(EntryKind.TIMER, RingOutcome.NOT_SET)), ring(reply))
     }
 

@@ -14,7 +14,7 @@
     <string name="ai_rules_hint">Deine Regeln</string>
     <string name="ai_rules_save">Speichern</string>
     <string name="memory_use_title">Gedächtnis nutzen</string>
-    <string name="memory_use_desc">Was Iris sich gemerkt hat, geht mit deinen Anfragen an die Online-KI. Etwas Neues merkt sie sich nur mit einem Modell, das Werkzeuge benutzen kann, und fragt dich vorher. Aus: Es wird nichts gesendet und nichts gelöscht.</string>
+    <string name="memory_use_desc">Was Iris sich gemerkt hat, geht mit deinen Anfragen an die Online-KI. Etwas Neues merkt sie sich nur mit einem Modell, das Werkzeuge benutzen kann. Hat sie im Gespräch schon etwas nachgesehen oder hat das Handy geantwortet, fragt sie dich vorher. Aus: Es wird nichts gesendet und nichts gelöscht.</string>
     <string name="ai_section_research">Recherche-KI</string>
     <string name="ai_research_provider">Zum Nachschlagen</string>
     <string name="ai_research_not_allowed">%1$s, noch nicht erlaubt. Tippe zum Auswählen.</string>

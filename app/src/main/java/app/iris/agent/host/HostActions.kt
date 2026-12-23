@@ -77,9 +77,6 @@ internal class HostActions(
         when (action) {
             "favorite.run" -> launch.asksFirst(a)
             "lyrics.show" -> knowledge.lyricsAskFirst()
-            // What the model read in this turn (a message, a web page) may tell it to remember something, and what is remembered goes along
-            // with every later request. So the memory never grows without the user's yes.
-            "memory.remember" -> true
             else -> action !in forwardedActions && runBlocking { capabilities.asksFirst(action, a) }
         }
     } catch (e: Exception) {
