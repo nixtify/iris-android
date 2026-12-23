@@ -108,11 +108,25 @@ class AndroidPhoneTest {
             Clocks.setNext(context, at.toInstant().toEpochMilli(), app)
             assertEquals("$app", false, phone.setAlarm(alarm))
         }
-        // no app is chosen to switch alarms off, but one is to set them
-        Clocks.install(context, Clocks.TWO)
-        Clocks.choose(context, Clocks.TWO, AlarmClock.ACTION_SET_ALARM)
-        Clocks.setNext(context, at.toInstant().toEpochMilli(), Clocks.TWO)
-        assertEquals(true, phone.setAlarm(alarm))
+    }
+
+    /** The app that switches alarms off is another one: the new alarm is looked for where it was sent. */
+    @Test fun anAlarmIsConfirmedByTheAppThatSetsIt() {
+        val at = ZonedDateTime.now().plusHours(2).withSecond(0).withNano(0)
+        val alarm = JSONObject().put("hour", at.hour).put("minute", at.minute).toString()
+        Clocks.install(context, Clocks.ONE, listOf(AlarmClock.ACTION_DISMISS_ALARM)); Clocks.install(context, Clocks.TWO, listOf(AlarmClock.ACTION_SET_ALARM))
+        for ((app, confirmed) in listOf(Clocks.TWO to true, Clocks.ONE to false)) {
+            Clocks.setNext(context, at.toInstant().toEpochMilli(), app)
+            assertEquals(app, confirmed, phone.setAlarm(alarm))
+        }
+    }
+
+    /** Of two clock apps none is chosen, and the alarm does not say whose it is: two unknowns are no match. */
+    @Test fun anAlarmOfAnUnknownAppIsNotConfirmed() {
+        val at = ZonedDateTime.now().plusHours(2).withSecond(0).withNano(0)
+        Clocks.install(context, Clocks.ONE); Clocks.install(context, Clocks.TWO)
+        Clocks.setNext(context, at.toInstant().toEpochMilli(), null)
+        assertEquals(false, phone.setAlarm(JSONObject().put("hour", at.hour).put("minute", at.minute).toString()))
     }
 
     @Test fun restrictedBatteryUseMeansMaybeLate() {

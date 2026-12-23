@@ -25,12 +25,9 @@ internal class ClockApp(private val context: Context) {
         val request = Intent(action)
         val packages = context.packageManager
         val able = packages.queryIntentActivities(request, PackageManager.MATCH_DEFAULT_ONLY).map { it.activityInfo.packageName }.toSet()
-        return when {
-            GOOGLE_CLOCK in able -> GOOGLE_CLOCK
-            able.size == 1 -> able.single()
-            // without a choice Android answers with its own list of apps, which is no clock
-            else -> packages.resolveActivity(request, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName?.takeIf { it in able }
-        }
+        if (GOOGLE_CLOCK in able) return GOOGLE_CLOCK
+        // with several apps and no choice Android answers with its own list of apps, which is no clock
+        return packages.resolveActivity(request, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName?.takeIf { it in able }
     }
 
     private companion object { const val GOOGLE_CLOCK = "com.google.android.deskclock" }
