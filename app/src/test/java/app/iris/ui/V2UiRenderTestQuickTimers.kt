@@ -100,6 +100,53 @@ class V2UiRenderTestQuickTimers {
         assertTrue("Its alarm is gone too", alarms().none { it == short.dueAt })
     }
 
+    /** Waits for [met] without letting a second go by on the phone, however long it takes here. */
+    private fun atOnce(met: () -> Boolean) {
+        repeat(30) { if (met()) return; Thread.sleep(50); compose.waitForIdle(); compose.mainClock.advanceTimeByFrame() }
+        assertTrue(met())
+    }
+    private fun says(text: String) = compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+
+    /** Taps 5 minutes, sees [message], does [then] and taps again, all within the time in which a double tap means one timer. */
+    private fun theSameChipCountsAgain(message: String, then: () -> Unit) {
+        compose.mainClock.autoAdvance = false
+        val first = SystemClock.elapsedRealtime()
+        chip(5).performClick()
+        atOnce { says(message) }
+        then()
+        atOnce { timers.isEmpty() }
+        chip(5).performClick()
+        val passed = SystemClock.elapsedRealtime() - first
+        assertTrue("$passed ms", passed < 1000)
+        compose.mainClock.autoAdvance = true
+        compose.waitUntil(5_000) { timers.size == 1 }
+        bar("Timer mit 5 Minuten gestartet")
+    }
+    @Test fun rightAfterUndoTheSameChipCountsAgain() { stage.show(EntryKind.TIMER); theSameChipCountsAgain("gestartet") { undo() } }
+    @Test fun rightAfterARefusalToo() {
+        stage.show(EntryKind.TIMER)
+        Phone.allowNotifications(context, false)
+        theSameChipCountsAgain("nicht gestellt") { Phone.allowNotifications(context) }
+    }
+
+    private fun theEditorCanSaveUnderTheMessage() {
+        stage.show(EntryKind.TIMER)
+        chip(5).performClick(); bar("gestartet")
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("library-add").performClick()
+        repeat(40) {
+            compose.mainClock.advanceTimeByFrame()
+            if (stage.has("entry-save")) assertTrue("Undo ends at ${undoBounds().bottom}, Save starts at ${stage.top("entry-save")}", undoBounds().bottom.value <= stage.top("entry-save"))
+        }
+        assertTrue(stage.has("entry-save"))
+        compose.mainClock.autoAdvance = true
+        compose.onNodeWithTag("entry-save").performClick()
+        compose.waitUntil(5_000) { timers.size == 2 }
+    }
+    private fun undoBounds() = compose.onNodeWithText("Rückgängig").getUnclippedBoundsInRoot()
+    @Test fun theMessageLeavesTheEditorsSaveButtonFree() = theEditorCanSaveUnderTheMessage()
+    @Test @Config(qualifiers = "de-rDE-w320dp-h640dp-xhdpi") fun alsoWithLargeText() { stage.fontScale = 1.6f; theEditorCanSaveUnderTheMessage() }
+
     /** What was done to it in the meantime does not matter, and one that is gone already stays gone. */
     @Test fun undoAlsoStopsAPausedTimerAndLeavesAStoppedOneAlone() {
         stage.show(EntryKind.TIMER)

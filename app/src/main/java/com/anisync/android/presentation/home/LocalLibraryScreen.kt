@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.statusBars
 import com.anisync.android.presentation.util.AppMotion
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.TextAutoSize
@@ -63,6 +64,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -115,6 +117,9 @@ private fun newLabel(kind: EntryKind): Int = when (kind) {
 
 /** The editor that is open: for a new entry of [kind] ([entry] null) or an existing one. [list] presets the list name. */
 internal data class Editing(val kind: EntryKind, val entry: LocalEntry? = null, val list: String = "")
+
+/** No quick timer to compare the next tap with. */
+private val NoStart = 0 to 0L
 
 /**
  * What the pages show and what can be done to it. Everything is read once and again whenever the store changes, so a
@@ -200,8 +205,8 @@ internal class LibraryModel(
         withContext(Dispatchers.IO) { of(EntryKind.LIST_ITEM).filter { it.collection == list && !it.pending }.forEach { store.delete(it.id) } }
     }
 
-    /** The last chip that started a timer, and when. */
-    private var lastStart = 0 to 0L
+    /** The last chip that was tapped, and when; [NoStart] once its timer was taken back or never came to be, so that the next tap counts. */
+    private var lastStart = NoStart
 
     /** A quick timer. The bar at the bottom says it runs and stops exactly this one again, or says why there is none. */
     fun startTimer(minutes: Int) {
@@ -212,8 +217,11 @@ internal class LibraryModel(
         change {
             val timer = withContext(Dispatchers.IO) { scheduler.startHeard(minutes * 60L, "Timer") }
             snackbar.currentSnackbarData?.dismiss()
-            if (timer == null) snackbar.showSnackbar(messages.timerNotSet(), duration = SnackbarDuration.Long)
-            else if (snackbar.showSnackbar(messages.timerStarted(minutes), messages.undo, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
+            if (timer == null) {
+                lastStart = NoStart
+                snackbar.showSnackbar(messages.timerNotSet(), duration = SnackbarDuration.Long)
+            } else if (snackbar.showSnackbar(messages.timerStarted(minutes), messages.undo, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
+                lastStart = NoStart
                 withContext(Dispatchers.IO) { scheduler.done(timer.id) }
             }
         }
@@ -252,6 +260,8 @@ fun LocalLibraryScreen(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: (
     var editing by remember { mutableStateOf<Editing?>(null) }
     // The list that was written to last: the next new entry starts there.
     var activeList by rememberSaveable { mutableStateOf("") }
+    // How much of the editor's lower edge its save button takes, in pixels.
+    var saveArea by remember { mutableIntStateOf(0) }
     // One scroll position per tab, kept while the other tab or the editor is in front.
     val scroll = section.kinds.associateWith { rememberLazyListState() }
 
@@ -294,6 +304,7 @@ fun LocalLibraryScreen(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: (
                 onDelete = page.entry?.let { entry -> { editing = null; model.delete(entry) } },
                 onSave = { entry -> model.save(entry, page.entry) { if (entry.kind == EntryKind.LIST_ITEM) activeList = entry.collection; editing = null } },
                 onSaveAll = { batch -> model.saveAll(batch) { activeList = batch.first().collection; editing = null } },
+                onFooter = { saveArea = it },
             )
             else Box(Modifier.fillMaxSize()) {
                 LibraryFrame(
@@ -320,8 +331,11 @@ fun LocalLibraryScreen(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: (
                 )
             }
         }
-        // Above the add button, which the editor does not have: both can be used while a message is there.
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(bottom = if (editing == null) 72.dp else 0.dp))
+        // Above the add button, and in the editor above its save button: a tap there must not land on "Undo". Read while placing, so
+        // that it is right in the first picture of the editor too.
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().offset {
+            IntOffset(0, -(if (editing == null) 0 else saveArea).coerceAtLeast(72.dp.roundToPx()))
+        })
     }
 }
 
