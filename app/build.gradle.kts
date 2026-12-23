@@ -2,6 +2,7 @@
 
 import com.android.build.api.artifact.ArtifactTransformationRequest
 import com.android.build.api.artifact.SingleArtifact
+import com.android.build.api.variant.BuiltArtifactsLoader
 import com.android.build.api.variant.FilterConfiguration
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.io.FileInputStream
@@ -66,28 +67,40 @@ abstract class RenameApksTask : DefaultTask() {
 }
 
 /**
- * Every APK must carry two native libraries for each of its ABIs, and neither is missed before the app runs: the Rust core
- * (libiris_ffi.so), and ONNX Runtime (libonnxruntime.so), which the core's Brain loads by itself and nothing else in the app uses.
- * This check stops the build when one is not there.
+ * Every APK must carry two native libraries, and neither is missed before the app runs: the Rust core (libiris_ffi.so), and ONNX Runtime
+ * (libonnxruntime.so), which the core's Brain loads by itself and nothing else in the app uses. It must have them for exactly the ABIs it
+ * is built for: Android picks the ABI by the folders of the APK, so one that only a dependency brings gives a device an app without a core.
  */
 abstract class VerifyNativeLibrariesTask : DefaultTask() {
     @get:InputDirectory
     abstract val apkFolder: DirectoryProperty
+
+    @get:Internal
+    abstract val artifactsLoader: Property<BuiltArtifactsLoader>
+
+    /** The ABIs of this build: one APK each, and the universal APK has them all. */
+    @get:Input
+    abstract val abis: ListProperty<String>
 
     @get:OutputFile
     abstract val stamp: RegularFileProperty
 
     @TaskAction
     fun verify() {
-        val apks = apkFolder.get().asFile.listFiles { f -> f.extension == "apk" }.orEmpty()
-        check(apks.isNotEmpty()) { "No APK in ${apkFolder.get().asFile}" }
-        val report = apks.sortedBy { it.name }.map { apk ->
+        val apks = artifactsLoader.get().load(apkFolder.get())?.elements.orEmpty().associate { apk ->
+            File(apk.outputFile) to apk.filters.firstOrNull { it.filterType == FilterConfiguration.FilterType.ABI }?.identifier
+        }
+        val without = abis.get() - apks.values.filterNotNull().toSet()
+        check(without.isEmpty()) { "No APK for ${without.joinToString()} in ${apkFolder.get().asFile}" }
+        val report = apks.entries.sortedBy { it.key.name }.map { (apk, abi) ->
+            val wanted = (if (abi == null) abis.get() else listOf(abi)).toSet()
             ZipFile(apk).use { zip ->
-                val abis = zip.entries().asSequence().map { it.name }.filter { it.startsWith("lib/") && it.endsWith(".so") }.map { it.split('/')[1] }.toSet()
-                check(abis.isNotEmpty()) { "${apk.name} has no native libraries: the app cannot start its core." }
-                val missing = abis.sorted().flatMap { abi -> LIBRARIES.filter { zip.getEntry("lib/$abi/$it") == null }.map { "lib/$abi/$it" } }
+                val found = zip.entries().asSequence().map { it.name }.filter { it.startsWith("lib/") && it.endsWith(".so") }.map { it.split('/')[1] }.toSet()
+                val foreign = found - wanted
+                check(foreign.isEmpty()) { "${apk.name} has libraries for ${foreign.sorted().joinToString()}, which the core is not built for: leave them out in packaging.jniLibs." }
+                val missing = wanted.sorted().flatMap { a -> LIBRARIES.map { "lib/$a/$it" } }.filter { zip.getEntry(it) == null }
                 check(missing.isEmpty()) { "${apk.name} lacks ${missing.joinToString()}: the core or its Brain cannot load. libiris_ffi.so comes from the irisCore task, libonnxruntime.so from the onnxruntime-android dependency." }
-                "${apk.name}: ${LIBRARIES.joinToString(" and ")} for ${abis.sorted().joinToString()}"
+                "${apk.name}: ${LIBRARIES.joinToString(" and ")} for ${wanted.sorted().joinToString()}"
             }
         }
         stamp.get().asFile.writeText(report.joinToString("\n"))
@@ -181,6 +194,8 @@ android {
 
             val nativeLibrariesCheck = tasks.register<VerifyNativeLibrariesTask>("verify${variantNameTitle}NativeLibraries") {
                 apkFolder.set(variant.artifacts.get(SingleArtifact.APK))
+                artifactsLoader.set(variant.artifacts.getBuiltArtifactsLoader())
+                abis.set(apkAbis)
                 stamp.set(layout.buildDirectory.file("intermediates/native-libraries-check/${variant.name}.txt"))
             }
             tasks.matching { it.name == "assemble$variantNameTitle" }.configureEach { dependsOn(nativeLibrariesCheck) }
