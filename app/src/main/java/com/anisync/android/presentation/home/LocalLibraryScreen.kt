@@ -143,8 +143,12 @@ internal class LibraryModel(
 
     suspend fun reload() {
         val read = withContext(Dispatchers.IO) { runCatching { store.all() }.getOrNull() }
-        if (read != null) entries = read
-        loaded = true
+        // The lists are measured on the main thread and must not change under it. In the app this is that thread already; where a
+        // caller's coroutine goes on somewhere else, as in Compose's tests, a list came out shorter than it had just been counted.
+        withContext(Dispatchers.Main.immediate) {
+            if (read != null) entries = read
+            loaded = true
+        }
     }
 
     fun replan() { scope.launch(Dispatchers.IO) { runCatching { scheduler.replan() } } }
