@@ -89,7 +89,8 @@ internal class AgentAnswers(
             .put("memory", if (online && MemoryStore.useMemory(context)) MemoryDoc.forPrompt(MemoryStore.read(context)) else "")
             .put("history", if (online) history.forModel(settings.getJSONObject("models").toString()) else JSONArray())
         val host = HostTurn(context, lang, view, text)
-        val answered = turns.turn(request, host, sending(lang))
+        status.value = null
+        val answered = turns.turn(request, host)
         status.value = null
         return when (val result = answered) {
             null -> null
@@ -103,8 +104,6 @@ internal class AgentAnswers(
             is AgentResult.Turn -> finish(result, host) ?: null.also { host.text.working() }
         }
     }
-
-    private fun sending(lang: String): () -> Unit { val thinking = AgentTexts(context, lang).thinking(); return { status.value = thinking } }
 
     private fun finish(result: AgentResult.Turn, host: HostTurn): Reply? {
         val texts = AgentTexts(context, host.lang)
@@ -180,7 +179,7 @@ internal class AgentAnswers(
         if (yes == null) { turns.drop(); return null }
         if (yes) open.service?.let(lookups::allow)
         val host = HostTurn(context, open.lang, view, text)
-        val result = turns.confirm(yes, host, sending(open.lang))
+        val result = turns.confirm(yes, host)
         val answered = (result as? AgentResult.Turn)?.let { finish(it, host) }
         // a bare "yes" is nothing to send again
         if (answered != null && (yes || result !is AgentResult.Failed)) return answered.copy(retry = false)

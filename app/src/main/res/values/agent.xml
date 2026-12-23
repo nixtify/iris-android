@@ -3,19 +3,28 @@
 <resources>
     <string name="agent_untitled">Untitled</string>
     <string name="agent_charging">charging</string>
-    <string name="agent_status_weather">Fetching the weather …</string>
-    <string name="agent_status_calendar">Searching the calendar …</string>
-    <string name="agent_status_tasks">Loading tasks …</string>
-    <string name="agent_status_overview">Putting your day together …</string>
-    <string name="agent_status_lyrics">Looking up the lyrics …</string>
-    <string name="agent_status_school">Asking Untis …</string>
-    <string name="agent_status_research">Researching …</string>
-    <string name="agent_status_tracker">Asking the anime tracker …</string>
+    <!-- Beside the ring while Iris works: one short noun, no sentence, no service. -->
+    <string name="step_homework">Homework</string>
+    <string name="step_exams">Exams</string>
+    <string name="step_school_messages">School messages</string>
+    <string name="step_timetable">Timetable</string>
+    <string name="step_weather">Weather</string>
+    <string name="step_day">Day overview</string>
+    <string name="step_calendar">Calendar</string>
+    <string name="step_tasks">Tasks</string>
+    <string name="step_anime">Anime</string>
+    <string name="step_research">Research</string>
+    <string name="step_web">Web search</string>
+    <string name="step_lyrics">Lyrics</string>
+    <string name="step_song">Song recognition</string>
+    <string name="step_route">Route</string>
+    <string name="step_translation">Translation</string>
+    <string name="step_working">Iris is working</string>
+    <string name="step_working_on">Iris is working: %1$s</string>
 
     <string name="agent_today">today</string>
     <string name="agent_tomorrow">tomorrow</string>
     <string name="agent_own_server">Your AI server</string>
-    <string name="agent_status_thinking">%1$s is thinking …</string>
 
     <string name="agent_ask_alarm_dismiss_at">Shall I switch off the alarm at %1$s?</string>
     <string name="agent_ask_alarm_dismiss_next">Shall I switch off the next alarm?</string>

@@ -7,7 +7,6 @@ import app.iris.skills.TrackerContract
 import app.iris.skills.TrackerData
 import app.iris.skills.TrackerService
 import app.iris.skills.WatchingItem
-import com.anisync.android.R
 import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -37,7 +36,6 @@ internal class AnimeActions(context: Context) {
     private fun HostTurn.refused(code: String): JSONObject = failure(code, TrackerContract.refusal(code, german))
 
     private suspend fun HostTurn.airing(from: LocalDate, days: Int, all: Boolean): JSONObject {
-        status(R.string.agent_status_tracker)
         val to = from.plusDays(days.toLong())
         val rows = when (val r = tracker.airingRows(from, to, all)) { null -> return failure("unavailable", tracker.noCalendarText(locale)); is TrackerData.Ok -> r.value; else -> return unreadable(r) }
         if (rows.isNotEmpty()) show(tracker.calendarAnswer(from, to, all, span(from, to.minusDays(1)), locale).card)
@@ -52,7 +50,6 @@ internal class AnimeActions(context: Context) {
     private fun episode(e: AiringItem) = JSONObject().put("title", e.title).put("episode", e.episode).put("at", moment(e.airingAt))
 
     private suspend fun HostTurn.next(): JSONObject {
-        status(R.string.agent_status_tracker)
         val now = Instant.now()
         val rows = when (val r = tracker.airing(now, now.plusSeconds(NEXT_DAYS * DAY), true)) { is TrackerData.Ok -> r.value; else -> return unreadable(r) }
         val next = rows.firstOrNull(tracker::watched)
@@ -61,7 +58,6 @@ internal class AnimeActions(context: Context) {
     }
 
     private suspend fun HostTurn.behind(): JSONObject {
-        status(R.string.agent_status_tracker)
         val list = when (val r = tracker.watching()) { is TrackerData.Ok -> r.value; else -> return unreadable(r) }
         val behind = list.filter { it.behindBy > 0 }.sortedByDescending { it.behindBy }
         // without the latest episode nobody knows whether the user is behind: that is not "nothing to catch up on"
@@ -71,7 +67,6 @@ internal class AnimeActions(context: Context) {
     }
 
     private suspend fun HostTurn.changes(): JSONObject {
-        status(R.string.agent_status_tracker)
         val list = when (val r = tracker.watching()) { is TrackerData.Ok -> r.value; else -> return unreadable(r) }
         val moved = list.mapNotNull { show ->
             val was = show.previousAiringAt; val now = show.nextAiringAt
@@ -83,7 +78,6 @@ internal class AnimeActions(context: Context) {
     }
 
     private suspend fun HostTurn.info(title: String): JSONObject {
-        status(R.string.agent_status_tracker)
         val list = when (val r = tracker.watching()) { is TrackerData.Ok -> r.value; else -> return unreadable(r) }
         val now = Instant.now()
         val airing = (tracker.airing(now, now.plusSeconds(INFO_DAYS * DAY), false) as? TrackerData.Ok)?.value.orEmpty()
@@ -101,7 +95,6 @@ internal class AnimeActions(context: Context) {
     /** A change the user confirmed. The title must be on the user's list; the tracker gets the show's number and one value. */
     private suspend fun HostTurn.write(title: String, change: (WatchingItem) -> TrackerContract.Action): JSONObject {
         tracker.writeBlocker()?.let { return refused(it) }
-        status(R.string.agent_status_tracker)
         val list = tracker.watchingList()
         val best = FuzzyTitle.best(title, list.flatMap { listOfNotNull(it.english, it.romaji) })
         val show = list.firstOrNull { best != null && (it.english == best || it.romaji == best) } ?: return refused("not_in_list")

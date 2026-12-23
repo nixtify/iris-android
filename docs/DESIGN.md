@@ -150,14 +150,16 @@ Vorschau (Abschnitt 6), nicht als Vollbild.
 **Reihenfolge eines Zugs** (Roadmap B, Pakete 1.9 und 1.10):
 
 1. Person-Blase erscheint sofort (Eintritt `OrionMessageEntrance`, Ursprung rechts unten) [Bestand].
-2. Solange nichts vom Modell da ist: drei Punkte in einer Iris-Blase (`WorkingBubble`) [Bestand].
+2. Solange nichts vom Modell da ist: die Arbeitszeile (Punkt 4) allein, ohne Blase und ohne Satz [Bestand, `WorkLine`].
 3. **Zwischensatz** (`say`): eine bleibende Iris-Blase derselben Gruppe, kein eigener Stil. Folgt der nächste
    schneller als 2 s, kommt er in dieselbe Blase [neu: 1.9].
 4. **Arbeitszeile** (`step`): genau eine Zeile unter der letzten Blase, 14-dp-Kreis und Bezeichnung in
    `labelLarge`/`onSurfaceVariant`, 12 dp eingerückt, keine Fläche. Sie nennt den zuletzt gestarteten Schritt aus den
-   String-Ressourcen je Modul ("Stundenplan"), nie den Namen der Aktion; für ein unbekanntes Modul bleiben die Punkte.
-   Ist die Antwort da, verschwindet sie. Während der Arbeit entsteht keine Liste erledigter Schritte; die einzige
-   Ausnahme ist ein Stopp ohne Antwort (unten) [neu: 1.9].
+   String-Ressourcen je Modul ("Stundenplan"): ein kurzes Hauptwort, nie ein Satz, nie der Name der Aktion oder des
+   Dienstes. Kennt die App den Schritt nicht, steht der Kreis allein. Das Wort bleibt, bis der nächste Schritt oder Text
+   beginnt. TalkBack liest "Iris arbeitet: Stundenplan". Ohne Animationen (Abschnitt 8) steht der Kreis offen still. Ist
+   die Antwort da, verschwindet sie. Während der Arbeit entsteht keine Liste erledigter Schritte; die einzige
+   Ausnahme ist ein Stopp ohne Antwort (unten) [Bestand für Schritte der App, aus dem Core neu: 1.9].
 5. **Antwort** als letzte Iris-Blase, ihre Karten darunter in der Reihenfolge, in der sie entstanden sind.
 6. **Rückfrage**: eine normale Iris-Blase, geantwortet wird per Satz. Die Vorschläge des Brain, wenn er unsicher ist,
    bleiben die `ClarifyCloud` über der Eingabeleiste [Bestand]. **Bestätigung**: Vorschau (Abschnitt 6).
@@ -180,7 +182,7 @@ Vorschau (Abschnitt 6), nicht als Vollbild.
   "Gestoppt, nichts geändert". Das ist eine Anzeige
   der App und keine Iris-Blase, denn feste Sätze von Iris gibt es nicht.
 
-**Streaming ohne Springen** [neu: 0.6, noch auf dem heutigen Layout]. Aus den Punkten wird in derselben Zeile die
+**Streaming ohne Springen** [neu: 0.6, noch auf dem heutigen Layout]. Aus dem Kreis wird in derselben Zeile die
 Blase; neuer Text kommt unten dazu. Die Liste ist von unten aufgebaut (`reverseLayout`, neueste Zeile Index 0)
 [Bestand] und schiebt Älteres nach oben, solange die Person der neuesten Zeile folgt (`followNewest`). Hat sie
 hochgescrollt, bleibt ihr Ausschnitt stehen und der Knopf "Zur neuesten Nachricht springen" erscheint [Bestand].
@@ -569,7 +571,7 @@ Begriffe; sie bekommt kein eigenes Design.
 
 | Baustein | Stand | Paket |
 |---|---|---|
-| `ChatBubble`, `WorkingBubble`, `OrionMessageEntrance`, `ChatFollow` | Bestand, Gruppen-Ecken neu | J1 |
+| `ChatBubble`, `WorkLine`, `OrionMessageEntrance`, `ChatFollow` | Bestand, Gruppen-Ecken neu | J1 |
 | `CollapsingTopBarScaffold` (Nested Scroll, Einrasten) | Bestand, bekommt die Richtung der Liste, für den Chat ohne `pinnedTitle` | J2 |
 | `TodayHeader` (aufgeklappt, Leiste) | neu, aus `GlanceCard` | J2 (Hülle), J4 (Inhalt) |
 | `IrisMotion` (drei Stufen) | neu | J2 |
@@ -577,7 +579,7 @@ Begriffe; sie bekommt kein eigenes Design.
 | `PreviewPanel` (nicht modal, drei Höhen, gefragt, wartet oder bestätigt, Zeile mit dem gültigen Ja, Streifen auch beim leeren Start) | neu | 0.5b |
 | Wartezeile und zwei Vorschauen zugleich | neu | 2.2 |
 | Streaming in der Iris-Blase, gesprochener Teil bleibt stehen | Umbau `ChatBubble` | 0.6, 0.6b |
-| Arbeitszeile, Zwischensätze | neu | 1.9 |
+| Zwischensätze, Schritte des Core in der Arbeitszeile | neu | 1.9 |
 | Stopp-Knopf in der Eingabeleiste, Hinweis "Gestoppt" | neu | 1.10 |
 | Hinweis-Zeile mit Rückgängig | neu | das erste Paket, das sie braucht (2.2, J6b oder Roadmap E2) |
 | `DiffList` (Zeichen, Farbe, Wort, Bewegung) | neu | 2.2 |

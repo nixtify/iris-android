@@ -64,7 +64,8 @@ class AgentStreamingTest {
     @Test fun theLineGrowsAndEndsAsTheAnswer() {
         val pen = model.writes()
         chat.send("Was steht morgen an?")
-        until("asks the model") { line.status != null }
+        until("asks the model") { model.asked.isNotEmpty() }
+        assertTrue("the ring alone", line.working && line.status == null)
         assertEquals("", line.text)
         val answer = line
         pen.write("Morgen "); shows("Morgen")
@@ -77,7 +78,7 @@ class AgentStreamingTest {
         assertTrue(answer.streamed)
     }
 
-    @Test fun afterATextAnActionShowsItsStatusUntilTheNextTextReplacesIt() {
+    @Test fun afterATextAnActionShowsItsWordUntilTheNextTextReplacesIt() {
         val reading = CountDownLatch(1); val goOn = CountDownLatch(1)
         FakeCalendar({ reading.countDown(); goOn.await(20, TimeUnit.SECONDS) }, FakeCalendar.event("Zahnarzt", tomorrow, 15, 16)).install(context)
         val first = model.writes(); val second = model.writes()
@@ -87,10 +88,12 @@ class AgentStreamingTest {
         first.calls("calendar_show", JSONObject().put("date", "$tomorrow"))
         until("reads the calendar") { reading.count == 0L && line.busy }
         assertEquals("Ich sehe nach.", line.text)
+        assertEquals("Kalender", line.status)
         goOn.countDown()
         until("asks again") { model.asked.size == 2 }
         assertEquals("the text stays until there is a new one", "Ich sehe nach.", line.text)
         assertTrue(line.busy)
+        assertEquals("the word stays while the model reads the result", "Kalender", line.status)
         second.write("Um 15 Uhr"); shows("Um 15 Uhr")
         assertFalse(line.busy)
         second.write(" der Zahnarzt."); second.done()

@@ -44,7 +44,6 @@ internal class DayActions(private val context: Context) {
     private fun question(day: LocalDate?, place: String?) = RoutedIntent(IntentKind.WEATHER, day?.let { DateSlot(it) }, place)
 
     private fun HostTurn.weatherOn(day: LocalDate?, place: String?): JSONObject {
-        status(R.string.agent_status_weather)
         val card = weather.card(question(day, place), locale) ?: return noWeather(day, place)
         show(card)
         val range = card.range?.split(" / ")
@@ -53,7 +52,6 @@ internal class DayActions(private val context: Context) {
     }
 
     private fun HostTurn.weatherDays(place: String?, days: Int): JSONObject {
-        status(R.string.agent_status_weather)
         val forecast = weather.forecast(place, days, locale) ?: return noWeather(null, place)
         show(weather.week(question(null, place), "week", locale).card)
         return success().put("place", forecast.place).put("unit", forecast.unit).put("days", forecast.days.json {
@@ -62,7 +60,6 @@ internal class DayActions(private val context: Context) {
     }
 
     private fun HostTurn.weatherHours(hours: Int): JSONObject {
-        status(R.string.agent_status_weather)
         // the chart needs two points; the model gets as many hours as it asked for
         val card = weather.hourly(locale, hours.coerceIn(2, 24)) ?: return noWeather(null, null)
         show(card)
@@ -76,7 +73,6 @@ internal class DayActions(private val context: Context) {
         failure(if (weather.unknownPlace(place)) "not_found" else "unavailable", weather.answer(question(day, place), locale))
 
     private suspend fun HostTurn.appointments(day: LocalDate, days: Int): JSONObject {
-        status(R.string.agent_status_calendar)
         val events = calendar.events(day, days) ?: return failure("denied")
         val agenda = calendar.agenda(RoutedIntent(IntentKind.CALENDAR_QUERY, DateSlot(day, days = days)), locale)
         if (agenda is CalendarService.Result.Agenda) show(agenda.card)
@@ -84,7 +80,6 @@ internal class DayActions(private val context: Context) {
     }
 
     private suspend fun HostTurn.nextAppointment(): JSONObject {
-        status(R.string.agent_status_calendar)
         val now = System.currentTimeMillis()
         val events = calendar.events(LocalDate.now(), LOOK_AHEAD_DAYS) ?: return failure("denied")
         return success().known("event", events.filter { it.end > now || it.allDay }.minByOrNull { it.begin }?.let { appointment(it) })
@@ -102,7 +97,6 @@ internal class DayActions(private val context: Context) {
 
     /** The Tasks.org app when the user chose it, otherwise the CalDAV list. */
     private suspend fun HostTurn.tasks(day: LocalDate?, days: Int): JSONObject {
-        status(R.string.agent_status_tasks)
         val app = TasksOrg(context)
         if (!TasksChoice.enabled(context) || !app.installed) return serverTasks()
         return when (val read = app.read(day, days)) {
@@ -129,7 +123,6 @@ internal class DayActions(private val context: Context) {
     }
 
     private suspend fun HostTurn.day(tomorrow: Boolean): JSONObject {
-        status(R.string.agent_status_overview)
         val request = OverviewRequest(tomorrow)
         val said = overview.speak(request, locale)
         val glance = overview.glance(locale, request.day(LocalDate.now()))

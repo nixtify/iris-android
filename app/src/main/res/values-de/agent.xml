@@ -3,19 +3,28 @@
 <resources>
     <string name="agent_untitled">Ohne Titel</string>
     <string name="agent_charging">lädt</string>
-    <string name="agent_status_weather">Wetterdaten werden abgerufen …</string>
-    <string name="agent_status_calendar">Kalender wird durchsucht …</string>
-    <string name="agent_status_tasks">Aufgaben werden geladen …</string>
-    <string name="agent_status_overview">Dein Tag wird zusammengestellt …</string>
-    <string name="agent_status_lyrics">Liedtext wird gesucht …</string>
-    <string name="agent_status_school">Untis wird abgefragt …</string>
-    <string name="agent_status_research">Wird recherchiert …</string>
-    <string name="agent_status_tracker">Anime-Tracker wird abgefragt …</string>
+    <!-- Beside the ring while Iris works: one short noun, no sentence, no service. -->
+    <string name="step_homework">Hausaufgaben</string>
+    <string name="step_exams">Prüfungen</string>
+    <string name="step_school_messages">Schulnachrichten</string>
+    <string name="step_timetable">Stundenplan</string>
+    <string name="step_weather">Wetter</string>
+    <string name="step_day">Tagesüberblick</string>
+    <string name="step_calendar">Kalender</string>
+    <string name="step_tasks">Aufgaben</string>
+    <string name="step_anime">Anime</string>
+    <string name="step_research">Recherche</string>
+    <string name="step_web">Websuche</string>
+    <string name="step_lyrics">Liedtext</string>
+    <string name="step_song">Liederkennung</string>
+    <string name="step_route">Route</string>
+    <string name="step_translation">Übersetzung</string>
+    <string name="step_working">Iris arbeitet</string>
+    <string name="step_working_on">Iris arbeitet: %1$s</string>
 
     <string name="agent_today">heute</string>
     <string name="agent_tomorrow">morgen</string>
     <string name="agent_own_server">Dein KI-Server</string>
-    <string name="agent_status_thinking">%1$s denkt nach …</string>
 
     <string name="agent_ask_alarm_dismiss_at">Soll ich den Wecker um %1$s ausschalten?</string>
     <string name="agent_ask_alarm_dismiss_next">Soll ich den nächsten Wecker ausschalten?</string>

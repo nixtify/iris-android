@@ -67,7 +67,7 @@ class Assistant internal constructor(
     val contacts = ContactsService(context)
     /** The card of an app that is about to cover the conversation, shown before the answer is there. */
     val progress = MutableStateFlow<ChatCard?>(null)
-    /** What is happening right now, in the user's words ("Lumo wird befragt …"); null when nothing worth naming. */
+    /** What Iris is working on, in a word ("Homework", [Steps]); null while the app does not know. */
     val status = MutableStateFlow<String?>(null)
     /** Short lines said out loud while a task starts ("Ich höre zu."), before the final answer exists. */
     val announce = MutableSharedFlow<String>(extraBufferCapacity = 8)
