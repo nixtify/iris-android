@@ -90,10 +90,11 @@ class ReminderScheduler(private val context: Context) {
 
     /**
      * Whether [entry] is planned like the alarm of a clock, which Android never puts off. Not the rule, because it then also counts as
-     * the phone's next alarm (AlarmActions leaves it out). Needed where an ordinary exact alarm can come late: while Iris' battery use
-     * is restricted, and for timers up to Android 11, which lets an app ring only once in nine minutes while the phone sleeps.
+     * the phone's next alarm and hides the user's own (AlarmActions), so not while Iris' battery use is restricted either: there the
+     * user is told that it may be late. Needed for timers up to Android 11, which lets an app ring only once in nine minutes while the
+     * phone sleeps.
      */
-    private fun asClock(entry: LocalEntry) = access.batteryRestricted() || (Build.VERSION.SDK_INT < 31 && entry.kind == EntryKind.TIMER)
+    private fun asClock(entry: LocalEntry) = Build.VERSION.SDK_INT < 31 && entry.kind == EntryKind.TIMER
 
     /** The countdown in the notification shade while a timer runs; silent, and gone when the timer ends or is stopped. */
     private fun showRunning(entry: LocalEntry) {
@@ -158,8 +159,9 @@ class ReminderScheduler(private val context: Context) {
     }
 
     fun deliver(id: String, dueAt: Long) {
-        // Told to the core only after the store is free again: a sentence it works on holds the core and waits for the store.
-        if (show(id, dueAt) == EntryKind.REMINDER) app.iris.core.CoreBridge.rang(context, id)
+        // Told to the core only after the store is free again: a sentence it works on holds the core and waits for the store. And on a
+        // thread of its own, because such a sentence can take as long as the network does, and the next timer must not wait for it.
+        if (show(id, dueAt) == EntryKind.REMINDER) tellCore.execute { app.iris.core.CoreBridge.rang(context, id) }
     }
 
     /** Shows what is due and plans what comes next. Returns what rang, null when nothing did. */
@@ -167,8 +169,11 @@ class ReminderScheduler(private val context: Context) {
         val store = LocalStore(context)
         val entry = store.get(id)?.takeIf { it.pending && !it.paused && it.dueAt == dueAt } ?: return null
         if (dueAt > System.currentTimeMillis() + 1000) { schedule(entry); return null }
-        // Keep blocked reminders pending: they are planned again once the user allows them.
-        if (!notificationsAllowed(entry.kind)) return null
+        if (!notificationsAllowed(entry.kind)) {
+            // A blocked reminder stays open: it is planned again once the user allows it. A timer is over; days later it helps nobody.
+            if (entry.kind == EntryKind.TIMER) { manager.cancel(id, NOTIFICATION); store.delete(id) }
+            return null
+        }
         ensureChannels()
         val timer = entry.kind == EntryKind.TIMER
         val channelId = if (timer) TIMER_RING else REMINDERS
@@ -304,6 +309,7 @@ class ReminderScheduler(private val context: Context) {
         const val SNOOZE_MILLIS = 10 * 60_000L
 
         private val executor = Executors.newSingleThreadExecutor()
+        private val tellCore = Executors.newSingleThreadExecutor()
 
         /** Runs [work] with a scheduler, one after the other and off the caller's thread; [done] always follows. */
         internal fun inBackground(context: Context, done: () -> Unit = {}, work: ReminderScheduler.() -> Unit) = executor.execute {

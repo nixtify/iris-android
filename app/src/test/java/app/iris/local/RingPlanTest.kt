@@ -96,10 +96,15 @@ class RingPlanTest {
         assertNull(access.obstacle(late))
     }
 
-    /** Android holds the ordinary alarms of an app with restricted battery use back until it is opened, but not those of a clock. */
-    @Test fun withRestrictedBatteryUseBothRingLikeAClock() {
+    /** Android may hold them back then, and Iris says so. As the alarm of a clock they would come, but hide the user's own from "when is my alarm". */
+    @Test fun withRestrictedBatteryUseTheUsersNextAlarmStaysVisible() {
         restrictBattery(context)
-        for (entry in listOf(timer, reminder)) { assertNotNull(planned(entry).alarmClockInfo); scheduler.cancel(entry) }
+        for (entry in listOf(timer, reminder)) {
+            val alarm = planned(entry)
+            assertTrue(exact(alarm)); assertNull(alarm.alarmClockInfo)
+            assertFalse(AlarmActions(context).nextHidden)
+            scheduler.cancel(entry)
+        }
         val access = RingAccess(context)
         assertEquals(RingObstacle.BATTERY, access.obstacle(listOf(RingFinding(EntryKind.TIMER, RingOutcome.LATE))))
         assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, access.settings(RingObstacle.BATTERY, setOf(EntryKind.TIMER)).action)
@@ -213,6 +218,32 @@ class RingPlanTest {
         assertFalse(store.get("r")!!.pending)
     }
 
+    /** A timer that ended while Iris was blocked is over: it does not ring days later, when the user allows notifications again. */
+    @Test fun aTimerThatEndedUnheardDoesNotRingLater() {
+        store.put(timer); scheduler.schedule(timer)
+        assertEquals("the countdown", listOf("iris-timer-running"), shown(context))
+        closeChannel(context, "iris-timer-alarm")
+        val ended = timer.copy(dueAt = System.currentTimeMillis() - 1000)
+        store.put(ended)
+        scheduler.deliver("t", ended.dueAt!!)
+        assertTrue("nothing rang and no countdown stays", shown(context).isEmpty())
+        assertNull(store.get("t"))
+    }
+
+    /** Allowed again is not yet on time: only when nothing at all is in the way any more may the card say so. */
+    @Test fun allowedIsNotYetOnTime() {
+        val access = RingAccess(context)
+        val silent = listOf(RingFinding(EntryKind.REMINDER, RingOutcome.SILENT))
+        restrictBattery(context)
+        assertEquals(RingObstacle.BATTERY, access.obstacle(silent))
+        assertNull("no setting helps when Android refused the alarm", access.obstacle(silent.map { it.copy(refused = true) }))
+        restrictBattery(context, false)
+        onAndroid(31) { exactAlarms(false); assertEquals(RingObstacle.EXACT_ALARMS, access.obstacle(silent)); exactAlarms(true) }
+        assertNull(access.obstacle(silent))
+        allowNotifications(context, false)
+        assertEquals("what was only late is silent by now", RingObstacle.NOTIFICATIONS, access.obstacle(listOf(RingFinding(EntryKind.TIMER, RingOutcome.LATE))))
+    }
+
     @Test fun theWayToTheSettingIsTheShortestOne() {
         val access = RingAccess(context)
         val both = setOf(EntryKind.TIMER, EntryKind.REMINDER)
@@ -250,5 +281,19 @@ class RingPlanTest {
         assertTrue("on screen without waiting for the core", seen)
         assertTrue("the store was held while waiting for the core", free)
         assertFalse(store.get("r")!!.pending)
+    }
+
+    /** All that rings shares one thread. It must not wait for a sentence that is on the network. */
+    @Test fun theNextTimerRingsWhileTheCoreIsBusy() {
+        val past = System.currentTimeMillis() - 1000
+        store.put(reminder.copy(dueAt = past)); store.put(timer.copy(dueAt = past))
+        val coreBusy = CountDownLatch(1); val sentenceDone = CountDownLatch(1)
+        val sentence = Thread { synchronized(CoreBridge) { coreBusy.countDown(); sentenceDone.await(20, TimeUnit.SECONDS) } }.apply { isDaemon = true; start() }
+        coreBusy.await()
+        ReminderScheduler.inBackground(context) { deliver("r", past) }
+        ReminderScheduler.inBackground(context) { deliver("t", past) }
+        val both = wait { shown(context).toSet() == setOf("iris-reminders", "iris-timer-alarm") }
+        sentenceDone.countDown(); sentence.join(5000)
+        assertTrue(both)
     }
 }

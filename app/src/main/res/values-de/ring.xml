@@ -9,7 +9,7 @@
     <string name="ring_late">Timer und Erinnerungen können zu spät kommen.</string>
     <string name="ring_reason_notifications">Iris darf keine Benachrichtigungen zeigen.</string>
     <string name="ring_reason_channel">Diese Art von Benachrichtigung ist für Iris ausgeschaltet.</string>
-    <string name="ring_reason_battery">Android schränkt den Akkuverbrauch von Iris ein. Erlaube unter „Akku“ die Nutzung im Hintergrund.</string>
+    <string name="ring_reason_battery">Android schränkt den Akkuverbrauch von Iris ein. Dann klingelt es vielleicht erst, wenn du Iris öffnest, nach einem Neustart auf jeden Fall. Erlaube unter „Akku“ die Nutzung im Hintergrund.</string>
     <string name="ring_reason_exact">Iris darf keine genauen Alarme stellen.</string>
     <string name="ring_reason_refused_timer">Android hat den Alarm nicht angenommen. Bitte stell den Timer noch einmal.</string>
     <string name="ring_reason_refused_reminder">Android hat den Alarm nicht angenommen. Iris versucht es beim nächsten Öffnen der App wieder.</string>

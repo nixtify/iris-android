@@ -10,7 +10,7 @@
     <string name="ring_late">Timers and reminders may come late.</string>
     <string name="ring_reason_notifications">Iris may not show notifications.</string>
     <string name="ring_reason_channel">This kind of notification is switched off for Iris.</string>
-    <string name="ring_reason_battery">Android restricts the battery use of Iris. Under “Battery”, allow use in the background.</string>
+    <string name="ring_reason_battery">Android restricts the battery use of Iris. It may not ring until you open Iris, and after a restart it will not. Under “Battery”, allow use in the background.</string>
     <string name="ring_reason_exact">Iris may not set exact alarms.</string>
     <string name="ring_reason_refused_timer">Android did not accept the alarm. Please set the timer again.</string>
     <string name="ring_reason_refused_reminder">Android did not accept the alarm. Iris tries again when you next open the app.</string>

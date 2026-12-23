@@ -15,8 +15,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -28,6 +30,7 @@ import app.iris.assistant.ChatCard
 import app.iris.local.EntryKind
 import app.iris.local.Phone.allowNotifications
 import app.iris.local.Phone.closeChannel
+import app.iris.local.Phone.exactAlarms
 import app.iris.local.Phone.restrictBattery
 import app.iris.local.RingFinding
 import app.iris.local.RingOutcome
@@ -59,7 +62,7 @@ class V2UiRenderTestRing {
     private val reminder = RingFinding(EntryKind.REMINDER, RingOutcome.SILENT)
     private val late = RingFinding(EntryKind.TIMER, RingOutcome.LATE)
 
-    @Before fun setUp() = allowNotifications(context)
+    @Before fun setUp() { allowNotifications(context); exactAlarms(true) }
 
     @Composable private fun Page(dark: Boolean = false, fontScale: Float = 1f, content: @Composable () -> Unit) {
         val settings = remember { AppSettings(context) }
@@ -88,12 +91,9 @@ class V2UiRenderTestRing {
     }
 
     @Test fun darkCards() {
-        restrictBattery(context)
-        compose.setContent { Page(dark = true) { RingCard(ChatCard.Ring(setOf(late))); RingCard(ChatCard.Ring(setOf(timer))); RingCard(ChatCard.Ring(setOf(timer.copy(refused = true)))) } }
+        compose.setContent { Page(dark = true) { RingCard(ChatCard.Ring(setOf(timer))); RingCard(ChatCard.Ring(setOf(timer.copy(refused = true)))) } }
         compose.onNodeWithText("Timer klingeln jetzt. Bitte stell den Timer noch einmal.").assertExists()
         capture("ring-dark")
-        compose.onNodeWithText("Einstellung öffnen").performClick()
-        compose.runOnIdle { assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, opened()?.action) }
     }
 
     @Test @Config(qualifiers = "de-rDE-w320dp-h1100dp-xhdpi")
@@ -102,6 +102,18 @@ class V2UiRenderTestRing {
         compose.setContent { Page(fontScale = 1.6f) { RingCard(ChatCard.Ring(setOf(timer, reminder))); NotificationAccessCard() } }
         compose.onNodeWithText("Erlauben").assertExists()
         capture("ring-small-large-text")
+    }
+
+    /** Heard but perhaps late: no card says "on time", also when notifications were what was missing first. */
+    @Test fun aRestrictedBatteryIsNeverCalledOnTime() {
+        restrictBattery(context)
+        compose.setContent { Page(dark = true) { RingCard(ChatCard.Ring(setOf(late))); RingCard(ChatCard.Ring(setOf(reminder))); RingCard(ChatCard.Ring(setOf(timer, reminder))) } }
+        compose.onAllNodesWithText("Klingelt vielleicht zu spät").assertCountEquals(3)
+        compose.onAllNodesWithText("klingelt aber nicht", substring = true).assertCountEquals(0)
+        compose.onAllNodesWithText("Der Timer wurde nicht gestellt. Timer und Erinnerungen können zu spät kommen.", substring = true).assertCountEquals(1)
+        capture("ring-battery")
+        compose.onAllNodesWithText("Einstellung öffnen")[0].performClick()
+        compose.runOnIdle { assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, opened()?.action) }
     }
 
     @Test fun oneClosedChannelIsOpenedDirectly() {
@@ -126,6 +138,7 @@ class V2UiRenderTestRing {
         restrictBattery(context)
         compose.setContent { Page { LocalLibraryScreen(EntryKind.REMINDER, {}) } }
         compose.waitUntil(20_000) { compose.onAllNodes(androidx.compose.ui.test.hasText("Akkuverbrauch eingeschränkt")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("wenn du Iris öffnest, nach einem Neustart auf jeden Fall.", substring = true).assertExists()
         capture("library-battery")
     }
 }

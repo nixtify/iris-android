@@ -72,8 +72,8 @@ fun RingCard(card: ChatCard.Ring, modifier: Modifier = Modifier) {
     val open = obstacle
     val solved = open == null && !refused
     AllowCard(
-        title = stringResource(when { solved -> R.string.ring_solved_title; card.findings.all { it.outcome == RingOutcome.LATE } -> R.string.ring_late_title; else -> R.string.ring_silent_title }),
-        lines = if (solved) listOf(solved(card.findings)) else card.findings.sortedBy { it.kind }.map { outcome(it) }.distinct() + reason(open, card.findings),
+        title = stringResource(when { solved -> R.string.ring_solved_title; open?.onlyLate == true -> R.string.ring_late_title; else -> R.string.ring_silent_title }),
+        lines = if (solved) listOf(solved(card.findings)) else card.findings.flatMap { standing(it, open) }.sortedByDescending { it.outcome }.map { outcome(it) }.distinct() + reason(open, card.findings),
         button = open?.let { stringResource(if (it == RingObstacle.NOTIFICATIONS) R.string.ring_allow else R.string.ring_open_settings) },
         solved = solved, modifier = modifier.testTag("ring-card"),
     ) {
@@ -109,6 +109,15 @@ private fun AllowCard(title: String, lines: List<String>, button: String?, solve
         }
         if (button != null) FilledTonalButton(onClick, shapes = ButtonDefaults.shapes()) { Text(button) }
     }
+}
+
+/** What holds for [finding] as things are now: the user may have changed one setting while another is still in the way. */
+private fun standing(finding: RingFinding, obstacle: RingObstacle?): List<RingFinding> = when {
+    obstacle == null || finding.refused -> listOf(finding)
+    // a timer that was not set stays so; the next one may be late
+    obstacle.onlyLate -> listOfNotNull(finding.takeIf { it.outcome == RingOutcome.NOT_SET }, RingFinding(finding.kind, RingOutcome.LATE))
+    finding.outcome == RingOutcome.LATE -> listOf(finding.copy(outcome = RingOutcome.SILENT))
+    else -> listOf(finding)
 }
 
 @Composable

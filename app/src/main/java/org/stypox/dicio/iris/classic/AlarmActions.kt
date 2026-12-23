@@ -74,15 +74,15 @@ class AlarmActions(private val context: Context, private val clock: () -> ZonedD
     fun nextAlarm(): ZonedDateTime? = next()?.takeUnless(::own)?.let { Instant.ofEpochMilli(it.triggerTime).atZone(ZoneId.systemDefault()) }
 
     /**
-     * One of Iris' own timers or reminders comes first (`ReminderScheduler.asClock`). Android names only the first of all, so whether the
-     * user has set an alarm after it is not known.
+     * One of Iris' own timers comes first (up to Android 11, `ReminderScheduler.asClock`). Android names only the first of all, so whether
+     * the user has set an alarm after it is not known.
      */
     val nextHidden: Boolean get() = next()?.let(::own) == true
 
     private fun own(info: AlarmManager.AlarmClockInfo) = info.showIntent?.creatorPackage == context.packageName
 
     fun describeNext(): ActionResult {
-        if (nextHidden) return ActionResult(false, "Gerade kommt zuerst ein Timer oder eine Erinnerung von mir. Welcher Wecker danach klingelt, sagt mir Android nicht.")
+        if (nextHidden) return ActionResult(false, "Gerade kommt zuerst ein Timer von mir. Welcher Wecker danach klingelt, sagt mir Android nicht.")
         val n = nextAlarm() ?: return ActionResult(true, "Es ist kein Wecker gestellt.")
         return ActionResult(true, "Der nächste Wecker klingelt ${n.format(dayFmt)} um ${n.format(timeFmt)} Uhr.", n.format(timeFmt))
     }

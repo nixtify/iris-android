@@ -22,7 +22,12 @@ enum class RingOutcome { LATE, SILENT, NOT_SET }
 data class RingFinding(val kind: EntryKind, val outcome: RingOutcome, val refused: Boolean = false)
 
 /** What the user has to change so that Iris is heard, and heard on time. */
-enum class RingObstacle { NOTIFICATIONS, CHANNEL, BATTERY, EXACT_ALARMS }
+enum class RingObstacle {
+    NOTIFICATIONS, CHANNEL, BATTERY, EXACT_ALARMS;
+
+    /** With this alone in the way it rings, only perhaps not on time. */
+    val onlyLate: Boolean get() = this == BATTERY || this == EXACT_ALARMS
+}
 
 /** Whether Android lets Iris be heard on time. Asked anew every time: the user can change each of these at any moment. */
 class RingAccess(private val context: Context) {
@@ -50,12 +55,13 @@ class RingAccess(private val context: Context) {
 
     /** What still stands in the way of [findings] now; null when nothing does any more. */
     fun obstacle(findings: Collection<RingFinding>): RingObstacle? {
-        val silent = findings.filter { it.outcome != RingOutcome.LATE }
         return when {
-            silent.isNotEmpty() && !appAllowed() -> RingObstacle.NOTIFICATIONS
-            silent.any { !notificationsAllowed(it.kind) } -> RingObstacle.CHANNEL
-            silent.isNotEmpty() -> null
             findings.isEmpty() -> null
+            !appAllowed() -> RingObstacle.NOTIFICATIONS
+            findings.any { !notificationsAllowed(it.kind) } -> RingObstacle.CHANNEL
+            // Android did not take the alarm: no setting changes that
+            findings.all { it.refused } -> null
+            // heard, but not yet on time
             batteryRestricted() -> RingObstacle.BATTERY
             !exactAllowed() -> RingObstacle.EXACT_ALARMS
             else -> null
