@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.ComponentInfo
 import android.content.pm.PackageManager
 import androidx.test.core.app.ApplicationProvider
+import app.iris.core.CoreBridge
 import app.iris.local.Phone.alarms
 import app.iris.local.Phone.allowNotifications
 import app.iris.local.Phone.idOf
@@ -20,8 +21,11 @@ import app.iris.local.Phone.rings
 import app.iris.local.Phone.sends
 import app.iris.local.Phone.setClock
 import app.iris.local.Phone.unlock
+import app.iris.local.Phone.wait
 import app.iris.local.Phone.words
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -171,6 +175,22 @@ class RingLockedTest {
         assertEquals("Beispiel anrufen", text("r"))
     }
 
+    /** Before the unlocking the database cannot be changed; after it a timer that nobody could hear is over, as it is without a restart. */
+    @Test fun aBlockedTimerIsOverAfterTheUnlocking() {
+        store.put(timerNow)
+        restart(context)
+        allowNotifications(context, false)
+        rings(context, "t")
+        assertNull(notification(context, "t"))
+        unlock(context)
+        rings(context, "t")
+        assertNull(store.get("t"))
+        allowNotifications(context)
+        ReminderScheduler(context).replan()
+        assertTrue("it does not ring once notifications are allowed", planned().isEmpty() && RingPlan(context).read().isEmpty())
+        assertNull(notification(context, "t"))
+    }
+
     /** The clock can be wrong right after a restart, until the phone has the time from the network. */
     @Test fun anAlarmThatIsTooEarlyIsPlannedAgain() {
         store.put(reminder)
@@ -238,6 +258,23 @@ class RingLockedTest {
         unlock(context)
         assertTrue(planned().isEmpty())
         assertNull(notification(context, "r"))
+    }
+
+    /** The core hears what rang before the unlocking. A sentence that is on the network holds it, and the next timer must not wait for that. */
+    @Test fun aTimerRingsWhileTheCoreIsStillBusyAfterTheUnlocking() {
+        store.put(reminderNow); store.put(timerNow)
+        restart(context)
+        rings(context, "r")
+        val coreBusy = CountDownLatch(1); val sentenceDone = CountDownLatch(1)
+        val sentence = Thread { synchronized(CoreBridge) { coreBusy.countDown(); sentenceDone.await(20, TimeUnit.SECONDS) } }.apply { isDaemon = true; start() }
+        coreBusy.await()
+        lock(context, false)
+        ReminderScheduler.replanSoon(context)
+        ReminderScheduler.inBackground(context) { deliver("t", timerNow.dueAt!!) }
+        val rang = wait { notification(context, "t")?.channelId == "iris-timer-alarm" }
+        sentenceDone.countDown(); sentence.join(5000)
+        assertTrue(rang)
+        assertEquals("Beispiel anrufen", text("r"))
     }
 
     // --- plan and database differ ---
