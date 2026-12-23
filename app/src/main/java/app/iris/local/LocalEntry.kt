@@ -1,6 +1,8 @@
 package app.iris.local
 
+import java.time.DateTimeException
 import java.time.Instant
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.UUID
@@ -36,11 +38,22 @@ data class LocalEntry(
     /** The times this entry rings, the next first; only a repeating one has more than one, and then without an end. */
     fun times(): Sequence<Long> = generateSequence(this) { entry -> entry.dueAt?.let(entry::nextAfter) }.mapNotNull { it.dueAt }
 
+    /** The last of these times that is not after [now], null when none has come yet. */
+    fun lastDue(now: Long): Long? = times().takeWhile { it <= now }.lastOrNull()
+
+    /**
+     * The time zone it was made in, or the phone's own where the phone does not know that one: the entries move to a new phone, and its
+     * list of zones can be older. One such entry must not keep the others from being planned.
+     */
+    private fun zoneHere(): ZoneId = try { ZoneId.of(zone) } catch (_: DateTimeException) { ZoneId.systemDefault() }
+
+    private fun anchor(): LocalTime? = try { LocalTime.parse(atTime) } catch (_: DateTimeException) { null }
+
     fun nextAfter(now: Long): LocalEntry? {
         val days = if (repeat.startsWith("days:")) repeat.removePrefix("days:").split(',').mapNotNull(String::toIntOrNull).filter { it in 1..7 }.toSet() else emptySet()
         if (dueAt == null || (repeat !in setOf("daily", "weekdays", "weekly") && days.isEmpty())) return null
-        var next = Instant.ofEpochMilli(dueAt).atZone(ZoneId.of(zone))
-        val anchor = atTime.takeIf { it.isNotBlank() }?.let(java.time.LocalTime::parse) ?: next.toLocalTime()
+        var next = Instant.ofEpochMilli(dueAt).atZone(zoneHere())
+        val anchor = anchor() ?: next.toLocalTime()
         val today = Instant.ofEpochMilli(now).atZone(next.zone).toLocalDate()
         if (next.toLocalDate().isBefore(today)) {
             next = ZonedDateTime.of(today, anchor, next.zone)

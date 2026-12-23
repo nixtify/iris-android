@@ -20,6 +20,7 @@ import app.iris.local.Phone.restart
 import app.iris.local.Phone.rings
 import app.iris.local.Phone.sends
 import app.iris.local.Phone.setClock
+import app.iris.local.Phone.swipes
 import app.iris.local.Phone.unlock
 import app.iris.local.Phone.wait
 import app.iris.local.Phone.words
@@ -236,6 +237,41 @@ class RingLockedTest {
         assertEquals("Beispiel anrufen", text("r"))
         assertTrue(shown("r").group != null && shown("r").groupAlertBehavior == Notification.GROUP_ALERT_SUMMARY)
         assertFalse(store.get("r")!!.pending)
+    }
+
+    /** The user is faster than Iris: the phone is unlocked, but the notification does not say yet what it is about. */
+    @Test fun whatIsStoppedRightAfterTheUnlockingStillShowsItsTitle() {
+        for (stop in listOf<(String) -> Unit>({ presses(context, it, "Stop") }, { swipes(context, it) })) {
+            store.put(timerNow); store.put(reminderNow)
+            restart(context)
+            rings(context, "r"); rings(context, "t")
+            lock(context, false)
+            stop("r"); stop("t")
+            repeat(2) {
+                assertEquals("Beispiel anrufen", text("r"))
+                assertTrue("without a sound", has("r", Notification.FLAG_ONLY_ALERT_ONCE))
+                assertNull("the timer is over", notification(context, "t"))
+                assertNull(store.get("t"))
+                unlock(context)
+            }
+            presses(context, "r", "Done")
+            assertNull("now it was read", notification(context, "r"))
+        }
+    }
+
+    /** The same when Iris hears of the unlocking first and of the button only then. */
+    @Test fun aStopThatArrivesLateDoesNotTakeTheTitleAway() {
+        store.put(timerNow); store.put(reminderNow)
+        restart(context)
+        rings(context, "r"); rings(context, "t")
+        val stops = listOf("r", "t").flatMap { id -> shown(id).run { listOf(actions.single().actionIntent, deleteIntent) } }
+        unlock(context)
+        stops.forEach { it.send() }
+        // the next broadcast is worked on after these
+        unlock(context)
+        assertEquals("Beispiel anrufen", text("r"))
+        assertNull("the timer stops", notification(context, "t"))
+        assertNull(store.get("t"))
     }
 
     @Test fun aStoppedDailyReminderComesAgainTheNextDay() {

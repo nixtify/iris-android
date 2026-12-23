@@ -120,6 +120,17 @@ class RingLateTest {
         }
     }
 
+    /** The plan holds seven times. After ten missed ones the phone names the seventh while locked, and the last one once it is unlocked. */
+    @Test fun alsoOfMoreMissedTimesThanThePlanHoldsOnlyOneComes() {
+        val daily = reminder(9 * day + 3_600_000, repeat = "daily")
+        val times = daily.times().take(11).toList()
+        onAgain(false, daily)
+        assertEquals("Reminder was due: ${time(times[6])}", title("r"))
+        unlock(context)
+        assertEquals("Reminder was due: ${time(times[9])}", title("r"))
+        assertEquals("nothing rings a second time", listOf(times[10]), alarms(context).map { it.triggerAtMs })
+    }
+
     /** A timer that began to ring eight minutes late keeps its entry while it rings: its page and "Stop" need it. */
     @Test fun aLateTimerIsKeptWhileItRings() {
         onAgain(true, timer(8 * 60_000L))

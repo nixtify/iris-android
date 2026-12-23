@@ -108,6 +108,14 @@ internal object Phone {
         idle(context)
     }
 
+    /** The user swipes the notification of [id] away. */
+    fun swipes(context: Application, id: String) {
+        val away = notification(context, id)!!.deleteIntent
+        manager(context).cancel(id, RingNotice.NOTIFICATION)
+        away.send()
+        idle(context)
+    }
+
     fun notification(context: Application, id: String): Notification? = manager(context).activeNotifications.singleOrNull { it.tag == id }?.notification
 
     /** Everything a notification says, as somebody reads it who holds the phone. */

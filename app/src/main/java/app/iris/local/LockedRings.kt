@@ -30,5 +30,5 @@ internal class LockedRings(private val context: Context) {
     }
 
     /** "Stop" on the notification, or the notification swiped away. That it was shown is noted already, so it does not come again. */
-    fun done(id: String) = context.getSystemService(NotificationManager::class.java).cancel(id, RingNotice.NOTIFICATION)
+    fun stop(id: String) = context.getSystemService(NotificationManager::class.java).cancel(id, RingNotice.NOTIFICATION)
 }

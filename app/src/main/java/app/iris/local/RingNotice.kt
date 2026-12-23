@@ -52,7 +52,7 @@ internal class RingNotice(private val context: Context, private val alarms: Ring
     fun ringLocked(id: String, kind: EntryKind, dueAt: Long): Boolean {
         val rings = kind == EntryKind.TIMER && !longOver(dueAt, System.currentTimeMillis())
         val builder = builder(id, kind, dueAt, title = null)
-            .addAction(0, context.getString(R.string.local_timer_stop), alarms.action(ReminderScheduler.ACTION_DONE, id))
+            .addAction(0, context.getString(R.string.local_timer_stop), alarms.action(ReminderScheduler.ACTION_STOP_UNREAD, id))
         if (rings) builder.setTimeoutAfter(RING_MILLIS)
         return post(id, kind, builder, insistent = rings)
     }
@@ -82,7 +82,7 @@ internal class RingNotice(private val context: Context, private val alarms: Ring
             .setContentIntent(alarms.openIris()).setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(if (timer) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_REMINDER)
             .setVisibility(if (title == null) NotificationCompat.VISIBILITY_PUBLIC else NotificationCompat.VISIBILITY_PRIVATE)
-            .setDeleteIntent(alarms.action(ReminderScheduler.ACTION_DONE, id))
+            .setDeleteIntent(alarms.action(if (title == null) ReminderScheduler.ACTION_STOP_UNREAD else ReminderScheduler.ACTION_DONE, id))
     }
 
     private fun timerActions(builder: NotificationCompat.Builder, entry: LocalEntry, ringsFor: Long) {

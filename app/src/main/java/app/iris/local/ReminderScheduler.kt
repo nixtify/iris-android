@@ -151,9 +151,11 @@ class ReminderScheduler(private val context: Context) {
         if (rang.isEmpty()) return emptyList()
         val screen = onScreen()
         val told = rang.sortedBy { it.shown }.mapNotNull { ring ->
-            val dueAt = ring.shown ?: return@mapNotNull null
+            val shown = ring.shown ?: return@mapNotNull null
             val entry = store.get(ring.id)?.takeIf { it.pending && !it.paused && it.dueAt == ring.times.first() }
             val shownAt = screen[ring.id]
+            // The plan holds only the next few times. When more were missed, the notification stood for all of them, not only for its own.
+            val dueAt = maxOf(shown, shownAt?.let { entry?.lastDue(it) } ?: shown)
             when {
                 entry == null -> { manager.cancel(ring.id, NOTIFICATION); null }
                 // stopped, or its five minutes are over
@@ -191,7 +193,7 @@ class ReminderScheduler(private val context: Context) {
         val now = System.currentTimeMillis()
         if (dueAt > now + 1000) { schedule(entry); return null }
         // Of a repeating reminder that was missed several times only the last one comes.
-        val last = entry.times().takeWhile { it <= now }.lastOrNull() ?: dueAt
+        val last = entry.lastDue(now) ?: dueAt
         if (!notificationsAllowed(entry.kind)) {
             // A blocked reminder stays open: it is planned again once the user allows it. A timer is over; days later it helps nobody.
             if (entry.kind == EntryKind.TIMER) { manager.cancel(id, NOTIFICATION); store.delete(id) }
@@ -207,6 +209,14 @@ class ReminderScheduler(private val context: Context) {
         manager.cancel(id, NOTIFICATION)
         val entry = store.get(id) ?: return@settled
         if (entry.kind == EntryKind.TIMER) { alarms.cancel(entry.id); store.delete(id) }
+    }
+
+    /**
+     * "Stop" on a notification without a title, or that one swiped away, when it arrives after the unlocking. A reminder keeps the title
+     * it got meanwhile or gets now: what was pressed was the notification that did not say yet what it is about.
+     */
+    fun stopUnread(id: String) {
+        if (settled { store -> store.get(id)?.kind } != EntryKind.REMINDER) done(id)
     }
 
     /** "In 10 minutes": a new single reminder with the same words, so a repeating one keeps its rhythm. */
@@ -272,6 +282,7 @@ class ReminderScheduler(private val context: Context) {
 
         const val ACTION_DUE = "app.iris.REMINDER"
         const val ACTION_DONE = "app.iris.LOCAL_DONE"
+        const val ACTION_STOP_UNREAD = "app.iris.LOCAL_STOP_UNREAD"
         const val ACTION_SNOOZE = "app.iris.LOCAL_SNOOZE"
         const val ACTION_PAUSE = "app.iris.TIMER_PAUSE"
         const val ACTION_RESUME = "app.iris.TIMER_RESUME"

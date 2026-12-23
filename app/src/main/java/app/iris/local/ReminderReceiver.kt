@@ -20,7 +20,8 @@ class ReminderReceiver : BroadcastReceiver() {
                 if (id == null) return
                 when (action) {
                     ReminderScheduler.ACTION_DUE -> { step = { deliver(id, dueAt) }; locked = { deliver(id, dueAt) } }
-                    ReminderScheduler.ACTION_DONE -> { step = { done(id) }; locked = { done(id) } }
+                    ReminderScheduler.ACTION_DONE -> step = { done(id) }
+                    ReminderScheduler.ACTION_STOP_UNREAD -> { step = { stopUnread(id) }; locked = { stop(id) } }
                     ReminderScheduler.ACTION_SNOOZE -> step = { snooze(id) }
                     ReminderScheduler.ACTION_PAUSE -> step = { pause(id) }
                     ReminderScheduler.ACTION_RESUME -> step = { resume(id) }
