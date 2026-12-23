@@ -15,16 +15,21 @@ sealed interface AgentResult {
 
     /** What the model's turn did, whichever way it ended. */
     sealed interface Turn : AgentResult { val done: Done }
-    data class Answer(val text: String, val truncated: Boolean, override val done: Done, override val reason: String) : Turn
-    /** The model wants to run [id] with [args], and the user must say yes first. */
-    data class Confirm(val id: String, val args: JSONObject, override val done: Done, override val reason: String) : Turn
+    /** [informed]: the text may repeat what was looked up, and so words of others. Null: the core did not say. It goes back to the core with the text ([app.iris.assistant.Reply.informed]). */
+    data class Answer(val text: String, val truncated: Boolean, override val done: Done, override val reason: String, val informed: Boolean? = null) : Turn
+    /** The model wants to run [id] with [args], and the user must say yes first. [informed] is the question's own, because [args] may name what was looked up. */
+    data class Confirm(val id: String, val args: JSONObject, override val done: Done, override val reason: String, val informed: Boolean? = null) : Turn
     data class Failed(val error: String, val fallback: Fallback, override val done: Done, override val reason: String) : Turn
 
     enum class Fallback { LOCAL, LOCAL_WITH_NOTICE, ERROR }
 
     /** An action that was tried, and the [result] the model read: data, never a sentence. [ok]: it worked. */
-    data class Action(val id: String, val args: JSONObject, val result: JSONObject = JSONObject()) {
+    data class Action(val id: String, val args: JSONObject, val result: JSONObject = JSONObject(), val risk: String = "") {
         val ok: Boolean get() = result.optBoolean("ok")
+        /** Anything but a lookup; without a [risk] it counts as one that changes something. */
+        val changes: Boolean get() = risk != "read"
+        /** It changed something, or nobody can tell: only a clear no counts as not done. */
+        val mayHaveChanged: Boolean get() = changes && result.opt("ok") != false
     }
 
     /** The [actions] tried so far, and what the core's own skills said to them (with their entries). */
@@ -34,13 +39,14 @@ sealed interface AgentResult {
         fun parse(json: JSONObject): AgentResult {
             val reason = json.optString("reason")
             val done = Done(
-                json.optJSONArray("done").rows { Action(it.optString("id"), it.optJSONObject("args") ?: JSONObject(), it.optJSONObject("result") ?: JSONObject()) },
+                json.optJSONArray("done").rows { Action(it.optString("id"), it.optJSONObject("args") ?: JSONObject(), it.optJSONObject("result") ?: JSONObject(), it.optString("risk")) },
                 json.optJSONArray("replies").rows { CoreBridge.reply(it) },
             )
+            val informed = json.opt("informed") as? Boolean
             return when (json.optString("kind")) {
                 "local" -> Local(json.optBoolean("offline"), reason)
-                "answer" -> Answer(json.optString("text"), json.optBoolean("truncated"), done, reason)
-                "confirm" -> Confirm(json.getString("id"), json.optJSONObject("args") ?: JSONObject(), done, reason)
+                "answer" -> Answer(json.optString("text"), json.optBoolean("truncated"), done, reason, informed)
+                "confirm" -> Confirm(json.getString("id"), json.optJSONObject("args") ?: JSONObject(), done, reason, informed)
                 else -> Failed(json.optString("error").ifBlank { "protocol" }, when (json.optString("fallback")) {
                     "local" -> Fallback.LOCAL; "local_with_notice" -> Fallback.LOCAL_WITH_NOTICE; else -> Fallback.ERROR
                 }, done, reason)
