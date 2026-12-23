@@ -10,13 +10,14 @@ package app.iris.assistant
  * spaced out and symbols replaced.
  */
 object SpokenText {
-    fun prepare(text: String, language: String?): String {
+    /** [listed]: [text] is one item of a numbered list, read on its own. */
+    fun prepare(text: String, language: String?, listed: Boolean = false): String {
         val de = (language ?: java.util.Locale.getDefault().language).startsWith("de")
         var t = text.replace(' ', ' ')
         t = symbols(t, de)
         if (de) t = abbreviations(t)
         t = codes(t, de)
-        if (de) { t = dates(t); t = clockTimes(t); t = numbers(t) }
+        if (de) { t = dates(t); t = clockTimes(t); t = numbers(t, listed) }
         return t.replace(Regex("[ \\t]{2,}"), " ").replace(Regex(" ([,.;:!?])"), "$1").trim()
     }
 
@@ -86,23 +87,23 @@ object SpokenText {
 
     private fun dates(text: String): String {
         // "am 12.11.2026", "12.11.", "12. November"
-        var t = Regex("(?<![\\d.])(?:(am|vom|zum|dem|den|bis zum|ab dem|seit dem) )?(\\d{1,2})\\.\\s?(\\d{1,2})\\.(?:\\s?(\\d{4}|\\d{2})(?!\\d))?").replace(text) { m ->
+        var t = Regex("(?<![\\d.])(?:((?i:am|vom|zum|dem|den|bis zum|ab dem|seit dem)) )?(\\d{1,2})\\.\\s?(\\d{1,2})\\.(?:\\s?(\\d{4}|\\d{2})(?!\\d))?").replace(text) { m ->
             val day = m.groupValues[2].toInt(); val month = m.groupValues[3].toInt()
             if (day !in 1..31 || month !in 1..12) return@replace m.value
             val lead = m.groupValues[1]
             val year = m.groupValues[4].takeIf { it.isNotEmpty() }?.let { " " + words(if (it.length == 2) 2000 + it.toInt() else it.toInt()) }.orEmpty()
             (if (lead.isEmpty()) "" else "$lead ") + ordinal(day, bent = lead.isNotEmpty()) + " " + Months[month - 1] + year
         }
-        t = Regex("(?<![\\d.])(?:(am|vom|zum|dem|den|bis zum|ab dem|seit dem) )?(\\d{1,2})\\. (?=(?:${Months.joinToString("|")})\\b)").replace(t) { m ->
+        t = Regex("(?<![\\d.])(?:((?i:am|vom|zum|dem|den|bis zum|ab dem|seit dem)) )?(\\d{1,2})\\. (?=(?:${Months.joinToString("|")})\\b)").replace(t) { m ->
             val day = m.groupValues[2].toInt()
             if (day !in 1..31) return@replace m.value
             val lead = m.groupValues[1]
             (if (lead.isEmpty()) "" else "$lead ") + ordinal(day, bent = lead.isNotEmpty()) + " "
         }
         // "3. Stunde", "2. Pause", "1. Stunde": an ordinal before a noun, said as an ordinal ("die dritte", "in der ersten"), not as a count.
-        t = Regex("(?<![\\d.])(?:(in der|zur|zum|im|am|vom|von der|bei der|nach der|vor der|seit der|dem|den|deinem|meinem|der|die|das|deine|meine|seine|ihre|unsere|eure) )?(\\d{1,2})\\. (?=(?:Stunde|Pause|Klasse|Block|Etage|Stock|Raum|Tag|Woche|Platz|Mal|Jahr|Jahrhundert|Semester|Weltkrieg|Auflage|Liga|Runde|Staffel|Reihe|Spalte|Zeile|Seite|Antwort|Frage|Wahl|Hälfte)\\b)").replace(t) { m ->
+        t = Regex("(?<![\\d.])(?:((?i:in der|zur|zum|im|am|vom|von der|bei der|nach der|vor der|seit der|dem|den|deinem|meinem|der|die|das|deine|meine|seine|ihre|unsere|eure)) )?(\\d{1,2})\\. (?=(?:Stunde|Pause|Klasse|Block|Etage|Stock|Raum|Tag|Woche|Platz|Mal|Jahr|Jahrhundert|Semester|Weltkrieg|Auflage|Liga|Runde|Staffel|Reihe|Spalte|Zeile|Seite|Antwort|Frage|Wahl|Hälfte)\\b)").replace(t) { m ->
             val lead = m.groupValues[1]
-            (if (lead.isEmpty()) "" else "$lead ") + ordinal(m.groupValues[2].toInt(), bent = lead in Dative) + " "
+            (if (lead.isEmpty()) "" else "$lead ") + ordinal(m.groupValues[2].toInt(), bent = lead.lowercase() in Dative) + " "
         }
         return t
     }
@@ -117,9 +118,11 @@ object SpokenText {
     // endregion
 
     // region numbers (German)
-    private fun numbers(text: String): String {
+    private val countedNoun = Regex("^\\d{1,2}\\. (?:Stunde|Klasse|Halbjahr|Halbzeit|Quartal|Woche|Tag|Mal|Platz|Stock|Etage|Kapitel|Teil|Staffel|Folge|Advent|Weihnachtstag)\\b")
+    private fun numbers(text: String, item: Boolean): String {
         // An enumeration ("1. AniHyou, 2. Info") is counted aloud, not read as a date or an ordinal.
-        val listed = Regex("(?<![\\d.])\\d{1,2}\\. \\p{Lu}").findAll(text).count() >= 2
+        // "1. Stunde: Mathe" at the beginning of a line looks like an item, but names the first lesson.
+        val listed = item && !countedNoun.containsMatchIn(text) || Regex("(?<![\\d.])\\d{1,2}\\. \\p{Lu}").findAll(text).count() >= 2
         var t = Regex("(?<![\\d.])(\\d{1,2})\\. (?=\\p{Lu})").replace(text) { m ->
             val n = m.groupValues[1].toInt()
             // "1. AniHyou, 2. Info" is counted off as "erstens, zweitens"; a lone "1. Hilfe" is read as the ordinal it is.
