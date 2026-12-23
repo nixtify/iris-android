@@ -40,4 +40,15 @@ class AgentHistoryTest {
         assertEquals(0, history.forModel("b").length())
         assertEquals(0, history.forModel("a").length())
     }
+
+    /** The core takes a missing `informed` for a yes; one answer's never stands for another's. */
+    @Test fun eachAnswerKeepsWhatTheCoreSaidOfIt() {
+        history.forModel("a")
+        history.add("Wer hat geschrieben?", "Samira.", emptySet(), informed = true)
+        history.add("Danke", "Gern.", emptySet(), informed = false)
+        history.add("Wie spät ist es?", "Es ist acht.", emptySet())
+        val told = history.forModel("a").let { all -> List(all.length()) { all.getJSONObject(it) } }
+        assertEquals(listOf(true, false, null), told.filter { it.getString("role") == "assistant" }.map { it.opt("informed") })
+        assertTrue(told.filter { it.getString("role") == "user" }.none { it.has("informed") })
+    }
 }

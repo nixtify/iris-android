@@ -141,7 +141,7 @@ class AgentHostActionsTest {
         assertEquals(2, call("memory.recall").strings("facts").size)
         val several = call("memory.forget", "fact" to "Lieblings")
         assertEquals("ambiguous", several.getString("error"))
-        assertEquals("""{"ok":true}""", call("memory.forget", "fact" to several.strings("choices").first { "Pizza" in it }).toString())
+        assertEquals("""{"ok":true,"fact":"Lieblingsessen ist Pizza"}""", call("memory.forget", "fact" to several.strings("choices").first { "Pizza" in it }).toString())
         assertTrue(call("memory.recall").strings("facts").single().contains("Grün"))
         MemoryStore.setUseMemory(context, false)
         listOf("memory.recall", "memory.remember", "memory.forget").forEach { assertEquals(it, "unavailable", call(it, "fact" to "x").getString("error")) }

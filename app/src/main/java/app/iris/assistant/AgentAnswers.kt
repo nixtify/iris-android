@@ -12,6 +12,7 @@ import app.iris.agent.PlainText
 import app.iris.agent.host.HostTurn
 import app.iris.agent.host.TurnView
 import app.iris.brain.BrainRuntime
+import app.iris.core.CoreReply
 import app.iris.core.EntryCards
 import app.iris.skills.OnlineService
 import java.util.Locale
@@ -105,37 +106,44 @@ internal class AgentAnswers(
                 null
             }
             // what the model wrote before it failed stays until the phone's answer is there
-            is AgentResult.Turn -> finish(result, host) ?: null.also { host.text.working() }
+            is AgentResult.Turn -> if (result is AgentResult.Failed && phoneTakesOver(result, lang)) null.also { host.text.working() } else finish(result, host)
         }
     }
 
+    /** Whether the phone takes the whole request after a failure: a lookup may run twice, anything else would be done twice. */
+    private fun phoneTakesOver(result: AgentResult.Failed, lang: String): Boolean {
+        failure = result.error
+        if (result.fallback == AgentResult.Fallback.ERROR || result.done.actions.any { it.mayHaveChanged }) return false
+        val texts = AgentTexts(context, lang)
+        notice = when {
+            result.fallback == AgentResult.Fallback.LOCAL_WITH_NOTICE -> Notice(if (Connection.online(context)) texts.unreachable() else texts.offline(), phone = true)
+            texts.needsTheUser(result.error) -> Notice(texts.failure(result.error), phone = false, remedy(texts, result.error))
+            else -> null
+        }
+        // the user's line asked for what the model looked up, whoever answers it now
+        keepPrivate(result.done)
+        return true
+    }
+
+    /** What the turn's actions tell about the user stays out of the conversation log. */
+    private fun keepPrivate(done: AgentResult.Done) = done.actions.forEach { log.holds += Privacy.ofAction(it.id); log.places += Privacy.places(it) }
+
     /** [told]: the first so many actions were done before the question the user just answered; what they lack was shown with it. */
-    private fun finish(result: AgentResult.Turn, host: HostTurn, told: Int = 0): Reply? {
+    private fun finish(result: AgentResult.Turn, host: HostTurn, told: Int = 0): Reply {
         val texts = AgentTexts(context, host.lang)
         val done = result.done
-        if (result is AgentResult.Failed) {
-            failure = result.error
-            // nothing was carried out yet, so the phone can take the whole request; otherwise it would do things twice
-            if (done.actions.isEmpty() && result.fallback != AgentResult.Fallback.ERROR) {
-                notice = when {
-                    result.fallback == AgentResult.Fallback.LOCAL_WITH_NOTICE -> Notice(if (Connection.online(context)) texts.unreachable() else texts.offline(), phone = true)
-                    texts.needsTheUser(result.error) -> Notice(texts.failure(result.error), phone = false, remedy(texts, result.error))
-                    else -> null
-                }
-                return null
-            }
-        }
         log.skill = "agent"; log.reason = result.reason
         log.netPath = "agent (${done.actions.joinToString(",") { it.id }.ifBlank { "no tools" }})"
         log.holds += history.holds()
-        done.actions.forEach { log.holds += Privacy.ofAction(it.id); log.places += Privacy.places(it) }
+        keepPrivate(done)
         // what the phone still lacks for a ring stands below, whatever else is shown
-        val cards = cards(done, host).takeLast(MAX_CARDS) + permissions.of(done.actions.drop(told))
+        val shown = shown(done, host)
+        val cards = cards(shown, host).takeLast(MAX_CARDS) + permissions.of(done.actions.drop(told))
         fun reply(text: String, ok: Boolean = true) = Reply(text, ok = ok, card = cards.firstOrNull(), moreCards = cards.drop(1))
         return when (result) {
             is AgentResult.Answer -> {
                 log.route = "ai"
-                reply(PlainText.of(result.text) + if (result.truncated) " " + texts.truncated() else "")
+                reply(PlainText.of(result.text) + if (result.truncated) " " + texts.truncated() else "").copy(informed = result.informed)
             }
             is AgentResult.Confirm -> {
                 log.route = "ai"; log.netPath += " asks before ${result.id}"
@@ -143,29 +151,40 @@ internal class AgentAnswers(
                 val service = OnlineService.LYRICS.takeIf { result.id == "lyrics.show" }
                 val question = service?.let { lookups.question(it, host.locale) } ?: texts.question(result.id, result.args)
                 conv.pending = Pending.AgentConfirm(question, host.lang, service, told = done.actions.size)
-                reply(question).copy(before = PlainText.of(host.text.state.value.text))
+                reply(question).copy(before = PlainText.of(host.text.state.value.text), informed = result.informed)
             }
             is AgentResult.Failed -> {
                 log.route = "ai_failed"; log.netPath += " failed: ${result.error}"
                 // a turn the core did not finish does not say what it did; the phone knows whether something was begun and whether it worked.
                 // Otherwise the results count: a timer that was refused was written and taken back, which the phone saw as two successes
                 val broken = result.error == AgentTurns.CORE_FAILED
-                val begun = done.actions.isNotEmpty() || broken
-                val worked = done.actions.any { it.ok } || broken && host.succeeded
-                if (!begun) failed(texts, result.error)
-                else reply(texts.failedAfter(result.error, done.replies.map { it.text }.filter { it.isNotBlank() }, worked), ok = false).copy(remedy = remedy(texts, result.error))
+                // lookups change nothing: after them there is nothing to be careful about when the user asks again
+                val begun = done.actions.any { it.changes } || broken && host.acted
+                val worked = done.actions.any { it.changes && it.ok } || broken && host.succeeded
+                val named = shown.filter { it.action.changes }.mapNotNull { it.reply?.text?.takeIf(String::isNotBlank) }
+                if (!begun) failed(texts, result.error).copy(card = cards.firstOrNull(), moreCards = cards.drop(1))
+                else reply(texts.failedAfter(result.error, named, worked), ok = false).copy(remedy = remedy(texts, result.error))
             }
         }
     }
 
-    /** What the turn shows, in the order in which the model asked for it: of lookups that ran at the same time, any may have finished first. */
-    private fun cards(done: AgentResult.Done, host: HostTurn): List<ChatCard> {
+    /** What came of an [action]: the [cards] of one the phone carried out, or the [reply] of the core's skill. */
+    private class Shown(val action: AgentResult.Action, val cards: List<ChatCard>?, val reply: CoreReply?)
+
+    /** The actions in the order in which the model asked for them: of lookups that ran at the same time, any may have finished first. */
+    private fun shown(done: AgentResult.Done, host: HostTurn): List<Shown> {
         // From the end: after a yes, [done] also names what came before the question, whose cards are in the answer that asked it.
         val replies = done.replies.toMutableList()
-        val ordered = done.actions.asReversed().flatMap { action ->
-            host.cardsOf(action)?.asReversed()
-                ?: listOfNotNull(if (action.ok) replies.removeLastOrNull()?.takeIf { it.entries.isNotEmpty() }?.let { EntryCards.card(context, it.entries, host.german, it.cardTitle) } else null)
+        return done.actions.asReversed().map { action ->
+            val cards = host.cardsOf(action)
+            Shown(action, cards, if (cards == null && action.ok) replies.removeLastOrNull() else null)
         }.asReversed()
+    }
+
+    private fun cards(shown: List<Shown>, host: HostTurn): List<ChatCard> {
+        val ordered = shown.flatMap { one ->
+            one.cards ?: listOfNotNull(one.reply?.takeIf { it.entries.isNotEmpty() }?.let { EntryCards.card(context, it.entries, host.german, it.cardTitle) })
+        }
         // a turn the core did not finish names no actions
         return (ordered + host.cards()).distinct()
     }
@@ -188,11 +207,11 @@ internal class AgentAnswers(
         if (yes) open.service?.let(lookups::allow)
         val host = HostTurn(context, open.lang, view, text)
         val result = turns.confirm(yes, host)
-        val answered = (result as? AgentResult.Turn)?.let { finish(it, host, open.told) }
-        // a bare "yes" is nothing to send again
-        if (answered != null && (yes || result !is AgentResult.Failed)) return answered.copy(retry = false)
-        // the phone cannot take over a bare "yes"; after a no there is nothing left to do, whatever the model would have said
-        notice = null; log.skill = "agent"
+        if (result is AgentResult.Failed) failure = result.error
+        // The phone cannot take over a bare "yes", and it is nothing to send again.
+        if (result is AgentResult.Turn && (yes || result !is AgentResult.Failed)) return finish(result, host, open.told).copy(retry = false)
+        // after a no there is nothing left to do, whatever the model would have said
+        log.skill = "agent"
         return if (yes) Reply(texts.failure(failure ?: "protocol"), ok = false).also { log.route = "ai_failed" } else Reply(texts.declined())
     }
 
@@ -202,7 +221,7 @@ internal class AgentAnswers(
     /** Keeps the finished line for the model's next turn. */
     fun remember(input: String, reply: Reply) {
         if (AgentSettings.noModel(context) != null || !reply.ok) return
-        if (log.skill == "agent") return history.add(input, reply.text, log.skills)
+        if (log.skill == "agent") return history.add(input, reply.text, log.skills, reply.informed)
         val question = Privacy.question(log.skills, input, log.places)
         if (question == Privacy.HIDDEN) return
         val answer = Privacy.answer(log.skills, reply.text).let { if (it == Privacy.HIDDEN) AgentTexts(context, if (Locale.getDefault().language == "de") "de" else "en").answeredOnThePhone(PhoneLookup.action(log)) else it }

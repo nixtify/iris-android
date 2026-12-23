@@ -27,8 +27,8 @@ internal class AnimeActions(context: Context) {
         "anime.behind" to { behind() },
         "anime.changes" to { changes() },
         "anime.info" to { info(it.required("title")) },
-        "anime.progress" to { a -> write(a.required("title")) { TrackerContract.Action.SetProgress(it.id, a.int("episode", 0)) } },
-        "anime.status" to { a -> write(a.required("title")) { TrackerContract.Action.SetStatus(it.id, TrackerContract.status(a.required("status"))) } },
+        "anime.progress" to { a -> a.int("episode", 0).let { episode -> write(a.required("title"), "progress", episode) { TrackerContract.Action.SetProgress(it.id, episode) } } },
+        "anime.status" to { a -> a.required("status").let { status -> write(a.required("title"), "status", status) { TrackerContract.Action.SetStatus(it.id, TrackerContract.status(status)) } } },
         "anime.refresh" to { tracker.perform(TrackerContract.Action.Refresh)?.let { refused(it) } ?: success() },
     )
 
@@ -95,15 +95,27 @@ internal class AnimeActions(context: Context) {
             .known("next_episode", next?.episode ?: mine?.nextEpisode).known("next_at", (next?.airingAt ?: mine?.nextAiringAt)?.let(::moment)))
     }
 
-    /** A change the user confirmed. The title must be on the user's list; the tracker gets the show's number and one value. */
-    private suspend fun HostTurn.write(title: String, change: (WatchingItem) -> TrackerContract.Action): JSONObject {
+    /**
+     * A change the user confirmed, to the show on their list with exactly this title. The tracker gets the show's number and one
+     * value; the model learns which show it was and its new state, [value] as [field].
+     */
+    private suspend fun HostTurn.write(title: String, field: String, value: Any, change: (WatchingItem) -> TrackerContract.Action): JSONObject {
         tracker.writeBlocker()?.let { return refused(it) }
         val list = tracker.watchingList()
-        val best = FuzzyTitle.best(title, list.flatMap { listOfNotNull(it.english, it.romaji) })
-        val show = list.firstOrNull { best != null && (it.english == best || it.romaji == best) } ?: return refused("not_in_list")
+        val (show, name) = when (val aim = showTargets(list).aim(title) { all -> similar(title, all) }) {
+            is Aim.Unknown -> return refused("not_in_list")
+            is Aim.Offer -> return ambiguous(aim.choices)
+            is Aim.Hit -> aim
+        }
         val action = change(show)
         TrackerContract.check(action, show, show.total)?.let { return refused(it) }
-        return tracker.perform(action)?.let { refused(it) } ?: success()
+        return tracker.perform(action)?.let { refused(it) } ?: success().put("title", name).put(field, value)
+    }
+
+    private fun similar(title: String, shows: List<Target<WatchingItem>>): List<Target<WatchingItem>> {
+        fun titles(show: WatchingItem) = listOfNotNull(show.english, show.romaji)
+        return FuzzyTitle.rank(title, shows.flatMap { titles(it.value) }.distinct(), limit = 2 * MAX_CHOICES)
+            .flatMap { name -> shows.filter { name in titles(it.value) } }.distinct().take(MAX_CHOICES)
     }
 
     private companion object {
@@ -111,5 +123,6 @@ internal class AnimeActions(context: Context) {
         const val NEXT_DAYS = 14
         const val INFO_DAYS = 21
         const val MAX_EPISODES = 40
+        const val MAX_CHOICES = 5
     }
 }

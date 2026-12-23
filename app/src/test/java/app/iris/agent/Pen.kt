@@ -14,6 +14,10 @@ import org.json.JSONObject
 internal class Pen {
     private val pieces = LinkedBlockingQueue<() -> String>()
 
+    // The made-up model is a server of the user's own. The core shows such an answer only once it knows that no thought is in it, and a
+    // server that sends its thinking in a field of its own says so with the first piece.
+    init { event(JSONObject().put("reasoning_content", "Hm."), null) }
+
     fun write(text: String) = event(JSONObject().put("content", text), null)
 
     /** The answer is complete. */
