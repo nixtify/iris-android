@@ -3,6 +3,7 @@ package app.iris.assistant
 import android.content.Context
 import app.iris.agent.AgentResult
 import app.iris.agent.AgentSettings
+import app.iris.agent.AgentText
 import app.iris.agent.AgentTexts
 import app.iris.agent.AgentTurns
 import app.iris.agent.Connection
@@ -47,13 +48,16 @@ internal class AgentAnswers(
     /** [phone]: the [text] says that the phone answered. */
     private class Notice(val text: String, val phone: Boolean, val remedy: Remedy? = null)
 
+    /** Where the model's answer to the current line grows. */
+    private var text = AgentText()
+
     private val view = object : TurnView {
         override fun status(text: String?) { status.value = text }
         override fun leaving(card: ChatCard) { progress.value = card }
     }
 
-    /** A new line of the user begins. */
-    fun begin() { failure = null; notice = null }
+    /** A new line of the user begins; the model's answer to it grows in [text]. */
+    fun begin(text: AgentText) { failure = null; notice = null; this.text = text }
 
     /** Whether a request goes to the model only when the phone does not understand it. */
     val balanced: Boolean get() = AgentSettings.mode(context) == AgentSettings.Mode.BALANCED
@@ -85,7 +89,7 @@ internal class AgentAnswers(
             .put("settings", settings).put("options", AgentSettings.options(context))
             .put("memory", if (online && MemoryStore.useMemory(context)) MemoryDoc.forPrompt(MemoryStore.read(context)) else "")
             .put("history", if (online) history.forModel(settings.getJSONObject("models").toString()) else JSONArray())
-        val host = HostTurn(context, lang, view)
+        val host = HostTurn(context, lang, view, text)
         val answered = turns.turn(request, host, sending(lang))
         status.value = null
         return when (val result = answered) {
@@ -96,7 +100,8 @@ internal class AgentAnswers(
                 if (result.offline) notice = Notice(AgentTexts(context, lang).offline(), phone = true)
                 null
             }
-            is AgentResult.Turn -> finish(result, host)
+            // what the model wrote before it failed stays until the phone's answer is there
+            is AgentResult.Turn -> finish(result, host) ?: null.also { host.text.working() }
         }
     }
 
@@ -122,9 +127,8 @@ internal class AgentAnswers(
         log.netPath = "agent (${done.actions.joinToString(",") { it.id }.ifBlank { "no tools" }})"
         log.holds += history.holds()
         done.actions.forEach { log.holds += Privacy.ofAction(it.id); log.places += Privacy.places(it) }
-        val missing = permissions.of(done.actions.drop(told))
-        val shown = (host.cards() + done.replies.filter { it.entries.isNotEmpty() }.map { EntryCards.card(context, it.entries, host.german, it.cardTitle) }).distinct().takeLast(MAX_CARDS)
-        val cards = shown + missing
+        // what the phone still lacks for a ring stands below, whatever else is shown
+        val cards = cards(done, host).takeLast(MAX_CARDS) + permissions.of(done.actions.drop(told))
         fun reply(text: String, ok: Boolean = true) = Reply(text, ok = ok, card = cards.firstOrNull(), moreCards = cards.drop(1))
         return when (result) {
             is AgentResult.Answer -> {
@@ -137,7 +141,7 @@ internal class AgentAnswers(
                 val service = OnlineService.LYRICS.takeIf { result.id == "lyrics.show" }
                 val question = service?.let { lookups.question(it, host.locale) } ?: texts.question(result.id, result.args)
                 conv.pending = Pending.AgentConfirm(question, host.lang, service, told = done.actions.size)
-                reply(question)
+                reply(question).copy(before = PlainText.of(host.text.state.value.text))
             }
             is AgentResult.Failed -> {
                 log.route = "ai_failed"; log.netPath += " failed: ${result.error}"
@@ -150,6 +154,18 @@ internal class AgentAnswers(
                 else reply(texts.failedAfter(result.error, done.replies.map { it.text }.filter { it.isNotBlank() }, worked), ok = false).copy(remedy = remedy(texts, result.error))
             }
         }
+    }
+
+    /** What the turn shows, in the order in which the model asked for it: of lookups that ran at the same time, any may have finished first. */
+    private fun cards(done: AgentResult.Done, host: HostTurn): List<ChatCard> {
+        // From the end: after a yes, [done] also names what came before the question, whose cards are in the answer that asked it.
+        val replies = done.replies.toMutableList()
+        val ordered = done.actions.asReversed().flatMap { action ->
+            host.cardsOf(action)?.asReversed()
+                ?: listOfNotNull(if (action.ok) replies.removeLastOrNull()?.takeIf { it.entries.isNotEmpty() }?.let { EntryCards.card(context, it.entries, host.german, it.cardTitle) } else null)
+        }.asReversed()
+        // a turn the core did not finish names no actions
+        return (ordered + host.cards()).distinct()
     }
 
     /**
@@ -168,7 +184,7 @@ internal class AgentAnswers(
         conv.pending = null
         if (yes == null) { turns.drop(); return null }
         if (yes) open.service?.let(lookups::allow)
-        val host = HostTurn(context, open.lang, view)
+        val host = HostTurn(context, open.lang, view, text)
         val result = turns.confirm(yes, host, sending(open.lang))
         val answered = (result as? AgentResult.Turn)?.let { finish(it, host, open.told) }
         // a bare "yes" is nothing to send again
