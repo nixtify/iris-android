@@ -21,4 +21,7 @@
     <string name="access_notifications_text">Iris braucht Zugriff auf die Benachrichtigungen anderer Apps, um Nachrichten vorzulesen und zu sehen, was gerade läuft.</string>
     <string name="access_notifications_solved">Iris kann die Benachrichtigungen anderer Apps jetzt lesen. Bitte frag noch einmal.</string>
     <string name="library_battery">Akkuverbrauch eingeschränkt</string>
+    <string name="ring_was_due_timer">Timer abgelaufen: %1$s</string>
+    <string name="ring_was_due_reminder">Erinnerung war fällig: %1$s</string>
+    <string name="ring_locked">Der Titel erscheint, sobald das Handy entsperrt ist.</string>
 </resources>

@@ -82,6 +82,10 @@ abstract class VerifyNativeLibrariesTask : DefaultTask() {
     @get:Input
     abstract val abis: ListProperty<String>
 
+    /** What the phone or emulator can run, when Android Studio builds for it: only the APK it takes is there then. Empty otherwise. */
+    @get:Input
+    abstract val deviceAbis: ListProperty<String>
+
     @get:OutputFile
     abstract val stamp: RegularFileProperty
 
@@ -90,7 +94,9 @@ abstract class VerifyNativeLibrariesTask : DefaultTask() {
         val apks = artifactsLoader.get().load(apkFolder.get())?.elements.orEmpty().associate { apk ->
             File(apk.outputFile) to apk.filters.firstOrNull { it.filterType == FilterConfiguration.FilterType.ABI }?.identifier
         }
-        val without = abis.get() - apks.values.filterNotNull().toSet()
+        val built = apks.values.filterNotNull().toSet()
+        val device = deviceAbis.get()
+        val without = if (device.isEmpty()) abis.get() - built else device.takeIf { null !in apks.values && it.none(built::contains) }.orEmpty()
         check(without.isEmpty()) { "No APK for ${without.joinToString()} in ${apkFolder.get().asFile}" }
         val report = apks.entries.sortedBy { it.key.name }.map { (apk, abi) ->
             val wanted = (if (abi == null) abis.get() else listOf(abi)).toSet()
@@ -196,6 +202,7 @@ android {
                 apkFolder.set(variant.artifacts.get(SingleArtifact.APK))
                 artifactsLoader.set(variant.artifacts.getBuiltArtifactsLoader())
                 abis.set(apkAbis)
+                deviceAbis.set(providers.gradleProperty("android.injected.build.abi").map { given -> given.split(',').map { it.trim() }.filter { it.isNotEmpty() } }.orElse(emptyList()))
                 stamp.set(layout.buildDirectory.file("intermediates/native-libraries-check/${variant.name}.txt"))
             }
             tasks.matching { it.name == "assemble$variantNameTitle" }.configureEach { dependsOn(nativeLibrariesCheck) }
