@@ -34,6 +34,9 @@ internal fun Context.drain(hours: Double) = shadowOf(getSystemService(BatteryMan
     setLongProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER, (400_000 * hours).toLong())
 }
 
+/** Android expects a full battery in this many minutes. */
+internal fun Context.charge(minutes: Long) = shadowOf(getSystemService(BatteryManager::class.java)).setChargeTimeRemaining(minutes * 60_000)
+
 /** This phone has a camera with a flashlight. */
 internal fun Context.flashlight() {
     val camera = ShadowCameraCharacteristics.newCameraCharacteristics()

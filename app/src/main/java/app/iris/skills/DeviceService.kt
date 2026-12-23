@@ -67,13 +67,12 @@ class DeviceService(private val context: Context) {
     }
 
     /**
-     * How long the battery lasts, in whole minutes. Charging: Android's own time to full (API 28+). Android has no such value for a battery
-     * that is discharging, so that one is a rough estimate from what the phone reports right now (remaining charge / present current).
+     * In whole minutes: when [charging], Android's own time to full (API 28+), otherwise how long the battery lasts. Android has no value
+     * for that, so it is a rough estimate from what the phone reports right now (remaining charge / present current).
      * Null if nothing can be said.
      */
-    fun batteryTimeLeft(): Duration? {
+    fun batteryTimeLeft(charging: Boolean): Duration? {
         val bm = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager ?: return null
-        val (_, charging) = batteryStatus() ?: return null
         if (charging) {
             if (android.os.Build.VERSION.SDK_INT < 28) return null
             val ms = bm.computeChargeTimeRemaining()

@@ -65,7 +65,15 @@ class AgentDeviceCapabilitiesTest {
     @Test fun theTimeLeftIsADurationNotASentence() {
         battery(80, BatteryManager.BATTERY_STATUS_DISCHARGING)
         context.drain(hours = 3.5)
-        assertEquals("""{"ok":true,"percent":80,"charging":false,"time_left":"PT3H30M"}""", call("battery.show"))
+        assertEquals("""{"ok":true,"percent":80,"charging":false,"time_until_empty_estimate":"PT3H30M"}""", call("battery.show"))
+    }
+
+    /** At the charger the time is another one: the model must not take it for how long the battery lasts. */
+    @Test fun theTimeUntilFullHasItsOwnName() {
+        battery(45, BatteryManager.BATTERY_STATUS_CHARGING)
+        context.drain(hours = 3.5)
+        context.charge(minutes = 80)
+        assertEquals("""{"ok":true,"percent":45,"charging":true,"time_until_full":"PT1H20M"}""", call("battery.show"))
     }
 
     @Test fun aChargingBatterySaysSoInTheLanguageOfTheTurn() {
@@ -152,6 +160,15 @@ class AgentDeviceCapabilitiesTest {
             assertEquals("""{"ok":true,"app":"Kalender"}""", call("app.open", "app" to app.choice))
             assertEquals(app.packageName, opened())
         }
+    }
+
+    /** The core takes at most 60 characters, so the names are cut and only the number at the end tells them apart. */
+    @Test fun appsWithVeryLongNamesCanBeToldApartToo() {
+        val long = "Beispiel ".repeat(8)
+        context.install(long + "Eins", "example.long.one"); context.install(long + "Zwei", "example.long.two")
+        val choices = JSONObject(call("app.open", "app" to long.trim())).getJSONArray("choices").let { c -> List(c.length()) { c.getString(it) } }
+        assertTrue("$choices", choices.size == 2 && choices.all { it.length <= 60 })
+        assertEquals(setOf("example.long.one", "example.long.two"), choices.map { call("app.open", "app" to it); opened() }.toSet())
     }
 
     @Test fun anAppNobodyKnowsIsNotFound() {

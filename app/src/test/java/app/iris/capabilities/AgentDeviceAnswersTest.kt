@@ -87,6 +87,26 @@ class AgentDeviceAnswersTest {
         assertEquals("Eine App wie \"Xylophon\" finde ich nicht.", assistant.say("Öffne Xylophon").text)
     }
 
+    /** Two apps with the same name are told apart by a number, and a third one shifts the numbers. */
+    @Test fun theChosenAppOpensAlthoughAnotherOneCameInBetween() {
+        context.install("Galerie", "example.gallery.b"); context.install("Galerie", "example.gallery.c")
+        val offered = (assistant.say("Öffne Galerie").card as ChatCard.Apps).items.map { it.packageName }
+        context.install("Galerie", "example.gallery.a")
+        val open = assistant.say("Die zweite")
+        assertEquals(offered[1], opened())
+        assertEquals(offered[1], (open.card as ChatCard.OpenedApp).packageName)
+    }
+
+    @Test fun noOtherAppOpensWhenTheChosenOneIsGone() {
+        context.install("Galerie Eins", "example.gallery.one"); context.install("Galerie Zwei", "example.gallery.two")
+        val gone = (assistant.say("Öffne Galerie").card as ChatCard.Apps).items.first()
+        shadowOf(context.packageManager).deletePackage(gone.packageName)
+        val open = assistant.say("Die erste")
+        assertNull(opened())
+        assertEquals(false, open.ok)
+        assertEquals("${gone.name} ließ sich nicht öffnen.", open.text)
+    }
+
     /** Asked only for the level, the card says it all. */
     @Test fun theBatteryLevelAlone() {
         context.battery(80, BatteryManager.BATTERY_STATUS_DISCHARGING); context.drain(hours = 3.5)

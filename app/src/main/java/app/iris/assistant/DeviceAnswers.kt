@@ -7,6 +7,7 @@ import app.iris.capabilities.HostResult
 import app.iris.capabilities.app.InstalledApp
 import app.iris.capabilities.app.InstalledApps
 import app.iris.capabilities.app.chooser
+import app.iris.capabilities.battery.BatteryShow
 import app.iris.log.IrisLog
 import app.iris.skills.localized
 import com.anisync.android.R
@@ -53,7 +54,7 @@ internal class DeviceAnswers(
         val charging = result.data.getBoolean("charging")
         val level = locale.text(if (charging) R.string.device_battery_charging else R.string.device_battery, result.data.getInt("percent"))
         if (!howLong) return Reply(level, card = result.cards.single(), spoken = level, quiet = true)
-        val left = result.data.optString("time_left").takeIf { it.isNotEmpty() }?.let { Duration.parse(it) }
+        val left = result.data.optString(if (charging) BatteryShow.UNTIL_FULL else BatteryShow.UNTIL_EMPTY).takeIf { it.isNotEmpty() }?.let { Duration.parse(it) }
         val said = level + " " + (left?.toComponents { hours, minutes, _, _ -> locale.text(if (charging) R.string.device_battery_full_in else R.string.device_battery_left, hours, minutes) }
             ?: locale.text(R.string.device_battery_left_unknown))
         return Reply(said, card = result.cards.single(), spoken = said)
@@ -85,7 +86,8 @@ internal class DeviceAnswers(
         // Said first: the other app takes the screen (and the voice) the moment it opens.
         announce.tryEmit(said)
         delay(1500)
-        val ok = run("app.open", locale, "app" to app.choice) is HostResult.Ok
+        // The apps may have changed since the user chose, and with them the name that means this one. If it is gone, no other one opens.
+        val ok = apps.again(app)?.let { run("app.open", locale, "app" to it.choice) } is HostResult.Ok
         IrisLog.d("Assistant", "open app ok=$ok")
         val say = if (ok) said else locale.text(R.string.device_app_refused, app.label)
         return Reply(say, ok = ok, card = ChatCard.OpenedApp(app.label, app.packageName, null), quiet = true, spoken = if (ok) "" else say)

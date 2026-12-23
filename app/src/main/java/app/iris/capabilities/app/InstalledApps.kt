@@ -22,9 +22,12 @@ internal class InstalledApps @Inject constructor(@ApplicationContext private val
         return AppMatch.candidates(context, name, apps.map { it.label to it.packageName }).map { (_, pkg) -> apps.first { it.packageName == pkg } }
     }
 
+    /** [app] with the [InstalledApp.choice] that means it now; null when it is no longer on the phone. */
+    fun again(app: InstalledApp): InstalledApp? = all().firstOrNull { it.packageName == app.packageName }
+
     private fun all(): List<InstalledApp> {
         val sorted = FavoritesService(context).launchableApps().sortedWith(compareBy({ it.first.lowercase() }, { it.second }))
-        val names = sorted.map { (label, pkg) -> plain(label).ifEmpty { plain(pkg) } }
+        val names = sorted.map { (label, pkg) -> plain(label).ifEmpty { plain(pkg) }.take(MAX_NAME).trim(*AROUND_A_NAME) }
         val taken = names.mapTo(mutableSetOf()) { it.lowercase() }
         return sorted.zip(names) { (label, pkg), name ->
             // two apps can have the same name (two calendars): each gets a number, so that the bare name still asks which
@@ -33,8 +36,8 @@ internal class InstalledApps @Inject constructor(@ApplicationContext private val
         }
     }
 
-    /** The core takes no punctuation inside a name, no quotes around it and at most 60 characters (`app.open` in its module `app`). */
-    private fun plain(name: String) = name.replace(NOT_IN_A_NAME, " ").replace(Regex("\\s+"), " ").trim(*AROUND_A_NAME).take(MAX_NAME).trimEnd()
+    /** The core takes no punctuation inside a name, no quotes around it and at most 60 characters ([MAX_NAME], `app.open` in its module `app`). */
+    private fun plain(name: String) = name.replace(NOT_IN_A_NAME, " ").replace(Regex("\\s+"), " ").trim(*AROUND_A_NAME)
 
     private companion object {
         val NOT_IN_A_NAME = Regex("[\\p{Cntrl}.;:!?<>{}\\[\\]]")
