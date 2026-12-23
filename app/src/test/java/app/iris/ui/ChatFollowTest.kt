@@ -19,9 +19,11 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import com.anisync.android.data.AppSettings
 import com.anisync.android.presentation.home.ChatFollow
 import com.anisync.android.presentation.home.followNewest
 import com.anisync.android.presentation.home.rememberChatFollow
@@ -177,5 +179,29 @@ class ChatFollowTest {
         compose.waitForIdle()
         assertTrue(atBottom())
         job.cancel()
+    }
+
+    /** The header gives way (docs/DESIGN.md, section 5) and the answer goes on growing: the reader is at the newest line on every frame. */
+    @Test fun theHeaderClosesWhileTheAnswerGrows() {
+        val stage = TodayStage(compose, AppSettings(ApplicationProvider.getApplicationContext<Application>()))
+        stage.talk(1); stage.glance = TodayStage.day()
+        stage.show()
+        val open = stage.height
+        stage.change { ask("Erzähl mir etwas."); answer("Es war einmal") }
+        assertEquals(open, stage.height, 1f)
+        compose.mainClock.autoAdvance = false
+        val heights = mutableListOf<Float>()
+        repeat(120) { frame ->
+            if (frame % 2 == 0) compose.runOnUiThread { stage.lines.last().text += " und dann kam noch ein Stück" }
+            compose.mainClock.advanceTimeByFrame()
+            heights += stage.height
+            assertFalse("frame $frame: at the newest line", stage.list.canScrollBackward)
+        }
+        compose.mainClock.autoAdvance = true
+        stage.settle()
+        assertEquals("the bar", TodayStage.BAR, stage.height, 1f)
+        assertTrue("it closes in steps, and only closes: $heights", heights.zipWithNext().all { (a, b) -> b <= a + .5f } && heights.toSet().size > 4)
+        assertTrue("the chat fills the screen in the end", stage.list.canScrollForward)
+        assertTrue(stage.follow.following)
     }
 }
