@@ -4,12 +4,19 @@ import android.content.Context
 import android.text.Html
 import androidx.annotation.VisibleForTesting
 import app.iris.log.IrisLog
+import java.io.IOException
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import org.json.JSONObject
 
 /**
@@ -22,25 +29,36 @@ object OnlineLookup {
 
     private val http by lazy { OkHttpClient.Builder().callTimeout(20, TimeUnit.SECONDS).build() }
 
-    /** Tests answer here instead of the network. */
+    /** Tests answer here instead of the network, or put a client of their own under it. */
     @VisibleForTesting internal var networkForTests: ((HttpUrl) -> String?)? = null
+    @VisibleForTesting internal var clientForTests: OkHttpClient? = null
 
     /** What [service] answers at [path], or null: not allowed by the user, not reached, or refused. */
-    private fun get(context: Context, service: OnlineService, path: HttpUrl.Builder.() -> Unit): String? {
+    private suspend fun get(context: Context, service: OnlineService, path: HttpUrl.Builder.() -> Unit): String? {
         if (!OnlineConsent.allowed(context, service)) {
             IrisLog.w("Online", "nothing sent to ${service.host}: not allowed")
             return null
         }
         val url = HttpUrl.Builder().scheme("https").host(service.host).apply(path).build()
-        val network = networkForTests ?: ::fetch
-        return network(url)
+        networkForTests?.let { return it(url) }
+        return fetch(url)
     }
 
-    private fun fetch(url: HttpUrl): String? = try {
-        http.newCall(Request.Builder().url(url).header("User-Agent", "Mozilla/5.0 (Android) Iris").build()).execute().use { r ->
-            if (r.isSuccessful) r.body?.string()?.take(2_000_000) else null
-        }
-    } catch (e: Exception) { IrisLog.w("Online", "request failed: ${e.javaClass.simpleName}"); null }
+    /** Whoever is cancelled ends the request too, and waits for nothing. */
+    private suspend fun fetch(url: HttpUrl): String? = suspendCancellableCoroutine { waiting ->
+        val call = (clientForTests ?: http).newCall(Request.Builder().url(url).header("User-Agent", "Mozilla/5.0 (Android) Iris").build())
+        waiting.invokeOnCancellation { call.cancel() }
+        call.enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) = end(null, e)
+            override fun onResponse(call: Call, response: Response) =
+                try { end(response.use { r -> if (r.isSuccessful) r.body?.string()?.take(2_000_000) else null }) } catch (e: IOException) { end(null, e) }
+            private fun end(answer: String?, failed: IOException? = null) {
+                if (!waiting.isActive) return
+                failed?.let { IrisLog.w("Online", "request failed: ${it.javaClass.simpleName}") }
+                waiting.resume(answer)
+            }
+        })
+    }
 
     suspend fun lyrics(context: Context, song: String): Lyrics? = withContext(Dispatchers.IO) {
         try {
@@ -51,6 +69,7 @@ object OnlineLookup {
             val embed = get(context, OnlineService.LYRICS) { addPathSegments("songs/${result.getInt("id")}/embed.js") } ?: return@withContext null
             val text = parseEmbed(embed) ?: return@withContext null
             Lyrics(result.getString("title"), result.getJSONObject("primary_artist").getString("name"), text, result.optString("song_art_image_url").takeIf { it.startsWith("https://") })
+        } catch (e: CancellationException) { throw e
         } catch (e: Exception) { IrisLog.w("Online", "lyrics failed: ${e.javaClass.simpleName}"); null }
     }
 
@@ -89,6 +108,7 @@ object OnlineLookup {
         try {
             val json = JSONObject(get(context, OnlineService.TRANSLATION) { addPathSegments("api/v1/$source/$target").addPathSegment(text) } ?: return@withContext null)
             json.optString("translation").takeIf { it.isNotBlank() }
+        } catch (e: CancellationException) { throw e
         } catch (e: Exception) { IrisLog.w("Online", "translation failed: ${e.javaClass.simpleName}"); null }
     }
 }

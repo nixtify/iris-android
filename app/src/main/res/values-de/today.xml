@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- What a tap on the header of the chat does; read out by TalkBack. -->
+    <string name="today_expand">Heute aufklappen</string>
+    <string name="today_collapse">Heute einklappen</string>
+</resources>

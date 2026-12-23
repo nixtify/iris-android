@@ -8,12 +8,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,7 +25,6 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.NotificationsActive
-import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.ui.zIndex
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -39,7 +34,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -48,10 +42,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.iris.ui.header.HeaderReopen
 import app.iris.ui.motion.IrisMotion
+import app.iris.ui.today.ChatWithToday
 import com.anisync.android.R
-import com.anisync.android.presentation.components.CollapsingTopBarScaffold
-import com.anisync.android.presentation.components.RoundedIconButton
 import com.anisync.android.presentation.components.alert.LocalToastManager
 import com.anisync.android.presentation.components.alert.ToastType
 import com.anisync.android.presentation.util.LocalAppSettings
@@ -135,6 +129,8 @@ fun HomeScreen(
     // Measured height of the floating controls (incl. keyboard): the list keeps its end clear of it.
     var controlsPx by remember { mutableStateOf(0) }
     val controlsDp = with(density) { controlsPx.toDp() }
+    // The same without what the keyboard adds, whose inset the controls follow a frame behind.
+    var controlsAtRestPx by remember { mutableStateOf(0) }
     var thoughtsPx by remember { mutableStateOf(0) }
     val thoughtsDp = if (showIdeas) with(density) { thoughtsPx.toDp() } else 0.dp
     val listState = rememberLazyListState()
@@ -200,14 +196,16 @@ fun HomeScreen(
         }
     }
 
-    CollapsingTopBarScaffold(
-        title = stringResource(R.string.home_title),
-        onBackClick = null,
+    val weekAsk = stringResource(R.string.glance_week_query)
+    ChatWithToday(
+        glance = glance,
+        list = listState,
+        follow = chatFollow,
+        keyboard = imeVisible,
+        bottomAtRest = with(density) { controlsAtRestPx.toDp() } + thoughtsDp + 24.dp,
+        reopen = HeaderReopen.AtOldest,
+        onWeek = { viewModel.send(weekAsk) },
         modifier = modifier.background(MaterialTheme.colorScheme.background),
-        containerColor = Color.Transparent,
-        scrolledContainerColor = Color.Transparent,
-        scrollableState = listState,
-        pinnedTitle = true,
         actions = {
             IconButton(onClick = { viewModel.openLibrary(app.iris.local.EntryKind.REMINDER) }) {
                 Icon(Icons.Outlined.NotificationsActive, stringResource(R.string.library_plans))
@@ -239,10 +237,7 @@ fun HomeScreen(
                     // Room for the floating controls, so the last line can scroll clear of them.
                     bottom = listPad + 24.dp,
                 ),
-            ) {
-                // Oldest at the far end of the list: the glance card heads the conversation.
-                glance?.takeIf { it.weather != null || it.events != null || it.nextAlarm != null || it.weatherNotice != null }?.let { g -> item(key = "glance") { val weekAsk = stringResource(R.string.glance_week_query); com.anisync.android.presentation.home.cards.GlanceCard(g, onWeek = if (g.weather != null) ({ viewModel.send(weekAsk) }) else null) } }
-            }
+            )
 
             // Text fades out behind the controls instead of being cut off by them.
             Box(
@@ -253,22 +248,6 @@ fun HomeScreen(
                     .background(
                         Brush.verticalGradient(
                             listOf(Color.Transparent, MaterialTheme.colorScheme.background)
-                        )
-                    )
-            )
-
-            // Fade that starts behind the title and settings icon (both are drawn above it), so
-            // the text dissolves before it reaches them instead of ending at a hard edge.
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .height(topContentPadding + 32.dp)
-                    .background(
-                        Brush.verticalGradient(
-                            0f to MaterialTheme.colorScheme.background,
-                            0.45f to MaterialTheme.colorScheme.background.copy(alpha = 0.92f),
-                            1f to Color.Transparent,
                         )
                     )
             )
@@ -297,7 +276,7 @@ fun HomeScreen(
                 FloatingControls(
                     style = navStyle,
                     cornerRadius = cornerRadius,
-                    modifier = Modifier.onSizeChanged { controlsPx = it.height },
+                    modifier = Modifier.onSizeChanged { controlsPx = it.height; controlsAtRestPx = it.height - with(density) { (barInset - navInset).roundToPx() } },
                     bottomInset = barInset,
                     composer = { m ->
                         FloatingComposer(

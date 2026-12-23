@@ -1,6 +1,7 @@
 package app.iris.ui
 
 import android.app.Application
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -90,7 +91,7 @@ class V2UiRenderTestCollapsibleHeader(private val reversed: Boolean) {
                 scope = rememberCoroutineScope()
                 list = rememberLazyListState(startAt)
                 header = rememberCollapsibleHeaderState(list, BAR.dp, maxHeight, reopen, reversed, open)
-                CollapsibleHeaderLayout(header, { Box(Modifier.fillMaxSize().testTag("header")) }, Modifier.fillMaxSize().nestedScroll(outer).testTag("screen")) { top ->
+                CollapsibleHeaderLayout(header, { Box(Modifier.fillMaxSize().testTag("header").clickable { }) }, Modifier.fillMaxSize().nestedScroll(outer).testTag("screen")) { top ->
                     LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(top = top), reverseLayout = reversed) {
                         items(lines) { Box(Modifier.fillMaxWidth().height(50.dp).testTag("line-$it")) }
                     }
@@ -169,14 +170,120 @@ class V2UiRenderTestCollapsibleHeader(private val reversed: Boolean) {
         // In a list that hangs at the bottom the collapsed bar has to be the one at the upper end.
         compose.runOnIdle { list.requestScrollToItem(oldest(), if (reversed) 10_000 else 0) }
         assertTrue(atOldest())
+        val line = "line-${oldest()}"
+        /** The oldest line hangs on the header's lower edge the whole way. */
+        fun assertBoth(expected: Float) { assertHeight(expected); assertEquals("oldest line (dp)", expected, top(line).value, 1.5f) }
+        assertBoth(BAR)
         grab(up = false); move(120f)
-        assertHeight(BAR + 120)
+        assertBoth(BAR + 120)
         move(-60f)
-        assertHeight(BAR + 60)
+        assertBoth(BAR + 60)
         move(100f)
-        assertHeight(BAR + 160)
+        assertBoth(BAR + 160)
         release()
+        assertBoth(OPEN)
+        assertTrue(atOldest())
+        grab(up = true); move(-70f)
+        assertBoth(OPEN - 70)
+        release()
+        assertBoth(OPEN)
+        grab(up = true); move(-130f); release()
+        assertBoth(BAR)
+    }
+
+    @Test fun theOldestLineNeverSlipsUnderTheHeaderOnTheWay() {
+        show(open = false)
+        compose.runOnIdle { list.requestScrollToItem(oldest(), if (reversed) 10_000 else 0) }
+        grab(up = false); move(120f)
+        compose.mainClock.autoAdvance = false
+        touch { advanceEventTime(300); moveBy(Offset.Zero); up() }
+        repeat(30) {
+            compose.mainClock.advanceTimeByFrame()
+            val edge = compose.onNodeWithTag("header").getUnclippedBoundsInRoot().bottom
+            assertEquals("frame $it", edge.value, top("line-${oldest()}").value, 1f)
+        }
+        compose.mainClock.autoAdvance = true
         assertHeight(OPEN)
+    }
+
+    /** On every frame, however the header opens and closes at the upper end. */
+    private fun assertOldestAtTheEdge(what: String, start: () -> Unit) {
+        compose.mainClock.autoAdvance = false
+        start()
+        repeat(60) {
+            compose.mainClock.advanceTimeByFrame()
+            val edge = compose.onNodeWithTag("header").getUnclippedBoundsInRoot().bottom
+            assertEquals("$what, frame $it", edge.value, top("line-${oldest()}").value, 1f)
+        }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+    }
+
+    @Test fun aTapAtTheUpperEndMovesTheOldestLineWithTheHeader() {
+        show(open = false)
+        compose.runOnIdle { list.requestScrollToItem(oldest(), if (reversed) 10_000 else 0) }
+        assertOldestAtTheEdge("expand") { compose.runOnUiThread { header.expand() } }
+        assertHeight(OPEN)
+        assertOldestAtTheEdge("collapse") { compose.runOnUiThread { header.collapse() } }
+        assertHeight(BAR)
+    }
+
+    @Test fun lettingGoAtHalfHeightMovesTheOldestLineWithTheHeader() {
+        show(open = false)
+        compose.runOnIdle { list.requestScrollToItem(oldest(), if (reversed) 10_000 else 0) }
+        val letGo: () -> Unit = { touch { advanceEventTime(300); moveBy(Offset.Zero); up() } }
+        grab(up = false); move((OPEN - BAR) * .4f)
+        assertOldestAtTheEdge("back to the bar", letGo)
+        assertHeight(BAR)
+        grab(up = false); move((OPEN - BAR) * .6f)
+        assertOldestAtTheEdge("on to open", letGo)
+        assertHeight(OPEN)
+    }
+
+    @Test fun aFingerOnTheHeaderMovesHeaderAndList() {
+        show(startAt = middle, open = true)
+        val on = { dp: Float ->
+            compose.onNodeWithTag("header").performTouchInput {
+                down(center); moveBy(Offset(0f, if (dp < 0) -viewConfiguration.touchSlop else viewConfiguration.touchSlop))
+                repeat(10) { moveBy(Offset(0f, dp.dp.toPx() / 10)) }
+                advanceEventTime(300); moveBy(Offset.Zero); up()
+            }
+            compose.waitForIdle()
+        }
+        on(-(OPEN - BAR))
+        assertHeight(BAR)
+        val line = "line-${middle + if (reversed) 2 else 4}"
+        val before = top(line)
+        on(-60f)
+        assertEquals("the list goes with the finger", before.value - 60f, top(line).value, 1.5f)
+        on(60f)
+        assertEquals("both ways", before.value, top(line).value, 1.5f)
+        assertHeight(BAR)
+    }
+
+    @Test fun aFlingAtTheUpperEndMovesTheOldestLineWithTheHeader() {
+        show(open = false)
+        compose.runOnIdle { list.requestScrollToItem(oldest(), if (reversed) 10_000 else 0) }
+        assertOldestAtTheEdge("fling") { touch { swipe(center, center + Offset(0f, 120f), 60) } }
+        assertHeight(OPEN)
+    }
+
+    /** A chat that fits under the bar but not under the open header: its newest line keeps its place. */
+    @Test fun aListThatShowsItsNewestLineKeepsItThere() {
+        show(lines = 10, startAt = 0, open = false)
+        val before = top("line-0")
+        grab(up = false); move(180f); release()
+        assertHeight(OPEN)
+        assertEquals(if (reversed) before.value else OPEN, top("line-0").value, 1.5f)
+    }
+
+    @Test fun inALongListAPullGetsTheRestInTheSameMovement() {
+        show(open = false)
+        compose.runOnIdle { list.requestScrollToItem(oldest(), if (reversed) 10_000 else 0) }
+        grab(up = false); move(300f)
+        assertHeight(OPEN)
+        assertEquals("a pull gets the rest (dp)", 100f, leftOver / compose.density.density, 3f)
+        release()
     }
 
     @Test fun scrollingBackOpensAtOnceWhenAskedTo() {

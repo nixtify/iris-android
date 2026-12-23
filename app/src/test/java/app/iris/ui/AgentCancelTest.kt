@@ -62,7 +62,7 @@ class AgentCancelTest {
         chat.send("Erzähl mir eine lange Geschichte über Vulkane")
         assertTrue("the first request goes out", until { arrived.count == 0L })
         // the model does not answer, and the main thread still works
-        assertEquals("Dein KI-Server denkt nach …", chat.lines.last().run { until { status != null }; status })
+        assertTrue("only the ring, no word about the server", chat.lines.last().run { working && status == null && text.isEmpty() })
         val alive = AtomicBoolean()
         Handler(Looper.getMainLooper()).post { alive.set(true) }
         assertTrue(until(alive::get))

@@ -43,8 +43,10 @@ An action with `exec = "host"` in one of the core's modules (`core/modules/<modu
 1. Implement `Capability`: `action` is the core's id, `run` calls a service in `app/iris/skills/` and gives back a `HostResult`. Its data and error
    codes are the ones in the core's `docs/AI_INTEGRATION.md`, "What the phone returns". No sentences: the model writes them.
 2. Bind it in the module's own `<Module>Bindings.kt` (`@Binds @IntoSet`). There is no list to extend.
-3. Keep nothing between two calls; lookups run at the same time. `ambiguous` names its `choices`, and a call with exactly one of them hits.
+3. An action with `risk = "read"` sets `endsWithTurn = true`: it ends at once when the user ends the turn, everything else is finished first. Catch
+   no `CancellationException` (a bare `catch (e: Exception)` does), or it goes on.
+4. Keep nothing between two calls; lookups run at the same time. `ambiguous` names its `choices`, and a call with exactly one of them hits.
    Threads, the time limit and exceptions are handled in `Capabilities`.
-4. An offline answer calls the same capability and makes its sentence from the data (`DeviceAnswers`).
-5. Test success and every error (`AgentDeviceCapabilitiesTest`). `AgentCapabilityListTest` fails while an action of the core has no
+5. An offline answer calls the same capability and makes its sentence from the data (`DeviceAnswers`).
+6. Test success and every error (`AgentDeviceCapabilitiesTest`). `AgentCapabilityListTest` fails while an action of the core has no
    capability. Tests that reach one run with `application = HiltTestApp::class`.

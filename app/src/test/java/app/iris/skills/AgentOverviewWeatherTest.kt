@@ -1,0 +1,65 @@
+package app.iris.skills
+
+import android.app.Application
+import androidx.test.core.app.ApplicationProvider
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.Locale
+import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.stypox.dicio.iris.classic.AlarmActions
+import org.stypox.dicio.iris.weather.BreezyHour
+import org.stypox.dicio.iris.weather.BreezyPlace
+import org.stypox.dicio.iris.weather.WeatherStore
+
+/** The temperature in the overview is the one there is now, and what stands in for it says so. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = Application::class)
+class AgentOverviewWeatherTest {
+    private val context = ApplicationProvider.getApplicationContext<Application>()
+    private val overview = OverviewService(context, AlarmActions(context), WeatherService(context))
+    private val today = LocalDate.now()
+
+    /** 1° to 24° today and 2° to 12° tomorrow, with [current] kelvin measured just now. */
+    private fun send(current: Double?) {
+        WeatherStore.setEnabled(context, true)
+        val sunrise = { day: LocalDate -> day.atTime(7, 0).atZone(ZoneId.systemDefault()).toEpochSecond() }
+        val place = JSONObject().put("location", "Musterstadt").put("timestamp", System.currentTimeMillis() / 1000).put("currentConditionCode", 800)
+            .put("sunRise", sunrise(today)).put("todayMinTemp", 274.15).put("todayMaxTemp", 297.15)
+            .put("forecasts", JSONArray().put(JSONObject().put("sunRise", sunrise(today.plusDays(1))).put("minTemp", 275.15).put("maxTemp", 285.15).put("conditionCode", 501)))
+        current?.let { place.put("currentTemp", it) }
+        WeatherStore.prefs(context).edit().putString("payload", JSONArray().put(place).toString()).commit()
+    }
+
+    private fun weather(day: LocalDate = today) = runBlocking { overview.glance(Locale.GERMAN, day) }.weather!!
+
+    @Test fun todayIsWhatItIsNowAndTheRangeStaysBesideIt() {
+        send(current = 282.15)
+        assertEquals("9° 1° / 24°", weather().run { "$temperature $range" })
+        assertEquals("tomorrow has no now", "12°", weather(today.plusDays(1)).temperature)
+    }
+
+    @Test fun withoutATemperatureForNowItIsTheRangeAndNotTheHighest() {
+        send(current = null)
+        assertEquals("1° / 24° null", weather().run { "$temperature $range" })
+    }
+
+    @Test fun anOldMeasurementGivesWayToTheForecastForThisHour() {
+        val service = WeatherService(context)
+        val sent = 1_700_000_000L
+        val hours = (0L..5L).map { BreezyHour(sent + it * 3600, 290.0 - it, null, null) }
+        fun at(minutes: Long, hourly: List<BreezyHour> = hours, measured: Double? = 297.15) =
+            service.temperatureNow(BreezyPlace("Musterstadt", sent, measured, null, null, emptyList(), hourly), Instant.ofEpochSecond(sent + minutes * 60))
+        assertEquals("just measured", 297.15, at(59)!!, 0.0)
+        assertEquals("the hour it is", 286.0, at(4 * 60 + 30)!!, 0.0)
+        assertEquals("nothing better was sent", 297.15, at(4 * 60, emptyList())!!, 0.0)
+        assertEquals(null, at(4 * 60, emptyList(), null))
+    }
+}

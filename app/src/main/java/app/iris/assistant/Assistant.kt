@@ -26,8 +26,12 @@ import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.stypox.dicio.iris.agent.PersonaDefaults
 import org.stypox.dicio.iris.agent.Situation
 import org.stypox.dicio.iris.classic.AlarmActions
@@ -67,7 +71,7 @@ class Assistant internal constructor(
     val contacts = ContactsService(context)
     /** The card of an app that is about to cover the conversation, shown before the answer is there. */
     val progress = MutableStateFlow<ChatCard?>(null)
-    /** What is happening right now, in the user's words ("Lumo wird befragt …"); null when nothing worth naming. */
+    /** What Iris is working on, in a word ("Homework", [Steps]); null while the app does not know. */
     val status = MutableStateFlow<String?>(null)
     /** Short lines said out loud while a task starts ("Ich höre zu."), before the final answer exists. */
     val announce = MutableSharedFlow<String>(extraBufferCapacity = 8)
@@ -124,20 +128,28 @@ class Assistant internal constructor(
 
     fun launch(pkg: String?, url: String?): Boolean = phone.launch(pkg, url)
 
+    /** One line after the other: a cancelled one may still finish an action, and only then the next begins. */
+    private val one = Mutex()
+
     private suspend fun respondTurn(input: String, pickedToken: String?, window: Any?, text: AgentText): Reply {
+        status.value = null
+        return one.withLock { answer(input, pickedToken, window, text) }
+    }
+
+    private suspend fun answer(input: String, pickedToken: String?, window: Any?, text: AgentText): Reply {
         status.value = null
         conv.window = window
         log.reset(); agent.begin(text)
         if (conv.lapsed() is Pending.AgentConfirm) agent.drop()
         if (awaitingAnswer) log.holds += Privacy.DIALOG
         val answered = try {
-            if (pickedToken != null) {
+            (if (pickedToken != null) {
                 val chosen = conv.offers.firstOrNull { it.token == pickedToken }
                 if (chosen == null || SystemClock.elapsedRealtime() - conv.offeredAt > 120_000L || !conv.cloudsEnabled()) {
                     conv.offers = emptyList()
                     Reply("", ok = false, quiet = true, spoken = "")
                 } else { conv.selectedOffer = chosen; respondInternal(chosen.text) }
-            } else respondInternal(input)
+            } else respondInternal(input)).also { currentCoroutineContext().ensureActive() }   // a cancelled line leaves no trace in what follows
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {

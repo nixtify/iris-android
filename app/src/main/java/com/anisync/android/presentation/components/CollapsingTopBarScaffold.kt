@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
@@ -101,14 +100,12 @@ fun CollapsingTopBarScaffold(
      * the real one has scrolled underneath without the two ever showing at the same time.
      */
     heroTitle: Boolean = true,
-    /** Iris: the title keeps its large size and never moves; the bar does not collapse. */
-    pinnedTitle: Boolean = false,
     content: @Composable (topContentPadding: Dp) -> Unit,
 ) {
     // The bar protects the status bar: it reserves the height and fills it with its own colour.
     val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val minTopBarHeight = 64.dp + statusBarHeight
-    val maxTopBarHeight = if (heroTitle && !pinnedTitle) {
+    val maxTopBarHeight = if (heroTitle) {
         (if (title.length > 18) 200.dp else 170.dp) + statusBarHeight
     } else {
         minTopBarHeight
@@ -152,9 +149,7 @@ fun CollapsingTopBarScaffold(
                 header = { collapseFraction ->
                     CollapsibleCommonTopBar(
                         title = title,
-                        collapseFraction = if (pinnedTitle) 0f else collapseFraction,
-                        expandedTitleBottomPadding = if (pinnedTitle) 20.dp else 16.dp,
-                        centerOnActions = pinnedTitle,
+                        collapseFraction = collapseFraction,
                         onBackClick = onBackClick,
                         modifier = topBarModifier,
                         containerColor = containerColor,
@@ -203,10 +198,6 @@ fun CollapsibleCommonTopBar(
     maxLines: Int = 2,
     expandedTitleStartPadding: Dp = 16.dp,
     collapsedTitleStartPadding: Dp = 68.dp,
-    /** Bottom inset of the expanded title; the pinned Iris bar raises it to centre on the icons. */
-    expandedTitleBottomPadding: Dp = 16.dp,
-    /** The pinned Iris bar: the title is centred on the row of action icons (a 48 dp row below the status bar) instead of hanging from the bottom edge. */
-    centerOnActions: Boolean = false,
 ) {
     val density = LocalDensity.current
     // Every control in the bar starts below the status bar.
@@ -291,7 +282,7 @@ fun CollapsibleCommonTopBar(
             // statusBar + 28dp; with a ~24dp tall collapsed title in a 64dp+statusBar bar that
             // means a 24dp bottom inset).
             val titleBottomPadding =
-                androidx.compose.ui.unit.lerp(expandedTitleBottomPadding, 24.dp, collapseFraction)
+                androidx.compose.ui.unit.lerp(16.dp, 24.dp, collapseFraction)
 
             // A screen that owns its own title hands it over mid-scroll, so the swap fades
             // rather than popping. Screens whose title is always set never leave 1f.
@@ -311,13 +302,7 @@ fun CollapsibleCommonTopBar(
                     modifier = textModifier.graphicsLayer { alpha = titleAlpha }
                 )
             }
-            val titleModifier = if (centerOnActions) {
-                // The icons sit in a 48 dp row at statusBar + 4 dp; the title gets that same row, centred in it.
-                Modifier
-                    .align(Alignment.TopStart)
-                    .padding(start = titleStartPadding, end = titleEndPadding, top = statusBarHeight + 4.dp)
-                    .height(48.dp)
-            } else Modifier
+            val titleModifier = Modifier
                 .align(Alignment.BottomStart)
                 .padding(
                     start = titleStartPadding,
@@ -326,8 +311,7 @@ fun CollapsibleCommonTopBar(
                 )
 
             if (titleTrailing == null) {
-                if (centerOnActions) Box(titleModifier, contentAlignment = Alignment.CenterStart) { titleText(Modifier) }
-                else titleText(titleModifier)
+                titleText(titleModifier)
             } else {
                 Row(
                     modifier = titleModifier,

@@ -137,7 +137,6 @@ internal class AgentTexts(private val context: Context, private val lang: String
         else -> say(R.string.agent_fail_maybe_done, failure(error))
     }
 
-    fun thinking(): String = say(R.string.agent_status_thinking, service())
     fun unreachable(): String = say(R.string.notice_unreachable, service())
     fun offline(): String = say(R.string.notice_offline)
     fun truncated(): String = say(R.string.agent_truncated)
