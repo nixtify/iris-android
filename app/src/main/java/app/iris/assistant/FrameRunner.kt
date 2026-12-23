@@ -17,6 +17,8 @@ import app.iris.skills.WeatherService
 import com.anisync.android.R
 import java.time.LocalDate
 import java.util.Locale
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.stypox.dicio.iris.actions.ExtraCommand
 import org.stypox.dicio.iris.actions.ExtraKind
@@ -70,7 +72,8 @@ internal class FrameRunner(
         return runFrame(frame, text, lang, locale, say)?.let { done(frame, it) }
     }
 
-    private fun done(frame: Frame, r: Reply): Reply {
+    private suspend fun done(frame: Frame, r: Reply): Reply {
+        currentCoroutineContext().ensureActive()   // what the next lines refer to is not a line the user ended
         if (r.ok) {
             val dialog = conv.dialog
             dialog.done(frame, r.text)

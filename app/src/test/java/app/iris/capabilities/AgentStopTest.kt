@@ -1,6 +1,7 @@
 package app.iris.capabilities
 
 import android.app.Application
+import android.content.pm.PackageManager
 import androidx.test.core.app.ApplicationProvider
 import app.iris.agent.AgentHttp
 import app.iris.agent.AgentParts
@@ -17,6 +18,9 @@ import app.iris.assistant.VoiceOutput
 import app.iris.core.AndroidPhone
 import app.iris.core.CoreBridge
 import app.iris.core.WatchedPhone
+import app.iris.skills.OnlineConsent
+import app.iris.skills.OnlineLookup
+import app.iris.skills.OnlineService
 import app.iris.voice.SpeechInput
 import com.anisync.android.data.AppSettings
 import com.anisync.android.presentation.home.HomeViewModel
@@ -33,6 +37,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
@@ -42,6 +47,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
 import uniffi.iris_ffi.IrisCore
@@ -59,24 +65,34 @@ class AgentStopTest {
     /** What began, by the action's id and its arguments' values. */
     private val begun: MutableList<String> = Collections.synchronizedList(mutableListOf())
     private lateinit var chat: HomeViewModel
+    private lateinit var assistant: Assistant
 
     @Before fun begin() = Locale.setDefault(Locale.GERMAN)
-    @After fun end() { hang.countDown(); Capabilities.forTests = null; model.disconnect() }
+    @After fun end() { hang.countDown(); Capabilities.forTests = null; OnlineLookup.clientForTests = null; model.disconnect() }
 
-    private fun lookup(action: String, vararg data: Pair<String, Any>, hangs: (Int) -> Boolean = { true }) = example(action, true, 60.seconds, data.toMap(), hangs)
-    private fun effect(action: String, limit: Duration = 60.seconds) = example(action, false, limit, emptyMap()) { true }
-    private fun example(action: String, ends: Boolean, limit: Duration, data: Map<String, Any>, hangs: (Int) -> Boolean) =
+    private fun lookup(action: String, vararg data: Pair<String, Any>, hangs: (Int) -> Boolean = { true }) = example(action, true, 60.seconds, data.toMap(), hangs = hangs)
+    private fun effect(action: String, limit: Duration = 60.seconds, leaves: Boolean = false) = example(action, false, limit, emptyMap(), leaves) { true }
+    private fun example(action: String, ends: Boolean, limit: Duration, data: Map<String, Any>, leaves: Boolean = false, hangs: (Int) -> Boolean) =
         ExampleCapability(action, limit, endsWithTurn = ends) { args ->
             val times = synchronized(begun) { begun += action + args.text("app")?.let { " $it" }.orEmpty(); begun.count { it.startsWith(action) } }
             if (hangs(times)) hang.await()
-            HostResult.Ok(JSONObject(data), listOf(ChatCard.Status(StatusKind.CALCULATION, action)))
+            HostResult.Ok(JSONObject(data), listOf(ChatCard.Status(StatusKind.CALCULATION, action)), leaves)
         }
 
     /** The chat with these capabilities; [ai]: the model answers, otherwise the phone alone. */
     private fun open(ai: Boolean, vararg capabilities: Capability) {
         Capabilities.forTests = Capabilities(capabilities.toSet())
         if (ai) model.connect() else CoreBridge.reset()
-        chat = HomeViewModel(SpeechInput(context), Assistant(context), VoiceOutput(context), context, AppSettings(context))
+        assistant = Assistant(context)
+        chat = HomeViewModel(SpeechInput(context), assistant, VoiceOutput(context), context, AppSettings(context))
+    }
+
+    /** The lyrics service was agreed to and does not answer; counted down once it was asked. */
+    private fun slowInternet(): CountDownLatch {
+        OnlineConsent.set(context, OnlineService.LYRICS, true)
+        val asked = CountDownLatch(1)
+        OnlineLookup.clientForTests = OkHttpClient.Builder().addInterceptor { chain -> asked.countDown(); hang.await(); chain.proceed(chain.request()) }.build()
+        return asked
     }
 
     /** Lets the main thread work until [done]; false when that takes longer than twenty seconds, a third of what a lookup here may take. */
@@ -151,6 +167,30 @@ class AgentStopTest {
         assertEquals(listOf("app.open Galerie"), begun.toList())
     }
 
+    /** The gallery covers the chat, and that ends the turn. The torch was asked for in the same breath and still comes on; a lookup nobody reads does not begin. */
+    @Test fun whatWasAskedForWithAnAppIsDoneAlthoughTheAppCoversTheChat() {
+        shadowOf(context.packageManager).setSystemFeature(PackageManager.FEATURE_CAMERA_FLASH, true)
+        open(ai = true, effect("app.open", leaves = true), effect("flashlight.set"), lookup("battery.show"))
+        model.calls("app_open" to JSONObject().put("app", "Galerie"), "flashlight_set" to JSONObject().put("on", true), "battery_show" to JSONObject()); model.says("Paris.")
+        ask("Öffne die Galerie, mach die Taschenlampe an und sag mir den Akkustand", "app.open Galerie")
+        chat.pauseInteraction()
+        ShadowLooper.idleMainLooper(300, TimeUnit.MILLISECONDS)
+        hang.countDown()
+        assertTrue("$begun", until { "flashlight.set" in begun })
+        chat.send("Was ist die Hauptstadt von Frankreich?")
+        assertEquals("Paris.", answer())
+        assertEquals(listOf("app.open Galerie", "flashlight.set"), begun.toList())
+    }
+
+    @Test fun aHangingSearchForLyricsEndsToo() {
+        open(ai = true); val asked = slowInternet()
+        model.calls("lyrics_show" to JSONObject().put("song", "Beispiellied")); model.says("Paris.")
+        chat.send("Zeig mir den Text von Beispiellied")
+        assertTrue(until { asked.count == 0L })
+        chat.send("Was ist die Hauptstadt von Frankreich?")
+        assertEquals("Paris.", answer())
+    }
+
     /** The ones without a capability too, and what takes the screen no longer shows its card in the line that follows. */
     @Test fun aTurnThatIsOverBeginsAndShowsNothing() {
         val seen = mutableListOf<ChatCard>()
@@ -217,5 +257,27 @@ class AgentStopTest {
         ask("Taschenlampe an", "flashlight.set")
         chat.send("Was ist 5 mal 7?")
         assertEquals("calculator.compute", answer())
+    }
+
+    @Test fun offlineAHangingSearchForLyricsEndsToo() {
+        open(ai = false, lookup("calculator.compute", "expression" to "5*7", "result" to "35") { false })
+        val asked = slowInternet()
+        chat.send("Songtext von Beispiellied")
+        assertTrue(until { asked.count == 0L })
+        chat.send("Was ist 5 mal 7?")
+        assertEquals("calculator.compute", answer())
+    }
+
+    /** "And tomorrow?" after it means the line before, not the one the user ended. */
+    @Test fun offlineAnEndedLineIsNotWhatTheNextOnesReferTo() {
+        open(ai = false, lookup("battery.show", "percent" to 80, "charging" to false) { false }, effect("flashlight.set"), lookup("calculator.compute", "expression" to "5*7", "result" to "35") { false })
+        chat.send("Akkustand")
+        assertTrue(answer(), "80" in answer())
+        ask("Taschenlampe an", "flashlight.set")
+        chat.send("Was ist 5 mal 7?")
+        hang.countDown()
+        assertEquals("calculator.compute", answer())
+        val context = assistant.lastLogNote().substringAfter("ctx: ")
+        assertTrue(context, "battery" in context.substringBefore("\n") && "flashlight" !in context)
     }
 }

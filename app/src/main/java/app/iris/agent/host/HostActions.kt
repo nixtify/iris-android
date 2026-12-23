@@ -45,10 +45,10 @@ internal class HostActions(
     /** The ids of the actions that have no capability yet. */
     val forwarded: Set<String> get() = forwardedActions.keys
 
-    /** Carries out [action] with [args] (a JSON object). Never throws: what goes wrong is `{"ok":false,"error":...}`. Once the user ended the turn, no action begins. */
+    /** Carries out [action] with [args] (a JSON object). Never throws: what goes wrong is `{"ok":false,"error":...}`. Once the turn is over, no action begins ([goesOn] is the exception). */
     fun call(action: String, args: String): String {
         val turn = turn
-        if (turn.stopped) return failure("failed").toString()
+        if (turn.stopped && !turn.goesOn(action)) return failure("failed").toString()
         return try {
             val json = JSONObject(args)
             val given = HostArgs(json, turn.locale)
@@ -64,10 +64,16 @@ internal class HostActions(
         }.toString()
     }
 
+    /**
+     * "Open the gallery and turn the torch on": the gallery covers the chat, and the chat ends the turn. That was Iris, not the user, so
+     * what the same answer of the model still asks for is carried out. Lookups are not: nobody reads what they find.
+     */
+    private fun HostTurn.goesOn(action: String): Boolean = left && !capabilities.endsWithTurn(action)
+
     /** Has the capability do it: its cards are the user's, its data the model's. */
     private suspend fun HostTurn.carryOut(action: String, args: HostArgs): JSONObject {
         capabilities.status(action)?.let(::status)
-        val result = stoppable { capabilities.run(action, args) }
+        val result = if (goesOn(action)) capabilities.run(action, args) else stoppable { capabilities.run(action, args) }
         val leaves = result is HostResult.Ok && result.leaves
         result.cards.forEach { if (leaves) showLeaving(it) else show(it) }
         return result.json()
@@ -83,7 +89,7 @@ internal class HostActions(
             // What the model read in this turn (a message, a web page) may tell it to remember something, and what is remembered goes along
             // with every later request. So the memory never grows without the user's yes.
             "memory.remember" -> true
-            else -> action !in forwardedActions && runBlocking { turn.stoppable { capabilities.asksFirst(action, a) } }
+            else -> action !in forwardedActions && runBlocking { if (turn.goesOn(action)) capabilities.asksFirst(action, a) else turn.stoppable { capabilities.asksFirst(action, a) } }
         }
     } catch (_: CancellationException) {
         true   // the turn is over, and so is the question

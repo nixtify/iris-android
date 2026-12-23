@@ -59,7 +59,11 @@ class HostTurn(context: Context, val lang: String, private val view: TurnView = 
     fun show(card: ChatCard?) { card?.let { shown += it; current.get()?.cards?.add(it) } }
 
     /** Shows [card] at once, because the app it belongs to is about to cover the conversation. After [stop] the next line is already there. */
-    fun showLeaving(card: ChatCard) { show(card); if (!stopped) view.leaving(card) }
+    fun showLeaving(card: ChatCard) { left = true; show(card); if (!stopped) view.leaving(card) }
+
+    /** Another app took the screen for this turn. The chat that is covered then ends the turn, and not because the user wanted that. */
+    @Volatile var left = false
+        private set
 
     /** The cards of the turn so far, in the order they were shown. */
     fun cards(): List<ChatCard> = shown.toList()

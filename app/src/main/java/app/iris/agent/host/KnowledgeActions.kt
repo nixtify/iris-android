@@ -44,7 +44,7 @@ internal class KnowledgeActions(private val context: Context, private val offere
     private suspend fun HostTurn.lyrics(song: String): JSONObject {
         if (!OnlineConsent.allowed(context, OnlineService.LYRICS)) return failure("denied")
         status(R.string.agent_status_lyrics)
-        val found = OnlineLookup.lyrics(context, song) ?: return success().put("found", false)
+        val found = untilStopped { OnlineLookup.lyrics(context, song) } ?: return success().put("found", false)
         show(ChatCard.Lyrics(found.title, found.artist, found.cover, found.text.take(8000)))
         return success().put("found", true).put("title", found.title).put("artist", found.artist)
     }
