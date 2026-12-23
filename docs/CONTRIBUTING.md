@@ -43,6 +43,9 @@ An action with `exec = "host"` in one of the core's modules (`core/modules/<modu
 1. Implement `Capability`: `action` is the core's id, `run` calls a service in `app/iris/skills/` and gives back a `HostResult`. Its data and error
    codes are the ones in the core's `docs/AI_INTEGRATION.md`, "What the phone returns". No sentences: the model writes them.
 2. Bind it in the module's own `<Module>Bindings.kt` (`@Binds @IntoSet`). There is no list to extend.
+   An action that asks first, or touches one thing by its name, also implements `prepare`: it looks up what is meant before the question and
+   changes nothing. `Prepared.Ready` carries the real name into the question and the call, whether a yes is needed (`ask`), and the online
+   service the yes would also allow (`consent`); `Prepared.Refused` gives the error back without asking.
 3. An action with `risk = "read"` sets `endsWithTurn = true`: it ends at once when the user ends the turn, everything else is finished first. Catch
    no `CancellationException` (a bare `catch (e: Exception)` does), or it goes on.
 4. Keep nothing between two calls; lookups run at the same time. `ambiguous` names its `choices`, and a call with exactly one of them hits.

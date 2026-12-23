@@ -65,7 +65,11 @@
     <string name="agent_ask_memory_remember">Shall I remember “%1$s”?</string>
     <string name="agent_ask_memory_forget">Shall I forget “%1$s”?</string>
     <string name="agent_ask_generic">Shall I do that?</string>
-    <string name="agent_ask_again">Please say yes or no.</string>
+    <!-- a question from above, and the words that count as a yes to it, which come from the core -->
+    <string name="agent_ask_with_yes">%1$s Say “%2$s”.</string>
+    <string name="agent_ask_named">A plain yes is not enough here. %1$s Say “%2$s”.</string>
+    <!-- a failure from below, after the user said yes -->
+    <string name="agent_confirm_unchecked">%1$s So I have not done it yet, and my question is still open.</string>
     <string name="agent_ask_favorite">Shall I run “%1$s”?</string>
 
     <string name="agent_confirm_no">Okay, I will not do it.</string>

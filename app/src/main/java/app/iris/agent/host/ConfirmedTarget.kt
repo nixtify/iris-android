@@ -25,13 +25,19 @@ internal sealed interface Aim<out T> {
     /** Several have the name, or some are only similar: the model asks and calls again with one of the [choices]. */
     data class Offer<T>(val found: List<T>, val choices: List<String>) : Aim<T>
     data object Unknown : Aim<Nothing>
+
+    /**
+     * What the user is asked about ([asking]): a single similar thing will do there, because the question has its real name and the call
+     * after the yes comes with that. Without a question only the exact name counts.
+     */
+    fun onlyOne(asking: Boolean): Aim<T> = if (asking && this is Offer && found.size == 1) Hit(found.single(), choices.single()) else this
 }
 
 /**
  * The rule for everything the user is asked about first: the yes was to a name, so only the one thing with exactly that name
- * may be touched. The core cannot look these things up, so the question carries the model's word; what is merely similar is
- * offered, also when it is a single one, and the next question then has the real name. Nothing is remembered between the
- * calls: a choice is a name that leads to one thing now, and a thing that was renamed or added since is noticed.
+ * may be touched. What the question is about is looked up before it is asked ([Aim.onlyOne]); if the call comes with a name that is
+ * merely similar all the same, that is offered and nothing happens. Nothing is remembered between the calls: a choice is a name that
+ * leads to one thing now, and a thing that was renamed or added since is noticed.
  *
  * Models put quotes around a name or a full stop behind it. That is passed over when nothing has the name as it was said,
  * unless [strict]: where the last sign tells two things apart, one of them must not stand in for the other.

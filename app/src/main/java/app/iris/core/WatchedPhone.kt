@@ -17,7 +17,7 @@ internal class WatchedPhone(private val phone: Phone, private val turn: () -> Ho
         return action().also { if (worked(it)) turn.succeeded = true }
     }
 
-    override fun call(action: String, args: String) = acting(::ok) { phone.call(action, args) }
+    override fun call(action: String, args: String, consent: String?) = acting(::ok) { phone.call(action, args, consent) }
     override fun device(action: String) = acting(::ok) { phone.device(action) }
     override fun putEntry(entry: String) = acting({ true }) { phone.putEntry(entry) }
     override fun deleteEntry(id: String) = acting({ it }) { phone.deleteEntry(id) }

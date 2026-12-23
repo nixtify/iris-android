@@ -5,7 +5,7 @@ import app.iris.core.CoreReply
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** The answer of the core's `agent_turn` and `agent_confirm`, in the app's types. */
+/** The answer of the core's `agent_turn`, in the app's types. */
 sealed interface AgentResult {
     /** Why the core decided as it did, for the log: codes, no text of the user's. */
     val reason: String
@@ -17,9 +17,23 @@ sealed interface AgentResult {
     sealed interface Turn : AgentResult { val done: Done }
     /** [informed]: the text may repeat what was looked up, and so words of others. Null: the core did not say. It goes back to the core with the text ([app.iris.assistant.Reply.informed]). */
     data class Answer(val text: String, val truncated: Boolean, override val done: Done, override val reason: String, val informed: Boolean? = null) : Turn
-    /** The model wants to run [id] with [args], and the user must say yes first. [informed] is the question's own, because [args] may name what was looked up. */
-    data class Confirm(val id: String, val args: JSONObject, override val done: Done, override val reason: String, val informed: Boolean? = null) : Turn
+    /** The model wants to do something, and the user must say yes first. [informed] is the question's own, because its arguments may name what was looked up. */
+    data class Confirm(val question: Question, override val done: Done, override val reason: String, val informed: Boolean? = null) : Turn
     data class Failed(val error: String, val fallback: Fallback, override val done: Done, override val reason: String) : Turn
+
+    /**
+     * What the user is asked: whether to run [action] with [args], which the core checked and will use as they are. The core keeps it
+     * open under [id] until it is answered, closed or ten minutes old.
+     */
+    data class Question(
+        val id: String, val action: String, val args: JSONObject,
+        /** The words that count as a yes here, as the core gives them; null when any clear yes does. */
+        val yesText: String? = null,
+        /** The user agreed, but without naming the action. */
+        val needsNamed: Boolean = false,
+        /** The same yes lets this online service (its host) be used from now on. */
+        val consent: String? = null,
+    )
 
     enum class Fallback { LOCAL, LOCAL_WITH_NOTICE, ERROR }
 
@@ -51,12 +65,15 @@ sealed interface AgentResult {
             return when (json.optString("kind")) {
                 "local" -> Local(json.optBoolean("offline"), reason)
                 "answer" -> Answer(json.optString("text"), json.optBoolean("truncated"), done, reason, informed)
-                "confirm" -> Confirm(json.getString("id"), json.optJSONObject("args") ?: JSONObject(), done, reason, informed)
+                "confirm" -> Confirm(question(json), done, reason, informed)
                 else -> Failed(json.optString("error").ifBlank { "protocol" }, when (json.optString("fallback")) {
                     "local" -> Fallback.LOCAL; "local_with_notice" -> Fallback.LOCAL_WITH_NOTICE; else -> Fallback.ERROR
                 }, done, reason)
             }
         }
+
+        private fun question(json: JSONObject) = Question(json.getString("id"), json.getString("action"), json.optJSONObject("args") ?: JSONObject(),
+            json.optString("yes_text").ifBlank { null }, json.optBoolean("needs_named"), json.optString("consent").ifBlank { null })
 
         private fun <T> JSONArray?.rows(row: (JSONObject) -> T): List<T> = if (this == null) emptyList() else List(length()) { row(getJSONObject(it)) }
     }

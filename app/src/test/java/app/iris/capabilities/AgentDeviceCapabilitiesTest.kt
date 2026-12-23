@@ -49,7 +49,7 @@ class AgentDeviceCapabilitiesTest {
     private fun cards() = actions.turn.cards()
 
     @Test fun noneOfThemAsksFirst() {
-        for (action in listOf("battery.show", "flashlight.set", "calculator.compute", "app.open")) assertEquals(action, false, actions.asksFirst(action, "{}"))
+        for (action in listOf("battery.show", "flashlight.set", "calculator.compute", "app.open")) assertEquals(action, """{"ask":false}""", actions.prepare(action, "{}"))
     }
 
     // battery

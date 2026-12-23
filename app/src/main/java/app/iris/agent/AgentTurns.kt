@@ -13,7 +13,6 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -37,23 +36,11 @@ internal class AgentTurns(private val load: () -> AgentParts?) {
     private val one = Mutex()
     /** The core's calls outlive the caller that started them. */
     private val calls = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    /** Counts the turns: a question is only dropped while its turn is still the last one. */
-    @Volatile private var begun = 0
 
     /** One request (`agent_turn`), or null when the core cannot be loaded. */
     suspend fun turn(request: JSONObject, host: HostTurn): AgentResult? = run(host) { it.agentTurn(request.toString()) }
 
-    /** The user's answer to the action the last turn asked about (`agent_confirm`). */
-    suspend fun confirm(yes: Boolean, host: HostTurn): AgentResult? = run(host) { it.agentConfirm(yes) }
-
-    /** The action the last turn asked about is not wanted any more. Returns at once; a turn that begins before the core heard of it replaces the question anyway. */
-    fun drop() {
-        val asked = begun
-        calls.launch { one.withLock { if (begun == asked) try { load()?.core?.agentCancel() } catch (e: Throwable) { CoreBridge.agentFailed(e) } } }
-    }
-
     private suspend fun run(host: HostTurn, call: (IrisCore) -> String): AgentResult? = one.withLock {
-        begun++
         val parts = withContext(Dispatchers.IO) { load() } ?: return null
         host.end = currentCoroutineContext()[LineEnd]
         parts.actions.turn = host

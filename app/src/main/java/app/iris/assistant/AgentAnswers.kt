@@ -21,7 +21,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.stypox.dicio.iris.memory.MemoryDoc
 import org.stypox.dicio.iris.memory.MemoryStore
-import org.stypox.dicio.iris.nlu.Fallback
 
 /**
  * The language model's part of the conversation. Every request goes to the core's `agent_turn` first; the core decides whether the
@@ -39,6 +38,7 @@ internal class AgentAnswers(
     private val turns = AgentTurns(context)
     private val history = AgentHistory()
     private val permissions = PermissionCards(context)
+    private val questions = AgentQuestions()
     /** Why the model could not answer the current line; it is not asked a second time then. */
     private var failure: String? = null
     /** What the user is told with the phone's answer to the current line: why it is not the model's. */
@@ -93,6 +93,7 @@ internal class AgentAnswers(
             .put("settings", settings).put("options", AgentSettings.options(context))
             .put("memory", if (online && MemoryStore.useMemory(context)) MemoryDoc.forPrompt(MemoryStore.read(context)) else "")
             .put("history", if (online) history.forModel(settings.getJSONObject("models").toString()) else JSONArray())
+        val asked = questions.last()
         val host = HostTurn(context, lang, view, text)
         status.value = null
         val answered = turns.turn(request, host)
@@ -101,18 +102,29 @@ internal class AgentAnswers(
             null -> null
             is AgentResult.Local -> {
                 log.reason = result.reason
-                if (result.reason == "offline") failure = "offline"
+                if (result.reason == "offline") {
+                    failure = "offline"
+                    asked?.let { withoutTheModel(it, input, "offline") }?.let { return it }
+                }
                 if (result.offline) notice = Notice(AgentTexts(context, lang).offline(), phone = true)
                 null
             }
             // what the model wrote before it failed stays until the phone's answer is there
-            is AgentResult.Turn -> if (result is AgentResult.Failed && phoneTakesOver(result, lang)) null.also { host.text.working() } else finish(result, host)
+            is AgentResult.Turn -> {
+                if (result is AgentResult.Failed) {
+                    failure = result.error
+                    if (result.done.actions.isEmpty() && !host.acted) asked?.let { withoutTheModel(it, input, result.error) }?.let { return it }
+                    // the words that answered a question are no request that the phone could take over
+                    val answered = asked != null && !questions.isOpen(asked.id)
+                    if (!answered && phoneTakesOver(result, lang)) return null.also { host.text.working() }
+                }
+                finish(result, host)
+            }
         }
     }
 
     /** Whether the phone takes the whole request after a failure: a lookup may run twice, anything else would be done twice. */
     private fun phoneTakesOver(result: AgentResult.Failed, lang: String): Boolean {
-        failure = result.error
         if (result.fallback == AgentResult.Fallback.ERROR || result.done.actions.any { it.mayHaveChanged }) return false
         val texts = AgentTexts(context, lang)
         notice = when {
@@ -128,8 +140,7 @@ internal class AgentAnswers(
     /** What the turn's actions tell about the user stays out of the conversation log. */
     private fun keepPrivate(done: AgentResult.Done) = done.actions.forEach { log.holds += Privacy.ofAction(it.id); log.places += Privacy.places(it) }
 
-    /** [told]: the first so many actions were done before the question the user just answered; what they lack was shown with it. */
-    private fun finish(result: AgentResult.Turn, host: HostTurn, told: Int = 0): Reply {
+    private fun finish(result: AgentResult.Turn, host: HostTurn): Reply {
         val texts = AgentTexts(context, host.lang)
         val done = result.done
         log.skill = "agent"; log.reason = result.reason
@@ -138,7 +149,7 @@ internal class AgentAnswers(
         keepPrivate(done)
         // what the phone still lacks for a ring stands below, whatever else is shown
         val shown = shown(done, host)
-        val cards = cards(shown, host).takeLast(MAX_CARDS) + permissions.of(done.actions.drop(told))
+        val cards = cards(shown, host).takeLast(MAX_CARDS) + permissions.of(done.actions)
         fun reply(text: String, ok: Boolean = true) = Reply(text, ok = ok, card = cards.firstOrNull(), moreCards = cards.drop(1))
         return when (result) {
             is AgentResult.Answer -> {
@@ -146,12 +157,12 @@ internal class AgentAnswers(
                 reply(PlainText.of(result.text) + if (result.truncated) " " + texts.truncated() else "").copy(informed = result.informed)
             }
             is AgentResult.Confirm -> {
-                log.route = "ai"; log.netPath += " asks before ${result.id}"
-                log.holds += Privacy.ofAction(result.id)
-                val service = OnlineService.LYRICS.takeIf { result.id == "lyrics.show" }
-                val question = service?.let { lookups.question(it, host.locale) } ?: texts.question(result.id, result.args)
-                conv.pending = Pending.AgentConfirm(question, host.lang, service, told = done.actions.size)
-                reply(question).copy(before = PlainText.of(host.text.state.value.text), informed = result.informed)
+                val asked = result.question
+                log.route = "ai"; log.netPath += " asks before ${asked.action}"
+                log.holds += Privacy.ofAction(asked.action)
+                questions.ask(asked.id, conv.window, host.lang)
+                val service = OnlineService.entries.firstOrNull { it.host == asked.consent }
+                reply(texts.withYes(service?.let { lookups.question(it, host.locale) } ?: texts.question(asked.action, asked.args), asked)).copy(before = PlainText.of(host.text.state.value.text), informed = result.informed)
             }
             is AgentResult.Failed -> {
                 log.route = "ai_failed"; log.netPath += " failed: ${result.error}"
@@ -190,33 +201,27 @@ internal class AgentAnswers(
     }
 
     /**
-     * The user's answer to the question before an action. A yes or no goes to the core. A word or two that is neither gets the question
-     * again; a whole sentence is a new request (null), and the action is not carried out.
+     * The user answered [asked], and the model, which judges what an answer means, is out of reach ([error]). A no needs no judge, because
+     * after it nothing happens; a yes does nothing, and Iris says so. Null: it was no answer to the question.
      */
-    suspend fun answer(open: Pending.AgentConfirm, input: String): Reply? {
-        val texts = AgentTexts(context, open.lang)
-        val yes = when {
-            EntryCards.isDismissal(input) -> false
-            else -> BrainRuntime.understand(context, conv.dialog.brainContext("confirm", ""), input)?.act?.takeIf { it.p >= SURE }?.let { act ->
-                when (act.label) { "op_confirm" -> true; "op_deny" -> false; else -> null }
-            }
+    private suspend fun withoutTheModel(asked: AgentQuestions.Asked, input: String, error: String): Reply? {
+        val texts = AgentTexts(context, asked.lang)
+        val act = BrainRuntime.understand(context, conv.dialog.brainContext("confirm", ""), input)?.act?.takeIf { it.p >= SURE }?.label
+        return when {
+            act == "op_deny" -> { questions.cancel(asked.id); log.skill = "agent"; Reply(texts.declined()) }
+            act == "op_confirm" && questions.isOpen(asked.id) -> { log.skill = "agent"; log.route = "ai_failed"; failed(texts, error).let { it.copy(text = texts.notCarriedOut(it.text)) } }
+            else -> null
         }
-        if (yes == null && Fallback.wordCount(input) <= 2) { log.skill = "agent"; conv.pending = open; return Reply(texts.yesOrNo(open.question), ok = false) }
-        conv.pending = null
-        if (yes == null) { turns.drop(); return null }
-        if (yes) open.service?.let(lookups::allow)
-        val host = HostTurn(context, open.lang, view, text)
-        val result = turns.confirm(yes, host)
-        if (result is AgentResult.Failed) failure = result.error
-        // The phone cannot take over a bare "yes", and it is nothing to send again.
-        if (result is AgentResult.Turn && (yes || result !is AgentResult.Failed)) return finish(result, host, open.told).copy(retry = false)
-        // after a no there is nothing left to do, whatever the model would have said
-        log.skill = "agent"
-        return if (yes) Reply(texts.failure(failure ?: "protocol"), ok = false).also { log.route = "ai_failed" } else Reply(texts.declined())
     }
 
-    /** The user dismissed the question before an action. Returns at once. */
-    fun drop() = turns.drop()
+    /** Whether a question of the model is open. As long as one is, every line goes to the core: only there is known what may count as an answer. */
+    val waiting: Boolean get() = questions.waiting
+
+    /** The model's question that was the last thing Iris said. */
+    fun asked(): AgentQuestions.Asked? = questions.last()
+
+    /** The user dismissed what the model asked in [window]. Returns at once. */
+    fun cancelIn(window: Any?) = questions.cancelIn(window)
 
     /** Keeps the finished line for the model's next turn. */
     fun remember(input: String, reply: Reply) {

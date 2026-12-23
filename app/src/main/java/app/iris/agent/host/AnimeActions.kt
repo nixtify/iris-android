@@ -1,6 +1,8 @@
 package app.iris.agent.host
 
 import android.content.Context
+import app.iris.capabilities.HostArgs
+import app.iris.capabilities.Prepared
 import app.iris.capabilities.json
 import app.iris.capabilities.known
 import app.iris.capabilities.moment
@@ -17,6 +19,12 @@ import java.time.format.FormatStyle
 import java.util.Locale
 import org.json.JSONObject
 
+/** What a call changes about a show. */
+private typealias Change = (HostArgs, WatchingItem) -> TrackerContract.Action
+
+private fun progressChange(a: HostArgs, show: WatchingItem) = TrackerContract.Action.SetProgress(show.id, a.int("episode", 0))
+private fun statusChange(a: HostArgs, show: WatchingItem) = TrackerContract.Action.SetStatus(show.id, TrackerContract.status(a.required("status")))
+
 /** The user's anime tracker, read through its provider and changed only after a yes, with its own switch, permission and rate limit. */
 internal class AnimeActions(context: Context) {
     private val tracker = TrackerService(context)
@@ -27,10 +35,11 @@ internal class AnimeActions(context: Context) {
         "anime.behind" to { behind() },
         "anime.changes" to { changes() },
         "anime.info" to { info(it.required("title")) },
-        "anime.progress" to { a -> a.int("episode", 0).let { episode -> write(a.required("title"), "progress", episode) { TrackerContract.Action.SetProgress(it.id, episode) } } },
-        "anime.status" to { a -> a.required("status").let { status -> write(a.required("title"), "status", status) { TrackerContract.Action.SetStatus(it.id, TrackerContract.status(status)) } } },
+        "anime.progress" to { a -> write(a, ::progressChange) { put("progress", a.int("episode", 0)) } },
+        "anime.status" to { a -> write(a, ::statusChange) { put("status", a.required("status")) } },
         "anime.refresh" to { tracker.perform(TrackerContract.Action.Refresh)?.let { refused(it) } ?: success() },
     )
+    val preparations: Map<String, HostPreparation> = mapOf("anime.progress" to { prepare(it, ::progressChange) }, "anime.status" to { prepare(it, ::statusChange) })
 
     private fun HostTurn.unreadable(r: TrackerData<*>): JSONObject =
         failure(if (r == TrackerData.NoPermission) "denied" else "unavailable", tracker.failureText(r, locale))
@@ -95,21 +104,28 @@ internal class AnimeActions(context: Context) {
             .known("next_episode", next?.episode ?: mine?.nextEpisode).known("next_at", (next?.airingAt ?: mine?.nextAiringAt)?.let(::moment)))
     }
 
-    /**
-     * A change the user confirmed, to the show on their list with exactly this title. The tracker gets the show's number and one
-     * value; the model learns which show it was and its new state, [value] as [field].
-     */
-    private suspend fun HostTurn.write(title: String, field: String, value: Any, change: (WatchingItem) -> TrackerContract.Action): JSONObject {
-        tracker.writeBlocker()?.let { return refused(it) }
+    /** The change of [a] to the one show on the user's list that its title stands for, and the real title, for the question ([asking]) or for the change; [refuse] gets the reason when there is none. */
+    private suspend inline fun HostTurn.changeOf(a: HostArgs, change: Change, asking: Boolean, refuse: (JSONObject) -> Nothing): Pair<TrackerContract.Action, String> {
+        val title = a.required("title")
+        tracker.writeBlocker()?.let { refuse(refused(it)) }
         val list = tracker.watchingList()
-        val (show, name) = when (val aim = showTargets(list).aim(title) { all -> similar(title, all) }) {
-            is Aim.Unknown -> return refused("not_in_list")
-            is Aim.Offer -> return ambiguous(aim.choices)
-            is Aim.Hit -> aim
+        val (show, name) = when (val one = showTargets(list).aim(title) { all -> similar(title, all) }.onlyOne(asking)) {
+            is Aim.Unknown -> refuse(refused("not_in_list"))
+            is Aim.Offer -> refuse(ambiguous(one.choices))
+            is Aim.Hit -> one
         }
-        val action = change(show)
-        TrackerContract.check(action, show, show.total)?.let { return refused(it) }
-        return tracker.perform(action)?.let { refused(it) } ?: success().put("title", name).put(field, value)
+        val action = change(a, show)
+        TrackerContract.check(action, show, show.total)?.let { refuse(refused(it)) }
+        return action to name
+    }
+
+    private suspend fun HostTurn.prepare(a: HostArgs, change: Change): Prepared =
+        Prepared.Ready(args = mapOf("title" to changeOf(a, change, asking = true) { return Prepared.Refused(it) }.second))
+
+    /** A change the user confirmed. The tracker gets the show's number and one value; the model learns which show it was and its [state] now. */
+    private suspend fun HostTurn.write(a: HostArgs, change: Change, state: JSONObject.() -> Unit): JSONObject {
+        val (action, name) = changeOf(a, change, asking = false) { return it }
+        return tracker.perform(action)?.let { refused(it) } ?: success().put("title", name).apply(state)
     }
 
     private fun similar(title: String, shows: List<Target<WatchingItem>>): List<Target<WatchingItem>> {
