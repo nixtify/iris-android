@@ -1,6 +1,8 @@
 package app.iris.agent.host
 
 import android.content.Context
+import app.iris.agent.AgentResult
+import app.iris.agent.AgentText
 import app.iris.assistant.ChatCard
 import app.iris.skills.localized
 import java.util.Locale
@@ -8,7 +10,9 @@ import java.util.concurrent.ConcurrentLinkedQueue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asContextElement
 import kotlinx.coroutines.async
+import kotlinx.coroutines.withContext
 
 /** What the user sees while the phone works on a turn. Called from any thread. */
 interface TurnView {
@@ -26,14 +30,18 @@ interface TurnView {
 }
 
 /**
- * One turn as the phone's own actions see it: the language the user spoke, the cards to show, the status line. The model's
- * lookups can run at the same time, so everything here may be used from several threads.
+ * One turn as the phone sees it: the language the user spoke, the cards to show, the status line, the answer the model is writing.
+ * The model's lookups can run at the same time, so everything here may be used from several threads.
  */
-class HostTurn(context: Context, val lang: String, private val view: TurnView = TurnView.NONE) {
+class HostTurn(context: Context, val lang: String, private val view: TurnView = TurnView.NONE, val text: AgentText = AgentText()) {
     val german: Boolean = lang == "de"
     val locale: Locale = if (german) Locale.GERMAN else Locale.ENGLISH
     private val strings = context.localized(locale)
     private val shown = ConcurrentLinkedQueue<ChatCard>()
+    /** One action the phone carries out, and the cards it shows. */
+    private class Call(val id: String, val args: String) { val cards = ConcurrentLinkedQueue<ChatCard>() }
+    private val calls = ConcurrentLinkedQueue<Call>()
+    private val current = ThreadLocal<Call?>()
     private val statusLine = Any()
     private var working = 0
     private val stoppable = SupervisorJob()
@@ -47,15 +55,22 @@ class HostTurn(context: Context, val lang: String, private val view: TurnView = 
     fun string(id: Int, vararg args: Any): String = strings.getString(id, *args)
 
     /** Shows [card] with the answer; null shows nothing. */
-    fun show(card: ChatCard?) { card?.let { shown += it } }
+    fun show(card: ChatCard?) { card?.let { shown += it; current.get()?.cards?.add(it) } }
 
     /** Shows [card] at once, because the app it belongs to is about to cover the conversation. */
-    fun showLeaving(card: ChatCard) { shown += card; view.leaving(card) }
+    fun showLeaving(card: ChatCard) { show(card); view.leaving(card) }
 
     /** The cards of the turn so far, in the order they were shown. */
     fun cards(): List<ChatCard> = shown.toList()
 
+    /** The cards [action] showed, or null when the phone did not carry it out in this turn. */
+    internal fun cardsOf(action: AgentResult.Action): List<ChatCard>? =
+        calls.filter { it.id == action.id && it.args == action.args.toString() }.takeIf { it.isNotEmpty() }?.flatMap { it.cards }
+
     fun status(id: Int) = synchronized(statusLine) { view.status(string(id)) }
+
+    /** The model's text so far. After [stop] nobody waits for it any more. */
+    fun write(text: String) { if (stoppable.isActive) this.text.write(text) }
 
     /** The user ended the turn: what runs in [untilStopped] ends, everything else is finished. */
     fun stop() = stoppable.cancel()
@@ -63,9 +78,11 @@ class HostTurn(context: Context, val lang: String, private val view: TurnView = 
     /** For a long lookup that changes nothing: it fails with a CancellationException as soon as the user ends the turn. */
     internal suspend fun <T> untilStopped(lookup: suspend () -> T): T = CoroutineScope(stoppable + Dispatchers.IO).async { lookup() }.await()
 
-    /** Runs one action; the status line goes when the last one running at the same time is done. */
-    internal suspend fun <T> during(action: suspend () -> T): T {
+    /** Runs the action [id]; the status line goes when the last one running at the same time is done. */
+    internal suspend fun <T> during(id: String, args: String, action: suspend () -> T): T {
+        val call = Call(id, args).also { calls += it }
         synchronized(statusLine) { working++ }
-        try { return action() } finally { synchronized(statusLine) { if (--working == 0) view.status(null) } }
+        text.working()
+        try { return withContext(current.asContextElement(call)) { action() } } finally { synchronized(statusLine) { if (--working == 0) view.status(null) } }
     }
 }
