@@ -129,7 +129,7 @@ class V2UiRenderTestToday {
         stage.talk(12); stage.glance = day()
         stage.show()
         assertBar()
-        repeat(4) { stage.drag(300f) }
+        repeat(5) { stage.drag(300f) }
         assertFalse(stage.list.canScrollForward)
         assertOpen()
         stage.drag(-250f)
@@ -165,7 +165,7 @@ class V2UiRenderTestToday {
     private fun aLongChatAtItsUpperEnd() {
         stage.talk(12); stage.glance = day()
         stage.show()
-        repeat(4) { stage.drag(300f) }
+        repeat(5) { stage.drag(300f) }
         assertOpen()
         toggle()
         assertBar()
