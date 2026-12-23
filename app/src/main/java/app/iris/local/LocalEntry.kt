@@ -26,8 +26,13 @@ data class LocalEntry(
     val remainingMs: Long = 0,
     /** Timers: the whole length, for the progress bar and for starting again. */
     val durationMs: Long = 0,
+    /** Timers: the steps when several run one after the other. The times above are then those of the step that runs. */
+    val sequence: TimerSequence? = null,
 ) {
     val paused: Boolean get() = kind == EntryKind.TIMER && pending && remainingMs > 0
+
+    /** The step of a sequence is over, and the next one begins when the user says so. */
+    val waits: Boolean get() = sequence != null && pending && dueAt == null && remainingMs == 0L
 
     /** Time left on a timer at [now]: the stored rest while paused, otherwise up to [dueAt]. */
     fun leftAt(now: Long): Long = if (paused) remainingMs else ((dueAt ?: now) - now).coerceAtLeast(0)
