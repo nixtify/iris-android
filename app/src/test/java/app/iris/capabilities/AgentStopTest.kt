@@ -61,7 +61,7 @@ import uniffi.iris_ffi.IrisCore
 class AgentStopTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val model = FakeModel(context)
-    private val hang = CountDownLatch(1)
+    private var hang = CountDownLatch(1)
     /** What began, by the action's id and its arguments' values. */
     private val begun: MutableList<String> = Collections.synchronizedList(mutableListOf())
     private lateinit var chat: HomeViewModel
@@ -169,17 +169,35 @@ class AgentStopTest {
 
     /** The gallery covers the chat, and that ends the turn. The torch was asked for in the same breath and still comes on; a lookup nobody reads does not begin. */
     @Test fun whatWasAskedForWithAnAppIsDoneAlthoughTheAppCoversTheChat() {
-        shadowOf(context.packageManager).setSystemFeature(PackageManager.FEATURE_CAMERA_FLASH, true)
-        open(ai = true, effect("app.open", leaves = true), effect("flashlight.set"), lookup("battery.show"))
-        model.calls("app_open" to JSONObject().put("app", "Galerie"), "flashlight_set" to JSONObject().put("on", true), "battery_show" to JSONObject()); model.says("Paris.")
-        ask("Öffne die Galerie, mach die Taschenlampe an und sag mir den Akkustand", "app.open Galerie")
-        chat.pauseInteraction()
+        openTheGalleryAndMore()
+        chat.pauseInteraction(covered = true)
         ShadowLooper.idleMainLooper(300, TimeUnit.MILLISECONDS)
         hang.countDown()
         assertTrue("$begun", until { "flashlight.set" in begun })
         chat.send("Was ist die Hauptstadt von Frankreich?")
         assertEquals("Paris.", answer())
         assertEquals(listOf("app.open Galerie", "flashlight.set"), begun.toList())
+    }
+
+    /** The user ends it, at once or after the app came: then nothing further begins, opened app or not. */
+    @Test fun whatWasAskedForWithAnAppIsNotDoneOnceTheUserEndsTheTurn() {
+        for (covered in listOf(false, true)) {
+            openTheGalleryAndMore()
+            if (covered) chat.pauseInteraction(covered = true)
+            chat.send("Was ist die Hauptstadt von Frankreich?")
+            ShadowLooper.idleMainLooper(300, TimeUnit.MILLISECONDS)
+            hang.countDown()
+            assertEquals("Paris.", answer())
+            assertEquals("covered: $covered", listOf("app.open Galerie"), begun.toList())
+            hang = CountDownLatch(1); begun.clear()
+        }
+    }
+
+    private fun openTheGalleryAndMore() {
+        shadowOf(context.packageManager).setSystemFeature(PackageManager.FEATURE_CAMERA_FLASH, true)
+        open(ai = true, effect("app.open", leaves = true), effect("flashlight.set"), lookup("battery.show"))
+        model.calls("app_open" to JSONObject().put("app", "Galerie"), "flashlight_set" to JSONObject().put("on", true), "battery_show" to JSONObject()); model.says("Paris.")
+        ask("Öffne die Galerie, mach die Taschenlampe an und sag mir den Akkustand", "app.open Galerie")
     }
 
     @Test fun aHangingSearchForLyricsEndsToo() {

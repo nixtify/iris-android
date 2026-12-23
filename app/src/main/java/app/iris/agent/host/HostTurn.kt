@@ -61,9 +61,13 @@ class HostTurn(context: Context, val lang: String, private val view: TurnView = 
     /** Shows [card] at once, because the app it belongs to is about to cover the conversation. After [stop] the next line is already there. */
     fun showLeaving(card: ChatCard) { left = true; show(card); if (!stopped) view.leaving(card) }
 
-    /** Another app took the screen for this turn. The chat that is covered then ends the turn, and not because the user wanted that. */
-    @Volatile var left = false
-        private set
+    /** Another app took the screen for this turn. */
+    @Volatile private var left = false
+    /** Why the line of this turn ended, once it did. */
+    @Volatile internal var end: LineEnd? = null
+
+    /** The turn is over only because an app it opened covers the chat. The user did not end it. */
+    internal val coveredByItsApp: Boolean get() = left && end?.onlyCovered == true
 
     /** The cards of the turn so far, in the order they were shown. */
     fun cards(): List<ChatCard> = shown.toList()

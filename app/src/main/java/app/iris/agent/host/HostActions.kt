@@ -64,10 +64,10 @@ internal class HostActions(
     }
 
     /**
-     * "Open the gallery and turn the torch on": the gallery covers the chat, and the chat ends the turn. That was Iris, not the user, so
-     * what the same answer of the model still asks for is carried out. Lookups are not: nobody reads what they find.
+     * "Open the gallery and turn the torch on": the gallery covers the chat, and that ends the turn. What the same answer of the model
+     * still asks for is carried out all the same, until the user ends the turn. Lookups are not: nobody reads what they find.
      */
-    private fun HostTurn.goesOn(action: String): Boolean = left && !capabilities.endsWithTurn(action)
+    private fun HostTurn.goesOn(action: String): Boolean = coveredByItsApp && !capabilities.endsWithTurn(action)
 
     /** Has the capability do it: its cards are the user's, its data the model's. */
     private suspend fun HostTurn.carryOut(action: String, args: HostArgs): JSONObject {

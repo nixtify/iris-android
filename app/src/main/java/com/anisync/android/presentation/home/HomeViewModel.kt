@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
+import app.iris.agent.host.LineEnd
 import app.iris.voice.SpeechInput
 import app.iris.voice.SttEvent
 import androidx.lifecycle.viewModelScope
@@ -77,6 +78,8 @@ class HomeViewModel @Inject constructor(
     /** Tells the assistant, which the chat and the assistant window share, which of them speaks. */
     private val window = Any()
     private var answerJob: Job? = null
+    /** Why the answer of [answerJob] ends, if it does. */
+    private var answerEnd: LineEnd? = null
     private val _listening = MutableStateFlow(false)
     /** True for the whole voice conversation: listening, thinking, speaking. The input bar is locked meanwhile. */
     private val _voiceSession = MutableStateFlow(false)
@@ -123,7 +126,7 @@ class HomeViewModel @Inject constructor(
         }
         // Tapping while she thinks or speaks: cut the answer off and listen right away (no second tap needed).
         val previous = listenJob
-        answerJob?.cancel()
+        endAnswer()
         voice.stop()
         // Voice mode has priority over typing: whatever was typed is dropped.
         draft = ""
@@ -150,7 +153,7 @@ class HomeViewModel @Inject constructor(
     }
 
     private fun stopVoice() {
-        speech.stop(); voice.stop(); answerJob?.cancel(); listenJob?.cancel()
+        speech.stop(); voice.stop(); endAnswer(); listenJob?.cancel()
         // Ending the voice conversation while Iris waited for an answer dismisses that question (timers and entries stay).
         assistant.cancelOpenQuestion(window)
         _voiceSession.value = false
@@ -207,10 +210,11 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    fun pauseInteraction() {
+    /** [covered]: the chat went out of sight. Otherwise the user did something that ends the answer. */
+    fun pauseInteraction(covered: Boolean = false) {
         dismissSuggestions()
         listenJob?.cancel()
-        answerJob?.cancel()
+        endAnswer(covered)
         speech.stop()
         voice.stop()
         _listening.value = false
@@ -302,12 +306,17 @@ class HomeViewModel @Inject constructor(
         draft = typed
     }
 
+    private fun endAnswer(covered: Boolean = false) {
+        answerEnd?.run { if (covered) covered() else byUser() }
+        answerJob?.cancel()
+    }
+
     private fun answer(text: String, selectedToken: String? = null, fromVoice: Boolean = false, repeated: Boolean = false): Job {
         lastInputWasVoice = fromVoice
         val clean = text.trim()
         if (clean.isEmpty()) return Job().also { it.complete() }
         voice.stop()
-        answerJob?.cancel()
+        endAnswer()
         lines.forEach { it.unanswered = null }
         if (selectedToken == null && !repeated) add(Speaker.USER, clean, fresh = true)
         val thinking = Line(nextId++, Speaker.IRIS, "", fresh = true).also { it.working = true }
@@ -315,7 +324,8 @@ class HomeViewModel @Inject constructor(
         val askedAt = android.os.SystemClock.elapsedRealtime()
         draft = ""
         suggestions = emptyList()
-        answerJob = viewModelScope.launch {
+        val end = LineEnd().also { answerEnd = it }
+        answerJob = viewModelScope.launch(end) {
             // Something that is about to cover the conversation (an opened app) shows its card before the answer exists.
             val watcher = launch { assistant.progress.collect { c -> thinking.card = c; thinking.working = c == null } }
             val steps = launch { assistant.status.collect { thinking.status = it } }

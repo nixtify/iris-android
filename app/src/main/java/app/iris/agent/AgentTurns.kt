@@ -3,6 +3,7 @@ package app.iris.agent
 import android.content.Context
 import app.iris.agent.host.HostActions
 import app.iris.agent.host.HostTurn
+import app.iris.agent.host.LineEnd
 import app.iris.brain.BrainRuntime
 import app.iris.core.CoreBridge
 import kotlinx.coroutines.CancellationException
@@ -11,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -53,6 +55,7 @@ internal class AgentTurns(private val load: () -> AgentParts?) {
     private suspend fun run(host: HostTurn, sending: () -> Unit, call: (IrisCore) -> String): AgentResult? = one.withLock {
         begun++
         val parts = withContext(Dispatchers.IO) { load() } ?: return null
+        host.end = currentCoroutineContext()[LineEnd]
         parts.actions.turn = host
         parts.http.begin { host.text.working(); sending() }
         val running = calls.async { carriedOut(parts, host, call) }
