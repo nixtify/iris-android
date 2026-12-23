@@ -30,9 +30,11 @@ import app.iris.local.LocalStore
 import app.iris.voice.SpeechInput
 import com.anisync.android.MainActivity
 import com.anisync.android.data.AppSettings
+import com.anisync.android.presentation.home.ChatCardView
 import com.anisync.android.presentation.home.ConversationItem
 import com.anisync.android.presentation.home.HomeViewModel
 import com.anisync.android.presentation.home.Speaker
+import com.anisync.android.presentation.home.WhatHelps
 import com.anisync.android.presentation.util.LocalAppSettings
 import com.anisync.android.ui.theme.AppTheme
 import java.io.File
@@ -74,7 +76,7 @@ class V2UiRenderTestNotice {
             CompositionLocalProvider(LocalAppSettings provides settings) {
                 AppTheme(darkTheme = dark, dynamicColor = false, amoled = amoled) {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                        LazyColumn(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { items(chat.lines, key = { it.id }) { ConversationItem(it, chat) } }
+                        LazyColumn(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { items(chat.lines, key = { it.id }) { line -> ConversationItem(line, help = { WhatHelps(it, chat) }) { ChatCardView(it, chat) } } }
                     }
                 }
             }

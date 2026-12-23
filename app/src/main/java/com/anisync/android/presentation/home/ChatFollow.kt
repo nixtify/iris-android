@@ -5,9 +5,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
@@ -15,6 +15,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
 
 /** Whether the reader is following the newest line. Moved only by the reader's gestures, by sending, and by [jumpToLatest]. */
 @Stable
@@ -38,7 +39,7 @@ fun rememberChatFollow(): ChatFollow = remember { ChatFollow() }
  * What grows at the bottom edge (a reply that replaces the working bubble, a card) needs nothing: the layout pushes the older
  * lines up by itself. A new line does, because the list keeps the line the reader was looking at, so [count] changing scrolls to
  * the bottom, smoothly, as long as the reader is following. The reader is following until they move the list themselves and let
- * go anywhere but at the newest line; coming back to the newest line, or sending a line ([newestIsMine]), follows again.
+ * go anywhere but at the newest line; coming back to the newest line, or sending a line (one more in [sent]), follows again.
  *
  * Whether the reader follows is kept in [ChatFollow], independent of the line count: a card that opens, grows, or is replaced by
  * another one (same count, different key), or a composer that gets taller, changes sizes without adding a line. While following,
@@ -52,7 +53,7 @@ fun rememberChatFollow(): ChatFollow = remember { ChatFollow() }
 fun Modifier.followNewest(
     state: LazyListState,
     count: Int,
-    newestIsMine: Boolean,
+    sent: Int,
     follow: ChatFollow = rememberChatFollow(),
 ): Modifier {
     var movedByReader by remember { mutableStateOf(false) }
@@ -70,9 +71,10 @@ fun Modifier.followNewest(
             if (!moving && movedByReader) { movedByReader = false; follow.following = !state.canScrollBackward }
         }
     }
-    val mine by rememberUpdatedState(newestIsMine)
-    LaunchedEffect(count) {
-        if (mine) follow.following = true
+    var sentBefore by remember { mutableIntStateOf(sent) }
+    LaunchedEffect(count, sent) {
+        if (sent > sentBefore) follow.following = true
+        sentBefore = sent
         if (follow.following) state.animateScrollToItem(0)
     }
     // Sizes change without a new line: a card opens or is replaced, a reply grows, the controls above the end get taller.
@@ -89,4 +91,32 @@ fun Modifier.followNewest(
         }
     }
     return nestedScroll(connection)
+}
+
+/**
+ * For the newest line of a list with [followNewest]: a reader who scrolled up inside a long answer keeps their place while it grows.
+ *
+ * The list holds the line by its bottom edge, so a line that got taller would push up what is being read. While the reader is not
+ * following, the list therefore goes on with the height it knows, and what is new hangs out below, where the reader is not looking.
+ * The new height and the scroll position that belongs to it are then set together, so that no frame shows one without the other;
+ * not during a gesture, which this would end.
+ */
+@Composable
+fun Modifier.growsBelowTheReader(state: LazyListState, follow: ChatFollow): Modifier {
+    var known by remember { mutableIntStateOf(-1) }
+    var measured by remember { mutableIntStateOf(-1) }
+    LaunchedEffect(state, follow) {
+        snapshotFlow { Triple(measured, state.isScrollInProgress, follow.following) }.collect { (height, moving, following) ->
+            if (known >= 0 && !following && height != known) {
+                if (moving) return@collect
+                if (state.firstVisibleItemIndex == 0) state.requestScrollToItem(0, (state.firstVisibleItemScrollOffset + height - known).coerceAtLeast(0))
+            }
+            known = height
+        }
+    }
+    return layout { measurable, constraints ->
+        val line = measurable.measure(constraints)
+        measured = line.height
+        layout(line.width, if (follow.following || known < 0) line.height else known) { line.place(0, 0) }
+    }
 }

@@ -40,7 +40,8 @@ class HostActions(context: Context, untis: UntisService = UntisService(context.a
         val run = actions[action] ?: return failure("unknown_action").toString()
         val turn = turn
         return try {
-            runBlocking { turn.during { turn.run(HostArgs(JSONObject(args))) } }
+            val given = JSONObject(args)
+            runBlocking { turn.during(action, given.toString()) { turn.run(HostArgs(given)) } }
         } catch (_: CancellationException) {
             failure("failed")
         } catch (e: Exception) {

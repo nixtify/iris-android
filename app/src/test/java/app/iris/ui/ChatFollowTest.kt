@@ -60,7 +60,7 @@ class ChatFollowTest {
             scope = androidx.compose.runtime.rememberCoroutineScope()
             LazyColumn(
                 state = state, reverseLayout = true, contentPadding = PaddingValues(bottom = pad.dp),
-                modifier = Modifier.size(300.dp, 500.dp).testTag("list").followNewest(state, lines.size, lines.lastOrNull()?.mine == true, chatFollow),
+                modifier = Modifier.size(300.dp, 500.dp).testTag("list").followNewest(state, lines.size, lines.count { it.mine }, chatFollow),
             ) { items(lines.asReversed(), key = { it.id }) { Box(Modifier.fillMaxWidth().height(it.height.dp)) } }
         }
         compose.waitForIdle()
