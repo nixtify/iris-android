@@ -339,6 +339,23 @@ class V2UiRenderTestCollapsibleHeader(private val reversed: Boolean) {
         release()
     }
 
+    /** Half of a split screen can be less than the bar needs. */
+    @Test fun lessRoomThanTheBarNeedsLeavesTheBar() {
+        maxHeight = (BAR - 20).dp
+        show()
+        assertHeight(BAR)
+        grab(up = true); move(-50f)
+        move(80f)
+        release()
+        assertHeight(BAR)
+        assertEquals(1f, header.collapseFraction, 0f)
+        compose.runOnIdle { header.expand() }
+        compose.waitForIdle()
+        assertHeight(BAR)
+        compose.runOnIdle { maxHeight = OPEN.dp }
+        assertHeight(OPEN)
+    }
+
     @Test fun openOrClosedSurvivesTheScreenBeingBuiltAgain() {
         val restoration = StateRestorationTester(compose)
         show(startAt = middle, restoration = restoration)

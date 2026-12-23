@@ -103,9 +103,11 @@ class CollapsibleHeaderState internal constructor(
 
     /** Grows or shrinks by up to [delta] pixels and says how many it took. */
     private fun drag(delta: Float): Offset {
+        // Also when there is less room than the bar needs, for example in half of a split screen: it stays the bar.
+        if (range == 0f) return Offset.Zero
         val from = heightPx
         val to = (from + delta).coerceIn(minPx, maxPx)
-        if (range == 0f || to == from) return Offset.Zero
+        if (to == from) return Offset.Zero
         touches++
         share = when (to) { maxPx -> 1f; minPx -> 0f; else -> (to - minPx) / range }
         noteEnd()
