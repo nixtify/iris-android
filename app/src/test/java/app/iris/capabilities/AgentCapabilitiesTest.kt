@@ -142,10 +142,10 @@ class AgentCapabilitiesTest {
     }
 
     /** As the core calls it: what the user reads meanwhile, which cards the turn shows, and in the language of the turn. */
-    @Test fun theTurnShowsTheStatusLineWhileItRunsAndTheCardsAfterwards() {
+    @Test fun theTurnShowsTheWordOfTheStepAndTheCardsAfterwards() {
         val seen = Collections.synchronizedList(mutableListOf<String?>())
         val context = ApplicationProvider.getApplicationContext<Application>()
-        val actions = HostActions(context, capabilities = lazy { Capabilities(setOf(ExampleCapability("tea.brew", status = R.string.agent_status_weather) {
+        val actions = HostActions(context, capabilities = lazy { Capabilities(setOf(ExampleCapability("tea.brew", status = R.string.step_weather) {
             HostResult.Ok(JSONObject().put("seen", seen.size).put("lang", it.locale.language), listOf(card("Kamille")))
         }, ExampleCapability("tea.pour") { HostResult.Failed(HostResult.Code.DENIED, cards = listOf(card("Erlauben"))) })) })
         actions.turn = HostTurn(context, "en", object : TurnView {
@@ -153,8 +153,9 @@ class AgentCapabilitiesTest {
             override fun leaving(card: ChatCard) = error("nothing takes the screen")
         })
         assertEquals("""{"ok":true,"seen":1,"lang":"en"}""", actions.call("tea.brew", "{}"))
-        assertEquals(listOf("Fetching the weather …", null), seen.toList())
+        assertEquals("it stays while the model reads the result", listOf<String?>("Weather"), seen.toList())
         assertEquals("""{"ok":false,"error":"denied"}""", actions.call("tea.pour", "{}"))
+        assertEquals("a step without a word shows none", listOf("Weather", null), seen.toList())
         assertEquals("a failure can bring a card too", listOf(card("Kamille"), card("Erlauben")), actions.turn.cards())
     }
 

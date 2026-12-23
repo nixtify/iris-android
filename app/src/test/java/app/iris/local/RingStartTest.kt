@@ -30,6 +30,7 @@ class RingStartTest {
     @After fun tearDown() { MemoryContext.provider = { "" }; Thread.setDefaultUncaughtExceptionHandler(handler) }
 
     @Test fun beforeTheUnlockingNothingButTheAlarmsRuns() {
+        Phone.freshDatabase()
         // the start itself would have failed at the first setting it reads
         assertTrue(runCatching { context.getSharedPreferences("anisync_settings", Context.MODE_PRIVATE) }.exceptionOrNull() is IllegalStateException)
         Phone.allowNotifications(context)

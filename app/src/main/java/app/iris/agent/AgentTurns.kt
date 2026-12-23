@@ -6,6 +6,7 @@ import app.iris.agent.host.HostTurn
 import app.iris.agent.host.LineEnd
 import app.iris.brain.BrainRuntime
 import app.iris.core.CoreBridge
+import app.iris.log.IrisLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -40,11 +41,11 @@ internal class AgentTurns(private val load: () -> AgentParts?) {
     /** Counts the turns: a question is only dropped while its turn is still the last one. */
     @Volatile private var begun = 0
 
-    /** One request (`agent_turn`), or null when the core cannot be loaded. [sending] is called when a request goes out to the model. */
-    suspend fun turn(request: JSONObject, host: HostTurn, sending: () -> Unit = {}): AgentResult? = run(host, sending) { it.agentTurn(request.toString()) }
+    /** One request (`agent_turn`), or null when the core cannot be loaded. */
+    suspend fun turn(request: JSONObject, host: HostTurn): AgentResult? = run(host) { it.agentTurn(request.toString()) }
 
     /** The user's answer to the action the last turn asked about (`agent_confirm`). */
-    suspend fun confirm(yes: Boolean, host: HostTurn, sending: () -> Unit = {}): AgentResult? = run(host, sending) { it.agentConfirm(yes) }
+    suspend fun confirm(yes: Boolean, host: HostTurn): AgentResult? = run(host) { it.agentConfirm(yes) }
 
     /** The action the last turn asked about is not wanted any more. Returns at once; a turn that begins before the core heard of it replaces the question anyway. */
     fun drop() {
@@ -52,12 +53,12 @@ internal class AgentTurns(private val load: () -> AgentParts?) {
         calls.launch { one.withLock { if (begun == asked) try { load()?.core?.agentCancel() } catch (e: Throwable) { CoreBridge.agentFailed(e) } } }
     }
 
-    private suspend fun run(host: HostTurn, sending: () -> Unit, call: (IrisCore) -> String): AgentResult? = one.withLock {
+    private suspend fun run(host: HostTurn, call: (IrisCore) -> String): AgentResult? = one.withLock {
         begun++
         val parts = withContext(Dispatchers.IO) { load() } ?: return null
         host.end = currentCoroutineContext()[LineEnd]
         parts.actions.turn = host
-        parts.http.begin { host.text.working(); sending() }
+        parts.http.begin(host.text::working)
         val running = calls.async { carriedOut(parts, host, call) }
         try {
             running.await()
@@ -73,6 +74,7 @@ internal class AgentTurns(private val load: () -> AgentParts?) {
         AgentResult.parse(JSONObject(call(parts.core))).also {
             // the core may have loaded the network to judge this request: its idle time starts again
             if (CoreBridge.brainLoaded()) BrainRuntime.used()
+            if (it.leftOut.isNotEmpty()) IrisLog.i("Agent", "no room for the guidance of ${it.leftOut.joinToString()}")
         }
     } catch (e: Throwable) {
         CoreBridge.agentFailed(e)

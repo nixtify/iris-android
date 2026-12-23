@@ -46,7 +46,7 @@ fun rememberChatFollow(): ChatFollow = remember { ChatFollow() }
 /**
  * Keeps a chat list that is laid out from the bottom (newest line at index 0, `reverseLayout = true`) on its newest line.
  *
- * What grows at the bottom edge (a reply that replaces the working bubble, a card) needs nothing: the layout pushes the older
+ * What grows at the bottom edge (a reply that replaces the ring, a card) needs nothing: the layout pushes the older
  * lines up by itself. A new line does, because the list keeps the line the reader was looking at, so [count] changing scrolls to
  * the bottom, smoothly, as long as the reader is following. The reader is following until they move the list themselves and let
  * go anywhere but at the newest line; coming back to the newest line, or sending a line (one more in [sent]), follows again.
