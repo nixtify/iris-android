@@ -1,6 +1,7 @@
 package app.iris.skills
 
 import android.content.Context
+import androidx.annotation.VisibleForTesting
 import java.io.IOException
 import java.time.Instant
 import java.time.LocalDate
@@ -38,7 +39,7 @@ sealed interface TaskResult<out T> {
 class CalDavTasks(private val context: Context) {
     private val secrets by lazy { SecretStore.keystore() }
     private fun prefs() = context.applicationContext.getSharedPreferences("iris-tasks", Context.MODE_PRIVATE)
-    private val http by lazy { OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).callTimeout(30, TimeUnit.SECONDS).followRedirects(false).build() }
+    private val http by lazy { clientForTests ?: OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).callTimeout(30, TimeUnit.SECONDS).followRedirects(false).build() }
 
     val url: String get() = prefs().getString("url", "").orEmpty()
     val user: String get() = prefs().getString("user", "").orEmpty()
@@ -112,6 +113,7 @@ class CalDavTasks(private val context: Context) {
     }
 
     companion object {
+        @VisibleForTesting internal var clientForTests: OkHttpClient? = null
         fun escape(text: String) = text.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n").take(300)
         private val summary = Regex("(?m)^SUMMARY[^:\\r\\n]*:(.+?)\\r?$")
         fun parseTitles(xml: String): List<String> {
