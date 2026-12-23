@@ -16,6 +16,7 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -36,7 +37,7 @@ enum class HeaderReopen {
 }
 
 /**
- * The height of a header that gives way to the list under it, and what moves it: the finger on the list, [expand] and [collapse].
+ * The height of a header that gives way to the list under it, and what moves it: the finger on the list or on the header, [expand] and [collapse].
  *
  * Under the finger the height follows the scroll without any spring, written in the nested-scroll callback itself: what is
  * reported as consumed is exactly what the header moved. What it does not need goes on to the list and to whatever surrounds the
@@ -48,14 +49,14 @@ enum class HeaderReopen {
 @Stable
 class CollapsibleHeaderState internal constructor(
     open: Boolean,
-    private val list: ScrollableState,
+    internal val list: ScrollableState,
     private val scope: CoroutineScope,
 ) {
     /** 1 fully open, 0 only the bar. */
     private var share by mutableFloatStateOf(if (open) 1f else 0f)
 
-    internal var minPx by mutableFloatStateOf(0f)
-    internal var maxPx by mutableFloatStateOf(0f)
+    private var minPx by mutableFloatStateOf(0f)
+    private var maxPx by mutableFloatStateOf(0f)
     internal var reopen by mutableStateOf(HeaderReopen.AtOldest)
     internal var reverseLayout by mutableStateOf(false)
     /** False when nothing may travel by itself (`MotionLevel.REDUCED`): the header is at the end it is sent to at once. */
@@ -79,7 +80,35 @@ class CollapsibleHeaderState internal constructor(
     /** Counts what the finger did to the header, so that it settles after every touch, also one too short to be seen as a scroll. */
     private var touches by mutableIntStateOf(0)
 
-    /** Opens the header, wherever the list stands. A finger on the list takes over. */
+    /** Whether what grows now pushes the lines along, see [pushesLines]. */
+    private var pushing = false
+    /** The height the list has been laid out with. */
+    internal var placedPx = 0
+        private set
+
+    /**
+     * A list that starts at the top is pushed by a growing header on its own, because its lines hang on the padding. One laid out
+     * from the bottom stays where it is, and the header would grow over the oldest line just as the finger pulls it into view.
+     * So at the upper end the list goes along. Not while it also shows its newest line: that one stays in place.
+     */
+    private fun pushesLines() = reverseLayout && listAtUpperEnd && list.canScrollBackward
+
+    /** The heights it moves between. An open header that may be higher now grows like one that is opening, and pushes the lines like it. */
+    internal fun limits(min: Float, max: Float) = Snapshot.withoutReadObservation {
+        if (max > maxPx && share > 0f && pushesLines()) pushing = true
+        minPx = min
+        maxPx = max
+    }
+
+    /** The header has been laid out with [height] pixels, and the list with the padding that goes with it; nothing is drawn yet. */
+    internal fun placed(height: Int) {
+        val grown = height - placedPx
+        placedPx = height
+        if (pushing && grown > 0) list.dispatchRawDelta(grown.toFloat())
+        if (share == 0f || share == 1f) pushing = false
+    }
+
+    /** Opens the header, wherever the list stands; the lines on screen stay where they are, except at the upper end, where the header pushes them. A finger on the list takes over. */
     fun expand() = send(open = true)
 
     /** Collapses the header to its bar. A finger on the list takes over. */
@@ -93,6 +122,7 @@ class CollapsibleHeaderState internal constructor(
     private fun moveTo(open: Boolean) {
         moving?.cancel()
         isOpen = open
+        pushing = open && pushesLines()
         val target = if (open) 1f else 0f
         if (!travels || range == 0f) { share = target; return }
         if (share == target) return
@@ -109,6 +139,7 @@ class CollapsibleHeaderState internal constructor(
         val to = (from + delta).coerceIn(minPx, maxPx)
         if (to == from) return Offset.Zero
         touches++
+        if (delta > 0f) pushing = pushesLines()
         share = when (to) { maxPx -> 1f; minPx -> 0f; else -> (to - minPx) / range }
         noteEnd()
         return Offset(0f, to - from)
@@ -175,13 +206,10 @@ fun rememberCollapsibleHeaderState(
 ): CollapsibleHeaderState {
     val scope = rememberCoroutineScope()
     val state = rememberSaveable(list, saver = CollapsibleHeaderState.saver(list, scope)) { CollapsibleHeaderState(initiallyOpen, list, scope) }
-    with(LocalDensity.current) {
-        state.minPx = minHeight.toPx()
-        state.maxPx = maxHeight.toPx()
-    }
     state.reopen = reopen
     state.reverseLayout = reverseLayout
     state.travels = LocalMotionLevel.current.moves
+    with(LocalDensity.current) { state.limits(minHeight.toPx(), maxHeight.toPx()) }
     LaunchedEffect(state) { state.settle() }
     return state
 }

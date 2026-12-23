@@ -32,13 +32,13 @@ Startbildschirm in `now/home-*` ist aus den echten Bausteinen so zusammengesetzt
 |---|---|
 | ![Chat heute, hell](design/now/home-light.png) | ![Chat heute, dunkel](design/now/home-dark.png) |
 
-- Kopfleiste fest (`CollapsingTopBarScaffold` mit `pinnedTitle = true`): Titel "Iris", zwei Menüknöpfe
-  (Erinnerungen & Timer, Listen & Notizen), Einstellungen. Sie klappt auf dem Chat nicht ein.
-- Die Übersichtskarte (`cards/GlanceCard.kt`) ist das älteste Element des Chats und scrollt mit ihm weg.
+- Oben steht Heute (`app.iris.ui.today`): Name, zwei Menüknöpfe (Erinnerungen & Timer, Listen & Notizen), Einstellungen,
+  darunter Wetter, höchstens drei Termine und der nächste Wecker. Es klappt zur Kopfleiste ein (Abschnitt 5).
+- Die Übersichtskarte (`cards/GlanceCard.kt`) gibt es nur noch als Karte unter einer Antwort (`ChatCard.Overview`).
 - Blasen: Person rechts, Iris links (`ChatBubbles.kt`), das Messenger-Layout steht also schon. Alle Elemente haben
   denselben Abstand von 8 dp, Gruppen gibt es nicht.
 - Schwebende Eingabeleiste und Mikrofon (`IrisFloating.kt`), Verlauf mit Folgen der neuesten Zeile (`ChatFollow.kt`).
-- Weiße Schrift liegt in der Übersichtskarte direkt auf den hellen Wolken des Hintergrunds (im Bild oben: Datum und
+- Weiße Schrift liegt in Heute und in der Übersichtskarte direkt auf den hellen Wolken des Hintergrunds (im Bild oben: Datum und
   Ort). Das ist schwer lesbar; J4 hält die Wolken aus der Textzone oder legt einen Schleier hinter den Text und prüft
   den Kontrast im Test.
 - Fragt Iris vor einer Aktion nach, steht die Frage als Text in einer Iris-Blase, ohne Knöpfe (`Pending.AgentConfirm`).
@@ -59,7 +59,7 @@ Präfix der Spalte "Schlüssel".
 
 | Deutsch (UI) | Englisch (UI) | Schlüssel | Was es ist |
 |---|---|---|---|
-| Heute | Today | `today_` | Der Kopfbereich mit dem Tagesüberblick, aufgeklappt oder als Leiste. Ersetzt die heutige Übersichtskarte (`GlanceCard`). Intern auch "Briefing", in der UI nie. |
+| Heute | Today | `today_` | Der Kopfbereich mit dem Tagesüberblick, aufgeklappt oder als Leiste. Ersetzt die Übersichtskarte (`GlanceCard`) am Anfang des Chats. Intern auch "Briefing", in der UI nie. |
 | Kopfleiste | Top bar | `bar_` | Der eingeklappte Kopf: 64 dp, eine Zeile Heute, Menüs, Einstellungen. |
 | Chat | Chat | `chat_` | Der Verlauf auf dem Startbildschirm. |
 | Thema | Topic | `topic_` | Worauf man zurückkommt ("Einkauf", "Matheklausur"). Hat einen Titel und ein oder mehrere Gespräche und lässt sich mit Kontext fortsetzen (J6). Nicht die Themen-Dateien des Gedächtnisses [vorläufig 5]. |
@@ -95,11 +95,11 @@ umgebaut wird.
 
 | Radius | Wofür |
 |---|---|
-| 32 dp | Heute-Wetterfläche (`GlanceCard`) |
+| 32 dp | Heute-Wetterfläche (`TodayDay`, `GlanceCard`) |
 | 28 dp | Vorschau-Panel, Einstellungskacheln, Eingabeleiste (`cornerRadius = 28f`) |
 | 24 dp | Blasen (außen), Karten (`OrionCard`) |
 | 20 / 4 dp | Segmentierte Listen: außen 20, innen 4 (`OrionGroupItem`) |
-| 14 dp | Kacheln in Karten und Zeilen in Heute (`CardTile`) |
+| 14 dp | Kacheln in Karten und Zeilen in Heute (`CardTile`, `TodayRow`) |
 | 8 dp | Chips, Marken wie "Fällt aus", Diff-Zähler |
 | 6 dp | Innere Blasen-Ecke auf der Seite des Sprechers |
 
@@ -107,8 +107,8 @@ umgebaut wird.
 
 | Element | Höhe | Quelle |
 |---|---|---|
-| Kopfleiste (eingeklappt) | 64 dp + Statusleiste | `minTopBarHeight` in `CollapsingTopBarScaffold.kt` |
-| Heute (aufgeklappt) | nach Inhalt, höchstens 50 % der Fensterhöhe [neu: J2] | |
+| Kopfleiste (eingeklappt) | 64 dp + Statusleiste | `BarHeight` in `TodayHeader.kt`, `minTopBarHeight` in `CollapsingTopBarScaffold.kt` |
+| Heute (aufgeklappt) | nach Inhalt, höchstens 50 % der Fensterhöhe | `TodayHeader.kt` |
 | Eingabeleiste einzeilig / Mikrofon | 60 dp / 68 dp, gemeinsame Unterkante | `IrisFloating.kt` |
 | Schwebender Bereich unten | 88 dp + Einsatz von Navigationsleiste oder Tastatur | `FloatingControlsHeight` |
 | Vorschau als Streifen | 64 dp [neu: 0.5b] | |
@@ -211,15 +211,19 @@ Titel hat, steht dort der vorläufige aus der ersten Nachricht.
 | ![](design/sketches/header-expanded-light.png) | ![](design/sketches/header-collapsed-light.png) |
 | ![](design/sketches/header-expanded-dark.png) | ![](design/sketches/header-collapsed-dark.png) |
 
-**Aufgeklappt** (Heute, [neu: J2 Hülle, J4 Inhalt]): Zeile mit "Iris", Menüs und Einstellungen; darunter die
+**Aufgeklappt** (Heute, [Hülle Bestand, neu: J4 Inhalt]): Zeile mit "Iris", Menüs und Einstellungen; darunter die
 Wetterfläche aus `GlanceCard` (Verlauf `skyColors`, bewegter `WeatherBackdrop`, 32 dp) [Bestand]; darunter "Als
 Nächstes" mit höchstens drei Zeilen (Stunde, Termin, fällige Aufgabe, laufender Timer, nächster Wecker, je nachdem,
 was zuerst kommt; so steht abends der Wecker für morgen da) und "Ganzer Tag", das den ganzen Tag in der Vorschau
-öffnet. Höchstens 50 % der Fensterhöhe, damit der Chat nie verschwindet.
+öffnet. Höchstens 50 % der Fensterhöhe, damit der Chat nie verschwindet. Bis J4 stehen dort höchstens drei Termine von
+heute und der nächste Wecker. Was nicht in die halbe Höhe passt, fällt als Ganzes weg: Termine von hinten, dann der
+Wecker. Passt nicht einmal die Wetterfläche, bleibt es bei der Leiste, und sie ist kein Knopf.
 
 **Eingeklappt** (Kopfleiste, 64 dp): Wettersymbol, Temperatur, das nächste Ereignis in einer Zeile (abgeschnitten mit
 "…"), rechts die zwei Menüs und Einstellungen. Ein Tipp auf die Zeile klappt auf. Der Name "Iris" steht nur im
-aufgeklappten Kopf [vorläufig 1].
+aufgeklappten Kopf [vorläufig 1]. Bleiben für den Titel weniger als 64 dp, fällt zuerst das Symbol weg, dann die
+Temperatur; Uhrzeit und Anfang des Titels bleiben, TalkBack liest immer alles. Ohne Termin steht dort das Wetter, ohne
+beides "Iris". Die Temperatur ist die von jetzt; fehlt sie, steht dort die Spanne des Tages, nie das Tagesmaximum allein.
 
 **Kopplung an den Scroll.** Eingeklappt wird nur durch Scrollen oder durch Inhalt, nie nach Zeit:
 
@@ -227,15 +231,25 @@ aufgeklappten Kopf [vorläufig 1].
   Älterem) scrollt zuerst die Liste; erst wenn sie an ihrem oberen Ende ist, wächst der Kopf [vorläufig 8]. Grundlage
   ist `CollapsibleHeaderLayout` mit `rememberCollapsibleHeaderState` (`app.iris.ui.header`): Nested Scroll, Höhe
   synchron im `onPreScroll`, für jeden Kopf. `CollapsingTopBarScaffold` ist derselbe Baustein mit einem Titel darin.
+- Wischen auf dem offenen Kopf wirkt wie Wischen auf dem Chat: Er nimmt fast die halbe Höhe ein, dort darf keine tote
+  Fläche sein. Ein Tipp bleibt ein Tipp.
 - Wann der Kopf beim Zurücklesen aufgeht, ist genau ein Parameter: `HeaderReopen.AtOldest` (am oberen Ende oder per
-  Tipp) oder `HeaderReopen.OnScrollBack` (sofort, sobald es zu Älterem geht) [vorläufig 8].
+  Tipp) oder `HeaderReopen.OnScrollBack` (sofort, sobald es zu Älterem geht) [vorläufig 8]. Für den Chat steht er in
+  `HomeScreen.kt`.
+- Wächst der Kopf am oberen Ende, schiebt er die älteste Zeile vor sich her, in jedem Bild, auch beim Einrasten, beim
+  Tipp, nach der Tastatur und wenn neue Daten ihn höher machen. Mitten im Gespräch und solange die neueste Zeile zu sehen ist, bleibt der Text stehen, und der Kopf legt sich
+  darüber.
 - **Achtung, umgekehrte Liste:** Der Chat nutzt `reverseLayout`, sein oberes Ende ist `canScrollForward == false`. Der
   Baustein bekommt die Richtung mit (`reverseLayout = true`), sonst ginge der Kopf am falschen Ende auf.
 - `expand()` und `collapse()` klappen per Tipp oder durch Inhalt, mit derselben Feder wie das Einrasten. Ein Finger auf
   der Liste übernimmt sofort; ein eigener Scroll der App (der neuesten Zeile folgen) stört sie nicht.
 - Wenn eine neue Zeile nicht mehr in den freien Platz passt und die Person der neuesten Zeile folgt, klappt der Kopf
   zur Leiste ein, mit derselben Feder wie das Einrasten. So macht er Platz, sobald der Chat ihn braucht, ohne
-  Zeitgeber.
+  Zeitgeber. Von Hand wieder geöffnet, bleibt er bis zur nächsten neuen Zeile offen.
+- Bei offener Tastatur ist der Kopf die Leiste, danach wieder, was er vorher war. Ob der Chat dafür Platz lässt, wird ohne
+  den Rest der Tastatur gerechnet, dem die Eingabeleiste noch folgt.
+- Kommen die Daten erst nach dem Start, klappt Heute einmal auf, wenn noch niemand den Bildschirm berührt hat und der
+  Chat Platz lässt. Neu geladene Daten ändern daran nichts. Die Regeln stehen in `TodayState.kt`.
 - Nach dem Loslassen rastet der Kopf auf ganz offen oder ganz zu ein (Feder `StiffnessMedium`) [Bestand]. Zwischenhöhen
   gibt es nur während der Geste.
 - Zieht die Person bei ganz offenem Kopf weiter nach unten, beginnt die Zieh-Geste für ältere Nachrichten
@@ -479,8 +493,8 @@ ein Fenster ohne ihn, wie der Klingelbildschirm, läuft in der Stufe Voll):
 Compose skaliert Animationen mit der System-Animationsdauer (`MotionDurationScale`); bei 0 enden sie im nächsten Bild.
 Das gilt auch für die Überblendungen der Stufe "Reduziert": Bei Skala 0 ist der Wechsel ein einziger Schritt ohne Zwischenort.
 Deshalb darf keine Logik auf das Ende einer Animation warten, und keine Information steckt nur in der Bewegung
-(verschoben → Unterzeile, laufend → Symbol). Ob "Animationen entfernen" auf jedem Gerät die Skala auf 0 setzt, prüft J2
-im Emulator; belegt ist es hier nicht.
+(verschoben → Unterzeile, laufend → Symbol). Ob "Animationen entfernen" auf jedem Gerät die Skala auf 0 setzt, ist
+nicht belegt: J2 hatte keinen Emulator. Das prüft der erste Test auf einem Gerät.
 
 **Kein 0-ms-Ersatz.** Ein `tween(0)` oder `snap()` für "Ruhig" ist Springen, nicht Ruhe. Bausteine nehmen
 `MaterialTheme.motionScheme` (folgt der Stufe) und für den Rest `IrisMotion`. Dauerbewegung als Schmuck (drehende Formen,
@@ -495,7 +509,7 @@ nicht die Animation.
     oberen Ende der Liste [neu: J6b].
   - Wischen in Listen → `customActions` wie in `OrionSwipeRow` [Bestand].
   - Panel ziehen → Aktionen "Größer", "Kleiner"; ✓ und ✕ sind normale Knöpfe [neu: 0.5b].
-  - Kopf ein- und ausklappen → die Kopfleiste ist ein Knopf mit `onClickLabel` "Heute aufklappen" [neu: J2].
+  - Kopf ein- und ausklappen → die Kopfleiste ist ein Knopf mit `onClickLabel` "Heute aufklappen", offen "Heute einklappen" [Bestand].
   - Langes Drücken am Mikrofon (Kurzbefehle) behält seine bestehende Aktion [Bestand].
 - Das Panel ist eine eigene Fläche mit `paneTitle`; beim Öffnen wird der Titel angesagt (wie `ClarifyCloud`), der Fokus
   bleibt aber in der Eingabeleiste, wenn die Person gerade tippt.
@@ -576,8 +590,8 @@ Begriffe; sie bekommt kein eigenes Design.
 | Baustein | Stand | Paket |
 |---|---|---|
 | `ChatBubble`, `WorkLine`, `OrionMessageEntrance`, `ChatFollow` | Bestand, Gruppen-Ecken neu | J1 |
-| `CollapsingTopBarScaffold` (Nested Scroll, Einrasten) | Bestand, bekommt die Richtung der Liste, für den Chat ohne `pinnedTitle` | J2 |
-| `TodayHeader` (aufgeklappt, Leiste) | neu, aus `GlanceCard` | J2 (Hülle), J4 (Inhalt) |
+| `CollapsingTopBarScaffold` (Nested Scroll, Einrasten) | Bestand, auf `CollapsibleHeaderLayout` umgestellt | J2 |
+| `ChatWithToday`, `TodayHeader` (aufgeklappt, Leiste) | Hülle Bestand, Inhalt neu | J4 |
 | `IrisMotion` (drei Stufen) | neu | J2 |
 | Kompakte Menüseiten (`OrionPageHero` klappt ein, Tabs im `belowBar`) | Umbau | J3 |
 | `PreviewPanel` (nicht modal, drei Höhen, gefragt, wartet oder bestätigt, Zeile mit dem gültigen Ja, Streifen auch beim leeren Start) | neu | 0.5b |

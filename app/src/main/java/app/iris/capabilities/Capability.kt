@@ -24,6 +24,12 @@ internal interface Capability {
     /** After this time the answer is `failed`, whatever still runs. */
     val limit: Duration get() = 20.seconds
 
+    /**
+     * Whether it may end in the middle when the user ends the turn, because it changes nothing (`risk = "read"` in the core). Without
+     * this it is finished first: half an action is worse than a late answer.
+     */
+    val endsWithTurn: Boolean get() = false
+
     suspend fun run(args: HostArgs): HostResult
 
     /** Whether this call waits for the user's yes although its action does not always need one. */

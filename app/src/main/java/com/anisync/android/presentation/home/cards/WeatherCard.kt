@@ -1,5 +1,6 @@
 package com.anisync.android.presentation.home.cards
 
+import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -16,7 +17,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.iris.assistant.ChatCard
 import app.iris.assistant.WeatherKind
+import app.iris.ui.motion.IrisMotion
 import com.anisync.android.R
 import kotlin.math.PI
 import kotlin.math.cos
@@ -86,13 +87,16 @@ internal fun skyColors(kind: WeatherKind): List<Color> = when (kind) {
 /**
  * The moving sky. Everything is measured in dp and driven by one running clock (seconds since it appeared), so
  * nothing jumps when a loop ends and the picture looks the same on every screen density. Only the canvas is redrawn.
+ * Where decoration rests (docs/DESIGN.md, section 8) it is a still picture.
  */
 @Composable
 internal fun WeatherBackdrop(kind: WeatherKind, modifier: Modifier) {
     val clock = remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(Unit) {
-        val start = withFrameNanos { it }
-        while (true) withFrameNanos { clock.floatValue = (it - start) / 1_000_000_000f }
+    val moving = IrisMotion.level.decorates
+    LaunchedEffect(moving) {
+        if (!moving) return@LaunchedEffect
+        val start = withInfiniteAnimationFrameNanos { it }
+        while (true) withInfiniteAnimationFrameNanos { clock.floatValue = (it - start) / 1_000_000_000f }
     }
     Canvas(modifier) {
         val t = clock.floatValue
