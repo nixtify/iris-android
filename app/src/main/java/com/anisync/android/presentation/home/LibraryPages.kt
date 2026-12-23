@@ -75,9 +75,12 @@ internal fun LibraryPage(kind: EntryKind, model: LibraryModel, state: LazyListSt
         state = state,
         modifier = Modifier.fillMaxSize().testTag(if (model.loaded) "library-content-ready" else "library-content-loading"),
         // The bottom keeps the last entry clear of the add button.
-        contentPadding = PaddingValues(start = 16.dp, top = topPadding + LibraryGap, end = 16.dp, bottom = 104.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = topPadding + LibraryGap - ListItemDefaults.SegmentedGap, end = 16.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
     ) {
+        // The list holds on to its first line. This one is empty and always there, so what comes up below it, like the notice, is in
+        // sight and not above the edge.
+        item(key = "start") {}
         if (notice != null) item(key = "notice") { NoticeRow(notice, Modifier.animateItem().padding(bottom = 8.dp)) }
         when (kind) {
             EntryKind.REMINDER -> {
