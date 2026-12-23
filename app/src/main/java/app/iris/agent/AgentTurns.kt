@@ -18,8 +18,8 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import uniffi.iris_ffi.IrisCore
 
-/** The core with the app's sides of a turn: who carries its requests, who runs its actions, where the growing answer goes. */
-internal class AgentParts(val core: IrisCore, val http: AgentHttp, val actions: HostActions, val text: AgentText)
+/** The core with the app's sides of a turn: who carries its requests, who runs its actions. */
+internal class AgentParts(val core: IrisCore, val http: AgentHttp, val actions: HostActions)
 
 /**
  * Runs the core's turns one after the other. The core holds a lock for as long as a turn runs, and every call about a turn waits for
@@ -53,8 +53,7 @@ internal class AgentTurns(private val load: () -> AgentParts?) {
         begun++
         val parts = withContext(Dispatchers.IO) { load() } ?: return null
         parts.actions.turn = host
-        parts.text.begin()
-        parts.http.begin(sending)
+        parts.http.begin { host.text.working(); sending() }
         val running = calls.async { carriedOut(parts, host, call) }
         try {
             running.await()

@@ -17,6 +17,8 @@ data class Reply(
     val suggestions: List<Clarifier.Offer> = emptyList(),
     /** Further cards below [card], when the question was about several things. */
     val moreCards: List<ChatCard> = emptyList(),
+    /** What the model wrote before it asked for a yes; it stays above [text], which is the question. Only shown: not spoken, not kept. */
+    val before: String = "",
     /** Why the phone answered and not the model: a line of its own above the answer. [spoken] has it only when it is to be heard. */
     val notice: String? = null,
     /** Where the user can change what kept the model from answering. */
