@@ -8,6 +8,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -27,12 +28,18 @@ class AiConsentTest {
         LumoPreferences.setEnabled(context, true)
     }
 
+    /** The settings outlive a test class: without this, a test sees the address that an earlier one left behind. */
+    @Before fun noServerYet() = IrisCloudPreferences.forget(context, "custom-url")
+
     @After fun tearDown() {
         LumoPreferences.setEnabled(context, false); AiConsent.withdraw(context)
         IrisCloudPreferences.setProvider(context, CloudProviderId.OPENROUTER)
     }
 
+    private fun address(url: String) = IrisCloudPreferences.setCustom(context, url, "example-model", null)
+
     @Test fun aYesCountsForTheProviderItNamed() {
+        address("https://llm.example.org/v1")
         AiConsent.give(context, CloudProviderId.OPENROUTER)
         assertTrue(AiConsent.given(context))
         IrisCloudPreferences.setProvider(context, CloudProviderId.CUSTOM)
@@ -45,7 +52,6 @@ class AiConsentTest {
 
     /** The question names the address, so the yes is for that address. */
     @Test fun aYesToAServerOfTheUsersOwnCountsForItsAddress() {
-        fun address(url: String) = IrisCloudPreferences.setCustom(context, url, "example-model", null)
         IrisCloudPreferences.setProvider(context, CloudProviderId.CUSTOM)
         address("https://llm.example.org/v1")
         AiConsent.give(context, CloudProviderId.CUSTOM)
@@ -57,6 +63,15 @@ class AiConsentTest {
         }
         address("https://llm.example.org/v1")
         assertTrue("back at the address the user agreed to", AiConsent.given(context))
+    }
+
+    /** The question could not name a receiver, so the yes is not one for the address entered later. */
+    @Test fun aYesToAServerWithoutAnAddressCountsForNothing() {
+        IrisCloudPreferences.setProvider(context, CloudProviderId.CUSTOM)
+        AiConsent.give(context, CloudProviderId.CUSTOM)
+        assertFalse(AiConsent.given(context))
+        address("https://llm.example.org/v1")
+        assertFalse(AiConsent.given(context))
     }
 
     @Test fun theYesOfAnEarlierVersionAllowsNothingAndIsAskedAboutOnce() {
