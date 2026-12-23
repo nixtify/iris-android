@@ -283,6 +283,23 @@ class RingPlanTest {
         assertFalse(store.get("r")!!.pending)
     }
 
+    /** The entries move to a new phone, and its time zone data can be older. One reminder it cannot place must not silence all others. */
+    @Test fun anUnknownTimeZoneStopsNothingElse() {
+        val past = System.currentTimeMillis() - 1000
+        val daily = reminder.copy(dueAt = past, repeat = "daily", zone = "Beispiel/Unbekannt")
+        store.put(daily)
+        val timer = scheduler.startTimer(600, "Nudeln")
+        scheduler.replan()
+        assertEquals(setOf("r", timer.id), alarms(context).map { Phone.idOf(it) }.toSet())
+        assertEquals(setOf("r", timer.id), RingPlan(context).read().map { it.id }.toSet())
+        scheduler.deliver("r", past)
+        assertTrue("iris-reminders" in shown(context))
+        val next = store.get("r")!!
+        assertTrue("it rings once and goes on by the clock of this phone", next.pending && next.dueAt!! > System.currentTimeMillis())
+        assertEquals("the zone is kept, the phone may know it one day", "Beispiel/Unbekannt", next.zone)
+        assertNotNull("a time that cannot be read is no reason either", daily.copy(atTime = "25:99").nextAfter(past))
+    }
+
     /** All that rings shares one thread. It must not wait for a sentence that is on the network. */
     @Test fun theNextTimerRingsWhileTheCoreIsBusy() {
         val past = System.currentTimeMillis() - 1000
