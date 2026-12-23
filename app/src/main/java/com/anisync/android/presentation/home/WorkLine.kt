@@ -1,6 +1,5 @@
 package com.anisync.android.presentation.home
 
-import android.animation.ValueAnimator
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
@@ -10,7 +9,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -19,6 +17,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.iris.ui.motion.IrisMotion
 import com.anisync.android.R
 
 /**
@@ -37,8 +36,8 @@ fun WorkLine(step: String?, modifier: Modifier = Modifier) {
         val color = MaterialTheme.colorScheme.primary
         val track = color.copy(alpha = 0.24f)
         // With Android's animations removed the ring stands still, as an open ring and not as whatever the animation ends with.
-        val moves = remember { ValueAnimator.areAnimatorsEnabled() }
-        if (moves) CircularProgressIndicator(ring, color, strokeWidth = 2.dp, trackColor = track)
+        // It turns at the calm level too: it is no decoration but says that something is being done.
+        if (IrisMotion.level.moves) CircularProgressIndicator(ring, color, strokeWidth = 2.dp, trackColor = track)
         else CircularProgressIndicator({ 0.7f }, ring, color, strokeWidth = 2.dp, trackColor = track)
         if (step != null) Text(step, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
     }

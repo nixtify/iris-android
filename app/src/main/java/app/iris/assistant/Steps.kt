@@ -4,7 +4,8 @@ import com.anisync.android.R
 
 /**
  * The word beside the ring while Iris works ("Homework"): what is being looked at, never a sentence and never a service's name
- * (docs/DESIGN.md, section 4). Only steps the app knows are named.
+ * (docs/DESIGN.md, section 4). Only steps the app knows are named. A capability brings its word itself (`Capability.status`); here are
+ * those of the actions that have none yet, and of the Brain.
  */
 object Steps {
     /** The word for an action of the model ("school.homework") or a function of the Brain ("school_homework"); null shows the ring alone. */

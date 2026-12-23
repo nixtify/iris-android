@@ -4,7 +4,6 @@ import android.content.Context
 import app.iris.agent.AgentResult
 import app.iris.agent.AgentText
 import app.iris.assistant.ChatCard
-import app.iris.assistant.Steps
 import app.iris.skills.localized
 import java.util.Locale
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -80,10 +79,10 @@ class HostTurn(context: Context, val lang: String, private val view: TurnView = 
     /** For a long lookup that changes nothing: it fails with a CancellationException as soon as the user ends the turn. */
     internal suspend fun <T> untilStopped(lookup: suspend () -> T): T = CoroutineScope(stoppable + Dispatchers.IO).async { lookup() }.await()
 
-    /** Runs the action [id]. Its word stays while the model reads the result, until the next step or the next text. */
-    internal suspend fun <T> during(id: String, args: String, action: suspend () -> T): T {
+    /** Runs the action [id]. Its [word] (a text resource) stays while the model reads the result, until the next step or the next text. */
+    internal suspend fun <T> during(id: String, args: String, word: Int?, action: suspend () -> T): T {
         val call = Call(id, args).also { calls += it }
-        view.status(Steps.of(id)?.let { string(it) })
+        view.status(word?.let { string(it) })
         text.working()
         return withContext(current.asContextElement(call)) { action() }
     }

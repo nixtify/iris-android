@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
@@ -50,6 +48,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.iris.ui.motion.IrisMotion
 import com.anisync.android.R
 import com.anisync.android.presentation.components.CollapsingTopBarScaffold
 import com.anisync.android.presentation.components.RoundedIconButton
@@ -163,22 +162,24 @@ fun HomeScreen(
     // Floating controls enter one after the other with a springy overshoot.
     // Plain graphicsLayer transforms (no AnimatedVisibility): nothing clips the overshoot or the
     // shadow, so the bar no longer slides "under an invisible edge" while it settles.
-    val bounceOn by LocalAppSettings.current.bouncyAnimations.collectAsStateWithLifecycle()
-    val bounce = { d: Float -> if (bounceOn) d else 1f }
+    // Without movement they fade in where they stand.
+    val moves = IrisMotion.level.moves
+    val composerSpring = IrisMotion.bouncySpring<Float>(0.62f)
+    val micSpring = IrisMotion.bouncySpring<Float>(0.58f)
     val composerIn = remember { Animatable(0f) }
     val micIn = remember { Animatable(0f) }
     // Plays every time the screen is resumed (first start, back from Settings, app reopened, and also after a
     // short trip to the home screen or app switcher that only paused the activity):
     // hidden again whenever it stops being resumed, replayed on the next resume.
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-    LaunchedEffect(lifecycleOwner) {
+    LaunchedEffect(lifecycleOwner, IrisMotion.level) {
         lifecycleOwner.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
             try {
                 composerIn.snapTo(0f)
                 micIn.snapTo(0f)
-                launch { composerIn.animateTo(1f, spring(bounce(0.62f), Spring.StiffnessMedium)) }
-                delay(110)
-                micIn.animateTo(1f, spring(bounce(0.58f), Spring.StiffnessMedium))
+                launch { composerIn.animateTo(1f, composerSpring) }
+                if (moves) delay(110)
+                micIn.animateTo(1f, micSpring)
                 // Stay here until the screen stops being resumed, so the reset below runs only then.
                 kotlinx.coroutines.awaitCancellation()
             } finally {
@@ -288,7 +289,6 @@ fun HomeScreen(
                 // One thought cloud rising from the left end of the input bar, only when Iris was not sure what was meant.
                 ClarifyCloud(
                     suggestions = suggestions,
-                    motion = bounceOn,
                     onPick = { offer -> haptic.performHapticFeedback(HapticFeedbackType.Confirm); viewModel.chooseSuggestion(offer) },
                     onDismiss = { viewModel.dismissSuggestions() },
                     modifier = Modifier.onSizeChanged { thoughtsPx = it.height },
@@ -310,7 +310,7 @@ fun HomeScreen(
                             style = navStyle,
                             cornerRadius = cornerRadius,
                             modifier = m.graphicsLayer {
-                                translationY = (1f - composerIn.value) * 140.dp.toPx()
+                                if (moves) translationY = (1f - composerIn.value) * 140.dp.toPx() else alpha = composerIn.value
                             },
                         )
                     },
@@ -320,6 +320,7 @@ fun HomeScreen(
                             listening = listening,
                             modifier = m.graphicsLayer {
                                 val p = micIn.value
+                                if (!moves) { alpha = p; return@graphicsLayer }
                                 val sc = 0.5f + 0.5f * p
                                 scaleX = sc; scaleY = sc
                                 alpha = (p * 4f).coerceIn(0f, 1f)

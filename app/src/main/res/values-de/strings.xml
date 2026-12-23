@@ -13,6 +13,8 @@
     <string name="preview">Vorschau</string>
     <string name="apply">Übernehmen</string>
     <string name="setting_haptic_feedback">Haptisches Feedback</string>
+    <string name="setting_bouncy">Federnde Bewegung</string>
+    <string name="setting_bouncy_desc">Elemente federn an ihren Platz und schwingen etwas über. Aus: dieselben Bewegungen ohne Nachfedern, und Verzierungen stehen still.</string>
     <string name="setting_nav_bar_style_anchored">Verankert</string>
     <string name="setting_nav_bar_corner_radius">Eckenradius</string>
     <string name="avatar_shape_show_frame">Rahmen anzeigen</string>

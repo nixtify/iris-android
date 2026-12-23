@@ -2,6 +2,9 @@ package app.iris.agent.host
 
 import android.content.Context
 import app.iris.assistant.ChatCard
+import app.iris.capabilities.hhmm
+import app.iris.capabilities.json
+import app.iris.capabilities.known
 import app.iris.skills.CalDavTasks
 import app.iris.skills.CalendarService
 import app.iris.skills.OverviewService

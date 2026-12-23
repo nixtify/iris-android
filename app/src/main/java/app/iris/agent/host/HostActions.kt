@@ -1,13 +1,17 @@
 package app.iris.agent.host
 
 import android.content.Context
+import app.iris.assistant.Steps
+import app.iris.capabilities.Capabilities
+import app.iris.capabilities.HostArgs
+import app.iris.capabilities.HostResult
 import app.iris.log.IrisLog
 import app.iris.skills.UntisService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 
-/** One of the phone's own actions: the core's checked arguments in, the data for the model out. */
+/** An action that has no capability yet: the core's checked arguments in, the data for the model out. */
 internal typealias HostAction = suspend HostTurn.(HostArgs) -> JSONObject
 
 /**
@@ -16,14 +20,21 @@ internal typealias HostAction = suspend HostTurn.(HostArgs) -> JSONObject
  * the phone returns" in the core's docs/AI_INTEGRATION.md) and the app shows its usual card with the answer. An action that needs
  * the user's yes was confirmed before it gets here.
  *
+ * An action belongs to a capability ([Capabilities]); [forwarded] holds the ones that have not moved there yet (0.4a to c).
+ *
  * Lookups arrive from several threads at once: a call takes the current [turn] once at its start, and what the areas share is
  * either immutable or made for concurrent use.
  */
-class HostActions(context: Context, untis: UntisService = UntisService(context.applicationContext)) {
+internal class HostActions(
+    context: Context,
+    untis: UntisService = UntisService(context.applicationContext),
+    capabilities: Lazy<Capabilities> = lazy { Capabilities.of(context) },
+) {
+    private val capabilities by capabilities
     private val offered = OfferedChoices()
     private val launch = LaunchActions(context.applicationContext, offered)
     private val knowledge = KnowledgeActions(context.applicationContext, offered)
-    private val actions: Map<String, HostAction> = buildMap {
+    private val forwardedActions: Map<String, HostAction> = buildMap {
         for (area in listOf(launch.actions, knowledge.actions, DeviceActions(context.applicationContext).actions, DayActions(context.applicationContext).actions,
             SchoolActions(untis).actions, AnimeActions(context.applicationContext).actions)) putAll(area)
     }
@@ -32,17 +43,20 @@ class HostActions(context: Context, untis: UntisService = UntisService(context.a
     /** The turn whose actions run now. */
     @Volatile var turn: HostTurn = HostTurn(fallback, "de")
 
-    /** The ids of every action the phone can carry out. */
-    val ids: Set<String> get() = actions.keys
+    /** The ids of the actions that have no capability yet. */
+    val forwarded: Set<String> get() = forwardedActions.keys
 
     /** Carries out [action] with [args] (a JSON object). Never throws: what goes wrong is `{"ok":false,"error":...}`. */
     fun call(action: String, args: String): String {
-        val run = actions[action] ?: return failure("unknown_action").toString()
         val turn = turn
         return try {
-            val given = JSONObject(args)
-            runBlocking { turn.during(action, given.toString()) { turn.run(HostArgs(given)) } }
+            val json = JSONObject(args)
+            val given = HostArgs(json, turn.locale)
+            val run = forwardedActions[action]
+            val word = if (run != null) Steps.of(action) else capabilities.status(action)
+            runBlocking { turn.during(action, json.toString(), word) { if (run != null) turn.run(given) else turn.carryOut(action, given) } }
         } catch (_: CancellationException) {
+            // the turn is over; an exception must not reach the core, and nobody reads this answer
             failure("failed")
         } catch (e: Exception) {
             // the class, not the message: a message may quote what the user said
@@ -51,16 +65,24 @@ class HostActions(context: Context, untis: UntisService = UntisService(context.a
         }.toString()
     }
 
+    /** Has the capability do it: its cards are the user's, its data the model's. */
+    private suspend fun HostTurn.carryOut(action: String, args: HostArgs): JSONObject {
+        val result = capabilities.run(action, args)
+        val leaves = result is HostResult.Ok && result.leaves
+        result.cards.forEach { if (leaves) showLeaving(it) else show(it) }
+        return result.json()
+    }
+
     /** Whether this call must wait for the user's yes although its action does not always need one. */
     fun asksFirst(action: String, args: String): Boolean = try {
-        val a = HostArgs(JSONObject(args))
+        val a = HostArgs(JSONObject(args), turn.locale)
         when (action) {
             "favorite.run" -> launch.asksFirst(a)
             "lyrics.show" -> knowledge.lyricsAskFirst()
             // What the model read in this turn (a message, a web page) may tell it to remember something, and what is remembered goes along
             // with every later request. So the memory never grows without the user's yes.
             "memory.remember" -> true
-            else -> false
+            else -> action !in forwardedActions && runBlocking { capabilities.asksFirst(action, a) }
         }
     } catch (e: Exception) {
         IrisLog.w("Agent", "asking first for $action failed: ${e.javaClass.simpleName}")

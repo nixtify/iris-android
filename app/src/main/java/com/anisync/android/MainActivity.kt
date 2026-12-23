@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import app.iris.ui.motion.ProvideMotionLevel
 import com.anisync.android.data.AppLocale
 import com.anisync.android.data.AppSettings
 import com.anisync.android.presentation.MainScreen
@@ -174,20 +175,22 @@ class MainActivity : AppCompatActivity() {
                     com.anisync.android.ui.theme.LocalAvatarBackgroundEnabled provides avatarBackgroundEnabled,
                     com.anisync.android.ui.theme.LocalDisableAvatarShapeProfile provides disableAvatarShapeProfile
                 ) {
-                    AppTheme(
-                        darkTheme = useDarkTheme,
-                        dynamicColor = useDynamicColor,
-                        amoled = amoledEnabled,
-                        seedColor = seedColor,
-                        paletteStyle = paletteStyle,
-                        typographyOverrides = typographyOverrides
-                    ) {
-                        Surface(
-                            modifier = Modifier.fillMaxSize(),
-                            color = MaterialTheme.colorScheme.background
+                    ProvideMotionLevel {
+                        AppTheme(
+                            darkTheme = useDarkTheme,
+                            dynamicColor = useDynamicColor,
+                            amoled = amoledEnabled,
+                            seedColor = seedColor,
+                            paletteStyle = paletteStyle,
+                            typographyOverrides = typographyOverrides
                         ) {
-                            Box(modifier = Modifier.fillMaxSize()) {
-                                MainScreen()
+                            Surface(
+                                modifier = Modifier.fillMaxSize(),
+                                color = MaterialTheme.colorScheme.background
+                            ) {
+                                Box(modifier = Modifier.fillMaxSize()) {
+                                    MainScreen()
+                                }
                             }
                         }
                     }

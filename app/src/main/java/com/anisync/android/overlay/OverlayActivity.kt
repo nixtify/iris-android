@@ -12,7 +12,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -54,6 +53,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.iris.ui.motion.IrisMotion
+import app.iris.ui.motion.ProvideMotionLevel
 import com.anisync.android.R
 import com.anisync.android.data.AppSettings
 import com.anisync.android.data.NavBarStyle
@@ -121,10 +122,12 @@ class OverlayActivity : ComponentActivity() {
             }
             ProvideDisplaySize(displaySize) {
                 CompositionLocalProvider(LocalAppSettings provides appSettings) {
-                    AppTheme(
-                        darkTheme = themeMode.resolveDarkTheme(), dynamicColor = paletteId == "dynamic", amoled = amoled,
-                        seedColor = seed, paletteStyle = paletteStyle, typographyOverrides = typography,
-                    ) { OverlayScreen(listenOnOpen = request.second, invocationId = request.first, onClose = { finish() }) }
+                    ProvideMotionLevel {
+                        AppTheme(
+                            darkTheme = themeMode.resolveDarkTheme(), dynamicColor = paletteId == "dynamic", amoled = amoled,
+                            seedColor = seed, paletteStyle = paletteStyle, typographyOverrides = typography,
+                        ) { OverlayScreen(listenOnOpen = request.second, invocationId = request.first, onClose = { finish() }) }
+                    }
                 }
             }
         }
@@ -154,7 +157,7 @@ private fun OverlayScreen(listenOnOpen: Boolean, invocationId: Long, onClose: ()
     val heard by viewModel.heard.collectAsStateWithLifecycle()
     val settings = LocalAppSettings.current
     val cloudChoicesEnabled by settings.clarificationClouds.collectAsStateWithLifecycle()
-    val bounce by settings.bouncyAnimations.collectAsStateWithLifecycle()
+    val moves = IrisMotion.level.moves
     var controlsPx by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val controlsDp = with(androidx.compose.ui.platform.LocalDensity.current) { controlsPx.toDp() }
     // A shortcut or a card's manage button leads into the app itself; this window steps aside instead of stacking a page on top.
@@ -212,23 +215,25 @@ private fun OverlayScreen(listenOnOpen: Boolean, invocationId: Long, onClose: ()
         ) {
             AnimatedVisibility(
                 visible = shown && viewModel.lines.isNotEmpty(),
-                enter = slideInVertically(spring(0.8f, Spring.StiffnessMediumLow)) { it / 2 },
-                exit = slideOutVertically { it / 2 },
+                enter = if (moves) slideInVertically(IrisMotion.bouncySpring(0.8f, Spring.StiffnessMediumLow)) { it / 2 } else fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+                exit = if (moves) slideOutVertically { it / 2 } else fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()),
             ) {
                 Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxWidth().heightIn(max = historyHeight)) {
                     app.iris.ui.ConversationList(viewModel.lines, androidx.compose.foundation.layout.PaddingValues(14.dp), card = { ChatCardView(it, viewModel) }, help = { com.anisync.android.presentation.home.WhatHelps(it, viewModel) })
                 }
             }
-            // Controls slide up with a plain translation. No fade: a fading layer is drawn into an offscreen buffer the size
+            // Controls slide up with a plain translation (without movement they fade in where they stand, before anything on them
+            // turns). No fade while they slide: a fading layer is drawn into an offscreen buffer the size
             // of the row, which cut off the listening halo and the rotating mic button (and left a dark edge) while it ran.
             val controlsIn = remember { androidx.compose.animation.core.Animatable(0f) }
-            LaunchedEffect(shown) { if (shown) controlsIn.animateTo(1f, spring(0.75f, Spring.StiffnessMediumLow)) }
+            val controlsSpring = IrisMotion.bouncySpring<Float>(0.75f, Spring.StiffnessMediumLow)
+            LaunchedEffect(shown) { if (shown) controlsIn.animateTo(1f, controlsSpring) }
             // Vertical padding: the listening halo around the microphone reaches beyond the button.
             Row(
                 // 24 dp: the rows is 68 + 48 = 116 dp tall, taller than the halo (112 dp), so even if some parent clips to the
                 // row bounds the halo stays whole. The offset keeps the bar where it was with 14 dp.
                 Modifier.onSizeChanged { controlsPx = it.height }.padding(vertical = 24.dp).offset(y = 10.dp).graphicsLayer {
-                    translationY = (1f - controlsIn.value) * (size.height + 160.dp.toPx())
+                    if (moves) translationY = (1f - controlsIn.value) * (size.height + 160.dp.toPx()) else alpha = controlsIn.value
                 },
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -246,7 +251,7 @@ private fun OverlayScreen(listenOnOpen: Boolean, invocationId: Long, onClose: ()
             }
         }
         com.anisync.android.presentation.home.ClarifyCloud(
-            suggestions = if (cloudChoicesEnabled) viewModel.suggestions else emptyList(), motion = bounce,
+            suggestions = if (cloudChoicesEnabled) viewModel.suggestions else emptyList(),
             onPick = viewModel::chooseSuggestion, onDismiss = viewModel::dismissSuggestions,
             modifier = Modifier.align(Alignment.BottomStart).zIndex(3f).padding(bottom = (controlsDp - 32.dp).coerceAtLeast(0.dp)),
         )
