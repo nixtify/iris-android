@@ -18,7 +18,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -84,11 +83,8 @@ fun MemoryScreen(
                 )
             } else {
                 state.facts.forEach { fact ->
-                    // a swiped row belongs to its fact: without the key the next one moves into it and is deleted too
-                    key(fact) {
-                        SwipeToDelete(onDelete = { viewModel.remove(fact) }) {
-                            SettingsItem(icon = Icons.Outlined.Psychology, title = fact, onClick = {})
-                        }
+                    SwipeToDelete(fact, onDelete = { viewModel.remove(fact) }) {
+                        SettingsItem(icon = Icons.Outlined.Psychology, title = fact, onClick = {})
                     }
                 }
             }
