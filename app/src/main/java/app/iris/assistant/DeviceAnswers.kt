@@ -13,7 +13,9 @@ import app.iris.skills.localized
 import com.anisync.android.R
 import java.util.Locale
 import kotlin.time.Duration
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import org.json.JSONObject
 import org.stypox.dicio.iris.actions.SpokenCalculator
@@ -34,8 +36,9 @@ internal class DeviceAnswers(
     private val capabilities by lazy { Capabilities.of(context) }
     private val apps = InstalledApps(context)
 
+    /** The capability finishes what it began although the user ended the line; the answer to that line ends here. */
     private suspend fun run(action: String, locale: Locale, vararg args: Pair<String, Any>): HostResult =
-        capabilities.run(action, HostArgs(JSONObject(mapOf(*args)), locale))
+        capabilities.run(action, HostArgs(JSONObject(mapOf(*args)), locale)).also { currentCoroutineContext().ensureActive() }
 
     private fun Locale.text(id: Int, vararg args: Any): String = context.localized(this).getString(id, *args)
 

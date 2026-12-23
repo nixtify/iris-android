@@ -72,8 +72,12 @@ fun RingCard(card: ChatCard.Ring, modifier: Modifier = Modifier) {
     val open = obstacle
     val solved = open == null && !refused
     AllowCard(
-        title = stringResource(when { solved -> R.string.ring_solved_title; open?.onlyLate == true -> R.string.ring_late_title; else -> R.string.ring_silent_title }),
-        lines = if (solved) listOf(solved(card.findings)) else card.findings.flatMap { standing(it, open) }.sortedByDescending { it.outcome }.map { outcome(it) }.distinct() + reason(open, card.findings),
+        title = stringResource(when { solved -> R.string.ring_solved_title; open?.onlyLate == true -> R.string.ring_late_title; open == RingObstacle.SOUND -> R.string.ring_soundless_title; else -> R.string.ring_silent_title }),
+        lines = when {
+            solved -> listOf(solved(card.findings))
+            open == RingObstacle.SOUND -> card.findings.sortedByDescending { it.outcome }.mapNotNull { onlyMuted(it, access) }.distinct() + reason(open, card.findings, access)
+            else -> card.findings.flatMap { standing(it, open) }.sortedByDescending { it.outcome }.map { outcome(it) }.distinct() + reason(open, card.findings, access)
+        },
         button = open?.let { stringResource(if (it == RingObstacle.NOTIFICATIONS) R.string.ring_allow else R.string.ring_open_settings) },
         solved = solved, modifier = modifier.testTag("ring-card"),
     ) {
@@ -116,25 +120,40 @@ private fun standing(finding: RingFinding, obstacle: RingObstacle?): List<RingFi
     obstacle == null || finding.refused -> listOf(finding)
     // a timer that was not set stays so; the next one may be late
     obstacle.onlyLate -> listOfNotNull(finding.takeIf { it.outcome == RingOutcome.NOT_SET }, RingFinding(finding.kind, RingOutcome.LATE))
-    finding.outcome == RingOutcome.LATE -> listOf(finding.copy(outcome = RingOutcome.SILENT))
+    finding.outcome < RingOutcome.SILENT -> listOf(finding.copy(outcome = RingOutcome.SILENT))
     else -> listOf(finding)
+}
+
+/** What holds for [finding] when all that is left is a muted kind. That never keeps a timer from being set, so it is not called the reason. */
+@Composable
+private fun onlyMuted(finding: RingFinding, access: RingAccess): String? {
+    val muted = access.soundless(finding.kind)
+    return when {
+        finding.refused -> outcome(finding)
+        finding.outcome == RingOutcome.NOT_SET -> stringResource(if (muted) R.string.ring_timer_settable_soundless else R.string.ring_solved_timer)
+        muted -> outcome(finding.copy(outcome = RingOutcome.SOUNDLESS))
+        else -> null
+    }
 }
 
 @Composable
 private fun outcome(finding: RingFinding): String = stringResource(when (finding.outcome) {
     RingOutcome.NOT_SET -> R.string.ring_timer_not_set
     RingOutcome.SILENT -> if (finding.kind == EntryKind.TIMER) R.string.ring_timer_silent else R.string.ring_reminder_silent
+    RingOutcome.SOUNDLESS -> if (finding.kind == EntryKind.TIMER) R.string.ring_timer_soundless else R.string.ring_reminder_soundless
     RingOutcome.LATE -> R.string.ring_late
 })
 
 @Composable
-private fun reason(obstacle: RingObstacle?, findings: Set<RingFinding>): String = stringResource(ringReason(obstacle, timer = findings.any { it.kind == EntryKind.TIMER }))
+private fun reason(obstacle: RingObstacle?, findings: Set<RingFinding>, access: RingAccess): String =
+    stringResource(ringReason(obstacle, timer = findings.any { it.kind == EntryKind.TIMER }, access))
 
 /** Why a timer or reminder does not ring as asked. No [obstacle]: Android did not take the alarm. */
-internal fun ringReason(obstacle: RingObstacle?, timer: Boolean): Int = when (obstacle) {
+internal fun ringReason(obstacle: RingObstacle?, timer: Boolean, access: RingAccess): Int = when (obstacle) {
     RingObstacle.NOTIFICATIONS -> R.string.ring_reason_notifications
     RingObstacle.CHANNEL -> R.string.ring_reason_channel
-    RingObstacle.BATTERY -> R.string.ring_reason_battery
+    RingObstacle.SOUND -> R.string.ring_reason_soundless
+    RingObstacle.BATTERY -> access.batteryReason()
     RingObstacle.EXACT_ALARMS -> R.string.ring_reason_exact
     null -> if (timer) R.string.ring_reason_refused_timer else R.string.ring_reason_refused_reminder
 }

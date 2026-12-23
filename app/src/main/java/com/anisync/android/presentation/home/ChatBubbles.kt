@@ -1,16 +1,11 @@
 package com.anisync.android.presentation.home
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.background
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.runtime.getValue
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.draw.clip
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -102,26 +97,6 @@ fun ChatBubble(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = if (user) Arrangement.End else Arrangement.Start) {
             Surface(color = container, contentColor = content, shape = shape, modifier = Modifier.weight(1f, fill = false).padding(start = if (user) 48.dp else 0.dp, end = if (user) 0.dp else 48.dp)) {
                 Box(Modifier.padding(horizontal = 18.dp, vertical = 12.dp)) { body() }
-            }
-        }
-    }
-}
-
-/** What Iris is doing while an answer is made: three dots, or the real step in words ("Lumo wird befragt …"). It lives in the reply's own place and turns into the reply. */
-@Composable
-fun WorkingBubble(label: String?, modifier: Modifier = Modifier) {
-    val scheme = MaterialTheme.colorScheme
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
-        Surface(color = scheme.surfaceContainerHigh, contentColor = scheme.onSurfaceVariant, shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 6.dp, bottomEnd = 24.dp), modifier = Modifier.padding(end = 48.dp)) {
-            Row(Modifier.padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "working")
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    repeat(3) { i ->
-                        val a by t.animateFloat(0.25f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(600, delayMillis = i * 150), androidx.compose.animation.core.RepeatMode.Reverse), label = "dot$i")
-                        Box(Modifier.size(7.dp).graphicsLayer { alpha = a }.background(scheme.primary, CircleShape))
-                    }
-                }
-                if (label != null) Text(label, style = MaterialTheme.typography.bodyMedium)
             }
         }
     }

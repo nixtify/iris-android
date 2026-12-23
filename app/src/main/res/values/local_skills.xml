@@ -75,7 +75,7 @@
     <string name="local_timer_minutes">%1$d min</string>
     <string name="local_timer_paused_label">%1$s · paused</string>
     <string name="local_ring_title">Timer sound</string>
-    <string name="local_ring_silent">The timer-finished channel has no sound. Open its settings to choose an alarm sound.</string>
+    <string name="local_ring_silent">The timer-finished channel is muted. Open its settings and turn the sound on.</string>
     <string name="local_ring_not_alarm">The timer-finished channel no longer plays as an alarm, so it follows the ringtone or notification volume. Open its settings to check. Do Not Disturb can still silence it.</string>
     <string name="local_ring_low">The timer-finished channel is set to a low importance and may not sound or pop up. Open its settings to check.</string>
     <string name="local_ring_more">+10 min</string>

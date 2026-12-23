@@ -186,6 +186,19 @@ class V2UiRenderTestQuickTimers {
         assertTrue(timers.isEmpty())
     }
 
+    /** A muted kind of notification keeps no timer from starting, and one that was not taken is not blamed on it. */
+    @Test fun aMutedTimerStartsAllTheSame() {
+        Phone.muteChannel(context, "iris-timer-alarm")
+        stage.show(EntryKind.TIMER)
+        chip(5).performClick()
+        bar("Timer mit 5 Minuten gestartet")
+        assertEquals(1, timers.size)
+    }
+    @Test @Config(shadows = [FullOfAlarms::class]) fun whatAndroidDoesNotTakeIsNotBlamedOnTheMutedSound() {
+        Phone.muteChannel(context, "iris-timer-alarm")
+        anAlarmAndroidDoesNotTakeLeavesNoTimerBehind()
+    }
+
     /** Android takes no more than 500 alarms from one app. */
     @Implements(AlarmManager::class) class FullOfAlarms : ShadowAlarmManager() {
         @Implementation override fun setExactAndAllowWhileIdle(type: Int, triggerAtMs: Long, operation: PendingIntent?): Unit =

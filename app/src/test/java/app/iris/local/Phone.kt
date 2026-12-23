@@ -10,9 +10,11 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.media.AudioAttributes
 import android.os.Build
 import android.os.SystemClock
 import android.os.UserManager
+import android.provider.Settings
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import org.junit.Assert.assertTrue
@@ -37,6 +39,23 @@ internal object Phone {
 
     fun closeChannel(context: Application, id: String) =
         manager(context).createNotificationChannel(NotificationChannel(id, "Beispiel", NotificationManager.IMPORTANCE_NONE))
+
+    /** What Android stores for "Silent": the channel keeps its sound and is not important enough to play it. */
+    fun muteChannel(context: Application, id: String) = channel(context, id, NotificationManager.IMPORTANCE_LOW, sound = true)
+    /** What Android stores when "none" is chosen as the sound. */
+    fun takeSound(context: Application, id: String) = channel(context, id, NotificationManager.IMPORTANCE_HIGH, sound = false)
+    fun openChannel(context: Application, id: String) = channel(context, id, NotificationManager.IMPORTANCE_HIGH, sound = true)
+
+    /** As the user changes it in the settings: an app cannot raise the importance of a channel that exists, nor change its sound. */
+    private fun channel(context: Application, id: String, importance: Int, sound: Boolean) {
+        val manager = manager(context)
+        if (manager.getNotificationChannel(id) == null) manager.createNotificationChannel(NotificationChannel(id, "Beispiel", importance))
+        manager.getNotificationChannel(id).apply {
+            setImportance(importance)
+            setSound(if (sound) Settings.System.DEFAULT_ALARM_ALERT_URI else null, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
+        }
+        check(manager.getNotificationChannel(id).importance == importance)
+    }
 
     fun restrictBattery(context: Application, restricted: Boolean = true) =
         shadowOf(context.getSystemService(ActivityManager::class.java)).setBackgroundRestricted(restricted)
@@ -120,6 +139,12 @@ internal object Phone {
 
     /** Everything a notification says, as somebody reads it who holds the phone. */
     fun words(notification: Notification): String = notification.extras.run { keySet().joinToString("\n") { "$it: ${get(it)}" } }
+
+    /**
+     * A database of this test's own. The open one outlives a test, with its entries and with the storage of the test that opened it,
+     * which is another one than [ClosedStorage]. To be called before the first [LocalStore] of a test is made.
+     */
+    fun freshDatabase() = ReflectionHelpers.setStaticField(LocalStore::class.java, "database", null)
 
     /** The file Iris can read before the unlocking. */
     fun plan(context: Application) = File(context.createDeviceProtectedStorageContext().filesDir, RingPlan.FILE)

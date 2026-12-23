@@ -8,7 +8,6 @@ import app.iris.skills.NextSchoolLesson
 import app.iris.skills.SchoolSchedule
 import app.iris.skills.UntisService
 import app.iris.skills.lessonMark
-import com.anisync.android.R
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -45,7 +44,6 @@ internal class SchoolActions(private val untis: UntisService) {
     }
 
     private suspend fun HostTurn.ask(question: suspend (Desk) -> JSONObject): JSONObject {
-        status(R.string.agent_status_school)
         return try { untis.connected { question(Desk(untis.client, it)) } } catch (e: UntisException) { refused(e.failure) }
     }
 
