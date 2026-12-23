@@ -18,12 +18,16 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -36,6 +40,10 @@ import com.anisync.android.presentation.settings.SettingsItem
 import com.anisync.android.presentation.settings.SettingsScreenScaffold
 import com.anisync.android.presentation.settings.SettingsSectionLabel
 import com.anisync.android.presentation.settings.SwitchSettingsItem
+import com.anisync.android.presentation.settings.components.IrisTextField
+import com.anisync.android.presentation.settings.components.SwipeToDelete
+import org.stypox.dicio.iris.memory.MemoryDoc
+import org.stypox.dicio.iris.memory.Remembered
 
 /** Memory: the short list of facts Iris keeps about you, and the optional on-device conversation log. */
 @Composable
@@ -49,6 +57,8 @@ fun MemoryScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
     var newFact by rememberSaveable { mutableStateOf("") }
     var factDialog by rememberSaveable { mutableStateOf(false) }
+    /** Why the last text was not taken. */
+    var problem by rememberSaveable { mutableStateOf<Int?>(null) }
 
     SettingsScreenScaffold(
         title = stringResource(R.string.memory_title),
@@ -74,17 +84,18 @@ fun MemoryScreen(
                 )
             } else {
                 state.facts.forEach { fact ->
-                    com.anisync.android.presentation.settings.components.SwipeToDelete(onDelete = { viewModel.remove(fact) }) { SettingsItem(
-                        icon = Icons.Outlined.Psychology,
-                        title = fact,
-                        onClick = {},
-                    ) }
+                    // a swiped row belongs to its fact: without the key the next one moves into it and is deleted too
+                    key(fact) {
+                        SwipeToDelete(onDelete = { viewModel.remove(fact) }) {
+                            SettingsItem(icon = Icons.Outlined.Psychology, title = fact, onClick = {})
+                        }
+                    }
                 }
             }
             SettingsItem(
                 icon = Icons.Outlined.Add,
                 title = stringResource(R.string.memory_add),
-                onClick = { newFact = ""; factDialog = true },
+                onClick = { problem = null; factDialog = true },
             )
             if (state.facts.isNotEmpty()) SettingsItem(
                 icon = Icons.Outlined.Delete,
@@ -97,9 +108,22 @@ fun MemoryScreen(
                 title = stringResource(R.string.memory_add),
                 confirmLabel = stringResource(R.string.memory_add), cancelLabel = stringResource(android.R.string.cancel),
                 confirmEnabled = newFact.isNotBlank(),
-                onConfirm = { viewModel.add(newFact); newFact = ""; factDialog = false },
-                onDismiss = { factDialog = false },
-            ) { com.anisync.android.presentation.settings.components.IrisTextField(newFact, { newFact = it.take(140) }, stringResource(R.string.memory_add_label)) }
+                onConfirm = {
+                    problem = when (viewModel.add(newFact)) {
+                        is Remembered.Kept -> null
+                        Remembered.Full -> R.string.memory_page_full
+                        Remembered.TooLong, Remembered.Refused -> R.string.memory_page_refused
+                    }
+                    if (problem == null) { newFact = ""; factDialog = false }
+                },
+                // in a full memory the text waits while the user makes room
+                onDismiss = { if (state.facts.size < MemoryDoc.MAX_BULLETS) newFact = ""; factDialog = false },
+            ) {
+                IrisTextField(newFact, { newFact = it.take(MemoryDoc.MAX_BULLET); problem = null }, stringResource(R.string.memory_add_label), isError = problem != null)
+                problem?.let {
+                    Text(stringResource(it, MemoryDoc.MAX_BULLETS), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+            }
         }
 
         SettingsSectionLabel(stringResource(R.string.memory_section_log))

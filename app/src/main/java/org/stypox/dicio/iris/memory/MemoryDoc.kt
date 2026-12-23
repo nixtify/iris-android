@@ -18,11 +18,25 @@ object MemoryDoc {
 
     fun render(list: List<String>): String = sanitize(list.joinToString("\n"))
 
-    /** A free sentence becomes a numbered fact; "key: value" is a named entry. */
-    fun add(doc: String, fact: String): String {
-        val f = fact.replace('\n', ' ').trim().take(MAX_BULLET + 50)
-        // "key: value" stays a named entry; anything else becomes a numbered fact
-        return sanitize(doc + "\n" + if (Regex("^[a-z][a-z0-9_]{0,39}:").containsMatchIn(f)) f else "- $f")
+    private val NAME_IN_FRONT = Regex("^([a-z][a-z0-9_]{0,39}):(.*)$")
+
+    /** As the core stores a value: one line, single spaces, no control characters. */
+    private fun oneLine(s: String) = s.map { if (it.isWhitespace()) ' ' else it }.filterNot(Char::isISOControl).joinToString("").split(' ').filter(String::isNotEmpty).joinToString(" ")
+
+    /**
+     * [doc] with what the user typed on the Memory screen: "name: Ada" is the entry `name` and corrects the one that is there,
+     * anything else is a fact as in [remember]. A new entry in a full memory is refused like there; a correction needs no room.
+     */
+    fun add(doc: String, typed: String): Remembered {
+        val (key, value) = NAME_IN_FRONT.find(oneLine(typed))?.destructured ?: return remember(doc, typed)
+        return withEntry(bullets(doc).filterNot { it.substringBefore(':') == key }, key, value.trim())
+    }
+
+    private fun withEntry(others: List<String>, key: String, value: String): Remembered {
+        if (value.codePointCount(0, value.length) > MAX_BULLET) return Remembered.TooLong
+        if (others.size >= MAX_BULLETS) return Remembered.Full
+        val after = render(others + "$key: $value")
+        return if (bullets(after) == others + "$key: $value") Remembered.Kept(after) else Remembered.Refused
     }
 
     /**
@@ -32,16 +46,11 @@ object MemoryDoc {
      * is not kept, and the answer says so.
      */
     fun remember(doc: String, fact: String): Remembered {
-        // as the core stores a value: one line, single spaces, no control characters
-        val f = fact.map { if (it.isWhitespace()) ' ' else it }.filterNot(Char::isISOControl).joinToString("").split(' ').filter(String::isNotEmpty).joinToString(" ")
+        val f = oneLine(fact)
         val entries = bullets(doc)
         if (entries.any { it.substringAfter(": ").equals(f, ignoreCase = true) }) return Remembered.Kept(render(entries))
-        if (f.codePointCount(0, f.length) > MAX_BULLET) return Remembered.TooLong
-        if (entries.size >= MAX_BULLETS) return Remembered.Full
         val taken = entries.mapTo(mutableSetOf()) { it.substringBefore(':') }
-        val line = generateSequence(1) { it + 1 }.map { "fact_$it" }.first { it !in taken } + ": $f"
-        val after = render(entries + line)
-        return if (bullets(after) == entries + line) Remembered.Kept(after) else Remembered.Refused
+        return withEntry(entries, generateSequence(1) { it + 1 }.map { "fact_$it" }.first { it !in taken }, f)
     }
 
     /** What is placed in a session's context; empty when there is nothing to say. */
@@ -53,7 +62,7 @@ object MemoryDoc {
     }
 }
 
-/** What became of a fact that Iris was told to remember. */
+/** What became of an entry for the memory. */
 sealed interface Remembered {
     /** It stands in [doc], now or already before. */
     data class Kept(val doc: String) : Remembered
@@ -61,6 +70,6 @@ sealed interface Remembered {
     data object TooLong : Remembered
     /** There are [MemoryDoc.MAX_BULLETS] entries; the user decides which one goes. */
     data object Full : Remembered
-    /** The core does not take it as a fact, for example a text without a letter or digit. */
+    /** The core does not take it as an entry, for example a text without a letter or digit. */
     data object Refused : Remembered
 }

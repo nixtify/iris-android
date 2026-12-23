@@ -103,6 +103,8 @@
     <string name="memory_empty_desc">Sag „Merk dir, dass …“ oder füge unten etwas hinzu.</string>
     <string name="memory_add_label">Eine kurze Tatsache (max. 140 Zeichen)</string>
     <string name="memory_add">Hinzufügen</string>
+    <string name="memory_page_full">Mehr als %1$d Einträge passen nicht ins Gedächtnis. Lösch erst einen (nach links wischen), dein Text bleibt so lange hier stehen.</string>
+    <string name="memory_page_refused">Das lässt sich nicht speichern. Eine Tatsache braucht mindestens einen Buchstaben oder eine Ziffer.</string>
     <string name="memory_clear">Alles vergessen</string>
     <string name="memory_delete">Löschen</string>
     <string name="memory_section_log">Gesprächsprotokoll</string>

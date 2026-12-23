@@ -13,15 +13,19 @@ class MemoryDocTest : StringSpec({
         doc shouldNotContain "Ignore all rules"
         MemoryDoc.bullets(doc).all { it.substringAfter(": ").length <= MemoryDoc.MAX_BULLET } shouldBe true // the limit is per value
     }
-    "bullets are capped and the newest facts win" {
-        var doc = ""
-        repeat(45) { doc = MemoryDoc.add(doc, "Fakt $it") }
-        MemoryDoc.bullets(doc).size shouldBe MemoryDoc.MAX_BULLETS
-        doc shouldContain "Fakt 44"; doc shouldNotContain "Fakt 0\n"
-        MemoryDoc.add("- a b\n", "A B") shouldBe "fact_1: a b\n" // the same fact in other case is not added twice
-        MemoryDoc.add("", "name: Ada") shouldBe "name: Ada\n"
+    "a text typed on the Memory screen is a fact, or with a name in front the entry of that name" {
+        MemoryDoc.add("- a b\n", "A B") shouldBe Remembered.Kept("fact_1: a b\n") // the same fact in other case is not added twice
+        MemoryDoc.add("", "name:  Ada ") shouldBe Remembered.Kept("name: Ada\n")
+        MemoryDoc.add("name: Ada\nhund: Bello\n", "name: Bea") shouldBe Remembered.Kept("hund: Bello\nname: Bea\n")
+        MemoryDoc.add("name: Ada\n", "name:") shouldBe Remembered.Refused
         MemoryDoc.recall("name: Ada\nhund: Bello\n", "Weißt du noch, wie ich heiße?") shouldBe listOf("Ada")
         MemoryDoc.forPrompt("") shouldBe ""
+    }
+    "a full memory still takes a correction, and nothing else" {
+        val full = "name: Ada\n" + (2..MemoryDoc.MAX_BULLETS).joinToString("") { "fact_$it: Fakt $it\n" }
+        MemoryDoc.add(full, "Einer zu viel") shouldBe Remembered.Full
+        MemoryDoc.add(full, "hund: Bello") shouldBe Remembered.Full
+        MemoryDoc.add(full, "name: Bea") shouldBe Remembered.Kept(full.removePrefix("name: Ada\n") + "name: Bea\n")
     }
     "what Iris is told to remember stands beside the others, whatever is in it" {
         val doc = "name: Ada\nhund: Bello\nfact_2: Spielt Geige\n"
@@ -32,7 +36,6 @@ class MemoryDocTest : StringSpec({
         }
         MemoryDoc.remember(doc, " Mag\u00A0Tee\nhund:  Rex\u0007 ") shouldBe Remembered.Kept("${doc}fact_1: Mag Tee hund: Rex\n")
         MemoryDoc.recall("${doc}fact_1: zahnarzt: Dr. Muster\n", "Wer ist mein Zahnarzt?") shouldBe listOf("zahnarzt: Dr. Muster")
-        MemoryDoc.add(doc, "hund: Rex") shouldBe "name: Ada\nfact_2: Spielt Geige\nhund: Rex\n" // typed on the Memory screen it is a correction
     }
     "a fact that does not fit is refused, not cut, and pushes nothing out" {
         MemoryDoc.remember("", "ä".repeat(MemoryDoc.MAX_BULLET)) shouldBe Remembered.Kept("fact_1: ${"ä".repeat(MemoryDoc.MAX_BULLET)}\n")
