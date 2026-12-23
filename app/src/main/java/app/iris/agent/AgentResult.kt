@@ -28,8 +28,13 @@ sealed interface AgentResult {
         val ok: Boolean get() = result.optBoolean("ok")
         /** Anything but a lookup; without a [risk] it counts as one that changes something. */
         val changes: Boolean get() = risk != "read"
-        /** It changed something, or nobody can tell: only a clear no counts as not done. */
-        val mayHaveChanged: Boolean get() = changes && result.opt("ok") != false
+        /** It changed something, or nobody can tell: only a clear no ("denied", "not_found") counts as not done. */
+        val mayHaveChanged: Boolean get() = changes && (result.opt("ok") != false || result.optString("error") in UNCLEAR)
+
+        private companion object {
+            /** What is also said when only the answer got lost: a server may have the new task although it did not say so. */
+            val UNCLEAR = setOf("", "failed", "unavailable", "setting_not_restored")
+        }
     }
 
     /** The [actions] tried so far, and what the core's own skills said to them (with their entries). */

@@ -118,8 +118,13 @@ internal class AgentAnswers(
             texts.needsTheUser(result.error) -> Notice(texts.failure(result.error), phone = false, remedy(texts, result.error))
             else -> null
         }
+        // the user's line asked for what the model looked up, whoever answers it now
+        keepPrivate(result.done)
         return true
     }
+
+    /** What the turn's actions tell about the user stays out of the conversation log. */
+    private fun keepPrivate(done: AgentResult.Done) = done.actions.forEach { log.holds += Privacy.ofAction(it.id); log.places += Privacy.places(it) }
 
     /** [told]: the first so many actions were done before the question the user just answered; what they lack was shown with it. */
     private fun finish(result: AgentResult.Turn, host: HostTurn, told: Int = 0): Reply {
@@ -128,7 +133,7 @@ internal class AgentAnswers(
         log.skill = "agent"; log.reason = result.reason
         log.netPath = "agent (${done.actions.joinToString(",") { it.id }.ifBlank { "no tools" }})"
         log.holds += history.holds()
-        done.actions.forEach { log.holds += Privacy.ofAction(it.id); log.places += Privacy.places(it) }
+        keepPrivate(done)
         // what the phone still lacks for a ring stands below, whatever else is shown
         val shown = shown(done, host)
         val cards = cards(shown, host).takeLast(MAX_CARDS) + permissions.of(done.actions.drop(told))

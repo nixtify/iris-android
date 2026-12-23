@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.iris.agent.AgentSettings.Mode
 import app.iris.agent.AiMode
 import app.iris.agent.FakeModel
+import app.iris.agent.TestKeystore
 import app.iris.agent.host.FakeCalendar
 import app.iris.assistant.Assistant
 import app.iris.assistant.ChatCard
@@ -13,8 +14,12 @@ import app.iris.core.CoreBridge
 import app.iris.local.EntryKind
 import app.iris.local.LocalStore
 import app.iris.local.Phone.allowNotifications
+import app.iris.skills.CalDavTasks
+import java.io.IOException
 import java.time.LocalDate
 import java.util.Locale
+import okhttp3.OkHttpClient
+import okio.Buffer
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -26,6 +31,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.stypox.dicio.iris.memory.ConversationLog
 
 /** The model is gone after it called something: a lookup may simply run again, a change may not. */
 @RunWith(RobolectricTestRunner::class)
@@ -66,6 +72,42 @@ class AgentLookupFailsTest {
         assertEquals(1, store.all(EntryKind.TIMER).size)
     }
 
+    /** The server has the task, only its answer got lost in the same outage: nobody knows, so the phone does not enter it again. */
+    @Test fun afterAChangeNobodyKnowsAboutItDoesNotEither() {
+        TestKeystore.install()
+        val server = mutableListOf<String>()
+        CalDavTasks.clientForTests = OkHttpClient.Builder().addInterceptor { chain ->
+            server += Buffer().also { chain.request().body!!.writeTo(it) }.readUtf8()
+            throw IOException("the answer is lost")
+        }.build()
+        val tasks = CalDavTasks(context).apply { save("https://tasks.example.org/home", "example", "example") }
+        try {
+            CoreBridge.reset()
+            model.calls("task_create" to args("title" to "Steuer abgeben")); model.isUnreachable()
+            val reply = assistant.say("Erstelle eine Aufgabe morgen um 16:30 Uhr Steuer abgeben")
+            assertFalse("the core only knows that it did not hear back", model.results().single().getBoolean("ok"))
+            assertFalse(reply.ok)
+            assertTrue(reply.text, reply.text.endsWith(MAYBE))
+            assertEquals(1, server.size)
+            assertTrue(server.single(), "SUMMARY:Steuer abgeben" in server.single())
+            assertEquals(emptyList<String>(), EntryKind.entries.flatMap { kind -> store.all(kind) }.map { it.title })
+        } finally { tasks.clear(); CalDavTasks.clientForTests = null }
+    }
+
+    /** The line asked for the user's notes, and the phone took it over without understanding it: the log must not show it either way. */
+    @Test fun whatWasLookedUpStaysOutOfTheLog() {
+        ConversationLog.setEnabled(context, true)
+        try {
+            for (mode in listOf(Mode.AI_FIRST, Mode.ONLY_AI)) {
+                AiMode.choose(context, mode); ConversationLog.clear(context)
+                model.calls("note_show" to JSONObject()); model.fails(429)
+                assistant.say("Was hatte ich mir nochmal zu Samira Muster und ihrer Diagnose aufgeschrieben, weißt du das")
+                val kept = ConversationLog.read(context).single().json().toString()
+                assertFalse("$mode: $kept", "Samira" in kept || "Diagnose" in kept)
+            }
+        } finally { ConversationLog.clear(context); ConversationLog.setEnabled(context, false) }
+    }
+
     /** The phone does not step in here, so Iris says why; after a lookup, whether it worked or not, there is nothing to check. */
     @Test fun afterALookupTheFailureStandsAlone() {
         AiMode.choose(context, Mode.ONLY_AI)
@@ -98,6 +140,10 @@ class AgentLookupFailsTest {
         assistant.say("Läuft ein Timer? Und trag morgen um 15 Uhr den Zahnarzt ein")
         assertTrue(assistant.awaitingAnswer)
         val refused = assistant.say("Ja")
-        assertTrue(refused.text, refused.text.endsWith("Vielleicht ist ein Teil davon trotzdem erledigt. Sieh bitte kurz nach, bevor du es noch einmal sagst."))
+        assertTrue(refused.text, refused.text.endsWith(MAYBE))
+    }
+
+    private companion object {
+        const val MAYBE = "Vielleicht ist ein Teil davon trotzdem erledigt. Sieh bitte kurz nach, bevor du es noch einmal sagst."
     }
 }

@@ -14,7 +14,7 @@
     <string name="ai_rules_hint">Your rules</string>
     <string name="ai_rules_save">Save</string>
     <string name="memory_use_title">Use memory</string>
-    <string name="memory_use_desc">What Iris remembers goes to the online AI with your requests. She remembers something new only with a model that can use tools, and asks you first. Off: nothing is sent, nothing is deleted.</string>
+    <string name="memory_use_desc">What Iris remembers goes to the online AI with your requests. She remembers something new only with a model that can use tools. If she has looked something up in the conversation, or the phone has answered, she asks you first. Off: nothing is sent, nothing is deleted.</string>
     <string name="ai_section_research">Research AI</string>
     <string name="ai_research_provider">For looking things up</string>
     <string name="ai_research_not_allowed">%1$s, not allowed yet. Tap to choose.</string>
