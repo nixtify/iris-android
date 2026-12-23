@@ -157,7 +157,7 @@ class AgentHostActionsTest {
     }
 
     @Test fun aFactThatCannotBeKeptIsAnErrorAndCostsNoOtherOne() {
-        assertEquals("""{"ok":false,"error":"too_long"}""", call("memory.remember", "fact" to "x".repeat(141)).toString())
+        assertEquals("""{"ok":false,"error":"too_long","max":140}""", call("memory.remember", "fact" to "x".repeat(141)).toString())
         repeat(40) { assertTrue(call("memory.remember", "fact" to "Fakt $it").getBoolean("ok")) }
         assertEquals("""{"ok":false,"error":"full"}""", call("memory.remember", "fact" to "Einer zu viel").toString())
         assertEquals(List(40) { "Fakt $it" }, call("memory.recall").strings("facts"))

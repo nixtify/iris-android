@@ -55,7 +55,7 @@ internal class KnowledgeActions(private val context: Context) {
     /** A fact never replaces, shortens or pushes out another one; what cannot be kept is an error the model can act on. */
     private fun remember(fact: String): JSONObject = when (MemoryStore.remember(context, fact)) {
         is Remembered.Kept -> success()
-        Remembered.TooLong -> failure("too_long")
+        Remembered.TooLong -> failure("too_long").put("max", MemoryDoc.MAX_BULLET)
         Remembered.Full -> failure("full")
         Remembered.Refused -> failure("failed")
     }

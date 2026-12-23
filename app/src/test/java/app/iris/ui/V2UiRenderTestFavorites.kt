@@ -3,8 +3,10 @@ package app.iris.ui
 import android.app.Application
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.test.core.app.ApplicationProvider
@@ -38,7 +40,7 @@ class V2UiRenderTestFavorites {
 
     private fun settle() { compose.waitForIdle(); compose.mainClock.advanceTimeBy(4000); compose.waitForIdle() }
 
-    @Test fun oneSwipeDeletesOneFavorite() {
+    private fun openSix() {
         (1..6).forEach { favorites.save(UserAction("id$it", "Seite $it", listOf("seite $it"), UserActionType.OPEN_URL, "https://example.org/$it", confirm = false)) }
         val model = FavoritesViewModel(context)
         compose.setContent {
@@ -46,6 +48,27 @@ class V2UiRenderTestFavorites {
             CompositionLocalProvider(LocalAppSettings provides settings) { AppTheme(darkTheme = false, dynamicColor = false) { FavoritesScreen(onBackClick = {}, viewModel = model) } }
         }
         settle()
+    }
+
+    @Test fun nothingIsDeletedBeforeTheFingerIsOff() {
+        openSix()
+        val row = compose.onNodeWithText("Seite 3")
+        val y = row.fetchSemanticsNode().boundsInRoot.center.y
+        fun drag(x: Float) { compose.onRoot().performTouchInput { advanceEventTime(120); moveTo(Offset(x, y)) }; compose.waitForIdle() }
+        compose.onRoot().performTouchInput { down(Offset(640f, y)) }
+        listOf(500f, 300f, 100f).forEach(::drag)
+        assertEquals("held out", 6, favorites.all().size)
+        listOf(300f, 500f, 640f).forEach(::drag)
+        compose.onRoot().performTouchInput { advanceEventTime(300); up() }; settle()
+        assertEquals("pulled back", 6, favorites.all().size)
+        compose.onRoot().performTouchInput { down(Offset(640f, y)) }
+        listOf(500f, 300f, 100f).forEach(::drag)
+        compose.onRoot().performTouchInput { advanceEventTime(300); up() }; settle()
+        assertEquals("let go", listOf("Seite 1", "Seite 2", "Seite 4", "Seite 5", "Seite 6"), favorites.all().map { it.name })
+    }
+
+    @Test fun oneSwipeDeletesOneFavorite() {
+        openSix()
         compose.onNodeWithText("Seite 3").performTouchInput { swipeLeft() }; settle()
         assertEquals(listOf("Seite 1", "Seite 2", "Seite 4", "Seite 5", "Seite 6"), favorites.all().map { it.name })
         compose.onNodeWithText("Seite 5").performTouchInput { swipeLeft() }; settle()
