@@ -1,6 +1,7 @@
 package app.iris.core
 
 import android.app.Application
+import android.provider.AlarmClock
 import androidx.test.core.app.ApplicationProvider
 import app.iris.agent.host.HostActions
 import app.iris.local.Clocks
@@ -107,6 +108,11 @@ class AndroidPhoneTest {
             Clocks.setNext(context, at.toInstant().toEpochMilli(), app)
             assertEquals("$app", false, phone.setAlarm(alarm))
         }
+        // no app is chosen to switch alarms off, but one is to set them
+        Clocks.install(context, Clocks.TWO)
+        Clocks.choose(context, Clocks.TWO, AlarmClock.ACTION_SET_ALARM)
+        Clocks.setNext(context, at.toInstant().toEpochMilli(), Clocks.TWO)
+        assertEquals(true, phone.setAlarm(alarm))
     }
 
     @Test fun restrictedBatteryUseMeansMaybeLate() {

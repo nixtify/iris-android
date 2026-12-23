@@ -264,11 +264,14 @@ class ReminderScheduler(private val context: Context) {
     fun ringing(): List<LocalEntry> = LocalStore(context).all(EntryKind.TIMER).filter { !it.pending }
 
     /**
-     * Whether a finished timer sounds as an alarm: its notification is there, and the user has not given it another sound or none. Android
-     * plays the sound of one notification at a time, so several finished timers are one sound.
+     * Whether a finished timer sounds as an alarm: its notification rings, which ends by itself (one that is only shown stays), and the
+     * user has not made it silent or given it another sound. Android plays the sound of one notification at a time, so several finished
+     * timers are one sound.
      */
-    internal fun soundsAsAlarm(): Boolean = manager.activeNotifications.any { it.notification.channelId == TIMER_RING } &&
-        manager.getNotificationChannel(TIMER_RING)?.let { it.sound != null && it.audioAttributes?.usage == AudioAttributes.USAGE_ALARM } == true
+    internal fun soundsAsAlarm(): Boolean = manager.activeNotifications.any { it.notification.channelId == TIMER_RING && it.notification.timeoutAfter > 0 } &&
+        manager.getNotificationChannel(TIMER_RING)?.let {
+            it.importance >= NotificationManager.IMPORTANCE_DEFAULT && it.sound != null && it.audioAttributes?.usage == AudioAttributes.USAGE_ALARM
+        } == true
 
     /** The full-screen ring page of a finished timer: Stop, +10 minutes, swipe. */
     private fun ringScreen(id: String): PendingIntent = PendingIntent.getActivity(context, id.hashCode(),

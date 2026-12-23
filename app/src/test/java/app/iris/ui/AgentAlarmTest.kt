@@ -114,9 +114,9 @@ class AgentAlarmTest {
         assertEquals(Clocks.TWO to 7, request.`package` to request.getIntExtra(AlarmClock.EXTRA_HOUR, -1))
     }
 
-    /** Set, repeated and shown by the app that also switches off, or the alarm would be out of reach afterwards. */
-    @Test fun everyRequestGoesToTheSameClockApp() {
-        Clocks.install(context, Clocks.TWO); Clocks.choose(context, Clocks.TWO)
+    @Test fun aNewAlarmAndTheListGoToTheChosenClockApp() {
+        Clocks.install(context, Clocks.TWO)
+        for (action in listOf(AlarmClock.ACTION_SET_ALARM, AlarmClock.ACTION_SHOW_ALARMS)) Clocks.choose(context, Clocks.TWO, action)
         for ((tool, args) in listOf(
             "alarm_set" to JSONObject().put("time", "07:00"),
             "alarm_set" to JSONObject().put("time", "07:00").put("repeat", "weekdays"),

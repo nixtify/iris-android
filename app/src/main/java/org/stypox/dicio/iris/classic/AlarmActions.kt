@@ -31,14 +31,14 @@ class AlarmActions(private val context: Context, private val clock: () -> ZonedD
         if(!org.stypox.dicio.iris.alarm.ClockPlan.supported(date,time,clock())) return ActionResult(false,
             if(en) "Google Clock cannot receive that one-shot date through Android. Please set the date in Google Clock. No alarm was requested."
             else "Dieses einmalige Datum kann ich nicht korrekt an Google Uhr übergeben. Bitte stelle es dort ein. Es wurde kein Wecker angefordert.")
-        val intent = Intent(AlarmClock.ACTION_SET_ALARM)
+        val intent = clockApp.aim(Intent(AlarmClock.ACTION_SET_ALARM))
             .putExtra(AlarmClock.EXTRA_HOUR, hour).putExtra(AlarmClock.EXTRA_MINUTES, minute)
             .putExtra(AlarmClock.EXTRA_SKIP_UI, true).putExtra(AlarmClock.EXTRA_MESSAGE, "Iris")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         // No hop to the main thread here: the core calls this from inside a blocking callback that runs on the
         // main thread, so waiting for the main thread would deadlock. startActivity works from any thread.
         try {
-            context.startActivity(clockApp.aim(intent))
+            context.startActivity(intent)
         } catch (_: ActivityNotFoundException) {
             return ActionResult(false, if(en) "Google Clock is not installed or does not accept alarm requests." else "Google Uhr ist nicht installiert oder nimmt keine Weckeranfragen an.")
         } catch (_: SecurityException) {
@@ -49,7 +49,7 @@ class AlarmActions(private val context: Context, private val clock: () -> ZonedD
         delay(1200)
         val next = nextAlarm()
         val confirmed = next != null && next.toEpochSecond() == expected?.toEpochSecond() &&
-            clockApp.packageName.let { it != null && it == next()?.setBy }
+            intent.`package` != null && intent.`package` == next()?.setBy
         val hhmm = "%02d:%02d".format(hour, minute)
         return if (confirmed) ActionResult(true, if(en) "Android reports the requested next alarm at $hhmm." else "Android meldet den angefragten nächsten Wecker um $hhmm Uhr.", hhmm, if(en) "next alarm confirmed by Android" else "nächster Wecker von Android bestätigt")
         else ActionResult(true, if(en) "Alarm request sent to Google Clock for $hhmm. Android has not confirmed it."
