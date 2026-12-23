@@ -1,6 +1,9 @@
 package app.iris.agent.host
 
 import app.iris.assistant.LessonMark
+import app.iris.capabilities.hhmm
+import app.iris.capabilities.json
+import app.iris.capabilities.known
 import app.iris.skills.NextSchoolLesson
 import app.iris.skills.SchoolSchedule
 import app.iris.skills.UntisService

@@ -2,7 +2,9 @@ package app.iris.agent.host
 
 import android.content.Context
 import app.iris.assistant.ChatCard
-import app.iris.skills.AppMatch
+import app.iris.capabilities.HostArgs
+import app.iris.capabilities.json
+import app.iris.capabilities.launch
 import app.iris.skills.ContactsService
 import app.iris.skills.ContactsService.CallResult
 import app.iris.skills.FavoritesService
@@ -11,13 +13,12 @@ import org.json.JSONObject
 import org.stypox.dicio.iris.shortcuts.UserAction
 import org.stypox.dicio.iris.shortcuts.UserActionType
 
-/** What takes the user somewhere else: an app, a call, a favorite. A name that fits several is asked back with the choices. */
+/** What takes the user somewhere else: a call, a favorite, the app that recognises a song. A name that fits several is asked back with the choices. */
 internal class LaunchActions(private val context: Context, private val offered: OfferedChoices) {
     private val favorites = FavoritesService(context)
     private val contacts = ContactsService(context)
 
     val actions: Map<String, HostAction> = mapOf(
-        "app.open" to { openApp(it.required("app")) },
         "song.recognize" to { recognizeSong() },
         "call.start" to { call(it.required("contact")) },
         "favorite.list" to { listFavorites() },
@@ -26,18 +27,6 @@ internal class LaunchActions(private val context: Context, private val offered: 
 
     /** A favorite the user marked "ask first" waits for a yes, whoever asks for it. */
     fun asksFirst(a: HostArgs): Boolean = favoritesFor(a.required("name")).singleOrNull()?.confirm == true
-
-    private fun HostTurn.openApp(name: String): JSONObject {
-        val apps = favorites.launchableApps()
-        val picked = offered.picked("app", name)?.let { choice -> apps.firstOrNull { it.first == choice } }
-        val candidates = if (picked != null) listOf(picked) else AppMatch.candidates(context, name, apps)
-        if (candidates.isEmpty()) return failure("not_found")
-        if (candidates.size > 1) {
-            show(ChatCard.Apps(candidates.map { (label, pkg) -> ChatCard.Apps.Item(label, null, pkg, null) }))
-            return offered.ambiguous("app", candidates.map { it.first })
-        }
-        return open(candidates.single())
-    }
 
     /** Iris recognises nothing itself: the app Audile listens and shows the song. */
     private fun HostTurn.recognizeSong(): JSONObject =

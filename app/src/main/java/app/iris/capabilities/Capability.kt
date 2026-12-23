@@ -1,0 +1,28 @@
+package app.iris.capabilities
+
+import androidx.annotation.StringRes
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+
+/**
+ * One thing the phone does for the core (`exec = "host"` in the core's modules). The core has checked the arguments and holds the
+ * user's yes where the action needs one. The result is data; the sentence is written by the model, or offline by the assistant.
+ *
+ * Lookups run at the same time, so a capability keeps nothing between two calls. Each module has its own package and announces its
+ * capabilities there; [Capabilities] finds them, there is no list to extend. How to add one: docs/CONTRIBUTING.md.
+ */
+internal interface Capability {
+    /** The action's id in the core, like `battery.show`. */
+    val action: String
+
+    /** What the user reads while it runs; only for what asks something outside the app and can take a moment. */
+    @get:StringRes val status: Int? get() = null
+
+    /** After this time the answer is `failed`, whatever still runs. */
+    val limit: Duration get() = 20.seconds
+
+    suspend fun run(args: HostArgs): HostResult
+
+    /** Whether this call waits for the user's yes although its action does not always need one. */
+    suspend fun asksFirst(args: HostArgs): Boolean = false
+}

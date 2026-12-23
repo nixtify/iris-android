@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="device_flashlight_none">Dieses Handy hat keine Taschenlampe, die ich erreichen kann.</string>
+    <string name="device_flashlight_refused">Android hat das Schalten der Taschenlampe nicht erlaubt.</string>
+
+    <string name="device_battery">Der Akku steht bei %1$d Prozent.</string>
+    <string name="device_battery_charging">Der Akku steht bei %1$d Prozent und lädt.</string>
+    <string name="device_battery_unknown">Android hat den Akkustand nicht gemeldet.</string>
+    <string name="device_battery_full_in">Voll geladen in etwa %1$d Std. %2$d Min.</string>
+    <string name="device_battery_left">Beim jetzigen Verbrauch sind das etwa %1$d Std. %2$d Min. Das ist nur eine grobe Schätzung und ändert sich, je nachdem was du machst.</string>
+    <string name="device_battery_left_unknown">Wie lange der Akku noch hält, sagt Android mir gerade nicht.</string>
+
+    <string name="device_calculation">%1$s = %2$s</string>
+    <string name="device_calculation_rounded">%1$s = %2$s (gerundet)</string>
+    <string name="device_calculation_failed">Das konnte ich nicht ausrechnen.</string>
+
+    <string name="device_app_unknown">Eine App wie \"%1$s\" finde ich nicht.</string>
+    <string name="device_app_which">Welche App meinst du? %1$s</string>
+    <string name="device_app_refused">%1$s ließ sich nicht öffnen.</string>
+    <string-array name="device_app_opening">
+        <item>Ich öffne %1$s.</item>
+        <item>Okay, %1$s.</item>
+        <item>Klar, %1$s kommt.</item>
+    </string-array>
+</resources>
