@@ -128,7 +128,7 @@ internal class AgentAnswers(
         log.holds += history.holds()
         done.actions.forEach { log.holds += Privacy.ofAction(it.id); log.places += Privacy.places(it) }
         // what the phone still lacks for a ring stands below, whatever else is shown
-        val cards = cards(done, host).takeLast(MAX_CARDS) + permissions.of(done.actions.drop(told))
+        val cards = cards(done, host).takeLast(MAX_CARDS) + permissions.of(done.actions.drop(told), host.rings())
         fun reply(text: String, ok: Boolean = true) = Reply(text, ok = ok, card = cards.firstOrNull(), moreCards = cards.drop(1))
         return when (result) {
             is AgentResult.Answer -> {

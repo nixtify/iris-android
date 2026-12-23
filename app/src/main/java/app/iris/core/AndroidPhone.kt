@@ -50,9 +50,9 @@ internal class AndroidPhone(private val context: Context, private val actions: H
 
     override fun schedule(entry: String): Boolean {
         val planned = CoreBridge.entryOf(JSONObject(entry))
-        return scheduler.scheduleHeard(planned).also { heard -> rings.note(planned, heard) }
+        return scheduler.scheduleHeard(planned).also { heard -> rings.note(planned, heard); if (heard) actions.turn.planned(planned) }
     }
-    override fun unschedule(id: String) { store.get(id)?.let(scheduler::cancel) }
+    override fun unschedule(id: String) { store.get(id)?.let(scheduler::cancel); actions.turn.dropped(id) }
 
     /**
      * What this phone can do right now, by the core's names (`Capability` in iris-core). The model is offered only what can be carried

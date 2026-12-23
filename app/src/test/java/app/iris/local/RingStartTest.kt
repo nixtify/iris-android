@@ -44,7 +44,8 @@ class RingStartTest {
         MemoryStore.write(context, "- Beispiel: ja")
         assertFalse("not caught up yet", MemoryContext.provider().contains("Beispiel"))
         val entry = LocalEntry(id = "r", kind = EntryKind.REMINDER, title = "Beispiel", dueAt = soon + 600_000)
-        LocalStore(context).put(entry)
+        // the database outlives a test: what an earlier one left would be planned too
+        LocalStore(context).run { all().forEach { delete(it.id) }; put(entry) }
         Phone.loseAlarms(context)
         repeat(2) { Phone.sends(context, Intent.ACTION_USER_UNLOCKED) }
         assertTrue("the rest of the start is caught up", MemoryContext.provider().contains("Beispiel"))

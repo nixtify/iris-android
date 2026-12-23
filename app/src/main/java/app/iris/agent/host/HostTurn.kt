@@ -4,8 +4,11 @@ import android.content.Context
 import app.iris.agent.AgentResult
 import app.iris.agent.AgentText
 import app.iris.assistant.ChatCard
+import app.iris.local.EntryKind
+import app.iris.local.LocalEntry
 import app.iris.skills.localized
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -50,6 +53,15 @@ class HostTurn(context: Context, val lang: String, private val view: TurnView = 
     @Volatile var acted = false
     /** At least one of these things worked. While only [acted] is set, nobody knows whether anything came of it. */
     @Volatile var succeeded = false
+
+    private val rings = ConcurrentHashMap<String, EntryKind>()
+
+    /** [entry] was planned in this turn and will be noticed. A paused timer has no time to ring at. */
+    internal fun planned(entry: LocalEntry) { if (entry.paused) rings.remove(entry.id) else rings[entry.id] = entry.kind }
+    internal fun dropped(id: String) { rings.remove(id) }
+
+    /** What rings because of this turn. */
+    internal fun rings(): Set<EntryKind> = rings.values.toSet()
 
     /** The text resource in the language of the turn, which need not be the phone's. */
     fun string(id: Int, vararg args: Any): String = strings.getString(id, *args)

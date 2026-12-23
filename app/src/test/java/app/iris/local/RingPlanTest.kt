@@ -13,7 +13,9 @@ import app.iris.local.Phone.allowNotifications
 import app.iris.local.Phone.closeChannel
 import app.iris.local.Phone.exactAlarms
 import app.iris.local.Phone.loseAlarms
+import app.iris.local.Phone.muteChannel
 import app.iris.local.Phone.onAndroid
+import app.iris.local.Phone.openChannel
 import app.iris.local.Phone.receives
 import app.iris.local.Phone.restrictBattery
 import app.iris.local.Phone.shown
@@ -244,6 +246,35 @@ class RingPlanTest {
         assertEquals("what was only late is silent by now", RingObstacle.NOTIFICATIONS, access.obstacle(listOf(RingFinding(EntryKind.TIMER, RingOutcome.LATE))))
     }
 
+    /** Muted is neither "will not ring" nor "on time". */
+    @Test fun aMutedChannelIsAnObstacleOfItsOwn() {
+        val access = RingAccess(context)
+        val both = setOf(EntryKind.TIMER, EntryKind.REMINDER)
+        val silent = both.map { RingFinding(it, RingOutcome.SILENT) }
+        val late = both.map { RingFinding(it, RingOutcome.LATE) }
+        for (id in listOf("iris-timer-alarm", "iris-reminders")) openChannel(context, id)
+        assertNull(access.obstacle(silent))
+        muteChannel(context, "iris-timer-alarm")
+        assertTrue("it is not switched off", access.notificationsAllowed(EntryKind.TIMER) && access.soundless(EntryKind.TIMER) && !access.soundless(EntryKind.REMINDER))
+        assertEquals(RingObstacle.SOUND, access.obstacle(silent))
+        assertEquals("also here nothing is on time", RingObstacle.SOUND, access.obstacle(late))
+        assertNull(access.obstacle(silent.filter { it.kind == EntryKind.REMINDER }))
+        val page = access.settings(RingObstacle.SOUND, both)
+        assertEquals(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS to "iris-timer-alarm", page.action to page.getStringExtra(Settings.EXTRA_CHANNEL_ID))
+        restrictBattery(context)
+        assertEquals(RingObstacle.SOUND to RingObstacle.BATTERY, access.obstacle(silent) to access.obstacle(late))
+        closeChannel(context, "iris-reminders")
+        assertEquals(RingObstacle.CHANNEL, access.obstacle(silent))
+    }
+
+    /** What happens after a restart is documented from Android 13 on; before that Iris does not claim it. */
+    @Test fun theBatteryTextClaimsOnlyWhatIsCertain() {
+        fun text(api: Int) = onAndroid(api) { context.getString(RingAccess(context).batteryReason()) }
+        assertTrue(text(33).contains("restart"))
+        assertFalse(text(32).contains("restart"))
+        assertTrue(text(32).contains("until you open Iris"))
+    }
+
     @Test fun theWayToTheSettingIsTheShortestOne() {
         val access = RingAccess(context)
         val both = setOf(EntryKind.TIMER, EntryKind.REMINDER)
@@ -297,6 +328,7 @@ class RingPlanTest {
         val next = store.get("r")!!
         assertTrue("it rings once and goes on by the clock of this phone", next.pending && next.dueAt!! > System.currentTimeMillis())
         assertEquals("the zone is kept, the phone may know it one day", "Beispiel/Unbekannt", next.zone)
+        assertEquals("the core hands it back without its time of day", past, CoreBridge.entryOf(CoreBridge.json(daily)).dueAt)
         assertNotNull("a time that cannot be read is no reason either", daily.copy(atTime = "25:99").nextAfter(past))
     }
 

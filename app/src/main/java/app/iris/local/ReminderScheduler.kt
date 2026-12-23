@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
+import android.net.Uri
 import androidx.core.app.NotificationCompat
 import app.iris.start.FirstUnlock
 import com.anisync.android.R
@@ -107,6 +108,7 @@ class ReminderScheduler(private val context: Context) {
     }
 
     fun replan() = settled { store ->
+        MutedRings(context).look()
         val entries = store.all()
         plan.replace(entries)
         val now = System.currentTimeMillis()
@@ -274,7 +276,8 @@ class ReminderScheduler(private val context: Context) {
         /** The channel as the system holds it (not as this code would create it) against what a timer needs. */
         internal fun ringProblemOf(channel: NotificationChannel): RingProblem? = when {
             channel.importance == NotificationManager.IMPORTANCE_NONE -> null // blocked: reported as "notifications off"
-            channel.sound == null -> RingProblem.SILENT
+            // "Silent" in the settings of Android lowers the importance and keeps the sound; "none" as the sound removes it
+            channel.importance < NotificationManager.IMPORTANCE_DEFAULT || channel.sound == null || channel.sound == Uri.EMPTY -> RingProblem.SILENT
             channel.audioAttributes?.usage != AudioAttributes.USAGE_ALARM -> RingProblem.NOT_ALARM
             channel.importance < NotificationManager.IMPORTANCE_HIGH -> RingProblem.LOW_IMPORTANCE
             else -> null

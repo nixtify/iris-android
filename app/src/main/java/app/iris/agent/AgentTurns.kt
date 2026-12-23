@@ -5,6 +5,7 @@ import app.iris.agent.host.HostActions
 import app.iris.agent.host.HostTurn
 import app.iris.brain.BrainRuntime
 import app.iris.core.CoreBridge
+import app.iris.log.IrisLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -69,6 +70,7 @@ internal class AgentTurns(private val load: () -> AgentParts?) {
         AgentResult.parse(JSONObject(call(parts.core))).also {
             // the core may have loaded the network to judge this request: its idle time starts again
             if (CoreBridge.brainLoaded()) BrainRuntime.used()
+            if (it.leftOut.isNotEmpty()) IrisLog.i("Agent", "no room for the guidance of ${it.leftOut.joinToString()}")
         }
     } catch (e: Throwable) {
         CoreBridge.agentFailed(e)

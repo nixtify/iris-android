@@ -35,6 +35,8 @@ class TimerNotificationTest {
         assertNull(ReminderScheduler.ringProblemOf(channel(AudioAttributes.USAGE_ALARM)))
         assertEquals(ReminderScheduler.RingProblem.NOT_ALARM, ReminderScheduler.ringProblemOf(channel(AudioAttributes.USAGE_NOTIFICATION)))
         assertEquals(ReminderScheduler.RingProblem.SILENT, ReminderScheduler.ringProblemOf(channel(AudioAttributes.USAGE_ALARM, sound = false)))
+        assertEquals("what Android stores for \"Silent\"", ReminderScheduler.RingProblem.SILENT, ReminderScheduler.ringProblemOf(channel(AudioAttributes.USAGE_ALARM, NotificationManager.IMPORTANCE_LOW)))
+        assertEquals("a sound that is none", ReminderScheduler.RingProblem.SILENT, ReminderScheduler.ringProblemOf(channel(AudioAttributes.USAGE_ALARM).apply { setSound(android.net.Uri.EMPTY, audioAttributes) }))
         assertEquals(ReminderScheduler.RingProblem.LOW_IMPORTANCE, ReminderScheduler.ringProblemOf(channel(AudioAttributes.USAGE_ALARM, NotificationManager.IMPORTANCE_DEFAULT)))
         assertNull(ReminderScheduler.ringProblemOf(channel(AudioAttributes.USAGE_NOTIFICATION, NotificationManager.IMPORTANCE_NONE)))
     }
