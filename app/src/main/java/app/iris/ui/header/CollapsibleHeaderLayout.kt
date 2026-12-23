@@ -72,3 +72,6 @@ fun CollapsibleHeaderLayout(
         Box(Modifier.fillMaxWidth().height(height).onGloballyPositioned { state.placed(it.size.height) }.scrollsWithTheList(state)) { header(state.collapseFraction) }
     }
 }
+
+/** For what changes on a part of the way only: 0 up to [from], 1 from [to] on, straight in between. */
+internal fun ramp(value: Float, from: Float, to: Float) = ((value - from) / (to - from)).coerceIn(0f, 1f)

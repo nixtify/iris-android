@@ -45,11 +45,13 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
 import app.iris.local.LocalFormat
 import app.iris.skills.ClockFormat
+import app.iris.ui.library.LibraryGap
 import com.anisync.android.R
 import com.anisync.android.presentation.components.orion.OrionEmptyState
 import com.anisync.android.presentation.components.orion.OrionSectionTitle
@@ -61,18 +63,17 @@ import com.anisync.android.presentation.components.orion.orionTonal
 import com.anisync.android.presentation.home.cards.TimerPanel
 import com.anisync.android.presentation.home.cards.entryIcon
 
-/** One tab: its entries in segmented groups, a notice on top when something keeps reminders from arriving, or the empty state. */
+/** One tab: its entries in segmented groups, a notice on top when something keeps reminders from arriving, or the empty state. [topPadding] is what the header and the tabs cover. */
 @Composable
-internal fun LibraryPage(kind: EntryKind, model: LibraryModel, state: LazyListState, notice: PlanNotice?, onEdit: (LocalEntry) -> Unit, header: @Composable () -> Unit = {}) {
+internal fun LibraryPage(kind: EntryKind, model: LibraryModel, state: LazyListState, topPadding: Dp, notice: PlanNotice?, onEdit: (LocalEntry) -> Unit) {
     val entries = model.of(kind)
     LazyColumn(
         state = state,
         modifier = Modifier.fillMaxSize().testTag(if (model.loaded) "library-content-ready" else "library-content-loading"),
         // The bottom keeps the last entry clear of the add button.
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 104.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = topPadding + LibraryGap, end = 16.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
     ) {
-        item(key = "header") { Column { header() } }
         if (notice != null) item(key = "notice") { NoticeRow(notice, Modifier.animateItem().padding(bottom = 8.dp)) }
         when (kind) {
             EntryKind.REMINDER -> {
@@ -87,7 +88,7 @@ internal fun LibraryPage(kind: EntryKind, model: LibraryModel, state: LazyListSt
             EntryKind.LIST_ITEM -> entries.groupBy { it.collection }.forEach { (name, items) ->
                 item(key = "list:$name") {
                     val open = items.count { it.pending }
-                    OrionSectionTitle(name, Modifier.animateItem(), subtitle = pluralStringResource(R.plurals.library_entry_count, open, open)) {
+                    OrionSectionTitle(name, Modifier.animateItem().testTag("list-$name"), subtitle = pluralStringResource(R.plurals.library_entry_count, open, open)) {
                         if (open < items.size) IconButton(onClick = { model.clearDone(name) }) { Icon(Icons.Outlined.DeleteSweep, stringResource(R.string.local_clear_done)) }
                     }
                 }
@@ -99,7 +100,7 @@ internal fun LibraryPage(kind: EntryKind, model: LibraryModel, state: LazyListSt
                 items(entries.sortedBy { !it.pending }, key = { it.id }) { entry ->
                     Surface(
                         shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer,
-                        modifier = Modifier.animateItem().padding(top = 6.dp).fillMaxWidth(),
+                        modifier = Modifier.animateItem().padding(top = 6.dp).fillMaxWidth().testTag("timer-${entry.id}"),
                     ) { TimerPanel(entry, showTitle = !entry.title.equals("Timer", true), modifier = Modifier.padding(20.dp)) }
                 }
             }

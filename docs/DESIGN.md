@@ -46,7 +46,8 @@ Startbildschirm in `now/home-*` ist aus den echten Bausteinen so zusammengesetzt
 - Das Assistentenfenster über anderen Apps (`OverlayActivity`) zeigt dieselben Chat-Zeilen (`ConversationItem`). Die
   Abschnitte 4, 7, 8 und 9 gelten dort für die Zeilen genauso; seine Liste ist heute aber von oben aufgebaut und hat
   14 dp Rand. Heute und die Kopfleiste gibt es nur in der App.
-- Menüs sind Vollbildseiten mit Orion-Kopf und zwei Tabs (`LocalLibraryScreen.kt`, `LibraryPages.kt`):
+- Menüs sind Vollbildseiten mit einklappendem Kopf und zwei Tabs, die stehen bleiben (`LocalLibraryScreen.kt`,
+  `LibraryPages.kt`, `app.iris.ui.library`; Abschnitt 5):
 
 | Erinnerungen hell | Erinnerungen dunkel | Listen hell | Listen dunkel |
 |---|---|---|---|
@@ -256,12 +257,21 @@ beides "Iris". Die Temperatur ist die von jetzt; fehlt sie, steht dort die Spann
 Inhalt beim Einklappen: Die Wetterfläche schrumpft und blendet aus (Alpha über `collapseFraction`), Temperatur und
 nächstes Ereignis wandern in die Leiste. Kein Element springt: Jede Größe ist eine Funktion der Kopfhöhe.
 
-**Menüs** [neu: J3]. Erinnerungen & Timer sowie Listen & Notizen bleiben zwei Einträge, weil es zwei Denkweisen sind
-(Zeit gegen Inhalt) [vorläufig 4]. Platz spart J3 so: Der Orion-Seitenkopf (`OrionPageHero`, heute rund 260 dp bis zu
-den Tabs, Bild `library-lists-*`) klappt mit demselben Verhalten zu einer 64-dp-Leiste ein; die Tabs sitzen als
-verbundene `ToggleButton`s im `belowBar`-Platz (48 dp) unter der Leiste und bleiben stehen; der Schnell-Timer
-(`TimerLaunchPad`) wird zu einer Chip-Zeile mit den Standardlängen. J3 nennt die Höhe bis zum ersten Eintrag vorher
-und nachher.
+**Menüs.** Erinnerungen & Timer sowie Listen & Notizen bleiben zwei Einträge, weil es zwei Denkweisen sind
+(Zeit gegen Inhalt) [vorläufig 4]. Ihr Kopf ist derselbe Baustein wie im Chat, mit `PageHeader` darin, der auch für andere
+Seiten passt:
+
+- **Offen** 128 dp: Zurück, darunter Name und Anzahl offener Einträge, rechts die Form der Seite mit ihrem Symbol (48 dp).
+  **Zu** 64 dp: Zurück und Name. Zurück bewegt sich nie, der Name wandert daneben. Zu große Schrift wird kleiner, der Kopf
+  wächst nicht. Er geht am Anfang der Liste wieder auf (`HeaderReopen.AtOldest`).
+- **Tabs** als verbundene `ToggleButton`s im `belowHeader`-Platz (48 dp), immer sichtbar. Einträge blenden auf den 12 dp
+  darunter aus; am Anfang der Seite ist das der Abstand zum ersten Eintrag.
+- **Tabwechsel:** Jede Seite behält ihre Stelle. Steht die neue am Anfang, bleibt der Kopf, wie er ist, sonst klappt er zu:
+  nie ein offener Kopf über einer gescrollten Liste. Name, Farbe und Form blenden über, die Tabs bleiben stehen. Für den
+  Kopf sind die Listen der Seiten eine einzige (`FrontList`).
+- Der erste Eintrag beginnt damit bei 188 dp statt 330 dp, zugeklappt gehört ab 112 dp alles der Liste (ohne Statusleiste
+  und Hinweis; gilt auch auf 320 dp mit 160 % Schrift).
+- Der Schnell-Timer (`TimerLaunchPad`) wird zu einer Chip-Zeile mit den Standardlängen [neu: J3b].
 
 ## 6. Vorschau-Panel
 
@@ -591,7 +601,7 @@ Begriffe; sie bekommt kein eigenes Design.
 | `CollapsingTopBarScaffold` (Nested Scroll, Einrasten) | Bestand, auf `CollapsibleHeaderLayout` umgestellt | J2 |
 | `ChatWithToday`, `TodayHeader` (aufgeklappt, Leiste) | Hülle Bestand, Inhalt neu | J4 |
 | `IrisMotion` (drei Stufen) | neu | J2 |
-| Kompakte Menüseiten (`OrionPageHero` klappt ein, Tabs im `belowBar`) | Umbau | J3 |
+| Kompakte Menüseiten (`PageHeader` klappt ein, Tabs im `belowHeader`) | Umbau | J3 |
 | `PreviewPanel` (nicht modal, drei Höhen, gefragt, wartet oder bestätigt, Zeile mit dem gültigen Ja, Streifen auch beim leeren Start) | neu | 0.5b |
 | Wartezeile und zwei Vorschauen zugleich | neu | 2.2 |
 | Streaming in der Iris-Blase, gesprochener Teil bleibt stehen | Umbau `ChatBubble` | 0.6, 0.6b |
