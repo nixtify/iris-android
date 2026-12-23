@@ -44,7 +44,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35], application = Application::class, shadows = [ClosedStorage::class])
 class RingLockedTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
-    private val store = LocalStore(context)
+    private val store = Phone.freshDatabase().let { LocalStore(context) }
     private val now = System.currentTimeMillis()
     private val soon = now + 600_000
     private val timer = LocalEntry(id = "t", kind = EntryKind.TIMER, title = "Nudeln", dueAt = soon, zone = "UTC", durationMs = 600_000)

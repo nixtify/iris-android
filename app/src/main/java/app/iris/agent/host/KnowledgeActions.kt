@@ -7,7 +7,6 @@ import app.iris.skills.FuzzyTitle
 import app.iris.skills.OnlineConsent
 import app.iris.skills.OnlineLookup
 import app.iris.skills.OnlineService
-import com.anisync.android.R
 import kotlinx.coroutines.CancellationException
 import org.json.JSONArray
 import org.json.JSONObject
@@ -31,7 +30,6 @@ internal class KnowledgeActions(private val context: Context) {
     /** The research AI gets the bare question, no memory and no conversation. */
     private suspend fun HostTurn.research(question: String): JSONObject {
         if (!CloudBrain.researchEnabled(context)) return failure("unavailable")
-        status(R.string.agent_status_research)
         return try {
             success().put("answer", untilStopped { CloudBrain.research(context, question, lang) })
         } catch (e: CancellationException) { throw e
@@ -43,7 +41,6 @@ internal class KnowledgeActions(private val context: Context) {
 
     private suspend fun HostTurn.lyrics(song: String): JSONObject {
         if (!OnlineConsent.allowed(context, OnlineService.LYRICS)) return failure("denied")
-        status(R.string.agent_status_lyrics)
         val found = untilStopped { OnlineLookup.lyrics(context, song) } ?: return success().put("found", false)
         show(ChatCard.Lyrics(found.title, found.artist, found.cover, found.text.take(8000)))
         return success().put("found", true).put("title", found.title).put("artist", found.artist)

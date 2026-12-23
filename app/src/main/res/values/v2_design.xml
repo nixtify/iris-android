@@ -15,6 +15,7 @@
     <string name="library_loading">Loading …</string>
     <plurals name="library_entry_count"><item quantity="one">%d entry</item><item quantity="other">%d entries</item></plurals>
     <plurals name="timer_start_duration"><item quantity="one">Start a %1$d minute timer</item><item quantity="other">Start a %1$d minute timer</item></plurals>
+    <plurals name="timer_started"><item quantity="one">%1$d minute timer started</item><item quantity="other">%1$d minute timer started</item></plurals>
     <string name="library_notifications">Notifications</string>
     <string name="speech_source_external_hint">A speech service installed on the phone. Choose which one below.</string>
     <string name="ai_section_routing">What the online AI takes on</string>

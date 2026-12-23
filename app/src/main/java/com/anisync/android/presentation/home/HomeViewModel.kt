@@ -46,19 +46,34 @@ class Line(
     var busy by mutableStateOf(true)
         private set
 
-    /** Shows what the model has written up to now. */
-    fun grow(written: app.iris.agent.AgentText.State) {
+    /** Earlier texts of this answer, as far as they were read aloud: what was heard stays, each in a bubble of its own above [text]. */
+    var said by mutableStateOf<List<String>>(emptyList())
+        private set
+
+    /** Shows what the model has written up to now, below what was [said] of its earlier texts. */
+    fun grow(written: app.iris.agent.AgentText.State, said: List<String>) {
         streamed = true
+        this.said = said
         text = app.iris.agent.PlainText.soFar(written.text)
         busy = written.working
     }
 
-    /** The line becomes the answer. [sendAgain]: the user's words, when they got none. */
-    fun finish(reply: app.iris.assistant.Reply, sendAgain: String?) {
+    /** The line becomes the answer, below what was [said] of texts it replaces. [sendAgain]: the user's words, when they got none. */
+    fun finish(reply: app.iris.assistant.Reply, said: List<String>, sendAgain: String?) {
         status = null; working = false
-        text = if (reply.quiet) "" else listOf(reply.before, reply.text).filter { it.isNotBlank() }.joinToString("\n\n")
+        this.said = said
+        text = shownOf(reply)
         card = reply.card; moreCards = reply.moreCards
         remedy = reply.remedy; unanswered = sendAgain
+    }
+
+    /** There will be no answer; only what was heard of it is left, and a card already on screen. */
+    fun breakOff(said: List<String>) { status = null; working = false; text = ""; remedy = null; unanswered = null; this.said = said }
+
+    companion object {
+        /** What the bubble shows of [reply]. */
+        fun shownOf(reply: app.iris.assistant.Reply): String =
+            if (reply.quiet) "" else listOf(reply.before, reply.text).filter { it.isNotBlank() }.joinToString("\n\n")
     }
 }
 
@@ -300,7 +315,8 @@ class HomeViewModel @Inject constructor(
     fun sendAgain(line: Line) {
         val text = line.unanswered ?: return
         listenJob?.cancel()
-        lines.remove(line)
+        // what was heard before it failed stays
+        if (line.said.isEmpty()) lines.remove(line) else line.breakOff(line.said)
         val typed = draft
         answer(text, repeated = true)
         draft = typed
@@ -330,45 +346,54 @@ class HomeViewModel @Inject constructor(
             val watcher = launch { assistant.progress.collect { c -> thinking.card = c; thinking.working = c == null } }
             val steps = launch { assistant.status.collect { thinking.status = it } }
             val written = app.iris.agent.AgentText()
+            val aloud = voice.follow(written)
+            val reading = launch { aloud.run() }
             // The model may write faster than the screen draws: one state per frame, always the newest.
             // A cancelled answer goes at once; the core may still finish an action before the turn itself returns.
             val turn = coroutineContext.job
             val writer = launch {
-                try { written.state.collect { if (written.begun) { thinking.grow(it); awaitFrame() } } } finally { if (turn.isCancelled) giveUp(thinking) }
+                try { aloud.shown.collect { if (it.now.part > 0) { thinking.grow(it.now, it.said); awaitFrame() } } } finally { if (turn.isCancelled) giveUp(thinking, aloud.heardSoFar()) }
             }
-            val announcer = launch { assistant.announce.collect { line -> voice.speak(line, null) } }
+            val announcer = launch { assistant.announce.collect(aloud::announce) }
             val reply = try {
                 if (selectedToken == null) assistant.respond(clean, window, written) else assistant.chooseSuggestion(selectedToken, window, written)
             } catch (e: CancellationException) {
-                giveUp(thinking); throw e
+                giveUp(thinking, aloud.heardSoFar()); throw e
             } catch (e: Exception) {
                 app.iris.log.IrisLog.w("Assistant", "respond failed: ${e.javaClass.simpleName}")
                 // Never the loading dots as an answer: they would stay in the conversation for good.
                 app.iris.assistant.Reply(if (java.util.Locale.getDefault().language == "de") "Das hat gerade nicht geklappt." else "That did not work just now.", ok = false)
             }
             watcher.cancel(); announcer.cancel(); steps.cancel(); writer.cancel()
-            // An instant local answer still shows the working bubble for a moment, so it reads like a conversation.
+            // An instant local answer still shows the ring for a moment, so it reads like a conversation.
             if (!reply.quiet && !written.begun) try {
                 kotlinx.coroutines.delay((MIN_THINKING_MS - (android.os.SystemClock.elapsedRealtime() - askedAt)).coerceAtLeast(0L))
-            } catch (e: CancellationException) { giveUp(thinking); throw e }
-            reply.notice?.let { lines.add(lines.indexOf(thinking).coerceAtLeast(0), Line(nextId++, Speaker.IRIS, it, fresh = true, notice = true)) }
-            // The working bubble itself becomes the reply: nothing is removed and added, so nothing can be left behind.
+            } catch (e: CancellationException) { giveUp(thinking, aloud.heardSoFar()); throw e }
+            // What is read goes on from what was already said of the answer.
+            val said = aloud.end(reply.spoken ?: reply.text, Line.shownOf(reply), reply.spokenLanguage)
+            // Why the phone answers stands above its answer, below what was heard of the model's.
+            val heard = said.takeIf { reply.notice != null && it.isNotEmpty() }?.let { above -> Line(nextId++, Speaker.IRIS, "").also { it.breakOff(above) } }
+            val notice = reply.notice?.let { Line(nextId++, Speaker.IRIS, it, fresh = true, notice = true) }
+            lines.addAll(lines.indexOf(thinking).coerceAtLeast(0), listOfNotNull(heard, notice))
+            val kept = if (heard == null) said else emptyList()
+            // The working line itself becomes the reply: nothing is removed and added, so nothing can be left behind.
             if (reply.text.isNotBlank() || reply.card != null) {
-                if (written.begun) thinking.grow(written.state.value)
-                thinking.finish(reply, sendAgain = clean.takeIf { reply.retry && selectedToken == null })
-            } else lines.remove(thinking)
+                if (written.begun) thinking.grow(written.state.value, kept)
+                thinking.finish(reply, kept, sendAgain = clean.takeIf { reply.retry && selectedToken == null })
+            } else if (kept.isEmpty()) lines.remove(thinking) else thinking.breakOff(kept)
             suggestions = if (settings.clarificationClouds.value) reply.suggestions else emptyList()
-            (reply.spoken ?: reply.text).takeIf { it.isNotBlank() }?.let { voice.speak(it, reply.spokenLanguage) }
+            // The turn lasts until the last sentence is said: only then the microphone opens again.
+            reading.join()
         }
         return answerJob!!
     }
 
     /**
-     * The answer will not come any more, and what was written of it goes: the model does not know it either. A card already on screen says
-     * what was done and stays (the app that was opened).
+     * The answer will not come any more, and what was written of it goes: the model does not know it either. The sentences the user has
+     * [heard] stay, and so does a card already on screen, which says what was done (the app that was opened).
      */
-    private fun giveUp(thinking: Line) {
-        if (thinking.card == null) lines.remove(thinking) else { thinking.working = false; thinking.status = null; thinking.text = "" }
+    private fun giveUp(thinking: Line, heard: List<String>) {
+        if (thinking.card == null && heard.isEmpty()) lines.remove(thinking) else thinking.breakOff(heard)
     }
 
     private companion object { const val MIN_THINKING_MS = 700L }

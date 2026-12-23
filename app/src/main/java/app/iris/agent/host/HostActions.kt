@@ -1,6 +1,7 @@
 package app.iris.agent.host
 
 import android.content.Context
+import app.iris.assistant.Steps
 import app.iris.capabilities.Capabilities
 import app.iris.capabilities.HostArgs
 import app.iris.capabilities.HostResult
@@ -52,7 +53,8 @@ internal class HostActions(
             val json = JSONObject(args)
             val given = HostArgs(json, turn.locale)
             val run = forwardedActions[action]
-            runBlocking { turn.during(action, json.toString()) { if (run != null) turn.run(given) else turn.carryOut(action, given) } }
+            val word = if (run != null) Steps.of(action) else capabilities.status(action)
+            runBlocking { turn.during(action, json.toString(), word) { if (run != null) turn.run(given) else turn.carryOut(action, given) } }
         } catch (_: CancellationException) {
             // the turn is over; an exception must not reach the core, and nobody reads this answer
             failure("failed")
@@ -71,7 +73,6 @@ internal class HostActions(
 
     /** Has the capability do it: its cards are the user's, its data the model's. */
     private suspend fun HostTurn.carryOut(action: String, args: HostArgs): JSONObject {
-        capabilities.status(action)?.let(::status)
         val result = if (goesOn(action)) capabilities.run(action, args) else stoppable { capabilities.run(action, args) }
         val leaves = result is HostResult.Ok && result.leaves
         result.cards.forEach { if (leaves) showLeaving(it) else show(it) }
