@@ -1,7 +1,6 @@
 package com.anisync.android.presentation.home.cards
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,6 +20,7 @@ import androidx.compose.ui.unit.sp
 import app.iris.assistant.ChatCard
 import app.iris.ui.weather.SunRoom
 import app.iris.ui.weather.WeatherSky
+import app.iris.ui.weather.onSky
 import com.anisync.android.R
 
 /**
@@ -29,18 +29,17 @@ import com.anisync.android.R
  */
 @Composable
 fun WeatherCard(card: ChatCard.Weather, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))) {
-        WeatherSky(card.kind, Modifier.matchParentSize())
+    WeatherSky(card.kind, modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))) {
         Column(Modifier.fillMaxWidth().heightIn(min = 176.dp).padding(20.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Column(Modifier.padding(end = SunRoom)) {
-                Text(card.city, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                Text(card.period + " · " + card.condition, color = Color.White, fontSize = 14.sp)
+                Text(card.city, Modifier.onSky(), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text(card.period + " · " + card.condition, Modifier.onSky(), color = Color.White, fontSize = 14.sp)
             }
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                Text(card.temperature, color = Color.White, fontWeight = FontWeight.Light, fontSize = 52.sp)
+                Text(card.temperature, Modifier.onSky(), color = Color.White, fontWeight = FontWeight.Light, fontSize = 52.sp)
                 Column(horizontalAlignment = Alignment.End) {
-                    card.range?.let { Text(it, color = Color.White, fontSize = 14.sp) }
-                    card.rainChance?.let { Text(stringResource(R.string.weather_rain_chance, it), color = Color.White, fontSize = 14.sp) }
+                    card.range?.let { Text(it, Modifier.onSky(), color = Color.White, fontSize = 14.sp) }
+                    card.rainChance?.let { Text(stringResource(R.string.weather_rain_chance, it), Modifier.onSky(), color = Color.White, fontSize = 14.sp) }
                 }
             }
         }

@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.sp
 import app.iris.assistant.ChatCard
 import app.iris.ui.weather.SunRoom
 import app.iris.ui.weather.WeatherSky
+import app.iris.ui.weather.onSky
 import com.anisync.android.R
 
 /**
@@ -41,7 +42,7 @@ fun WeatherHourlyChart(card: ChatCard.WeatherHourly, modifier: Modifier = Modifi
     val range = (max - min).coerceAtLeast(1)
     Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = card.description() }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         // What the chart shows, in words: the measure, its unit and the extremes (the dots carry the values, the labels the hours).
-        Text(stringResource(R.string.weather_hourly_title, card.unit), Modifier.padding(end = SunRoom), color = color, fontSize = 12.sp)
+        Text(stringResource(R.string.weather_hourly_title, card.unit), Modifier.padding(end = SunRoom).onSky(), color = color, fontSize = 12.sp)
         Canvas(Modifier.fillMaxWidth().height(64.dp).clearAndSetSemantics { }) {
             val padY = 8.dp.toPx(); val padX = 6.dp.toPx()
             fun at(p: ChatCard.WeatherHourly.Point) = Offset(
@@ -55,11 +56,11 @@ fun WeatherHourlyChart(card: ChatCard.WeatherHourly, modifier: Modifier = Modifi
         }
         Row(Modifier.fillMaxWidth().clearAndSetSemantics { }, horizontalArrangement = Arrangement.SpaceBetween) {
             val labelled = listOf(pts.first(), pts[pts.size / 2], pts.last()).distinct()
-            labelled.forEach { Text("${it.hour}  ${it.temperatureText}", color = color, fontSize = 12.sp) }
+            labelled.forEach { Text("${it.hour}  ${it.temperatureText}", Modifier.onSky(), color = color, fontSize = 12.sp) }
         }
-        Text(stringResource(R.string.weather_hourly_range, min, max), color = color, fontSize = 12.sp)
+        Text(stringResource(R.string.weather_hourly_range, min, max), Modifier.onSky(), color = color, fontSize = 12.sp)
         if (card.missingHours > 0) {
-            Text(pluralStringResource(R.plurals.weather_hours_missing, card.missingHours, card.missingHours), color = color, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
+            Text(pluralStringResource(R.plurals.weather_hours_missing, card.missingHours, card.missingHours), color = color, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp).onSky())
         }
     }
 }
@@ -67,10 +68,9 @@ fun WeatherHourlyChart(card: ChatCard.WeatherHourly, modifier: Modifier = Modifi
 /** The chart on its own dark card, like the week card, for use in the conversation. */
 @Composable
 fun WeatherHourlyCard(card: ChatCard.WeatherHourly, modifier: Modifier = Modifier) {
-    androidx.compose.foundation.layout.Box(modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))) {
-        WeatherSky(card.dominantKind, Modifier.matchParentSize())
+    WeatherSky(card.dominantKind, modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(card.city, Modifier.padding(end = SunRoom), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            Text(card.city, Modifier.padding(end = SunRoom).onSky(), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
             WeatherHourlyChart(card)
         }
     }

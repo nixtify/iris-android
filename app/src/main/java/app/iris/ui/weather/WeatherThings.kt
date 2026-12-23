@@ -5,11 +5,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.lerp
+import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
@@ -22,16 +24,27 @@ import kotlin.math.max
 import kotlin.math.sin
 
 /**
- * The clouds and what falls from them in a [kind] of weather, [t] seconds after it appeared. Everything is measured in dp, so the
- * picture looks the same on every screen density.
+ * The clouds of a [kind] of weather, or its fog, [t] seconds after it appeared; [flash] lights up those of a storm. Everything here is
+ * measured in dp, so the picture looks the same on every screen density.
  */
-internal fun DrawScope.weatherThings(kind: WeatherKind, t: Float) = when (kind) {
+internal fun DrawScope.weatherClouds(kind: WeatherKind, t: Float, flash: Float) = when (kind) {
     WeatherKind.SUN -> clouds(t, HighClouds, Color.White, Color(0xFFEAF3FF))
     WeatherKind.CLOUD -> clouds(t, FairClouds, Color.White, Color(0xFFD5DFEA))
-    WeatherKind.RAIN -> { rain(t, 1f, 0.22f); clouds(t, RainClouds, Color(0xFF93A2B3), Color(0xFF5B6B7F)) }
-    WeatherKind.STORM -> { val flash = lightning(t); rain(t, 1.3f, 0.36f); clouds(t, RainClouds, Color(0xFF6B7789).lighten(flash), Color(0xFF3C4759).lighten(flash * 0.6f)) }
-    WeatherKind.SNOW -> { clouds(t, SnowClouds, Color.White, Color(0xFFDCE6F0)); snow(t) }
+    WeatherKind.RAIN -> clouds(t, RainClouds, Color(0xFF93A2B3), Color(0xFF5B6B7F))
+    WeatherKind.STORM -> clouds(t, RainClouds, Color(0xFF6B7789).lighten(flash), Color(0xFF3C4759).lighten(flash * 0.6f))
+    WeatherKind.SNOW -> clouds(t, SnowClouds, Color.White, Color(0xFFDCE6F0))
     WeatherKind.FOG -> fog(t)
+}
+
+/** What comes down from them. Behind [texts] only as much of it is left as they can bear. */
+internal fun DrawScope.weatherFalls(kind: WeatherKind, t: Float, flash: Float, texts: List<Rect>) {
+    fun quiet(behind: Float) = Quiet(texts, behind, 18.dp.toPx())
+    when (kind) {
+        WeatherKind.RAIN -> rain(t, 1f, 0.22f, quiet(0.27f))
+        WeatherKind.STORM -> { rain(t, 1.3f, 0.36f, quiet(0.17f)); bolt(t, flash, quiet(0.03f)) }
+        WeatherKind.SNOW -> snow(t, quiet(0.05f))
+        else -> Unit
+    }
 }
 
 /** A steady pseudo-random number in 0..1 for item [i]: the same every frame, different per [salt]. */
@@ -95,7 +108,7 @@ private fun DrawScope.cloud(cx: Float, cy: Float, s: Float, top: Color, bottom: 
 }
 
 /** Rain in three depths: far drops are short, thin and slow, near ones long, bright and fast, with a small ring where they land. */
-private fun DrawScope.rain(t: Float, force: Float, slant: Float) {
+private fun DrawScope.rain(t: Float, force: Float, slant: Float, quiet: Quiet) {
     val u = 1.dp.toPx()
     val w = size.width; val h = size.height
     // count, length, speed (dp per second), brightness, width
@@ -107,55 +120,66 @@ private fun DrawScope.rain(t: Float, force: Float, slant: Float) {
             val progress = ((t * speed / travel) + rnd(i, depth + 1)) % 1f
             val y = progress * travel - length
             val x = rnd(i, depth + 11) * (w + 40 * u) - slant * y
-            drawLine(Color(0xFFCFE4FF).copy(alpha = l[3]), Offset(x, y), Offset(x - slant * length, y + length), strokeWidth = l[4] * u, cap = StrokeCap.Round)
+            val alpha = l[3] * quiet.at(x - slant * length, y, x, y + length)
+            drawLine(Color(0xFFCFE4FF).copy(alpha = alpha), Offset(x, y), Offset(x - slant * length, y + length), strokeWidth = l[4] * u, cap = StrokeCap.Round)
             if (depth == 2 && progress > 0.9f) {
                 val p = (progress - 0.9f) / 0.1f
-                drawOval(Color(0xFFCFE4FF).copy(alpha = 0.35f * (1f - p)), Offset(x - slant * length - 7 * u * p, h - 5 * u - 2 * u * p), Size(14 * u * p, 4 * u * p), style = Stroke(1 * u))
+                val at = Offset(x - slant * length - 7 * u * p, h - 5 * u - 2 * u * p); val ring = Size(14 * u * p, 4 * u * p)
+                drawOval(Color(0xFFCFE4FF).copy(alpha = 0.35f * (1f - p) * quiet.at(at.x, at.y, at.x + ring.width, at.y + ring.height)), at, ring, style = Stroke(1 * u))
             }
         }
     }
 }
 
-/**
- * Lightning: every few seconds, at an irregular moment, a jagged bolt drops from the clouds and the sky lights up
- * twice in quick succession, fading out instead of switching off. Returns how bright the flash is right now (0..1).
- */
-private fun DrawScope.lightning(t: Float): Float {
-    val u = 1.dp.toPx()
-    val period = 5.5f
-    val strike = floor(t / period).toInt()
-    val since = t - strike * period - (1f + rnd(strike, 3) * 2.5f)
+private const val StormPeriod = 5.5f
+
+/** How bright a storm is lit up right now (0..1): every few seconds, at an irregular moment, twice in quick succession and fading out instead of switching off. */
+internal fun flash(t: Float): Float {
+    val strike = floor(t / StormPeriod).toInt()
+    val since = t - strike * StormPeriod - (1f + rnd(strike, 3) * 2.5f)
     fun pulse(d: Float) = if (d < 0f) 0f else exp(-d * 13f)
-    val flash = max(pulse(since), 0.65f * pulse(since - 0.17f))
-    if (flash < 0.02f) return 0f
-    drawRect(Color(0xFFDDE8FF).copy(alpha = 0.26f * flash))
-    val path = Path()
-    var x = size.width * (0.22f + 0.5f * rnd(strike, 7)); var y = size.height * 0.20f
-    path.moveTo(x, y)
-    val steps = 6
-    repeat(steps) { j ->
-        x += (rnd(strike * 31 + j, 5) - 0.5f) * 34 * u
-        y += (size.height * 0.62f) / steps
-        path.lineTo(x, y)
+    return max(pulse(since), 0.65f * pulse(since - 0.17f)).takeIf { it >= 0.02f }?.coerceAtMost(1f) ?: 0f
+}
+
+/** The jagged bolt that belongs to a [flash]. It drops where the texts leave the most room. */
+private fun DrawScope.bolt(t: Float, flash: Float, quiet: Quiet) {
+    if (flash == 0f) return
+    val u = 1.dp.toPx()
+    val strike = floor(t / StormPeriod).toInt()
+    val (start, room) = quiet.gap(size.width, rnd(strike, 7))
+    val stray = (room - 4 * u).coerceIn(6 * u, 34 * u)
+    val steps = 7
+    val corners = List(steps + 1) { j ->
+        Offset(start + if (j == 0) 0f else (rnd(strike * 31 + j, 5) - 0.5f) * 2 * stray * (0.5f + 0.5f * j / steps), size.height * (0.08f + 0.80f * j / steps))
     }
-    drawPath(path, Color(0xFFBFD4FF).copy(alpha = 0.45f * flash), style = Stroke(7 * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
-    drawPath(path, Color.White.copy(alpha = flash.coerceAtMost(1f)), style = Stroke(2.2f * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
-    return flash
+    // A glow and the bolt in it, in short pieces that are each as strong as their own place allows. One layer each, so that no joint shows.
+    listOf(Triple(9f, Color(0xFFBFD4FF), 0.40f), Triple(2.4f, Color.White, 1f)).forEach { (width, color, strength) ->
+        drawContext.canvas.saveLayer(size.toRect(), Paint().apply { alpha = strength * flash })
+        corners.zipWithNext { a, b ->
+            repeat(5) { i ->
+                val from = lerp(a, b, i / 5f); val to = lerp(a, b, (i + 1) / 5f); val half = width * u / 2
+                val near = quiet.at(minOf(from.x, to.x) - half, from.y - half, maxOf(from.x, to.x) + half, to.y + half)
+                drawLine(color.copy(alpha = near), from, to, width * u, StrokeCap.Round)
+            }
+        }
+        drawContext.canvas.restore()
+    }
 }
 
 /** Snow in three depths, each flake swaying on its own; a pale glow gathers along the ground. */
-private fun DrawScope.snow(t: Float) {
+private fun DrawScope.snow(t: Float, quiet: Quiet) {
     val u = 1.dp.toPx()
     val w = size.width; val h = size.height
-    drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.20f)), h - 34 * u, h), Offset(0f, h - 34 * u), Size(w, 34 * u))
+    drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.35f)), h - 14 * u, h), Offset(0f, h - 14 * u), Size(w, 14 * u))
     // count, radius, fall (dp per second), sway, brightness
-    val layers = arrayOf(floatArrayOf(20f, 1.3f, 16f, 5f, 0.50f), floatArrayOf(16f, 2.1f, 26f, 8f, 0.75f), floatArrayOf(10f, 3.1f, 38f, 11f, 0.95f))
+    val layers = arrayOf(floatArrayOf(34f, 1.3f, 16f, 5f, 0.55f), floatArrayOf(26f, 2.1f, 26f, 8f, 0.80f), floatArrayOf(15f, 3.1f, 38f, 11f, 0.95f))
     layers.forEachIndexed { depth, l ->
         val travel = h + 12 * u
         repeat(l[0].toInt()) { i ->
             val y = ((t * l[2] * u / travel) + rnd(i, depth + 21)) % 1f * travel - 6 * u
             val x = rnd(i, depth + 31) * w + sin(t * (0.6f + 0.5f * rnd(i, 41)) + i * 1.3f) * l[3] * u
-            drawCircle(Color.White.copy(alpha = l[4]), l[1] * u, Offset(x, y))
+            val r = l[1] * u
+            drawCircle(Color.White.copy(alpha = l[4] * quiet.at(x - r, y - r, x + r, y + r)), r, Offset(x, y))
         }
     }
 }

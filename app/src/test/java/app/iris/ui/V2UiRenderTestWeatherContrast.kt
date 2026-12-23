@@ -35,6 +35,7 @@ import app.iris.assistant.WeatherKind
 import app.iris.skills.Glance
 import app.iris.ui.today.Today
 import app.iris.ui.today.TodayDay
+import app.iris.ui.weather.SkyTexts
 import app.iris.ui.weather.SunPlace
 import app.iris.ui.weather.weatherSky
 import com.anisync.android.presentation.home.cards.GlanceCard
@@ -91,8 +92,11 @@ class V2UiRenderTestWeatherContrast {
             // Where the texts are does not depend on the weather, and their colour not on the theme.
             val (size, texts) = listOf(false, true).map { dark = it; compose.waitForIdle(); texts() }.also { assertEquals(it[0], it[1]) }.first()
             assertTrue(name, texts.size >= 4)
+            // What the sky itself knows of them: it has to keep quiet behind each one.
+            val known = compose.onNode(SemanticsMatcher.keyIsDefined(SkyTexts.Key)).fetchSemanticsNode().config[SkyTexts.Key].all
+            assertEquals(name, texts.size, known.size)
             WeatherKind.entries.forEach { kind ->
-                val (at, contrast) = lowest(kind, shown.first, size, texts)
+                val (at, contrast) = lowest(kind, shown.first, size, texts, known)
                 if (contrast < 4.5f) low += "$name, $kind: $contrast at $at"
             }
         }
@@ -111,7 +115,7 @@ class V2UiRenderTestWeatherContrast {
     }
 
     /** The brightest point behind any of [texts] at any time: clouds need two and a half minutes for their way, a bolt a tenth of a second. */
-    private fun lowest(kind: WeatherKind, sun: SunPlace, size: Size, texts: List<Pair<String, Rect>>): Pair<String, Float> {
+    private fun lowest(kind: WeatherKind, sun: SunPlace, size: Size, texts: List<Pair<String, Rect>>, known: List<Rect>): Pair<String, Float> {
         val bitmap = Bitmap.createBitmap(size.width.toInt(), size.height.toInt(), Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap.asImageBitmap())
         val scope = CanvasDrawScope()
@@ -119,7 +123,7 @@ class V2UiRenderTestWeatherContrast {
         var brightest = 0f; var where = ""
         val times = if (kind == WeatherKind.STORM) List(330) { it * .05f } else List(150) { it * 1f }
         times.forEach { t ->
-            scope.draw(Density(1f), LayoutDirection.Ltr, canvas, size) { weatherSky(kind, t, sun) }
+            scope.draw(Density(1f), LayoutDirection.Ltr, canvas, size) { weatherSky(kind, t, sun, known) }
             bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
             texts.forEach { (text, box) ->
                 for (y in box.top.toInt() until box.bottom.toInt().coerceAtMost(bitmap.height)) for (x in box.left.toInt() until box.right.toInt()) {

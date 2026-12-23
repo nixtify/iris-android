@@ -40,9 +40,11 @@ Startbildschirm in `now/home-*` ist aus den echten Bausteinen so zusammengesetzt
 - Schwebende Eingabeleiste und Mikrofon (`IrisFloating.kt`), Verlauf mit Folgen der neuesten Zeile (`ChatFollow.kt`).
 - Weiße Schrift auf dem Himmel (`WeatherSky`: Heute, Wetter-, Wochen-, Stunden- und Übersichtskarte) hat überall mindestens
   4,5:1, bei jedem Wetter und zu jeder Zeit; `V2UiRenderTestWeatherContrast` misst jeden Punkt hinter jedem Text. Der Himmel
-  ist dafür ein ruhiger, dunkler Verlauf in der Farbe des Wetters, Wolken, Regen und Schnee sind nur angedeutet. Hell bleibt
-  die Sonne: neben der Überschrift (die lässt `SunRoom` frei) oder in Heute halb hinter der Ecke. Text auf dem Himmel ist
-  deckend weiß, Abstufung nur über Größe und Stärke.
+  ist dafür ein ruhiger, dunkler Verlauf in der Farbe des Wetters, Wolken und Nebel sind nur angedeutet. Kräftig ist, was neben
+  dem Text Platz hat: die Sonne neben der Überschrift (die lässt `SunRoom` frei) oder in Heute halb hinter der Ecke, der Blitz
+  in der breitesten Lücke zwischen den Texten, Tropfen und Flocken überall, wo keine Schrift steht. Hinter der Schrift werden
+  sie über 18 dp weich leiser. Dafür trägt jeder Text auf dem Himmel `Modifier.onSky()`; fehlt es, fällt der Test. Text auf dem
+  Himmel ist deckend weiß, Abstufung nur über Größe und Stärke.
 
   ![Alle Karten mit Himmel bei Sonne, Wolken, Regen, Gewitter, Schnee und Nebel](design/now/weather.png)
 
