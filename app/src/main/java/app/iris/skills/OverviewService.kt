@@ -68,7 +68,7 @@ class OverviewService(
         val alarmText = alarm?.takeIf { it.toLocalDate() == today || it.toLocalDate() == today.plusDays(1) }?.let {
             ClockFormat.withSuffix(context, it.toLocalTime(), locale)
         }
-        val card = try { weather.card(RoutedIntent(IntentKind.WEATHER, DateSlot(today, Period.DAY)), locale) } catch (_: Exception) { null }
+        val card = try { if (day == LocalDate.now()) weather.today(locale) else weather.card(RoutedIntent(IntentKind.WEATHER, DateSlot(day, Period.DAY)), locale) } catch (_: Exception) { null }
         return Glance(DailyOverview.dateText(today, locale), card, events, alarmText, if (card == null) weather.notice() else null)
     }
 
@@ -88,6 +88,8 @@ class OverviewService(
                             e.title,
                             if (e.allDay) null else Instant.ofEpochMilli(e.begin).atZone(ZoneId.systemDefault()).format(fmt) + (if (!en && ClockFormat.is24(context, locale)) " Uhr" else ""),
                             e.allDay,
+                            begin = e.begin,
+                            end = e.end,
                         )
                     })
                 }

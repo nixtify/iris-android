@@ -14,6 +14,7 @@
 - **When the online AI fails** and the phone does not step in, the answer names the reason, opens the settings and can send the same words again.
 - **Default model at Venice:** Qwen 4 35B A3B, if Venice's catalog lists it. A model you chose, or an E2EE model you approved, stays.
 - **Your own server:** a switch says whether its model can use tools.
+- **Your day stays at the top of the chat and makes room.** Weather, the next three events and the next alarm stand above the conversation. Scrolling, a tap, the keyboard or an answer that needs the room folds them into one line with the weather and the next event; at the start of the chat, or with a tap, they open again.
 - **Motion in three levels.** With "Bouncy motion" off, things now move calmly instead of jumping, and decoration holds still. With Android's "Remove animations" on, nothing travels, grows or turns.
 - **Venice AI: every model, not only E2EE.** The model list shows Venice's live catalog in three groups: E2EE (encrypted, verified runtime, slower), private (text over TLS to Venice, fast, for example Qwen 4 35B A3B) and anonymized (forwarded to the model's maker; off until you switch it on). An E2EE model never falls back to plaintext. Both ways run through the Rust core.
 - **Thinking level per model.** For thinking models: model default, off (fastest, the start setting) or exactly the levels Venice lists for that model (for example low, high, max). Iris reads them from Venice's catalog, so a model that gains levels shows them on the next visit to the settings.

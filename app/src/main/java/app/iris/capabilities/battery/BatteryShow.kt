@@ -19,6 +19,7 @@ import org.json.JSONObject
  */
 internal class BatteryShow @Inject constructor(@ApplicationContext private val context: Context) : Capability {
     override val action = "battery.show"
+    override val endsWithTurn = true
 
     override suspend fun run(args: HostArgs): HostResult {
         val device = DeviceService(context)

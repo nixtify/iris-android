@@ -7,6 +7,7 @@ import app.iris.assistant.ChatCard
 import app.iris.skills.localized
 import java.util.Locale
 import java.util.concurrent.ConcurrentLinkedQueue
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -44,7 +45,7 @@ class HostTurn(context: Context, val lang: String, private val view: TurnView = 
     private val current = ThreadLocal<Call?>()
     private val statusLine = Any()
     private var working = 0
-    private val stoppable = SupervisorJob()
+    private val job = SupervisorJob()
 
     /** Something was done or looked up on the phone in this turn: its request must not be carried out from the beginning again. */
     @Volatile var acted = false
@@ -57,8 +58,16 @@ class HostTurn(context: Context, val lang: String, private val view: TurnView = 
     /** Shows [card] with the answer; null shows nothing. */
     fun show(card: ChatCard?) { card?.let { shown += it; current.get()?.cards?.add(it) } }
 
-    /** Shows [card] at once, because the app it belongs to is about to cover the conversation. */
-    fun showLeaving(card: ChatCard) { show(card); view.leaving(card) }
+    /** Shows [card] at once, because the app it belongs to is about to cover the conversation. After [stop] the next line is already there. */
+    fun showLeaving(card: ChatCard) { left = true; show(card); if (!stopped) view.leaving(card) }
+
+    /** Another app took the screen for this turn. */
+    @Volatile private var left = false
+    /** Why the line of this turn ended, once it did. */
+    @Volatile internal var end: LineEnd? = null
+
+    /** The turn is over only because an app it opened covers the chat. The user did not end it. */
+    internal val coveredByItsApp: Boolean get() = left && end?.onlyCovered == true
 
     /** The cards of the turn so far, in the order they were shown. */
     fun cards(): List<ChatCard> = shown.toList()
@@ -69,14 +78,27 @@ class HostTurn(context: Context, val lang: String, private val view: TurnView = 
 
     fun status(id: Int) = synchronized(statusLine) { view.status(string(id)) }
 
+    /** The user ended the turn: nothing begins any more. */
+    val stopped: Boolean get() = !job.isActive
+
     /** The model's text so far. After [stop] nobody waits for it any more. */
-    fun write(text: String) { if (stoppable.isActive) this.text.write(text) }
+    fun write(text: String) { if (!stopped) this.text.write(text) }
 
-    /** The user ended the turn: what runs in [untilStopped] ends, everything else is finished. */
-    fun stop() = stoppable.cancel()
+    /** The user ended the turn: what runs in [stoppable] is cancelled, everything else is finished. */
+    fun stop() = job.cancel()
 
-    /** For a long lookup that changes nothing: it fails with a CancellationException as soon as the user ends the turn. */
-    internal suspend fun <T> untilStopped(lookup: suspend () -> T): T = CoroutineScope(stoppable + Dispatchers.IO).async { lookup() }.await()
+    /**
+     * Cancels [work] when the user ends the turn, and begins nothing after that. What [work] still finishes counts: its result is
+     * returned although the turn is over.
+     */
+    internal suspend fun <T : Any> stoppable(work: suspend () -> T): T {
+        var result: T? = null
+        try { withContext(job) { result = work() } } catch (e: CancellationException) { if (result == null) throw e }
+        return result!!
+    }
+
+    /** For a long lookup of an action without a capability: it fails with a CancellationException as soon as the user ends the turn. */
+    internal suspend fun <T> untilStopped(lookup: suspend () -> T): T = CoroutineScope(job + Dispatchers.IO).async { lookup() }.await()
 
     /** Runs the action [id]; the status line goes when the last one running at the same time is done. */
     internal suspend fun <T> during(id: String, args: String, action: suspend () -> T): T {
