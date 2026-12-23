@@ -33,6 +33,8 @@ import org.stypox.dicio.iris.provider.OpenRouterClient
 internal class FakeModel(private val context: Context) {
     /** What the model was sent, oldest first. */
     val asked: MutableList<JSONObject> = Collections.synchronizedList(mutableListOf())
+    /** Something that happens on the phone while the model works, once [asked] holds the new request. */
+    @Volatile var onRequest: () -> Unit = {}
     private val script = ConcurrentLinkedQueue<(Interceptor.Chain) -> Response>()
 
     /** The user set up their server, agreed to it, and is online; by default every request goes to the model and the phone steps in. */
@@ -109,6 +111,7 @@ internal class FakeModel(private val context: Context) {
 
     private fun serve(chain: Interceptor.Chain): Response {
         asked += JSONObject(Buffer().also { chain.request().body!!.writeTo(it) }.readUtf8())
+        onRequest()
         return (script.poll() ?: error("the model was asked more often than the test expects"))(chain)
     }
 

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ring_silent_title">Klingelt nicht</string>
+    <string name="ring_late_title">Klingelt vielleicht zu spät</string>
+    <string name="ring_solved_title">Erlaubt</string>
+    <string name="ring_timer_not_set">Der Timer wurde nicht gestellt.</string>
+    <string name="ring_timer_silent">Der Timer läuft, klingelt aber nicht.</string>
+    <string name="ring_reminder_silent">Die Erinnerung ist gespeichert, klingelt aber nicht.</string>
+    <string name="ring_late">Timer und Erinnerungen können zu spät kommen.</string>
+    <string name="ring_reason_notifications">Iris darf keine Benachrichtigungen zeigen.</string>
+    <string name="ring_reason_channel">Diese Art von Benachrichtigung ist für Iris ausgeschaltet.</string>
+    <string name="ring_reason_battery">Android schränkt den Akkuverbrauch von Iris ein. Dann klingelt es vielleicht erst, wenn du Iris öffnest, nach einem Neustart auf jeden Fall. Erlaube unter „Akku“ die Nutzung im Hintergrund.</string>
+    <string name="ring_reason_exact">Iris darf keine genauen Alarme stellen.</string>
+    <string name="ring_reason_refused_timer">Android hat den Alarm nicht angenommen. Bitte stell den Timer noch einmal.</string>
+    <string name="ring_reason_refused_reminder">Android hat den Alarm nicht angenommen. Iris versucht es beim nächsten Öffnen der App wieder.</string>
+    <string name="ring_allow">Erlauben</string>
+    <string name="ring_open_settings">Einstellung öffnen</string>
+    <string name="ring_solved">Timer und Erinnerungen klingeln jetzt pünktlich.</string>
+    <string name="ring_solved_timer">Timer klingeln jetzt. Bitte stell den Timer noch einmal.</string>
+    <string name="access_notifications_title">Zugriff fehlt</string>
+    <string name="access_notifications_text">Iris braucht Zugriff auf die Benachrichtigungen anderer Apps, um Nachrichten vorzulesen und zu sehen, was gerade läuft.</string>
+    <string name="access_notifications_solved">Iris kann die Benachrichtigungen anderer Apps jetzt lesen. Bitte frag noch einmal.</string>
+    <string name="library_battery">Akkuverbrauch eingeschränkt</string>
+</resources>

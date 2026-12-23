@@ -15,6 +15,7 @@ import app.iris.assistant.ChatCard
 import app.iris.assistant.Remedy
 import app.iris.local.EntryKind
 import app.iris.local.LocalStore
+import app.iris.local.Phone.allowNotifications
 import java.time.LocalDate
 import java.util.Locale
 import org.json.JSONArray
@@ -44,6 +45,7 @@ class AgentTurnTest {
     @Before fun setUp() {
         Locale.setDefault(Locale.GERMAN)
         EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }
+        allowNotifications(context)
         model.connect()
         assistant = Assistant(context)
     }

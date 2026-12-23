@@ -9,6 +9,7 @@ import app.iris.agent.host.HostActions
 import app.iris.brain.BrainRuntime
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
+import app.iris.local.RingFinding
 import app.iris.log.IrisLog
 import app.iris.skills.UntisService
 import okhttp3.OkHttpClient
@@ -29,6 +30,8 @@ class CoreReply(
     val text: String, val ok: Boolean, val skill: String, val intent: String, val entries: List<LocalEntry>, val cardTitle: String,
     /** The core asked a question of its own (a confirmation); the answer goes back to the core. */
     val asks: Boolean = false,
+    /** Timers and reminders this sentence planned that will not ring as asked. */
+    val rings: List<RingFinding> = emptyList(),
 )
 
 /** The Rust core (core/ in this repository), loaded on first use. */
@@ -36,6 +39,7 @@ object CoreBridge {
     private var parts: AgentParts? = null
     private val core: IrisCore? get() = parts?.core
     private var broken = false
+    private val rings = RingNotes()
 
     /** Whether a skill of the core is waiting for an answer (the microphone should open again). */
     @Synchronized
@@ -67,7 +71,7 @@ object CoreBridge {
         val actions = untisForTests?.let { HostActions(app, it) } ?: HostActions(app)
         val http = modelClientForTests?.let { AgentHttp(app, it) } ?: AgentHttp(app)
         val text = AgentText()
-        val core = IrisCore(WatchedPhone(AndroidPhone(app, actions, text)) { actions.turn })
+        val core = IrisCore(WatchedPhone(AndroidPhone(app, actions, text, rings)) { actions.turn })
         core.setHttp(http)
         BrainFiles.dir(app)?.let { dir -> core.setBrain(dir.absolutePath, BrainFiles.library()) }
         AgentParts(core, http, actions, text).also { parts = it }
@@ -146,10 +150,11 @@ object CoreBridge {
         if (broken) return null
         return try {
             val engine = engine(context)
+            rings.begin()
             val json = JSONObject(call(engine))
             // the core's own classifier may have loaded the network for this sentence: its idle time starts again
             if (engine.brainLoaded()) BrainRuntime.used()
-            if (json.getString("kind") == "unhandled") null else reply(json)
+            if (json.getString("kind") == "unhandled") null else reply(json, rings.end(context))
         } catch (e: Throwable) {
             // A missing or broken native library must never take the assistant down: the Kotlin path answers.
             unavailable(e); null
@@ -157,7 +162,7 @@ object CoreBridge {
     }
 
     /** A reply of the core's skills, as `process` and the `replies` of a turn give it. */
-    internal fun reply(json: JSONObject): CoreReply {
+    internal fun reply(json: JSONObject, rings: List<RingFinding> = emptyList()): CoreReply {
         val card = json.optJSONObject("card")
         val entries = when (card?.optString("type")) {
             "entries" -> card.getJSONArray("items").let { a -> List(a.length()) { entryOf(a.getJSONObject(it)) } }
@@ -165,7 +170,7 @@ object CoreBridge {
             else -> emptyList()
         }
         return CoreReply(json.getString("text"), json.getString("kind") != "failed", json.optString("skill"), json.optString("intent"), entries, card?.optString("title").orEmpty(),
-            asks = json.getString("kind") == "question")
+            asks = json.getString("kind") == "question", rings = rings)
     }
 
     internal fun entryOf(o: JSONObject) = LocalEntry(
