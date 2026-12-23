@@ -10,9 +10,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
@@ -43,9 +48,10 @@ private val StaysPut = object : BringIntoViewSpec {
  *
  * @param header fills the height it is given; every size and alpha in it is a function of the collapse fraction, from 0 (fully
  *   open) to 1 (only the bar), so nothing in it jumps.
- * @param belowHeader an optional strip, for example tabs, that hangs on the header's lower edge and is always [belowHeight] tall. The
- *   height is given and not measured: a list that stands at its end would use the first picture without it to scroll back.
- *   The header can be swiped like the list itself; the strip cannot, so that tabs keep their own gestures.
+ * @param belowHeader an optional strip, for example tabs, that hangs on the header's lower edge. The header can be swiped like the
+ *   list itself; the strip cannot, so that tabs keep their own gestures.
+ * @param belowHeight how tall the strip is. Null: as tall as it turns out, which is known from the second picture on; a list that
+ *   comes back to a place at its end would use the first one to scroll up by that much, so give it where it is known.
  * @param content receives the space the header and the strip take from the top; a list uses it as the top of its
  *   `contentPadding`. It has to scroll with the state's list, inside this layout, for the header to follow the finger.
  */
@@ -55,17 +61,20 @@ fun CollapsibleHeaderLayout(
     header: @Composable (collapseFraction: Float) -> Unit,
     modifier: Modifier = Modifier,
     belowHeader: (@Composable () -> Unit)? = null,
-    belowHeight: Dp = 0.dp,
+    belowHeight: Dp? = null,
     content: @Composable (topPadding: Dp) -> Unit,
 ) {
-    val height = with(LocalDensity.current) { state.heightPx.toDp() }
+    val density = LocalDensity.current
+    val height = with(density) { state.heightPx.toDp() }
+    var measured by remember { mutableIntStateOf(0) }
     // Header and strip are drawn over the content and stand after it here; TalkBack reads them first, from top to bottom.
     Box(modifier.semantics { isTraversalGroup = true }) {
         Box(Modifier.fillMaxSize().nestedScroll(state.connection)) {
-            content(height + if (belowHeader == null) 0.dp else belowHeight)
+            content(height + if (belowHeader == null) 0.dp else belowHeight ?: with(density) { measured.toDp() })
         }
         if (belowHeader != null) Box(
-            Modifier.fillMaxWidth().offset { IntOffset(0, state.heightPx.roundToInt()) }.height(belowHeight).readBefore(-1f),
+            Modifier.fillMaxWidth().offset { IntOffset(0, state.heightPx.roundToInt()) }
+                .then(if (belowHeight != null) Modifier.height(belowHeight) else Modifier.onSizeChanged { measured = it.height }).readBefore(-1f),
         ) { belowHeader() }
         Box(
             Modifier.fillMaxWidth().height(height).readBefore(-2f).onGloballyPositioned { state.placed(it.size.height) }.scrollsWithTheList(state),
