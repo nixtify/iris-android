@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.iris.core.CoreBridge
 import app.iris.local.EntryKind
 import app.iris.local.LocalStore
+import app.iris.local.Phone.allowNotifications
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -21,7 +22,7 @@ class CoreBridgeTestQuestions {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)
 
-    @Before fun empty() { CoreBridge.reset(); EntryKind.entries.forEach { k -> store.all(k).forEach { store.delete(it.id) } } }
+    @Before fun empty() { allowNotifications(context); CoreBridge.reset(); EntryKind.entries.forEach { k -> store.all(k).forEach { store.delete(it.id) } } }
 
     @Test fun dismissingAQuestionKeepsTheTimers() {
         assertTrue(CoreBridge.ask(context, "Stell einen Timer auf 10 Minuten", "de")!!.ok)

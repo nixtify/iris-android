@@ -22,8 +22,10 @@ sealed interface AgentResult {
 
     enum class Fallback { LOCAL, LOCAL_WITH_NOTICE, ERROR }
 
-    /** An action that was tried; [ok]: it worked. */
-    data class Action(val id: String, val args: JSONObject, val ok: Boolean)
+    /** An action that was tried, and the [result] the model read: data, never a sentence. [ok]: it worked. */
+    data class Action(val id: String, val args: JSONObject, val result: JSONObject = JSONObject()) {
+        val ok: Boolean get() = result.optBoolean("ok")
+    }
 
     /** The [actions] tried so far, and what the core's own skills said to them (with their entries). */
     data class Done(val actions: List<Action> = emptyList(), val replies: List<CoreReply> = emptyList())
@@ -32,8 +34,8 @@ sealed interface AgentResult {
         fun parse(json: JSONObject): AgentResult {
             val reason = json.optString("reason")
             val done = Done(
-                json.optJSONArray("done").rows { Action(it.optString("id"), it.optJSONObject("args") ?: JSONObject(), it.optJSONObject("result")?.optBoolean("ok") ?: false) },
-                json.optJSONArray("replies").rows(CoreBridge::reply),
+                json.optJSONArray("done").rows { Action(it.optString("id"), it.optJSONObject("args") ?: JSONObject(), it.optJSONObject("result") ?: JSONObject()) },
+                json.optJSONArray("replies").rows { CoreBridge.reply(it) },
             )
             return when (json.optString("kind")) {
                 "local" -> Local(json.optBoolean("offline"), reason)

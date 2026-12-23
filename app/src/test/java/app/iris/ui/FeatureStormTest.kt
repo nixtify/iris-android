@@ -7,11 +7,13 @@ import app.iris.capabilities.HiltTestApp
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
 import app.iris.local.LocalStore
+import app.iris.local.Phone.allowNotifications
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -26,6 +28,8 @@ import org.robolectric.annotation.Config
 class FeatureStormTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)
+    @Before fun allow() = allowNotifications(context)
+
     private val failures = mutableListOf<String>()
     private var checks = 0
     private var round = ""

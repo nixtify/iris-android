@@ -6,9 +6,11 @@ import app.iris.assistant.Assistant
 import app.iris.capabilities.HiltTestApp
 import app.iris.local.EntryKind
 import app.iris.local.LocalStore
+import app.iris.local.Phone.allowNotifications
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -20,6 +22,8 @@ import org.robolectric.annotation.Config
 class CoreBridgeTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)
+    @Before fun allow() = allowNotifications(context)
+
 
     // Robolectric makes a new Application per test: the core must talk to this one
     @org.junit.Before fun empty() { app.iris.core.CoreBridge.reset(); EntryKind.entries.forEach { k -> store.all(k).forEach { store.delete(it.id) } } }

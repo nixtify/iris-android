@@ -251,11 +251,10 @@ fun OnboardingScreen(
                         val pages = listOf(android.provider.Settings.ACTION_VOICE_INPUT_SETTINGS, android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS, android.provider.Settings.ACTION_SETTINGS)
                         for (page in pages) { if (runCatching { context.startActivity(android.content.Intent(page).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) break }
                     }
-                    if (Build.VERSION.SDK_INT >= 31) {
-                        val exactReady = remember(tick) { app.iris.local.ReminderScheduler(context).exactAllowed() }
-                        PermissionCard(Icons.Outlined.NotificationsActive, stringResource(R.string.setup_exact), stringResource(R.string.setup_exact_detail), exactReady) {
-                            runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, android.net.Uri.parse("package:${context.packageName}"))) }
-                        }
+                    // Only Android 12 lets the user take this away; everywhere else there is nothing to ask.
+                    val exactReady = remember(tick) { app.iris.local.ReminderScheduler(context).exactAllowed() }
+                    if (!exactReady) PermissionCard(Icons.Outlined.NotificationsActive, stringResource(R.string.setup_exact), stringResource(R.string.setup_exact_detail), false) {
+                        runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, android.net.Uri.parse("package:${context.packageName}"))) }
                     }
                 }
                 OnboardingStep.SERVICES -> StepScaffold(
