@@ -462,7 +462,8 @@ Bewegung von Ort und Größe nimmt `*SpatialSpec`, Alpha und Farbe nehmen `*Effe
 erfundenen Dauern für neue Bausteine. Der Kopf folgt dem Finger ohne Feder (Höhe direkt aus dem Scroll), nur das
 Einrasten federt.
 
-**Drei Stufen** (`IrisMotion` in `app.iris.ui.motion`; `ProvideMotionLevel` in jedem Fenster bestimmt die Stufe):
+**Drei Stufen** (`IrisMotion` in `app.iris.ui.motion`; `ProvideMotionLevel` bestimmt die Stufe in der App und im Overlay;
+ein Fenster ohne ihn, wie der Klingelbildschirm, läuft in der Stufe Voll):
 
 | Stufe | Auslöser | Verhalten |
 |---|---|---|

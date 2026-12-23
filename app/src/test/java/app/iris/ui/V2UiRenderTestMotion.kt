@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.MaterialShapes
@@ -175,6 +177,30 @@ class V2UiRenderTestMotion {
         compose.mainClock.advanceTimeBy(300)
         assertEquals(Color.Red.hashCode(), Color(picture("row").getPixel(40, 40)).hashCode())
     }
+
+    /** Rows as the library shows them, the first ten in view; the first one is deleted and the tenth moves up to the ninth place. */
+    private fun rowMovesUp(level: MotionLevel) {
+        var rows by mutableStateOf((0..11).toList())
+        show(level) {
+            LazyColumn { itemsIndexed(rows, key = { _, row -> row }) { index, row ->
+                Box(Modifier.orionReveal(index).fillMaxWidth().height(60.dp).background(Color.Red).testTag("row-$row"))
+            } }
+        }
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(1000)
+        val before = bounds("row-9")
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread { rows = rows.drop(1) }
+        repeat(6) { frame ->
+            compose.mainClock.advanceTimeByFrame()
+            val red = picture("row-9").run { getPixel(width / 2, height / 2) }
+            assertEquals("still there on frame $frame", android.graphics.Color.RED, red)
+        }
+        assertEquals("one row further up", before.top - before.height, bounds("row-9").top, 1f)
+    }
+    @Test fun aRowThatMovesUpStaysVisibleAtTheFullLevel() = rowMovesUp(MotionLevel.FULL)
+    @Test fun aRowThatMovesUpStaysVisibleAtTheCalmLevel() = rowMovesUp(MotionLevel.CALM)
+    @Test fun aRowThatMovesUpStaysVisibleAtTheReducedLevel() = rowMovesUp(MotionLevel.REDUCED)
 
     private fun pressedWidth(level: MotionLevel): Float {
         show(level) { Box(Modifier.testTag("outer").orionSpringClick { }) { Box(Modifier.size(200.dp).testTag("card")) } }
