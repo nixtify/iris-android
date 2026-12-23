@@ -30,6 +30,12 @@ data class LocalEntry(
     /** Time left on a timer at [now]: the stored rest while paused, otherwise up to [dueAt]. */
     fun leftAt(now: Long): Long = if (paused) remainingMs else ((dueAt ?: now) - now).coerceAtLeast(0)
 
+    /** Rings: open, with a time, and not paused. */
+    val rings: Boolean get() = (kind == EntryKind.TIMER || kind == EntryKind.REMINDER) && pending && dueAt != null && !paused
+
+    /** The times this entry rings, the next first; only a repeating one has more than one, and then without an end. */
+    fun times(): Sequence<Long> = generateSequence(this) { entry -> entry.dueAt?.let(entry::nextAfter) }.mapNotNull { it.dueAt }
+
     fun nextAfter(now: Long): LocalEntry? {
         val days = if (repeat.startsWith("days:")) repeat.removePrefix("days:").split(',').mapNotNull(String::toIntOrNull).filter { it in 1..7 }.toSet() else emptySet()
         if (dueAt == null || (repeat !in setOf("daily", "weekdays", "weekly") && days.isEmpty())) return null

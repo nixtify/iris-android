@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 /** A separate, versioned SQLite store; no destructive fallback or changes to other Iris databases. */
 class LocalStore(context: Context) {
     private val db = helper(context.applicationContext)
+    private val plan = RingPlan(context.applicationContext)
 
     fun all(kind: EntryKind? = null): List<LocalEntry> = query(kind?.let { "kind=?" }, kind?.let { arrayOf(it.name) })
     fun get(id: String): LocalEntry? = query("id=?", arrayOf(id)).firstOrNull()
@@ -38,6 +39,10 @@ class LocalStore(context: Context) {
         }
     }
     fun put(entry: LocalEntry) = synchronized(lock) {
+        write(entry)
+        if (entry.kind in RINGING) mirror()
+    }
+    private fun write(entry: LocalEntry) {
         require(entry.title.isNotBlank() && entry.title.length <= 500)
         require(entry.collection.length <= 100)
         val v = ContentValues().apply {
@@ -52,13 +57,17 @@ class LocalStore(context: Context) {
     fun putAll(entries: List<LocalEntry>) = synchronized(lock) {
         val writable = db.writableDatabase
         writable.beginTransaction()
-        try { entries.forEach(::put); writable.setTransactionSuccessful() }
+        try { entries.forEach(::write); writable.setTransactionSuccessful() }
         finally { writable.endTransaction() }
         changes.value += 1
+        if (entries.any { it.kind in RINGING }) mirror()
     }
     fun delete(id: String): Boolean = synchronized(lock) {
-        (db.writableDatabase.delete("entries", "id=?", arrayOf(id)) > 0).also { if (it) changes.value += 1 }
+        (db.writableDatabase.delete("entries", "id=?", arrayOf(id)) > 0).also { if (it) { changes.value += 1; mirror() } }
     }
+
+    /** The copy for the time between a restart and the first unlocking follows every change, whoever makes it. */
+    private fun mirror() = plan.mirror(all().filter { it.rings })
 
     private class Database(context: Context) : SQLiteOpenHelper(context, "iris-local.db", null, 3) {
         override fun onCreate(db: SQLiteDatabase) {
@@ -77,6 +86,7 @@ class LocalStore(context: Context) {
     }
     companion object {
         internal val lock = Any()
+        private val RINGING = setOf(EntryKind.REMINDER, EntryKind.TIMER)
         val changes = MutableStateFlow(0L)
         @Volatile private var database: Database? = null
         private fun helper(context: Context): Database = synchronized(lock) { database ?: Database(context).also { database = it } }

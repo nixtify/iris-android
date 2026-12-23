@@ -40,6 +40,10 @@ The SQLite record contains an ID, entry kind, title, list, due instant, zone, re
 
 Allow notifications in **Your entries**. If exact-alarm access is missing, Iris uses Android's inexact scheduling and says that delivery may be delayed. A blocked reminder remains pending and is replanned after returning to Iris. Notification channels can also be blocked separately in Android settings. Force-stopping an app prevents Android background delivery until the app is opened again.
 
+After a restart Android keeps an app's ordinary storage closed until the phone is unlocked for the first time. For that time Iris keeps a small plan in the device-protected storage: for each open timer or reminder its ID, its kind and when it rings (up to seven times of a repeating one), never a title. From it both ring before the unlocking; the notification says only "Reminder" or "Timer finished" and can be stopped without unlocking. After the unlocking the database counts again: what rang does not ring twice, reminders get their title without a sound, and the next time of a repeating one is planned.
+
+What comes more than a minute late names the time it was meant for. A timer that ended more than ten minutes ago is reported once instead of ringing for five minutes, and of a repeating reminder that was missed several times only the last one comes.
+
 A reminder notification has the actions **Done** and **In 10 minutes**; the second creates a new single reminder, so a repeating one keeps its rhythm. Delivered single reminders stay under Done for 30 days.
 
 A timer can be paused, resumed, made a minute longer, started again and stopped: with the buttons on its card in the conversation, in the sheet, on its notification, or by voice (`Pausiere den Timer.`, `Timer fortsetzen.`, `Verlängere den Timer um zwei Minuten.`, `Starte den Timer neu.`, `Stoppe den Timer.`). The Timers tab starts common lengths with one tap. A paused timer keeps its rest across restarts of the phone.
