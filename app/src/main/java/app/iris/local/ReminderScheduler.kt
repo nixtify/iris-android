@@ -270,6 +270,16 @@ class ReminderScheduler(private val context: Context) {
     /** Timers that have ended and still ring. */
     fun ringing(): List<LocalEntry> = LocalStore(context).all(EntryKind.TIMER).filter { !it.pending }
 
+    /**
+     * Whether a finished timer sounds as an alarm: its notification rings, which ends by itself (one that is only shown stays), and the
+     * user has not made it silent or given it another sound. Android plays the sound of one notification at a time, so several finished
+     * timers are one sound.
+     */
+    internal fun soundsAsAlarm(): Boolean = manager.activeNotifications.any { it.notification.channelId == TIMER_RING && it.notification.timeoutAfter > 0 } &&
+        manager.getNotificationChannel(TIMER_RING)?.let {
+            it.importance >= NotificationManager.IMPORTANCE_DEFAULT && it.sound != null && it.audioAttributes?.usage == AudioAttributes.USAGE_ALARM
+        } == true
+
     companion object {
         /** The channel as the system holds it (not as this code would create it) against what a timer needs. */
         internal fun ringProblemOf(channel: NotificationChannel): RingProblem? = when {
