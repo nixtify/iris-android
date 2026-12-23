@@ -102,6 +102,40 @@ class AgentStreamingTest {
         assertEquals(1, answers())
     }
 
+    /** The core puts the milk on the list by itself: the app does not know that step, and "Kalender" is over since the text. */
+    @Test fun theWordOfAnOldStepDoesNotComeBackAfterAText() {
+        FakeCalendar({}, FakeCalendar.event("Zahnarzt", tomorrow, 15, 16)).install(context)
+        model.calls("calendar_show" to JSONObject().put("date", "$tomorrow"))
+        val second = model.writes(); val third = model.writes()
+        chat.send("Was steht morgen an, und setz Milch auf die Einkaufsliste")
+        until("the word of the calendar") { line.busy && line.status == "Kalender" }
+        second.write("Um 15 Uhr der Zahnarzt."); shows("Um 15 Uhr der Zahnarzt.")
+        assertFalse(line.busy)
+        second.calls("list_add", JSONObject().put("list", "Einkaufsliste").put("items", JSONArray(listOf("Milch"))))
+        until("asks again") { model.asked.size == 3 && line.busy }
+        assertEquals(null, line.status)
+        third.write("Milch steht drauf."); third.done(); answered("Milch steht drauf.")
+    }
+
+    /** Of five days asked for at once the core runs four side by side; the fifth begins after the user has asked something else. */
+    @Test fun aCancelledTurnDoesNotSetItsWordBesideTheNextQuestion() {
+        val reading = CountDownLatch(4); val goOn = CountDownLatch(1); val fifth = CountDownLatch(5)
+        FakeCalendar({ reading.countDown(); fifth.countDown(); goOn.await(20, TimeUnit.SECONDS) }, FakeCalendar.event("Zahnarzt", tomorrow, 15, 16)).install(context)
+        model.calls(*Array(5) { "calendar_show" to JSONObject().put("date", "${tomorrow.plusDays(it.toLong())}") })
+        val pen = model.writes()
+        chat.send("Was habe ich in den nächsten Tagen vor?")
+        until("reads four days") { reading.count == 0L && line.status == "Kalender" }
+        chat.send("Was ist die Hauptstadt von Frankreich?")
+        ShadowLooper.idleMainLooper()
+        assertEquals(null, line.status)
+        val seen = mutableSetOf<String?>()
+        goOn.countDown()
+        until("reads the fifth") { seen += line.status; fifth.count == 0L }
+        until("asks the next question") { seen += line.status; model.asked.size == 2 }
+        pen.write("Paris."); pen.done(); answered("Paris.")
+        assertEquals(setOf<String?>(null), seen)
+    }
+
     /** What the cancelled request still delivers reaches neither the new line nor any other. */
     @Test fun aNewQuestionTakesTheHalfAnswerAway() {
         val old = model.writes(); val new = model.writes()

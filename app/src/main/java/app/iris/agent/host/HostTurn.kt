@@ -66,8 +66,13 @@ class HostTurn(context: Context, val lang: String, private val view: TurnView = 
     internal fun cardsOf(action: AgentResult.Action): List<ChatCard>? =
         calls.filter { it.id == action.id && it.args == action.args.toString() }.takeIf { it.isNotEmpty() }?.flatMap { it.cards }
 
-    /** The model's text so far. After [stop] nobody waits for it any more. */
-    fun write(text: String) { if (stoppable.isActive) this.text.write(text) }
+    /** The model's text so far. After [stop] nobody waits for it any more. With a new text the last step is over, and its word goes. */
+    fun write(text: String) {
+        if (!stoppable.isActive) return
+        val part = this.text.state.value.part
+        this.text.write(text)
+        if (this.text.state.value.part != part) view.status(null)
+    }
 
     /** The user ended the turn: what runs in [untilStopped] ends, everything else is finished. */
     fun stop() = stoppable.cancel()

@@ -51,13 +51,16 @@ internal class AgentAnswers(
     /** Where the model's answer to the current line grows. */
     private var text = AgentText()
 
-    private val view = object : TurnView {
-        override fun status(text: String?) { status.value = text }
+    @Volatile private var view = LineView()
+
+    /** All lines share one [status], so a cancelled turn that still finishes an action must not set its word beside the next line. */
+    private inner class LineView : TurnView {
+        override fun status(text: String?) { if (view === this) status.value = text }
         override fun leaving(card: ChatCard) { progress.value = card }
     }
 
     /** A new line of the user begins; the model's answer to it grows in [text]. */
-    fun begin(text: AgentText) { failure = null; notice = null; this.text = text }
+    fun begin(text: AgentText) { failure = null; notice = null; this.text = text; view = LineView() }
 
     /** Whether a request goes to the model only when the phone does not understand it. */
     val balanced: Boolean get() = AgentSettings.mode(context) == AgentSettings.Mode.BALANCED
