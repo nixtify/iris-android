@@ -1,5 +1,6 @@
 package app.iris.ui
 
+import android.Manifest
 import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
@@ -25,8 +26,10 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowSystemClock
+import org.stypox.dicio.iris.memory.ConversationLog
 import org.stypox.dicio.iris.memory.MemoryStore
 
 /** What the model may not do by itself: Iris asks, and only a yes lets it happen. */
@@ -69,6 +72,47 @@ class AgentConfirmTest {
         assertTrue(notes().isEmpty())
         assertTrue(model.results().single().getBoolean("ok"))
         assertFalse(assistant.awaitingAnswer)
+    }
+
+    @Test fun aYesToASimilarNameChangesNothingAndTheNextQuestionHasTheRealOne() {
+        MemoryStore.clear(context); MemoryStore.setUseMemory(context, true); MemoryStore.add(context, "Türcode 4711")
+        fun facts() = MemoryStore.read(context).trim()
+        model.calls("memory_forget" to JSONObject().put("fact", "Türcode 4712"))
+        assertEquals("Soll ich „Türcode 4712“ vergessen?", assistant.say("Vergiss den Türcode 4712").text)
+        model.calls("memory_forget" to JSONObject().put("fact", "Türcode 4711"))
+        assertEquals("Soll ich „Türcode 4711“ vergessen?", assistant.say("Ja").text)
+        assertEquals("fact_1: Türcode 4711", facts())
+        assertEquals("""["Türcode 4711"]""", model.results().last().getJSONArray("choices").toString())
+        model.says("Den Türcode 4711 habe ich vergessen.")
+        assertEquals("Den Türcode 4711 habe ich vergessen.", assistant.say("Ja").text)
+        assertEquals("", facts())
+        assertEquals("Türcode 4711", model.results().last().getString("fact"))
+    }
+
+    @Test fun anEntryWithPunctuationIsForgottenByItsOwnWords() {
+        MemoryStore.clear(context); MemoryStore.setUseMemory(context, true)
+        MemoryStore.add(context, "Arzttermin am 3. Mai, 8:30 Uhr"); MemoryStore.add(context, "Arzttermin am 8. Mai, 8:30 Uhr")
+        model.calls("memory_forget" to JSONObject().put("fact", "Arzttermin am 3. Mai, 8:30 Uhr"))
+        assertEquals("Soll ich „Arzttermin am 3. Mai, 8:30 Uhr“ vergessen?", assistant.say("Vergiss den Arzttermin am 3. Mai").text)
+        model.says("Den Termin am 3. Mai habe ich vergessen.")
+        assistant.say("Ja")
+        assertEquals("Arzttermin am 3. Mai, 8:30 Uhr", model.results().last().getString("fact"))
+        val left = MemoryStore.read(context)
+        assertTrue(left, "8. Mai" in left && "3. Mai" !in left)
+    }
+
+    @Test fun whoIsToBeCalledIsNotKeptInTheConversationLog() {
+        ConversationLog.setEnabled(context, true); ConversationLog.clear(context)
+        shadowOf(context).grantPermissions(Manifest.permission.READ_CONTACTS)
+        val who = "Beispielname (Mobil, ...1234)"
+        model.calls("call_start" to JSONObject().put("contact", who))
+        assertEquals("Soll ich $who anrufen?", assistant.say("Ruf Beispielname an").text)
+        assertEquals("Sag bitte ja oder nein. Soll ich $who anrufen?", assistant.say("Banane").text)
+        model.says("Gut, ich rufe $who nicht an.")
+        assistant.say("Nein")
+        val kept = ConversationLog.read(context)
+        assertEquals(3, kept.size)
+        assertEquals(emptyList<String>(), kept.map { it.json().toString() }.filter { "Beispielname" in it || "...1234" in it })
     }
 
     @Test fun aNoDoesNot() {
