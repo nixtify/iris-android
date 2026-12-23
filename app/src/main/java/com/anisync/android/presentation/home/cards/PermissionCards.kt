@@ -73,7 +73,11 @@ fun RingCard(card: ChatCard.Ring, modifier: Modifier = Modifier) {
     val solved = open == null && !refused
     AllowCard(
         title = stringResource(when { solved -> R.string.ring_solved_title; open?.onlyLate == true -> R.string.ring_late_title; open == RingObstacle.SOUND -> R.string.ring_soundless_title; else -> R.string.ring_silent_title }),
-        lines = if (solved) listOf(solved(card.findings)) else card.findings.flatMap { standing(it, open, access) }.sortedByDescending { it.outcome }.map { outcome(it) }.distinct() + reason(open, card.findings, access),
+        lines = when {
+            solved -> listOf(solved(card.findings))
+            open == RingObstacle.SOUND -> card.findings.sortedByDescending { it.outcome }.mapNotNull { onlyMuted(it, access) }.distinct() + reason(open, card.findings, access)
+            else -> card.findings.flatMap { standing(it, open) }.sortedByDescending { it.outcome }.map { outcome(it) }.distinct() + reason(open, card.findings, access)
+        },
         button = open?.let { stringResource(if (it == RingObstacle.NOTIFICATIONS) R.string.ring_allow else R.string.ring_open_settings) },
         solved = solved, modifier = modifier.testTag("ring-card"),
     ) {
@@ -112,14 +116,24 @@ private fun AllowCard(title: String, lines: List<String>, button: String?, solve
 }
 
 /** What holds for [finding] as things are now: the user may have changed one setting while another is still in the way. */
-private fun standing(finding: RingFinding, obstacle: RingObstacle?, access: RingAccess): List<RingFinding> = when {
+private fun standing(finding: RingFinding, obstacle: RingObstacle?): List<RingFinding> = when {
     obstacle == null || finding.refused -> listOf(finding)
     // a timer that was not set stays so; the next one may be late
     obstacle.onlyLate -> listOfNotNull(finding.takeIf { it.outcome == RingOutcome.NOT_SET }, RingFinding(finding.kind, RingOutcome.LATE))
-    // a timer that was not set stays so here too; of the others only the muted kind is worth a word
-    obstacle == RingObstacle.SOUND -> if (finding.outcome == RingOutcome.NOT_SET) listOf(finding) else listOf(RingFinding(finding.kind, RingOutcome.SOUNDLESS)).filter { access.soundless(it.kind) }
     finding.outcome < RingOutcome.SILENT -> listOf(finding.copy(outcome = RingOutcome.SILENT))
     else -> listOf(finding)
+}
+
+/** What holds for [finding] when all that is left is a muted kind. That never keeps a timer from being set, so it is not called the reason. */
+@Composable
+private fun onlyMuted(finding: RingFinding, access: RingAccess): String? {
+    val muted = access.soundless(finding.kind)
+    return when {
+        finding.refused -> outcome(finding)
+        finding.outcome == RingOutcome.NOT_SET -> stringResource(if (muted) R.string.ring_timer_settable_soundless else R.string.ring_solved_timer)
+        muted -> outcome(finding.copy(outcome = RingOutcome.SOUNDLESS))
+        else -> null
+    }
 }
 
 @Composable
