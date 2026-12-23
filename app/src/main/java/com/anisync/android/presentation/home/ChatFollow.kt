@@ -23,6 +23,16 @@ class ChatFollow {
     var following by mutableStateOf(true)
         internal set
 
+    internal var movedByReader by mutableStateOf(false)
+
+    /** Notices the reader's own scrolling, on the list or on what scrolls it from around it. */
+    val reader = object : NestedScrollConnection {
+        override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+            movedByReader = true
+            return Offset.Zero
+        }
+    }
+
     /** Follows again and scrolls to the newest line. */
     suspend fun jumpToLatest(state: LazyListState) {
         following = true
@@ -56,19 +66,10 @@ fun Modifier.followNewest(
     sent: Int,
     follow: ChatFollow = rememberChatFollow(),
 ): Modifier {
-    var movedByReader by remember { mutableStateOf(false) }
-    val connection = remember {
-        object : NestedScrollConnection {
-            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                movedByReader = true
-                return Offset.Zero
-            }
-        }
-    }
     // A drag and the fling after it are one movement: judge the place where the list comes to rest.
-    LaunchedEffect(state) {
+    LaunchedEffect(state, follow) {
         snapshotFlow { state.isScrollInProgress }.collect { moving ->
-            if (!moving && movedByReader) { movedByReader = false; follow.following = !state.canScrollBackward }
+            if (!moving && follow.movedByReader) { follow.movedByReader = false; follow.following = !state.canScrollBackward }
         }
     }
     var sentBefore by remember { mutableIntStateOf(sent) }
@@ -90,7 +91,7 @@ fun Modifier.followNewest(
             if (follow.following && !state.isScrollInProgress && state.canScrollBackward) state.scrollToItem(0)
         }
     }
-    return nestedScroll(connection)
+    return nestedScroll(follow.reader)
 }
 
 /**

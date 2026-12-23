@@ -47,6 +47,8 @@ class TodayState internal constructor(settled: Boolean, byHand: Boolean, openPx:
     /** A person opened it since the last new line. */
     internal var byHand by mutableStateOf(byHand)
     internal var touched = false
+    /** The list's bottom padding once the keyboard is gone. */
+    internal var bottomAtRestPx by mutableIntStateOf(0)
     /** The keyboard holds the header at the height of its bar. */
     internal var held by mutableStateOf(false)
     private var openingItself = false
@@ -55,17 +57,20 @@ class TodayState internal constructor(settled: Boolean, byHand: Boolean, openPx:
     internal lateinit var list: LazyListState
     internal lateinit var follow: ChatFollow
 
-    /** How many pixels the lines leave free under the header as it is now. Negative: they do not fit. */
-    private fun room(): Int {
-        val info = list.layoutInfo
-        if (list.canScrollForward || list.canScrollBackward) return -1
-        val newest = info.visibleItemsInfo.firstOrNull() ?: return Int.MAX_VALUE
-        val oldest = info.visibleItemsInfo.last()
-        // Between the two, wherever a chat this short hangs in its room.
-        return info.viewportEndOffset - info.afterContentPadding - (oldest.offset + oldest.size - newest.offset)
-    }
+    private val wholeChatIsLaidOut get() = list.layoutInfo.run { visibleItemsInfo.size == totalItemsCount }
 
-    private fun fitsUnderTheOpenHeader() = room() >= openPx - header.heightPx
+    /**
+     * Whether the whole chat has room between the open header and the controls. Judged by what the lines need, not by whether the
+     * list scrolls right now: its bottom may still be on the way down with the keyboard, and the header at any height.
+     */
+    private fun fitsUnderTheOpenHeader(): Boolean {
+        val info = list.layoutInfo
+        if (!wholeChatIsLaidOut) return false
+        val newest = info.visibleItemsInfo.firstOrNull() ?: return true
+        val oldest = info.visibleItemsInfo.last()
+        val gap = info.afterContentPadding - header.placedPx
+        return openPx + gap + (oldest.offset + oldest.size - newest.offset) + bottomAtRestPx <= info.viewportSize.height
+    }
 
     /** The day is known for the first time. */
     internal suspend fun appear() {
@@ -105,9 +110,13 @@ class TodayState internal constructor(settled: Boolean, byHand: Boolean, openPx:
         if (header.isOpen && !byHand && follow.following && !fitsUnderTheOpenHeader()) header.collapse()
     }
 
-    internal fun keyboard(shown: Boolean) {
-        // Judged before the header comes back, so that it does not open only to close again.
-        if (!shown && held) giveWay()
+    internal suspend fun keyboard(shown: Boolean) {
+        // Judged before the header comes back, so that it does not open only to close again. What the keyboard still pushes out
+        // of sight cannot be judged yet, but it comes back with the last of the keyboard.
+        if (!shown && held && header.isOpen) {
+            snapshotFlow { wholeChatIsLaidOut || list.layoutInfo.beforeContentPadding <= bottomAtRestPx + 1 }.first { it }
+            giveWay()
+        }
         held = shown
     }
 
@@ -121,7 +130,7 @@ class TodayState internal constructor(settled: Boolean, byHand: Boolean, openPx:
 
 /** @param reopen the one place that says when the header opens again on the way back to older lines. */
 @Composable
-internal fun rememberTodayState(list: LazyListState, follow: ChatFollow, today: Today?, keyboard: Boolean, barHeight: Dp, reopen: HeaderReopen): TodayState {
+internal fun rememberTodayState(list: LazyListState, follow: ChatFollow, today: Today?, keyboard: Boolean, bottomAtRest: Dp, barHeight: Dp, reopen: HeaderReopen): TodayState {
     val state = rememberSaveable(saver = TodayState.Saver) { TodayState(false, false, 0) }
     val density = LocalDensity.current
     val barPx = with(density) { barHeight.roundToPx() }
@@ -131,6 +140,7 @@ internal fun rememberTodayState(list: LazyListState, follow: ChatFollow, today: 
     val most by animateFloatAsState(target, if (IrisMotion.level.moves) spring(stiffness = Spring.StiffnessMedium) else snap(), label = "today")
     state.list = list
     state.follow = follow
+    state.bottomAtRestPx = with(density) { bottomAtRest.roundToPx() }
     state.header = rememberCollapsibleHeaderState(list, barHeight, with(density) { most.toDp() }, reopen, reverseLayout = true, initiallyOpen = false)
     LaunchedEffect(state, state.dayMeasured) { if (state.dayMeasured && !state.decided) state.appear() }
     LaunchedEffect(state, state.header) { state.noticeHands() }

@@ -62,6 +62,10 @@ class TodayStage(private val compose: ComposeContentTestRule, private val settin
     val lines = mutableStateListOf<Line>()
     var glance by mutableStateOf<Glance?>(null)
     var keyboard by mutableStateOf(false)
+    /** What of the keyboard the list's bottom still has although it is gone: in the app the controls follow it down. */
+    var keyboardRest by mutableFloatStateOf(0f)
+    /** The list's bottom padding without the keyboard. */
+    var bottom by mutableFloatStateOf(112f)
     var dark by mutableStateOf(false)
     var amoled by mutableStateOf(false)
     var fontScale by mutableFloatStateOf(1f)
@@ -78,9 +82,9 @@ class TodayStage(private val compose: ComposeContentTestRule, private val settin
                 list = rememberLazyListState(); follow = rememberChatFollow()
                 val page = MaterialTheme.colorScheme.background
                 // The keyboard's place, as the insets would tell it.
-                val below = if (keyboard) 260.dp else 0.dp
+                val below = if (keyboard) 260.dp else keyboardRest.dp
                 ChatWithToday(
-                    glance, list, follow, keyboard, reopen, onWeek = { weeks++ },
+                    glance, list, follow, keyboard, bottom.dp, reopen, onWeek = { weeks++ },
                     modifier = Modifier.background(page).testTag("screen"),
                     actions = {
                         IconButton({}) { Icon(Icons.Outlined.NotificationsActive, "Erinnerungen") }
@@ -89,7 +93,7 @@ class TodayStage(private val compose: ComposeContentTestRule, private val settin
                     },
                 ) { top ->
                     Box(Modifier.fillMaxSize()) {
-                        ConversationList(lines, PaddingValues(16.dp, top + 8.dp, 16.dp, 112.dp + below), {}, {}, Modifier.fillMaxSize().testTag("list"), list, follow)
+                        ConversationList(lines, PaddingValues(16.dp, top + 8.dp, 16.dp, bottom.dp + below), {}, {}, Modifier.fillMaxSize().testTag("list"), list, follow)
                         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(128.dp + below).background(Brush.verticalGradient(listOf(Color.Transparent, page))))
                         FloatingControls(
                             composer = { FloatingComposer("", {}, {}, NavBarStyle.FLOATING, 28f, it) }, mic = { FloatingMicButton(false, {}, it) },
@@ -115,6 +119,16 @@ class TodayStage(private val compose: ComposeContentTestRule, private val settin
     fun top(tag: String): Float = compose.onNodeWithTag(tag).getUnclippedBoundsInRoot().top.value
     /** Whether it is there for the eye and for a screen reader; what is not placed is neither. */
     fun has(tag: String): Boolean = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().any { it.layoutInfo.isPlaced }
+
+    /** A finger that goes down on [tag] and moves by [dp], slow enough not to fling. */
+    fun dragOn(tag: String, dp: Float) {
+        compose.onNodeWithTag(tag).performTouchInput {
+            down(center); moveBy(Offset(0f, if (dp < 0) -viewConfiguration.touchSlop else viewConfiguration.touchSlop))
+            repeat(10) { moveBy(Offset(0f, dp.dp.toPx() / 10)) }
+            advanceEventTime(300); moveBy(Offset.Zero); up()
+        }
+        settle()
+    }
 
     private fun touch(block: TouchInjectionScope.() -> Unit) = compose.onNodeWithTag("screen").performTouchInput(block)
     fun grab(up: Boolean) = touch { down(center); moveBy(Offset(0f, if (up) -viewConfiguration.touchSlop else viewConfiguration.touchSlop)) }

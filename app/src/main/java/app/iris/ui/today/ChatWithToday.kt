@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -38,6 +39,7 @@ import com.anisync.android.presentation.home.ChatFollow
  *
  * @param list the chat's list, laid out from the bottom. [content] has to use the padding it is given as the top of the list's.
  * @param keyboard whether the keyboard is on screen; the header is then only its bar.
+ * @param bottomAtRest the bottom of the list's padding without the keyboard, also while the real one still follows the keyboard down.
  * @param reopen when the header opens again while the reader goes back to older lines.
  * @param onWeek a tap on the weather.
  */
@@ -47,6 +49,7 @@ fun ChatWithToday(
     list: LazyListState,
     follow: ChatFollow,
     keyboard: Boolean,
+    bottomAtRest: Dp,
     reopen: HeaderReopen,
     onWeek: () -> Unit,
     actions: @Composable RowScope.() -> Unit,
@@ -56,7 +59,7 @@ fun ChatWithToday(
     val today = rememberToday(glance)
     val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val bar = statusBar + BarHeight
-    val state = rememberTodayState(list, follow, today, keyboard, bar, reopen)
+    val state = rememberTodayState(list, follow, today, keyboard, bottomAtRest, bar, reopen)
     val header = state.header
     // The chat never gets less than half of the window.
     val most = with(LocalDensity.current) { (LocalWindowInfo.current.containerSize.height / 2).toDp() }
@@ -67,7 +70,7 @@ fun ChatWithToday(
     val hidden by animateFloatAsState(if (list.canScrollForward) 1f else 0f, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "hidden")
     CollapsibleHeaderLayout(
         state = header,
-        modifier = modifier.fillMaxSize().pointerInput(state) {
+        modifier = modifier.fillMaxSize().nestedScroll(follow.reader).pointerInput(state) {
             awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial); state.touched = true }
         },
         header = {

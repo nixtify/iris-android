@@ -129,6 +129,8 @@ fun HomeScreen(
     // Measured height of the floating controls (incl. keyboard): the list keeps its end clear of it.
     var controlsPx by remember { mutableStateOf(0) }
     val controlsDp = with(density) { controlsPx.toDp() }
+    // The same without what the keyboard adds, whose inset the controls follow a frame behind.
+    var controlsAtRestPx by remember { mutableStateOf(0) }
     var thoughtsPx by remember { mutableStateOf(0) }
     val thoughtsDp = if (showIdeas) with(density) { thoughtsPx.toDp() } else 0.dp
     val listState = rememberLazyListState()
@@ -200,6 +202,7 @@ fun HomeScreen(
         list = listState,
         follow = chatFollow,
         keyboard = imeVisible,
+        bottomAtRest = with(density) { controlsAtRestPx.toDp() } + thoughtsDp + 24.dp,
         reopen = HeaderReopen.AtOldest,
         onWeek = { viewModel.send(weekAsk) },
         modifier = modifier.background(MaterialTheme.colorScheme.background),
@@ -273,7 +276,7 @@ fun HomeScreen(
                 FloatingControls(
                     style = navStyle,
                     cornerRadius = cornerRadius,
-                    modifier = Modifier.onSizeChanged { controlsPx = it.height },
+                    modifier = Modifier.onSizeChanged { controlsPx = it.height; controlsAtRestPx = it.height - with(density) { (barInset - navInset).roundToPx() } },
                     bottomInset = barInset,
                     composer = { m ->
                         FloatingComposer(

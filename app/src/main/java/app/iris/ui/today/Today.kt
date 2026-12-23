@@ -7,6 +7,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import app.iris.assistant.ChatCard
 import app.iris.skills.Glance
 import app.iris.skills.WeatherService
@@ -58,14 +60,18 @@ data class Today(
     }
 }
 
-/** [glance] at this moment, renewed whenever one of its events begins or ends. */
+/**
+ * [glance] at this moment, renewed whenever one of its events begins or ends, and on every return to the app: while the phone
+ * sleeps no waiting ends, and a day that was read again without a change is not new.
+ */
 @Composable
-fun rememberToday(glance: Glance?): Today? {
-    var now by remember(glance) { mutableLongStateOf(System.currentTimeMillis()) }
+fun rememberToday(glance: Glance?, clock: () -> Long = System::currentTimeMillis): Today? {
+    var now by remember(glance) { mutableLongStateOf(clock()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { now = clock() }
     LaunchedEffect(glance, now) {
         val next = glance?.let { Today.changesAt(it, now) } ?: return@LaunchedEffect
         delay(next - now)
-        now = maxOf(next, System.currentTimeMillis())
+        now = maxOf(next, clock())
     }
     return remember(glance, now) { glance?.let { Today.of(it, now) } }
 }

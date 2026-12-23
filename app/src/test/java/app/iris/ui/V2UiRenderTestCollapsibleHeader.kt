@@ -1,6 +1,7 @@
 package app.iris.ui
 
 import android.app.Application
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -90,7 +91,7 @@ class V2UiRenderTestCollapsibleHeader(private val reversed: Boolean) {
                 scope = rememberCoroutineScope()
                 list = rememberLazyListState(startAt)
                 header = rememberCollapsibleHeaderState(list, BAR.dp, maxHeight, reopen, reversed, open)
-                CollapsibleHeaderLayout(header, { Box(Modifier.fillMaxSize().testTag("header")) }, Modifier.fillMaxSize().nestedScroll(outer).testTag("screen")) { top ->
+                CollapsibleHeaderLayout(header, { Box(Modifier.fillMaxSize().testTag("header").clickable { }) }, Modifier.fillMaxSize().nestedScroll(outer).testTag("screen")) { top ->
                     LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(top = top), reverseLayout = reversed) {
                         items(lines) { Box(Modifier.fillMaxWidth().height(50.dp).testTag("line-$it")) }
                     }
@@ -237,6 +238,27 @@ class V2UiRenderTestCollapsibleHeader(private val reversed: Boolean) {
         grab(up = false); move((OPEN - BAR) * .6f)
         assertOldestAtTheEdge("on to open", letGo)
         assertHeight(OPEN)
+    }
+
+    @Test fun aFingerOnTheHeaderMovesHeaderAndList() {
+        show(startAt = middle, open = true)
+        val on = { dp: Float ->
+            compose.onNodeWithTag("header").performTouchInput {
+                down(center); moveBy(Offset(0f, if (dp < 0) -viewConfiguration.touchSlop else viewConfiguration.touchSlop))
+                repeat(10) { moveBy(Offset(0f, dp.dp.toPx() / 10)) }
+                advanceEventTime(300); moveBy(Offset.Zero); up()
+            }
+            compose.waitForIdle()
+        }
+        on(-(OPEN - BAR))
+        assertHeight(BAR)
+        val line = "line-${middle + if (reversed) 2 else 4}"
+        val before = top(line)
+        on(-60f)
+        assertEquals("the list goes with the finger", before.value - 60f, top(line).value, 1.5f)
+        on(60f)
+        assertEquals("both ways", before.value, top(line).value, 1.5f)
+        assertHeight(BAR)
     }
 
     @Test fun aFlingAtTheUpperEndMovesTheOldestLineWithTheHeader() {

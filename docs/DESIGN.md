@@ -221,7 +221,7 @@ Wecker. Passt nicht einmal die Wetterfläche, bleibt es bei der Leiste, und sie 
 "…"), rechts die zwei Menüs und Einstellungen. Ein Tipp auf die Zeile klappt auf. Der Name "Iris" steht nur im
 aufgeklappten Kopf [vorläufig 1]. Bleiben für den Titel weniger als 64 dp, fällt zuerst das Symbol weg, dann die
 Temperatur; Uhrzeit und Anfang des Titels bleiben, TalkBack liest immer alles. Ohne Termin steht dort das Wetter, ohne
-beides "Iris".
+beides "Iris". Die Temperatur ist die von jetzt; fehlt sie, steht dort die Spanne des Tages, nie das Tagesmaximum allein.
 
 **Kopplung an den Scroll.** Eingeklappt wird nur durch Scrollen oder durch Inhalt, nie nach Zeit:
 
@@ -229,11 +229,13 @@ beides "Iris".
   Älterem) scrollt zuerst die Liste; erst wenn sie an ihrem oberen Ende ist, wächst der Kopf [vorläufig 8]. Grundlage
   ist `CollapsibleHeaderLayout` mit `rememberCollapsibleHeaderState` (`app.iris.ui.header`): Nested Scroll, Höhe
   synchron im `onPreScroll`, für jeden Kopf. `CollapsingTopBarScaffold` ist derselbe Baustein mit einem Titel darin.
+- Wischen auf dem offenen Kopf wirkt wie Wischen auf dem Chat: Er nimmt fast die halbe Höhe ein, dort darf keine tote
+  Fläche sein. Ein Tipp bleibt ein Tipp.
 - Wann der Kopf beim Zurücklesen aufgeht, ist genau ein Parameter: `HeaderReopen.AtOldest` (am oberen Ende oder per
   Tipp) oder `HeaderReopen.OnScrollBack` (sofort, sobald es zu Älterem geht) [vorläufig 8]. Für den Chat steht er in
   `HomeScreen.kt`.
-- Wächst der Kopf am oberen Ende, schiebt er die älteste Zeile vor sich her, in jedem Bild, auch beim Einrasten und beim
-  Tipp. Mitten im Gespräch und solange die neueste Zeile zu sehen ist, bleibt der Text stehen, und der Kopf legt sich
+- Wächst der Kopf am oberen Ende, schiebt er die älteste Zeile vor sich her, in jedem Bild, auch beim Einrasten, beim
+  Tipp, nach der Tastatur und wenn neue Daten ihn höher machen. Mitten im Gespräch und solange die neueste Zeile zu sehen ist, bleibt der Text stehen, und der Kopf legt sich
   darüber.
 - **Achtung, umgekehrte Liste:** Der Chat nutzt `reverseLayout`, sein oberes Ende ist `canScrollForward == false`. Der
   Baustein bekommt die Richtung mit (`reverseLayout = true`), sonst ginge der Kopf am falschen Ende auf.
@@ -242,7 +244,8 @@ beides "Iris".
 - Wenn eine neue Zeile nicht mehr in den freien Platz passt und die Person der neuesten Zeile folgt, klappt der Kopf
   zur Leiste ein, mit derselben Feder wie das Einrasten. So macht er Platz, sobald der Chat ihn braucht, ohne
   Zeitgeber. Von Hand wieder geöffnet, bleibt er bis zur nächsten neuen Zeile offen.
-- Bei offener Tastatur ist der Kopf die Leiste, danach wieder, was er vorher war.
+- Bei offener Tastatur ist der Kopf die Leiste, danach wieder, was er vorher war. Ob der Chat dafür Platz lässt, wird ohne
+  den Rest der Tastatur gerechnet, dem die Eingabeleiste noch folgt.
 - Kommen die Daten erst nach dem Start, klappt Heute einmal auf, wenn noch niemand den Bildschirm berührt hat und der
   Chat Platz lässt. Neu geladene Daten ändern daran nichts. Die Regeln stehen in `TodayState.kt`.
 - Nach dem Loslassen rastet der Kopf auf ganz offen oder ganz zu ein (Feder `StiffnessMedium`) [Bestand]. Zwischenhöhen

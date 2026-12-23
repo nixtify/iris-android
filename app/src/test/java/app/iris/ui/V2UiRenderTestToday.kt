@@ -40,6 +40,7 @@ class V2UiRenderTestToday {
     @get:Rule val compose = createComposeRule()
     private val stage by lazy { TodayStage(compose, AppSettings(ApplicationProvider.getApplicationContext<Application>())) }
 
+    private val OPEN = 400f
     private fun assertBar() = assertEquals("the bar", BAR, stage.height, 1f)
     private fun assertOpen() = assertTrue("open: ${stage.height}", stage.height > BAR + 80 && stage.has("today-day"))
     private fun toggle() { compose.onNodeWithTag("today-toggle").performClick(); stage.settle() }
@@ -180,7 +181,8 @@ class V2UiRenderTestToday {
         assertBar()
     }
 
-    @Test fun atTheUpperEndAFingerMovesTheOldestLineWithTheHeader() {
+    /** Also where a dp is no whole number of pixels. */
+    @Test @Config(qualifiers = "de-rDE-w393dp-h850dp-420dpi") fun atTheUpperEndAFingerMovesTheOldestLineWithTheHeader() {
         aLongChatAtItsUpperEnd()
         val screen = compose.onNodeWithTag("screen")
         fun slowly(dp: Float, more: () -> Unit) = assertTheOldestLineGoesWithIt("slowly by $dp") {
@@ -199,6 +201,33 @@ class V2UiRenderTestToday {
         assertBar()
         assertTheOldestLineGoesWithIt("flung") { screen.performTouchInput { swipe(center, center + Offset(0f, 100.dp.toPx()), 60) } }
         assertOpen()
+    }
+
+    /** Open it takes almost half of the screen, so a swipe that starts there is as good as one on the chat. */
+    @Test fun aSwipeOnTheHeaderItselfMovesItToo() {
+        stage.talk(12); stage.glance = day()
+        stage.show()
+        for (part in listOf("today-day", "today-event-1", "today-toggle", "settings")) {
+            toggle()
+            assertOpen()
+            stage.dragOn(part, -200f)
+            assertEquals("after a swipe on $part", BAR, stage.height, 1f)
+        }
+        assertEquals("a swipe is no tap", 0, stage.weeks)
+    }
+
+    @Test fun onTheHeaderTheRestOfASwipeMovesTheChatAndTheReaderIsNotPulledBack() {
+        stage.talk(12); stage.glance = day()
+        stage.show()
+        stage.dragOn("today-toggle", 200f)
+        assertBar()
+        assertTrue("older lines", stage.list.canScrollBackward)
+        assertFalse(stage.follow.following)
+        repeat(4) { stage.dragOn("today-toggle", 300f) }
+        assertOpen()
+        assertFalse("the first line", stage.list.canScrollForward)
+        compose.onNodeWithTag("today-day").performClick()
+        assertEquals("a tap still is one", 1, stage.weeks)
     }
 
     // By itself
@@ -285,6 +314,61 @@ class V2UiRenderTestToday {
     }
 
     // Keyboard, turning the phone, motion
+
+    private fun oldestUnderTheHeader() = compose.onNodeWithText("Frage Nummer 1?").getUnclippedBoundsInRoot().top.value - stage.height
+
+    @Test fun afterTheKeyboardTheOldestLineStandsUnderTheHeaderAsBefore() {
+        for (level in listOf(MotionLevel.FULL, MotionLevel.REDUCED)) {
+            if (stage.lines.isEmpty()) { aLongChatAtItsUpperEnd(); toggle() } else stage.change { this.level = level }
+            assertOpen()
+            val gap = oldestUnderTheHeader()
+            stage.change { keyboard = true }
+            assertBar()
+            stage.change { keyboard = false; keyboardRest = 60f }
+            stage.change { keyboardRest = 0f }
+            assertOpen()
+            assertEquals("$level", gap, oldestUnderTheHeader(), 1f)
+        }
+    }
+
+    @Test fun aDayThatGrowsPushesTheOldestLineToo() {
+        aLongChatAtItsUpperEnd()
+        stage.change { glance = day(events = emptyList(), alarm = null) }
+        toggle()
+        assertOpen()
+        val gap = oldestUnderTheHeader(); val before = stage.height
+        stage.change { glance = day() }
+        assertTrue("it grew", stage.height > before + 80)
+        assertEquals(gap, oldestUnderTheHeader(), 1f)
+    }
+
+    /** In the app the controls, and with them the list's bottom, follow the keyboard down with a spring. */
+    private fun comesBackAfterTheKeyboard(rest: Float) {
+        stage.change { keyboard = true }
+        assertBar()
+        stage.change { keyboard = false; keyboardRest = rest }
+        stage.change { keyboardRest = 0f }
+        assertEquals("with $rest dp of the keyboard left", OPEN, stage.height, 1f)
+    }
+
+    @Test fun whatIsLeftOfTheKeyboardTakesNoRoom() {
+        stage.talk(1); stage.glance = day()
+        stage.show()
+        for (rest in listOf(0f, 15f, 30f, 60f, 260f)) comesBackAfterTheKeyboard(rest)
+    }
+
+    @Test fun alsoWhereTheChatOnlyJustFits() {
+        stage.talk(1); stage.glance = day()
+        stage.show()
+        // What the chat leaves free under the open header, but for two dp.
+        val end = compose.onNodeWithText("Antwort Nummer 1, in einem ganzen Satz.").getUnclippedBoundsInRoot().bottom.value
+        stage.change { bottom = 850f - end - 14f }
+        assertEquals(OPEN, stage.height, 1f)
+        for (rest in listOf(0f, 15f, 30f, 60f, 260f)) comesBackAfterTheKeyboard(rest)
+        stage.change { bottom += 40f; keyboard = true }
+        stage.change { keyboard = false }
+        assertBar()
+    }
 
     @Test fun theKeyboardLeavesTheBarAndBringsItBackAfterwards() {
         stage.talk(1); stage.glance = day()
