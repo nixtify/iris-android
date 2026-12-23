@@ -109,7 +109,7 @@ internal fun TodayHeader(
                     today?.events?.forEachIndexed { i, event -> TodayRow(Icons.Outlined.CalendarToday, event.title, Modifier.testTag("today-event-$i"), event.time()) }
                     if (today?.nothingPlanned == true) TodayRow(Icons.Outlined.EventAvailable, stringResource(R.string.glance_no_events), Modifier.testTag("today-free"))
                 },
-                { today?.alarm?.let { TodayRow(Icons.Outlined.Alarm, stringResource(R.string.glance_alarm, it), Modifier.testTag("today-alarm")) } },
+                { today?.alarm?.let { TodayRow(Icons.Outlined.Alarm, stringResource(R.string.glance_alarm, it), Modifier.testTag("today-alarm"), lines = 2) } },
             ),
         ) { slots, constraints ->
             // In the order of the contents above. Never more than one in each but the events.

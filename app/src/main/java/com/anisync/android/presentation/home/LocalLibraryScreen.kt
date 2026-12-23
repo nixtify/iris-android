@@ -317,7 +317,7 @@ private fun planNotice(context: Context, kind: EntryKind, notifications: Boolean
         else runCatching { context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }
     }
     // While it is restricted, Android may hold back what is due until Iris is opened.
-    battery -> PlanNotice(true, R.string.library_battery, R.string.ring_reason_battery) {
+    battery -> PlanNotice(true, R.string.library_battery, RingAccess(context).batteryReason()) {
         runCatching { context.startActivity(RingAccess(context).settings(RingObstacle.BATTERY, setOf(kind))) }
     }
     !exact -> PlanNotice(false, R.string.setup_exact, R.string.local_exact_info) {

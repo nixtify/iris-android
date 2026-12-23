@@ -75,7 +75,7 @@
     <string name="local_timer_minutes">%1$d Min</string>
     <string name="local_timer_paused_label">%1$s · pausiert</string>
     <string name="local_ring_title">Timer-Ton</string>
-    <string name="local_ring_silent">Der Kanal „Timer abgelaufen“ hat keinen Ton. Öffne seine Einstellungen und wähle einen Alarmton.</string>
+    <string name="local_ring_silent">Der Kanal „Timer abgelaufen“ ist stumm gestellt. Öffne seine Einstellungen und schalte den Ton ein.</string>
     <string name="local_ring_not_alarm">Der Kanal „Timer abgelaufen“ spielt nicht mehr als Alarm und folgt damit der Klingelton- oder Benachrichtigungslautstärke. Öffne seine Einstellungen. „Nicht stören“ kann ihn weiterhin stumm schalten.</string>
     <string name="local_ring_low">Der Kanal „Timer abgelaufen“ hat eine niedrige Wichtigkeit und klingelt oder erscheint womöglich nicht. Öffne seine Einstellungen.</string>
     <string name="local_ring_more">+10 Min</string>

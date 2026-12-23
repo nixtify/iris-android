@@ -50,14 +50,16 @@ fun ConversationItem(line: Line, modifier: Modifier = Modifier, help: @Composabl
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val written = line.text.isNotBlank()
         val working = line.working && (!written || line.busy)
-        if (written || working) Column(Modifier.readOutWhenDone(line), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // bubbles of one speaker that follow each other are a group, and what Iris is doing belongs to it (docs/DESIGN.md, section 4)
+        if (written || working || line.said.isNotEmpty()) Column(Modifier.readOutWhenDone(line), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            line.said.forEach { ChatBubble(speaker = line.speaker, text = it) }
             if (written && line.notice) NoticeLine(line.text)
             else if (written) ChatBubble(
                 speaker = line.speaker,
                 text = line.text,
                 reveal = animate && IrisMotion.level.moves && !line.streamed && line.speaker != Speaker.USER,
             )
-            if (working) WorkingBubble(line.status)
+            if (working) WorkLine(line.status)
         }
         line.card?.let { card(it) }
         line.moreCards.forEach { card(it) }

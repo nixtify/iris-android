@@ -16,12 +16,12 @@ import org.robolectric.annotation.Config
 class AgentCapabilityListTest {
     private val context = ApplicationProvider.getApplicationContext<HiltTestApp>()
 
-    /** The actions with `exec = "host"` in the core's modules, by module. */
-    private val core: Set<String> = File("../core/modules").walk().filter { it.name == "module.toml" }.flatMap { file ->
-        file.readText().split(Regex("(?m)^\\[\\[action]]")).drop(1)
-            .filter { Regex("(?m)^exec\\s*=\\s*\"host\"").containsMatchIn(it) }
-            .map { Regex("(?m)^id\\s*=\\s*\"([a-z_.]+)\"").find(it)!!.groupValues[1] }
-    }.toSet()
+    /** The actions with `exec = "host"` in the core's modules, with their risk. */
+    private val risks: Map<String, String> = File("../core/modules").walk().filter { it.name == "module.toml" }.flatMap { file ->
+        fun String.field(name: String) = Regex("(?m)^$name\\s*=\\s*\"([a-z_.]+)\"").find(this)?.groupValues?.get(1)
+        file.readText().split(Regex("(?m)^\\[\\[action]]")).drop(1).filter { it.field("exec") == "host" }.map { it.field("id")!! to it.field("risk")!! }
+    }.toMap()
+    private val core: Set<String> = risks.keys
 
     @Test fun everyPhoneActionOfTheCoreHasACapabilityOrIsStillForwarded() {
         assertTrue("read ${core.size} actions from the core", core.size >= 39)
@@ -32,6 +32,12 @@ class AgentCapabilityListTest {
     }
 
     @Test fun theListIsWhatIsReallyForwarded() = assertEquals(STILL_FORWARDED.toSortedSet(), HostActions(context).forwarded.toSortedSet())
+
+    /** A lookup ends when the user ends the turn, everything else is finished first. Only listening to a song stops at once too. */
+    @Test fun whatOnlyReadsEndsWithTheTurnAndNothingElseDoes() {
+        val capabilities = Capabilities.of(context)
+        assertEquals(capabilities.actions.associateWith { risks[it] == "read" || it == "song.recognize" }, capabilities.actions.associateWith(capabilities::endsWithTurn))
+    }
 
     private companion object {
         /**

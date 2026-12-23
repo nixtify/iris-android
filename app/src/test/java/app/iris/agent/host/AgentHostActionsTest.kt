@@ -77,8 +77,7 @@ class AgentHostActionsTest {
         assertTrue("the calls ran one after the other", together)
         assertEquals("Zahnarzt", answers.getValue("calendar.show").getJSONArray("events").getJSONObject(0).getString("title"))
         assertEquals("Zahnarzt", answers.getValue("calendar.next").getJSONObject("event").getString("title"))
-        // the status line stays until the last of them is done
-        assertNull(seen.last()); assertEquals(1, seen.count { it == null })
+        assertEquals(listOf<String?>("Kalender", "Kalender"), seen)
     }
 
     @Test fun appointmentsFollowTheContract() {
@@ -156,6 +155,7 @@ class AgentHostActionsTest {
         assertEquals("unavailable", call("task.show").getString("error"))
         assertEquals("unavailable", call("research.ask", "question" to "Wie hoch ist der höchste Berg?").getString("error"))
         assertEquals("denied", call("call.start", "contact" to "Oma").getString("error"))
-        assertNull(seen.last())
+        // each step in a word, and none for what the app has no word for
+        assertEquals(listOf("Stundenplan", "Stundenplan", "Anime", "Anime", "Aufgaben", "Recherche", null), seen)
     }
 }

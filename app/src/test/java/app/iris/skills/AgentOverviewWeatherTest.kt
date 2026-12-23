@@ -27,12 +27,12 @@ class AgentOverviewWeatherTest {
     private val overview = OverviewService(context, AlarmActions(context), WeatherService(context))
     private val today = LocalDate.now()
 
-    /** 1° to 24° today and 2° to 12° tomorrow, with [current] kelvin measured just now. */
-    private fun send(current: Double?) {
+    /** 1° to 24° today and 2° to 12° tomorrow, with [current] kelvin measured [hoursAgo]. */
+    private fun send(current: Double?, hoursAgo: Int = 0, range: Boolean = true) {
         WeatherStore.setEnabled(context, true)
         val sunrise = { day: LocalDate -> day.atTime(7, 0).atZone(ZoneId.systemDefault()).toEpochSecond() }
-        val place = JSONObject().put("location", "Musterstadt").put("timestamp", System.currentTimeMillis() / 1000).put("currentConditionCode", 800)
-            .put("sunRise", sunrise(today)).put("todayMinTemp", 274.15).put("todayMaxTemp", 297.15)
+        val place = JSONObject().put("location", "Musterstadt").put("timestamp", System.currentTimeMillis() / 1000 - hoursAgo * 3600).put("currentConditionCode", 800)
+            .put("sunRise", sunrise(today)).apply { if (range) put("todayMinTemp", 274.15).put("todayMaxTemp", 297.15) }
             .put("forecasts", JSONArray().put(JSONObject().put("sunRise", sunrise(today.plusDays(1))).put("minTemp", 275.15).put("maxTemp", 285.15).put("conditionCode", 501)))
         current?.let { place.put("currentTemp", it) }
         WeatherStore.prefs(context).edit().putString("payload", JSONArray().put(place).toString()).commit()
@@ -48,7 +48,14 @@ class AgentOverviewWeatherTest {
 
     @Test fun withoutATemperatureForNowItIsTheRangeAndNotTheHighest() {
         send(current = null)
-        assertEquals("1° / 24° null", weather().run { "$temperature $range" })
+        assertEquals("1° / 24° null true", weather().run { "$temperature $range $temperatureIsRange" })
+    }
+
+    @Test fun anOldMeasurementIsTheRangeTooAndStandsOnlyWhereThereIsNone() {
+        send(current = 297.15, hoursAgo = 4)
+        assertEquals("1° / 24°", weather().temperature)
+        send(current = 297.15, hoursAgo = 4, range = false)
+        assertEquals("24° false", weather().run { "$temperature $temperatureIsRange" })
     }
 
     @Test fun anOldMeasurementGivesWayToTheForecastForThisHour() {
@@ -59,7 +66,7 @@ class AgentOverviewWeatherTest {
             service.temperatureNow(BreezyPlace("Musterstadt", sent, measured, null, null, emptyList(), hourly), Instant.ofEpochSecond(sent + minutes * 60))
         assertEquals("just measured", 297.15, at(59)!!, 0.0)
         assertEquals("the hour it is", 286.0, at(4 * 60 + 30)!!, 0.0)
-        assertEquals("nothing better was sent", 297.15, at(4 * 60, emptyList())!!, 0.0)
+        assertEquals("what was measured hours ago is not now", null, at(4 * 60, emptyList()))
         assertEquals(null, at(4 * 60, emptyList(), null))
     }
 }

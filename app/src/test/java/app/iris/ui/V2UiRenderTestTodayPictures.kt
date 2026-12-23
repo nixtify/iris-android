@@ -65,6 +65,15 @@ class V2UiRenderTestTodayPictures {
         capture("large-7-keyboard")
     }
 
+    /** The day's range where the temperature is not known, as wide as it gets. */
+    @Test @Config(qualifiers = "de-rDE-w360dp-h740dp-xhdpi") fun theRangeInsteadOfATemperature() {
+        stage.talk(1); stage.glance = day(weather = Cloudy.copy(temperature = "-12° / 24°", range = null, temperatureIsRange = true))
+        stage.show(); capture("range-open")
+        toggle(); capture("range-bar")
+        stage.change { fontScale = 1.6f }
+        toggle(); capture("range-large-open")
+    }
+
     @Test fun withPartsMissing() {
         stage.talk(1); stage.glance = day(weather = null)
         stage.show(); capture("no-weather-open"); toggle(); capture("no-weather-bar")

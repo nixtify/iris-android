@@ -14,9 +14,12 @@ import app.iris.skills.TasksChoice
 import app.iris.skills.TasksOrg
 import app.iris.skills.TranslationCommands
 import app.iris.skills.WeatherService
+import app.iris.skills.localized
 import com.anisync.android.R
 import java.time.LocalDate
 import java.util.Locale
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.stypox.dicio.iris.actions.ExtraCommand
 import org.stypox.dicio.iris.actions.ExtraKind
@@ -70,7 +73,8 @@ internal class FrameRunner(
         return runFrame(frame, text, lang, locale, say)?.let { done(frame, it) }
     }
 
-    private fun done(frame: Frame, r: Reply): Reply {
+    private suspend fun done(frame: Frame, r: Reply): Reply {
+        currentCoroutineContext().ensureActive()   // what the next lines refer to is not a line the user ended
         if (r.ok) {
             val dialog = conv.dialog
             dialog.done(frame, r.text)
@@ -97,7 +101,7 @@ internal class FrameRunner(
     suspend fun runFrame(frame: Frame, text: String, lang: String, locale: Locale, say: Say): Reply? {
         val label = frame.label
         val de = lang == "de"
-        statusFor(label, de)?.let { status.value = it }
+        status.value = Steps.of(label)?.let { context.localized(locale).getString(it) }
         SlotReader.flashlight(label)?.let { on -> log.skill = "flashlight"; return answers.flashlight(on, lang, locale) }
         // "My next appointment": only the next one, not the whole day.
         if (label == "calendar_query" && frame.heads["fut"] == "next") {
@@ -199,20 +203,6 @@ internal class FrameRunner(
 
     private fun conversationToAi(label: String, text: String): Boolean =
         AiConsent.given(context) && ai.takesConversations && Fallback.conversation(label, text)
-
-    /** The step in plain words for functions that talk to something outside the phone; null for instant ones. */
-    private fun statusFor(label: String, de: Boolean): String? = when {
-        label.startsWith("school_") -> if (de) "Untis wird abgefragt …" else "Asking Untis …"
-        label.startsWith("weather") || label == "day_overview" -> if (de) "Wetterdaten werden abgerufen …" else "Fetching the weather …"
-        label.startsWith("anime_") -> if (de) "Anime-Tracker wird abgefragt …" else "Asking the anime tracker …"
-        label.startsWith("calendar_") -> if (de) "Kalender wird durchsucht …" else "Searching the calendar …"
-        label.startsWith("tasks_") -> if (de) "Aufgaben werden geladen …" else "Loading tasks …"
-        label == "translate" -> if (de) "Übersetzung wird erstellt …" else "Translating …"
-        label == "lyrics" -> if (de) "Liedtext wird gesucht …" else "Looking up the lyrics …"
-        label == "song_recognize" -> if (de) "Lied wird erkannt …" else "Recognising the song …"
-        label == "navigation" -> if (de) "Route wird vorbereitet …" else "Preparing the route …"
-        else -> null
-    }
 
     /** True when the sentence asks for the Tasks app itself rather than for a list or an entry. */
     private fun namesTasksApp(text: String) = Regex("(?iu)\\b(?:tasks(?:[ .-]?org)?|tasks-?app|aufgaben-?app)\\b").containsMatchIn(text)

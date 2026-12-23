@@ -15,11 +15,20 @@ internal interface Capability {
     /** The action's id in the core, like `battery.show`. */
     val action: String
 
-    /** What the user reads while it runs; only for what asks something outside the app and can take a moment. */
+    /**
+     * The word beside the ring while it runs ("Weather"), never a sentence and never a service's name (docs/DESIGN.md, section 4); only
+     * for what asks something outside the app and can take a moment.
+     */
     @get:StringRes val status: Int? get() = null
 
     /** After this time the answer is `failed`, whatever still runs. */
     val limit: Duration get() = 20.seconds
+
+    /**
+     * Whether it may end in the middle when the user ends the turn, because it changes nothing (`risk = "read"` in the core). Without
+     * this it is finished first: half an action is worse than a late answer.
+     */
+    val endsWithTurn: Boolean get() = false
 
     suspend fun run(args: HostArgs): HostResult
 
