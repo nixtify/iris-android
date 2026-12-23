@@ -36,6 +36,7 @@ internal class AgentAnswers(
 ) {
     private val turns = AgentTurns(context)
     private val history = AgentHistory()
+    private val permissions = PermissionCards(context)
     /** Why the model could not answer the current line; it is not asked a second time then. */
     private var failure: String? = null
     /** What the user is told with the phone's answer to the current line: why it is not the model's. */
@@ -101,7 +102,8 @@ internal class AgentAnswers(
 
     private fun sending(lang: String): () -> Unit { val thinking = AgentTexts(context, lang).thinking(); return { status.value = thinking } }
 
-    private fun finish(result: AgentResult.Turn, host: HostTurn): Reply? {
+    /** [told]: the first so many actions were done before the question the user just answered; what they lack was shown with it. */
+    private fun finish(result: AgentResult.Turn, host: HostTurn, told: Int = 0): Reply? {
         val texts = AgentTexts(context, host.lang)
         val done = result.done
         if (result is AgentResult.Failed) {
@@ -120,7 +122,9 @@ internal class AgentAnswers(
         log.netPath = "agent (${done.actions.joinToString(",") { it.id }.ifBlank { "no tools" }})"
         log.holds += history.holds()
         done.actions.forEach { log.holds += Privacy.ofAction(it.id); log.places += Privacy.places(it) }
-        val cards = (host.cards() + done.replies.filter { it.entries.isNotEmpty() }.map { EntryCards.card(context, it.entries, host.german, it.cardTitle) }).distinct().takeLast(MAX_CARDS)
+        val missing = permissions.of(done.actions.drop(told))
+        val shown = (host.cards() + done.replies.filter { it.entries.isNotEmpty() }.map { EntryCards.card(context, it.entries, host.german, it.cardTitle) }).distinct().takeLast(MAX_CARDS)
+        val cards = shown + missing
         fun reply(text: String, ok: Boolean = true) = Reply(text, ok = ok, card = cards.firstOrNull(), moreCards = cards.drop(1))
         return when (result) {
             is AgentResult.Answer -> {
@@ -132,14 +136,16 @@ internal class AgentAnswers(
                 log.holds += Privacy.ofAction(result.id)
                 val service = OnlineService.LYRICS.takeIf { result.id == "lyrics.show" }
                 val question = service?.let { lookups.question(it, host.locale) } ?: texts.question(result.id, result.args)
-                conv.pending = Pending.AgentConfirm(question, host.lang, service)
+                conv.pending = Pending.AgentConfirm(question, host.lang, service, told = done.actions.size)
                 reply(question)
             }
             is AgentResult.Failed -> {
                 log.route = "ai_failed"; log.netPath += " failed: ${result.error}"
-                // a turn the core did not finish does not say what it did; the phone knows whether something was begun and whether it worked
-                val begun = done.actions.isNotEmpty() || result.error == AgentTurns.CORE_FAILED
-                val worked = done.actions.any { it.ok } || host.succeeded
+                // a turn the core did not finish does not say what it did; the phone knows whether something was begun and whether it worked.
+                // Otherwise the results count: a timer that was refused was written and taken back, which the phone saw as two successes
+                val broken = result.error == AgentTurns.CORE_FAILED
+                val begun = done.actions.isNotEmpty() || broken
+                val worked = done.actions.any { it.ok } || broken && host.succeeded
                 if (!begun) failed(texts, result.error)
                 else reply(texts.failedAfter(result.error, done.replies.map { it.text }.filter { it.isNotBlank() }, worked), ok = false).copy(remedy = remedy(texts, result.error))
             }
@@ -164,7 +170,7 @@ internal class AgentAnswers(
         if (yes) open.service?.let(lookups::allow)
         val host = HostTurn(context, open.lang, view)
         val result = turns.confirm(yes, host, sending(open.lang))
-        val answered = (result as? AgentResult.Turn)?.let { finish(it, host) }
+        val answered = (result as? AgentResult.Turn)?.let { finish(it, host, open.told) }
         // a bare "yes" is nothing to send again
         if (answered != null && (yes || result !is AgentResult.Failed)) return answered.copy(retry = false)
         // the phone cannot take over a bare "yes"; after a no there is nothing left to do, whatever the model would have said
@@ -206,7 +212,7 @@ internal class AgentAnswers(
     private companion object {
         /** Below this a "yes" is not sure enough to act on. */
         const val SURE = 0.6f
-        /** A question about two or three things shows a card for each. */
+        /** A question about two or three things shows a card for each. A missing permission is shown besides. */
         const val MAX_CARDS = 3
     }
 }

@@ -12,6 +12,12 @@ sealed interface ChatCard {
         data class Item(val id: String, val title: String, val detail: String, val dueAt: Long? = null, val startedAt: Long = 0, val done: Boolean = false)
     }
 
+    /** Timers and reminders that will not ring as asked: what became of them, and the way to the setting that is in the way. */
+    data class Ring(val findings: Set<app.iris.local.RingFinding>) : ChatCard
+
+    /** Iris may not read the notifications of other apps, which the last request needed. */
+    data object NotificationAccess : ChatCard
+
     data class Tasks(val title: String, val items: List<Item>, val more: Int = 0) : ChatCard {
         data class Item(val id: Long, val title: String, val list: String?, val due: String?)
     }
