@@ -79,7 +79,26 @@ class CollapsibleHeaderState internal constructor(
     /** Counts what the finger did to the header, so that it settles after every touch, also one too short to be seen as a scroll. */
     private var touches by mutableIntStateOf(0)
 
-    /** Opens the header, wherever the list stands. A finger on the list takes over. */
+    /** Whether what grows now pushes the lines along, see [pushesLines]. */
+    private var pushing = false
+    private var placedPx = 0
+
+    /**
+     * A list that starts at the top is pushed by a growing header on its own, because its lines hang on the padding. One laid out
+     * from the bottom stays where it is, and the header would grow over the oldest line just as the finger pulls it into view.
+     * So at the upper end the list goes along. Not while it also shows its newest line: that one stays in place.
+     */
+    private fun pushesLines() = reverseLayout && listAtUpperEnd && list.canScrollBackward
+
+    /** The header has been laid out with [height] pixels, and the list with the padding that goes with it; nothing is drawn yet. */
+    internal fun placed(height: Int) {
+        val grown = height - placedPx
+        placedPx = height
+        if (pushing && grown > 0) list.dispatchRawDelta(grown.toFloat())
+        if (share == 0f || share == 1f) pushing = false
+    }
+
+    /** Opens the header, wherever the list stands; the lines on screen stay where they are, except at the upper end, where the header pushes them. A finger on the list takes over. */
     fun expand() = send(open = true)
 
     /** Collapses the header to its bar. A finger on the list takes over. */
@@ -93,6 +112,7 @@ class CollapsibleHeaderState internal constructor(
     private fun moveTo(open: Boolean) {
         moving?.cancel()
         isOpen = open
+        pushing = open && pushesLines()
         val target = if (open) 1f else 0f
         if (!travels || range == 0f) { share = target; return }
         if (share == target) return
@@ -109,6 +129,7 @@ class CollapsibleHeaderState internal constructor(
         val to = (from + delta).coerceIn(minPx, maxPx)
         if (to == from) return Offset.Zero
         touches++
+        if (delta > 0f) pushing = pushesLines()
         share = when (to) { maxPx -> 1f; minPx -> 0f; else -> (to - minPx) / range }
         noteEnd()
         return Offset(0f, to - from)

@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
@@ -46,6 +47,6 @@ fun CollapsibleHeaderLayout(
         if (belowHeader != null) Box(
             Modifier.fillMaxWidth().offset { IntOffset(0, state.heightPx.roundToInt()) }.onSizeChanged { belowPx = it.height },
         ) { belowHeader() }
-        Box(Modifier.fillMaxWidth().height(height)) { header(state.collapseFraction) }
+        Box(Modifier.fillMaxWidth().height(height).onGloballyPositioned { state.placed(it.size.height) }) { header(state.collapseFraction) }
     }
 }

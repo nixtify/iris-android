@@ -1,0 +1,344 @@
+package app.iris.ui
+
+import android.app.Application
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
+import app.iris.skills.WeatherService
+import app.iris.ui.TodayStage.Companion.BAR
+import app.iris.ui.TodayStage.Companion.day
+import app.iris.ui.header.HeaderReopen
+import app.iris.ui.motion.MotionLevel
+import com.anisync.android.data.AppSettings
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The day at the top of the chat: what fits, when it opens and closes by itself, and that there is always a way back. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = Application::class, qualifiers = "de-rDE-w393dp-h850dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class V2UiRenderTestToday {
+    @get:Rule val compose = createComposeRule()
+    private val stage by lazy { TodayStage(compose, AppSettings(ApplicationProvider.getApplicationContext<Application>())) }
+
+    private fun assertBar() = assertEquals("the bar", BAR, stage.height, 1f)
+    private fun assertOpen() = assertTrue("open: ${stage.height}", stage.height > BAR + 80 && stage.has("today-day"))
+    private fun toggle() { compose.onNodeWithTag("today-toggle").performClick(); stage.settle() }
+    private fun toggleNode() = compose.onNodeWithTag("today-toggle").fetchSemanticsNode().config
+    private fun action() = toggleNode().getOrNull(SemanticsActions.OnClick)?.label
+    private fun spoken() = toggleNode()[SemanticsProperties.ContentDescription].single()
+
+    // What it shows
+
+    @Test fun withoutAnythingKnownItIsTheNameAndNoButton() {
+        stage.show()
+        assertBar()
+        assertEquals("Iris", spoken())
+        assertNull(action())
+        assertFalse(stage.has("today-line"))
+    }
+
+    @Test fun openItShowsTheWeatherThreeEventsAndTheAlarmInHalfOfTheWindow() {
+        stage.glance = day()
+        stage.show()
+        assertOpen()
+        listOf("today-day", "today-event-0", "today-event-1", "today-event-2", "today-alarm").forEach { assertTrue(it, stage.has(it)) }
+        assertTrue("at most half: ${stage.height}", stage.height <= 425f)
+        assertFalse("the bar's line is gone", stage.has("today-line"))
+        compose.onNodeWithTag("today-day").performClick()
+        assertEquals("a tap on the weather asks for the week", 1, stage.weeks)
+    }
+
+    @Test fun aFreeDayIsSaidAndAMissingForecastExplained() {
+        stage.glance = day(weather = null, events = emptyList(), alarm = null).copy(weatherNotice = WeatherService.Notice.STALE)
+        stage.show()
+        assertOpen()
+        assertTrue(stage.has("today-free"))
+        toggle()
+        assertBar()
+        assertEquals("nothing for the line but the name", "Iris", spoken())
+        assertFalse(stage.has("today-line"))
+    }
+
+    @Test @Config(qualifiers = "de-rDE-w393dp-h600dp-xhdpi") fun whatDoesNotFitGoesFromTheLastEventUpAndTheAlarmStays() {
+        stage.glance = day()
+        stage.show()
+        assertOpen()
+        assertTrue("half of 600: ${stage.height}", stage.height <= 300f)
+        assertTrue(stage.has("today-event-0"))
+        assertFalse(stage.has("today-event-2"))
+        assertTrue(stage.has("today-alarm"))
+    }
+
+    @Test @Config(qualifiers = "de-rDE-w393dp-h360dp-xhdpi") fun thenTheAlarmGoesToo() {
+        stage.glance = day()
+        stage.show()
+        assertOpen()
+        assertFalse(stage.has("today-event-0"))
+        assertFalse(stage.has("today-alarm"))
+    }
+
+    @Test @Config(qualifiers = "de-rDE-w393dp-h200dp-xhdpi") fun withoutRoomForTheWeatherItStaysTheBarAndIsNoButton() {
+        stage.glance = day()
+        stage.show()
+        assertBar()
+        assertNull(action())
+        assertTrue("a screen reader still gets everything: ${spoken()}", listOf("Bewölkt", "4°", "Biologie").all { it in spoken() })
+        stage.drag(-60f); stage.drag(120f)
+        assertBar()
+    }
+
+    @Test fun theBarIsAButtonBothWaysAndTheButtonsNeverMove() {
+        stage.glance = day(); stage.talk(2)
+        stage.show()
+        val settings = stage.top("settings")
+        assertEquals("Heute einklappen", action())
+        toggle()
+        assertBar()
+        assertEquals("Heute aufklappen", action())
+        assertTrue(stage.has("today-line")); assertFalse(stage.has("today-day"))
+        assertEquals(settings, stage.top("settings"), 0f)
+        toggle()
+        assertOpen()
+        assertEquals(settings, stage.top("settings"), 0f)
+    }
+
+    // The finger
+
+    @Test fun swipingToNewerLinesClosesItAndTheOldestLineOpensItAgain() {
+        stage.talk(12); stage.glance = day()
+        stage.show()
+        assertBar()
+        repeat(4) { stage.drag(300f) }
+        assertFalse(stage.list.canScrollForward)
+        assertOpen()
+        stage.drag(-250f)
+        assertBar()
+    }
+
+    @Test fun orItOpensAsSoonAsTheReaderGoesBack() {
+        stage.reopen = HeaderReopen.OnScrollBack
+        stage.talk(12); stage.glance = day()
+        stage.show()
+        stage.drag(300f)
+        assertOpen()
+        assertTrue("in the middle of the chat", stage.list.canScrollForward)
+    }
+
+    /** How far the oldest line stands under the header, on every frame until all is still. */
+    private fun assertTheOldestLineGoesWithIt(what: String, start: () -> Unit) {
+        val line = { compose.onNodeWithText("Frage Nummer 1?").getUnclippedBoundsInRoot().top.value }
+        val gap = line() - stage.height
+        val heights = mutableSetOf<Int>()
+        compose.mainClock.autoAdvance = false
+        start()
+        repeat(60) {
+            compose.mainClock.advanceTimeByFrame()
+            assertEquals("$what, frame $it", gap, line() - stage.height, 1f)
+            heights += stage.height.toInt()
+        }
+        compose.mainClock.autoAdvance = true
+        stage.settle()
+        assertTrue("$what: it moved, $heights", heights.size > 4)
+    }
+
+    private fun aLongChatAtItsUpperEnd() {
+        stage.talk(12); stage.glance = day()
+        stage.show()
+        repeat(4) { stage.drag(300f) }
+        assertOpen()
+        toggle()
+        assertBar()
+        assertFalse(stage.list.canScrollForward)
+    }
+
+    @Test fun atTheUpperEndATapMovesTheOldestLineWithTheHeader() {
+        aLongChatAtItsUpperEnd()
+        val tap = { compose.onNodeWithTag("today-toggle").performClick(); Unit }
+        assertTheOldestLineGoesWithIt("open", tap)
+        assertOpen()
+        assertTheOldestLineGoesWithIt("close", tap)
+        assertBar()
+    }
+
+    @Test fun atTheUpperEndAFingerMovesTheOldestLineWithTheHeader() {
+        aLongChatAtItsUpperEnd()
+        val screen = compose.onNodeWithTag("screen")
+        fun slowly(dp: Float, more: () -> Unit) = assertTheOldestLineGoesWithIt("slowly by $dp") {
+            stage.grab(dp < 0)
+            repeat(20) { stage.move(dp / 20); compose.mainClock.advanceTimeByFrame() }
+            more()
+        }
+        val letGo = { screen.performTouchInput { advanceEventTime(300); moveBy(Offset.Zero); up() }; Unit }
+        slowly(120f, letGo)
+        assertBar()
+        slowly(220f, letGo)
+        assertOpen()
+        slowly(-100f, letGo)
+        assertOpen()
+        slowly(-220f, letGo)
+        assertBar()
+        assertTheOldestLineGoesWithIt("flung") { screen.performTouchInput { swipe(center, center + Offset(0f, 100.dp.toPx()), 60) } }
+        assertOpen()
+    }
+
+    // By itself
+
+    @Test fun aDayThatComesLateOpensOnlyWhereThereIsRoomAndNobodyHasTouchedTheScreen() {
+        stage.talk(1)
+        stage.show()
+        assertBar()
+        stage.change { glance = day() }
+        assertOpen()
+    }
+    @Test fun notInAFullChat() {
+        stage.talk(12)
+        stage.show()
+        stage.change { glance = day() }
+        assertBar()
+        assertEquals("Heute aufklappen", action())
+    }
+    @Test fun notUnderAFinger() {
+        stage.talk(1)
+        stage.show()
+        stage.drag(-40f)
+        stage.change { glance = day() }
+        assertBar()
+        toggle()
+        assertOpen()
+    }
+
+    @Test fun loadingAgainChangesNothing() {
+        stage.talk(1); stage.glance = day()
+        stage.show()
+        toggle()
+        stage.change { glance = day(events = emptyList()) }
+        assertBar()
+        toggle()
+        stage.change { glance = null }
+        assertBar()
+        stage.change { glance = day() }
+        assertOpen()
+    }
+
+    @Test fun aNewLineThatNeedsTheRoomClosesIt() {
+        stage.talk(1); stage.glance = day()
+        stage.show()
+        assertOpen()
+        repeat(2) { stage.change { talk(1) } }
+        while (!stage.list.canScrollForward && stage.lines.size < 40) { stage.change { talk(1) } }
+        assertBar()
+        assertFalse("still on the newest line", stage.list.canScrollBackward)
+    }
+
+    @Test fun anAnswerThatGrowsClosesItOnTheWay() {
+        stage.talk(1); stage.glance = day()
+        stage.show()
+        stage.change { ask("Erzähl mir etwas."); answer("Es war einmal") }
+        assertOpen()
+        repeat(12) { part -> stage.change { lines.last().text += " und dann kam Teil $part, der noch einmal eine ganze Zeile füllt" } }
+        assertBar()
+        assertFalse("still on the newest line", stage.list.canScrollBackward)
+    }
+
+    @Test fun openedByHandItStaysUntilTheNextNewLine() {
+        stage.talk(12); stage.glance = day()
+        stage.show()
+        assertBar()
+        toggle()
+        assertOpen()
+        stage.change { lines.last().text += " Und noch ein Satz, der die Antwort länger macht als zuvor." }
+        assertOpen()
+        stage.change { ask("Und jetzt?") }
+        assertBar()
+    }
+
+    @Test fun whoReadsOlderLinesKeepsWhatTheyOpened() {
+        stage.talk(12); stage.glance = day()
+        stage.show()
+        stage.drag(200f)
+        toggle()
+        assertOpen()
+        val line = stage.list.firstVisibleItemIndex
+        stage.change { answer("Noch etwas.") }
+        assertOpen()
+        assertTrue("and their place", stage.list.firstVisibleItemIndex >= line)
+    }
+
+    // Keyboard, turning the phone, motion
+
+    @Test fun theKeyboardLeavesTheBarAndBringsItBackAfterwards() {
+        stage.talk(1); stage.glance = day()
+        stage.show()
+        val open = stage.height
+        stage.change { keyboard = true }
+        assertBar()
+        assertNull(action())
+        stage.change { keyboard = false }
+        assertEquals(open, stage.height, 1f)
+        toggle()
+        stage.change { keyboard = true }; stage.change { keyboard = false }
+        assertBar()
+    }
+
+    @Test fun whatWasSentWithTheKeyboardOpenCountsAfterwards() {
+        stage.talk(1); stage.glance = day()
+        stage.show()
+        stage.change { keyboard = true }
+        stage.change { talk(8) }
+        stage.change { keyboard = false }
+        assertBar()
+        assertFalse(stage.list.canScrollBackward)
+    }
+
+    @Test fun itSurvivesTurningThePhoneAndTheWayToTheSettings() {
+        val restoration = StateRestorationTester(compose)
+        stage.talk(12); stage.glance = day()
+        restoration.setContent { stage.Content() }
+        stage.settle()
+        toggle()
+        assertOpen()
+        restoration.emulateSavedInstanceStateRestore()
+        stage.settle()
+        assertOpen()
+        toggle()
+        restoration.emulateSavedInstanceStateRestore()
+        stage.settle()
+        assertBar()
+        assertEquals("Heute aufklappen", action())
+    }
+
+    @Test fun itWorksTheSameWithoutMovement() {
+        stage.level = MotionLevel.REDUCED
+        stage.talk(1)
+        stage.show()
+        stage.change { glance = day() }
+        assertOpen()
+        toggle()
+        assertBar()
+        stage.change { keyboard = true }; stage.change { keyboard = false }
+        assertBar()
+        toggle()
+        stage.change { talk(8) }
+        assertBar()
+    }
+}

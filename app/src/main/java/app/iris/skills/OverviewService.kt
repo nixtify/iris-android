@@ -88,6 +88,8 @@ class OverviewService(
                             e.title,
                             if (e.allDay) null else Instant.ofEpochMilli(e.begin).atZone(ZoneId.systemDefault()).format(fmt) + (if (!en && ClockFormat.is24(context, locale)) " Uhr" else ""),
                             e.allDay,
+                            begin = e.begin,
+                            end = e.end,
                         )
                     })
                 }
