@@ -28,6 +28,8 @@ fun ChatCardView(card: ChatCard, viewModel: HomeViewModel) {
         is ChatCard.Homework -> com.anisync.android.presentation.home.cards.HomeworkCard(card)
         is ChatCard.Exams -> com.anisync.android.presentation.home.cards.ExamsCard(card)
         is ChatCard.Messages -> com.anisync.android.presentation.home.cards.MessagesCard(card)
+        is ChatCard.Ring -> com.anisync.android.presentation.home.cards.RingCard(card)
+        ChatCard.NotificationAccess -> com.anisync.android.presentation.home.cards.NotificationAccessCard()
         is ChatCard.OpenedApp -> com.anisync.android.presentation.home.cards.OpenedAppCard(card)
     }
 }

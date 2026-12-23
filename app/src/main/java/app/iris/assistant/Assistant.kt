@@ -202,7 +202,7 @@ class Assistant internal constructor(
             CoreBridge.ask(context, input, lang)?.let { r ->
                 log.skill = "core"; log.netPath = "rust core ${r.skill}/${r.intent}"
                 log.holds += if (r.intent == "say_again") conv.lastSkills else setOf(Privacy.ofCore(r.skill, r.intent))
-                val reply = Reply(r.text, ok = r.ok, card = r.entries.takeIf { it.isNotEmpty() }?.let { EntryCards.card(context, it, lang == "de", r.cardTitle) })
+                val reply = Reply(r.text, ok = r.ok, card = r.entries.takeIf { it.isNotEmpty() }?.let { EntryCards.card(context, it, lang == "de", r.cardTitle) }).withCard(PermissionCards(context).ring(r.rings))
                 if (before != null && r.ok && r.skill in setOf("reminder", "lists", "notes")) return organizing.organizeNew(reply, before, askedAt, input, lang)
                 return reply
             }

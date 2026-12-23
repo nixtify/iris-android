@@ -18,6 +18,7 @@ import app.iris.core.CoreChoice
 import app.iris.core.WatchedPhone
 import app.iris.local.EntryKind
 import app.iris.local.LocalStore
+import app.iris.local.Phone.allowNotifications
 import java.time.LocalDate
 import java.util.Locale
 import kotlinx.coroutines.runBlocking
@@ -50,6 +51,7 @@ class AgentCoreFailsTest {
         Locale.setDefault(Locale.GERMAN)
         EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }
         shadowOf(context).grantPermissions(Manifest.permission.WRITE_CALENDAR)
+        allowNotifications(context)
         model.connect()
         assistant = Assistant(context)
     }

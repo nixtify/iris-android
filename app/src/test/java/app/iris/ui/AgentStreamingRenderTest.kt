@@ -313,4 +313,21 @@ class AgentStreamingRenderTest {
         change(size = 1.6f, dark = true); capture("heard-large-dark")
     }
     private fun change(size: Float, dark: Boolean) { compose.runOnUiThread { fontScale = size; this.dark = dark }; compose.waitForIdle() }
+
+    /** An answer that comes in one piece types itself in: for TalkBack the whole text is there at once and does not change again. */
+    @Test fun anAnswerThatTypesItselfInIsOneTextForAScreenReader() {
+        val turn = Turn("Wie spät ist es?")
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread { turn.finishes("Es ist 15 Uhr und 10 Minuten.") }
+        val heard = mutableSetOf<List<androidx.compose.ui.text.AnnotatedString>?>()
+        val pictures = mutableSetOf<Int>()
+        repeat(12) {
+            compose.mainClock.advanceTimeBy(100)
+            heard += bubble("15 Uhr").fetchSemanticsNode().config.getOrNull(SemanticsProperties.Text)
+            pictures += compose.onNodeWithTag("chat").captureToImage().asAndroidBitmap().let { b -> IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }.contentHashCode() }
+        }
+        assertTrue("it types itself in", pictures.size > 3)
+        assertEquals(listOf(listOf(androidx.compose.ui.text.AnnotatedString("Es ist 15 Uhr und 10 Minuten."))), heard.toList())
+        assertEquals(LiveRegionMode.Polite, bubble("15 Uhr").readOut())
+    }
 }

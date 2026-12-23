@@ -29,6 +29,13 @@
     <string name="agent_ask_alarm_dismiss_at">Soll ich den Wecker um %1$s ausschalten?</string>
     <string name="agent_ask_alarm_dismiss_next">Soll ich den nächsten Wecker ausschalten?</string>
     <string name="agent_ask_reminder_delete">Soll ich die Erinnerung „%1$s“ löschen?</string>
+    <string name="agent_ask_reminder_delete_at">Soll ich die Erinnerung „%1$s“ (%2$s) löschen?</string>
+    <!-- a day and a time: "morgen um 16:00" -->
+    <string name="agent_moment">%1$s um %2$s</string>
+    <plurals name="agent_ask_reminder_clear_count">
+        <item quantity="one">Soll ich deine offene Erinnerung löschen?</item>
+        <item quantity="other">Soll ich alle %1$d offenen Erinnerungen löschen?</item>
+    </plurals>
     <string name="agent_ask_reminder_clear">Soll ich alle offenen Erinnerungen löschen?</string>
     <string name="agent_ask_list_remove">Soll ich „%1$s“ von der Liste nehmen?</string>
     <string name="agent_ask_list_remove_from">Soll ich „%1$s“ von der Liste %2$s nehmen?</string>
@@ -39,6 +46,7 @@
     <string name="agent_ask_calendar_event_at">Soll ich „%1$s“ für %2$s um %3$s in deinen Kalender eintragen?</string>
     <string name="agent_ask_reply">Soll ich diese Antwort senden: „%1$s“?</string>
     <string name="agent_ask_reply_to">Soll ich %1$s antworten: „%2$s“?</string>
+    <string name="agent_ask_reply_to_in">Soll ich %1$s in %2$s antworten: „%3$s“?</string>
     <string name="agent_ask_call">Soll ich %1$s anrufen?</string>
     <string name="agent_ask_anime_progress">Soll ich „%1$s“ auf Folge %2$d setzen?</string>
     <string name="agent_ask_anime_status">Soll ich „%1$s“ auf %2$s setzen?</string>

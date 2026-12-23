@@ -25,16 +25,20 @@ internal class AgentTexts(private val context: Context, private val lang: String
         fun value(name: String): String? = args.optString(name).takeIf { it.isNotBlank() && !args.isNull(name) }
         fun named(name: String): String = value(name).orEmpty()
         return when (id) {
+            // The core also names when the next alarm rings ("at"). It is left out as long as the clock app may switch off another one (package 1.17d).
             "alarm.dismiss" -> value("time")?.let { say(R.string.agent_ask_alarm_dismiss_at, time(it)) } ?: say(R.string.agent_ask_alarm_dismiss_next)
-            "reminder.delete" -> say(R.string.agent_ask_reminder_delete, named("title"))
-            "reminder.clear" -> say(R.string.agent_ask_reminder_clear)
+            "reminder.delete" -> value("at")?.let { say(R.string.agent_ask_reminder_delete_at, named("title"), moment(it)) } ?: say(R.string.agent_ask_reminder_delete, named("title"))
+            "reminder.clear" -> args.optInt("count").takeIf { it > 0 }?.let { strings.resources.getQuantityString(R.plurals.agent_ask_reminder_clear_count, it, it) } ?: say(R.string.agent_ask_reminder_clear)
             "list.remove" -> value("list")?.let { say(R.string.agent_ask_list_remove_from, named("item"), it) } ?: say(R.string.agent_ask_list_remove, named("item"))
             "list.clear" -> value("list")?.let { say(R.string.agent_ask_list_clear, it) } ?: say(R.string.agent_ask_generic)
             "note.remove" -> say(R.string.agent_ask_note_remove, named("text"))
             "note.clear" -> say(R.string.agent_ask_note_clear)
             "calendar.event" -> value("time")?.let { say(R.string.agent_ask_calendar_event_at, named("title"), day(named("date")), time(it)) }
                 ?: say(R.string.agent_ask_calendar_event, named("title"), day(named("date")))
-            "notification.reply" -> value("from")?.let { say(R.string.agent_ask_reply_to, it, named("message")) } ?: say(R.string.agent_ask_reply, named("message"))
+            "notification.reply" -> value("from")?.let { from ->
+                // the app tells two people of the same name apart
+                value("app")?.takeIf { it != from }?.let { say(R.string.agent_ask_reply_to_in, from, it, named("message")) } ?: say(R.string.agent_ask_reply_to, from, named("message"))
+            } ?: say(R.string.agent_ask_reply, named("message"))
             "call.start" -> say(R.string.agent_ask_call, named("contact"))
             "anime.progress" -> say(R.string.agent_ask_anime_progress, named("title"), args.optInt("episode"))
             "anime.status" -> say(R.string.agent_ask_anime_status, named("title"), TrackerContract.statusWord(TrackerContract.status(named("status")), lang == "de"))
@@ -54,6 +58,9 @@ internal class AgentTexts(private val context: Context, private val lang: String
             else -> DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale).format(day)
         }
     }
+
+    /** `YYYY-MM-DDTHH:MM` as the core writes it. */
+    private fun moment(raw: String): String = say(R.string.agent_moment, day(raw.substringBefore('T')), time(raw.substringAfter('T')))
 
     private fun time(raw: String): String = runCatching { LocalTime.parse(raw) }.getOrNull()?.let { ClockFormat.format(context, it, locale) } ?: raw
 

@@ -22,6 +22,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
@@ -75,6 +78,7 @@ fun ChatBubble(
                 LaunchedEffect(text) {
                     shown.animateTo(text.length.toFloat(), tween((text.length * 24).coerceIn(450, 2000), easing = LinearEasing))
                 }
+                val whole = remember(text) { AnnotatedString(text) }
                 val n = shown.value.toInt().coerceIn(0, text.length)
                 // The unrevealed rest is transparent, so the text never changes size.
                 Text(
@@ -83,6 +87,8 @@ fun ChatBubble(
                         withStyle(SpanStyle(color = Color.Transparent)) { append(text.substring(n)) }
                     },
                     style = MaterialTheme.typography.bodyLarge,
+                    // whole from the start: a screen reader would take every letter typed for a new text and could read it out again
+                    modifier = Modifier.clearAndSetSemantics { this.text = whole },
                 )
             } else Text(text = text, style = MaterialTheme.typography.bodyLarge)
         }
