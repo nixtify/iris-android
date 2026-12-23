@@ -101,13 +101,15 @@ class AgentStreamingRenderTest {
     /** One question and the line in which its answer grows. */
     private inner class Turn(question: String) {
         private val text = AgentText()
+        /** Read aloud of texts that others replaced. */
+        var said = emptyList<String>()
         private val line = Line(lines.size + 1L, Speaker.IRIS, "", fresh = true).also { it.working = true }
         init { change { lines += Line(lines.size.toLong(), Speaker.USER, question, fresh = true); lines += line } }
 
         private fun change(what: () -> Unit) { compose.runOnUiThread(what); compose.waitForIdle() }
-        fun status(what: String) = change { line.status = what; text.working(); if (text.begun) line.grow(text.state.value) }
-        fun writes(soFar: String) = change { text.write(soFar); line.grow(text.state.value) }
-        fun finishes(reply: Reply) = change { line.finish(reply, sendAgain = null) }
+        fun status(what: String) = change { line.status = what; text.working(); if (text.begun) line.grow(text.state.value, said) }
+        fun writes(soFar: String) = change { text.write(soFar); line.grow(text.state.value, said) }
+        fun finishes(reply: Reply) = change { line.finish(reply, said, sendAgain = null) }
         fun finishes(text: String) = finishes(Reply(text))
     }
 
@@ -272,4 +274,21 @@ class AgentStreamingRenderTest {
         assertEquals("the same node all the time, so the change is noticed", node, bubble("Zahnarzt.").fetchSemanticsNode().id)
         assertNull("not the user's own line", bubble("Was steht morgen an?").readOut())
     }
+
+    /** What was read aloud of a text that another one replaced: a bubble of its own, close above the answer, which grows below it. */
+    @Test fun whatWasHeardStandsInABubbleOfItsOwn() {
+        val turn = Turn("Was habe ich morgen vor?")
+        turn.writes("Ich sehe im Kalender nach. Einen Moment"); turn.status("Kalender wird gelesen …")
+        turn.said = listOf("Ich sehe im Kalender nach.")
+        turn.writes("Um 15 Uhr"); count("Einen Moment", 0)
+        fun place() = compose.onNodeWithText("Ich sehe im Kalender nach.", useUnmergedTree = true).place()
+        val heard = place()
+        turn.writes("Um 15 Uhr ist der Zahnarzt.\nDanach ist nichts mehr.")
+        capture("heard")
+        assertEquals("it does not move", heard, place())
+        turn.finishes(Reply("Um 15 Uhr ist der Zahnarzt.\nDanach ist nichts mehr."))
+        count("Ich sehe im Kalender nach.", 1)
+        change(size = 1.6f, dark = true); capture("heard-large-dark")
+    }
+    private fun change(size: Float, dark: Boolean) { compose.runOnUiThread { fontScale = size; this.dark = dark }; compose.waitForIdle() }
 }

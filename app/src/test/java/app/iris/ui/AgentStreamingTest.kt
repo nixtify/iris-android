@@ -1,7 +1,6 @@
 package app.iris.ui
 
 import android.app.Application
-import android.speech.tts.TextToSpeech
 import androidx.test.core.app.ApplicationProvider
 import app.iris.agent.FakeModel
 import app.iris.agent.PlainText
@@ -31,10 +30,8 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
-import org.robolectric.shadows.ShadowTextToSpeech
 
 /** The answer appears in its line while the model writes it: one line per answer, and in the end exactly the finished text. */
 @RunWith(RobolectricTestRunner::class)
@@ -222,20 +219,5 @@ class AgentStreamingTest {
         assertEquals("nothing was drawn meanwhile", "", line.text)
         pen.done()
         answered(PlainText.of(whole))
-    }
-
-    @Test fun theVoiceStartsOnceWithTheFinishedText() {
-        ShadowTextToSpeech.addLanguageAvailability(Locale.GERMAN)
-        until("the voice is loaded") { ShadowTextToSpeech.getLastTextToSpeechInstance()?.let { shadowOf(it).onInitListener.onInit(TextToSpeech.SUCCESS); true } == true }
-        val voice = shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance())
-        val pen = model.writes()
-        chat.send("Was steht morgen an?")
-        pen.write("Der Zahnarzt."); shows("Der Zahnarzt.")
-        pen.write(" Sonst nichts."); shows("Der Zahnarzt. Sonst nichts.")
-        assertTrue(voice.spokenTextList.toString(), voice.spokenTextList.isEmpty())
-        pen.done(); answered("Der Zahnarzt. Sonst nichts.")
-        until("speaks") { voice.spokenTextList.isNotEmpty() }
-        ShadowLooper.idleMainLooper(2, TimeUnit.SECONDS)
-        assertEquals(listOf("Der Zahnarzt. Sonst nichts."), voice.spokenTextList)
     }
 }

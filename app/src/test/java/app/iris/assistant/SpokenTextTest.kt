@@ -19,6 +19,7 @@ class SpokenTextTest : StringSpec({
         say("um 18:30 Uhr") shouldBe "um achtzehn Uhr dreißig"
         say("um 8:00 Uhr") shouldBe "um acht Uhr"
         say("am 12. November") shouldBe "am zwölften November"
+        say("Am 12. November") shouldBe "Am zwölften November"
     }
     "plain numbers and units" {
         say("21 Grad, 80%") shouldBe "einundzwanzig Grad, achtzig Prozent"
@@ -33,6 +34,7 @@ class SpokenTextTest : StringSpec({
     "ordinals are not counts" {
         say("deine 1. Stunde") shouldBe "deine erste Stunde"
         say("in der 3. Stunde") shouldBe "in der dritten Stunde"
+        say("In der 3. Stunde") shouldBe "In der dritten Stunde"
         say("Welche App meinst du? 1. AniHyou, 2. Info") shouldBe "Welche App meinst du? erstens AniHyou, zweitens Info"
     }
 })
