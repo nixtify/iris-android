@@ -70,7 +70,7 @@ class AlarmActions(private val context: Context, private val clock: () -> ZonedD
     fun nextAlarm(): ZonedDateTime? = next()?.takeUnless(::own)?.let { Instant.ofEpochMilli(it.triggerTime).atZone(ZoneId.systemDefault()) }
 
     /**
-     * One of Iris' own timers comes first (up to Android 11, `ReminderScheduler.asClock`). Android names only the first of all, so whether
+     * One of Iris' own timers comes first (up to Android 11, `RingAlarms.asClock`). Android names only the first of all, so whether
      * the user has set an alarm after it is not known.
      */
     val nextHidden: Boolean get() = next()?.let(::own) == true

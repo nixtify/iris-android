@@ -3,6 +3,7 @@ package app.iris.ui
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import app.iris.assistant.Assistant
+import app.iris.capabilities.HiltTestApp
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -10,7 +11,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class)
+@Config(sdk = [35], application = HiltTestApp::class)
 class BrainSmokeTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     @Test fun brainAnswers() {

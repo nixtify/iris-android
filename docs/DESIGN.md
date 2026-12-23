@@ -223,11 +223,14 @@ aufgeklappten Kopf [vorläufig 1].
 
 - Wischt die Person den Chat nach oben (zu Neuerem), schrumpft zuerst der Kopf, dann scrollt die Liste. Nach unten (zu
   Älterem) scrollt zuerst die Liste; erst wenn sie an ihrem oberen Ende ist, wächst der Kopf [vorläufig 8]. Grundlage
-  ist `CollapsingTopBarScaffold` (Nested Scroll, Höhe synchron im `onPreScroll`) [Bestand], ohne `pinnedTitle`.
-- **Achtung, umgekehrte Liste:** `CollapsingTopBarScaffold` erkennt "oben" an `canScrollBackward == false`. Der Chat
-  nutzt `reverseLayout`, dort heißt das "bei der neuesten Nachricht", also unten. Unverändert übernommen, ginge der
-  Kopf am falschen Ende auf. J2 gibt dem Baustein die Richtung mit (im Chat `canScrollForward == false`) und testet
-  beide Enden.
+  ist `CollapsibleHeaderLayout` mit `rememberCollapsibleHeaderState` (`app.iris.ui.header`): Nested Scroll, Höhe
+  synchron im `onPreScroll`, für jeden Kopf. `CollapsingTopBarScaffold` ist derselbe Baustein mit einem Titel darin.
+- Wann der Kopf beim Zurücklesen aufgeht, ist genau ein Parameter: `HeaderReopen.AtOldest` (am oberen Ende oder per
+  Tipp) oder `HeaderReopen.OnScrollBack` (sofort, sobald es zu Älterem geht) [vorläufig 8].
+- **Achtung, umgekehrte Liste:** Der Chat nutzt `reverseLayout`, sein oberes Ende ist `canScrollForward == false`. Der
+  Baustein bekommt die Richtung mit (`reverseLayout = true`), sonst ginge der Kopf am falschen Ende auf.
+- `expand()` und `collapse()` klappen per Tipp oder durch Inhalt, mit derselben Feder wie das Einrasten. Ein Finger auf
+  der Liste übernimmt sofort; ein eigener Scroll der App (der neuesten Zeile folgen) stört sie nicht.
 - Wenn eine neue Zeile nicht mehr in den freien Platz passt und die Person der neuesten Zeile folgt, klappt der Kopf
   zur Leiste ein, mit derselben Feder wie das Einrasten. So macht er Platz, sobald der Chat ihn braucht, ohne
   Zeitgeber.
@@ -252,7 +255,7 @@ und nachher.
 |---|---|---|
 | ![](design/sketches/panel-light.png) | ![](design/sketches/panel-dark.png) | ![](design/sketches/panel-minimized-light.png) |
 
-**Neuer Baustein** [neu: 0.5b]: `PreviewPanel` unter `presentation/components/`. `AppModalBottomSheet` passt nicht: Es
+**Neuer Baustein** [neu: 0.5b]: `PreviewPanel` unter `app.iris.ui.*`. `AppModalBottomSheet` passt nicht: Es
 ist modal, legt einen Scrim über den Chat und nimmt der Eingabeleiste den Fokus. Das Panel ist nicht modal und liegt im
 Layout zwischen Chat und Eingabeleiste: oben Kopfleiste, darunter der Chat (wird kürzer, bleibt scrollbar), dann das
 Panel, unten die Eingabeleiste. Die Höhen hängen an `AnchoredDraggableState`.
@@ -446,7 +449,7 @@ acht Einträge), neue blenden ein und wachsen, entfernte bleiben durchgestrichen
 
 ## 8. Bewegung
 
-Federn aus `MaterialTheme.motionScheme`, das Theme setzt `MotionScheme.expressive()` (`Theme.kt`). Werte aus den
+Federn aus `MaterialTheme.motionScheme`, das Theme setzt sie nach der Stufe (unten, `Theme.kt`). Werte aus den
 Quellen von material3 1.5.0-beta01 (`ExpressiveMotionTokens`, `StandardMotionTokens`):
 
 | Spec | expressive (Dämpfung / Steifigkeit) | standard | Wofür |
@@ -462,7 +465,8 @@ Bewegung von Ort und Größe nimmt `*SpatialSpec`, Alpha und Farbe nehmen `*Effe
 erfundenen Dauern für neue Bausteine. Der Kopf folgt dem Finger ohne Feder (Höhe direkt aus dem Scroll), nur das
 Einrasten federt.
 
-**Drei Stufen** [neu: J2, Helfer `IrisMotion` unter `presentation/util/`]:
+**Drei Stufen** (`IrisMotion` in `app.iris.ui.motion`; `ProvideMotionLevel` bestimmt die Stufe in der App und im Overlay;
+ein Fenster ohne ihn, wie der Klingelbildschirm, läuft in der Stufe Voll):
 
 | Stufe | Auslöser | Verhalten |
 |---|---|---|
@@ -471,16 +475,16 @@ Einrasten federt.
 | Reduziert | Android "Animationen entfernen" (`ValueAnimator.areAnimatorsEnabled() == false`) | nichts bewegt sich im Raum; Wechsel werden Überblendungen mit `defaultEffectsSpec` |
 
 Compose skaliert Animationen mit der System-Animationsdauer (`MotionDurationScale`); bei 0 enden sie im nächsten Bild.
+Das gilt auch für die Überblendungen der Stufe "Reduziert": Bei Skala 0 ist der Wechsel ein einziger Schritt ohne Zwischenort.
 Deshalb darf keine Logik auf das Ende einer Animation warten, und keine Information steckt nur in der Bewegung
 (verschoben → Unterzeile, laufend → Symbol). Ob "Animationen entfernen" auf jedem Gerät die Skala auf 0 setzt, prüft J2
 im Emulator; belegt ist es hier nicht.
 
-**Kein 0-ms-Ersatz.** Heute ersetzen mehrere Bausteine die Bewegung durch `tween(0)`, wenn die Einstellung aus ist
-(`orionSpringClick`, `OrionGroupItem`). Das ist Springen, nicht Ruhe. Neuer Code nimmt `IrisMotion`; die alten Stellen
-zieht J2 nach. Eine Animation wird nie abgeschaltet, um einen Fehler zu verdecken (Flackern, doppelter Text): Dann ist
-der Zustand falsch, nicht die Animation.
-
-Die Einstellung hat heute nur einen englischen Text (`setting_bouncy` fehlt in `values-de`); J2 ergänzt ihn.
+**Kein 0-ms-Ersatz.** Ein `tween(0)` oder `snap()` für "Ruhig" ist Springen, nicht Ruhe. Bausteine nehmen
+`MaterialTheme.motionScheme` (folgt der Stufe) und für den Rest `IrisMotion`. Dauerbewegung als Schmuck (drehende Formen,
+Wellen, Glühen) läuft nur in "Voll"; was einen Zustand zeigt (Punkte beim Arbeiten, Ringe beim Zuhören), bleibt. Eine
+Animation wird nie abgeschaltet, um einen Fehler zu verdecken (Flackern, doppelter Text): Dann ist der Zustand falsch,
+nicht die Animation.
 
 ## 9. Zugänglichkeit
 

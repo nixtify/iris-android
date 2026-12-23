@@ -2,12 +2,9 @@ package com.anisync.android.presentation.components
 
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateDp
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.rememberTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.ScrollableState
@@ -21,7 +18,6 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
@@ -36,37 +32,28 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.anisync.android.R
-import com.anisync.android.presentation.util.LocalAdaptiveInfo
 import com.anisync.android.presentation.util.LocalPaneIsRoot
-import kotlinx.coroutines.flow.collectLatest
-import kotlin.math.roundToInt
+import app.iris.ui.header.CollapsibleHeaderLayout
+import app.iris.ui.header.rememberCollapsibleHeaderState
 
 /**
  * App-wide collapsing hero top bar.
@@ -75,9 +62,7 @@ import kotlin.math.roundToInt
  * tall "hero" height down to a pinned minimum as the user scrolls up, then snaps fully open or
  * closed once scrolling stops.
  *
- * The bar height is updated *synchronously* inside the nested-scroll callbacks, so the amount of
- * scroll the bar reports as consumed always matches the amount it actually moved — no frame-lag
- * desync between the bar and the content padding that tracks it.
+ * Height, nested scroll and snapping are [CollapsibleHeaderLayout]'s; this is the header with a title.
  *
  * PullToRefresh interaction: the bar collapses on upward scroll and expands on downward scroll
  * only while the content is already at the top. Once the bar is fully expanded it stops consuming
@@ -99,7 +84,7 @@ fun CollapsingTopBarScaffold(
     title: String,
     onBackClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    scrollableState: ScrollableState? = null,
+    scrollableState: ScrollableState,
     topBarModifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.background,
     scrolledContainerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
@@ -120,8 +105,6 @@ fun CollapsingTopBarScaffold(
     pinnedTitle: Boolean = false,
     content: @Composable (topContentPadding: Dp) -> Unit,
 ) {
-    val density = LocalDensity.current
-
     // The bar protects the status bar: it reserves the height and fills it with its own colour.
     val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val minTopBarHeight = 64.dp + statusBarHeight
@@ -130,90 +113,7 @@ fun CollapsingTopBarScaffold(
     } else {
         minTopBarHeight
     }
-
-    val minTopBarHeightPx = with(density) { minTopBarHeight.toPx() }
-    val maxTopBarHeightPx = with(density) { maxTopBarHeight.toPx() }
-
-    // Synchronous height state — written directly inside the nested-scroll callbacks.
-    var topBarHeightPx by remember(minTopBarHeightPx, maxTopBarHeightPx) {
-        mutableFloatStateOf(maxTopBarHeightPx)
-    }
-    // Keyed on the measured range: a display-size change rescales it, and a stale range made the bar
-    // draw the wrong colour, title size and position until the next scroll.
-    val collapseFraction by remember(minTopBarHeightPx, maxTopBarHeightPx) {
-        derivedStateOf {
-            val range = maxTopBarHeightPx - minTopBarHeightPx
-            // Without a hero there is nothing to collapse, and the ratio would be 0/0.
-            if (range <= 0f) 1f
-            else 1f - ((topBarHeightPx - minTopBarHeightPx) / range).coerceIn(0f, 1f)
-        }
-    }
-
-    // Snap the bar fully open/closed once the content stops scrolling. collectLatest cancels an
-    // in-flight snap animation the moment the user grabs the list again.
-    LaunchedEffect(scrollableState, minTopBarHeightPx, maxTopBarHeightPx) {
-        if (scrollableState == null) return@LaunchedEffect
-        snapshotFlow { scrollableState.isScrollInProgress }.collectLatest { scrolling ->
-            if (scrolling) return@collectLatest
-            val atTop = !scrollableState.canScrollBackward
-            val shouldExpand = topBarHeightPx > (minTopBarHeightPx + maxTopBarHeightPx) / 2f
-            val target = if (shouldExpand && atTop) maxTopBarHeightPx else minTopBarHeightPx
-            if (topBarHeightPx != target) {
-                animate(
-                    initialValue = topBarHeightPx,
-                    targetValue = target,
-                    animationSpec = spring(stiffness = Spring.StiffnessMedium)
-                ) { value, _ -> topBarHeightPx = value }
-            }
-        }
-    }
-
-    val nestedScrollConnection = remember(minTopBarHeightPx, maxTopBarHeightPx, scrollableState) {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                val delta = available.y
-                when {
-                    // Scrolling content up — collapse the bar first.
-                    delta < 0f -> {
-                        val next = (topBarHeightPx + delta)
-                            .coerceIn(minTopBarHeightPx, maxTopBarHeightPx)
-                        val consumed = next - topBarHeightPx
-                        if (consumed == 0f) return Offset.Zero
-                        topBarHeightPx = next
-                        return Offset(0f, consumed)
-                    }
-                    // Scrolling content down while it is already at the top — re-expand the bar
-                    // before an inner PullToRefresh connection can claim the gesture.
-                    delta > 0f && scrollableState?.canScrollBackward == false -> {
-                        val next = (topBarHeightPx + delta)
-                            .coerceIn(minTopBarHeightPx, maxTopBarHeightPx)
-                        val consumed = next - topBarHeightPx
-                        if (consumed == 0f) return Offset.Zero
-                        topBarHeightPx = next
-                        return Offset(0f, consumed)
-                    }
-                    else -> return Offset.Zero
-                }
-            }
-
-            override fun onPostScroll(
-                consumed: Offset,
-                available: Offset,
-                source: NestedScrollSource,
-            ): Offset {
-                // Expand from any downward scroll left over after the content reached its top
-                // (covers flings and the case where no scrollableState was supplied).
-                val delta = available.y
-                if (delta <= 0f) return Offset.Zero
-                val next = (topBarHeightPx + delta)
-                    .coerceIn(minTopBarHeightPx, maxTopBarHeightPx)
-                val grew = next - topBarHeightPx
-                if (grew == 0f) return Offset.Zero
-                topBarHeightPx = next
-                return Offset(0f, grew)
-            }
-        }
-    }
+    val header = rememberCollapsibleHeaderState(scrollableState, minTopBarHeight, maxTopBarHeight)
 
     val transitionState = remember { MutableTransitionState(!enableEnterAnimation) }
     LaunchedEffect(Unit) { transitionState.targetState = true }
@@ -227,16 +127,12 @@ fun CollapsingTopBarScaffold(
         transitionSpec = { tween(durationMillis = 400, easing = FastOutSlowInEasing) }
     ) { if (it) 0.dp else 40.dp }
 
-    var belowBarHeightPx by remember { mutableIntStateOf(0) }
-    val topBarHeightDp = with(density) { topBarHeightPx.toDp() }
-    val belowBarHeightDp = with(density) { belowBarHeightPx.toDp() }
-
     // Same lerp the collapsing top bar uses, hoisted so the below-bar strip can
     // share it — `background` while expanded, `surfaceContainer` while collapsed.
     val barBackgroundColor = androidx.compose.ui.graphics.lerp(
         containerColor,
         scrolledContainerColor,
-        collapseFraction
+        header.collapseFraction
     )
 
     Column(
@@ -251,40 +147,25 @@ fun CollapsingTopBarScaffold(
             }
     ) {
         Box(modifier = Modifier.weight(1f)) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .nestedScroll(nestedScrollConnection)
-            ) {
-                content(topBarHeightDp + belowBarHeightDp)
-            }
-
-            if (belowBar != null) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .align(Alignment.TopStart)
-                        .offset { IntOffset(0, topBarHeightPx.roundToInt()) }
-                        .background(barBackgroundColor)
-                        .onSizeChanged { belowBarHeightPx = it.height }
-                ) {
-                    belowBar()
-                }
-            }
-
-            CollapsibleCommonTopBar(
-                title = title,
-                collapseFraction = if (pinnedTitle) 0f else collapseFraction,
-                expandedTitleBottomPadding = if (pinnedTitle) 20.dp else 16.dp,
-                centerOnActions = pinnedTitle,
-                headerHeight = topBarHeightDp,
-                onBackClick = onBackClick,
-                modifier = topBarModifier,
-                containerColor = containerColor,
-                scrolledContainerColor = scrolledContainerColor,
-                navigationIcon = navigationIcon,
-                actions = actions,
-                titleTrailing = titleTrailing,
+            CollapsibleHeaderLayout(
+                state = header,
+                header = { collapseFraction ->
+                    CollapsibleCommonTopBar(
+                        title = title,
+                        collapseFraction = if (pinnedTitle) 0f else collapseFraction,
+                        expandedTitleBottomPadding = if (pinnedTitle) 20.dp else 16.dp,
+                        centerOnActions = pinnedTitle,
+                        onBackClick = onBackClick,
+                        modifier = topBarModifier,
+                        containerColor = containerColor,
+                        scrolledContainerColor = scrolledContainerColor,
+                        navigationIcon = navigationIcon,
+                        actions = actions,
+                        titleTrailing = titleTrailing,
+                    )
+                },
+                belowHeader = belowBar?.let { strip -> { Box(Modifier.fillMaxWidth().background(barBackgroundColor)) { strip() } } },
+                content = content,
             )
 
             Box(
@@ -302,7 +183,7 @@ fun CollapsingTopBarScaffold(
 /**
  * The collapsing hero bar itself: a back button pinned top-start, optional [actions] top-end, and
  * a title that slides and shrinks from a large hero style to a compact app-bar style as
- * [collapseFraction] goes 0f -> 1f.
+ * [collapseFraction] goes 0f -> 1f. It fills the height it is given.
  *
  * When collapsed the title leaves exactly enough room on the end for whatever [actions] measured,
  * so a long title never runs underneath the action icons.
@@ -311,7 +192,6 @@ fun CollapsingTopBarScaffold(
 fun CollapsibleCommonTopBar(
     title: String,
     collapseFraction: Float,
-    headerHeight: Dp,
     onBackClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.background,
@@ -347,8 +227,7 @@ fun CollapsibleCommonTopBar(
 
     Surface(
         modifier = modifier
-            .fillMaxWidth()
-            .height(headerHeight),
+            .fillMaxSize(),
         color = backgroundColor
     ) {
         Box(modifier = Modifier.fillMaxSize()) {

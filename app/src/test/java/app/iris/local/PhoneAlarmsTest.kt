@@ -1,7 +1,6 @@
 package app.iris.local
 
 import android.app.Application
-import android.app.Notification
 import android.app.NotificationManager
 import android.content.Intent
 import android.media.AudioAttributes
@@ -46,8 +45,8 @@ class PhoneAlarmsTest {
     private fun ringing() = phone.state().getBoolean("ringing")
 
     /** A timer of Iris' own has ended and rings, as the notification system plays it. */
-    private fun endTimer(id: String) {
-        val ended = LocalEntry(id = id, kind = EntryKind.TIMER, title = "Timer", dueAt = System.currentTimeMillis() - 1000, durationMs = 60_000)
+    private fun endTimer(id: String, ago: Long = 1000) {
+        val ended = LocalEntry(id = id, kind = EntryKind.TIMER, title = "Timer", dueAt = System.currentTimeMillis() - ago, durationMs = 60_000)
         store.put(ended)
         scheduler.deliver(id, ended.dueAt!!)
         assertTrue("iris-timer-alarm" in shown(context))
@@ -189,14 +188,13 @@ class PhoneAlarmsTest {
         assertTrue(ringing())
     }
 
-    /** A finished timer whose notification stays without ringing, as one that is only reported late. */
+    /** A timer that ended long ago, as after a night with the phone switched off, is shown once and does not ring. */
     @Test fun aTimerThatIsOnlyShownIsNoSound() {
-        endTimer("t")
-        val manager = context.getSystemService(NotificationManager::class.java)
-        val shown = manager.activeNotifications.single { it.notification.channelId == "iris-timer-alarm" }
-        manager.notify(shown.tag, shown.id, Notification.Builder.recoverBuilder(context, shown.notification).setTimeoutAfter(0).build())
+        endTimer("t", ago = 3_600_000)
         Clocks.sound(context, USAGE_ALARM)
         assertTrue(ringing())
+        endTimer("u")
+        assertFalse("this one rings, and is the sound", ringing())
     }
 
     /** The user chose no sound, or an ordinary one, for finished timers: what sounds as an alarm is then not Iris. */

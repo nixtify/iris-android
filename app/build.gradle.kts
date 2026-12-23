@@ -2,6 +2,7 @@
 
 import com.android.build.api.artifact.ArtifactTransformationRequest
 import com.android.build.api.artifact.SingleArtifact
+import com.android.build.api.variant.BuiltArtifactsLoader
 import com.android.build.api.variant.FilterConfiguration
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.io.FileInputStream
@@ -19,9 +20,11 @@ plugins {
 // Map unique integers to each architecture for dynamic version codes
 val abiCodes = mapOf("armeabi-v7a" to 1, "arm64-v8a" to 2, "x86" to 3, "x86_64" to 4)
 // Optional targeted local build; default distribution outputs stay unchanged.
-val irisBuildAbis = providers.gradleProperty("iris.abis").orNull?.split(',')?.map { it.trim() }?.also { requested ->
+val irisBuildAbis = providers.gradleProperty("iris.abis").orNull?.split(',')?.map { it.trim() }?.distinct()?.sorted()?.also { requested ->
     require(requested.isNotEmpty() && requested.all { it in abiCodes }) { "Unsupported iris.abis value" }
 }
+// The ABIs of this build: the APKs, the core's library and the check of both.
+val apkAbis = irisBuildAbis ?: abiCodes.keys.sorted()
 
 abstract class RenameApksTask : DefaultTask() {
     @get:InputDirectory
@@ -64,30 +67,52 @@ abstract class RenameApksTask : DefaultTask() {
 }
 
 /**
- * The Brain (in the Rust core) loads libonnxruntime.so at run time, so every APK must carry it, for each of its ABIs. Nothing else in the
- * app uses ONNX Runtime any more, so a dependency change could drop it unnoticed: this check stops the build then.
+ * Every APK must carry two native libraries, and neither is missed before the app runs: the Rust core (libiris_ffi.so), and ONNX Runtime
+ * (libonnxruntime.so), which the core's Brain loads by itself and nothing else in the app uses. It must have them for exactly the ABIs it
+ * is built for: Android picks the ABI by the folders of the APK, so one that only a dependency brings gives a device an app without a core.
  */
-abstract class VerifyOnnxRuntimeTask : DefaultTask() {
+abstract class VerifyNativeLibrariesTask : DefaultTask() {
     @get:InputDirectory
     abstract val apkFolder: DirectoryProperty
+
+    @get:Internal
+    abstract val artifactsLoader: Property<BuiltArtifactsLoader>
+
+    /** The ABIs of this build: one APK each, and the universal APK has them all. */
+    @get:Input
+    abstract val abis: ListProperty<String>
+
+    /** What the phone or emulator can run, when Android Studio builds for it: only the APK it takes is there then. Empty otherwise. */
+    @get:Input
+    abstract val deviceAbis: ListProperty<String>
 
     @get:OutputFile
     abstract val stamp: RegularFileProperty
 
     @TaskAction
     fun verify() {
-        val apks = apkFolder.get().asFile.listFiles { f -> f.extension == "apk" }.orEmpty()
-        check(apks.isNotEmpty()) { "No APK in ${apkFolder.get().asFile}" }
-        val report = apks.sortedBy { it.name }.map { apk ->
+        val apks = artifactsLoader.get().load(apkFolder.get())?.elements.orEmpty().associate { apk ->
+            File(apk.outputFile) to apk.filters.firstOrNull { it.filterType == FilterConfiguration.FilterType.ABI }?.identifier
+        }
+        val built = apks.values.filterNotNull().toSet()
+        val device = deviceAbis.get()
+        val without = if (device.isEmpty()) abis.get() - built else device.takeIf { null !in apks.values && it.none(built::contains) }.orEmpty()
+        check(without.isEmpty()) { "No APK for ${without.joinToString()} in ${apkFolder.get().asFile}" }
+        val report = apks.entries.sortedBy { it.key.name }.map { (apk, abi) ->
+            val wanted = (if (abi == null) abis.get() else listOf(abi)).toSet()
             ZipFile(apk).use { zip ->
-                val abis = zip.entries().asSequence().map { it.name }.filter { it.startsWith("lib/") && it.endsWith(".so") }.map { it.split('/')[1] }.toSet()
-                val missing = abis.filter { zip.getEntry("lib/$it/libonnxruntime.so") == null }
-                check(abis.isNotEmpty() && missing.isEmpty()) { "${apk.name} lacks libonnxruntime.so for ${missing.ifEmpty { listOf("every ABI") }}: the Brain cannot load." }
-                "${apk.name}: libonnxruntime.so for ${abis.sorted().joinToString()}"
+                val found = zip.entries().asSequence().map { it.name }.filter { it.startsWith("lib/") && it.endsWith(".so") }.map { it.split('/')[1] }.toSet()
+                val foreign = found - wanted
+                check(foreign.isEmpty()) { "${apk.name} has libraries for ${foreign.sorted().joinToString()}, which the core is not built for: leave them out in packaging.jniLibs." }
+                val missing = wanted.sorted().flatMap { a -> LIBRARIES.map { "lib/$a/$it" } }.filter { zip.getEntry(it) == null }
+                check(missing.isEmpty()) { "${apk.name} lacks ${missing.joinToString()}: the core or its Brain cannot load. libiris_ffi.so comes from the irisCore task, libonnxruntime.so from the onnxruntime-android dependency." }
+                "${apk.name}: ${LIBRARIES.joinToString(" and ")} for ${wanted.sorted().joinToString()}"
             }
         }
         stamp.get().asFile.writeText(report.joinToString("\n"))
     }
+
+    private companion object { val LIBRARIES = listOf("libiris_ffi.so", "libonnxruntime.so") }
 }
 
 android {
@@ -124,7 +149,7 @@ android {
         abi {
             isEnable = true
             reset()
-            include(*(irisBuildAbis ?: listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")).toTypedArray())
+            include(*apkAbis.toTypedArray())
             isUniversalApk =
                 irisBuildAbis == null // Full distributions also include a universal APK.
         }
@@ -173,11 +198,14 @@ android {
                 apkTransformationRequest.set(renameRequest)
             }
 
-            val onnxRuntimeCheck = tasks.register<VerifyOnnxRuntimeTask>("verify${variantNameTitle}OnnxRuntime") {
+            val nativeLibrariesCheck = tasks.register<VerifyNativeLibrariesTask>("verify${variantNameTitle}NativeLibraries") {
                 apkFolder.set(variant.artifacts.get(SingleArtifact.APK))
-                stamp.set(layout.buildDirectory.file("intermediates/onnxruntime-check/${variant.name}.txt"))
+                artifactsLoader.set(variant.artifacts.getBuiltArtifactsLoader())
+                abis.set(apkAbis)
+                deviceAbis.set(providers.gradleProperty("android.injected.build.abi").map { given -> given.split(',').map { it.trim() }.filter { it.isNotEmpty() } }.orElse(emptyList()))
+                stamp.set(layout.buildDirectory.file("intermediates/native-libraries-check/${variant.name}.txt"))
             }
-            tasks.matching { it.name == "assemble$variantNameTitle" }.configureEach { dependsOn(onnxRuntimeCheck) }
+            tasks.matching { it.name == "assemble$variantNameTitle" }.configureEach { dependsOn(nativeLibrariesCheck) }
         }
     }
 
@@ -282,6 +310,10 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
+        // JNA brings ABIs Android no longer has. The universal APK would carry them, without the core and without ONNX Runtime.
+        jniLibs {
+            excludes += listOf("lib/armeabi/**", "lib/mips/**", "lib/mips64/**")
+        }
     }
 
     lint {
@@ -358,7 +390,7 @@ dependencies {
     implementation(libs.materialkolor)
     implementation(libs.jsoup)
     implementation(libs.kotlinx.coroutines.android)
-    // The Iris Brain runs on ONNX Runtime: the core loads libonnxruntime.so from this AAR (checked by verifyOnnxRuntimeInApk).
+    // The Iris Brain runs on ONNX Runtime: the core loads libonnxruntime.so from this AAR (checked by verify<Variant>NativeLibraries).
     // Speech recognition and voice output are NOT part of this app: the system's or another app's services, chosen in Settings.
     implementation(libs.onnxruntime.android)
     // The Rust core (core/) is called through UniFFI's generated Kotlin, which uses JNA.
@@ -419,18 +451,25 @@ val ortHostLib = tasks.register<Copy>("ortHostLib") {
 // The Rust core (git submodule `core`, repository madebycli/iris-core): native library and Kotlin bindings are generated into app/src/main.
 val irisCore = tasks.register<Exec>("irisCore") {
     val core = rootProject.file("core")
-    // everything the library is built from: the features (modules) and the persona packs are compiled in, prompt texts included
+    val jniLibs = file("src/main/jniLibs")
+    // everything the library is built from: the features (modules) and the persona packs are compiled in, prompt texts and database
+    // schemas included. What only the core's tests read is left out.
     inputs.files(fileTree(core) {
-        include("crates/**/*.rs", "crates/**/*.toml", "lang/**", "modules/**", "personas/**", "models/brain/*")
+        include("crates/**", "lang/**", "modules/**", "personas/**", "models/brain/*")
         include("Cargo.toml", "Cargo.lock", "build-android.sh")
+        exclude("crates/**/tests/**", "crates/**/tests.rs", "crates/**/*_tests.rs", "crates/*/examples/**")
     })
-    outputs.dir("src/main/jniLibs")
+    // Gradle does not follow environment variables: without this a build for another ABI would count as done.
+    inputs.property("abis", apkAbis)
+    outputs.dir(jniLibs)
     outputs.dir("src/main/java/uniffi")
     outputs.dir("src/main/assets/brain") // the trained network, copied from the core
     outputs.file(core.resolve("target/debug/libiris_ffi.so")) // the desktop library the JVM tests load
     val ndk = System.getenv("ANDROID_NDK_HOME") ?: (System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT") ?: rootProject.file("local.properties").takeIf { it.exists() }?.readLines()?.firstOrNull { it.startsWith("sdk.dir=") }?.substringAfter("="))?.let { File(it, "ndk") }?.listFiles()?.filter { it.isDirectory }?.maxByOrNull { it.name }?.absolutePath
     if (ndk != null) environment("ANDROID_NDK_HOME", ndk)
-    environment("IRIS_ABIS", (irisBuildAbis ?: listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")).joinToString(" "))
+    environment("IRIS_ABIS", apkAbis.joinToString(" "))
+    // A library left from an earlier build does not fit the new bindings.
+    doFirst { jniLibs.listFiles().orEmpty().forEach { abi -> abi.resolve("libiris_ffi.so").delete() } }
     commandLine("bash", core.resolve("build-android.sh").absolutePath, file("src/main").absolutePath)
 }
 tasks.named("preBuild") { dependsOn(irisCore) }

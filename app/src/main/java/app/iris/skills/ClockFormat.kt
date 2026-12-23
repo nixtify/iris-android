@@ -22,8 +22,13 @@ object ClockFormat {
         else -> android.text.format.DateFormat.is24HourFormat(c)
     }
 
-    fun formatter(c: Context, locale: Locale): DateTimeFormatter =
-        if (is24(c, locale)) DateTimeFormatter.ofPattern("HH:mm", locale) else DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
+    fun formatter(c: Context, locale: Locale): DateTimeFormatter = formatter(is24(c, locale), locale)
+
+    /** By the phone's own switch alone: the setting in Iris cannot be read before the phone was unlocked after a restart. */
+    fun ofPhone(c: Context, locale: Locale): DateTimeFormatter = formatter(android.text.format.DateFormat.is24HourFormat(c), locale)
+
+    private fun formatter(is24: Boolean, locale: Locale): DateTimeFormatter =
+        if (is24) DateTimeFormatter.ofPattern("HH:mm", locale) else DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
 
     fun format(c: Context, time: LocalTime, locale: Locale): String = formatter(c, locale).format(time)
 
