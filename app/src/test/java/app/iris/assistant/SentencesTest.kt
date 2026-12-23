@@ -37,6 +37,16 @@ class SentencesTest : StringSpec({
         split("Du brauchst:\n\n- Milch\n- Eier, 6 Stück\n\nMehr nicht.") shouldContainExactly listOf("Du brauchst:", "• Milch", "• Eier, 6 Stück", "Mehr nicht.")
         split("1. Milch\n2. Eier") shouldContainExactly listOf("1. Milch", "2. Eier")
     }
+    "an item of a numbered list is one by its number at the beginning of the line, however it goes on" {
+        fun spoken(text: String) = byLetter(text).also { it shouldBe atOnce(text) }.joinToString(" ") { SpokenText.prepare(it.text, "de", it.listed) }
+        spoken("1. **Milch:** frisch holen.\n2. **Eier:** sechs Stück.") shouldBe "erstens Milch: frisch holen. zweitens Eier: sechs Stück."
+        spoken("1. Milch kaufen. Das reicht.\n2. Eier kaufen.") shouldBe "erstens Milch kaufen. Das reicht. zweitens Eier kaufen."
+        spoken("Zu tun:\n\n1. Milch kaufen. Das reicht.\n2. Eier kaufen. Sechs Stück.\n\nMehr nicht.") shouldBe "Zu tun: erstens Milch kaufen. Das reicht. zweitens Eier kaufen. Sechs Stück. Mehr nicht."
+        // and what only looks like one
+        spoken("1. Hilfe leisten") shouldBe "erste Hilfe leisten"
+        spoken("1. Stunde: Mathe. Raum B12.\n2. Stunde: Bio.") shouldBe "erste Stunde: Mathe. Raum Be zwölf. zweite Stunde: Bio."
+        spoken("3. Stunde, in Raum B12. Danach frei.") shouldBe "dritte Stunde, in Raum Be zwölf. Danach frei."
+    }
     "what looks like an end and is none" {
         for (text in listOf(
             "Am 22. Dezember ist frei.", "In der 3. Stunde hast du Bio.", "Nimm z. B. Milch mit.", "Dr. Muster ist um 14:05 da.", "Version 2.0 ist da.", "Das kostet 1.500 Euro.",
@@ -70,8 +80,29 @@ class SentencesTest : StringSpec({
         val s = new()
         s.next("Morgen ist Mathe. Danach Bio. Und").map { it.text } shouldBe listOf("Morgen ist Mathe.", "Danach Bio.")
         s.next("Morgen ist Mathe. Danach Kunst. Und Sport. Ja").map { it.text } shouldBe listOf("Danach Kunst.", "Und Sport.")
+        // a third one may go back to the first
+        s.next("Morgen ist Mathe. Danach Bio. Gut. Ja").map { it.text } shouldBe listOf("Gut.")
         // a sentence the text itself repeats is repeated
         split("Ja. Ja. Gut.") shouldContainExactly listOf("Ja.", "Ja.", "Gut.")
+    }
+    "only what the new text repeats from its beginning on is left out" {
+        val s = new()
+        s.next("Termine am Montag: Keine. Ich").map { it.text } shouldBe listOf("Termine am Montag:", "Keine.")
+        s.startOver()
+        s.next("Montag: Zahnarzt. Dienstag: Keine. Mittwoch: Sport.", complete = true).map { it.text } shouldBe listOf("Montag:", "Zahnarzt.", "Dienstag:", "Keine.", "Mittwoch:", "Sport.")
+    }
+    "what was dropped before it was said counts as new" {
+        val s = new()
+        s.next("Eins. Zwei. Drei. Ja").size shouldBe 3
+        s.startOver(unsaid = 1)
+        s.next("Eins. Zwei. Drei. Vier.", complete = true).map { it.text } shouldBe listOf("Drei.", "Vier.")
+    }
+    "the last text may be repeated alone or with the ones before it" {
+        for ((text, new) in listOf("Zwei. Drei." to listOf("Drei."), "Eins. Zwei. Drei." to listOf("Drei."), "Eins. Drei. Zwei." to listOf("Drei.", "Zwei."))) {
+            val s = new()
+            s.next("Eins. Ja"); s.startOver(); s.next("Zwei. Ja"); s.startOver()
+            s.next(text, complete = true).map { it.text } shouldBe new
+        }
     }
     "read one by one the sentences sound like the whole text" {
         val examples = listOf(

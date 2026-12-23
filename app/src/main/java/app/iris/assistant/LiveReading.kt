@@ -56,25 +56,36 @@ class LiveReading(private val voice: VoiceOutput, private val written: AgentText
         watching.cancel()
     }
 
-    private fun take(state: AgentText.State) {
+    private fun take(state: AgentText.State, last: Boolean = false) {
         val before = shownNow.value.now
         if (state.part > 0) textIsThere()
-        if (!state.continues(before)) replaced(state.text)
+        if (!state.continues(before)) {
+            if (!last && mayRepeat(state.text)) { shownNow.value = shownNow.value.copy(now = before.copy(working = state.working)); return }
+            replaced(state.text)
+        }
         shownNow.value = Shown(said(), state)
         say(sentences.next(state.text), null)
     }
 
     private fun textIsThere() { if (firstTextAt == 0L) firstTextAt = SystemClock.elapsedRealtime() }
 
+    /**
+     * Whether [text], a new one, is so far only the beginning of what was spoken. Then it is open whether it says that again and goes on
+     * from there, or is another text: until that shows, the chat keeps what it has, so that no sentence stands there twice.
+     */
+    private fun mayRepeat(text: String): Boolean {
+        val spoken = spoken(parts.last()) { true }; val soFar = PlainText.soFar(text)
+        return soFar.length < spoken.length && spoken.startsWith(soFar)
+    }
+
     /** Another text takes the place of the current one: what was not spoken of that is dropped, the rest becomes a line of its own. */
     private fun replaced(by: String) {
+        val unsaid = waiting.count { it.part != null }
         waiting.removeAll { it.part != null }
         val spoken = spoken(parts.last()) { true }
         if (spoken.isNotEmpty() && !PlainText.soFar(by).startsWith(spoken)) parts += Part()
-        sentences.startOver(allSpoken())
+        sentences.startOver(unsaid)
     }
-
-    private fun allSpoken(): List<String> = parts.flatMap { part -> part.spoken.map { it.first.text } }
 
     private fun say(new: List<Sentence>, language: String?) {
         new.filter { it.text.isNotBlank() }.mapTo(waiting) { Waiting(it, language, parts.last()) }
@@ -84,7 +95,7 @@ class LiveReading(private val voice: VoiceOutput, private val written: AgentText
     /** False when nothing waits. */
     private fun sayNext(): Boolean {
         val next = waiting.removeFirstOrNull() ?: return false
-        val utterance = reading.say(next.sentence.text, next.language, next.sentence.listed) { if (it.started) heard(); wake.trySend(Unit) } ?: return true
+        val utterance = reading.say(next.sentence.text, next.language, next.sentence.listed) { if (it.started && next.part != null) heard(); wake.trySend(Unit) } ?: return true
         withTheVoice += utterance
         next.part?.spoken?.add(next.sentence to utterance)
         return true
@@ -106,20 +117,22 @@ class LiveReading(private val voice: VoiceOutput, private val written: AgentText
      */
     fun end(text: String, display: String, language: String?): List<String> {
         val last = written.state.value
-        if (last != shownNow.value.now) take(last)
+        if (last != shownNow.value.now) take(last, last = true)
         textIsThere()
         waiting.removeAll { it.part == null }
         // before anything is added: the voice may take it at once
         val spoken = spoken(parts.last()) { true }
         val stays = said(if (display.startsWith(spoken)) parts.dropLast(1) else parts)
         val plain = PlainText.of(last.text)
+        // A text that broke off within a sentence is not the beginning of [text], even when the letters happen to fit.
+        val brokeOff = plain.lastOrNull()?.isLetterOrDigit() == true && text.startsWith(plain) && text.drop(plain.length).let { it.isNotEmpty() && it[0] != '\n' }
         when {
             // An answer that came in one piece is said in one piece.
             !written.begun -> say(listOf(Sentence(text, "")), language)
-            text.startsWith(plain) -> say(sentences.next(last.text, complete = true) + Sentence(text.substring(plain.length).trim(), text), language)
+            text.startsWith(plain) && !brokeOff -> say(sentences.next(last.text, complete = true) + Sentence(text.substring(plain.length).trim(), text), language)
             else -> {
+                sentences.startOver(unsaid = waiting.size)
                 waiting.clear()
-                sentences.startOver(allSpoken())
                 say(sentences.next(text, complete = true), language)
             }
         }

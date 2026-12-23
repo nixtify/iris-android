@@ -118,9 +118,11 @@ object SpokenText {
     // endregion
 
     // region numbers (German)
+    private val countedNoun = Regex("^\\d{1,2}\\. (?:Stunde|Klasse|Halbjahr|Halbzeit|Quartal|Woche|Tag|Mal|Platz|Stock|Etage|Kapitel|Teil|Staffel|Folge|Advent|Weihnachtstag)\\b")
     private fun numbers(text: String, item: Boolean): String {
         // An enumeration ("1. AniHyou, 2. Info") is counted aloud, not read as a date or an ordinal.
-        val listed = item || Regex("(?<![\\d.])\\d{1,2}\\. \\p{Lu}").findAll(text).count() >= 2
+        // "1. Stunde: Mathe" at the beginning of a line looks like an item, but names the first lesson.
+        val listed = item && !countedNoun.containsMatchIn(text) || Regex("(?<![\\d.])\\d{1,2}\\. \\p{Lu}").findAll(text).count() >= 2
         var t = Regex("(?<![\\d.])(\\d{1,2})\\. (?=\\p{Lu})").replace(text) { m ->
             val n = m.groupValues[1].toInt()
             // "1. AniHyou, 2. Info" is counted off as "erstens, zweitens"; a lone "1. Hilfe" is read as the ordinal it is.

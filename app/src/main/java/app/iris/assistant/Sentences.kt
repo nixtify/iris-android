@@ -13,9 +13,11 @@ data class Sentence(val text: String, val until: String, /** An item of a number
 class Sentences(private val abbreviations: Set<String>) {
     /** The Markdown up to the end of the last sentence given out. */
     private var taken = ""
-    private val said = mutableListOf<String>()
-    /** Sentences given out before the text was replaced; they are not said again. */
-    private var skipped = mutableListOf<String>()
+    /** The sentences of this text so far, and those of the texts it replaced. */
+    private val current = mutableListOf<String>()
+    private val earlier = mutableListOf<List<String>>()
+    /** What came before and this text repeats so far, from its first sentence on: that is not given out again. */
+    private var repeated = emptyList<List<String>>()
     /** Inside a numbered list, whose last item may end without a line break. */
     private var counting = false
 
@@ -27,21 +29,33 @@ class Sentences(private val abbreviations: Set<String>) {
             val end = end(markdown, taken.length, complete) ?: break
             val sentence = sentence(markdown, end)
             taken = markdown.substring(0, end)
-            if (sentence.text.none { it.isLetterOrDigit() } || skipped.remove(sentence.text)) continue
-            said += sentence.text
-            new += sentence
+            if (sentence.text.none { it.isLetterOrDigit() }) continue
+            repeated = repeated.filter { it.getOrNull(current.size) == sentence.text }
+            current += sentence.text
+            if (repeated.isEmpty()) new += sentence
         }
         return new
     }
 
-    /** What comes next is another text. The sentences in [known] are not given out again, each as often as it is there. */
-    fun startOver(known: List<String> = skipped + said) { taken = ""; counting = false; skipped = known.toMutableList(); said.clear() }
+    /**
+     * What comes next is another text. As far as it begins with the same sentences as the ones before it, those are not given out again;
+     * from the first other sentence on all are, also one that was there somewhere before. The last [unsaid] sentences given out were
+     * dropped, so they count as new.
+     */
+    fun startOver(unsaid: Int = 0) {
+        earlier += current.dropLast(unsaid)
+        // it may repeat the last text or go back to an earlier one
+        repeated = earlier.indices.map { earlier.drop(it).flatten() }.filter { it.isNotEmpty() }
+        taken = ""; counting = false; current.clear()
+    }
 
     private fun sentence(markdown: String, end: Int): Sentence {
         val until = PlainText.of(markdown.substring(0, end))
         val before = PlainText.of(taken)
         val text = (if (until.startsWith(before)) until.substring(before.length) else PlainText.of(markdown.substring(taken.length, end))).trim()
-        val item = (taken.isEmpty() || taken.endsWith("\n")) && numbered.containsMatchIn(text) && (counting || markdown[end - 1] == '\n')
+        val number = if (taken.isEmpty() || taken.endsWith("\n")) numbered.find(text)?.groupValues?.get(1) else null
+        // The first one is only counted off when something follows: a lone "1. Hilfe" is no list.
+        val item = number != null && (counting || number == "1" && end < markdown.length || markdown[end - 1] == '\n')
         counting = counting || item
         return Sentence(text, until, listed = item)
     }
@@ -114,7 +128,7 @@ class Sentences(private val abbreviations: Set<String>) {
         private const val ENDS = ".!?:…"
         private const val PAUSES = ",;"
         private const val CLOSING = "\"'“”‘’»«)]*_`"
-        private val numbered = Regex("^\\d{1,2}\\. ")
+        private val numbered = Regex("^(\\d{1,2})\\. ")
         /** The languages with a list of abbreviations in `assets/speech`. */
         private val languages = listOf("de", "en")
 

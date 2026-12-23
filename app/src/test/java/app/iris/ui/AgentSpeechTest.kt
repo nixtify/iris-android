@@ -145,6 +145,38 @@ class AgentSpeechTest {
         assertEquals(listOf("Eins ist wahr.", "Zwei ist wahr.", "Der Zahnarzt."), voice.heard)
     }
 
+    /** After an action the model may begin again with what it said: the sentence stands in the chat once, also while it is written anew. */
+    @Test fun aRepeatedBeginningStandsThereOnce() {
+        FakeCalendar({}, FakeCalendar.event("Zahnarzt", LocalDate.now().plusDays(1), 15, 16)).install(context)
+        val first = model.writes(); val second = model.writes()
+        chat.send("Was habe ich morgen vor?")
+        first.write("Ich sehe nach. Einen Moment"); says("Ich sehe nach.")
+        first.calls("calendar_show", JSONObject().put("date", "${LocalDate.now().plusDays(1)}"))
+        for (piece in listOf("Ich", " sehe", " nach", ".")) {
+            second.write(piece); goOn()
+            assertTrue("after \"$piece\": ${line.said} ${line.text}", line.said.isEmpty() && line.text.startsWith("Ich sehe nach."))
+        }
+        second.write(" Um 15 Uhr der Zahnarzt."); second.done()
+        answered("Ich sehe nach. Um 15 Uhr der Zahnarzt.")
+        assertTrue(line.said.isEmpty())
+        listenToTheEnd()
+        assertEquals(listOf("Ich sehe nach.", "Um fünfzehn Uhr der Zahnarzt."), voice.heard)
+    }
+
+    /** "D" is no beginning of "Dein KI-Server ...". */
+    @Test fun aFailureIsSaidInOnePieceWhateverCameBefore() {
+        for (begun in listOf("D", "Dein")) {
+            voice.heard.clear()
+            val pen = model.writes()
+            chat.send("Wer hat die Glühbirne erfunden und warum?")
+            pen.write(begun); shows(begun)
+            pen.breaks()
+            answered("Dein KI-Server ist gerade nicht erreichbar.")
+            listenToTheEnd()
+            assertEquals(listOf("Dein KI-Server ist gerade nicht erreichbar."), voice.heard)
+        }
+    }
+
     @Test fun stoppingFallsSilentAndLeavesWhatWasHeard() {
         val pen = model.writes()
         chat.send("Erzähl mir eine lange Geschichte über Vulkane")
@@ -280,11 +312,18 @@ class AgentSpeechTest {
         ShadowLooper.idleMainLooper()
         assertEquals("no time has passed", "Morgen ist Mathe.", voice.now)
         // the core replaces the text: only what is new in it is said
-        written.write("Morgen ist Mathe. Danach Bio. Und"); written.write("Achtung: Morgen ist Mathe. Danach Kunst. Und")
+        written.write("Morgen ist Mathe. Danach Bio. Und"); written.write("Morgen ist Mathe. Danach Kunst. Und")
         ShadowLooper.idleMainLooper()
-        assertEquals(listOf("Morgen ist Mathe."), reading.shown.value.said)
+        assertTrue("it stands in the new text", reading.shown.value.said.isEmpty())
         listenToTheEnd()
-        assertEquals(listOf("Morgen ist Mathe.", "Achtung:", "Danach Kunst."), voice.heard)
+        assertEquals(listOf("Morgen ist Mathe.", "Danach Kunst."), voice.heard)
+        // the same words at another place are another sentence
+        voice.heard.clear()
+        written.write("Achtung: Morgen ist Mathe. Danach Sport. Und")
+        ShadowLooper.idleMainLooper()
+        assertEquals(listOf("Morgen ist Mathe. Danach Kunst."), reading.shown.value.said)
+        listenToTheEnd()
+        assertEquals(listOf("Achtung:", "Morgen ist Mathe.", "Danach Sport."), voice.heard)
         scope.cancel()
     }
 
