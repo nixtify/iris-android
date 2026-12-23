@@ -91,8 +91,8 @@ class AgentHostSourcesTest {
         shadowOf(context).grantPermissions("app.kiyori.permission.WRITE_TRACKER_ACTIONS")
         assertEquals("beyond_total", call("anime.progress", "title" to "Beispielserie", "episode" to 13).getString("error"))
         assertEquals("not_in_list", call("anime.status", "title" to "Zirkuszelt", "status" to "paused").getString("error"))
-        assertEquals("""{"ok":true}""", call("anime.status", "title" to "Beispielserie", "status" to "watching").toString())
-        assertEquals("""{"ok":true}""", call("anime.progress", "title" to "Beispielserie", "episode" to 2).toString())
+        assertEquals("""{"ok":true,"title":"Beispielserie","status":"watching"}""", call("anime.status", "title" to "Beispielserie", "status" to "watching").toString())
+        assertEquals("""{"ok":true,"title":"Beispielserie","progress":2}""", call("anime.progress", "title" to "Beispielserie", "episode" to 2).toString())
         assertEquals(listOf("set_status 5 CURRENT", "set_progress 5 2"), tracker.changes)
     }
 

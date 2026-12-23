@@ -7,10 +7,21 @@ import android.app.Application
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.os.Build
+import android.os.SystemClock
+import android.os.UserManager
+import java.io.File
+import java.util.concurrent.CountDownLatch
+import org.junit.Assert.assertTrue
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.annotation.RealObject
 import org.robolectric.shadows.ShadowAlarmManager
+import org.robolectric.shadows.ShadowContextImpl
 import org.robolectric.shadows.ShadowLooper
 import org.robolectric.util.ReflectionHelpers
 
@@ -58,9 +69,94 @@ internal object Phone {
         return wait(until)
     }
 
+    /** Robolectric stamps notifications with a clock of its own that starts at zero: set it to the time the app sees. */
+    fun setClock() { SystemClock.setCurrentTimeMillis(System.currentTimeMillis()) }
+
+    /** Off and on again: no alarms, no notifications, and the storage stays closed until the phone is unlocked. */
+    fun restart(context: Application) {
+        loseAlarms(context)
+        manager(context).cancelAll()
+        lock(context)
+        sends(context, Intent.ACTION_LOCKED_BOOT_COMPLETED)
+    }
+
+    fun lock(context: Application, locked: Boolean = true) =
+        shadowOf(context.getSystemService(UserManager::class.java)).setUserUnlocked(!locked)
+
+    /** The first unlocking after a restart, and what Android tells Iris then. */
+    fun unlock(context: Application) {
+        lock(context, false)
+        sends(context, Intent.ACTION_BOOT_COMPLETED)
+    }
+
+    /** The system sends [action] to Iris, and she is done with it when this returns. */
+    fun sends(context: Application, action: String) { context.sendBroadcast(Intent(action)); idle(context) }
+
+    /** The alarm of [id] goes off. */
+    fun rings(context: Application, id: String) {
+        val alarm = alarms(context).single { idOf(it) == id }
+        context.getSystemService(AlarmManager::class.java).cancel(alarm.operation!!)
+        alarm.operation!!.send()
+        idle(context)
+    }
+
+    fun idOf(alarm: ShadowAlarmManager.ScheduledAlarm): String? = shadowOf(alarm.operation).savedIntent.getStringExtra("id")
+
+    /** The user presses the button [label] on the notification of [id]. */
+    fun presses(context: Application, id: String, label: String) {
+        notification(context, id)!!.actions.single { it.title == label }.actionIntent.send()
+        idle(context)
+    }
+
+    /** The user swipes the notification of [id] away. */
+    fun swipes(context: Application, id: String) {
+        val away = notification(context, id)!!.deleteIntent
+        manager(context).cancel(id, RingNotice.NOTIFICATION)
+        away.send()
+        idle(context)
+    }
+
+    fun notification(context: Application, id: String): Notification? = manager(context).activeNotifications.singleOrNull { it.tag == id }?.notification
+
+    /** Everything a notification says, as somebody reads it who holds the phone. */
+    fun words(notification: Notification): String = notification.extras.run { keySet().joinToString("\n") { "$it: ${get(it)}" } }
+
+    /** The file Iris can read before the unlocking. */
+    fun plan(context: Application) = File(context.createDeviceProtectedStorageContext().filesDir, RingPlan.FILE)
+
+    /** Until everything Iris was told before is done. */
+    private fun idle(context: Application) {
+        ShadowLooper.idleMainLooper()
+        val done = CountDownLatch(1)
+        ReminderScheduler.inBackground(context, done = done::countDown) {}
+        assertTrue(done.await(20, java.util.concurrent.TimeUnit.SECONDS))
+        ShadowLooper.idleMainLooper()
+    }
+
     fun wait(until: () -> Boolean): Boolean {
         val end = System.nanoTime() + 5_000_000_000
         while (System.nanoTime() < end) { ShadowLooper.idleMainLooper(); if (until()) return true; Thread.sleep(10) }
         return until()
+    }
+}
+
+/**
+ * The app's ordinary storage as Android has it: until the first unlocking settings throw, and so do databases here (on a phone their
+ * files are unreadable). Robolectric alone lets everything through.
+ */
+@Implements(className = "android.app.ContextImpl")
+internal class ClosedStorage : ShadowContextImpl() {
+    @RealObject private lateinit var real: Context
+
+    private fun closed() = !real.getSystemService(UserManager::class.java).isUserUnlocked
+
+    @Implementation override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences {
+        check(!closed()) { "SharedPreferences in credential encrypted storage are not available until after user is unlocked: $name" }
+        return super.getSharedPreferences(name, mode)
+    }
+
+    @Implementation override fun getDatabasePath(name: String?): File {
+        check(!closed()) { "the database is not readable until after user is unlocked: $name" }
+        return super.getDatabasePath(name)
     }
 }

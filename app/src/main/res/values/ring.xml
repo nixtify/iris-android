@@ -22,4 +22,9 @@
     <string name="access_notifications_text">Iris needs access to the notifications of other apps to read messages and to see what is playing.</string>
     <string name="access_notifications_solved">Iris can read the notifications of other apps now. Please ask again.</string>
     <string name="library_battery">Battery use is restricted</string>
+    <!-- A notification that comes late names its time, for example "today, 14:05". -->
+    <string name="ring_was_due_timer">Timer finished: %1$s</string>
+    <string name="ring_was_due_reminder">Reminder was due: %1$s</string>
+    <!-- After a restart, before the phone is unlocked for the first time. -->
+    <string name="ring_locked">The title appears once the phone is unlocked.</string>
 </resources>

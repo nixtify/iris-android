@@ -30,9 +30,8 @@ internal class HostActions(
     capabilities: Lazy<Capabilities> = lazy { Capabilities.of(context) },
 ) {
     private val capabilities by capabilities
-    private val offered = OfferedChoices()
-    private val launch = LaunchActions(context.applicationContext, offered)
-    private val knowledge = KnowledgeActions(context.applicationContext, offered)
+    private val launch = LaunchActions(context.applicationContext)
+    private val knowledge = KnowledgeActions(context.applicationContext)
     private val forwardedActions: Map<String, HostAction> = buildMap {
         for (area in listOf(launch.actions, knowledge.actions, DeviceActions(context.applicationContext).actions, DayActions(context.applicationContext).actions,
             SchoolActions(untis).actions, AnimeActions(context.applicationContext).actions)) putAll(area)
@@ -78,9 +77,6 @@ internal class HostActions(
         when (action) {
             "favorite.run" -> launch.asksFirst(a)
             "lyrics.show" -> knowledge.lyricsAskFirst()
-            // What the model read in this turn (a message, a web page) may tell it to remember something, and what is remembered goes along
-            // with every later request. So the memory never grows without the user's yes.
-            "memory.remember" -> true
             else -> action !in forwardedActions && runBlocking { capabilities.asksFirst(action, a) }
         }
     } catch (e: Exception) {
