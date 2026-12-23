@@ -161,7 +161,7 @@ private fun OverlayScreen(listenOnOpen: Boolean, invocationId: Long, onClose: ()
     LaunchedEffect(viewModel.appLink) {
         val link = viewModel.appLink ?: return@LaunchedEffect
         viewModel.appLink = null
-        context.startActivity(com.anisync.android.MainActivity.open(context, link.kind))
+        context.startActivity(com.anisync.android.MainActivity.open(context, link.kind, link.aiSettings))
         onClose()
     }
     val noModel = stringResource(R.string.home_mic_no_recognizer)
@@ -216,7 +216,7 @@ private fun OverlayScreen(listenOnOpen: Boolean, invocationId: Long, onClose: ()
                 exit = slideOutVertically { it / 2 },
             ) {
                 Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxWidth().heightIn(max = historyHeight)) {
-                    app.iris.ui.ConversationList(viewModel.lines, androidx.compose.foundation.layout.PaddingValues(14.dp), card = { ChatCardView(it, viewModel) })
+                    app.iris.ui.ConversationList(viewModel.lines, androidx.compose.foundation.layout.PaddingValues(14.dp), card = { ChatCardView(it, viewModel) }, help = { com.anisync.android.presentation.home.WhatHelps(it, viewModel) })
                 }
             }
             // Controls slide up with a plain translation. No fade: a fading layer is drawn into an offscreen buffer the size

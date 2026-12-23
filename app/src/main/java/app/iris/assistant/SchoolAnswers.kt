@@ -10,6 +10,7 @@ import org.stypox.dicio.iris.dialog.Slot
 import org.stypox.dicio.iris.dialog.SubjectMatch
 import org.stypox.dicio.iris.dialog.TimetableQuery
 import org.stypox.dicio.iris.untis.UntisRequest
+import org.stypox.dicio.iris.untis.UntisView
 
 /**
  * School questions answered from Untis: lessons, rooms, homework and exams, and questions about the timetable as a whole.
@@ -18,7 +19,7 @@ import org.stypox.dicio.iris.untis.UntisRequest
 internal class SchoolAnswers(private val untis: UntisService, private val conv: Conversation, private val log: TurnLog) {
 
     suspend fun answer(frame: Frame, request0: UntisRequest, text: String, de: Boolean, locale: Locale): Reply {
-        log.skill = "untis"
+        log.skill = "untis"; log.action = action(request0.view)
         // Homework / exams / room for ONE subject: named in the sentence, the lesson on screen, or (homework) the next lesson; the network says which.
         val hint = subjectHint(frame, text, locale)
         val request = if (hint != null) request0.copy(subjectHint = hint) else request0
@@ -26,6 +27,15 @@ internal class SchoolAnswers(private val untis: UntisService, private val conv: 
         val a = untis.answerStructured(request, locale)
         a.shown?.let { conv.dialog.show(it) }
         return if (a.card != null) Reply(a.text, card = a.card, spoken = a.spoken, quiet = true) else Reply(a.text, ok = a.spoken != null, spoken = a.spoken)
+    }
+
+    private fun action(view: UntisView): String = when (view) {
+        UntisView.TIMETABLE, UntisView.ROOM -> "school.timetable"
+        UntisView.CANCELLED -> "school.cancelled"
+        UntisView.EXAMS -> "school.exams"
+        UntisView.HOMEWORK -> "school.homework"
+        UntisView.MESSAGES -> "school.messages"
+        UntisView.NEXT_LESSON -> "school.next_lesson"
     }
 
     /**

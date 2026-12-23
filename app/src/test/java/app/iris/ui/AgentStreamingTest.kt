@@ -147,7 +147,7 @@ class AgentStreamingTest {
         chat.send("Wer hat die Glühbirne erfunden und warum?")
         pen.write("Thomas"); shows("Thomas")
         pen.breaks()
-        answered("Dein KI-Server war nicht erreichbar.")
+        answered("Dein KI-Server ist gerade nicht erreichbar.")
         assertEquals(1, answers())
     }
 

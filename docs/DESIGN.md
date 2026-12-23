@@ -9,6 +9,9 @@ auf diese Datei und weicht nur mit Begründung im PR davon ab.
 die Orion-Bausteine (`docs/ORION_UI.md`), Farben nur aus dem Theme. Was neu ist, schafft Platz: Der Kopf klappt ein,
 Menüs werden flacher, Vorschauen öffnen sich im Chat statt darüber.
 
+**Einzelne Seiten** haben eine eigene Datei, damit diese hier lesbar bleibt: [Persönlichkeit](design/persona.md) (1.13c,
+1.21). Offene Fragen aller Dateien stehen gesammelt in Abschnitt 13.
+
 **Zuständigkeit:** Diese Datei sagt, wie etwas aussieht und sich anfühlt. Was der Core speichert, entscheidet und
 meldet, steht in den ADRs (vor allem core `docs/adr/0009`) und in `docs/ROADMAP.md`; bei Widerspruch gelten die.
 
@@ -70,8 +73,9 @@ Präfix der Spalte "Schlüssel".
 | Änderungen | Changes | `diff_` | Die Diff-Liste in der Vorschau: neu, entfernt, geändert, verschoben, zusammengeführt. |
 | Eingabeleiste | Input bar | `home_` (Bestand) | Textfeld und Mikrofon unten. |
 | Erinnerungen & Timer, Listen & Notizen | Reminders & timers, Lists & notes | `library_` (Bestand) | Die zwei Menüs. Mit Paket 2.4 heißt das zweite "Aufgaben & Notizen" [vorläufig 4]. |
+| Persönlichkeit | Personality | `persona_` | Die Einstellungsseite für Charakter, Regler und Anrede. Der Charakter ist, wer spricht; ein Regler hat benannte Stufen. |
 
-Verboten in der UI: "Session", "Prompt", "Tool", "Briefing", "Glance", "Canvas". Das sind Wörter für Entwickler.
+Verboten in der UI: "Session", "Prompt", "Tool", "Briefing", "Glance", "Canvas", "Persona". Das sind Wörter für Entwickler.
 
 ## 3. Raster, Formen, Höhen
 
@@ -580,11 +584,14 @@ Begriffe; sie bekommt kein eigenes Design.
 | Markdown-Renderer (Blasen und Editor) | neu | 2.3 |
 | `TopicDivider`, Zieh-Geste, Themenliste | neu | J6b |
 | Ansichten in der Vorschau | neu | 2.10 |
+| `DialItem` (Regler mit benannten Stufen) | neu, aus `AiLevelSlider` | 1.13c |
+| Unterseiten der Einstellungen mit Farbe und Symbol | Umbau: `SettingsScreenScaffold` findet das Aussehen heute nur über den Titel der Seite | 1.13c |
+| Snackbar auf Einstellungsseiten ("Rückgängig", "Jetzt verwenden") | neu im Gerüst `SettingsScreenScaffold` | 1.13c |
 
 ## 13. Vorläufig entschieden
 
 Die Person hat am 22.12.2026 der Richtung dieses Entwurfs zugestimmt, die Fragen 1 bis 7 aber nicht einzeln beantwortet;
-Frage 8 kam bei der Prüfung dazu.
+Frage 8 kam bei der Prüfung dazu, die Fragen ab 9 mit den Skizzen einzelner Seiten.
 Bis dahin gilt der Vorschlag in der dritten Spalte. Eine andere Antwort ändert diese Tabelle und die Stelle mit
 derselben Nummer im Text.
 
@@ -598,3 +605,6 @@ derselben Nummer im Text.
 | 6 | Zeigt die Vorschau auch das fertige Ergebnis ohne Markierungen? | Nein, nur die Änderungen. Ein Umschalter kommt, wenn sich in 2.2 zeigt, dass große Umbauten sonst unlesbar sind. | Umschalter von Anfang an. | 2.2 |
 | 7 | Welche Farbe haben die Blasen der Person? | Der helle Farbton von heute (`primaryContainer`). | Kräftig (`primary`), näher an Messengern, mit manchen Farbpaletten grell. | J1 |
 | 8 | Wann klappt der Kopf in einem langen Gespräch wieder auf? | Am oberen Ende der Liste oder per Tipp auf die Leiste. So bleibt beim Nachlesen der ganze Platz für den Chat. | Sofort, sobald man zurückscrollt. | J2 |
+| 9 | Wo steht die Persönlichkeit? | Als eigene Kachel in den Einstellungen, damit man sie findet. | Als Abschnitt auf der Seite KI-Assistent. | 1.13c |
+| 10 | Wie heißt die App, wenn ein anderer Charakter spricht? | Weiter Iris, auch im Kopf und beim Aktivierungswort. Der Name des Charakters steht nur auf der Seite Persönlichkeit. | Der Name des Charakters steht auch oben im Chat. | 1.13c |
+| 11 | Zeigt jeder Regler einen Beispielsatz? | Ja, einen kurzen je Stufe, fest im Charakter hinterlegt (`example`), also ohne Kosten. Er geht nie ans Modell. | Nur die Beschreibung. | 1.13a, 1.13c |

@@ -21,13 +21,14 @@ import com.anisync.android.presentation.home.rememberChatFollow
 
 /**
  * The conversation, the same in the chat and in the assistant window. It is laid out from the bottom: the newest line stays above the
- * controls while it grows, unless the reader scrolled up. [card] draws a result card, [head] is what stands above the oldest line.
+ * controls while it grows, unless the reader scrolled up. [card] draws a result card, [help] what helps when nobody answered, [head] is what stands above the oldest line.
  */
 @Composable
 fun ConversationList(
     lines: List<Line>,
     contentPadding: PaddingValues,
     card: @Composable (ChatCard) -> Unit,
+    help: @Composable (Line) -> Unit,
     modifier: Modifier = Modifier,
     state: LazyListState = rememberLazyListState(),
     follow: ChatFollow = rememberChatFollow(),
@@ -41,7 +42,7 @@ fun ConversationList(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         itemsIndexed(lines.asReversed(), key = { _, line -> line.id }) { index, line ->
-            ConversationItem(line, if (index == 0) Modifier.growsBelowTheReader(state, follow) else Modifier, card)
+            ConversationItem(line, if (index == 0) Modifier.growsBelowTheReader(state, follow) else Modifier, help, card)
         }
         head()
     }

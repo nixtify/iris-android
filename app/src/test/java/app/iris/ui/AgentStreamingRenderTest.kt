@@ -84,7 +84,7 @@ class AgentStreamingRenderTest {
                 com.anisync.android.ui.theme.AppTheme(darkTheme = dark, dynamicColor = false) {
                     list = rememberLazyListState(); follow = rememberChatFollow()
                     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("chat")) {
-                        ConversationList(lines, PaddingValues(16.dp), { Card(it) }, Modifier.fillMaxSize().testTag("list"), list, follow)
+                        ConversationList(lines, PaddingValues(16.dp), { Card(it) }, {}, Modifier.fillMaxSize().testTag("list"), list, follow)
                     }
                 }
             }
@@ -107,7 +107,7 @@ class AgentStreamingRenderTest {
         private fun change(what: () -> Unit) { compose.runOnUiThread(what); compose.waitForIdle() }
         fun status(what: String) = change { line.status = what; text.working(); if (text.begun) line.grow(text.state.value) }
         fun writes(soFar: String) = change { text.write(soFar); line.grow(text.state.value) }
-        fun finishes(reply: Reply) = change { line.finish(reply) }
+        fun finishes(reply: Reply) = change { line.finish(reply, sendAgain = null) }
         fun finishes(text: String) = finishes(Reply(text))
     }
 
@@ -204,7 +204,7 @@ class AgentStreamingRenderTest {
 
     @Test fun anErrorTakesThePlaceOfTheText() {
         val turn = Turn("Wer hat die Glühbirne erfunden?")
-        turn.writes("Thomas"); turn.finishes(Reply("Dein KI-Server war nicht erreichbar.", ok = false))
+        turn.writes("Thomas"); turn.finishes(Reply("Dein KI-Server ist gerade nicht erreichbar.", ok = false))
         count("Thomas", 0); count("nicht erreichbar", 1)
     }
 

@@ -19,7 +19,16 @@ data class Reply(
     val moreCards: List<ChatCard> = emptyList(),
     /** What the model wrote before it asked for a yes; it stays above [text], which is the question. Only shown: not spoken, not kept. */
     val before: String = "",
+    /** Why the phone answered and not the model: a line of its own above the answer. [spoken] has it only when it is to be heard. */
+    val notice: String? = null,
+    /** Where the user can change what kept the model from answering. */
+    val remedy: Remedy? = null,
+    /** Nobody answered and nothing was done: the same line can be sent again as it is. */
+    val retry: Boolean = false,
 )
+
+/** A place in the app that helps with a failure. */
+enum class Remedy { AI_SETTINGS }
 
 /** Iris's own phrase for a situation in the language of the current sentence (the persona pack); "" when it has none. */
 internal typealias Say = (Situation, Map<String, String>) -> String

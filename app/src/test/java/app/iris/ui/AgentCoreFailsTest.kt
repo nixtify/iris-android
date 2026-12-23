@@ -98,12 +98,12 @@ class AgentCoreFailsTest {
     @Test fun afterAnActionThatFailedNothingIsSaidToBeDone() {
         val reply = books({ null }) { model.isUnreachable() }
         assertFalse(reply.ok)
-        assertEquals("Dein KI-Server war nicht erreichbar. $MAYBE", reply.text)
+        assertEquals("Dein KI-Server ist gerade nicht erreichbar. $MAYBE", reply.text)
     }
 
     @Test fun afterAnActionThatWorkedItIsNamed() {
         val reply = books({ "Beispielkalender" }) { model.isUnreachable() }
-        assertTrue(reply.text, reply.text.startsWith("Dein KI-Server war nicht erreichbar. Davor erledigt:"))
+        assertTrue(reply.text, reply.text.startsWith("Dein KI-Server ist gerade nicht erreichbar. Davor erledigt:"))
     }
 
     /** What worked before the question counts, although the turn after the yes only saw the calendar refuse. */
@@ -116,7 +116,7 @@ class AgentCoreFailsTest {
         model.isUnreachable()
         assistant.say("Setz Brot auf die Einkaufsliste und trag morgen um 15 Uhr den Zahnarzt in den Kalender ein")
         assertTrue(assistant.awaitingAnswer)
-        assertEquals("Dein KI-Server war nicht erreichbar. Ein Teil deiner Anfrage lief da schon, deshalb fange ich sie nicht noch einmal von vorn an.", assistant.say("Ja").text)
+        assertEquals("Dein KI-Server ist gerade nicht erreichbar. Ein Teil deiner Anfrage lief da schon, deshalb fange ich sie nicht noch einmal von vorn an.", assistant.say("Ja").text)
         assertEquals(listOf("Brot"), store.all(EntryKind.LIST_ITEM).map { it.title })
     }
 
