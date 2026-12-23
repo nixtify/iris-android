@@ -1,9 +1,7 @@
 package app.iris.capabilities
 
-import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
-import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.os.BatteryManager
 import androidx.test.core.app.ApplicationProvider
@@ -28,7 +26,6 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
-import org.robolectric.shadows.ShadowCameraCharacteristics
 import org.robolectric.shadows.ShadowCameraManager
 
 /** Battery, flashlight, calculator and opening an app, as the core calls them: the contract's shapes, the errors, and the user's cards. */
@@ -170,23 +167,6 @@ class AgentDeviceCapabilitiesTest {
         assertEquals("""{"ok":false,"error":"failed"}""", result.json().toString())
         assertTrue(result.cards.isEmpty())
     }
-}
-
-/** From now on Android reports this charge. */
-internal fun Context.battery(level: Int, status: Int) = sendStickyBroadcast(Intent(Intent.ACTION_BATTERY_CHANGED)
-    .putExtra(BatteryManager.EXTRA_LEVEL, level).putExtra(BatteryManager.EXTRA_SCALE, 100).putExtra(BatteryManager.EXTRA_STATUS, status))
-
-/** The present drain empties the battery in this many hours. */
-internal fun Context.drain(hours: Double) = shadowOf(getSystemService(BatteryManager::class.java)).run {
-    setLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW, -400_000L)
-    setLongProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER, (400_000 * hours).toLong())
-}
-
-/** This phone has a camera with a flashlight. */
-internal fun Context.flashlight() {
-    val camera = ShadowCameraCharacteristics.newCameraCharacteristics()
-    shadowOf(camera).set(CameraCharacteristics.FLASH_INFO_AVAILABLE, true)
-    shadowOf(getSystemService(CameraManager::class.java)).addCamera("0", camera)
 }
 
 /** Another app holds the camera: Android does not switch the light. */

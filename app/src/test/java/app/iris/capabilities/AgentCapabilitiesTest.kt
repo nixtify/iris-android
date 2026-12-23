@@ -2,8 +2,13 @@ package app.iris.capabilities
 
 import android.app.Application
 import android.os.Looper
+import androidx.test.core.app.ApplicationProvider
+import app.iris.agent.host.HostActions
+import app.iris.agent.host.HostTurn
+import app.iris.agent.host.TurnView
 import app.iris.assistant.ChatCard
 import app.iris.assistant.StatusKind
+import com.anisync.android.R
 import java.util.Collections
 import java.util.Locale
 import java.util.concurrent.CountDownLatch
@@ -17,6 +22,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -38,6 +44,7 @@ class AgentCapabilitiesTest {
     private class Example(
         override val action: String,
         override val limit: Duration = 20.seconds,
+        override val status: Int? = null,
         private val asks: suspend () -> Boolean = { false },
         private val work: suspend (HostArgs) -> HostResult = { HostResult.Ok() },
     ) : Capability {
@@ -77,7 +84,7 @@ class AgentCapabilitiesTest {
             withTimeout(10.seconds) { for (action in slow.actions) assertEquals(action, """{"ok":false,"error":"failed"}""", slow.answer(action)) }
         } finally { never.countDown() }
         // the limit is the capability's own
-        val patient = Capabilities(setOf(Example("tea.brew", 100.milliseconds), Example("tea.pour") { kotlinx.coroutines.delay(300); HostResult.Ok() }))
+        val patient = Capabilities(setOf(Example("tea.brew", 100.milliseconds), Example("tea.pour") { delay(300); HostResult.Ok() }))
         assertEquals("""{"ok":true}""", patient.answer("tea.pour"))
     }
 
@@ -116,6 +123,23 @@ class AgentCapabilitiesTest {
         assertEquals(kinds, results.map { it.json().getString("kind") })
         assertEquals(4, threads.size)
         assertFalse(Looper.getMainLooper().thread in threads)
+    }
+
+    /** As the core calls it: what the user reads meanwhile, which cards the turn shows, and in the language of the turn. */
+    @Test fun theTurnShowsTheStatusLineWhileItRunsAndTheCardsAfterwards() {
+        val seen = Collections.synchronizedList(mutableListOf<String?>())
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val actions = HostActions(context, capabilities = lazy { Capabilities(setOf(Example("tea.brew", status = R.string.agent_status_weather) {
+            HostResult.Ok(JSONObject().put("seen", seen.size).put("lang", it.locale.language), listOf(card("Kamille")))
+        }, Example("tea.pour") { HostResult.Failed(HostResult.Code.DENIED, cards = listOf(card("Erlauben"))) })) })
+        actions.turn = HostTurn(context, "en", object : TurnView {
+            override fun status(text: String?) { seen += text }
+            override fun leaving(card: ChatCard) = error("nothing takes the screen")
+        })
+        assertEquals("""{"ok":true,"seen":1,"lang":"en"}""", actions.call("tea.brew", "{}"))
+        assertEquals(listOf("Fetching the weather …", null), seen.toList())
+        assertEquals("""{"ok":false,"error":"denied"}""", actions.call("tea.pour", "{}"))
+        assertEquals("a failure can bring a card too", listOf(card("Kamille"), card("Erlauben")), actions.turn.cards())
     }
 
     @Test fun choicesGoWithAmbiguousAndWithNothingElse() {

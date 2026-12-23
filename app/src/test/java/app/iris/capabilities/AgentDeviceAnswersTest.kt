@@ -4,10 +4,16 @@ import android.os.BatteryManager
 import androidx.test.core.app.ApplicationProvider
 import app.iris.assistant.Assistant
 import app.iris.assistant.ChatCard
+import app.iris.assistant.Conversation
+import app.iris.assistant.DeviceAnswers
 import app.iris.assistant.Reply
+import app.iris.assistant.TurnLog
 import app.iris.core.CoreBridge
 import app.iris.ui.say
+import com.anisync.android.data.AppSettings
 import java.util.Locale
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -41,15 +47,18 @@ class AgentDeviceAnswersTest {
         assertEquals(title, (reply.card as ChatCard.Status?)?.title)
     }
 
+    /** The network of today reads every question about the battery as one about how long it lasts. */
     @Test fun theBattery() {
-        context.battery(80, BatteryManager.BATTERY_STATUS_DISCHARGING); context.drain(hours = 3.5)
-        check("Der Akku steht bei 80 Prozent.", true, "80 %", assistant.say("Wie viel Akku habe ich noch?"))
+        val unknown = "Wie lange der Akku noch hält, sagt Android mir gerade nicht."
+        context.battery(80, BatteryManager.BATTERY_STATUS_DISCHARGING)
+        check("Der Akku steht bei 80 Prozent. $unknown", false, "80 %", assistant.say("Akkustand"))
+        context.drain(hours = 3.5)
         check("Der Akku steht bei 80 Prozent. Beim jetzigen Verbrauch sind das etwa 3 Std. 30 Min. Das ist nur eine grobe Schätzung und ändert sich, je nachdem was du machst.",
             false, "80 %", assistant.say("Wie lange hält der Akku noch?"))
         context.battery(45, BatteryManager.BATTERY_STATUS_CHARGING)
-        check("Der Akku steht bei 45 Prozent und lädt.", true, "45 %", assistant.say("Wie viel Akku habe ich noch?"))
+        check("Der Akku steht bei 45 Prozent und lädt. $unknown", false, "45 %", assistant.say("Akkustand"))
         phone(Locale.ENGLISH)
-        check("The battery is at 45 percent and charging.", true, "45 %", assistant.say("What is my battery level?"))
+        check("The battery is at 45 percent and charging. Android does not tell me right now how long the battery will last.", false, "45 %", assistant.say("What is my battery level?"))
     }
 
     @Test fun theFlashlight() {
@@ -66,15 +75,24 @@ class AgentDeviceAnswersTest {
     }
 
     @Test fun openingAnAppAsksWhichOneAndTakesTheAnswer() {
-        context.install("Notizen Eins", "example.notes.one"); context.install("Notizen Zwei", "example.notes.two")
-        val which = assistant.say("Öffne Notizen")
-        assertEquals("Welche App meinst du? 1. Notizen Eins, 2. Notizen Zwei", which.text)
+        context.install("Galerie Eins", "example.gallery.one"); context.install("Galerie Zwei", "example.gallery.two")
+        val which = assistant.say("Öffne Galerie")
+        assertEquals("Welche App meinst du? 1. Galerie Zwei, 2. Galerie Eins", which.text)
         assertEquals(2, (which.card as ChatCard.Apps).items.size)
         assertNull(opened())
         val open = assistant.say("Die zweite")
-        assertEquals("example.notes.two", opened())
-        assertTrue(open.text, open.text in listOf("Ich öffne Notizen Zwei.", "Okay, Notizen Zwei.", "Klar, Notizen Zwei kommt."))
+        assertEquals("example.gallery.one", opened())
+        assertTrue(open.text, open.text in listOf("Ich öffne Galerie Eins.", "Okay, Galerie Eins.", "Klar, Galerie Eins kommt."))
         assertEquals("", open.spoken)
         assertEquals("Eine App wie \"Xylophon\" finde ich nicht.", assistant.say("Öffne Xylophon").text)
+    }
+
+    /** Asked only for the level, the card says it all. */
+    @Test fun theBatteryLevelAlone() {
+        context.battery(80, BatteryManager.BATTERY_STATUS_DISCHARGING); context.drain(hours = 3.5)
+        val answers = DeviceAnswers(context, Conversation(AppSettings(context)), TurnLog(context), MutableSharedFlow())
+        val reply = runBlocking { answers.battery(howLong = false, Locale.GERMAN) }
+        check("Der Akku steht bei 80 Prozent.", true, "80 %", reply)
+        assertEquals(reply.text, reply.spoken)
     }
 }
