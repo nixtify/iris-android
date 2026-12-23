@@ -42,6 +42,8 @@ Allow notifications in **Your entries**. If exact-alarm access is missing, Iris 
 
 After a restart Android keeps an app's ordinary storage closed until the phone is unlocked for the first time. For that time Iris keeps a small plan in the device-protected storage: for each open timer or reminder its ID, its kind and when it rings (up to seven times of a repeating one), never a title. From it both ring before the unlocking; the notification says only "Reminder" or "Timer finished" and can be stopped without unlocking. After the unlocking the database counts again: what rang does not ring twice, reminders get their title without a sound, and the next time of a repeating one is planned.
 
+This does not work while the user restricts the battery use of Iris: from Android 13 on, the system then delivers neither `LOCKED_BOOT_COMPLETED` nor `BOOT_COMPLETED` until the app is started for another reason ([Android 13, Battery Resource Utilization](https://developer.android.com/about/versions/13/behavior-changes-13#battery-resource-utilization)). Until Iris is opened, nothing rings after a restart, whichever kind of alarm was used.
+
 What comes more than a minute late names the time it was meant for. A timer that ended more than ten minutes ago is reported once instead of ringing for five minutes, and of a repeating reminder that was missed several times only the last one comes.
 
 A reminder notification has the actions **Done** and **In 10 minutes**; the second creates a new single reminder, so a repeating one keeps its rhythm. Delivered single reminders stay under Done for 30 days.
