@@ -12,9 +12,11 @@ import androidx.lifecycle.viewModelScope
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.android.awaitFrame
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 
 /** One line of the conversation. [fresh] is true only until its entrance animation has played. */
@@ -36,6 +38,27 @@ class Line(
     var remedy by mutableStateOf<app.iris.assistant.Remedy?>(null)
     /** The user's words that got no answer, to be sent again with a tap; only the newest line offers it. */
     var unanswered by mutableStateOf<String?>(null)
+    /** The answer has been growing in [text] since the model began to write it: it does not type itself in once more. */
+    var streamed by mutableStateOf(false)
+        private set
+    /** While [working] with some [text] there: something is being done again (an action, the next request), shown below the text. */
+    var busy by mutableStateOf(true)
+        private set
+
+    /** Shows what the model has written up to now. */
+    fun grow(written: app.iris.agent.AgentText.State) {
+        streamed = true
+        text = app.iris.agent.PlainText.soFar(written.text)
+        busy = written.working
+    }
+
+    /** The line becomes the answer. [sendAgain]: the user's words, when they got none. */
+    fun finish(reply: app.iris.assistant.Reply, sendAgain: String?) {
+        status = null; working = false
+        text = if (reply.quiet) "" else listOf(reply.before, reply.text).filter { it.isNotBlank() }.joinToString("\n\n")
+        card = reply.card; moreCards = reply.moreCards
+        remedy = reply.remedy; unanswered = sendAgain
+    }
 }
 
 /**
@@ -296,9 +319,16 @@ class HomeViewModel @Inject constructor(
             // Something that is about to cover the conversation (an opened app) shows its card before the answer exists.
             val watcher = launch { assistant.progress.collect { c -> thinking.card = c; thinking.working = c == null } }
             val steps = launch { assistant.status.collect { thinking.status = it } }
+            val written = app.iris.agent.AgentText()
+            // The model may write faster than the screen draws: one state per frame, always the newest.
+            // A cancelled answer goes at once; the core may still finish an action before the turn itself returns.
+            val turn = coroutineContext.job
+            val writer = launch {
+                try { written.state.collect { if (written.begun) { thinking.grow(it); awaitFrame() } } } finally { if (turn.isCancelled) giveUp(thinking) }
+            }
             val announcer = launch { assistant.announce.collect { line -> voice.speak(line, null) } }
             val reply = try {
-                if (selectedToken == null) assistant.respond(clean, window) else assistant.chooseSuggestion(selectedToken, window)
+                if (selectedToken == null) assistant.respond(clean, window, written) else assistant.chooseSuggestion(selectedToken, window, written)
             } catch (e: CancellationException) {
                 giveUp(thinking); throw e
             } catch (e: Exception) {
@@ -306,18 +336,16 @@ class HomeViewModel @Inject constructor(
                 // Never the loading dots as an answer: they would stay in the conversation for good.
                 app.iris.assistant.Reply(if (java.util.Locale.getDefault().language == "de") "Das hat gerade nicht geklappt." else "That did not work just now.", ok = false)
             }
-            watcher.cancel(); announcer.cancel(); steps.cancel()
+            watcher.cancel(); announcer.cancel(); steps.cancel(); writer.cancel()
             // An instant local answer still shows the working bubble for a moment, so it reads like a conversation.
-            if (!reply.quiet) try {
+            if (!reply.quiet && !written.begun) try {
                 kotlinx.coroutines.delay((MIN_THINKING_MS - (android.os.SystemClock.elapsedRealtime() - askedAt)).coerceAtLeast(0L))
             } catch (e: CancellationException) { giveUp(thinking); throw e }
             reply.notice?.let { lines.add(lines.indexOf(thinking).coerceAtLeast(0), Line(nextId++, Speaker.IRIS, it, fresh = true, notice = true)) }
             // The working bubble itself becomes the reply: nothing is removed and added, so nothing can be left behind.
             if (reply.text.isNotBlank() || reply.card != null) {
-                thinking.status = null; thinking.working = false
-                thinking.text = if (reply.quiet) "" else reply.text
-                thinking.card = reply.card; thinking.moreCards = reply.moreCards
-                thinking.remedy = reply.remedy; thinking.unanswered = clean.takeIf { reply.retry && selectedToken == null }
+                if (written.begun) thinking.grow(written.state.value)
+                thinking.finish(reply, sendAgain = clean.takeIf { reply.retry && selectedToken == null })
             } else lines.remove(thinking)
             suggestions = if (settings.clarificationClouds.value) reply.suggestions else emptyList()
             (reply.spoken ?: reply.text).takeIf { it.isNotBlank() }?.let { voice.speak(it, reply.spokenLanguage) }
@@ -325,9 +353,12 @@ class HomeViewModel @Inject constructor(
         return answerJob!!
     }
 
-    /** The answer will not come any more. A card already on screen says what was done and stays (the app that was opened); an empty bubble goes. */
+    /**
+     * The answer will not come any more, and what was written of it goes: the model does not know it either. A card already on screen says
+     * what was done and stays (the app that was opened).
+     */
     private fun giveUp(thinking: Line) {
-        if (thinking.card == null) lines.remove(thinking) else { thinking.working = false; thinking.status = null }
+        if (thinking.card == null) lines.remove(thinking) else { thinking.working = false; thinking.status = null; thinking.text = "" }
     }
 
     private companion object { const val MIN_THINKING_MS = 700L }

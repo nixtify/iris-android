@@ -49,9 +49,10 @@ internal class HostActions(
     fun call(action: String, args: String): String {
         val turn = turn
         return try {
-            val given = HostArgs(JSONObject(args), turn.locale)
+            val json = JSONObject(args)
+            val given = HostArgs(json, turn.locale)
             val run = forwardedActions[action]
-            runBlocking { turn.during { if (run != null) turn.run(given) else turn.carryOut(action, given) } }
+            runBlocking { turn.during(action, json.toString()) { if (run != null) turn.run(given) else turn.carryOut(action, given) } }
         } catch (_: CancellationException) {
             // the turn is over; an exception must not reach the core, and nobody reads this answer
             failure("failed")

@@ -2,6 +2,7 @@ package app.iris.assistant
 
 import android.content.Context
 import android.os.SystemClock
+import app.iris.agent.AgentText
 import app.iris.agent.AiConsent
 import app.iris.brain.BrainRuntime
 import app.iris.core.CoreBridge
@@ -96,12 +97,13 @@ class Assistant internal constructor(
 
     /**
      * The answer to one line, also noted in the short shared memory and (only if the user turned it on) the on-device log. The chat and
-     * the assistant window share this one assistant; [window] tells them apart (any object of the window's own).
+     * the assistant window share this one assistant; [window] tells them apart (any object of the window's own). While the model writes
+     * the answer, it grows in [text], which belongs to this line alone; the reply is what counts in the end.
      */
-    suspend fun respond(input: String, window: Any? = null): Reply = respondTurn(input, null, window)
+    suspend fun respond(input: String, window: Any? = null, text: AgentText = AgentText()): Reply = respondTurn(input, null, window, text)
 
     /** A tap selects an exact, still-current offer; it is not transcribed or classified again. */
-    suspend fun chooseSuggestion(token: String, window: Any? = null): Reply = respondTurn("", token, window)
+    suspend fun chooseSuggestion(token: String, window: Any? = null, text: AgentText = AgentText()): Reply = respondTurn("", token, window, text)
     fun dismissSuggestions() { conv.offers = emptyList() }
 
     /**
@@ -122,10 +124,10 @@ class Assistant internal constructor(
 
     fun launch(pkg: String?, url: String?): Boolean = phone.launch(pkg, url)
 
-    private suspend fun respondTurn(input: String, pickedToken: String?, window: Any?): Reply {
+    private suspend fun respondTurn(input: String, pickedToken: String?, window: Any?, text: AgentText): Reply {
         status.value = null
         conv.window = window
-        log.reset(); agent.begin()
+        log.reset(); agent.begin(text)
         if (conv.lapsed() is Pending.AgentConfirm) agent.drop()
         if (awaitingAnswer) log.holds += Privacy.DIALOG
         val answered = try {

@@ -15,6 +15,7 @@ import com.anisync.android.presentation.home.HomeViewModel
 import com.anisync.android.presentation.home.Speaker
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -52,6 +53,14 @@ class AgentTwoWindowsTest {
             assertTrue(view.lines.map { it.text }.toString(), answered())
             return view.lines.last().text
         }
+
+        /** The tap on the microphone while Iris listens: it ends this window's voice conversation. There is no recogniser here that could listen. */
+        fun micOff() {
+            @Suppress("UNCHECKED_CAST")
+            val listening = HomeViewModel::class.java.getDeclaredField("_listening").apply { isAccessible = true }.get(view) as MutableStateFlow<Boolean>
+            listening.value = true
+            view.toggleListening { }
+        }
     }
 
     @Before fun setUp() {
@@ -87,6 +96,17 @@ class AgentTwoWindowsTest {
         overlay.view.pauseInteraction()
         assertTrue(assistant.awaitingAnswer)
         overlay.close()
+        assertFalse(assistant.awaitingAnswer)
+        model.says("Womit?")
+        assertEquals("Womit?", chat.say("Ja"))
+        assertEquals(listOf("Zahlencode Fahrradschloss"), notes())
+    }
+
+    @Test fun theMicrophoneOffEndsTheQuestionOfItsOwnWindowOnly() {
+        chat.isAsked()
+        overlay.micOff()
+        assertTrue(assistant.awaitingAnswer)
+        chat.micOff()
         assertFalse(assistant.awaitingAnswer)
         model.says("Womit?")
         assertEquals("Womit?", chat.say("Ja"))

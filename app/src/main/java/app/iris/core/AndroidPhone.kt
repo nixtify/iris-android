@@ -10,7 +10,6 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.AlarmClock
 import android.service.notification.StatusBarNotification
-import app.iris.agent.AgentText
 import app.iris.agent.host.HostActions
 import app.iris.local.DeviceControls
 import app.iris.local.EntryKind
@@ -40,7 +39,7 @@ import uniffi.iris_ffi.Phone
  * The phone, as the core sees it: the adapter of the FFI's `Phone`. It answers for the core's own actions (reminders, tasks,
  * alarms); the actions the phone carries out for the model are [HostActions].
  */
-internal class AndroidPhone(private val context: Context, private val actions: HostActions, private val text: AgentText, private val rings: RingNotes = RingNotes()) : Phone {
+internal class AndroidPhone(private val context: Context, private val actions: HostActions, private val rings: RingNotes = RingNotes()) : Phone {
     private val store = LocalStore(context)
     private val scheduler = ReminderScheduler(context)
     private val access = RingAccess(context)
@@ -92,8 +91,8 @@ internal class AndroidPhone(private val context: Context, private val actions: H
     override fun call(action: String, args: String): String = actions.call(action, args)
     override fun asksFirst(action: String, args: String): Boolean = actions.asksFirst(action, args)
 
-    /** The answer while it is being written is not shown yet (roadmap 0.6); the finished one comes with the turn's result. */
-    override fun agentText(text: String) = this.text.update(text)
+    /** The answer while it is being written, on the thread that runs the turn. The finished one comes with the turn's result. */
+    override fun agentText(text: String) = actions.turn.write(text)
 
     private fun granted(permission: String) = context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
