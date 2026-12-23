@@ -6,6 +6,9 @@ import app.iris.agent.AgentTexts
 import app.iris.agent.AiConsent
 import app.iris.agent.NoModel
 import app.iris.log.IrisLog
+import app.iris.skills.localized
+import com.anisync.android.R
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.stypox.dicio.iris.lumo.LumoClaims
@@ -66,9 +69,8 @@ internal class OnlineAi(
             // Lumo can search the web when its connection offers it; a web request asks for that, and falls back to its own knowledge.
             val wantsWeb = WEB_REQUEST.containsMatchIn(text) || LumoClaims.needsCurrentInfo(text)
             suspend fun ask(web: Boolean) = CloudBrain.talk(context, text, lang, currentInfo = web, factual = research || wantsWeb)
-            val who = providerName()
-            status.value = if (wantsWeb) (if (de) "$who sucht im Web …" else "$who is searching the web …") else (if (de) "Anfrage wird an $who gesendet …" else "Sending the question to $who …")
-            val answer = if (wantsWeb) try { ask(true) } catch (e: LumoUnavailable) { if (e.message == "no_search") ask(false) else throw e } else ask(false)
+            status.value = if (wantsWeb) step(R.string.step_web, lang) else null
+            val answer = if (wantsWeb) try { ask(true) } catch (e: LumoUnavailable) { if (e.message == "no_search") { status.value = null; ask(false) } else throw e } else ask(false)
             CloudBrain.remember(text, answer); lastAiAt = System.currentTimeMillis()
             // a model that only talks may still say it set the alarm: the user has to know that nothing happened
             val claimed = !research && !wantsWeb && LumoClaims.unsupportedCompletion(answer)
@@ -107,7 +109,7 @@ internal class OnlineAi(
         log.route = "ai"; log.reason = "ai_research"; log.netPath = "research AI"
         val who = researchName()
         val question = if (previous == null) text else if (de) "$text (Bezug auf die vorige Frage: „$previous“)" else "$text (referring to the previous question: \"$previous\")"
-        status.value = if (de) "$who recherchiert …" else "$who is researching …"
+        status.value = step(R.string.step_research, lang)
         return try {
             val answer = CloudBrain.research(context, question, lang)
             if (IrisCloudPreferences.provider(context) != CloudProviderId.LUMO) CloudBrain.noteResearch(question, de)
@@ -127,6 +129,8 @@ internal class OnlineAi(
             }, ok = false)
         }
     }
+
+    private fun step(word: Int, lang: String): String = context.localized(Locale.forLanguageTag(lang)).getString(word)
 
     fun providerName(): String = when (IrisCloudPreferences.provider(context)) {
         CloudProviderId.LUMO -> "Lumo"

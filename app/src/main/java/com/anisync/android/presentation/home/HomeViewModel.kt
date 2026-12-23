@@ -365,7 +365,7 @@ class HomeViewModel @Inject constructor(
                 app.iris.assistant.Reply(if (java.util.Locale.getDefault().language == "de") "Das hat gerade nicht geklappt." else "That did not work just now.", ok = false)
             }
             watcher.cancel(); announcer.cancel(); steps.cancel(); writer.cancel()
-            // An instant local answer still shows the working bubble for a moment, so it reads like a conversation.
+            // An instant local answer still shows the ring for a moment, so it reads like a conversation.
             if (!reply.quiet && !written.begun) try {
                 kotlinx.coroutines.delay((MIN_THINKING_MS - (android.os.SystemClock.elapsedRealtime() - askedAt)).coerceAtLeast(0L))
             } catch (e: CancellationException) { giveUp(thinking, aloud.heardSoFar()); throw e }
@@ -376,7 +376,7 @@ class HomeViewModel @Inject constructor(
             val notice = reply.notice?.let { Line(nextId++, Speaker.IRIS, it, fresh = true, notice = true) }
             lines.addAll(lines.indexOf(thinking).coerceAtLeast(0), listOfNotNull(heard, notice))
             val kept = if (heard == null) said else emptyList()
-            // The working bubble itself becomes the reply: nothing is removed and added, so nothing can be left behind.
+            // The working line itself becomes the reply: nothing is removed and added, so nothing can be left behind.
             if (reply.text.isNotBlank() || reply.card != null) {
                 if (written.begun) thinking.grow(written.state.value, kept)
                 thinking.finish(reply, kept, sendAgain = clean.takeIf { reply.retry && selectedToken == null })

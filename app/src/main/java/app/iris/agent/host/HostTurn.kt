@@ -17,7 +17,7 @@ import kotlinx.coroutines.withContext
 
 /** What the user sees while the phone works on a turn. Called from any thread. */
 interface TurnView {
-    /** What is happening right now ("Untis wird abgefragt …"), or null when the last lookup is done. */
+    /** The step begun last in a word ("Homework"), or null when it has none. */
     fun status(text: String?)
     /** [card] belongs to something that takes the screen now (another app, the dialer): it must be visible before the answer is. */
     fun leaving(card: ChatCard)
@@ -31,7 +31,7 @@ interface TurnView {
 }
 
 /**
- * One turn as the phone sees it: the language the user spoke, the cards to show, the status line, the answer the model is writing.
+ * One turn as the phone sees it: the language the user spoke, the cards to show, the step it is at, the answer the model is writing.
  * The model's lookups can run at the same time, so everything here may be used from several threads.
  */
 class HostTurn(context: Context, val lang: String, private val view: TurnView = TurnView.NONE, val text: AgentText = AgentText()) {
@@ -43,8 +43,6 @@ class HostTurn(context: Context, val lang: String, private val view: TurnView = 
     private class Call(val id: String, val args: String) { val cards = ConcurrentLinkedQueue<ChatCard>() }
     private val calls = ConcurrentLinkedQueue<Call>()
     private val current = ThreadLocal<Call?>()
-    private val statusLine = Any()
-    private var working = 0
     private val job = SupervisorJob()
 
     /** Something was done or looked up on the phone in this turn: its request must not be carried out from the beginning again. */
@@ -76,13 +74,16 @@ class HostTurn(context: Context, val lang: String, private val view: TurnView = 
     internal fun cardsOf(action: AgentResult.Action): List<ChatCard>? =
         calls.filter { it.id == action.id && it.args == action.args.toString() }.takeIf { it.isNotEmpty() }?.flatMap { it.cards }
 
-    fun status(id: Int) = synchronized(statusLine) { view.status(string(id)) }
-
     /** The user ended the turn: nothing begins any more. */
     val stopped: Boolean get() = !job.isActive
 
-    /** The model's text so far. After [stop] nobody waits for it any more. */
-    fun write(text: String) { if (!stopped) this.text.write(text) }
+    /** The model's text so far. After [stop] nobody waits for it any more. With a new text the last step is over, and its word goes. */
+    fun write(text: String) {
+        if (stopped) return
+        val part = this.text.state.value.part
+        this.text.write(text)
+        if (this.text.state.value.part != part) view.status(null)
+    }
 
     /** The user ended the turn: what runs in [stoppable] is cancelled, everything else is finished. */
     fun stop() = job.cancel()
@@ -100,11 +101,11 @@ class HostTurn(context: Context, val lang: String, private val view: TurnView = 
     /** For a long lookup of an action without a capability: it fails with a CancellationException as soon as the user ends the turn. */
     internal suspend fun <T> untilStopped(lookup: suspend () -> T): T = CoroutineScope(job + Dispatchers.IO).async { lookup() }.await()
 
-    /** Runs the action [id]; the status line goes when the last one running at the same time is done. */
-    internal suspend fun <T> during(id: String, args: String, action: suspend () -> T): T {
+    /** Runs the action [id]. Its [word] (a text resource) stays while the model reads the result, until the next step or the next text. */
+    internal suspend fun <T> during(id: String, args: String, word: Int?, action: suspend () -> T): T {
         val call = Call(id, args).also { calls += it }
-        synchronized(statusLine) { working++ }
+        view.status(word?.let { string(it) })
         text.working()
-        try { return withContext(current.asContextElement(call)) { action() } } finally { synchronized(statusLine) { if (--working == 0) view.status(null) } }
+        return withContext(current.asContextElement(call)) { action() }
     }
 }

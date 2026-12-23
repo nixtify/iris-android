@@ -29,7 +29,9 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
@@ -107,7 +109,7 @@ class AgentStreamingRenderTest {
         init { change { lines += Line(lines.size.toLong(), Speaker.USER, question, fresh = true); lines += line } }
 
         private fun change(what: () -> Unit) { compose.runOnUiThread(what); compose.waitForIdle() }
-        fun status(what: String) = change { line.status = what; text.working(); if (text.begun) line.grow(text.state.value, said) }
+        fun works(step: String? = null) = change { line.status = step; text.working(); if (text.begun) line.grow(text.state.value, said) }
         fun writes(soFar: String) = change { text.write(soFar); line.grow(text.state.value, said) }
         fun finishes(reply: Reply) = change { line.finish(reply, said, sendAgain = null) }
         fun finishes(text: String) = finishes(Reply(text))
@@ -129,18 +131,38 @@ class AgentStreamingRenderTest {
         assertTrue("scrolled up", list.canScrollBackward && !follow.following)
     }
 
-    @Test fun theDotsBecomeTheTextInTheSamePlace() {
+    private fun ring(step: String? = null) = compose.onNodeWithContentDescription(if (step == null) "Iris arbeitet" else "Iris arbeitet: $step")
+    private fun noRing() = compose.onAllNodesWithContentDescription("Iris arbeitet", substring = true).assertCountEquals(0)
+
+    @Test fun theRingBecomesTheTextInTheSamePlace() {
         val turn = Turn("Was steht morgen an?")
-        turn.status("Dein KI-Server denkt nach …")
-        val dots = bubble("denkt nach").place()
-        capture("1-dots")
+        turn.works()
+        val ring = ring().assertIsDisplayed().place()
+        capture("1-ring")
+        turn.works("Kalender"); ring("Kalender").assertIsDisplayed()
+        capture("1-ring-with-word")
         turn.writes("Morgen")
-        count("denkt nach", 0)
-        assertEquals("same corner, same height", listOf(dots.left, dots.top, dots.height), bubble("Morgen").place().let { listOf(it.left, it.top, it.height) })
+        noRing()
+        assertEquals("same corner", listOf(ring.left, ring.top), bubble("Morgen").place().let { listOf(it.left, it.top) })
         capture("2-first-text")
         turn.writes("Morgen um 15 Uhr der Zahnarzt."); turn.finishes("Morgen um 15 Uhr der Zahnarzt.")
         count("Morgen um 15 Uhr der Zahnarzt.", 1)
         capture("3-finished")
+    }
+
+    /** Android's "Remove animations": the ring stands still, and the word still says what is going on. */
+    @Test fun withoutAnimationsTheRingStandsStill() {
+        org.robolectric.util.ReflectionHelpers.callStaticMethod<Unit>(android.animation.ValueAnimator::class.java, "setDurationScale", org.robolectric.util.ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType, 0f))
+        try {
+            Turn("Was steht morgen an?").works("Hausaufgaben")
+            fun picture() = compose.onNodeWithTag("chat").captureToImage().asAndroidBitmap()
+            val before = picture()
+            compose.mainClock.advanceTimeBy(700)
+            assertTrue(before.sameAs(picture()))
+            capture("ring-still")
+        } finally {
+            org.robolectric.util.ReflectionHelpers.callStaticMethod<Unit>(android.animation.ValueAnimator::class.java, "setDurationScale", org.robolectric.util.ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType, 1f))
+        }
     }
 
     /** From piece to piece the bubble only gets larger. Its corner stays while the chat has room; then its lower edge does. */
@@ -165,13 +187,13 @@ class AgentStreamingRenderTest {
 
     @Test fun belowTheTextStandsWhatIsBeingDone() {
         val turn = Turn("Was steht morgen an, und setz Milch auf die Einkaufsliste")
-        turn.writes("Ich sehe nach."); count("durchsucht", 0)
-        turn.status("Kalender wird durchsucht …")
-        bubble("Ich sehe nach.").assertIsDisplayed(); bubble("durchsucht").assertIsDisplayed()
+        turn.writes("Ich sehe nach."); noRing()
+        turn.works("Kalender")
+        bubble("Ich sehe nach.").assertIsDisplayed(); ring("Kalender").assertIsDisplayed()
         capture("tool-1-running")
         val answer = "Um 15 Uhr der Zahnarzt, Milch steht drauf."
         turn.writes(answer)
-        count("Ich sehe nach.", 0); count("durchsucht", 0); count(answer, 1)
+        count("Ich sehe nach.", 0); noRing(); count(answer, 1)
         turn.finishes(Reply(answer,
             card = ChatCard.Agenda("Mittwoch, 23. Dezember", listOf(ChatCard.Agenda.Entry("Zahnarzt", "15:00 – 16:00", false))),
             moreCards = listOf(ChatCard.LocalItems("Einkaufsliste", listOf(ChatCard.LocalItems.Item("1", "Milch", "")), kind = "LIST_ITEM")),
@@ -194,12 +216,12 @@ class AgentStreamingRenderTest {
     @Test fun itFitsANarrowScreenWithLargeType() {
         fontScale = 1.6f
         val turn = Turn("Was steht am Donnerstag an?")
-        turn.writes("Ich sehe im Kalender und im Stundenplan nach."); turn.status("Kalender wird durchsucht …")
+        turn.writes("Ich sehe im Kalender und im Stundenplan nach."); turn.works("Schulnachrichten")
         for (mode in listOf("light", "dark")) {
             compose.runOnUiThread { dark = mode == "dark" }
             compose.waitForIdle()
             val chat = compose.onNodeWithTag("chat").place()
-            for (text in listOf("Stundenplan nach.", "durchsucht")) bubble(text).assertIsDisplayed().place().let { assertTrue("$text: $it", it.left >= 0 && it.right <= chat.right) }
+            for (part in listOf(bubble("Stundenplan nach."), ring("Schulnachrichten"))) part.assertIsDisplayed().place().let { assertTrue("$it", it.left >= 0 && it.right <= chat.right) }
             capture("narrow-$mode")
         }
     }
@@ -264,9 +286,9 @@ class AgentStreamingRenderTest {
     /** TalkBack reads a live region out whenever it changes: the answer becomes one only when it is finished. */
     @Test fun aScreenReaderHearsTheFinishedAnswerOnly() {
         val turn = Turn("Was steht morgen an?")
-        turn.status("Dein KI-Server denkt nach …")
-        assertNull(bubble("denkt nach").readOut())
-        val node = bubble("denkt nach").fetchSemanticsNode().id
+        turn.works("Kalender")
+        assertNull(ring("Kalender").readOut())
+        val node = ring("Kalender").fetchSemanticsNode().id
         turn.writes("Morgen"); assertNull(compose.onNodeWithText("Morgen").readOut())
         turn.writes("Morgen der Zahnarzt."); assertNull(bubble("Zahnarzt.").readOut())
         turn.finishes("Morgen der Zahnarzt.")
@@ -278,7 +300,7 @@ class AgentStreamingRenderTest {
     /** What was read aloud of a text that another one replaced: a bubble of its own, close above the answer, which grows below it. */
     @Test fun whatWasHeardStandsInABubbleOfItsOwn() {
         val turn = Turn("Was habe ich morgen vor?")
-        turn.writes("Ich sehe im Kalender nach. Einen Moment"); turn.status("Kalender wird gelesen …")
+        turn.writes("Ich sehe im Kalender nach. Einen Moment"); turn.works("Kalender")
         turn.said = listOf("Ich sehe im Kalender nach.")
         turn.writes("Um 15 Uhr"); count("Einen Moment", 0)
         fun place() = compose.onNodeWithText("Ich sehe im Kalender nach.", useUnmergedTree = true).place()
