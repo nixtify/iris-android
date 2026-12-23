@@ -1,6 +1,7 @@
 package app.iris.agent.host
 
 import app.iris.assistant.ChatCard
+import app.iris.skills.PhoneNumbers
 import app.iris.skills.WatchingItem
 import java.text.Normalizer
 import java.util.Locale
@@ -62,18 +63,19 @@ internal fun showTargets(shows: List<WatchingItem>): Targets<WatchingItem> =
 internal fun favoriteTargets(favorites: List<UserAction>): Targets<UserAction> = Targets(favorites.map { Target(it, listOf(it.name) + it.aliases) })
 
 /**
- * Every number is a target of its own: "Oma (Mobil)". Plain "Oma" is enough when she has one number. Numbers that share name
- * and label are told apart by their last digits, and only then do digits reach the model. A number saved twice is one target.
+ * Every number is a target of its own: "Oma (Mobil)", and plain "Oma" is enough when she has one number. One without a label is
+ * told apart as "Oma ([noLabel])". Digits reach the model only when name and label are the same: the last four, or nine when
+ * four are the same too. When nine do not do, no choice leads to one number and nobody is called.
  */
-internal fun contactTargets(entries: List<ChatCard.Contacts.Entry>): Targets<ChatCard.Contacts.Entry> =
-    Targets(entries.distinctBy { sameName(it.name) to it.lastDigits(NUMBER_DIGITS) }.map { e ->
+internal fun contactTargets(entries: List<ChatCard.Contacts.Entry>, noLabel: String): Targets<ChatCard.Contacts.Entry> {
+    // a contact saved without a name is listed under its number, which would then go to the model as a name
+    val named = entries.filterNot { it.name.filter(Char::isDigit) == it.number.filter(Char::isDigit) }
+    val numbers = named.groupBy { sameName(it.name) }.values.flatMap { same -> PhoneNumbers.distinct(same) { it.number } }
+    return Targets(numbers.map { e ->
         val label = e.label?.takeIf { it.isNotBlank() }
-        fun with(detail: String?) = listOfNotNull(label, detail).joinToString().let { if (it.isEmpty()) e.name else "${e.name} ($it)" }
-        Target(e, listOf(with(null), e.name, with("..." + e.lastDigits(SHOWN_DIGITS)), with("..." + e.lastDigits(NUMBER_DIGITS))))
+        val names = listOf(if (label == null) e.name else "${e.name} ($label)", e.name, "${e.name} (${label ?: noLabel})")
+        Target(e, names + SHOWN_DIGITS.map { count -> "${e.name} (${listOfNotNull(label, "..." + PhoneNumbers.lastDigits(e.number, count)).joinToString()})" })
     })
+}
 
-private fun ChatCard.Contacts.Entry.lastDigits(count: Int): String = number.filter(Char::isDigit).takeLast(count)
-
-private const val SHOWN_DIGITS = 4
-/** As many as ContactsService compares to see that two numbers are the same one. */
-private const val NUMBER_DIGITS = 9
+private val SHOWN_DIGITS = listOf(4, 9)

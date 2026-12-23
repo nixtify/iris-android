@@ -21,6 +21,7 @@ class ConfirmedTargetTest : StringSpec({
         return offer.choices
     }
     fun contact(name: String, number: String, label: String? = "Mobil") = Entry(name, number, label, null)
+    fun contacts(vararg entries: Entry) = contactTargets(entries.toList(), "ohne Bezeichnung")
     fun show(id: Long, romaji: String, english: String? = null) = WatchingItem(id, romaji, english, null, 1, 3, 4, null, null)
     fun favorite(id: String, name: String, vararg aliases: String) = UserAction(id, name, aliases.toList(), UserActionType.OPEN_URL, "https://example.org/$id")
 
@@ -52,28 +53,43 @@ class ConfirmedTargetTest : StringSpec({
         memoryTargets(lines).everyChoiceLeadsToItsOwn("Ada") shouldContainExactly listOf("name: Ada", "dog: Ada")
     }
     "a contact with one number needs no label" {
-        val targets = contactTargets(listOf(contact("Oma Erika", "0151 1111111"), contact("Oma Else", "0151 2222222", null)))
+        val targets = contacts(contact("Oma Erika", "0151 1111111"), contact("Oma Else", "0151 2222222", null))
         targets.aim("oma erika", ::none).shouldBeInstanceOf<Aim.Hit<Entry>>().name shouldBe "Oma Erika (Mobil)"
         targets.aim("Oma Else", ::none).shouldBeInstanceOf<Aim.Hit<Entry>>().value.number shouldBe "0151 2222222"
         targets.everyChoiceLeadsToItsOwn("Oma") shouldContainExactly listOf("Oma Erika (Mobil)", "Oma Else")
     }
-    "several numbers of one name are told apart by the label, then by their last digits" {
-        val home = contact("Dr. Beispiel", "030 5550001", "Privat")
-        val one = contact("Dr. Beispiel", "0151 5551234"); val two = contact("Dr. Beispiel", "0151 5555678")
-        contactTargets(listOf(home, one)).everyChoiceLeadsToItsOwn("Dr. Beispiel") shouldContainExactly listOf("Dr. Beispiel (Privat)", "Dr. Beispiel (Mobil)")
-        contactTargets(listOf(home, one, two)).everyChoiceLeadsToItsOwn("Dr. Beispiel") shouldContainExactly
-            listOf("Dr. Beispiel (Privat)", "Dr. Beispiel (Mobil, ...1234)", "Dr. Beispiel (Mobil, ...5678)")
-        contactTargets(listOf(contact("Sam", "030 5550001", null), contact("Sam", "040 5550001", null))).everyChoiceLeadsToItsOwn("Sam") shouldContainExactly
-            listOf("Sam (...305550001)", "Sam (...405550001)")
+    "numbers of one name are told apart by the label, and no digit is shown" {
+        val home = contact("Dr. Beispiel", "030 5550001", "Privat"); val mobile = contact("Dr. Beispiel", "0151 5551234"); val bare = contact("dr. beispiel", "040 5559876", null)
+        contacts(home, mobile, bare).everyChoiceLeadsToItsOwn("Dr. Beispiel") shouldContainExactly
+            listOf("Dr. Beispiel (Privat)", "Dr. Beispiel (Mobil)", "dr. beispiel (ohne Bezeichnung)")
+        contacts(contact("Oma", "0151 1111111"), contact("Oma (Mobil)", "0151 2222222", null)).everyChoiceLeadsToItsOwn("Oma (Mobil)") shouldContainExactly
+            listOf("Oma", "Oma (Mobil) (ohne Bezeichnung)")
     }
-    "a number that two address books hold is one target" {
-        val twice = listOf(contact("Oma Erika", "0151 1111111"), contact("Oma Erika", "+49 151 1111111", "Privat"))
-        contactTargets(twice).aim("Oma Erika", ::none).shouldBeInstanceOf<Aim.Hit<Entry>>().value shouldBe twice[0]
-        contactTargets(listOf(contact("Oma", "0151 1111111"), contact("Opa", "0151 1111111"))).offered("O") shouldContainExactly listOf("Oma (Mobil)", "Opa (Mobil)")
+    "same name and same label: the last four digits, or nine when four are the same too" {
+        fun choices(first: String, second: String, label: String? = "Mobil") = contacts(contact("Sam", first, label), contact("Sam", second, label)).everyChoiceLeadsToItsOwn("Sam")
+        choices("0151 5551234", "0151 5555678") shouldContainExactly listOf("Sam (Mobil, ...1234)", "Sam (Mobil, ...5678)")
+        choices("0151 5551234", "0151 5561234") shouldContainExactly listOf("Sam (Mobil, ...515551234)", "Sam (Mobil, ...515561234)")
+        choices("030 5550001", "040 5550001", null) shouldContainExactly listOf("Sam (...305550001)", "Sam (...405550001)")
+        // the label of a third number is not touched
+        contacts(contact("Sam", "0151 5551234"), contact("Sam", "0151 5555678"), contact("Sam", "030 5559999", "Privat")).everyChoiceLeadsToItsOwn("Sam") shouldContainExactly
+            listOf("Sam (Mobil, ...1234)", "Sam (Mobil, ...5678)", "Sam (Privat)")
     }
-    "a contact who is called like another one with a label is not mixed up with it" {
-        val targets = contactTargets(listOf(contact("Oma", "0151 1111111"), contact("Oma (Mobil)", "0151 2222222", null)))
-        targets.everyChoiceLeadsToItsOwn("Oma (Mobil)") shouldContainExactly listOf("Oma", "Oma (Mobil) (...2222)")
+    "when nine digits do not do, no name leads to a number" {
+        val targets = contacts(contact("Sam", "0151 23456789"), contact("Sam", "0171 23456789"))
+        for (said in listOf("Sam", "Sam (Mobil)", "Sam (Mobil, ...6789)", "Sam (Mobil, ...123456789)") + targets.offered("Sam")) targets.aim(said, ::none).shouldBeInstanceOf<Aim.Offer<Entry>>()
+        targets.offered("Sam") shouldContainExactly listOf("Sam (Mobil)", "Sam (Mobil)")
+    }
+    "a number that is saved twice for one name is one target" {
+        for (other in listOf("0151/111 11 11", "+49 151 1111111", "0049 (0)151 1111111")) {
+            contacts(contact("Oma Erika", "0151 1111111"), contact("Oma Erika", other, "Privat")).aim("Oma Erika", ::none).shouldBeInstanceOf<Aim.Hit<Entry>>()
+        }
+        contacts(contact("Oma", "0151 1111111"), contact("Opa", "0151 1111111")).offered("O") shouldContainExactly listOf("Oma (Mobil)", "Opa (Mobil)")
+        // the short form could be either of them
+        contacts(contact("Oma", "0151 1111111"), contact("Oma", "+49 151 1111111"), contact("Oma", "+43 151 1111111")).aim("Oma", ::none).shouldBeInstanceOf<Aim.Offer<Entry>>()
+        contacts(contact("Blumen", "0800 BLUMEN"), contact("Blumen", "0800 GARTEN")).aim("Blumen", ::none).shouldBeInstanceOf<Aim.Offer<Entry>>()
+    }
+    "a contact without a name is not offered, because its name is the number" {
+        contacts(contact("+49 151 5551234", "+49 151 5551234"), contact("Sam", "0151 5555678")).offered("0151") shouldContainExactly listOf("Sam (Mobil)")
     }
     "a show goes by both titles, and two shows of one title by their number" {
         val shows = listOf(show(5, "Rei Zokuhen", "Beispielserie"), show(6, "Rei", "Beispielserie"), show(7, "Doppelt"), show(8, "Doppelt"))
