@@ -47,7 +47,7 @@ class V2UiRenderTestMenuHeights {
 
     private fun EntryKind.first() = when (this) {
         EntryKind.REMINDER -> "reminder-next"
-        EntryKind.TIMER -> "timer-launch-pad"
+        EntryKind.TIMER -> "timer-TIMER-0"
         EntryKind.LIST_ITEM -> "list-Einkauf"
         EntryKind.NOTE -> "entry-NOTE-0"
     }
@@ -58,7 +58,8 @@ class V2UiRenderTestMenuHeights {
         EntryKind.entries.forEach { page ->
             stage.change { kind = page }
             val open = stage.top(page.first())
-            assertTrue("$page starts at $open dp", open <= 192f)
+            // The quick timers stand above the first timer.
+            assertTrue("$page starts at $open dp", open <= if (page == EntryKind.TIMER) 248f else 192f)
             compose.onNodeWithTag("library-tabs").assertHeightIsEqualTo(48.dp)
             val name = mutableListOf<TextLayoutResult>()
             compose.onNodeWithTag("page-title").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(name) }

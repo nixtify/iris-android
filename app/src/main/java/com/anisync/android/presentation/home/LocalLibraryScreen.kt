@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -58,6 +59,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -72,9 +74,12 @@ import app.iris.local.LocalEntry
 import app.iris.local.LocalStore
 import app.iris.local.ReminderScheduler
 import app.iris.local.RingAccess
+import app.iris.local.RingFinding
 import app.iris.local.RingObstacle
+import app.iris.local.RingOutcome
 import com.anisync.android.R
 import com.anisync.android.presentation.components.orion.OrionAccent
+import com.anisync.android.presentation.home.cards.ringReason
 import app.iris.ui.header.FrontList
 import app.iris.ui.header.PageHeaderHeight
 import app.iris.ui.header.rememberCollapsibleHeaderState
@@ -123,7 +128,11 @@ internal class LibraryModel(
     val snackbar: SnackbarHostState,
     private val messages: Messages,
 ) {
-    class Messages(val deleted: String, val undo: String, val storageError: String, val scheduleFailed: String)
+    /** [timerStarted] gets the minutes; [timerNotSet] is asked when it happens and says why. */
+    class Messages(
+        val deleted: String, val undo: String, val storageError: String, val scheduleFailed: String,
+        val timerStarted: (Int) -> String, val timerNotSet: () -> String,
+    )
 
     var entries by mutableStateOf<List<LocalEntry>>(emptyList())
         private set
@@ -191,10 +200,22 @@ internal class LibraryModel(
         withContext(Dispatchers.IO) { of(EntryKind.LIST_ITEM).filter { it.collection == list && !it.pending }.forEach { store.delete(it.id) } }
     }
 
+    /** The last chip that started a timer, and when. */
+    private var lastStart = 0 to 0L
+
+    /** A quick timer. The bar at the bottom says it runs and stops exactly this one again, or says why there is none. */
     fun startTimer(minutes: Int) {
-        scope.launch {
-            val started = withContext(Dispatchers.IO) { runCatching { scheduler.startTimer(minutes * 60L, "Timer") }.isSuccess }
-            if (!started) snackbar.showSnackbar(messages.scheduleFailed)
+        val now = SystemClock.elapsedRealtime()
+        // A double tap means one timer.
+        if (minutes == lastStart.first && now - lastStart.second < 1000) return
+        lastStart = minutes to now
+        change {
+            val timer = withContext(Dispatchers.IO) { scheduler.startHeard(minutes * 60L, "Timer") }
+            snackbar.currentSnackbarData?.dismiss()
+            if (timer == null) snackbar.showSnackbar(messages.timerNotSet(), duration = SnackbarDuration.Long)
+            else if (snackbar.showSnackbar(messages.timerStarted(minutes), messages.undo, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
+                withContext(Dispatchers.IO) { scheduler.done(timer.id) }
+            }
         }
     }
 }
@@ -209,9 +230,17 @@ fun LocalLibraryScreen(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: (
     val moves = IrisMotion.level.moves
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
+    val resources = LocalResources.current
+    val access = remember { RingAccess(context) }
     val messages = LibraryModel.Messages(
         stringResource(R.string.local_deleted), stringResource(R.string.local_undo),
         stringResource(R.string.local_storage_error), stringResource(R.string.local_schedule_failed),
+        timerStarted = { resources.getQuantityString(R.plurals.timer_started, it, it) },
+        timerNotSet = {
+            val refused = access.notificationsAllowed(EntryKind.TIMER)
+            val obstacle = access.obstacle(setOf(RingFinding(EntryKind.TIMER, RingOutcome.NOT_SET, refused)))
+            resources.getString(R.string.ring_timer_not_set) + " " + resources.getString(ringReason(obstacle, timer = true))
+        },
     )
     val scheduler = remember { ReminderScheduler(context) }
     val model = remember { LibraryModel(LocalStore(context), scheduler, scope, snackbar, messages) }
@@ -229,7 +258,6 @@ fun LocalLibraryScreen(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: (
     var notifications by remember { mutableStateOf(scheduler.notificationsAllowed()) }
     var exact by remember { mutableStateOf(scheduler.exactAllowed()) }
     var ring by remember { mutableStateOf(scheduler.ringProblem()) }
-    val access = remember { RingAccess(context) }
     var battery by remember { mutableStateOf(access.batteryRestricted()) }
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         notifications = scheduler.notificationsAllowed(); model.replan()
@@ -292,7 +320,8 @@ fun LocalLibraryScreen(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: (
                 )
             }
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding())
+        // Above the add button, which the editor does not have: both can be used while a message is there.
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(bottom = if (editing == null) 72.dp else 0.dp))
     }
 }
 
