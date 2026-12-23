@@ -181,7 +181,7 @@
     <string name="onb_perm_allow">Allow</string>
     <string name="onb_perm_granted">Allowed</string>
     <string name="onb_ai_title">Online AI (optional)</string>
-    <string name="onb_ai_body">Optional. Iris works without it.</string>
+    <string name="onb_ai_body">Without an online AI, Iris answers only with what she can do on the phone. Nothing goes online before you choose a provider and agree. After that every request goes to the online AI; you can change that in the settings.</string>
     <string name="onb_ai_later">Continue</string>
     <string name="onb_done_title">You are set</string>
     <string name="onb_done_body">“Off” can be changed later in Settings.</string>

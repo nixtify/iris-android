@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.NetworkCheck
@@ -81,14 +82,14 @@ internal fun ProviderAccess(p: CloudProviderId, state: AiProviderUiState, viewMo
             KeyItem(stringResource(R.string.venice_key), state.veniceHasKey, onClick = { open(AiSheet.VENICE_KEY) }, onRemove = viewModel::clearVeniceKey)
             if (!state.veniceHasKey) SettingsItem(icon = Icons.AutoMirrored.Outlined.OpenInNew, title = stringResource(R.string.venice_account), subtitle = stringResource(R.string.venice_account_detail),
                 onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://venice.ai/settings/api"))) })
-            SettingsItem(icon = Icons.Outlined.Memory, title = stringResource(R.string.ai_model), subtitle = veniceModelName(state.veniceModel) + " · " + privacyName(state.venicePrivacy),
+            SettingsItem(icon = Icons.Outlined.Memory, title = stringResource(R.string.ai_model), subtitle = if (state.veniceModel.isBlank()) stringResource(R.string.ai_model_none) else veniceModelName(state.veniceModel) + " · " + privacyName(state.venicePrivacy),
                 enabled = state.veniceHasKey && !state.veniceBusy, onClick = { open(AiSheet.VENICE_MODELS); viewModel.loadVeniceModels() })
             if (state.venicePrivacy == VenicePrivacy.E2EE) {
                 SettingsItem(icon = Icons.Outlined.VerifiedUser, title = stringResource(R.string.venice_verify),
                     subtitle = stringResource(if (state.veniceTrust.isBlank()) R.string.venice_trust_missing else R.string.venice_trust_saved),
                     enabled = state.veniceHasKey && !state.veniceBusy, onClick = viewModel::inspectVenice,
                     trailingContent = { if (state.veniceTrust.isNotBlank()) IconButton(onClick = viewModel::clearVeniceTrust) { Icon(Icons.Outlined.Delete, stringResource(R.string.venice_forget_trust)) } })
-            } else {
+            } else if (state.veniceModel.isNotBlank()) {
                 if (state.veniceReasoningChoices.isNotEmpty())
                     SettingsItem(icon = Icons.Outlined.Psychology, title = stringResource(R.string.venice_reasoning),
                         subtitle = reasoningName(state.veniceReasoning, state.veniceDefaultEffort), onClick = { open(AiSheet.VENICE_REASONING) })
@@ -135,7 +136,9 @@ internal fun ProviderModel(p: CloudProviderId, state: AiProviderUiState, viewMod
             SwitchSettingsItem(icon = Icons.Outlined.PrivacyTip, title = stringResource(R.string.ai_deny_collection), subtitle = stringResource(R.string.ai_deny_collection_desc),
                 checked = state.denyDataCollection, onCheckedChange = viewModel::setDenyDataCollection)
         }
-        CloudProviderId.CUSTOM -> Unit // the model is part of the server settings
+        // the model itself is part of the server settings
+        CloudProviderId.CUSTOM -> SwitchSettingsItem(icon = Icons.Outlined.Build, title = stringResource(R.string.ai_custom_tools), subtitle = stringResource(R.string.ai_custom_tools_desc),
+            checked = state.customTools, onCheckedChange = viewModel::setCustomTools)
         CloudProviderId.VENICE -> Unit // model and approval are part of the access above
         CloudProviderId.LUMO -> {
             val connection by LumoSession.connection.collectAsStateWithLifecycle()

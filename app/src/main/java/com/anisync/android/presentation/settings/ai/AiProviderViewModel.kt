@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.iris.agent.AgentSettings
 import app.iris.agent.AiConsent
+import app.iris.agent.AiMode
+import app.iris.agent.DefaultModel
 import app.iris.agent.NoModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -29,6 +31,10 @@ data class AiProviderUiState(
     val providerChosen: Boolean = false,
     /** Why the chosen model can only talk and not act; null when it can. */
     val limit: NoModel? = null,
+    /** What keeps the model from answering right now, a missing key included; null when it answers. */
+    val noModel: NoModel? = null,
+    /** Who answers, as the user chose it. */
+    val mode: AgentSettings.Mode = AgentSettings.Mode.ONLY_AI,
     val enabled: Boolean = false,
     val consent: Boolean = false,
     val hasKey: Boolean = false,
@@ -43,6 +49,8 @@ data class AiProviderUiState(
     val customModel: String = "",
     val customKeySet: Boolean = false,
     val customError: Boolean = false,
+    /** The user says that the model on their server can call tools. */
+    val customTools: Boolean = true,
     val lumoModel: String = "lumo-lite",
     val lumoResponse: String = "fast",
     val lumoCleanup: Boolean = true,
@@ -50,7 +58,8 @@ data class AiProviderUiState(
     val lumoApplied: Boolean? = null,
     val veniceHasKey: Boolean = false,
     val veniceConsent: Boolean = false,
-    val veniceModel: String = VeniceClient.DEFAULT_MODEL,
+    /** "" as long as the user picked none and the catalog does not list the default. */
+    val veniceModel: String = "",
     val veniceTrust: String = "",
     val veniceModels: List<VeniceModel> = emptyList(),
     val veniceBusy: Boolean = false,
@@ -95,6 +104,8 @@ class AiProviderViewModel @Inject constructor(
     private fun read(old: AiProviderUiState? = null) = AiProviderUiState(
         provider = IrisCloudPreferences.provider(context),
         limit = AgentSettings.limit(context),
+        noModel = AgentSettings.noModel(context),
+        mode = AiMode.chosen(context),
         enabled = LumoPreferences.isEnabled(context),
         consent = AiConsent.given(context),
         providerChosen = IrisCloudPreferences.providerChosen(context),
@@ -110,6 +121,7 @@ class AiProviderViewModel @Inject constructor(
         lumoApplied = old?.lumoApplied,
         customUrl = IrisCloudPreferences.customUrl(context),
         customModel = IrisCloudPreferences.customModel(context),
+        customTools = IrisCloudPreferences.customTools(context),
         customKeySet = IrisCloudPreferences.customKey(context) != null,
         models = old?.models.orEmpty(),
         modelsLoading = old?.modelsLoading ?: false,
@@ -141,22 +153,27 @@ class AiProviderViewModel @Inject constructor(
 
     init {
         viewModelScope.launch { LumoPreferences.desiredSelection.collect { refresh() } }
-        // Venice may change a model's reasoning levels or privacy: read the catalog once, quietly (no prompt, nothing billed)
-        val key = IrisCloudPreferences.veniceKey(context)
-        if (key != null && (IrisCloudPreferences.provider(context) == CloudProviderId.VENICE || IrisCloudPreferences.researchProvider(context) == CloudProviderId.VENICE))
-            viewModelScope.launch {
-                try { syncVeniceModels(VeniceClient.models(key)) }
-                catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                catch (_: Exception) { } // offline or a key problem: the saved capabilities stay, the model list shows the error when opened
-            }
+        readVeniceCatalog()
     }
 
-    /** Updates what is saved about the chosen assistant and research models (reasoning levels, privacy) from a fresh catalog. */
-    private fun syncVeniceModels(models: List<VeniceModel>) {
-        val chosen = setOfNotNull(IrisCloudPreferences.veniceModel(context), veniceResearchModel())
-        models.filter { it.id in chosen }.forEach { runCatching { IrisCloudPreferences.rememberVeniceModel(context, it) } }
-        refresh()
+    /**
+     * Venice may change a model's reasoning levels or privacy, and whether it lists the default model is only known from the catalog: read it
+     * quietly when the page opens and when Venice was just set up (no prompt, nothing billed, and only after the user's yes).
+     */
+    private fun readVeniceCatalog() {
+        if (CloudProviderId.VENICE !in listOf(IrisCloudPreferences.provider(context), IrisCloudPreferences.researchProvider(context))) return
+        viewModelScope.launch {
+            try { DefaultModel.catalog(context)?.let(::syncVeniceModels) }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { } // offline or a key problem: the saved capabilities stay, the model list shows the error when opened
+        }
     }
+
+    private fun syncVeniceModels(models: List<VeniceModel>) { DefaultModel.learn(context, models); refresh() }
+
+    fun setMode(mode: AgentSettings.Mode) { AiMode.choose(context, mode); refresh() }
+    fun setCustomTools(on: Boolean) { IrisCloudPreferences.setCustomTools(context, on); refresh() }
+
     private fun refresh() { _state.value = read(_state.value) }
 
     fun setLumoCleanup(on: Boolean) { LumoPreferences.setAutomaticGuestCleanup(context, on); refresh() }
@@ -185,7 +202,7 @@ class AiProviderViewModel @Inject constructor(
     }
     fun saveVeniceKey(key: String): Boolean {
         cancelVenice()
-        return try { IrisCloudPreferences.setVeniceKey(context, key); refresh(); true }
+        return try { IrisCloudPreferences.setVeniceKey(context, key); refresh(); readVeniceCatalog(); true }
         catch (_: IllegalArgumentException) { _state.value = _state.value.copy(veniceKeyError = true); false }
     }
     fun clearVeniceKey() { cancelVenice(); IrisCloudPreferences.clearVeniceKey(context); refresh() }
@@ -221,7 +238,7 @@ class AiProviderViewModel @Inject constructor(
         veniceJob = viewModelScope.launch {
             try {
                 if (inspect) _state.value = _state.value.copy(veniceInspection = VeniceClient.inspect(key, model))
-                else VeniceClient.models(key).also { syncVeniceModels(it) }.let { _state.value = _state.value.copy(veniceModels = it) }
+                else DefaultModel.catalog(context).orEmpty().also { syncVeniceModels(it) }.let { _state.value = _state.value.copy(veniceModels = it) }
             } catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (_: Exception) { _state.value = _state.value.copy(veniceFailed = true) }
             finally { if (generation == veniceGeneration) _state.value = _state.value.copy(veniceBusy = false) }
@@ -236,6 +253,7 @@ class AiProviderViewModel @Inject constructor(
         if (use == AiConsent.Use.RESEARCH) { if (p != IrisCloudPreferences.researchProvider(context)) setResearch(p) }
         else if (!IrisCloudPreferences.providerChosen(context) || p != IrisCloudPreferences.provider(context)) setProvider(p)
         refresh()
+        if (p == CloudProviderId.VENICE) readVeniceCatalog()
     }
 
     /** The user said yes to the question about [p]: the online AI is on, and [p] does this work. */

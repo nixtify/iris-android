@@ -99,12 +99,12 @@ class AgentCoreFailsTest {
     @Test fun afterAnActionThatFailedNothingIsSaidToBeDone() {
         val reply = books({ null }) { model.isUnreachable() }
         assertFalse(reply.ok)
-        assertEquals("Dein KI-Server war nicht erreichbar. $MAYBE", reply.text)
+        assertEquals("Dein KI-Server ist gerade nicht erreichbar. $MAYBE", reply.text)
     }
 
     @Test fun afterAnActionThatWorkedItIsNamed() {
         val reply = books({ "Beispielkalender" }) { model.isUnreachable() }
-        assertTrue(reply.text, reply.text.startsWith("Dein KI-Server war nicht erreichbar. Davor erledigt:"))
+        assertTrue(reply.text, reply.text.startsWith("Dein KI-Server ist gerade nicht erreichbar. Davor erledigt:"))
     }
 
     /** The calendar throws while the core waits for it, with the core's locks held: a panic in the real core. */

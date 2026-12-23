@@ -2,6 +2,8 @@ package app.iris.ui
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
+import app.iris.agent.AgentSettings.Mode
+import app.iris.agent.AiMode
 import app.iris.agent.FakeModel
 import app.iris.assistant.Assistant
 import java.time.LocalDate
@@ -11,13 +13,13 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import org.stypox.dicio.iris.provider.IrisCloudPreferences
 import org.stypox.dicio.iris.weather.WeatherStore
 
 /** "Und übermorgen?": in "Balanced" whoever answered last answers this too. The model never saw what the phone said. */
@@ -36,7 +38,7 @@ class AgentFollowUpTest {
         WeatherStore.setEnabled(context, true)
         WeatherStore.prefs(context).edit().putString("payload", JSONArray().put(JSONObject().put("location", "Musterstadt").put("timestamp", System.currentTimeMillis() / 1000)
             .put("currentTemp", 278.15).put("currentConditionCode", 800).put("sunRise", sunrise(today)).put("todayMinTemp", 273.15).put("todayMaxTemp", 279.15).put("forecasts", days)).toString()).commit()
-        model.connect(2)
+        model.connect(Mode.BALANCED)
         assistant = Assistant(context)
     }
     @After fun tearDown() { WeatherStore.prefs(context).edit().clear().commit(); model.disconnect() }
@@ -70,10 +72,21 @@ class AgentFollowUpTest {
         assertEquals("Gern.", assistant.say("Danke").text)
     }
 
-    @Test fun theOtherLevelsAskTheModelFirst() {
-        assistant.say("Wie wird das Wetter morgen?")
-        IrisCloudPreferences.setAiLevel(context, 3)
-        model.says("Auch Regen.")
-        assertEquals("Auch Regen.", assistant.say("Und übermorgen?").text)
+    /** The model is told that the phone answered and with what it can look for itself, and nothing of what the phone found. */
+    @Test fun inTheOtherModesTheModelLooksForItself() {
+        for (mode in listOf(Mode.ONLY_AI, Mode.MOSTLY_AI, Mode.AI_FIRST)) {
+            assistant = Assistant(context)
+            AiMode.choose(context, Mode.BALANCED)
+            val tomorrow = assistant.say("Wie wird das Wetter morgen?")
+            assertEquals("$mode", 0, asked())
+            AiMode.choose(context, mode)
+            model.says("Auch Regen.")
+            assertEquals("$mode", "Auch Regen.", assistant.say("Und übermorgen?").text)
+            val told = model.messages()
+            assertTrue(told, told.contains("Wie wird das Wetter morgen?") && told.contains("Auf dem Handy beantwortet: weather.show."))
+            assertFalse(told, told.contains("Musterstadt") || told.contains("Regen") || told.contains(tomorrow.text))
+            assertFalse(told, Regex("\\d+ ?(°|Grad)").containsMatchIn(told.substringAfter("Auf dem Handy beantwortet")))
+            model.asked.clear()
+        }
     }
 }

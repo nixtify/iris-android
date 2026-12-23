@@ -22,6 +22,8 @@ class Line(
     val id: Long, val speaker: Speaker, text: String, var fresh: Boolean = false,
     /** A result card shown under the bubble (song, shows, weather, opened app). */
     card: app.iris.assistant.ChatCard? = null,
+    /** Not an answer but why the next line comes from the phone: small, without a bubble. */
+    val notice: Boolean = false,
 ) {
     var text by mutableStateOf(text)
     var card by mutableStateOf(card)
@@ -30,6 +32,10 @@ class Line(
     /** True while the answer is being made; the line then shows what is happening and becomes the reply itself. */
     var working by mutableStateOf(false)
     var status by mutableStateOf<String?>(null)
+    /** Where the user can fix what kept the model from answering. */
+    var remedy by mutableStateOf<app.iris.assistant.Remedy?>(null)
+    /** The user's words that got no answer, to be sent again with a tap; only the newest line offers it. */
+    var unanswered by mutableStateOf<String?>(null)
 }
 
 /**
@@ -216,8 +222,8 @@ class HomeViewModel @Inject constructor(
     }
     init { viewModelScope.launch { settings.clarificationClouds.collect { if (!it) dismissSuggestions() } } }
 
-    /** A place in the app that was asked for: a library tab, or just the conversation ([kind] null). */
-    data class AppLink(val kind: app.iris.local.EntryKind?)
+    /** A place in the app that was asked for: a library tab, the settings of the online AI, or just the conversation. */
+    data class AppLink(val kind: app.iris.local.EntryKind?, val aiSettings: Boolean = false)
 
     /**
      * Set by a shortcut, a library button or a card. Home navigates there; the assistant window opens the app there
@@ -226,6 +232,11 @@ class HomeViewModel @Inject constructor(
     var appLink by mutableStateOf<AppLink?>(null)
 
     fun openLibrary(kind: app.iris.local.EntryKind) { appLink = AppLink(kind) }
+
+    fun openRemedy(remedy: app.iris.assistant.Remedy) {
+        pauseInteraction()
+        appLink = when (remedy) { app.iris.assistant.Remedy.AI_SETTINGS -> AppLink(null, aiSettings = true) }
+    }
 
     fun openShortcut(target: MicShortcut) {
         pauseInteraction()
@@ -258,13 +269,24 @@ class HomeViewModel @Inject constructor(
         answer(text)
     }
 
-    private fun answer(text: String, selectedToken: String? = null, fromVoice: Boolean = false): Job {
+    /** Sends the words of [line], which got no answer, once more. They already stand in the conversation. */
+    fun sendAgain(line: Line) {
+        val text = line.unanswered ?: return
+        listenJob?.cancel()
+        lines.remove(line)
+        val typed = draft
+        answer(text, repeated = true)
+        draft = typed
+    }
+
+    private fun answer(text: String, selectedToken: String? = null, fromVoice: Boolean = false, repeated: Boolean = false): Job {
         lastInputWasVoice = fromVoice
         val clean = text.trim()
         if (clean.isEmpty()) return Job().also { it.complete() }
         voice.stop()
         answerJob?.cancel()
-        if (selectedToken == null) add(Speaker.USER, clean, fresh = true)
+        lines.forEach { it.unanswered = null }
+        if (selectedToken == null && !repeated) add(Speaker.USER, clean, fresh = true)
         val thinking = Line(nextId++, Speaker.IRIS, "", fresh = true).also { it.working = true }
         lines += thinking
         val askedAt = android.os.SystemClock.elapsedRealtime()
@@ -289,11 +311,13 @@ class HomeViewModel @Inject constructor(
             if (!reply.quiet) try {
                 kotlinx.coroutines.delay((MIN_THINKING_MS - (android.os.SystemClock.elapsedRealtime() - askedAt)).coerceAtLeast(0L))
             } catch (e: CancellationException) { giveUp(thinking); throw e }
+            reply.notice?.let { lines.add(lines.indexOf(thinking).coerceAtLeast(0), Line(nextId++, Speaker.IRIS, it, fresh = true, notice = true)) }
             // The working bubble itself becomes the reply: nothing is removed and added, so nothing can be left behind.
             if (reply.text.isNotBlank() || reply.card != null) {
                 thinking.status = null; thinking.working = false
                 thinking.text = if (reply.quiet) "" else reply.text
                 thinking.card = reply.card; thinking.moreCards = reply.moreCards
+                thinking.remedy = reply.remedy; thinking.unanswered = clean.takeIf { reply.retry && selectedToken == null }
             } else lines.remove(thinking)
             suggestions = if (settings.clarificationClouds.value) reply.suggestions else emptyList()
             (reply.spoken ?: reply.text).takeIf { it.isNotBlank() }?.let { voice.speak(it, reply.spokenLanguage) }

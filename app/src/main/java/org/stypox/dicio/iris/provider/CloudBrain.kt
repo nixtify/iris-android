@@ -3,6 +3,7 @@ package org.stypox.dicio.iris.provider
 import android.content.Context
 import androidx.annotation.VisibleForTesting
 import app.iris.agent.AiConsent
+import app.iris.agent.CurrentTime
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import org.stypox.dicio.iris.lumo.LumoChoice
@@ -47,22 +48,23 @@ object CloudBrain {
 
     /**
      * One turn of a conversation with a model that can only talk: the user's words, the memory as background, no app rules. [factual]: a
-     * question of knowledge, asked without the memory. [currentInfo]: it needs the web, which only Lumo has; the others throw `no_search`.
+     * question of knowledge, asked without the memory. Such a model has no clock, so date and time go along. [currentInfo]: it needs the web, which only Lumo has; the others throw `no_search`.
      * Returns prose ready to show and speak. Throws [CloudException] / [LumoUnavailable].
      */
     suspend fun talk(context: Context, input: String, language: String, currentInfo: Boolean, factual: Boolean): String {
         requireOn(context)
+        val now = CurrentTime.line(context, language)
         if (IrisCloudPreferences.provider(context) == CloudProviderId.LUMO) {
             requireAgreed(AiConsent.given(context, CloudProviderId.LUMO))
             if (lumoMemoryStale) {
                 lumoMemoryStale = false
                 try { LumoSession.newConversation() } catch (e: CancellationException) { throw e } catch (_: Exception) { }
             }
-            return prose(lumoForTests?.invoke(input) ?: LumoSession.talk(input, language, currentInfo, factual))
+            return prose(lumoForTests?.invoke(input) ?: LumoSession.talk(input, language, currentInfo, factual, now))
         }
         if (currentInfo) throw LumoUnavailable("no_search")
         val (system, user) = if (factual) question(language, input) else uniffi.iris_ffi.researchChat(language, "", MemoryContext.current()).trim() to input
-        return prose(assistant(context, system, conversation(), user))
+        return prose(assistant(context, "$now\n$system", conversation(), user))
     }
 
     /** One plain text exchange with the chosen provider for work that is not a conversation (tidying up entries): no history, no memory. */

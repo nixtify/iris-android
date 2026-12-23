@@ -105,7 +105,8 @@ private class VeniceTransport(private val key: String, private val allowed: () -
 /** No network request runs on the UI thread. Cancelling the coroutine cancels the active
  * OkHttp calls and prevents subsequent Rust protocol steps from issuing requests. */
 object VeniceClient {
-    const val DEFAULT_MODEL = "e2ee-gemma-4-26b-a4b-uncensored-p"
+    /** Used until the user picks a model, if the catalog lists it ([app.iris.agent.DefaultModel]). */
+    const val DEFAULT_MODEL = "qwen-4-35b-a3b"
     private val workers = ThreadPoolExecutor(0, 2, 30, TimeUnit.SECONDS, SynchronousQueue()) { r ->
         Thread(r, "iris-venice").apply { isDaemon = true }
     }
