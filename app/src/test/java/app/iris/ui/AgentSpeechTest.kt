@@ -242,12 +242,12 @@ class AgentSpeechTest {
         chat.send("Lösch die Notiz mit dem Fahrradschloss")
         pen.write("Die alte Notiz also. Ich frage"); says("Die alte Notiz also.")
         pen.calls("note_remove", JSONObject().put("text", "Zahlencode Fahrradschloss"))
-        val question = "Soll ich die Notiz „Zahlencode Fahrradschloss“ löschen?"
+        val question = "Soll ich die Notiz „Zahlencode Fahrradschloss“ löschen? Sag dann „Ja, löschen“."
         answered("Die alte Notiz also. Ich frage\n\n$question")
         assertTrue("it stands there already", line.said.isEmpty())
         assertEquals("Die alte Notiz also.", voice.now)
         listenToTheEnd()
-        assertEquals(listOf("Die alte Notiz also.", "Soll ich die Notiz Zahlencode Fahrradschloss löschen?"), voice.heard)
+        assertEquals(listOf("Die alte Notiz also.", "Soll ich die Notiz Zahlencode Fahrradschloss löschen?", "Sag dann Ja, löschen."), voice.heard)
     }
 
     /** Iris asks something back: the microphone opens by itself, but not while she still speaks. */
@@ -267,6 +267,8 @@ class AgentSpeechTest {
         goOn(); assertTrue("she still speaks", first === ShadowSpeechRecognizer.getLatestSpeechRecognizer())
         voice.finishes(); goOn()
         assertTrue(voice.now!!.startsWith("Soll ich")); assertTrue(first === ShadowSpeechRecognizer.getLatestSpeechRecognizer())
+        voice.finishes(); goOn()
+        assertEquals("Sag dann Ja, löschen.", voice.now); assertTrue(first === ShadowSpeechRecognizer.getLatestSpeechRecognizer())
         voice.finishes()
         until("listens again") { first !== ShadowSpeechRecognizer.getLatestSpeechRecognizer() }
         // a tap while she speaks cuts her off at once
