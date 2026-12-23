@@ -85,6 +85,7 @@ internal fun LibraryFrame(
             PageHeader(PageTitle(stringResource(kindLabel(kind)), pluralStringResource(R.plurals.library_entry_count, count, count), entryIcon(kind), accent, shape), collapsed, statusBar, onBack, Modifier.testTag("library-header"))
         },
         belowHeader = { KindTabs(kinds, kind, onKind) },
+        belowHeight = TabHeight,
     ) { top ->
         AnimatedContent(targetState = kind, transitionSpec = { fadeIn(fade) togetherWith fadeOut(fade) }, label = "library-tab") { page(it, top) }
     }

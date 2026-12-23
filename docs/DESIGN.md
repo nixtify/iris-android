@@ -232,6 +232,7 @@ beides "Iris". Die Temperatur ist die von jetzt; fehlt sie, steht dort die Spann
   synchron im `onPreScroll`, für jeden Kopf. `CollapsingTopBarScaffold` ist derselbe Baustein mit einem Titel darin.
 - Wischen auf dem offenen Kopf wirkt wie Wischen auf dem Chat: Er nimmt fast die halbe Höhe ein, dort darf keine tote
   Fläche sein. Ein Tipp bleibt ein Tipp.
+- TalkBack liest zuerst den Kopf, dann den `belowHeader`, dann den Inhalt. Das macht der Baustein, für jede Seite.
 - Wann der Kopf beim Zurücklesen aufgeht, ist genau ein Parameter: `HeaderReopen.AtOldest` (am oberen Ende oder per
   Tipp) oder `HeaderReopen.OnScrollBack` (sofort, sobald es zu Älterem geht) [vorläufig 8]. Für den Chat steht er in
   `HomeScreen.kt`.
@@ -266,6 +267,8 @@ Seiten passt:
   wächst nicht. Er geht am Anfang der Liste wieder auf (`HeaderReopen.AtOldest`).
 - **Tabs** als verbundene `ToggleButton`s im `belowHeader`-Platz (48 dp), immer sichtbar. Einträge blenden auf den 12 dp
   darunter aus; am Anfang der Seite ist das der Abstand zum ersten Eintrag.
+- **Oben dazu:** Die erste Zeile jeder Liste ist leer und immer da. So steht ein Hinweis, der nach der Rückkehr aus den
+  Android-Einstellungen dazukommt, unter den Tabs und nicht dahinter.
 - **Tabwechsel:** Jede Seite behält ihre Stelle. Steht die neue am Anfang, bleibt der Kopf, wie er ist, sonst klappt er zu:
   nie ein offener Kopf über einer gescrollten Liste. Name, Farbe und Form blenden über, die Tabs bleiben stehen. Für den
   Kopf sind die Listen der Seiten eine einzige (`FrontList`).
