@@ -34,31 +34,47 @@ class AgentSettingsTest {
         model.disconnect()
     }
 
-    private fun mode(level: Int): Mode { IrisCloudPreferences.setAiLevel(context, level); return AgentSettings.mode(context) }
+    private fun mode(chosen: Mode): Mode { AiMode.choose(context, chosen); return AgentSettings.mode(context) }
+    private fun sent(chosen: Mode): String { AiMode.choose(context, chosen); return AgentSettings.settings(context).getString("mode") }
     private fun use(provider: CloudProviderId) { IrisCloudPreferences.setProvider(context, provider); AiConsent.give(context, provider) }
     private fun JSONObject.model(tier: String) = getJSONObject("models").getJSONObject(tier)
 
-    @Test fun theLevelOfAiUseIsTheMode() {
-        assertEquals(Mode.BALANCED, mode(1))
-        assertEquals(Mode.BALANCED, mode(2))
-        assertEquals(Mode.AI_FIRST, mode(3))
-        assertEquals(Mode.MOSTLY_AI, mode(4))
+    @Test fun theCoreIsToldTheChosenMode() {
+        assertEquals("only_ai", sent(Mode.ONLY_AI))
+        assertEquals("mostly_ai", sent(Mode.MOSTLY_AI))
+        assertEquals("ai_first", sent(Mode.AI_FIRST))
+        assertEquals("balanced", sent(Mode.BALANCED))
+        assertEquals(listOf(Mode.ONLY_AI, Mode.MOSTLY_AI, Mode.AI_FIRST, Mode.BALANCED), AiMode.choices)
     }
 
-    @Test fun withoutAYesToThisProviderEveryLevelIsLocal() {
+    @Test fun beforeAnybodyChoosesItIsOnlyAi() {
+        IrisCloudPreferences.forget(context, "ai-mode")
+        assertEquals(Mode.ONLY_AI, AiMode.chosen(context))
+        assertEquals("only_ai", AgentSettings.settings(context).getString("mode"))
+    }
+
+    /** Only the user knows what the model on their server can do. */
+    @Test fun aServersModelWithoutToolsIsTreatedLikeAnyOther() {
+        assertNull(AgentSettings.limit(context))
+        IrisCloudPreferences.setCustomTools(context, false)
+        assertEquals(NoModel.NO_TOOLS, AgentSettings.noModel(context))
+        for (chosen in AiMode.choices) assertEquals(Mode.LOCAL, mode(chosen))
+    }
+
+    @Test fun withoutAYesToThisProviderEveryModeIsLocal() {
         AiConsent.withdraw(context)
         // the yes of an earlier version, and one to somebody else, are no yes to this provider
         context.getSharedPreferences("iris-cloud", Context.MODE_PRIVATE).edit().putBoolean("or-consent", true).commit()
         AiConsent.give(context, CloudProviderId.VENICE)
-        for (level in 1..4) assertEquals(Mode.LOCAL, mode(level))
+        for (chosen in AiMode.choices) assertEquals(Mode.LOCAL, mode(chosen))
         assertEquals(NoModel.OFF, AgentSettings.noModel(context))
         assertEquals("local", AgentSettings.settings(context).getString("mode"))
         assertEquals(0, AgentSettings.settings(context).getJSONObject("models").length())
     }
 
-    @Test fun theSwitchTurnsEveryLevelLocal() {
+    @Test fun theSwitchTurnsEveryModeLocal() {
         LumoPreferences.setEnabled(context, false)
-        for (level in 1..4) assertEquals(Mode.LOCAL, mode(level))
+        for (chosen in AiMode.choices) assertEquals(Mode.LOCAL, mode(chosen))
     }
 
     @Test fun aProviderWithoutKeyOrModelIsNotSetUp() {
@@ -86,7 +102,7 @@ class AgentSettingsTest {
         IrisCloudPreferences.setVeniceModel(context, VeniceModel("e2ee-example-model", "Beispiel"))
         assertEquals(NoModel.E2EE, AgentSettings.noModel(context))
         for (reason in listOf(NoModel.LUMO, NoModel.NO_TOOLS, NoModel.E2EE)) assertTrue(reason.talksOnly)
-        for (level in 1..4) assertEquals(Mode.LOCAL, mode(level))
+        for (chosen in AiMode.choices) assertEquals(Mode.LOCAL, mode(chosen))
     }
 
     @Test fun theOneModelIsUsedForEveryDifficulty() {

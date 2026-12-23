@@ -42,14 +42,14 @@ class VeniceProviderTest : StringSpec({
         val http = object : VeniceHttp {
             override fun execute(request: VeniceRequest): VeniceResponse {
                 requests += request
-                val body = """{"data":[{"id":"${VeniceClient.DEFAULT_MODEL}","model_spec":{"capabilities":{"supportsE2EE":true,"supportsTeeAttestation":true}}},{"id":"e2ee-name-only"}]}"""
+                val body = """{"data":[{"id":"e2ee-example-model","model_spec":{"capabilities":{"supportsE2EE":true,"supportsTeeAttestation":true}}},{"id":"e2ee-name-only"}]}"""
                 return VeniceResponse(200u, emptyList(), body.toByteArray())
             }
         }
         VeniceConnection(http).use { connection ->
             val models = JSONArray(connection.models())
             models.length() shouldBe 1
-            models.getJSONObject(0).getString("id") shouldBe VeniceClient.DEFAULT_MODEL
+            models.getJSONObject(0).getString("id") shouldBe "e2ee-example-model"
         }
         requests.single().url shouldBe "https://api.venice.ai/api/v1/models"
         requests.single().headers.any { it.name.equals("Authorization", ignoreCase = true) } shouldBe false
@@ -88,7 +88,7 @@ class VeniceProviderTest : StringSpec({
             org.json.JSONObject(bodies.last()).getJSONObject("reasoning").getBoolean("enabled") shouldBe false
             connection.completePlain("kimi-k3", "sys", "[]", "frage", "high")
             org.json.JSONObject(bodies.last()).getJSONObject("reasoning").getString("effort") shouldBe "high"
-            shouldThrow<VeniceException.Failed> { connection.completePlain(VeniceClient.DEFAULT_MODEL, "sys", "[]", "frage", "") }.code shouldBe "model"
+            shouldThrow<VeniceException.Failed> { connection.completePlain("e2ee-example-model", "sys", "[]", "frage", "") }.code shouldBe "model"
             shouldThrow<VeniceException.Failed> { connection.completePlain("kimi-k3", "sys", "[]", "frage", "turbo") }.code shouldBe "protocol"
         }
         bodies.size shouldBe 2
@@ -100,7 +100,7 @@ class VeniceProviderTest : StringSpec({
         }
         VeniceConnection(http).use { connection ->
             val error = shouldThrow<VeniceException.Failed> {
-                connection.complete(VeniceClient.DEFAULT_MODEL, "", "private system", "[]", "private question")
+                connection.complete("e2ee-example-model", "", "private system", "[]", "private question")
             }
             error.code shouldBe "trust_required"
         }

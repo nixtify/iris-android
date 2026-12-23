@@ -158,6 +158,7 @@ fun IrisNavHost(
                     onOpenLibrary = { navController.navigate(LocalLibrary(it.name)) },
                     onOpenSettings = { navController.navigate(Settings) },
                     onOpenSpeechSettings = { navController.navigate(SettingsSpeechRecognition) },
+                    onOpenAiSettings = { navController.navigate(SettingsAiProvider) },
                 )
             }
             composable<LocalLibrary>(
