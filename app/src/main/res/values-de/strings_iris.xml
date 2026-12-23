@@ -44,7 +44,7 @@
     <string name="onb_perm_allow">Erlauben</string>
     <string name="onb_perm_granted">Erlaubt</string>
     <string name="onb_ai_title">Online-KI (optional)</string>
-    <string name="onb_ai_body">Optional. Iris funktioniert auch ohne.</string>
+    <string name="onb_ai_body">Ohne Online-KI antwortet Iris nur mit dem, was sie auf dem Handy kann. Nichts geht online, bevor du einen Anbieter wählst und zustimmst. Danach geht jede Anfrage an die Online-KI; das änderst du in den Einstellungen.</string>
     <string name="onb_ai_later">Weiter</string>
     <string name="onb_done_title">Alles bereit</string>
     <string name="onb_done_body">„Aus“ lässt sich später in den Einstellungen ändern.</string>

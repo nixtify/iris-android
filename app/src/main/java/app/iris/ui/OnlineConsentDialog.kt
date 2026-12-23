@@ -13,6 +13,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import app.iris.agent.AgentSettings
 import app.iris.agent.AiConsent
+import app.iris.agent.AiMode
 import com.anisync.android.R
 import com.anisync.android.presentation.settings.components.IrisDialog
 import org.stypox.dicio.iris.lumo.LumoPreferences
@@ -27,11 +28,14 @@ import org.stypox.dicio.iris.provider.IrisCloudPreferences
 fun OnlineConsentDialog(provider: CloudProviderId, onAllow: () -> Unit, onRefuse: () -> Unit, onLater: () -> Unit = onRefuse, again: Boolean = false, use: AiConsent.Use = AiConsent.Use.ASSISTANT) {
     val context = LocalContext.current
     val name = serviceName(provider)
+    // a model that can act takes over as much as the mode says, so the question names it
+    val acts = use == AiConsent.Use.ASSISTANT && AgentSettings.limit(context, provider) == null
+    var mode by rememberSaveable { mutableStateOf(AiMode.chosen(context)) }
     val research = IrisCloudPreferences.researchProvider(context).takeIf { use == AiConsent.Use.ASSISTANT && it != provider }
     IrisDialog(
         title = stringResource(R.string.ai_consent_title, name),
         confirmLabel = stringResource(R.string.ai_consent_allow), cancelLabel = stringResource(R.string.ai_consent_refuse), confirmEnabled = true,
-        onConfirm = onAllow, onDismiss = onLater, onCancel = onRefuse,
+        onConfirm = { if (acts) AiMode.choose(context, mode); onAllow() }, onDismiss = onLater, onCancel = onRefuse,
     ) {
         if (again) Paragraph(stringResource(R.string.ai_consent_again))
         Paragraph(stringResource(when {
@@ -42,7 +46,7 @@ fun OnlineConsentDialog(provider: CloudProviderId, onAllow: () -> Unit, onRefuse
         Paragraph(stringResource(R.string.ai_consent_clear_text))
         if (research != null) Paragraph(stringResource(R.string.ai_consent_research, serviceName(research)))
         if (CloudProviderId.OPENROUTER in listOf(provider, research)) Paragraph(stringResource(R.string.ai_consent_passes_openrouter))
-        if (again && AgentSettings.limit(context) == null) Paragraph(stringResource(R.string.ai_consent_switches))
+        if (acts) AiModeInQuestion(mode) { mode = it }
         Paragraph(stringResource(R.string.ai_consent_off))
     }
 }

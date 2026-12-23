@@ -165,7 +165,7 @@ private fun OverlayScreen(listenOnOpen: Boolean, invocationId: Long, onClose: ()
     LaunchedEffect(viewModel.appLink) {
         val link = viewModel.appLink ?: return@LaunchedEffect
         viewModel.appLink = null
-        context.startActivity(com.anisync.android.MainActivity.open(context, link.kind))
+        context.startActivity(com.anisync.android.MainActivity.open(context, link.kind, link.aiSettings))
         onClose()
     }
     val noModel = stringResource(R.string.home_mic_no_recognizer)

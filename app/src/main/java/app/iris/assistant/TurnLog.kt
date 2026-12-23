@@ -17,6 +17,8 @@ internal class TurnLog(private val context: Context) {
     val skills: Set<String> get() = holds + skill
     /** Place names said in the current line; masked in the log. */
     val places = mutableListOf<String>()
+    /** The core's name of the action that shows what the phone's answer showed, where [skill] does not tell it ([PhoneLookup]). */
+    var action = ""
     var netTop = ""
     var netPlan = ""
     var netPath = ""
@@ -24,7 +26,7 @@ internal class TurnLog(private val context: Context) {
 
     /** A new line starts: nothing of the last one is kept. */
     fun reset() {
-        route = "local"; reason = ""; skill = ""; holds.clear(); places.clear(); netTop = ""; netPlan = ""; netPath = ""; netHeads = ""
+        route = "local"; reason = ""; skill = ""; holds.clear(); places.clear(); action = ""; netTop = ""; netPlan = ""; netPath = ""; netHeads = ""
     }
 
     /** The network's view of the line, for the on-device log. */

@@ -220,8 +220,8 @@ object LumoSession {
         val config = configuration?.invoke() ?: throw LumoUnavailable("connect")
         prepareLocked(config)
     }
-    /** One turn of a conversation ([factual]: a question of knowledge) in Lumo's own chat; [currentInfo] needs its web search. */
-    suspend fun talk(input: String, language: String, currentInfo: Boolean, factual: Boolean): String {
+    /** One turn of a conversation ([factual]: a question of knowledge) in Lumo's own chat; [currentInfo] needs its web search. [now]: date and time in words. */
+    suspend fun talk(input: String, language: String, currentInfo: Boolean, factual: Boolean, now: String): String {
         // The page may still be starting (first question right after the app opened): wait for it instead of failing at once.
         if (web == null || !foreground) kotlinx.coroutines.withTimeoutOrNull(15_000) { while (web == null || !foreground) kotlinx.coroutines.delay(100) }
         withContext(Dispatchers.Main.immediate) { setIdle(false); prepareAutomatically = false }
@@ -241,7 +241,7 @@ object LumoSession {
             val memory = if (conversation.sent == 0) org.stypox.dicio.iris.memory.MemoryContext.current() else ""
             val prompt = if (factual) uniffi.iris_ffi.researchPrompt(language, input) else uniffi.iris_ffi.researchChat(language, input, memory)
             val id = "iris-" + java.util.UUID.randomUUID().toString().take(8)
-            ask("$prompt\n\n($id)", id, search = currentInfo)
+            ask("$now\n\n$prompt\n\n($id)", id, search = currentInfo)
         }
     }
     /** One plain exchange that is no conversation (tidying up entries): the answer text as Lumo gives it. */

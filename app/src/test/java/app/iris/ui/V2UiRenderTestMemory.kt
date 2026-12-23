@@ -44,7 +44,7 @@ class V2UiRenderTestMemory {
             }
         }
         compose.waitForIdle(); compose.mainClock.advanceTimeBy(4000); compose.waitForIdle()
-        compose.onNodeWithText("Bevor sie sich etwas Neues merkt, fragt sie dich.", substring = true).assertExists()
+        compose.onNodeWithText("Etwas Neues merkt sie sich nur mit einem Modell, das Werkzeuge benutzen kann, und fragt dich vorher.", substring = true).assertExists()
         val dir = File(System.getProperty("iris.screenshotDir")); dir.mkdirs()
         File(dir, "memory.png").outputStream().use { compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
     }

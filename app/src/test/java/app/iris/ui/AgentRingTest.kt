@@ -2,7 +2,9 @@ package app.iris.ui
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
+import app.iris.agent.AgentSettings
 import app.iris.agent.AgentTexts
+import app.iris.agent.AiMode
 import app.iris.agent.FakeModel
 import app.iris.assistant.Assistant
 import app.iris.assistant.ChatCard
@@ -161,7 +163,7 @@ class AgentRingTest {
 
     /** Without the model the core writes the sentence itself; the card is the same. */
     @Test fun thePhonesOwnAnswerHasTheCardToo() {
-        org.stypox.dicio.iris.provider.IrisCloudPreferences.setAiLevel(context, 1)
+        AiMode.choose(context, AgentSettings.Mode.BALANCED)
         val refused = assistant.say("Timer für 5 Minuten")
         assertEquals(setOf(RingFinding(EntryKind.TIMER, RingOutcome.NOT_SET)), ring(refused))
         assertTrue(titles(EntryKind.TIMER).isEmpty() && shown(context).isEmpty())
