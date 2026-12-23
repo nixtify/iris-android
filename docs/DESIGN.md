@@ -225,11 +225,14 @@ aufgeklappten Kopf [vorläufig 1].
 
 - Wischt die Person den Chat nach oben (zu Neuerem), schrumpft zuerst der Kopf, dann scrollt die Liste. Nach unten (zu
   Älterem) scrollt zuerst die Liste; erst wenn sie an ihrem oberen Ende ist, wächst der Kopf [vorläufig 8]. Grundlage
-  ist `CollapsingTopBarScaffold` (Nested Scroll, Höhe synchron im `onPreScroll`) [Bestand], ohne `pinnedTitle`.
-- **Achtung, umgekehrte Liste:** `CollapsingTopBarScaffold` erkennt "oben" an `canScrollBackward == false`. Der Chat
-  nutzt `reverseLayout`, dort heißt das "bei der neuesten Nachricht", also unten. Unverändert übernommen, ginge der
-  Kopf am falschen Ende auf. J2 gibt dem Baustein die Richtung mit (im Chat `canScrollForward == false`) und testet
-  beide Enden.
+  ist `CollapsibleHeaderLayout` mit `rememberCollapsibleHeaderState` (`app.iris.ui.header`): Nested Scroll, Höhe
+  synchron im `onPreScroll`, für jeden Kopf. `CollapsingTopBarScaffold` ist derselbe Baustein mit einem Titel darin.
+- Wann der Kopf beim Zurücklesen aufgeht, ist genau ein Parameter: `HeaderReopen.AtOldest` (am oberen Ende oder per
+  Tipp) oder `HeaderReopen.OnScrollBack` (sofort, sobald es zu Älterem geht) [vorläufig 8].
+- **Achtung, umgekehrte Liste:** Der Chat nutzt `reverseLayout`, sein oberes Ende ist `canScrollForward == false`. Der
+  Baustein bekommt die Richtung mit (`reverseLayout = true`), sonst ginge der Kopf am falschen Ende auf.
+- `expand()` und `collapse()` klappen per Tipp oder durch Inhalt, mit derselben Feder wie das Einrasten. Ein Finger auf
+  der Liste übernimmt sofort; ein eigener Scroll der App (der neuesten Zeile folgen) stört sie nicht.
 - Wenn eine neue Zeile nicht mehr in den freien Platz passt und die Person der neuesten Zeile folgt, klappt der Kopf
   zur Leiste ein, mit derselben Feder wie das Einrasten. So macht er Platz, sobald der Chat ihn braucht, ohne
   Zeitgeber.
