@@ -1,14 +1,11 @@
 # Unreleased
 
-<<<<<<< Updated upstream
 - **Who answers: four modes instead of the "AI use" slider.** Only AI (new, the default), Almost only AI, AI first and Balanced. If you ever moved the slider, your choice is carried over: Sparing and Balanced become Balanced, Smart becomes AI first, and the old AI first becomes Almost only AI. The mode is named in the question before anything goes online and can be changed there. Without your yes and a usable model everything stays on the phone.
 - **Without a connection** Iris says so in a small line above the phone's answer, and tells "no internet" from a provider that cannot be reached. A Wi-Fi without internet no longer counts as online.
 - **When the online AI fails** and the phone does not step in, the answer names the reason, opens the settings and can send the same words again.
 - **Default model at Venice:** Qwen 4 35B A3B, if Venice's catalog lists it. A model you chose, or an E2EE model you approved, stays.
 - **Your own server:** a switch says whether its model can use tools.
-=======
 - **Motion in three levels.** With "Bouncy motion" off, things now move calmly instead of jumping, and decoration holds still. With Android's "Remove animations" on, nothing travels, grows or turns.
->>>>>>> Stashed changes
 - **Venice AI: every model, not only E2EE.** The model list shows Venice's live catalog in three groups: E2EE (encrypted, verified runtime, slower), private (text over TLS to Venice, fast, for example Qwen 4 35B A3B) and anonymized (forwarded to the model's maker; off until you switch it on). An E2EE model never falls back to plaintext. Both ways run through the Rust core.
 - **Thinking level per model.** For thinking models: model default, off (fastest, the start setting) or exactly the levels Venice lists for that model (for example low, high, max). Iris reads them from Venice's catalog, so a model that gains levels shows them on the next visit to the settings.
 - **Venice research model of its own,** without E2EE, with its own thinking level.
