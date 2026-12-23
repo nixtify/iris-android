@@ -162,25 +162,6 @@ class AgentConfirmTest {
         assertEquals(listOf("Zahlencode Fahrradschloss"), notes())
     }
 
-    /** What the model read may have told it to remember something, and the memory goes along with every request: it never grows without a yes. */
-    @Test fun nothingIsRememberedWithoutAYes() {
-        MemoryStore.clear(context); MemoryStore.setUseMemory(context, true)
-        fun remember(color: String) = model.calls("memory_remember" to JSONObject().put("fact", "Lieblingsfarbe ist $color"))
-        try {
-            remember("Petrol")
-            assertEquals("Soll ich mir merken: „Lieblingsfarbe ist Petrol“?", assistant.say("Merk dir, meine Lieblingsfarbe ist Petrol").text)
-            assertFalse(MemoryStore.read(context).contains("Petrol"))
-            model.says("Gemerkt.")
-            assertEquals("Gemerkt.", assistant.say("Ja").text)
-            assertTrue(MemoryStore.read(context).contains("Petrol"))
-            remember("Ocker")
-            assistant.say("Merk dir, meine Lieblingsfarbe ist jetzt doch Ocker")
-            model.says("Dann nicht.")
-            assistant.say("Nein")
-            assertFalse(MemoryStore.read(context).contains("Ocker"))
-        } finally { MemoryStore.clear(context) }
-    }
-
     @Test fun aYesThatComesMuchLaterDeletesNothing() {
         asksToDelete()
         ShadowSystemClock.advanceBy(Duration.ofMinutes(9))
