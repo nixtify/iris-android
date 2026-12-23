@@ -15,6 +15,7 @@ internal class Target<T>(val value: T, names: List<String>) {
     val names: List<String> = names.map(::oneLine).filter { it.isNotEmpty() }.distinct()
     /** The [names] in the form in which they are compared, in the same order. */
     val keys: List<String> = this.names.map(::sameName)
+    val looseKeys: List<String> = keys.map(::withoutFrame)
 }
 
 /** What a name leads to. Only [Hit] may be acted on. */
@@ -31,12 +32,16 @@ internal sealed interface Aim<out T> {
  * may be touched. The core cannot look these things up, so the question carries the model's word; what is merely similar is
  * offered, also when it is a single one, and the next question then has the real name. Nothing is remembered between the
  * calls: a choice is a name that leads to one thing now, and a thing that was renamed or added since is noticed.
+ *
+ * Models put quotes around a name or a full stop behind it. That is passed over when nothing has the name as it was said,
+ * unless [strict]: where the last sign tells two things apart, one of them must not stand in for the other.
  */
-internal class Targets<T>(private val all: List<Target<T>>) {
+internal class Targets<T>(private val all: List<Target<T>>, private val strict: Boolean = false) {
     /** [similar] picks what the user may have meant when nothing has the name [said], best first. */
     fun aim(said: String, similar: (List<Target<T>>) -> List<Target<T>>): Aim<T> {
         val key = sameName(said)
-        val exact = all.filter { key in it.keys }
+        val loose = withoutFrame(key)
+        val exact = all.filter { key in it.keys }.ifEmpty { if (strict || loose.isEmpty()) emptyList() else all.filter { loose in it.looseKeys } }
         exact.singleOrNull()?.let { return Aim.Hit(it.value, ownName(it)) }
         val found = exact.ifEmpty { similar(all) }
         return if (found.isEmpty()) Aim.Unknown else Aim.Offer(found.map { it.value }, found.map(::ownName))
@@ -53,12 +58,17 @@ private fun oneLine(name: String): String = name.replace(gaps, " ").trim()
 /** Equal for two names that differ only in case, white space or Unicode form. Anything else makes another name: "4711" is not "4712". */
 private fun sameName(name: String): String = Normalizer.normalize(oneLine(name).lowercase(Locale.ROOT), Normalizer.Form.NFC)
 
+/** Without quotes around it and without the sign that ends a sentence, as the core compares titles. */
+private fun withoutFrame(key: String): String = key.trim(*QUOTES).trimEnd('.', '!', '?', *QUOTES).trim()
+
+private val QUOTES = charArrayOf('"', '“', '”', '„', '‚', '‘', '’', '»', '«', '\'', ' ')
+
 /** Memory entries are lines, "name: Ada". The model may give the value or the whole line; the value is what the user knows. */
 internal fun memoryTargets(lines: List<String>): Targets<String> = Targets(lines.map { Target(it, listOf(it.substringAfter(": "), it)) })
 
-/** Two shows can share a title, so the tracker's number tells them apart when neither title does. */
+/** Two shows can share a title, so the tracker's number tells them apart when neither title does. Seasons can differ in the last sign only, "Rei!" and "Rei!!". */
 internal fun showTargets(shows: List<WatchingItem>): Targets<WatchingItem> =
-    Targets(shows.map { Target(it, listOf(it.title, it.romaji, "${it.title} (#${it.id})")) })
+    Targets(shows.map { Target(it, listOf(it.title, it.romaji, "${it.title} (#${it.id})")) }, strict = true)
 
 internal fun favoriteTargets(favorites: List<UserAction>): Targets<UserAction> = Targets(favorites.map { Target(it, listOf(it.name) + it.aliases) })
 

@@ -42,9 +42,26 @@ class ConfirmedTargetTest : StringSpec({
         for (said in listOf("müllers tür: code 4711", "Mu\u0308llers Tu\u0308r: Code 4711", " Müllers\u00a0Tür:\tCode 4711 ", "FACT_1: MÜLLERS TÜR: CODE 4711")) {
             targets.aim(said, ::none) shouldBe Aim.Hit("fact_1: Müllers Tür: Code  4711", "Müllers Tür: Code 4711")
         }
-        for (said in listOf("Müllers Tür Code 4711", "Mullers Tür: Code 4711", "Müllers Tür: Code 4711.", "Müllers Tür: Code ４７１１", "")) {
+        for (said in listOf("Müllers Tür Code 4711", "Mullers Tür: Code 4711", "Müllers Tür: Code ４７１１", "")) {
             targets.aim(said, ::none) shouldBe Aim.Unknown
         }
+    }
+    "quotes around a name and the sign behind it do not matter, unless they tell two things apart" {
+        val erika = contacts(contact("Oma Erika", "0151 1111111"), contact("Sam Jr.", "0151 2222222"))
+        for (said in listOf("Oma Erika.", "„Oma Erika“", "\"Oma Erika.\"", "‚Oma Erika‘!", "»Oma Erika (Mobil)«")) {
+            erika.aim(said, ::none).shouldBeInstanceOf<Aim.Hit<Entry>>().name shouldBe "Oma Erika (Mobil)"
+        }
+        erika.aim("sam jr", ::none).shouldBeInstanceOf<Aim.Hit<Entry>>().name shouldBe "Sam Jr. (Mobil)"
+        val doors = memoryTargets(listOf("a: Tür zu", "b: Tür zu!"))
+        doors.aim("Tür zu!", ::none) shouldBe Aim.Hit("b: Tür zu!", "Tür zu!")
+        doors.everyChoiceLeadsToItsOwn("„Tür zu?“") shouldContainExactly listOf("Tür zu", "Tür zu!")
+        // nothing is left of the name, so it fits nothing
+        contacts(contact("???", "0151 1111111")).aim("...", ::none) shouldBe Aim.Unknown
+    }
+    "a show whose title differs in the last sign only is another show" {
+        val shows = showTargets(listOf(show(5, "Rei!!")))
+        for (said in listOf("Rei!", "Rei", "Rei!!.")) shows.aim(said, ::none) shouldBe Aim.Unknown
+        shows.everyChoiceLeadsToItsOwn("Rei!") shouldContainExactly listOf("Rei!!")
     }
     "an entry of the memory goes by its value, or by its whole line when the value is there twice" {
         val lines = listOf("name: Ada", "dog: Ada", "city: Musterstadt")
