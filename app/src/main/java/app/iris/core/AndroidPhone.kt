@@ -16,6 +16,7 @@ import app.iris.local.DeviceControls
 import app.iris.local.EntryKind
 import app.iris.local.LocalStore
 import app.iris.local.ReminderScheduler
+import app.iris.local.RingAccess
 import app.iris.skills.CalDavTasks
 import app.iris.skills.CalendarService
 import app.iris.skills.FavoritesService
@@ -39,39 +40,53 @@ import uniffi.iris_ffi.Phone
  * The phone, as the core sees it: the adapter of the FFI's `Phone`. It answers for the core's own actions (reminders, tasks,
  * alarms); the actions the phone carries out for the model are [HostActions].
  */
-internal class AndroidPhone(private val context: Context, private val actions: HostActions, private val text: AgentText) : Phone {
+internal class AndroidPhone(private val context: Context, private val actions: HostActions, private val text: AgentText, private val rings: RingNotes = RingNotes()) : Phone {
     private val store = LocalStore(context)
     private val scheduler = ReminderScheduler(context)
+    private val access = RingAccess(context)
 
     override fun nowMs(): Long = System.currentTimeMillis()
     override fun zone(): String = ZoneId.systemDefault().id
     override fun setting(key: String): String? = context.getSharedPreferences("iris-local", Context.MODE_PRIVATE).getString(key, null)
 
-    override fun schedule(entry: String): Boolean = scheduler.schedule(CoreBridge.entryOf(JSONObject(entry)))
+    override fun schedule(entry: String): Boolean {
+        val planned = CoreBridge.entryOf(JSONObject(entry))
+        return scheduler.scheduleHeard(planned).also { heard -> rings.note(planned, heard) }
+    }
     override fun unschedule(id: String) { store.get(id)?.let(scheduler::cancel) }
 
-    /** What this phone can do right now, by the names in `need` of the core's modules. The model is offered only what can be carried out. */
-    override fun hasCapability(name: String): Boolean = when (name) {
-        "alarm" -> Intent(AlarmClock.ACTION_SET_ALARM).resolveActivity(context.packageManager) != null
-        "tasks" -> caldav.configured
+    /**
+     * What this phone can do right now, by the core's names (`Capability` in iris-core). The model is offered only what can be carried
+     * out. AndroidPhoneTest compares the names with the core's, so that a new one is noticed when the core is raised.
+     */
+    internal val capabilities: Map<String, () -> Boolean> = mapOf(
+        "alarm" to { Intent(AlarmClock.ACTION_SET_ALARM).resolveActivity(context.packageManager) != null },
+        "tasks" to { caldav.configured },
         // the calendar is offered once the user allowed Iris to write (or, to read it out, to read) it in Settings, Abilities
-        "calendar" -> granted(Manifest.permission.WRITE_CALENDAR)
-        "calendar_read" -> granted(Manifest.permission.READ_CALENDAR)
-        "contacts" -> granted(Manifest.permission.READ_CONTACTS)
-        "flashlight" -> context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_FLASH)
-        "maps" -> Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=x")).resolveActivity(context.packageManager) != null
-        "weather" -> WeatherStore.enabled(context) && WeatherStore.places(context).isNotEmpty()
-        "notifications" -> IrisNotificationListener.current() != null
-        "school" -> UntisPrefs.configured(context)
-        "tracker" -> TrackerService(context).available
-        "research" -> CloudBrain.researchEnabled(context)
-        "memory" -> MemoryStore.useMemory(context)
-        "favorites" -> FavoritesService(context).all().isNotEmpty()
+        "calendar" to { granted(Manifest.permission.WRITE_CALENDAR) },
+        "calendar_read" to { granted(Manifest.permission.READ_CALENDAR) },
+        "contacts" to { granted(Manifest.permission.READ_CONTACTS) },
+        "flashlight" to { context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_FLASH) },
+        "maps" to { Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=x")).resolveActivity(context.packageManager) != null },
+        "weather" to { WeatherStore.enabled(context) && WeatherStore.places(context).isNotEmpty() },
+        "notifications" to { IrisNotificationListener.current() != null },
+        "school" to { UntisPrefs.configured(context) },
+        "tracker" to { TrackerService(context).available },
+        "research" to { CloudBrain.researchEnabled(context) },
+        "memory" to { MemoryStore.useMemory(context) },
+        "favorites" to { FavoritesService(context).all().isNotEmpty() },
+        // how timers and reminders arrive: noticed at all, each by its own kind of notification, and at the minute
+        "ring_timer" to { access.notificationsAllowed(EntryKind.TIMER) },
+        "ring_reminder" to { access.notificationsAllowed(EntryKind.REMINDER) },
+        "ring_exact" to { access.onTime() },
         // always there: each asks the user, or says what is missing, when it is used
-        "schedule", "device", "media", "apps", "lookups" -> true
-        // a name this version of the app does not know: nothing is promised for it
-        else -> false
-    }
+        "schedule" to { true }, "device" to { true }, "media" to { true }, "apps" to { true }, "lookups" to { true },
+        // the core has these names, but no action of it needs them from this app
+        "http" to { false }, "location" to { false },
+    )
+
+    /** A name this version of the app does not know: nothing is promised for it. */
+    override fun hasCapability(name: String): Boolean = capabilities[name]?.invoke() ?: false
 
     // called from several threads at once when the model looks up several things
     override fun call(action: String, args: String): String = actions.call(action, args)
