@@ -73,7 +73,8 @@ class Assistant internal constructor(
 
     private val log = TurnLog(context)
     private val conv = Conversation(appSettings)
-    private val phone = PhoneActions(context, conv, log, announce, favoritesService, device, system, contacts)
+    private val answers = DeviceAnswers(context, conv, log, announce)
+    private val phone = PhoneActions(context, conv, log, answers, favoritesService, device, contacts)
     private val lookups = OnlineLookups(context, conv)
     private val agent = AgentAnswers(context, conv, log, lookups, status, progress)
     private val ai = OnlineAi(context, log, status, agent)
@@ -84,8 +85,8 @@ class Assistant internal constructor(
     private val anime = AnimeAnswers(TrackerService(context), conv, log)
     /** The online AI tidies up reminders, tasks, notes and lists (titles, lists); the core checks every proposal. */
     private val organizing = OrganizeAnswers(context, EntryOrganizer(context), conv, log, ai)
-    private val frames = FrameRunner(context, conv, log, status, ai, phone, lookups, intents, school, anime, calendarAnswers, calendar, weather, overview, device, system)
-    private val questions = OpenQuestions(context, conv, log, intents, frames, calendarAnswers, anime, phone, lookups, favorites, organizing, rerun = { respondInternal(it) })
+    private val frames = FrameRunner(context, conv, log, status, ai, phone, answers, lookups, intents, school, anime, calendarAnswers, calendar, weather, overview, device, system)
+    private val questions = OpenQuestions(context, conv, log, intents, frames, calendarAnswers, anime, phone, answers, lookups, favorites, organizing, rerun = { respondInternal(it) })
     private val brain = BrainTurn(context, conv, log, ai, frames, questions, ShownAnswers(conv, log))
 
     suspend fun glance(): Glance = overview.glance(Locale.getDefault().let { if (it.language == "de") Locale.GERMAN else Locale.ENGLISH })

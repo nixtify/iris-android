@@ -10,12 +10,13 @@ import android.os.BatteryManager
 import android.provider.MediaStore
 import android.view.KeyEvent
 import java.util.Locale
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import org.stypox.dicio.iris.actions.ExtraCommand
 import org.stypox.dicio.iris.actions.ExtraKind
-import org.stypox.dicio.iris.actions.SpokenCalculator
 
 /**
- * Small things the phone can do on request: battery, calculator, web search, opening a website, media keys, music
+ * Small things the phone can do on request: battery, web search, opening a website, media keys, music
  * and task hand-over. Each reply says only what is true: when Iris hands something to another app and Android gives
  * no receipt, the reply says "handed over", not "done".
  */
@@ -25,8 +26,7 @@ class DeviceService(private val context: Context) {
     suspend fun run(command: ExtraCommand, locale: Locale): String {
         val en = locale.language != "de"
         return when (command.kind) {
-            ExtraKind.BATTERY -> battery(en) + (if (Regex("(?iu)\\b(?:hours?|stunden|how long|wie lange|time left|restlaufzeit)\\b").containsMatchIn(command.text)) (if (en) " Android does not tell me how many hours are left." else " Wie viele Stunden noch bleiben, sagt Android mir nicht.") else "")
-            ExtraKind.CALCULATE -> calculate(command.text, locale, en)
+            ExtraKind.BATTERY, ExtraKind.CALCULATE -> error("${command.kind} is a capability (app.iris.capabilities)")
             ExtraKind.SEARCH -> search(command, en)
             ExtraKind.WEBSITE -> website(command.text, en)
             ExtraKind.MEDIA -> media(command.text, en)
@@ -66,50 +66,23 @@ class DeviceService(private val context: Context) {
         return level * 100 / scale to (status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL)
     }
 
-    /** The calculation as a pair (expression, result), or null. */
-    fun calculation(text: String, locale: Locale): Pair<String, String>? =
-        SpokenCalculator.calculate(text, locale)?.let { it.expression.trimEnd('.', ' ') to it.number.toString() }
-
-    private fun battery(en: Boolean): String {
-        val i = context.registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-        val level = i?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
-        val scale = i?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
-        if (level < 0 || scale <= 0) return if (en) "Android did not report the battery level." else "Android hat den Akkustand nicht gemeldet."
-        val pct = level * 100 / scale
-        val status = i?.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
-        val charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
-        return if (en) "The battery is at $pct percent${if (charging) " and charging" else ""}."
-        else "Der Akku steht bei $pct Prozent${if (charging) " und lädt" else ""}."
-    }
-
     /**
-     * How long the battery lasts. Android gives no "time left" value for a battery that is discharging, so this is a rough estimate from what the phone
-     * reports right now (remaining charge / present current); it is said as an estimate. Charging: Android's own time to full (API 28+). Null if nothing can be said.
+     * How long the battery lasts, in whole minutes. Charging: Android's own time to full (API 28+). Android has no such value for a battery
+     * that is discharging, so that one is a rough estimate from what the phone reports right now (remaining charge / present current).
+     * Null if nothing can be said.
      */
-    fun batteryTimeLeft(en: Boolean): String? {
+    fun batteryTimeLeft(): Duration? {
         val bm = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager ?: return null
-        val st = batteryStatus() ?: return null
-        if (st.second) {
-            if (android.os.Build.VERSION.SDK_INT >= 28) {
-                val ms = bm.computeChargeTimeRemaining()
-                if (ms > 0) { val m = ms / 60000; return if (en) "Fully charged in about ${m / 60} h ${m % 60} min." else "Voll geladen in etwa ${m / 60} Std. ${m % 60} Min." }
-            }
-            return null
+        val (_, charging) = batteryStatus() ?: return null
+        if (charging) {
+            if (android.os.Build.VERSION.SDK_INT < 28) return null
+            val ms = bm.computeChargeTimeRemaining()
+            return if (ms > 0) (ms / 60000).minutes else null
         }
         val counter = bm.getLongProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)   // microampere-hours left
         val current = kotlin.math.abs(bm.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)) // microamperes now
         if (counter <= 0 || counter == Long.MIN_VALUE || current < 1000 || current == Long.MIN_VALUE) return null
-        val minutes = (counter.toDouble() / current * 60).toLong()
-        if (minutes !in 10..6000) return null
-        val h = minutes / 60; val m = minutes % 60
-        return if (en) "At the present drain that is roughly $h h $m min. This is only a rough estimate and changes with what you do."
-        else "Beim jetzigen Verbrauch sind das etwa $h Std. $m Min. Das ist nur eine grobe Schätzung und ändert sich, je nachdem was du machst."
-    }
-
-    private fun calculate(text: String, locale: Locale, en: Boolean): String {
-        val r = SpokenCalculator.calculate(text, locale)
-            ?: return if (en) "I could not work that out." else "Das konnte ich nicht ausrechnen."
-        return "${r.expression.trimEnd('.', ' ')} = ${r.number}" + if (r.rounded) (if (en) " (rounded)" else " (gerundet)") else ""
+        return (counter.toDouble() / current * 60).toLong().takeIf { it in 10..6000 }?.minutes
     }
 
     private fun start(intent: Intent): Boolean = try {
