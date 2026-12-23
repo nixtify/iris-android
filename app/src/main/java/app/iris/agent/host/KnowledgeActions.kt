@@ -16,7 +16,7 @@ import org.stypox.dicio.iris.memory.MemoryStore
 import org.stypox.dicio.iris.provider.CloudBrain
 
 /** What Iris looks up or remembers: the research AI, lyrics, and the memory on this phone. */
-internal class KnowledgeActions(private val context: Context, private val offered: OfferedChoices) {
+internal class KnowledgeActions(private val context: Context) {
     val actions: Map<String, HostAction> = mapOf(
         "research.ask" to { research(it.required("question")) },
         "lyrics.show" to { lyrics(it.required("song")) },
@@ -51,20 +51,17 @@ internal class KnowledgeActions(private val context: Context, private val offere
 
     private fun withMemory(use: () -> JSONObject): JSONObject = if (MemoryStore.useMemory(context)) use() else failure("unavailable")
 
-    private fun values(): List<Pair<String, String>> = MemoryDoc.bullets(MemoryStore.read(context)).map { it to it.substringAfter(": ") }
-
     private fun recall(about: String?): JSONObject =
-        success().put("facts", JSONArray(if (about == null) values().map { it.second } else MemoryDoc.recall(MemoryStore.read(context), about)))
+        success().put("facts", JSONArray(MemoryStore.read(context).let { doc -> if (about == null) MemoryDoc.bullets(doc).map { it.substringAfter(": ") } else MemoryDoc.recall(doc, about) }))
 
+    /** Forgetting cannot be undone, so only the entry the user said yes to goes. */
     private fun forget(fact: String): JSONObject {
-        val entries = values()
-        val picked = offered.picked("memory", fact)
-        val exact = entries.filter { (line, value) -> value.equals(picked ?: fact, true) || line.equals(fact, true) }
-        val hits = exact.ifEmpty { entries.filter { (_, value) -> value.contains(fact, true) || FuzzyTitle.score(fact, value) >= SIMILAR } }
-        if (hits.isEmpty()) return failure("not_found")
-        if (hits.size > 1) return offered.ambiguous("memory", hits.map { it.second })
-        MemoryStore.remove(context, hits.single().first)
-        return success()
+        val entries = memoryTargets(MemoryDoc.bullets(MemoryStore.read(context)))
+        return when (val aim = entries.aim(fact) { all -> all.filter { it.names.first().contains(fact, true) || FuzzyTitle.score(fact, it.names.first()) >= SIMILAR } }) {
+            is Aim.Unknown -> failure("not_found")
+            is Aim.Offer -> ambiguous(aim.choices)
+            is Aim.Hit -> { MemoryStore.remove(context, aim.value); success().put("fact", aim.name) }
+        }
     }
 
     private companion object { const val SIMILAR = .75 }
