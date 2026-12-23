@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
@@ -48,6 +49,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.core.app.ApplicationProvider
+import app.iris.agent.AgentText
 import app.iris.assistant.Clarifier
 import app.iris.ui.motion.LocalMotionLevel
 import app.iris.ui.motion.MotionLevel
@@ -62,6 +64,8 @@ import com.anisync.android.presentation.components.orion.orionReveal
 import com.anisync.android.presentation.components.orion.orionSpringClick
 import com.anisync.android.presentation.home.ChatBubble
 import com.anisync.android.presentation.home.ClarifyCloud
+import com.anisync.android.presentation.home.ConversationItem
+import com.anisync.android.presentation.home.Line
 import com.anisync.android.presentation.home.MicShortcut
 import com.anisync.android.presentation.home.ShortcutMenu
 import com.anisync.android.presentation.home.Speaker
@@ -78,6 +82,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+
+private const val ANSWER = "Morgen wird es trocken und bis zu zwölf Grad warm, am Abend kann es an der Küste etwas Regen geben."
 
 /** The three motion levels (docs/DESIGN.md, section 8): what moves, what only fades and what rests at each of them. */
 @RunWith(RobolectricTestRunner::class)
@@ -169,6 +175,27 @@ class V2UiRenderTestMotion {
         val greens = List(30) { compose.mainClock.advanceTimeByFrame(); assertEquals(first, bounds("message")); android.graphics.Color.green(picture("message").getPixel(40, 40)) }
         assertTrue("passes through half-visible: $greens", greens.any { it in 20..230 })
         assertEquals("and ends opaque", 0, greens.last())
+    }
+
+    /** Two conditions at once: what the reader saw being written is not typed again, and without movement nothing is. */
+    @Test fun onlyAnAnswerInOnePieceIsTypedInAndOnlyWhereThingsMove() {
+        compose.mainClock.autoAdvance = false
+        val cases = MotionLevel.entries.flatMap { level -> listOf(level to false, level to true) }
+        show(MotionLevel.FULL) {
+            Column { cases.forEach { (level, streamed) -> CompositionLocalProvider(LocalMotionLevel provides level) {
+                val line = remember { Line(1, Speaker.IRIS, if (streamed) "" else ANSWER, fresh = true).apply { if (streamed) grow(AgentText.State(ANSWER, working = false)) } }
+                Box(Modifier.testTag("$level $streamed")) { ConversationItem(line, help = {}) { } }
+            } } }
+        }
+        fun ink() = cases.associateWith { (level, streamed) -> picture("$level $streamed").run {
+            (0 until width step 2).sumOf { x -> (0 until height step 2).count { y -> Color(getPixel(x, y)).luminance() < .2f } }
+        } }
+        compose.mainClock.advanceTimeBy(900)
+        val half = ink()
+        compose.mainClock.advanceTimeBy(3000)
+        val whole = ink()
+        val typed = cases.filter { half.getValue(it) < whole.getValue(it) * .8 }
+        assertEquals(listOf(MotionLevel.FULL to false, MotionLevel.CALM to false), typed)
     }
 
     @Test fun aRowFarDownTheListDoesNotWaitItsTurnAtTheReducedLevel() {

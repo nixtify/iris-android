@@ -31,8 +31,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -60,11 +58,9 @@ import app.iris.ui.motion.ProvideMotionLevel
 import com.anisync.android.R
 import com.anisync.android.data.AppSettings
 import com.anisync.android.data.NavBarStyle
-import com.anisync.android.presentation.home.ConversationItem
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.lazy.items
 import com.anisync.android.presentation.home.ChatBubble
 import com.anisync.android.presentation.home.ChatCardView
 import com.anisync.android.presentation.home.FloatingComposer
@@ -192,8 +188,6 @@ private fun OverlayScreen(listenOnOpen: Boolean, invocationId: Long, onClose: ()
         shown = true
         if (listenOnOpen && !voiceSession) toggleMic()
     }
-    val listState = rememberLazyListState()
-    LaunchedEffect(viewModel.lines.size, viewModel.lines.lastOrNull()?.id) { if (viewModel.lines.isNotEmpty()) listState.animateScrollToItem(viewModel.lines.lastIndex) }
 
     BoxWithConstraints(
         Modifier.fillMaxSize().drawWithCache {
@@ -225,9 +219,7 @@ private fun OverlayScreen(listenOnOpen: Boolean, invocationId: Long, onClose: ()
                 exit = if (moves) slideOutVertically { it / 2 } else fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()),
             ) {
                 Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxWidth().heightIn(max = historyHeight)) {
-                    LazyColumn(state = listState, contentPadding = androidx.compose.foundation.layout.PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(viewModel.lines, key = { it.id }) { line -> ConversationItem(line, viewModel, Modifier.animateItem()) }
-                    }
+                    app.iris.ui.ConversationList(viewModel.lines, androidx.compose.foundation.layout.PaddingValues(14.dp), card = { ChatCardView(it, viewModel) }, help = { com.anisync.android.presentation.home.WhatHelps(it, viewModel) })
                 }
             }
             // Controls slide up with a plain translation (without movement they fade in where they stand, before anything on them

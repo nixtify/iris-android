@@ -2,7 +2,6 @@ package app.iris.core
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
-import app.iris.agent.AgentText
 import app.iris.agent.host.HostActions
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
@@ -29,7 +28,7 @@ import org.robolectric.annotation.Config
 class AndroidPhoneTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)
-    private val phone = AndroidPhone(context, HostActions(context), AgentText())
+    private val phone = AndroidPhone(context, HostActions(context))
     private val soon = System.currentTimeMillis() + 600_000
     private val timer = LocalEntry(id = "t", kind = EntryKind.TIMER, title = "Timer", dueAt = soon, durationMs = 600_000)
     private val reminder = LocalEntry(id = "r", kind = EntryKind.REMINDER, title = "Beispiel", dueAt = soon)
