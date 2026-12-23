@@ -3,6 +3,7 @@ package app.iris.ui
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import app.iris.assistant.ChatCard
+import app.iris.capabilities.HiltTestApp
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
 import app.iris.local.LocalStore
@@ -23,7 +24,7 @@ import org.robolectric.annotation.Config
  * off, cancelling, with the mistakes speech recognition makes. Everything goes through the Rust core, the assistant's first stop.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class)
+@Config(sdk = [35], application = HiltTestApp::class)
 class FeatureStormTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)

@@ -3,6 +3,7 @@ package app.iris.ui
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import app.iris.assistant.Assistant
+import app.iris.capabilities.HiltTestApp
 import app.iris.local.EntryKind
 import app.iris.local.LocalStore
 import app.iris.local.Phone.allowNotifications
@@ -17,7 +18,7 @@ import org.robolectric.annotation.Config
 
 /** The Rust core inside the app: a sentence goes through the assistant into the core, and what the core stores is in the app's own database. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class)
+@Config(sdk = [35], application = HiltTestApp::class)
 class CoreBridgeTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)

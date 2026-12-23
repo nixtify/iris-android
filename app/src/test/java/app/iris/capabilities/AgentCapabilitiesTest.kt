@@ -1,0 +1,151 @@
+package app.iris.capabilities
+
+import android.app.Application
+import android.os.Looper
+import androidx.test.core.app.ApplicationProvider
+import app.iris.agent.host.HostActions
+import app.iris.agent.host.HostTurn
+import app.iris.agent.host.TurnView
+import app.iris.assistant.ChatCard
+import app.iris.assistant.StatusKind
+import com.anisync.android.R
+import java.util.Collections
+import java.util.Locale
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.CyclicBarrier
+import java.util.concurrent.TimeUnit
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLog
+
+/** The rules of carrying out a capability, with invented ones. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = Application::class)
+class AgentCapabilitiesTest {
+    private class Example(
+        override val action: String,
+        override val limit: Duration = 20.seconds,
+        override val status: Int? = null,
+        private val asks: suspend () -> Boolean = { false },
+        private val work: suspend (HostArgs) -> HostResult = { HostResult.Ok() },
+    ) : Capability {
+        override suspend fun run(args: HostArgs) = work(args)
+        override suspend fun asksFirst(args: HostArgs) = asks()
+    }
+
+    private fun args(vararg values: Pair<String, Any>) = HostArgs(JSONObject(mapOf(*values)), Locale.GERMAN)
+    private fun card(title: String) = ChatCard.Status(StatusKind.CALCULATION, title)
+    private suspend fun Capabilities.answer(action: String, vararg values: Pair<String, Any>) = run(action, args(*values)).json().toString()
+
+    @Test fun twoCapabilitiesForOneActionAreAnErrorAtTheStart() {
+        val e = assertThrows(IllegalArgumentException::class.java) { Capabilities(setOf(Example("tea.brew"), Example("tea.brew"), Example("tea.pour"))) }
+        assertTrue(e.message, e.message!!.contains("tea.brew") && !e.message!!.contains("tea.pour"))
+    }
+
+    @Test fun whatNobodyCanDoIsUnavailable() = runBlocking {
+        val none = Capabilities(emptySet())
+        assertEquals("""{"ok":false,"error":"unavailable"}""", none.answer("tea.brew"))
+        assertFalse("it is not carried out, so there is nothing to ask", none.asksFirst("tea.brew", args()))
+    }
+
+    @Test fun anExceptionIsAFailureAndTheLogSaysNothingPrivate() = runBlocking {
+        val broken = Capabilities(setOf(Example("tea.brew", asks = { error("Oma") }) { throw IllegalStateException("Oma mag " + it.required("kind")) }))
+        assertEquals("""{"ok":false,"error":"failed"}""", broken.answer("tea.brew", "kind" to "Kamille"))
+        assertTrue("in doubt the user is asked", broken.asksFirst("tea.brew", args()))
+        val log = ShadowLog.getLogs().filter { it.tag == "Iris.Capability" }
+        assertEquals(2, log.size)
+        assertTrue("$log", log.all { "tea.brew" in it.msg && "IllegalStateException" in it.msg && "Oma" !in it.msg && "Kamille" !in it.msg && it.throwable == null })
+    }
+
+    @Test fun nobodyWaitsLongerThanTheLimit() = runBlocking {
+        val never = CountDownLatch(1)
+        // one that can be cancelled, and one that hangs in a call that cannot
+        val slow = Capabilities(setOf(Example("tea.brew", 100.milliseconds) { awaitCancellation() }, Example("tea.pour", 100.milliseconds) { never.await(); HostResult.Ok() }))
+        try {
+            withTimeout(10.seconds) { for (action in slow.actions) assertEquals(action, """{"ok":false,"error":"failed"}""", slow.answer(action)) }
+        } finally { never.countDown() }
+        // the limit is the capability's own
+        val patient = Capabilities(setOf(Example("tea.brew", 100.milliseconds), Example("tea.pour") { delay(300); HostResult.Ok() }))
+        assertEquals("""{"ok":true}""", patient.answer("tea.pour"))
+    }
+
+    @Test fun aTimeLimitInsideACapabilityIsAFailureNotACancellation() = runBlocking {
+        val inner = Capabilities(setOf(Example("tea.brew") { withTimeout(20) { awaitCancellation() } }))
+        assertEquals("""{"ok":false,"error":"failed"}""", inner.answer("tea.brew"))
+    }
+
+    @Test fun whoeverIsCancelledStaysCancelled() = runBlocking {
+        val started = CompletableDeferred<Unit>(); val ended = CompletableDeferred<Throwable?>()
+        val capabilities = Capabilities(setOf(Example("tea.brew") {
+            started.complete(Unit)
+            try { awaitCancellation() } catch (e: Throwable) { ended.complete(e); throw e }
+        }, Example("tea.pour") { throw CancellationException("the user ended the turn") }))
+        val outcome = CompletableDeferred<String>()
+        val caller = launch { try { outcome.complete(capabilities.answer("tea.brew")) } catch (e: CancellationException) { outcome.complete("cancelled"); throw e } }
+        started.await(); caller.cancel()
+        assertEquals("cancelled", outcome.await())
+        assertTrue("the work ends with its caller", withTimeout(10.seconds) { ended.await() } is CancellationException)
+        // the capability itself was told to stop: that is no failure either
+        assertEquals("the user ended the turn", runCatching { capabilities.answer("tea.pour") }.exceptionOrNull().let { assertTrue("$it", it is CancellationException); it!!.message })
+        assertTrue(ShadowLog.getLogs().none { it.tag == "Iris.Capability" })
+    }
+
+    @Test fun fourLookupsRunAtTheSameTimeAwayFromTheMainThreadAndEachHasItsOwnCards() = runBlocking {
+        val together = CyclicBarrier(4)
+        val threads = Collections.synchronizedSet(mutableSetOf<Thread>())
+        val capabilities = Capabilities(setOf(Example("tea.brew") {
+            threads += Thread.currentThread()
+            together.await(10, TimeUnit.SECONDS)
+            HostResult.Ok(JSONObject().put("kind", it.required("kind")), listOf(card(it.required("kind"))))
+        }))
+        val kinds = listOf("Kamille", "Minze", "Fenchel", "Salbei")
+        val results = kinds.map { async { capabilities.run("tea.brew", args("kind" to it)) } }.awaitAll()
+        assertEquals(kinds.map { listOf(card(it)) }, results.map { it.cards })
+        assertEquals(kinds, results.map { it.json().getString("kind") })
+        assertEquals(4, threads.size)
+        assertFalse(Looper.getMainLooper().thread in threads)
+    }
+
+    /** As the core calls it: what the user reads meanwhile, which cards the turn shows, and in the language of the turn. */
+    @Test fun theTurnShowsTheStatusLineWhileItRunsAndTheCardsAfterwards() {
+        val seen = Collections.synchronizedList(mutableListOf<String?>())
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val actions = HostActions(context, capabilities = lazy { Capabilities(setOf(Example("tea.brew", status = R.string.agent_status_weather) {
+            HostResult.Ok(JSONObject().put("seen", seen.size).put("lang", it.locale.language), listOf(card("Kamille")))
+        }, Example("tea.pour") { HostResult.Failed(HostResult.Code.DENIED, cards = listOf(card("Erlauben"))) })) })
+        actions.turn = HostTurn(context, "en", object : TurnView {
+            override fun status(text: String?) { seen += text }
+            override fun leaving(card: ChatCard) = error("nothing takes the screen")
+        })
+        assertEquals("""{"ok":true,"seen":1,"lang":"en"}""", actions.call("tea.brew", "{}"))
+        assertEquals(listOf("Fetching the weather …", null), seen.toList())
+        assertEquals("""{"ok":false,"error":"denied"}""", actions.call("tea.pour", "{}"))
+        assertEquals("a failure can bring a card too", listOf(card("Kamille"), card("Erlauben")), actions.turn.cards())
+    }
+
+    @Test fun choicesGoWithAmbiguousAndWithNothingElse() {
+        assertThrows(IllegalArgumentException::class.java) { HostResult.Failed(HostResult.Code.AMBIGUOUS) }
+        assertThrows(IllegalArgumentException::class.java) { HostResult.Failed(HostResult.Code.NOT_FOUND, listOf("Kamille")) }
+        assertEquals("""{"ok":false,"error":"ambiguous","choices":["Kamille","Minze"]}""", HostResult.Failed(HostResult.Code.AMBIGUOUS, listOf("Kamille", "Minze")).json().toString())
+        assertEquals("""{"ok":false,"error":"denied","message":"Kein Zutritt"}""", HostResult.Failed(HostResult.Code.DENIED, message = "Kein Zutritt").json().toString())
+    }
+}
