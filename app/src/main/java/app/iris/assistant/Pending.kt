@@ -1,5 +1,6 @@
 package app.iris.assistant
 
+import app.iris.capabilities.app.InstalledApp
 import app.iris.skills.OnlineService
 import app.iris.skills.TrackerContract
 import java.time.Instant
@@ -24,7 +25,7 @@ internal sealed interface Pending {
     data class Choose2(val first: String, val second: String, val text: String) : Pending
     /** An anime list change waits for the user's yes; nothing is sent before. */
     data class ConfirmAction(val action: TrackerContract.Action, val title: String) : Pending
-    data class AppChoose(val heard: String, val apps: List<Pair<String, String>>) : Pending
+    data class AppChoose(val heard: String, val apps: List<InstalledApp>) : Pending
     data class CallChoose(val entries: List<ChatCard.Contacts.Entry>) : Pending
     data class Confirm(val draft: CalendarDraft, val calendar: DeviceCalendar, val start: Instant, val zone: ZoneId) : Pending
     /** The model wants to do something that needs the user's yes; the core holds its turn meanwhile. [service] gets the request's data and is allowed by the same yes. [told]: so many actions of the turn were already answered for with the question. */

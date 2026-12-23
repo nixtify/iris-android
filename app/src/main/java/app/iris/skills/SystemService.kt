@@ -12,8 +12,6 @@ import org.stypox.dicio.iris.agent.PersonaDefaults
 import org.stypox.dicio.iris.agent.Situation
 import org.stypox.dicio.iris.device.SystemCommand
 import org.stypox.dicio.iris.device.SystemPanel
-import org.stypox.dicio.iris.dialogue.DialogReply
-import org.stypox.dicio.iris.nlu.nluRegex
 
 /**
  * Phone switches. Android does not let an app turn Wi-Fi, Bluetooth and the like on or off by itself, so Iris opens the
@@ -21,21 +19,6 @@ import org.stypox.dicio.iris.nlu.nluRegex
  * flashlight is switched for real and only reported after Android accepted it.
  */
 class SystemService(private val context: Context) {
-
-    sealed interface Flashlight { data object On : Flashlight; data object Off : Flashlight }
-
-    fun parseFlashlight(raw: String, language: String): Flashlight? {
-        if (language !in setOf("de", "en")) return null
-        val t = DialogReply.normalize(raw)
-        if (!nluRegex("\\b(?:taschenlampe|lampe|licht|blitz|flashlight|torch)\\b").containsMatchIn(t)) return null
-        val off = nluRegex("\\b(?:aus|ausschalten|ausmachen|schalte aus|mach aus|off|disable|stop)\\b").containsMatchIn(t)
-        val on = nluRegex("\\b(?:an|einschalten|anmachen|schalte an|mach an|on|enable|start|turn on)\\b").containsMatchIn(t)
-        return when {
-            off && !on -> Flashlight.Off
-            on && !off -> Flashlight.On
-            else -> null
-        }
-    }
 
     /** Whether this phone has a flashlight Iris can switch. */
     fun hasFlashlight(): Boolean = try {
@@ -49,22 +32,6 @@ class SystemService(private val context: Context) {
         val id = cm.cameraIdList.firstOrNull { cm.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true }
         if (id == null) false else { cm.setTorchMode(id, on); true }
     } catch (_: Exception) { false }
-
-    fun flashlight(state: Flashlight, locale: Locale): String {
-        val pack = PersonaDefaults.pack(if (locale.language == "de") "de" else "en")
-        val en = locale.language != "de"
-        val cm = context.getSystemService(CameraManager::class.java)
-        val id = try {
-            cm.cameraIdList.firstOrNull { cm.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true }
-        } catch (_: Exception) { null }
-            ?: return if (en) "This phone has no flashlight I can reach." else "Dieses Handy hat keine Taschenlampe, die ich erreichen kann."
-        return try {
-            cm.setTorchMode(id, state is Flashlight.On)
-            pack.render(if (state is Flashlight.On) Situation.FLASHLIGHT_ON else Situation.FLASHLIGHT_OFF, emptyMap()).orEmpty()
-        } catch (_: Exception) {
-            if (en) "Android did not let me switch the flashlight." else "Android hat das Schalten der Taschenlampe nicht erlaubt."
-        }
-    }
 
     fun run(cmd: SystemCommand, locale: Locale): String {
         val en = locale.language != "de"
