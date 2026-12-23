@@ -19,7 +19,9 @@ DATABASE = "/data/data/{}/databases/iris-local.db"
 RECEIVER = "{}/app.iris.local.ReminderReceiver"
 LEAD_S = 25
 # name, steps in seconds, rounds. Steps under a minute are planned as an alarm clock, longer ones as an exact alarm (RingAlarms).
-RUNS = [("20/10", (20, 10), 8), ("60/60", (60, 60), 4)]
+# Android does not go into idle at all when an alarm clock is due within the hour, so 20/10 cannot be measured in idle; 90/30 goes
+# into it during a long step and has a short one to signal from there.
+RUNS = [("20/10", (20, 10), 8), ("60/60", (60, 60), 4), ("90/30", (90, 30), 4)]
 
 
 def adb(*args, check=True):
@@ -71,10 +73,6 @@ def start(package, entry, steps, rounds):
     return first
 
 
-def idle_state():
-    return shell("dumpsys deviceidle get deep", check=False)
-
-
 def force_idle():
     shell("dumpsys battery unplug; input keyevent KEYCODE_SLEEP")
     time.sleep(1)
@@ -82,17 +80,19 @@ def force_idle():
 
 
 def hold_idle(until_ms):
-    """Watches the state until then and forces it again whenever Android left it: [samples, samples in idle, times forced again]."""
-    samples = idle = forced = 0
+    """Watches the state until then and forces it again whenever Android left it. Returns how often it was looked at and what it was."""
+    states, dark, locked = [], 0, 0
     while clock_ms() < until_ms:
-        samples += 1
-        if idle_state() == "IDLE":
-            idle += 1
-        else:
-            forced += 1
+        said = shell("dumpsys deviceidle get deep; dumpsys deviceidle get screen; dumpsys deviceidle | grep -m1 -o mScreenLocked=.*", check=False)
+        state, screen, lock = (said.split() + ["?"] * 3)[:3]
+        states.append(state)
+        dark += screen == "false"
+        locked += lock == "mScreenLocked=true"
+        if state != "IDLE":
             force_idle()
         time.sleep(2)
-    return samples, idle, forced
+    counts = ", ".join(f"{state} {states.count(state)}" for state in sorted(set(states)))
+    return f"Looked at {len(states)} times: {counts}; screen off {dark}, locked {locked}."
 
 
 def events(entry, since_ms):
@@ -123,11 +123,12 @@ def measure(package, name, steps, rounds):
     time.sleep(3)
     alarm = shell(f"dumpsys alarm | grep -A6 '{package}' | grep -iE 'alarmClock|policyWhenElapsed|flags=' | head -6", check=False)
     answer = force_idle()
-    samples, idle, forced = hold_idle(planned[-1] + 5000)
+    watched = hold_idle(planned[-1] - 1000)  # the end itself may light the screen
+    time.sleep(6)
     enqueued, alerted = events(entry, first - 2000)
 
     print(f"\n### {name} seconds, {rounds} rounds\n")
-    print(f"force-idle said: `{answer}`. In idle at {idle} of {samples} samples, forced again {forced} times.\n")
+    print(f"force-idle said: `{answer}`. {watched}\n")
     print("| Signal | Late when Android took it (ms) | Late when it alerted (ms) |\n|---|---|---|")
     late, missing = [], 0
     for number, due in enumerate(planned, 1):
@@ -156,8 +157,7 @@ def main():
     prepare(package)
     print(f"## Android {shell('getprop ro.build.version.release')} (API {shell('getprop ro.build.version.sdk')}), "
           f"{shell('getprop ro.product.model')}")
-    print(f"\nLocked: `{shell('dumpsys deviceidle get screen', check=False)}` (screen on), "
-          f"standby bucket {shell(f'am get-standby-bucket {package}', check=False)}")
+    print(f"\nStandby bucket {shell(f'am get-standby-bucket {package}', check=False)}")
     missing = sum(measure(package, *run) for run in RUNS)
     sys.exit(1 if missing else 0)
 
