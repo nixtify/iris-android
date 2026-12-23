@@ -6,8 +6,6 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.heightIn
@@ -82,6 +80,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.platform.LocalContext
 import com.anisync.android.BuildConfig
 import com.anisync.android.R
+import app.iris.ui.motion.IrisMotion
 import com.anisync.android.presentation.util.LocalAppSettings
 import com.anisync.android.ui.theme.decorativeAvatarShape
 import com.anisync.android.ui.theme.resolveDarkTheme
@@ -312,8 +311,7 @@ fun ExpressiveCategoryItem(
     val glow by LocalAppSettings.current.settingsGlow.collectAsStateWithLifecycle()
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val motion by LocalAppSettings.current.bouncyAnimations.collectAsStateWithLifecycle()
-    val scale by animateFloatAsState(if (pressed) .985f else 1f, if (motion) spring() else tween(0), label = "settings-press")
+    val scale by animateFloatAsState(if (pressed && IrisMotion.level.moves) .985f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "settings-press")
     Surface(
         onClick = onClick, interactionSource = interaction,
         border = androidx.compose.foundation.BorderStroke(.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .25f)),

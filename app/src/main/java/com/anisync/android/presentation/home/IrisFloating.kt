@@ -8,7 +8,6 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -46,7 +45,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,6 +56,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.iris.ui.motion.IrisMotion
 import com.anisync.android.R
 import com.anisync.android.data.NavBarStyle
 import com.anisync.android.presentation.components.RoundedIconButton
@@ -78,24 +77,18 @@ val FloatingEdge = 16.dp
 /** Height the content must leave free at its bottom end so nothing is hidden behind the controls. */
 val FloatingControlsHeight = 88.dp
 
-/** Damping for a spring: [bouncy] when "Bouncy motion" is on, critically damped (no overshoot) when off. */
-@Composable
-fun bounceDamping(bouncy: Float): Float {
-    val on by com.anisync.android.presentation.util.LocalAppSettings.current.bouncyAnimations
-        .collectAsStateWithLifecycle()
-    return if (on) bouncy else 1f
-}
-
 /** Bottom inset that also follows the on-screen keyboard, so only the controls ride up with it. */
 @Composable
 fun floatingBottomInsetWithKeyboard(): Dp {
     val nav = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val ime = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
     val target = if (ime > nav) ime else nav
+    // Without movement of its own the bar is simply where the keyboard ends.
+    if (!IrisMotion.level.moves) return target
     // The bar chases the keyboard with a bouncy spring: a small jump when it opens and closes.
     val animated by androidx.compose.animation.core.animateDpAsState(
         targetValue = target,
-        animationSpec = spring(dampingRatio = bounceDamping(0.72f), stiffness = Spring.StiffnessMedium),
+        animationSpec = IrisMotion.bouncySpring(0.72f),
         label = "controls-inset",
     )
     // Overshoot may dip a little below the resting position, never off-screen.
@@ -126,6 +119,8 @@ fun FloatingComposer(
     /** In voice mode: ends the listening turn now and sends what was understood. Null hides the button. */
     onSendNow: (() -> Unit)? = null,
 ) {
+    val moves = IrisMotion.level.moves
+    val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val radius = cornerRadius.dp
     val shape = when (style) {
         NavBarStyle.FLOATING -> RoundedCornerShape(radius)
@@ -193,8 +188,8 @@ fun FloatingComposer(
                 Box(modifier = Modifier.size(44.dp), contentAlignment = Alignment.Center) {
                     androidx.compose.animation.AnimatedVisibility(
                         visible = text.isNotBlank(),
-                        enter = scaleIn(spring(bounceDamping(0.6f))) + fadeIn(),
-                        exit = scaleOut() + fadeOut(),
+                        enter = if (moves) scaleIn(IrisMotion.bouncySpring(0.6f)) + fadeIn() else fadeIn(fade),
+                        exit = if (moves) scaleOut() + fadeOut() else fadeOut(fade),
                     ) {
                         androidx.compose.material3.FilledIconButton(onClick = onSend, modifier = Modifier.size(40.dp)) {
                             Icon(
@@ -267,14 +262,18 @@ fun FloatingMicButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val moves = IrisMotion.level.moves
+    val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val iconSpring = IrisMotion.bouncySpring<Float>(Spring.DampingRatioMediumBouncy)
     val scale by androidx.compose.animation.core.animateFloatAsState(
         targetValue = when {
+            !moves -> 1f
             pressed -> 0.88f
             menuActive -> 0.90f
             listening -> 1.06f
             else -> 1f
         },
-        animationSpec = spring(bounceDamping(0.6f), Spring.StiffnessMediumLow),
+        animationSpec = IrisMotion.bouncySpring(0.6f, Spring.StiffnessMediumLow),
         label = "mic-scale",
     )
     val container by animateColorAsState(
@@ -346,8 +345,8 @@ fun FloatingMicButton(
         AnimatedContent(
             targetState = listening,
             transitionSpec = {
-                (scaleIn(spring(Spring.DampingRatioMediumBouncy)) + fadeIn()) togetherWith
-                    (scaleOut() + fadeOut())
+                if (moves) (scaleIn(iconSpring) + fadeIn()) togetherWith (scaleOut() + fadeOut())
+                else fadeIn(fade) togetherWith fadeOut(fade)
             },
             label = "mic-icon",
         ) { active ->

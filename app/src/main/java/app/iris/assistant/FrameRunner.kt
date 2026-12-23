@@ -50,6 +50,7 @@ internal class FrameRunner(
     private val status: MutableStateFlow<String?>,
     private val ai: OnlineAi,
     private val phone: PhoneActions,
+    private val answers: DeviceAnswers,
     private val lookups: OnlineLookups,
     private val intents: IntentAnswers,
     private val school: SchoolAnswers,
@@ -97,7 +98,7 @@ internal class FrameRunner(
         val label = frame.label
         val de = lang == "de"
         statusFor(label, de)?.let { status.value = it }
-        SlotReader.flashlight(label)?.let { on -> log.skill = "flashlight"; return phone.flashlightReply(on, lang, locale) }
+        SlotReader.flashlight(label)?.let { on -> log.skill = "flashlight"; return answers.flashlight(on, lang, locale) }
         // "My next appointment": only the next one, not the whole day.
         if (label == "calendar_query" && frame.heads["fut"] == "next") {
             log.skill = "calendar"
@@ -123,14 +124,8 @@ internal class FrameRunner(
                 val glance = runCatching { overview.glance(locale, request.day(LocalDate.now())) }.getOrNull()
                 if (glance != null && (glance.weather != null || glance.events != null || glance.nextAlarm != null || glance.weatherNotice != null)) Reply(spoken, card = ChatCard.Overview(glance), spoken = spoken, quiet = true)
                 else Reply(spoken) }
-            "battery" -> phone.extraReply(ExtraKind.BATTERY, "", locale).let { r ->
-                if (frame.heads["attr"] != "length" || r.card == null) r else {
-                    val left = device.batteryTimeLeft(!de) ?: (if (de) "Wie lange der Akku noch hält, sagt Android mir gerade nicht." else "Android does not tell me right now how long the battery will last.")
-                    val said = r.text.trimEnd() + " " + left
-                    r.copy(text = said, spoken = said, quiet = false)
-                }
-            }
-            "calculator" -> phone.extraReply(ExtraKind.CALCULATE, NetCommands.clean(text), locale)
+            "battery" -> answers.battery(howLong = frame.heads["attr"] == "length", locale)
+            "calculator" -> answers.calculation(NetCommands.clean(text), locale)
             // Browser search and the online AI are separate choices; SearchRoute holds the precedence (named provider, then consented AI, then the saved browser engine).
             "search_web" -> { log.skill = "search"
                 val saved = SearchProvider.find(context.getSharedPreferences("iris-search", Context.MODE_PRIVATE).getString("engine", null))
@@ -143,7 +138,7 @@ internal class FrameRunner(
             "music_previous" -> phone.extraReply(ExtraKind.MEDIA, "previous", locale)
             "music_play" -> SlotReader.musicQuery(text)?.let { q -> phone.extraReply(ExtraKind.MUSIC, q, locale) }
                 ?: phone.extraReply(ExtraKind.MEDIA, "play", locale)
-            "open_app" -> { log.skill = "open_app"; phone.openApp(frame.slots["app"].orEmpty(), de).also { r -> if (r.ok) conv.dialog.remember(Entity("app", frame.slots["app"].orEmpty())) } }
+            "open_app" -> { log.skill = "open_app"; answers.openApp(frame.slots["app"].orEmpty(), locale).also { r -> if (r.ok) conv.dialog.remember(Entity("app", frame.slots["app"].orEmpty())) } }
             "call" -> { log.skill = "call"; phone.callRequest(frame.slots["person"].orEmpty(), de) }
             "navigation" -> { log.skill = "navigation"; phone.navigateReply(frame.slots["dest"].orEmpty(), de) }
             "song_recognize" -> { log.skill = "song"; phone.songReply(lang) }

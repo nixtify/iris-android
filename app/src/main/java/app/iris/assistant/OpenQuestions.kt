@@ -25,6 +25,7 @@ internal class OpenQuestions(
     private val calendarAnswers: CalendarAnswers,
     private val anime: AnimeAnswers,
     private val phone: PhoneActions,
+    private val answers: DeviceAnswers,
     private val lookups: OnlineLookups,
     private val favorites: FavoriteAnswers,
     private val organizing: OrganizeAnswers,
@@ -104,9 +105,9 @@ internal class OpenQuestions(
             }
             is Pending.Online -> if (yes) { lookups.allow(open.service); rerun(open.rerun) } else if (no) cancelled() else null
             is Pending.AppChoose -> if (no) cancelled() else if (!pick) null else
-                PickTalk.pick(input, open.apps.map { Entity("app", it.first) })?.let { index ->
+                PickTalk.pick(input, open.apps.map { Entity("app", it.label) })?.let { index ->
                     val chosen = open.apps[index]
-                    phone.openChosenApp(chosen.first, chosen.second, de).also { if (it.ok) AppMatch.learn(context, open.heard, chosen.first) }
+                    answers.openApp(chosen, locale).also { if (it.ok) AppMatch.learn(context, open.heard, chosen.label) }
                 }
             is Pending.CallChoose -> if (no) cancelled() else if (!pick) null else
                 PickTalk.pick(input, open.entries.map { Entity("contact", it.name, mapOf("label" to it.label.orEmpty())) })
