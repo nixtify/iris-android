@@ -16,7 +16,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -24,6 +23,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.iris.skills.Glance
+import app.iris.ui.weather.SunRoom
+import app.iris.ui.weather.WeatherSky
 import com.anisync.android.R
 
 /**
@@ -35,13 +36,13 @@ fun GlanceCard(glance: Glance, modifier: Modifier = Modifier, onWeek: (() -> Uni
     val w = glance.weather
     val kind = w?.kind
     val shape = RoundedCornerShape(32.dp)
-    val bg = if (kind != null) Modifier.background(Brush.verticalGradient(skyColors(kind))) else Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh)
+    val bg = if (kind != null) Modifier else Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh)
     val fg = if (kind != null) Color.White else MaterialTheme.colorScheme.onSurface
-    val soft = fg.copy(alpha = 0.8f)
+    val soft = if (kind != null) fg else MaterialTheme.colorScheme.onSurfaceVariant
     Box(modifier.fillMaxWidth().heightIn(min = 220.dp).clip(shape).then(bg)) {
-        if (kind != null) WeatherBackdrop(kind, Modifier.matchParentSize())
+        if (kind != null) WeatherSky(kind, Modifier.matchParentSize())
         Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text(glance.date, color = soft, fontSize = 14.sp)
+            Text(glance.date, if (kind != null) Modifier.padding(end = SunRoom) else Modifier, color = soft, fontSize = 14.sp)
             if (w != null) {
                 Row(Modifier.fillMaxWidth().let { m -> if (onWeek != null) m.clickable(onClickLabel = stringResource(R.string.glance_week_action), onClick = onWeek) else m }, verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(Modifier.weight(1f)) {

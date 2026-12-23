@@ -27,7 +27,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
@@ -43,8 +42,8 @@ import app.iris.assistant.WeatherKind
 import app.iris.skills.ClockFormat
 import app.iris.skills.WeatherService
 import com.anisync.android.R
-import com.anisync.android.presentation.home.cards.WeatherBackdrop
-import com.anisync.android.presentation.home.cards.skyColors
+import app.iris.ui.weather.SunPlace
+import app.iris.ui.weather.WeatherSky
 import org.stypox.dicio.iris.overview.OverviewEvent
 import java.time.Instant
 import java.time.ZoneId
@@ -80,13 +79,13 @@ internal fun TodayDay(today: Today, moving: Boolean, onWeek: () -> Unit, modifie
     val weather = today.weather
     val type = MaterialTheme.typography
     val content = if (weather != null) Color.White else MaterialTheme.colorScheme.onSurface
-    val soft = if (weather != null) content.copy(alpha = .85f) else MaterialTheme.colorScheme.onSurfaceVariant
+    val soft = if (weather != null) content else MaterialTheme.colorScheme.onSurfaceVariant
     Box(
         modifier.fillMaxWidth().clip(DayShape)
-            .then(if (weather != null) Modifier.background(Brush.verticalGradient(skyColors(weather.kind))) else Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh))
+            .then(if (weather != null) Modifier else Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh))
             .then(if (weather != null) Modifier.clickable(onClickLabel = stringResource(R.string.glance_week_action), onClick = onWeek) else Modifier.semantics(mergeDescendants = true) {}),
     ) {
-        if (weather != null && moving) WeatherBackdrop(weather.kind, Modifier.matchParentSize())
+        if (weather != null) WeatherSky(weather.kind, Modifier.matchParentSize(), SunPlace.CORNER, moving)
         Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
                 Text(today.date, color = if (weather != null) soft else content, style = if (weather != null) type.labelLarge else type.titleMedium)

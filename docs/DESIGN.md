@@ -38,9 +38,14 @@ Startbildschirm in `now/home-*` ist aus den echten Bausteinen so zusammengesetzt
 - Blasen: Person rechts, Iris links (`ChatBubbles.kt`), das Messenger-Layout steht also schon. Alle Elemente haben
   denselben Abstand von 8 dp, Gruppen gibt es nicht.
 - Schwebende Eingabeleiste und Mikrofon (`IrisFloating.kt`), Verlauf mit Folgen der neuesten Zeile (`ChatFollow.kt`).
-- Weiße Schrift liegt in Heute und in der Übersichtskarte direkt auf den hellen Wolken des Hintergrunds (im Bild oben: Datum und
-  Ort). Das ist schwer lesbar; J4 hält die Wolken aus der Textzone oder legt einen Schleier hinter den Text und prüft
-  den Kontrast im Test.
+- Weiße Schrift auf dem Himmel (`WeatherSky`: Heute, Wetter-, Wochen-, Stunden- und Übersichtskarte) hat überall mindestens
+  4,5:1, bei jedem Wetter und zu jeder Zeit; `V2UiRenderTestWeatherContrast` misst jeden Punkt hinter jedem Text. Der Himmel
+  ist dafür ein ruhiger, dunkler Verlauf in der Farbe des Wetters, Wolken, Regen und Schnee sind nur angedeutet. Hell bleibt
+  die Sonne: neben der Überschrift (die lässt `SunRoom` frei) oder in Heute halb hinter der Ecke. Text auf dem Himmel ist
+  deckend weiß, Abstufung nur über Größe und Stärke.
+
+  ![Alle Karten mit Himmel bei Sonne, Wolken, Regen, Gewitter, Schnee und Nebel](design/now/weather.png)
+
 - Fragt Iris vor einer Aktion nach, steht die Frage als Text in einer Iris-Blase, ohne Knöpfe (`Pending.AgentConfirm`).
   Eine Antwort kann mehrere Karten tragen.
 - Das Assistentenfenster über anderen Apps (`OverlayActivity`) zeigt dieselben Chat-Zeilen (`ConversationItem`). Die
@@ -210,7 +215,7 @@ Titel hat, steht dort der vorläufige aus der ersten Nachricht.
 | ![](design/sketches/header-expanded-dark.png) | ![](design/sketches/header-collapsed-dark.png) |
 
 **Aufgeklappt** (Heute, [Hülle Bestand, neu: J4 Inhalt]): Zeile mit "Iris", Menüs und Einstellungen; darunter die
-Wetterfläche aus `GlanceCard` (Verlauf `skyColors`, bewegter `WeatherBackdrop`, 32 dp) [Bestand]; darunter "Als
+Wetterfläche (bewegter Himmel `WeatherSky`, 32 dp) [Bestand]; darunter "Als
 Nächstes" mit höchstens drei Zeilen (Stunde, Termin, fällige Aufgabe, laufender Timer, nächster Wecker, je nachdem,
 was zuerst kommt; so steht abends der Wecker für morgen da) und "Ganzer Tag", das den ganzen Tag in der Vorschau
 öffnet. Höchstens 50 % der Fensterhöhe, damit der Chat nie verschwindet. Bis J4 stehen dort höchstens drei Termine von
