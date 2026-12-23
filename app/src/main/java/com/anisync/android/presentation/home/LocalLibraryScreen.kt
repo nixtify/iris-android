@@ -20,7 +20,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
@@ -105,7 +104,7 @@ import com.anisync.android.presentation.components.orion.OrionAccent
 import com.anisync.android.presentation.components.orion.OrionPageHero
 import com.anisync.android.presentation.components.orion.orionBleed
 import com.anisync.android.presentation.home.cards.entryIcon
-import com.anisync.android.presentation.util.LocalAppSettings
+import app.iris.ui.motion.IrisMotion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -227,7 +226,7 @@ internal class LibraryModel(
 @Composable
 fun LocalLibraryScreen(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    val motion by LocalAppSettings.current.bouncyAnimations.collectAsStateWithLifecycle()
+    val moves = IrisMotion.level.moves
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     val messages = LibraryModel.Messages(
@@ -271,7 +270,7 @@ fun LocalLibraryScreen(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: (
             targetState = editing,
             transitionSpec = {
                 val forward = targetState != null
-                if (!motion) fadeIn(snap()) togetherWith fadeOut(snap())
+                if (!moves) fadeIn(fade) togetherWith fadeOut(fade)
                 else (slideInHorizontally(slide) { if (forward) it / 4 else -it / 4 } + fadeIn(fade)) togetherWith
                     (slideOutHorizontally(slide) { if (forward) -it / 4 else it / 4 } + fadeOut(fade))
             },
@@ -289,7 +288,7 @@ fun LocalLibraryScreen(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: (
             else Box(Modifier.fillMaxSize()) {
                 AnimatedContent(
                     targetState = kind,
-                    transitionSpec = { fadeIn(if (motion) fade else snap()) togetherWith fadeOut(if (motion) fade else snap()) },
+                    transitionSpec = { fadeIn(fade) togetherWith fadeOut(fade) },
                     label = "library-tab",
                 ) { shown ->
                     LibraryPage(

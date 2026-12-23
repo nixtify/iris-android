@@ -1,7 +1,7 @@
 /* Adapted from Orion Store, RookieEnough and contributors, GPL-3.0.
  * Source: e561e91e9409d9d9b437ab7acf919cd115769d7e, ui/Common.kt (springClick, focusRing, reveal, GroupItem, CtaButton,
  * MorphShape, MorphBlob, SectionTitle, EmptyState, TonalIcon).
- * Iris changes: local haptics, reduced motion, explicit enabled/selection state.
+ * Iris changes: local haptics, three motion levels (IrisMotion), explicit enabled/selection state.
  * See docs/ORION_UI.md and assets/licenses/Orion-Store-GPL-3.0.txt.
  */
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
@@ -29,7 +29,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.toPath
-import com.anisync.android.presentation.util.LocalAppSettings
+import app.iris.ui.motion.IrisMotion
 
 /** Squash-on-press with an expressive spatial spring, plus ripple, clipped to [shape]. */
 @Composable
@@ -37,8 +37,8 @@ fun Modifier.orionSpringClick(shape: Shape = RoundedCornerShape(20.dp), onLongCl
     val pressed by src.collectIsPressedAsState(); val haptic = LocalHapticFeedback.current
     val focused by src.collectIsFocusedAsState()
     // D-pad and keyboard focus (TV remotes) lifts the card a little; touch never focuses, so phones never see it
-    val motion by LocalAppSettings.current.bouncyAnimations.collectAsState()
-    val k by animateFloatAsState(if (pressed) .94f else if (focused) 1.04f else 1f, if (motion) MaterialTheme.motionScheme.fastSpatialSpec() else tween(0), label = "press")
+    // Without movement the ripple and the ring alone answer the finger.
+    val k by animateFloatAsState(if (!IrisMotion.level.moves) 1f else if (pressed) .94f else if (focused) 1.04f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "press")
     // Every card and tile in the app routes through here, so this is the one place that gives taps their tick.
     return graphicsLayer { scaleX = k; scaleY = k }.orionFocusRing(src, shape).clip(shape).combinedClickable(src, ripple(), onLongClick = onLongClick, onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onClick() })
 }
@@ -51,24 +51,24 @@ fun Modifier.orionFocusRing(src: androidx.compose.foundation.interaction.Interac
     return if (w > 0.dp) border(w, MaterialTheme.colorScheme.primary, shape) else this
 }
 
-/** Rise-and-fade entrance for the first screenful, once per item (survives lazy recycling), staggered by [index].
+/** Rise-and-fade entrance for the first screenful, once per item (survives lazy recycling), staggered by [index]; without
+ *  movement a plain fade, all at once.
  *  Items further down appear as-is, so flinging never shows rows sliding in. */
 @Composable
 fun Modifier.orionReveal(index: Int = 0, enabled: Boolean = true): Modifier {
-    val motion by LocalAppSettings.current.bouncyAnimations.collectAsState()
-    if (index > 8 || !enabled || !motion) return this
+    if (index > 8 || !enabled) return this
+    val moves = IrisMotion.level.moves
     var done by rememberSaveable { mutableStateOf(false) }
     val p = remember { Animatable(if (done) 1f else 0f) }
-    val spec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
-    LaunchedEffect(Unit) { if (!done) { kotlinx.coroutines.delay(index.coerceIn(0, 8) * 45L); p.animateTo(1f, spec); done = true } }
-    return graphicsLayer { alpha = p.value.coerceIn(0f, 1f); translationY = (1f - p.value) * 28.dp.toPx() }
+    val spec = IrisMotion.moveOrFade(MaterialTheme.motionScheme.slowSpatialSpec<Float>())
+    LaunchedEffect(Unit) { if (!done) { if (moves) kotlinx.coroutines.delay(index.coerceIn(0, 8) * 45L); p.animateTo(1f, spec); done = true } }
+    return graphicsLayer { alpha = p.value.coerceIn(0f, 1f); translationY = if (moves) (1f - p.value) * 28.dp.toPx() else 0f }
 }
 
 /** Segmented list corners: 20dp outer, 4dp inner; a selected row morphs fully round. */
 @Composable
 fun OrionGroupItem(i: Int, n: Int, modifier: Modifier = Modifier, selected: Boolean = false, onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
-    val motion by LocalAppSettings.current.bouncyAnimations.collectAsState()
-    val spec = if (motion) MaterialTheme.motionScheme.fastSpatialSpec<Dp>() else tween(0)
+    val spec = IrisMotion.moveOrFade(MaterialTheme.motionScheme.fastSpatialSpec<Dp>())
     val top by animateDpAsState(if (i == 0 || selected) 20.dp else 4.dp, spec, label = "gt")
     val bottom by animateDpAsState(if (i == n - 1 || selected) 20.dp else 4.dp, spec, label = "gb")
     val shape = RoundedCornerShape(top, top, bottom, bottom)
@@ -100,14 +100,19 @@ class OrionMorphShape(private val morph: Morph, private val progress: Float) : S
     }
 }
 
-/** Hero blob: morphs to shapes[index] with the expressive slow spatial spring and a quarter turn. */
+/** Hero blob: morphs to shapes[index] with the slow spatial spring and a quarter turn, or fades over to it without movement. */
 @Composable
 fun OrionMorphBlob(shapes: List<RoundedPolygon>, index: Int, size: Dp, color: Color, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+    if (!IrisMotion.level.moves) return Box(modifier.size(size), contentAlignment = Alignment.Center) {
+        androidx.compose.animation.Crossfade(index % shapes.size, Modifier.matchParentSize(), MaterialTheme.motionScheme.defaultEffectsSpec(), label = "blob") { shown ->
+            Box(Modifier.fillMaxSize().background(color, shapes[shown].toShape()))
+        }
+        content()
+    }
     var from by remember { mutableIntStateOf(index) }; var to by remember { mutableIntStateOf(index) }
     val prog = remember { Animatable(1f) }
     val spec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
-    val motion by LocalAppSettings.current.bouncyAnimations.collectAsState()
-    LaunchedEffect(index) { if (index != to) { from = to; to = index; prog.snapTo(if (motion) 0f else 1f); if (motion) prog.animateTo(1f, spec) } }
+    LaunchedEffect(index) { if (index != to) { from = to; to = index; prog.snapTo(0f); prog.animateTo(1f, spec) } }
     val morph = remember(from, to) { Morph(shapes[from % shapes.size], shapes[to % shapes.size]) }
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         Box(Modifier.matchParentSize().graphicsLayer { rotationZ = (to + prog.value - 1) * 90f }.background(color, OrionMorphShape(morph, prog.value)))
@@ -147,12 +152,14 @@ fun OrionTonalIcon(icon: ImageVector, modifier: Modifier = Modifier, container: 
 /** Adapted from Orion ui/AiChat.kt Entrance at e561e91, GPL-3.0. Freshness is owned by Iris' line. */
 @Composable
 fun OrionMessageEntrance(user: Boolean, animate: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val motion by LocalAppSettings.current.bouncyAnimations.collectAsState()
-    val k = remember { Animatable(if (animate && motion) 0f else 1f) }
-    val spec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-    LaunchedEffect(Unit) { if (animate && motion) k.animateTo(1f, spec) else k.snapTo(1f) }
+    val moves = IrisMotion.level.moves
+    val k = remember { Animatable(if (animate) 0f else 1f) }
+    val spec = IrisMotion.moveOrFade(MaterialTheme.motionScheme.defaultSpatialSpec<Float>())
+    LaunchedEffect(Unit) { k.animateTo(1f, spec) }
     Box(modifier.fillMaxWidth().graphicsLayer {
-        alpha = k.value.coerceIn(0f, 1f); translationY = (1 - k.value) * 32.dp.toPx()
+        alpha = k.value.coerceIn(0f, 1f)
+        if (!moves) return@graphicsLayer
+        translationY = (1 - k.value) * 32.dp.toPx()
         scaleX = .92f + .08f * k.value; scaleY = scaleX
         transformOrigin = TransformOrigin(if (user) 1f else 0f, 1f)
     }) { content() }
@@ -166,14 +173,14 @@ fun orionTonal(c: Color): Pair<Color, Color> {
     return Color.hsl(hsl[0], (hsl[1] * .7f).coerceAtMost(.75f), if (light) .88f else .26f) to Color.hsl(hsl[0], hsl[1].coerceAtMost(.8f), if (light) .3f else .82f)
 }
 
-/** Decorative MaterialShape that slowly turns; used behind hub tiles and page heroes. Orion ui/Settings.kt Spinner; rests with motion off. */
+/** Decorative MaterialShape that slowly turns; used behind hub tiles and page heroes. Orion ui/Settings.kt Spinner; turns at the full motion level only. */
 @Composable
 fun OrionSpinner(shape: RoundedPolygon, color: Color, size: Dp, modifier: Modifier = Modifier, periodMs: Int = 24_000) {
-    val motion by LocalAppSettings.current.bouncyAnimations.collectAsState()
-    val turn by rememberInfiniteTransition(label = "spin").animateFloat(0f, if (motion) 360f else 0f, infiniteRepeatable(tween(periodMs, easing = LinearEasing)), label = "a")
+    val turn = if (IrisMotion.level.decorates) rememberInfiniteTransition(label = "spin").animateFloat(0f, 360f, infiniteRepeatable(tween(periodMs, easing = LinearEasing)), label = "a")
+        else remember { mutableFloatStateOf(0f) }
     // The outline is built once and the turn is applied in the draw phase only: ten of these turn on the hub at the same time.
     val outline = shape.toShape()
-    Box(modifier.size(size).graphicsLayer { rotationZ = turn }.background(color, outline))
+    Box(modifier.size(size).graphicsLayer { rotationZ = turn.value }.background(color, outline))
 }
 
 /**
@@ -266,13 +273,12 @@ fun OrionSharedScreen(shared: androidx.compose.animation.SharedTransitionScope, 
 @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
 private val PageResize = androidx.compose.animation.SharedTransitionScope.ResizeMode.scaleToBounds(androidx.compose.ui.layout.ContentScale.FillWidth, Alignment.TopCenter)
 
-/** The tile with [key] and the page with the same key grow into each other. Outside a shared screen, or with motion off, nothing happens. */
+/** The tile with [key] and the page with the same key grow into each other. Outside a shared screen, or without movement, nothing happens. */
 @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
 @Composable
 fun Modifier.orionSharedBounds(key: String?): Modifier {
     val shared = LocalOrionShared.current; val visibility = LocalOrionVisibility.current
-    val motion by LocalAppSettings.current.bouncyAnimations.collectAsState()
-    if (shared == null || visibility == null || key == null || !motion) return this
+    if (shared == null || visibility == null || key == null || !IrisMotion.level.moves) return this
     return with(shared) { this@orionSharedBounds.sharedBounds(rememberSharedContentState(key), visibility, resizeMode = PageResize) }
 }
 // endregion

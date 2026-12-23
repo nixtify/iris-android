@@ -72,9 +72,11 @@ class V2UiRenderTestNotice {
         compose.setContent {
             val settings = remember { AppSettings(context).apply { setBouncyAnimations(motion) } }
             CompositionLocalProvider(LocalAppSettings provides settings) {
-                AppTheme(darkTheme = dark, dynamicColor = false, amoled = amoled) {
-                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                        LazyColumn(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { items(chat.lines, key = { it.id }) { ConversationItem(it, chat) } }
+                app.iris.ui.motion.ProvideMotionLevel {
+                    AppTheme(darkTheme = dark, dynamicColor = false, amoled = amoled) {
+                        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                            LazyColumn(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { items(chat.lines, key = { it.id }) { ConversationItem(it, chat) } }
+                        }
                     }
                 }
             }

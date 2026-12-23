@@ -4,7 +4,6 @@ package com.anisync.android.presentation.home
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -59,6 +58,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.iris.ui.motion.IrisMotion
 import com.anisync.android.R
 import com.anisync.android.presentation.util.LocalAppSettings
 import kotlin.math.PI
@@ -97,7 +97,6 @@ private fun arcOffset(index: Int, count: Int, radius: Float): Offset {
 @Composable
 fun ShortcutMic(listening: Boolean, onClick: () -> Unit, onShortcut: (MicShortcut) -> Unit, modifier: Modifier = Modifier, onMenuOpen: () -> Unit = {}) {
     val settings = LocalAppSettings.current
-    val motion by settings.bouncyAnimations.collectAsStateWithLifecycle()
     val choices by settings.micShortcuts.collectAsStateWithLifecycle()
     val tap by rememberUpdatedState(onClick)
     val pick by rememberUpdatedState(onShortcut)
@@ -156,9 +155,9 @@ fun ShortcutMic(listening: Boolean, onClick: () -> Unit, onShortcut: (MicShortcu
             onLongClick(label = menuLabel) { show(); true }
         },
     ) {
-        FloatingMicButton(listening, onClick = {}, size = MicSize, menuActive = open && motion)
+        FloatingMicButton(listening, onClick = {}, size = MicSize, menuActive = open && IrisMotion.level.decorates)
         if (shown) Popup(alignment = Alignment.BottomEnd, onDismissRequest = { open = false }) {
-            ShortcutMenu(choices, focused, expanded = open, motion = motion, onPick = ::choose, onClosed = { shown = false })
+            ShortcutMenu(choices, focused, expanded = open, onPick = ::choose, onClosed = { shown = false })
         }
     }
 }
@@ -166,20 +165,23 @@ fun ShortcutMic(listening: Boolean, onClick: () -> Unit, onShortcut: (MicShortcu
 /**
  * The arc of targets. Its bottom end corner lies on the microphone's, so the targets fan out from the microphone's
  * centre, one after the other with a turn, and travel back the same way. The target under the finger swells, leans out
- * towards it and fills with colour while its neighbours step back; nothing is written next to it.
+ * towards it and fills with colour while its neighbours step back; nothing is written next to it. Without movement the
+ * targets fade in where they belong, and the colour alone marks the one under the finger.
  */
 @Composable
-internal fun ShortcutMenu(choices: List<MicShortcut>, focused: Int, expanded: Boolean, motion: Boolean, onPick: (MicShortcut) -> Unit, onClosed: () -> Unit = {}) {
+internal fun ShortcutMenu(choices: List<MicShortcut>, focused: Int, expanded: Boolean, onPick: (MicShortcut) -> Unit, onClosed: () -> Unit = {}) {
     val density = LocalDensity.current
     val targetSize = IconButtonDefaults.mediumContainerSize().width
+    val moves = IrisMotion.level.moves
     val out = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val travel = remember(choices.size) { List(choices.size) { Animatable(0f) } }
-    LaunchedEffect(expanded, motion) {
+    LaunchedEffect(expanded, moves) {
         coroutineScope {
             travel.forEachIndexed { index, progress ->
                 launch {
                     when {
-                        !motion -> progress.snapTo(if (expanded) 1f else 0f)
+                        !moves -> progress.animateTo(if (expanded) 1f else 0f, fade)
                         expanded -> { delay(index * 40L); progress.animateTo(1f, out) }
                         else -> { delay((travel.lastIndex - index) * 20L); progress.animateTo(0f, tween(140)) }
                     }
@@ -194,11 +196,11 @@ internal fun ShortcutMenu(choices: List<MicShortcut>, focused: Int, expanded: Bo
         choices.forEachIndexed { index, choice ->
             val rest = with(density) { arcOffset(index, choices.size, ArcRadius.toPx()) }
             val focus by animateFloatAsState(
-                targetValue = when { focused == index -> 1.3f; focused >= 0 -> 0.82f; else -> 1f },
-                animationSpec = if (motion) MaterialTheme.motionScheme.fastSpatialSpec() else snap(), label = "shortcut-focus",
+                targetValue = when { !moves -> 1f; focused == index -> 1.3f; focused >= 0 -> 0.82f; else -> 1f },
+                animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(), label = "shortcut-focus",
             )
             // 0 at rest, 1 under the finger: drives the lean outwards and the turn.
-            val pull by animateFloatAsState(if (focused == index) 1f else 0f, if (motion) MaterialTheme.motionScheme.defaultSpatialSpec() else snap(), label = "shortcut-pull")
+            val pull by animateFloatAsState(if (moves && focused == index) 1f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "shortcut-pull")
             FilledTonalIconButton(
                 onClick = { if (expanded) onPick(choice) },
                 // The microphone's own cookie shape; a press rounds it off.
@@ -209,13 +211,14 @@ internal fun ShortcutMenu(choices: List<MicShortcut>, focused: Int, expanded: Bo
                     .align(Alignment.BottomEnd)
                     .offset {
                         val centre = (MicSize / 2 - targetSize / 2).toPx()
-                        val p = travel[index].value
+                        val p = if (moves) travel[index].value else 1f
                         // Under the finger the target leans a little further out along its own direction.
                         val reach = p + pull * 0.08f
                         IntOffset((rest.x * reach - centre).roundToInt(), (rest.y * reach - centre).roundToInt())
                     }
                     .graphicsLayer {
                         val p = travel[index].value.coerceIn(0f, 1f)
+                        if (!moves) { alpha = p; return@graphicsLayer }
                         val scale = (0.4f + 0.6f * p) * focus
                         scaleX = scale; scaleY = scale
                         // A quarter turn on the way out, and a small one when it is aimed at.
