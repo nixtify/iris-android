@@ -3,6 +3,7 @@ package app.iris.core
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import app.iris.agent.host.HostActions
+import app.iris.local.Clocks
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
 import app.iris.local.LocalStore
@@ -13,6 +14,8 @@ import app.iris.local.Phone.exactAlarms
 import app.iris.local.Phone.restrictBattery
 import app.iris.local.Phone.shown
 import java.io.File
+import java.time.ZonedDateTime
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -91,6 +94,19 @@ class AndroidPhoneTest {
         allowNotifications(context, false)
         assertTrue(plan(timer.copy(remainingMs = 300_000)))
         assertTrue(alarms(context).isEmpty())
+    }
+
+    /** The clock app gives no receipt. The phone's next alarm is one, when it has the time and belongs to the app that was asked. */
+    @Test fun anAlarmIsConfirmedOnlyByTheClockAppThatWasAsked() {
+        Clocks.install(context, Clocks.ONE)
+        val at = ZonedDateTime.now().plusHours(2).withSecond(0).withNano(0)
+        val alarm = JSONObject().put("hour", at.hour).put("minute", at.minute).toString()
+        Clocks.setNext(context, at.toInstant().toEpochMilli(), Clocks.ONE)
+        assertEquals(true, phone.setAlarm(alarm))
+        for (app in listOf(Clocks.TWO, null)) {
+            Clocks.setNext(context, at.toInstant().toEpochMilli(), app)
+            assertEquals("$app", false, phone.setAlarm(alarm))
+        }
     }
 
     @Test fun restrictedBatteryUseMeansMaybeLate() {

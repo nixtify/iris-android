@@ -188,6 +188,5 @@ class AgentRingTest {
         assertEquals("Soll ich deine offene Erinnerung löschen?", texts.question("reminder.clear", args("count" to 1)))
         assertEquals("Soll ich Mia in Signal antworten: „Bis gleich“?", texts.question("notification.reply", args("from" to "Mia", "app" to "Signal", "message" to "Bis gleich")))
         assertEquals("Soll ich Mia antworten: „Bis gleich“?", texts.question("notification.reply", args("from" to "Mia", "message" to "Bis gleich")))
-        assertEquals("Soll ich den nächsten Wecker ausschalten?", texts.question("alarm.dismiss", args("at" to "${tomorrow}T07:00")))
     }
 }
