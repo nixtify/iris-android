@@ -25,8 +25,9 @@ internal class AgentParts(val core: IrisCore, val http: AgentHttp, val actions: 
  * Runs the core's turns one after the other. The core holds a lock for as long as a turn runs, and every call about a turn waits for
  * it, so none of them is made from the caller's thread: a caller only suspends.
  *
- * A turn that is cancelled stops its request to the model first; an action already running is finished, because half an action is
- * worse than a late answer. The cancelled caller returns when the core let go, and only then the next turn begins.
+ * A turn that is cancelled stops its request to the model and its lookups; an action that changes something and already runs is
+ * finished, because half an action is worse than a late answer. The cancelled caller returns when the core let go, and only then the
+ * next turn begins.
  */
 internal class AgentTurns(private val load: () -> AgentParts?) {
     constructor(context: Context) : this({ CoreBridge.agent(context) })

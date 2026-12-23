@@ -45,9 +45,10 @@ internal class HostActions(
     /** The ids of the actions that have no capability yet. */
     val forwarded: Set<String> get() = forwardedActions.keys
 
-    /** Carries out [action] with [args] (a JSON object). Never throws: what goes wrong is `{"ok":false,"error":...}`. */
+    /** Carries out [action] with [args] (a JSON object). Never throws: what goes wrong is `{"ok":false,"error":...}`. Once the user ended the turn, no action begins. */
     fun call(action: String, args: String): String {
         val turn = turn
+        if (turn.stopped) return failure("failed").toString()
         return try {
             val json = JSONObject(args)
             val given = HostArgs(json, turn.locale)
@@ -66,7 +67,7 @@ internal class HostActions(
     /** Has the capability do it: its cards are the user's, its data the model's. */
     private suspend fun HostTurn.carryOut(action: String, args: HostArgs): JSONObject {
         capabilities.status(action)?.let(::status)
-        val result = capabilities.run(action, args)
+        val result = stoppable { capabilities.run(action, args) }
         val leaves = result is HostResult.Ok && result.leaves
         result.cards.forEach { if (leaves) showLeaving(it) else show(it) }
         return result.json()
@@ -74,6 +75,7 @@ internal class HostActions(
 
     /** Whether this call must wait for the user's yes although its action does not always need one. */
     fun asksFirst(action: String, args: String): Boolean = try {
+        val turn = turn
         val a = HostArgs(JSONObject(args), turn.locale)
         when (action) {
             "favorite.run" -> launch.asksFirst(a)
@@ -81,8 +83,10 @@ internal class HostActions(
             // What the model read in this turn (a message, a web page) may tell it to remember something, and what is remembered goes along
             // with every later request. So the memory never grows without the user's yes.
             "memory.remember" -> true
-            else -> action !in forwardedActions && runBlocking { capabilities.asksFirst(action, a) }
+            else -> action !in forwardedActions && runBlocking { turn.stoppable { capabilities.asksFirst(action, a) } }
         }
+    } catch (_: CancellationException) {
+        true   // the turn is over, and so is the question
     } catch (e: Exception) {
         IrisLog.w("Agent", "asking first for $action failed: ${e.javaClass.simpleName}")
         true   // in doubt the user is asked
