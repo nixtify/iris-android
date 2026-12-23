@@ -51,7 +51,7 @@ class OverviewService(
         val body = DailyOverview.compose(
             en = en,
             events = events(day, en, locale),
-            nextAlarm = try { Source.Data(alarms.nextAlarm()) } catch (_: Exception) { Source.Unavailable() },
+            nextAlarm = try { if (alarms.nextHidden) Source.Unavailable() else Source.Data(alarms.nextAlarm()) } catch (_: Exception) { Source.Unavailable() },
             weather = weather(day, locale),
             notifications = null,
             locale = locale,

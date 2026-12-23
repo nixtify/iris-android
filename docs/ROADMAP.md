@@ -64,6 +64,7 @@ hier ein.
 | Mehrere Tool-Aufrufe pro Runde (A2) | im Core (#20), lesende Aktionen laufen gleichzeitig, und in der App; ob ein echtes Modell seine Aufrufe bündelt, zeigt erst ein Lauf mit Schlüssel |
 | Modelle, die nur reden (Lumo, Ende-zu-Ende-verschlüsselte, solche ohne Tools) | das Handy antwortet, Gespräch und Wissensfragen gehen nach den Schaltern in den Einstellungen an das Modell; handeln können sie nicht |
 | Design-Spec (J0) | `docs/DESIGN.md` mit Skizzen (22.12.); acht Punkte darin gelten vorläufig, bis sie einzeln bestätigt sind |
+| Timer und Erinnerungen (1.15) | klingeln ab Android 13 ohne Nachfrage auf die Minute und werden nach Neustart, Update, Uhr- und Zonenwechsel neu geplant. Ausnahme: Ist der Akku für Iris eingeschränkt, kommen sie vielleicht zu spät, nach einem Neustart erst, wenn Iris geöffnet wird. Iris meldet nur als gestellt, was sie zeigen darf, sonst steht eine Karte mit dem Weg zur Einstellung unter der Antwort. Auf einem echten Gerät noch nicht geprüft |
 | Notizen | flache Liste, je Notiz max. 200 Zeichen |
 | Listen | Einträge mit Haken, keine Mengen, keine Abschnitte |
 | Gedächtnis | einzelne Fakten bis 200 Zeichen, bis 8 KiB im Prompt |
