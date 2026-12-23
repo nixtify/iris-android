@@ -44,9 +44,10 @@ internal class HostActions(
     /** The ids of the actions that have no capability yet. */
     val forwarded: Set<String> get() = forwardedActions.keys
 
-    /** Carries out [action] with [args] (a JSON object). Never throws: what goes wrong is `{"ok":false,"error":...}`. */
+    /** Carries out [action] with [args] (a JSON object). Never throws: what goes wrong is `{"ok":false,"error":...}`. Once the turn is over, no action begins ([goesOn] is the exception). */
     fun call(action: String, args: String): String {
         val turn = turn
+        if (turn.stopped && !turn.goesOn(action)) return failure("failed").toString()
         return try {
             val json = JSONObject(args)
             val given = HostArgs(json, turn.locale)
@@ -62,10 +63,16 @@ internal class HostActions(
         }.toString()
     }
 
+    /**
+     * "Open the gallery and turn the torch on": the gallery covers the chat, and that ends the turn. What the same answer of the model
+     * still asks for is carried out all the same, until the user ends the turn. Lookups are not: nobody reads what they find.
+     */
+    private fun HostTurn.goesOn(action: String): Boolean = coveredByItsApp && !capabilities.endsWithTurn(action)
+
     /** Has the capability do it: its cards are the user's, its data the model's. */
     private suspend fun HostTurn.carryOut(action: String, args: HostArgs): JSONObject {
         capabilities.status(action)?.let(::status)
-        val result = capabilities.run(action, args)
+        val result = if (goesOn(action)) capabilities.run(action, args) else stoppable { capabilities.run(action, args) }
         val leaves = result is HostResult.Ok && result.leaves
         result.cards.forEach { if (leaves) showLeaving(it) else show(it) }
         return result.json()
@@ -73,12 +80,15 @@ internal class HostActions(
 
     /** Whether this call must wait for the user's yes although its action does not always need one. */
     fun asksFirst(action: String, args: String): Boolean = try {
+        val turn = turn
         val a = HostArgs(JSONObject(args), turn.locale)
         when (action) {
             "favorite.run" -> launch.asksFirst(a)
             "lyrics.show" -> knowledge.lyricsAskFirst()
-            else -> action !in forwardedActions && runBlocking { capabilities.asksFirst(action, a) }
+            else -> action !in forwardedActions && runBlocking { if (turn.goesOn(action)) capabilities.asksFirst(action, a) else turn.stoppable { capabilities.asksFirst(action, a) } }
         }
+    } catch (_: CancellationException) {
+        true   // the turn is over, and so is the question
     } catch (e: Exception) {
         IrisLog.w("Agent", "asking first for $action failed: ${e.javaClass.simpleName}")
         true   // in doubt the user is asked

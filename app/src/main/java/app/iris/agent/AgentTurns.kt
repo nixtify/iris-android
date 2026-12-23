@@ -3,6 +3,7 @@ package app.iris.agent
 import android.content.Context
 import app.iris.agent.host.HostActions
 import app.iris.agent.host.HostTurn
+import app.iris.agent.host.LineEnd
 import app.iris.brain.BrainRuntime
 import app.iris.core.CoreBridge
 import kotlinx.coroutines.CancellationException
@@ -11,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -25,8 +27,9 @@ internal class AgentParts(val core: IrisCore, val http: AgentHttp, val actions: 
  * Runs the core's turns one after the other. The core holds a lock for as long as a turn runs, and every call about a turn waits for
  * it, so none of them is made from the caller's thread: a caller only suspends.
  *
- * A turn that is cancelled stops its request to the model first; an action already running is finished, because half an action is
- * worse than a late answer. The cancelled caller returns when the core let go, and only then the next turn begins.
+ * A turn that is cancelled stops its request to the model and its lookups; an action that changes something and already runs is
+ * finished, because half an action is worse than a late answer. The cancelled caller returns when the core let go, and only then the
+ * next turn begins.
  */
 internal class AgentTurns(private val load: () -> AgentParts?) {
     constructor(context: Context) : this({ CoreBridge.agent(context) })
@@ -52,6 +55,7 @@ internal class AgentTurns(private val load: () -> AgentParts?) {
     private suspend fun run(host: HostTurn, sending: () -> Unit, call: (IrisCore) -> String): AgentResult? = one.withLock {
         begun++
         val parts = withContext(Dispatchers.IO) { load() } ?: return null
+        host.end = currentCoroutineContext()[LineEnd]
         parts.actions.turn = host
         parts.http.begin { host.text.working(); sending() }
         val running = calls.async { carriedOut(parts, host, call) }

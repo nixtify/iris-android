@@ -14,7 +14,7 @@ import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.TimeUnit
-import kotlin.time.Duration
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
@@ -22,6 +22,8 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -41,23 +43,12 @@ import org.robolectric.shadows.ShadowLog
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
 class AgentCapabilitiesTest {
-    private class Example(
-        override val action: String,
-        override val limit: Duration = 20.seconds,
-        override val status: Int? = null,
-        private val asks: suspend () -> Boolean = { false },
-        private val work: suspend (HostArgs) -> HostResult = { HostResult.Ok() },
-    ) : Capability {
-        override suspend fun run(args: HostArgs) = work(args)
-        override suspend fun asksFirst(args: HostArgs) = asks()
-    }
-
     private fun args(vararg values: Pair<String, Any>) = HostArgs(JSONObject(mapOf(*values)), Locale.GERMAN)
     private fun card(title: String) = ChatCard.Status(StatusKind.CALCULATION, title)
     private suspend fun Capabilities.answer(action: String, vararg values: Pair<String, Any>) = run(action, args(*values)).json().toString()
 
     @Test fun twoCapabilitiesForOneActionAreAnErrorAtTheStart() {
-        val e = assertThrows(IllegalArgumentException::class.java) { Capabilities(setOf(Example("tea.brew"), Example("tea.brew"), Example("tea.pour"))) }
+        val e = assertThrows(IllegalArgumentException::class.java) { Capabilities(setOf(ExampleCapability("tea.brew"), ExampleCapability("tea.brew"), ExampleCapability("tea.pour"))) }
         assertTrue(e.message, e.message!!.contains("tea.brew") && !e.message!!.contains("tea.pour"))
     }
 
@@ -68,7 +59,7 @@ class AgentCapabilitiesTest {
     }
 
     @Test fun anExceptionIsAFailureAndTheLogSaysNothingPrivate() = runBlocking {
-        val broken = Capabilities(setOf(Example("tea.brew", asks = { error("Oma") }) { throw IllegalStateException("Oma mag " + it.required("kind")) }))
+        val broken = Capabilities(setOf(ExampleCapability("tea.brew", asks = { error("Oma") }) { throw IllegalStateException("Oma mag " + it.required("kind")) }))
         assertEquals("""{"ok":false,"error":"failed"}""", broken.answer("tea.brew", "kind" to "Kamille"))
         assertTrue("in doubt the user is asked", broken.asksFirst("tea.brew", args()))
         val log = ShadowLog.getLogs().filter { it.tag == "Iris.Capability" }
@@ -79,26 +70,26 @@ class AgentCapabilitiesTest {
     @Test fun nobodyWaitsLongerThanTheLimit() = runBlocking {
         val never = CountDownLatch(1)
         // one that can be cancelled, and one that hangs in a call that cannot
-        val slow = Capabilities(setOf(Example("tea.brew", 100.milliseconds) { awaitCancellation() }, Example("tea.pour", 100.milliseconds) { never.await(); HostResult.Ok() }))
+        val slow = Capabilities(setOf(ExampleCapability("tea.brew", 100.milliseconds) { awaitCancellation() }, ExampleCapability("tea.pour", 100.milliseconds) { never.await(); HostResult.Ok() }))
         try {
             withTimeout(10.seconds) { for (action in slow.actions) assertEquals(action, """{"ok":false,"error":"failed"}""", slow.answer(action)) }
         } finally { never.countDown() }
         // the limit is the capability's own
-        val patient = Capabilities(setOf(Example("tea.brew", 100.milliseconds), Example("tea.pour") { delay(300); HostResult.Ok() }))
+        val patient = Capabilities(setOf(ExampleCapability("tea.brew", 100.milliseconds), ExampleCapability("tea.pour") { delay(300); HostResult.Ok() }))
         assertEquals("""{"ok":true}""", patient.answer("tea.pour"))
     }
 
     @Test fun aTimeLimitInsideACapabilityIsAFailureNotACancellation() = runBlocking {
-        val inner = Capabilities(setOf(Example("tea.brew") { withTimeout(20) { awaitCancellation() } }))
+        val inner = Capabilities(setOf(ExampleCapability("tea.brew") { withTimeout(20) { awaitCancellation() } }))
         assertEquals("""{"ok":false,"error":"failed"}""", inner.answer("tea.brew"))
     }
 
     @Test fun whoeverIsCancelledStaysCancelled() = runBlocking {
         val started = CompletableDeferred<Unit>(); val ended = CompletableDeferred<Throwable?>()
-        val capabilities = Capabilities(setOf(Example("tea.brew") {
+        val capabilities = Capabilities(setOf(ExampleCapability("tea.brew", endsWithTurn = true) {
             started.complete(Unit)
             try { awaitCancellation() } catch (e: Throwable) { ended.complete(e); throw e }
-        }, Example("tea.pour") { throw CancellationException("the user ended the turn") }))
+        }, ExampleCapability("tea.pour") { throw CancellationException("the user ended the turn") }))
         val outcome = CompletableDeferred<String>()
         val caller = launch { try { outcome.complete(capabilities.answer("tea.brew")) } catch (e: CancellationException) { outcome.complete("cancelled"); throw e } }
         started.await(); caller.cancel()
@@ -109,10 +100,35 @@ class AgentCapabilitiesTest {
         assertTrue(ShadowLog.getLogs().none { it.tag == "Iris.Capability" })
     }
 
+    @Test fun whatChangesSomethingIsFinishedForACancelledCallerAndItsResultCounts() = runBlocking {
+        val started = CompletableDeferred<Unit>(); val goOn = CompletableDeferred<Unit>()
+        val capabilities = Capabilities(setOf(ExampleCapability("tea.brew") { started.complete(Unit); goOn.await(); HostResult.Ok(JSONObject().put("cups", 2)) }))
+        val outcome = CompletableDeferred<String>()
+        val caller = launch { outcome.complete(capabilities.answer("tea.brew")) }
+        started.await(); caller.cancel(); goOn.complete(Unit)
+        assertEquals("""{"ok":true,"cups":2}""", withTimeout(10.seconds) { outcome.await() })
+    }
+
+    @Test fun whoeverIsCancelledAlreadyBeginsNothing() = runBlocking {
+        val begun = AtomicInteger()
+        val capabilities = Capabilities(setOf(ExampleCapability("tea.brew") { begun.incrementAndGet(); HostResult.Ok() }))
+        launch { coroutineContext.cancel(); capabilities.answer("tea.brew") }.join()
+        assertEquals(0, begun.get())
+    }
+
+    /** Asking changes nothing, also where the action does. */
+    @Test fun askingFirstEndsWithItsCaller() = runBlocking {
+        val started = CompletableDeferred<Unit>(); val never = CountDownLatch(1)
+        val capabilities = Capabilities(setOf(ExampleCapability("tea.brew", 60.seconds, asks = { started.complete(Unit); never.await(); false })))
+        val caller = launch { capabilities.asksFirst("tea.brew", args()) }
+        started.await()
+        try { withTimeout(10.seconds) { caller.cancelAndJoin() } } finally { never.countDown() }
+    }
+
     @Test fun fourLookupsRunAtTheSameTimeAwayFromTheMainThreadAndEachHasItsOwnCards() = runBlocking {
         val together = CyclicBarrier(4)
         val threads = Collections.synchronizedSet(mutableSetOf<Thread>())
-        val capabilities = Capabilities(setOf(Example("tea.brew") {
+        val capabilities = Capabilities(setOf(ExampleCapability("tea.brew") {
             threads += Thread.currentThread()
             together.await(10, TimeUnit.SECONDS)
             HostResult.Ok(JSONObject().put("kind", it.required("kind")), listOf(card(it.required("kind"))))
@@ -129,9 +145,9 @@ class AgentCapabilitiesTest {
     @Test fun theTurnShowsTheStatusLineWhileItRunsAndTheCardsAfterwards() {
         val seen = Collections.synchronizedList(mutableListOf<String?>())
         val context = ApplicationProvider.getApplicationContext<Application>()
-        val actions = HostActions(context, capabilities = lazy { Capabilities(setOf(Example("tea.brew", status = R.string.agent_status_weather) {
+        val actions = HostActions(context, capabilities = lazy { Capabilities(setOf(ExampleCapability("tea.brew", status = R.string.agent_status_weather) {
             HostResult.Ok(JSONObject().put("seen", seen.size).put("lang", it.locale.language), listOf(card("Kamille")))
-        }, Example("tea.pour") { HostResult.Failed(HostResult.Code.DENIED, cards = listOf(card("Erlauben"))) })) })
+        }, ExampleCapability("tea.pour") { HostResult.Failed(HostResult.Code.DENIED, cards = listOf(card("Erlauben"))) })) })
         actions.turn = HostTurn(context, "en", object : TurnView {
             override fun status(text: String?) { seen += text }
             override fun leaving(card: ChatCard) = error("nothing takes the screen")
