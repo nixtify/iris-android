@@ -50,6 +50,10 @@ class IrisApplication : Application(), SingletonImageLoader.Factory {
 
         org.stypox.dicio.iris.memory.MemoryStore.install(this)
 
+        // "Force stop" removes an app's alarms, and Iris may be opened again through the assistant's window or the tile, not only
+        // through its home page: whatever starts the process, open timers and reminders are planned again.
+        app.iris.local.ReminderScheduler.replanSoon(this)
+
         appIconManager.bindTo(androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle)
     }
 

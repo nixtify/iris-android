@@ -25,7 +25,14 @@ data class Reply(
     val remedy: Remedy? = null,
     /** Nobody answered and nothing was done: the same line can be sent again as it is. */
     val retry: Boolean = false,
-)
+) {
+    /** This reply with [extra] below its other cards. */
+    internal fun withCard(extra: ChatCard?): Reply = when {
+        extra == null -> this
+        card == null -> copy(card = extra)
+        else -> copy(moreCards = moreCards + extra)
+    }
+}
 
 /** A place in the app that helps with a failure. */
 enum class Remedy { AI_SETTINGS }
