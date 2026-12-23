@@ -84,7 +84,10 @@ fun MemoryScreen(
             } else {
                 state.facts.forEach { fact ->
                     SwipeToDelete(fact, onDelete = { viewModel.remove(fact) }) {
-                        SettingsItem(icon = Icons.Outlined.Psychology, title = fact, onClick = {})
+                        SettingsItem(
+                            icon = Icons.Outlined.Psychology, title = fact, onClick = {},
+                            trailingContent = { IconButton(onClick = { viewModel.remove(fact) }) { Icon(Icons.Outlined.Delete, stringResource(R.string.memory_delete_entry, fact)) } },
+                        )
                     }
                 }
             }

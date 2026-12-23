@@ -15,6 +15,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -96,6 +97,12 @@ class V2UiRenderTestMemory {
         confirm()
         assertEquals("fact_3: Trinkt gerne Tee", entries().last())
         compose.onNodeWithTag("iris-dialog").assertDoesNotExist()
+    }
+
+    @Test fun aButtonDeletesWithoutSwiping() {
+        fill(); open()
+        compose.onNodeWithContentDescription("„fact_3: Fakt 3“ löschen").performScrollTo().performClick(); settle()
+        assertEquals(List(40) { it + 1 }.minus(3).map { "fact_$it: Fakt $it" }, entries())
     }
 
     @Test @Config(qualifiers = "de-rDE-w320dp-h640dp-xhdpi") fun theReasonFitsOnASmallScreenWithLargeText() {

@@ -240,10 +240,11 @@
     <string name="memory_empty_desc">Say "remember that …" to Iris, or add a fact below.</string>
     <string name="memory_add_label">A short fact (max 140 characters)</string>
     <string name="memory_add">Add</string>
-    <string name="memory_page_full">The memory holds at most %1$d entries. Delete one first (swipe left); your text stays here until then.</string>
+    <string name="memory_page_full">The memory holds at most %1$d entries. Delete one first; your text stays here until then.</string>
     <string name="memory_page_refused">That cannot be stored. A fact needs at least one letter or digit.</string>
     <string name="memory_clear">Forget everything</string>
     <string name="memory_delete">Delete</string>
+    <string name="memory_delete_entry">Delete “%1$s”</string>
     <string name="memory_section_log">Conversation log</string>
     <string name="memory_log_enable">Keep a conversation log</string>
     <string name="memory_log_enable_desc">Last 500 exchanges, on this phone only.</string>
