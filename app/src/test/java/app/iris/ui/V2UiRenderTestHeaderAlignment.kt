@@ -1,6 +1,7 @@
 package app.iris.ui
 
 import android.app.Application
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.Icons
@@ -36,7 +37,7 @@ class V2UiRenderTestHeaderAlignment {
             val settings = remember { AppSettings(ApplicationProvider.getApplicationContext<Application>()) }
             CompositionLocalProvider(LocalAppSettings provides settings) {
                 com.anisync.android.ui.theme.AppTheme(darkTheme = false, dynamicColor = false) {
-                    CollapsingTopBarScaffold(title = title, onBackClick = null, pinnedTitle = true, actions = {
+                    CollapsingTopBarScaffold(title = title, onBackClick = null, scrollableState = rememberLazyListState(), pinnedTitle = true, actions = {
                         IconButton(onClick = {}, modifier = Modifier.testTag("action")) { Icon(Icons.Outlined.Settings, null) }
                     }) { }
                 }
