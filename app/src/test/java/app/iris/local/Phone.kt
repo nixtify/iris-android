@@ -140,6 +140,12 @@ internal object Phone {
     /** Everything a notification says, as somebody reads it who holds the phone. */
     fun words(notification: Notification): String = notification.extras.run { keySet().joinToString("\n") { "$it: ${get(it)}" } }
 
+    /**
+     * A database of this test's own. The open one outlives a test, with its entries and with the storage of the test that opened it,
+     * which is another one than [ClosedStorage]. To be called before the first [LocalStore] of a test is made.
+     */
+    fun freshDatabase() = ReflectionHelpers.setStaticField(LocalStore::class.java, "database", null)
+
     /** The file Iris can read before the unlocking. */
     fun plan(context: Application) = File(context.createDeviceProtectedStorageContext().filesDir, RingPlan.FILE)
 

@@ -30,6 +30,7 @@ class RingStartTest {
     @After fun tearDown() { MemoryContext.provider = { "" }; Thread.setDefaultUncaughtExceptionHandler(handler) }
 
     @Test fun beforeTheUnlockingNothingButTheAlarmsRuns() {
+        Phone.freshDatabase()
         // the start itself would have failed at the first setting it reads
         assertTrue(runCatching { context.getSharedPreferences("anisync_settings", Context.MODE_PRIVATE) }.exceptionOrNull() is IllegalStateException)
         Phone.allowNotifications(context)
@@ -44,8 +45,7 @@ class RingStartTest {
         MemoryStore.write(context, "- Beispiel: ja")
         assertFalse("not caught up yet", MemoryContext.provider().contains("Beispiel"))
         val entry = LocalEntry(id = "r", kind = EntryKind.REMINDER, title = "Beispiel", dueAt = soon + 600_000)
-        // the database outlives a test: what an earlier one left would be planned too
-        LocalStore(context).run { all().forEach { delete(it.id) }; put(entry) }
+        LocalStore(context).put(entry)
         Phone.loseAlarms(context)
         repeat(2) { Phone.sends(context, Intent.ACTION_USER_UNLOCKED) }
         assertTrue("the rest of the start is caught up", MemoryContext.provider().contains("Beispiel"))
