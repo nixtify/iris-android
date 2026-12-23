@@ -7,6 +7,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -75,12 +76,37 @@ class V2UiRenderTestMenus {
         stage.tab(LIST_ITEM)
         assertEquals("Listen", title())
         assertEquals(BAR, header, .5f)
+        // Where it was left, from the first moment and without rows rising into place.
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("library-tab-NOTE").performClick()
+        compose.mainClock.advanceTimeBy(64)
+        assertEquals(note, stage.top("entry-NOTE-6"), .5f)
+        compose.mainClock.autoAdvance = true
+        stage.settle()
+        // Further down: closed, also when it was open.
+        stage.tab(LIST_ITEM)
         stage.drag(100f)
         assertEquals(OPEN, header, .5f)
-        // Further down: closed, and where it was left.
         stage.tab(NOTE)
         assertEquals(BAR, header, .5f)
         assertEquals(note, stage.top("entry-NOTE-6"), .5f)
+    }
+
+    /** Name and header move as one while the page changes and the header closes at the same time. */
+    @Test fun theNameKeepsToTheHeaderWhileThePagesChange() {
+        stage.fill(); stage.show(NOTE)
+        stage.drag(-300f)
+        fun name() = compose.onAllNodesWithText("Notizen").fetchSemanticsNodes().first { it.config.getOrNull(SemanticsProperties.TestTag) == "page-title" }.boundsInRoot.center.y / compose.density.density
+        val bar = name()
+        stage.tab(LIST_ITEM); stage.drag(100f)
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("library-tab-NOTE").performClick()
+        repeat(40) {
+            compose.mainClock.advanceTimeByFrame()
+            val left = header - BAR
+            assertTrue("With $left dp to go the name is at ${name()} dp, in the bar it is at $bar", name() - bar in -.5f..left + .5f)
+        }
+        compose.mainClock.autoAdvance = true
     }
 
     /** The list that was left still runs up to its start, but it is no longer the one under the header. */

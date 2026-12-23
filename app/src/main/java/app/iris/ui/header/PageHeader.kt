@@ -82,7 +82,9 @@ fun PageHeader(title: PageTitle, collapseFraction: Float, statusBar: Dp, onBack:
     Box(modifier.fillMaxSize().drawBehind { drawRect(Brush.verticalGradient(listOf(tint, page))) }.clipToBounds()) {
         AnimatedContent(
             targetState = title, contentKey = { it.name }, label = "page-title",
-            transitionSpec = { fadeIn(motion.defaultEffectsSpec()) togetherWith fadeOut(motion.defaultEffectsSpec()) },
+            // The old name goes faster than the new one comes: they stand in the same place.
+            // Without a size transform: the height is the header's, and a second animation of it would pull the name out of place.
+            transitionSpec = { (fadeIn(motion.slowEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec())) using null },
         ) { TitleAndShape(it, collapseFraction, statusBar) }
         IconButton(onClick = onBack, Modifier.padding(start = Inset, top = statusBar + Inset).testTag("page-back")) {
             Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.local_back), tint = MaterialTheme.colorScheme.onSurface)
