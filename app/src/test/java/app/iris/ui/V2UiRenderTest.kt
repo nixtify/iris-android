@@ -56,7 +56,7 @@ class V2UiRenderTest {
     @Composable private fun Theme(dark: Boolean = false, motion: Boolean = false, content: @Composable () -> Unit) {
         val settings = remember(motion) { AppSettings(context).apply { setBouncyAnimations(motion) } }
         CompositionLocalProvider(LocalAppSettings provides settings) {
-            com.anisync.android.ui.theme.AppTheme(darkTheme = dark, dynamicColor = false) { content() }
+            app.iris.ui.motion.ProvideMotionLevel { com.anisync.android.ui.theme.AppTheme(darkTheme = dark, dynamicColor = false) { content() } }
         }
     }
     private fun capture(name: String, node: SemanticsNodeInteraction = compose.onRoot()) {
@@ -112,7 +112,7 @@ class V2UiRenderTest {
         compose.onNodeWithText(context.getString(R.string.settings_personal_title)).assertDoesNotExist()
         capture("settings-hub")
         val field = compose.onNode(hasSetTextAction())
-        val before = field.fetchSemanticsNode().boundsInRoot.top
+        compose.mainClock.advanceTimeBy(1000); val before = field.fetchSemanticsNode().boundsInRoot.top // the page has risen into place
         field.performTextInput("Speicher")
         compose.runOnIdle { assertEquals(before, field.fetchSemanticsNode().boundsInRoot.top) }
         capture("settings-search")
@@ -121,7 +121,7 @@ class V2UiRenderTest {
         compose.setContent { Theme {
             val choices by LocalAppSettings.current.micShortcuts.collectAsState()
             Box(Modifier.background(MaterialTheme.colorScheme.background).padding(16.dp).testTag("arc-preview")) {
-                com.anisync.android.presentation.home.ShortcutMenu(choices, -1, expanded = true, motion = false, onPick = {})
+                com.anisync.android.presentation.home.ShortcutMenu(choices, -1, expanded = true, onPick = {})
                 com.anisync.android.presentation.home.FloatingMicButton(false, {}, Modifier.align(Alignment.BottomEnd))
             }
         } }
@@ -227,7 +227,7 @@ class V2UiRenderTest {
         var focus by mutableIntStateOf(-1)
         compose.setContent { Theme {
             val choices by LocalAppSettings.current.micShortcuts.collectAsState()
-            com.anisync.android.presentation.home.ShortcutMenu(choices, focus, expanded = true, motion = false, onPick = {})
+            com.anisync.android.presentation.home.ShortcutMenu(choices, focus, expanded = true, onPick = {})
         } }
         compose.onNodeWithContentDescription(context.getString(R.string.local_reminders)).assertExists()
         compose.onNodeWithText(context.getString(R.string.local_reminders)).assertDoesNotExist()
@@ -250,7 +250,7 @@ class V2UiRenderTest {
             Box(Modifier.size(320.dp).background(MaterialTheme.colorScheme.background).testTag("arc-animation")) {
                 Box(Modifier.align(Alignment.BottomEnd).padding(32.dp)) {
                     Box {
-                        com.anisync.android.presentation.home.ShortcutMenu(choices, focus, expanded = expanded, motion = true, onPick = {})
+                        com.anisync.android.presentation.home.ShortcutMenu(choices, focus, expanded = expanded, onPick = {})
                         com.anisync.android.presentation.home.FloatingMicButton(false, {}, Modifier.align(Alignment.BottomEnd), menuActive = expanded)
                     }
                 }
@@ -282,7 +282,7 @@ class V2UiRenderTest {
     @Test fun cloudSelectsTheOriginalCandidateWithoutAHintHeading() {
         var picked: Clarifier.Offer? = null
         compose.setContent { Theme { Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-            ClarifyCloud(offers(), false, { picked = it }, {}, Modifier.align(Alignment.BottomStart))
+            ClarifyCloud(offers(), { picked = it }, {}, Modifier.align(Alignment.BottomStart))
         } } }
         compose.onNodeWithTag("clarify-alarm_set").performClick()
         compose.runOnIdle { assertEquals("alarm_set", picked?.label); assertEquals("stelle einen wackwb", picked?.text) }
@@ -291,7 +291,7 @@ class V2UiRenderTest {
     }
     @Test fun swipingDownDismissesTheWholeGroup() {
         var dismissed = false
-        compose.setContent { Theme { ClarifyCloud(offers(), false, {}, { dismissed = true }) } }
+        compose.setContent { Theme { ClarifyCloud(offers(), {}, { dismissed = true }) } }
         compose.onNodeWithTag("clarification-cloud").performTouchInput { swipe(center, center + Offset(0f, 180f), 500) }
         compose.runOnIdle { assertTrue(dismissed) }
     }
@@ -304,7 +304,7 @@ class V2UiRenderTest {
     @Composable private fun CloudPreview(dark: Boolean) {
         Theme(dark) { Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             Column(Modifier.align(Alignment.BottomStart).padding(bottom = 24.dp)) {
-                ClarifyCloud(offers(), false, {}, {})
+                ClarifyCloud(offers(), {}, {})
                 Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     FloatingComposer("stelle einen wackwb", {}, {}, com.anisync.android.data.NavBarStyle.FLOATING, 28f, Modifier.weight(1f))
                     FilledTonalIconButton(onClick = {}, modifier = Modifier.size(56.dp)) { Icon(Icons.Outlined.GraphicEq, null) }
@@ -314,8 +314,8 @@ class V2UiRenderTest {
     }
     @Test fun theOuterContourActuallyMovesWhenMotionIsEnabled() {
         compose.mainClock.autoAdvance = false
-        compose.setContent { Theme { Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-            ClarifyCloud(offers(), true, {}, {}, Modifier.align(Alignment.BottomStart))
+        compose.setContent { Theme(motion = true) { Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            ClarifyCloud(offers(), {}, {}, Modifier.align(Alignment.BottomStart))
         } } }
         compose.mainClock.advanceTimeBy(500)
         val first = compose.onNodeWithTag("clarification-cloud").captureToImage().asAndroidBitmap()
@@ -341,7 +341,7 @@ class V2UiRenderTest {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, 1.6f)) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                    ClarifyCloud(listOf(Clarifier.Offer("Nächste Unterrichtsstunde und ihren Raum anzeigen", "school_next_lesson", "stunde")), false, {}, {}, Modifier.align(Alignment.BottomStart))
+                    ClarifyCloud(listOf(Clarifier.Offer("Nächste Unterrichtsstunde und ihren Raum anzeigen", "school_next_lesson", "stunde")), {}, {}, Modifier.align(Alignment.BottomStart))
                 }
             }
         } }
@@ -364,7 +364,7 @@ class V2UiRenderTest {
     @Test fun shortcutTargetsComeToRestOnceTheyHaveArrived() {
         compose.mainClock.autoAdvance = false
         compose.setContent { Theme(motion = true) {
-            com.anisync.android.presentation.home.ShortcutMenu(com.anisync.android.presentation.home.MicShortcut.entries.take(4), -1, expanded = true, motion = true, onPick = {})
+            com.anisync.android.presentation.home.ShortcutMenu(com.anisync.android.presentation.home.MicShortcut.entries.take(4), -1, expanded = true, onPick = {})
         } }
         compose.mainClock.advanceTimeBy(1600)
         val first = compose.onNodeWithTag("shortcut-target-1").fetchSemanticsNode().boundsInRoot
@@ -376,7 +376,7 @@ class V2UiRenderTest {
         compose.setContent { Theme {
             val choices by LocalAppSettings.current.micShortcuts.collectAsState()
             Box(Modifier.background(MaterialTheme.colorScheme.background).padding(16.dp).testTag("arc-preview")) {
-                com.anisync.android.presentation.home.ShortcutMenu(choices, focus, expanded = true, motion = false, onPick = {})
+                com.anisync.android.presentation.home.ShortcutMenu(choices, focus, expanded = true, onPick = {})
                 com.anisync.android.presentation.home.FloatingMicButton(false, {}, Modifier.align(Alignment.BottomEnd))
             }
         } }

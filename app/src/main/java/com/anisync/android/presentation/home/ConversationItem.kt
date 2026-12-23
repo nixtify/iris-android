@@ -15,8 +15,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.collectAsState
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -24,7 +22,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.ui.graphics.TransformOrigin
-import com.anisync.android.presentation.util.LocalAppSettings
+import app.iris.ui.motion.IrisMotion
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -47,7 +45,6 @@ import com.anisync.android.R
  */
 @Composable
 fun ConversationItem(line: Line, modifier: Modifier = Modifier, help: @Composable (Line) -> Unit, card: @Composable (app.iris.assistant.ChatCard) -> Unit) {
-    val motion by LocalAppSettings.current.bouncyAnimations.collectAsState()
     val animate = remember { val f = line.fresh; line.fresh = false; f }
     com.anisync.android.presentation.components.orion.OrionMessageEntrance(line.speaker == Speaker.USER, animate, modifier) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -58,7 +55,7 @@ fun ConversationItem(line: Line, modifier: Modifier = Modifier, help: @Composabl
             else if (written) ChatBubble(
                 speaker = line.speaker,
                 text = line.text,
-                reveal = animate && motion && !line.streamed && line.speaker != Speaker.USER,
+                reveal = animate && IrisMotion.level.moves && !line.streamed && line.speaker != Speaker.USER,
             )
             if (working) WorkingBubble(line.status)
         }

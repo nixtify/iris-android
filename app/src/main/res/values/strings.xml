@@ -119,7 +119,7 @@
     <string name="settings_section_avatars">Avatars</string>
     <string name="settings_section_animations">Animations</string>
     <string name="setting_bouncy">Bouncy motion</string>
-    <string name="setting_bouncy_desc">The input bar, the microphone and the send arrow spring and overshoot. Off: they glide in without bouncing.</string>
+    <string name="setting_bouncy_desc">Things spring into place and overshoot a little. Off: the same movements, without the bounce, and decoration holds still.</string>
     <string name="avatar_shape_short_clover">8-leaf</string>
     <string name="avatar_shape_short_clover_4_leaf">4-leaf</string>
     <string name="avatar_shape_short_ghostish">Ghost</string>

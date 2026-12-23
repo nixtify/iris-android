@@ -7,7 +7,6 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -22,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import app.iris.ui.motion.IrisMotion
 import com.anisync.android.data.ThemeMode
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamiccolor.ColorSpec
@@ -424,6 +424,7 @@ fun AppTheme(
     val expressiveTypography = remember(typographyOverrides) {
         defaultExpressiveTypography(typographyOverrides)
     }
+    val motion = IrisMotion.level
 
     CompositionLocalProvider(
         LocalExpressiveTypography provides expressiveTypography,
@@ -437,7 +438,7 @@ fun AppTheme(
             colorScheme = colorScheme,
             typography = typography,
             shapes = AppShapes,
-            motionScheme = MotionScheme.expressive(),
+            motionScheme = motion.scheme,
             content = content
         )
     }
