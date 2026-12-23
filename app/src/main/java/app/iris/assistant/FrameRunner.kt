@@ -14,6 +14,7 @@ import app.iris.skills.TasksChoice
 import app.iris.skills.TasksOrg
 import app.iris.skills.TranslationCommands
 import app.iris.skills.WeatherService
+import app.iris.skills.localized
 import com.anisync.android.R
 import java.time.LocalDate
 import java.util.Locale
@@ -33,6 +34,7 @@ import org.stypox.dicio.iris.dialog.FrameBuilder
 import org.stypox.dicio.iris.dialog.ShownList
 import org.stypox.dicio.iris.memory.MemoryDoc
 import org.stypox.dicio.iris.memory.MemoryStore
+import org.stypox.dicio.iris.memory.Remembered
 import org.stypox.dicio.iris.nlu.Fallback
 import org.stypox.dicio.iris.nlu.NetCommands
 import org.stypox.dicio.iris.nlu.SlotReader
@@ -168,7 +170,12 @@ internal class FrameRunner(
             "memory_remember" -> { log.skill = "memory"
                 val fact = frame.slots["fact"]
                 if (fact.isNullOrBlank()) Reply(if (de) "Was soll ich mir merken?" else "What should I remember?", ok = false)
-                else { MemoryStore.add(context, fact); Reply(say(Situation.MEMORY_SAVED, mapOf("fact" to fact))) } }
+                else when (MemoryStore.remember(context, fact)) {
+                    is Remembered.Kept -> Reply(say(Situation.MEMORY_SAVED, mapOf("fact" to fact)))
+                    Remembered.TooLong -> Reply(context.localized(locale).getString(R.string.memory_too_long, MemoryDoc.MAX_BULLET), ok = false)
+                    Remembered.Full -> Reply(context.localized(locale).getString(R.string.memory_full), ok = false)
+                    Remembered.Refused -> Reply(context.localized(locale).getString(R.string.memory_refused), ok = false)
+                } }
             "memory_recall" -> { log.skill = "memory"
                 // answered from the memory on the phone, without a paid request: "Weißt du noch, wie ich heiße?" finds the name
                 val doc = MemoryStore.read(context)

@@ -25,6 +25,25 @@ object MemoryDoc {
         return sanitize(doc + "\n" + if (Regex("^[a-z][a-z0-9_]{0,39}:").containsMatchIn(f)) f else "- $f")
     }
 
+    /**
+     * [doc] with [fact] as a numbered entry of its own, whatever stands in it: "name: Ada" is then a fact with these words and does
+     * not take the place of the entry `name`. For what Iris is told to remember; what the user types on the Memory screen goes
+     * through [add], where a name in front corrects the entry of that name. Nothing is cut short or pushed out: what does not fit
+     * is not kept, and the answer says so.
+     */
+    fun remember(doc: String, fact: String): Remembered {
+        // as the core stores a value: one line, single spaces, no control characters
+        val f = fact.map { if (it.isWhitespace()) ' ' else it }.filterNot(Char::isISOControl).joinToString("").split(' ').filter(String::isNotEmpty).joinToString(" ")
+        val entries = bullets(doc)
+        if (entries.any { it.substringAfter(": ").equals(f, ignoreCase = true) }) return Remembered.Kept(render(entries))
+        if (f.codePointCount(0, f.length) > MAX_BULLET) return Remembered.TooLong
+        if (entries.size >= MAX_BULLETS) return Remembered.Full
+        val taken = entries.mapTo(mutableSetOf()) { it.substringBefore(':') }
+        val line = generateSequence(1) { it + 1 }.map { "fact_$it" }.first { it !in taken } + ": $f"
+        val after = render(entries + line)
+        return if (bullets(after) == entries + line) Remembered.Kept(after) else Remembered.Refused
+    }
+
     /** What is placed in a session's context; empty when there is nothing to say. */
     fun forPrompt(doc: String): String = uniffi.iris_ffi.memoryForPrompt(doc)
 
@@ -32,4 +51,16 @@ object MemoryDoc {
     fun recall(doc: String, question: String): List<String> = org.json.JSONArray(uniffi.iris_ffi.memoryRecall(doc, question)).let { a ->
         List(a.length()) { a.getJSONObject(it).getString("value") }
     }
+}
+
+/** What became of a fact that Iris was told to remember. */
+sealed interface Remembered {
+    /** It stands in [doc], now or already before. */
+    data class Kept(val doc: String) : Remembered
+    /** Longer than [MemoryDoc.MAX_BULLET] characters. */
+    data object TooLong : Remembered
+    /** There are [MemoryDoc.MAX_BULLETS] entries; the user decides which one goes. */
+    data object Full : Remembered
+    /** The core does not take it as a fact, for example a text without a letter or digit. */
+    data object Refused : Remembered
 }

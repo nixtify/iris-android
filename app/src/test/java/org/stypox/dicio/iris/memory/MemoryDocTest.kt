@@ -23,6 +23,25 @@ class MemoryDocTest : StringSpec({
         MemoryDoc.recall("name: Ada\nhund: Bello\n", "Weißt du noch, wie ich heiße?") shouldBe listOf("Ada")
         MemoryDoc.forPrompt("") shouldBe ""
     }
+    "what Iris is told to remember stands beside the others, whatever is in it" {
+        val doc = "name: Ada\nhund: Bello\nfact_2: Spielt Geige\n"
+        for (fact in listOf("hund: Rex", "fact_2: zwei", "Zahnarzt ist Dr. Muster", "https://example.org/a", "- # Punkt; Strich")) {
+            val after = MemoryDoc.remember(doc, fact)
+            after shouldBe Remembered.Kept("${doc}fact_1: $fact\n") // the gap in the numbers is filled
+            MemoryDoc.remember("${doc}fact_1: $fact\n", fact.uppercase()) shouldBe after // the same fact is there once
+        }
+        MemoryDoc.remember(doc, " Mag\u00A0Tee\nhund:  Rex\u0007 ") shouldBe Remembered.Kept("${doc}fact_1: Mag Tee hund: Rex\n")
+        MemoryDoc.recall("${doc}fact_1: zahnarzt: Dr. Muster\n", "Wer ist mein Zahnarzt?") shouldBe listOf("zahnarzt: Dr. Muster")
+        MemoryDoc.add(doc, "hund: Rex") shouldBe "name: Ada\nfact_2: Spielt Geige\nhund: Rex\n" // typed on the Memory screen it is a correction
+    }
+    "a fact that does not fit is refused, not cut, and pushes nothing out" {
+        MemoryDoc.remember("", "ä".repeat(MemoryDoc.MAX_BULLET)) shouldBe Remembered.Kept("fact_1: ${"ä".repeat(MemoryDoc.MAX_BULLET)}\n")
+        MemoryDoc.remember("", "x".repeat(MemoryDoc.MAX_BULLET + 1)) shouldBe Remembered.TooLong
+        val full = (1..MemoryDoc.MAX_BULLETS).joinToString("") { "fact_$it: Fakt $it\n" }
+        MemoryDoc.remember(full, "Einer zu viel") shouldBe Remembered.Full
+        MemoryDoc.remember(full, "fakt 7") shouldBe Remembered.Kept(full)
+        listOf("", " ", "...").forEach { MemoryDoc.remember("name: Ada\n", it) shouldBe Remembered.Refused }
+    }
 })
 
 class ConversationLogFormatTest : StringSpec({
