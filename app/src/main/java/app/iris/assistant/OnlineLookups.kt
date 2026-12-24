@@ -1,6 +1,7 @@
 package app.iris.assistant
 
 import android.content.Context
+import app.iris.capabilities.HostResult
 import app.iris.skills.OnlineConsent
 import app.iris.skills.OnlineLookup
 import app.iris.skills.OnlineService
@@ -14,6 +15,8 @@ import java.util.Locale
  * may be sent there; a yes is remembered for that service only ([OnlineConsent]).
  */
 internal class OnlineLookups(private val context: Context, private val conv: Conversation) {
+    private val own = OwnActions(context)
+
     fun allowed(service: OnlineService) = OnlineConsent.allowed(context, service)
     fun allow(service: OnlineService) = OnlineConsent.set(context, service, true)
 
@@ -28,14 +31,12 @@ internal class OnlineLookups(private val context: Context, private val conv: Con
         return context.localized(locale).getString(text, service.host, service.passesTo.orEmpty())
     }
 
-    suspend fun lyricsReply(song: String, de: Boolean): Reply {
-        val l = OnlineLookup.lyrics(context, song)
-            ?: return Reply(listOf(
-                if (de) "Zu \"$song\" habe ich keinen Liedtext gefunden." else "I found no lyrics for \"$song\".",
-                if (de) "Den Text von \"$song\" finde ich gerade nicht." else "I cannot find the lyrics of \"$song\" right now.",
-            ).random(), ok = false)
-        val said = if (de) "Hier ist der Text von ${l.title} von ${l.artist}." else "Here are the lyrics of ${l.title} by ${l.artist}."
-        return Reply(said, card = ChatCard.Lyrics(l.title, l.artist, l.cover, l.text.take(8000)), spoken = said, quiet = true)
+    suspend fun lyricsReply(song: String, locale: Locale): Reply {
+        val strings = context.localized(locale)
+        val result = own.run("lyrics.show", locale, "song" to song) as? HostResult.Ok ?: return Reply(strings.getString(R.string.lookup_lyrics_unreachable, song), ok = false)
+        if (!result.data.getBoolean("found")) return Reply(strings.resources.getStringArray(R.array.lookup_lyrics_none).random().format(song), ok = false)
+        val said = strings.getString(R.string.lookup_lyrics_found, result.data.getString("title"), result.data.getString("artist"))
+        return Reply(said, card = result.cards.single(), spoken = said, quiet = true)
     }
 
     suspend fun translationReply(req: TranslationCommands.Request, de: Boolean): Reply {

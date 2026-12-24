@@ -1,13 +1,11 @@
 package app.iris.agent.host
 
 import android.content.Context
-import app.iris.assistant.ChatCard
+import app.iris.capabilities.Aim
 import app.iris.capabilities.Prepared
+import app.iris.capabilities.memoryTargets
 import app.iris.log.IrisLog
 import app.iris.skills.FuzzyTitle
-import app.iris.skills.OnlineConsent
-import app.iris.skills.OnlineLookup
-import app.iris.skills.OnlineService
 import kotlinx.coroutines.CancellationException
 import org.json.JSONArray
 import org.json.JSONObject
@@ -16,21 +14,16 @@ import org.stypox.dicio.iris.memory.MemoryStore
 import org.stypox.dicio.iris.memory.Remembered
 import org.stypox.dicio.iris.provider.CloudBrain
 
-/** What Iris looks up or remembers: the research AI, lyrics, and the memory on this phone. */
+/** What Iris looks up or remembers: the research AI and the memory on this phone. */
 internal class KnowledgeActions(private val context: Context) {
     val actions: Map<String, HostAction> = mapOf(
         "research.ask" to { research(it.required("question")) },
-        "lyrics.show" to { lyrics(it.required("song"), it.consent) },
         "memory.remember" to { a -> withMemory { remember(a.required("fact")) } },
         "memory.recall" to { a -> withMemory { recall(a.text("about")) } },
         "memory.forget" to { forget(it.required("fact")) },
     )
 
-    val preparations: Map<String, HostPreparation> = mapOf(
-        // the title goes to an online service of its own: the first time the user is asked, and the question names the service
-        "lyrics.show" to { Prepared.Ready(consent = OnlineService.LYRICS.takeUnless { OnlineConsent.allowed(context, it) }) },
-        "memory.forget" to { prepareForget(it.required("fact")) },
-    )
+    val preparations: Map<String, HostPreparation> = mapOf("memory.forget" to { prepareForget(it.required("fact")) })
 
     /** The research AI gets the bare question, no memory and no conversation. */
     private suspend fun HostTurn.research(question: String): JSONObject {
@@ -42,15 +35,6 @@ internal class KnowledgeActions(private val context: Context) {
             IrisLog.w("Agent", "research failed: ${e.javaClass.simpleName}")
             failure("failed")
         }
-    }
-
-    /** [consent] is the user's yes to a question that named the service. It is kept from here on; nothing else the model does gives one. */
-    private suspend fun HostTurn.lyrics(song: String, consent: String?): JSONObject {
-        if (consent == OnlineService.LYRICS.host) OnlineConsent.set(context, OnlineService.LYRICS, true)
-        if (!OnlineConsent.allowed(context, OnlineService.LYRICS)) return failure("denied")
-        val found = untilStopped { OnlineLookup.lyrics(context, song) } ?: return success().put("found", false)
-        show(ChatCard.Lyrics(found.title, found.artist, found.cover, found.text.take(8000)))
-        return success().put("found", true).put("title", found.title).put("artist", found.artist)
     }
 
     private fun withMemory(use: () -> JSONObject): JSONObject = if (MemoryStore.useMemory(context)) use() else failure("unavailable")

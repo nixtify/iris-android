@@ -22,7 +22,7 @@ internal typealias HostPreparation = suspend HostTurn.(HostArgs) -> Prepared
  * the phone returns" in the core's docs/AI_INTEGRATION.md) and the app shows its usual card with the answer. An action that needs
  * the user's yes was confirmed before it gets here.
  *
- * An action belongs to a capability ([Capabilities]); [forwarded] holds the ones that have not moved there yet (0.4b and c).
+ * An action belongs to a capability ([Capabilities]); [forwarded] holds the ones that have not moved there yet (0.4c).
  *
  * Lookups arrive from several threads at once: a call takes the current [turn] once at its start, and what the areas share is
  * either immutable or made for concurrent use.
@@ -32,13 +32,10 @@ internal class HostActions(
     capabilities: Lazy<Capabilities> = lazy { Capabilities.of(context) },
 ) {
     private val capabilities by capabilities
-    private val launch = LaunchActions(context.applicationContext)
     private val knowledge = KnowledgeActions(context.applicationContext)
     private val anime = AnimeActions(context.applicationContext)
-    private val forwardedActions: Map<String, HostAction> = buildMap {
-        for (area in listOf(launch.actions, knowledge.actions, anime.actions)) putAll(area)
-    }
-    private val preparations: Map<String, HostPreparation> = launch.preparations + knowledge.preparations + anime.preparations
+    private val forwardedActions: Map<String, HostAction> = knowledge.actions + anime.actions
+    private val preparations: Map<String, HostPreparation> = knowledge.preparations + anime.preparations
     private val fallback = context.applicationContext
 
     /** The turn whose actions run now. */
@@ -90,7 +87,10 @@ internal class HostActions(
             val given = HostArgs(json, turn.locale)
             val look = preparations[action]
             suspend fun looked() = if (look != null) turn.look(given) else if (action in forwardedActions) Prepared.Ready() else capabilities.prepare(action, given)
-            runBlocking { if (turn.goesOn(action)) looked() else turn.stoppable { looked() } }.json()
+            val prepared = runBlocking { if (turn.goesOn(action)) looked() else turn.stoppable { looked() } }
+            // several fit the name: the user sees them while the model asks which
+            if (prepared is Prepared.Refused) prepared.cards.forEach(turn::show)
+            prepared.json()
         } catch (_: CancellationException) {
             failure("failed")   // the turn is over, and so is the question
         } catch (e: Exception) {
