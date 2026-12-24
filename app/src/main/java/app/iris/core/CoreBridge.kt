@@ -56,11 +56,12 @@ object CoreBridge {
     /**
      * The app carried out an action itself, without the core ("ruf Alex an" while the phone answers): "rückgängig" means this from now on,
      * and the core says that it cannot take it back instead of taking back what came before. [action] and [args] are named as in the core's
-     * registry. To be called right after the action: a line the user ends has still done it. The core writes it down, so never on the
-     * caller's thread.
+     * registry. To be called right after the action: a line the user ends has still done it. The core is loaded for it, because it may know
+     * older requests from before a restart. It writes this down, so never on the caller's thread, and waits for a running answer, so outside
+     * this object's lock.
      */
-    suspend fun actedElsewhere(action: String, vararg args: Pair<String, Any?>) = withContext(NonCancellable + Dispatchers.IO) {
-        try { core?.actedElsewhere(action, JSONObject(mapOf(*args)).toString()) } catch (e: Throwable) { unavailable(e) }
+    suspend fun actedElsewhere(context: Context, action: String, vararg args: Pair<String, Any?>) = withContext(NonCancellable + Dispatchers.IO) {
+        try { agent(context)?.core?.actedElsewhere(action, JSONObject(mapOf(*args)).toString()) } catch (e: Throwable) { unavailable(e) }
         Unit
     }
 

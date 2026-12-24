@@ -3,7 +3,6 @@ package app.iris.assistant
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import app.iris.core.CoreBridge
 import app.iris.skills.ContactsService
 import org.stypox.dicio.iris.dialog.Choice
 import org.stypox.dicio.iris.dialog.Entity
@@ -16,6 +15,7 @@ internal class PhoneActions(
     private val context: Context,
     private val conv: Conversation,
     private val contacts: ContactsService,
+    private val own: OwnActions,
 ) {
     fun launch(pkg: String?, url: String?): Boolean = when {
         pkg != null -> try { context.packageManager.getLaunchIntentForPackage(pkg)?.let { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true } ?: false } catch (_: Exception) { false }
@@ -52,8 +52,7 @@ internal class PhoneActions(
 
     suspend fun callEntry(e: ChatCard.Contacts.Entry, de: Boolean): Reply {
         conv.pending = null
-        val result = contacts.call(e.number)
-        if (result != ContactsService.CallResult.FAILED) CoreBridge.actedElsewhere("call.start", "contact" to e.name)
+        val result = own.reported("call.start", "contact" to e.name, nothing = { it == ContactsService.CallResult.FAILED }) { contacts.call(e.number) }
         val say = when (result) {
             ContactsService.CallResult.FAILED -> if (de) "Die Telefon-App hat sich nicht öffnen lassen." else "I could not open the phone app."
             ContactsService.CallResult.DIRECT -> if (de) listOf("Ich rufe ${e.name} an.", "${e.name} wird angerufen.").random() else listOf("Calling ${e.name}.", "Dialling ${e.name} now.").random()

@@ -2,7 +2,6 @@ package app.iris.assistant
 
 import app.iris.capabilities.favorite.card
 import app.iris.capabilities.favorite.openedCard
-import app.iris.core.CoreBridge
 import app.iris.log.IrisLog
 import app.iris.skills.FavoritesService
 import org.stypox.dicio.iris.agent.Situation
@@ -12,7 +11,7 @@ import org.stypox.dicio.iris.shortcuts.UserAction
  * The user's own phrases (favorites): exact data, not language, so they run before the network decides. An action marked
  * "confirm" waits for a yes ([Pending.RunAction]).
  */
-internal class FavoriteAnswers(private val favorites: FavoritesService, private val conv: Conversation, private val log: TurnLog) {
+internal class FavoriteAnswers(private val favorites: FavoritesService, private val conv: Conversation, private val log: TurnLog, private val own: OwnActions) {
 
     /** "Which favorites do I have?" or one of the user's phrases; null for any other sentence. */
     suspend fun answer(text: String, say: Say): Reply? {
@@ -36,8 +35,7 @@ internal class FavoriteAnswers(private val favorites: FavoritesService, private 
     fun knows(text: String): Boolean = favorites.match(text) != null
 
     suspend fun run(action: UserAction, say: Say): Reply {
-        val ok = favorites.run(action)
-        if (ok) CoreBridge.actedElsewhere("favorite.run", "name" to action.name)
+        val ok = own.reported("favorite.run", "name" to action.name, nothing = { !it }) { favorites.run(action) }
         IrisLog.d("Assistant", "favorite run ok=$ok")
         return if (ok) Reply(say(Situation.ACTION_SENT, mapOf("action" to action.name)), quiet = true, card = action.openedCard())
         else Reply(say(Situation.ERROR, mapOf("reason" to action.name)), ok = false)
