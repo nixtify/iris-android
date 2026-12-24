@@ -45,10 +45,10 @@ hervorgehobenem Wort (`tertiaryContainer`) und den Ordner, ganz oben im Baum "No
 Fundstelle. Der Core liefert die ersten 50; sind es mehr, heißt die Zeile darüber "Die ersten 50 von 212 Treffern". Ohne
 Treffer: "Nichts gefunden für …".
 
-**Kurze Wörter** mit ein oder zwei Zeichen findet der Core nur in Titeln, und das gilt für jedes Wort einzeln: "arzt am montag"
-findet eine Notiz mit genau diesem Text nicht, "arzt montag" schon. Sobald ein Wort der Eingabe so kurz ist, steht unter dem Feld
-"Wörter unter drei Zeichen werden nur in Titeln gesucht." Der Hinweis steht auch neben Treffern und unter "Nichts gefunden
-für …", dort mit dem Zusatz "Versuch es ohne sie.", wenn auch ein längeres Wort dabei ist.
+**Kurze Wörter** mit ein oder zwei Zeichen findet der Core in Texten nur neben einem längeren Wort und nur am Wortanfang:
+"arzt am montag" findet eine Notiz mit genau diesem Text. Besteht die Eingabe nur aus kurzen Wörtern, steht unter dem Feld
+"So kurze Wörter werden nur in Titeln gesucht.", auch neben Treffern und unter "Nichts gefunden für …". Nennt der Core in
+`left_out` Wörter, die er nicht mitgesucht hat, steht über den Treffern "Ohne „am“ gesucht."
 
 **Auswahl** beginnt mit langem Drücken oder über "⋮". Die Leiste nennt die Anzahl und bietet Verschieben, Schlagworte und
 Löschen, ✕ und Zurück beenden sie. Gewählte Zeilen haben Haken und Farbe. Ordner lassen sich genauso wählen. Danach meldet eine Snackbar mit
