@@ -12,6 +12,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.stypox.dicio.iris.memory.MemoryDoc
 import org.stypox.dicio.iris.memory.MemoryStore
+import org.stypox.dicio.iris.memory.Remembered
 import org.stypox.dicio.iris.provider.CloudBrain
 
 /** What Iris looks up or remembers: the research AI, lyrics, and the memory on this phone. */
@@ -19,7 +20,7 @@ internal class KnowledgeActions(private val context: Context) {
     val actions: Map<String, HostAction> = mapOf(
         "research.ask" to { research(it.required("question")) },
         "lyrics.show" to { lyrics(it.required("song")) },
-        "memory.remember" to { a -> withMemory { MemoryStore.add(context, a.required("fact")); success() } },
+        "memory.remember" to { a -> withMemory { remember(a.required("fact")) } },
         "memory.recall" to { a -> withMemory { recall(a.text("about")) } },
         "memory.forget" to { a -> withMemory { forget(a.required("fact")) } },
     )
@@ -47,6 +48,14 @@ internal class KnowledgeActions(private val context: Context) {
     }
 
     private fun withMemory(use: () -> JSONObject): JSONObject = if (MemoryStore.useMemory(context)) use() else failure("unavailable")
+
+    /** A fact never replaces, shortens or pushes out another one; what cannot be kept is an error the model can act on. */
+    private fun remember(fact: String): JSONObject = when (MemoryStore.remember(context, fact)) {
+        is Remembered.Kept -> success()
+        Remembered.TooLong -> failure("too_long").put("max", MemoryDoc.MAX_BULLET)
+        Remembered.Full -> failure("full")
+        Remembered.Refused -> failure("failed")
+    }
 
     private fun recall(about: String?): JSONObject =
         success().put("facts", JSONArray(MemoryStore.read(context).let { doc -> if (about == null) MemoryDoc.bullets(doc).map { it.substringAfter(": ") } else MemoryDoc.recall(doc, about) }))
