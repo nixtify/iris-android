@@ -95,7 +95,10 @@ internal fun TodayDay(today: Today, moving: Boolean, onWeek: () -> Unit, modifie
                     Text(listOfNotNull(weather.condition, weather.range).joinToString(" · "), color = soft, style = type.bodyMedium)
                 } else today.notice?.let { Text(stringResource(it.text()), color = soft, style = type.bodyMedium) }
             }
-            if (weather != null) Text(weather.temperature, color = content, style = type.displayMedium, fontWeight = FontWeight.Light, maxLines = 1)
+            if (weather != null) {
+                val style = if (weather.temperatureIsRange) type.headlineMedium else type.displayMedium
+                Text(weather.temperature, color = content, style = style, fontWeight = FontWeight.Light, maxLines = 1)
+            }
         }
     }
 }
@@ -107,13 +110,14 @@ private fun WeatherService.Notice.text(): Int = when (this) {
     WeatherService.Notice.STALE -> R.string.glance_weather_stale
 }
 
+/** @param lines more than one where the end of [text] is what counts. */
 @Composable
-internal fun TodayRow(icon: ImageVector, text: String, modifier: Modifier = Modifier, time: String? = null) {
+internal fun TodayRow(icon: ImageVector, text: String, modifier: Modifier = Modifier, time: String? = null, lines: Int = 1) {
     Surface(modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Icon(icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             if (time != null) Text(time, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge.tabular, maxLines = 1)
-            Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = lines, overflow = TextOverflow.Ellipsis)
         }
     }
 }
