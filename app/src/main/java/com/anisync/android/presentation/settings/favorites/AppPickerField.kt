@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
@@ -36,7 +37,7 @@ fun AppPickerField(
     modifier: Modifier = Modifier,
 ) {
     val chosen = apps.firstOrNull { it.second == selected }?.first
-    var query by remember(selected) { mutableStateOf(chosen ?: "") }
+    var query by rememberSaveable(selected) { mutableStateOf(chosen ?: "") }
     var focused by remember { mutableStateOf(false) }
     val needle = fold(query)
     val matches = if (!focused || query == chosen) emptyList()

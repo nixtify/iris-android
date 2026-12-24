@@ -30,7 +30,6 @@ fun TasksSection(state: ServicesUiState, viewModel: ServicesViewModel) {
     var dialog by rememberSaveable { mutableStateOf(false) }
     var url by rememberSaveable { mutableStateOf("") }
     var user by rememberSaveable { mutableStateOf("") }
-    var password by rememberSaveable { mutableStateOf("") }
     val status = when {
         state.tasksOk -> stringResource(R.string.untis_ok)
         state.tasksResult != null -> stringResource(
@@ -83,13 +82,13 @@ fun TasksSection(state: ServicesUiState, viewModel: ServicesViewModel) {
             title = stringResource(R.string.services_section_tasks),
             confirmLabel = stringResource(R.string.untis_save),
             cancelLabel = stringResource(android.R.string.cancel),
-            confirmEnabled = !state.tasksBusy && url.isNotBlank() && user.isNotBlank() && password.isNotBlank(),
-            onConfirm = { viewModel.saveTasks(url, user, password); password = ""; dialog = false },
-            onDismiss = { dialog = false },
+            confirmEnabled = !state.tasksBusy && url.isNotBlank() && user.isNotBlank() && viewModel.tasksPassword.isNotBlank(),
+            onConfirm = { viewModel.saveTasks(url, user); dialog = false },
+            onDismiss = { viewModel.tasksPassword = ""; dialog = false },
         ) {
             IrisTextField(url, { url = it }, stringResource(R.string.tasks_url))
             IrisTextField(user, { user = it }, stringResource(R.string.untis_user))
-            IrisTextField(password, { password = it }, stringResource(R.string.untis_password), secret = true)
+            IrisTextField(viewModel.tasksPassword, { viewModel.tasksPassword = it }, stringResource(R.string.untis_password), secret = true)
         }
     }
 }
