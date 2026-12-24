@@ -79,6 +79,7 @@ fun UntisSection(state: ServicesUiState, viewModel: ServicesViewModel) {
             confirmEnabled = !state.untisBusy && server.isNotBlank() && school.isNotBlank() && user.isNotBlank() && viewModel.untisPassword.isNotBlank(),
             onConfirm = { viewModel.saveUntis(server, school, user); dialog = false },
             onDismiss = { viewModel.untisPassword = ""; dialog = false },
+            secure = true,
         ) {
             val searchOpen = schoolMenu && state.untisSchools.isNotEmpty()
             ExposedDropdownMenuBox(expanded = searchOpen, onExpandedChange = { schoolMenu = it }) {
