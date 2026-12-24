@@ -45,18 +45,6 @@ class AgentCapabilityListTest {
          * moves an action deletes its line here. With the last one (0.4c) the list goes, and the forwarding with it.
          */
         val STILL_FORWARDED = setOf(
-            // 0.4a
-            "school.next_lesson",
-            "school.timetable",
-            "school.homework",
-            "school.exams",
-            "school.cancelled",
-            "school.messages",
-            "calendar.show",
-            "calendar.next",
-            "task.show",
-            "day.overview",
-
             // 0.4b
             "weather.show",
             "weather.forecast",

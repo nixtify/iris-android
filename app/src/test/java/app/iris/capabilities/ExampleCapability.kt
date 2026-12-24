@@ -7,7 +7,6 @@ import kotlin.time.Duration.Companion.seconds
 internal class ExampleCapability(
     override val action: String,
     override val limit: Duration = 20.seconds,
-    override val status: Int? = null,
     override val endsWithTurn: Boolean = false,
     private val looks: suspend () -> Prepared = { Prepared.Ready() },
     private val work: suspend (HostArgs) -> HostResult = { HostResult.Ok() },

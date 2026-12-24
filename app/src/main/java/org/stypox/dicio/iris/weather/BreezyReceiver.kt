@@ -23,6 +23,8 @@ object WeatherStore {
         awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
     fun places(context: Context) = runCatching { BreezyData.parse(prefs(context).getString("payload", "[]") ?: "[]") }.getOrDefault(emptyList())
+    /** Switched on, and Breezy Weather has sent a place. */
+    fun setUp(context: Context) = enabled(context) && places(context).isNotEmpty()
 }
 
 /** Passive, opt-in manifest receiver. No service, polling, network or location permission. */

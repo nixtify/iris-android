@@ -129,7 +129,7 @@ class DeviceService(private val context: Context) {
             }
             TaskCreatePlan.CALDAV -> return when (val r = tasks.add(text)) {
                 is TaskResult.Ok -> if (en) "Added \"$text\" to your task list on the server." else "\"$text\" steht jetzt auf deiner Aufgabenliste auf dem Server."
-                is TaskResult.Failed -> taskFailure(r.failure, en)
+                is TaskResult.Failed -> r.failure.text(context, if (en) java.util.Locale.ENGLISH else java.util.Locale.GERMAN)
             }
             TaskCreatePlan.SHARE_SHEET -> Unit
         }
@@ -137,22 +137,5 @@ class DeviceService(private val context: Context) {
         val ok = start(send) || start(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
         return if (ok) (if (en) "Handed \"$text\" to your task app. I cannot see whether it was saved. Set up a CalDAV server in Settings, Skills to have Iris save it for real." else "\"$text\" an deine Aufgaben-App übergeben. Ob es gespeichert wurde, kann ich nicht sehen. Mit einem CalDAV-Server unter Einstellungen, Fähigkeiten speichert Iris es wirklich.")
         else (if (en) "No task app was found." else "Es wurde keine Aufgaben-App gefunden.")
-    }
-
-    suspend fun openTasks(en: Boolean): String {
-        if (!tasks.configured) return if (en) "No task server is set up. Add one in Settings, Skills." else "Es ist kein Aufgabenserver eingerichtet. Richte einen unter Einstellungen, Fähigkeiten ein."
-        return when (val r = tasks.open()) {
-            is TaskResult.Ok -> if (r.value.isEmpty()) (if (en) "No open tasks on the server." else "Keine offenen Aufgaben auf dem Server.")
-                else r.value.joinToString("\n") { "• $it" }
-            is TaskResult.Failed -> taskFailure(r.failure, en)
-        }
-    }
-
-    private fun taskFailure(f: TaskFailure, en: Boolean) = when (f) {
-        TaskFailure.SETUP -> if (en) "The task server is not set up." else "Der Aufgabenserver ist nicht eingerichtet."
-        TaskFailure.LOGIN -> if (en) "The task server rejected the login." else "Der Aufgabenserver hat die Anmeldung abgelehnt."
-        TaskFailure.NETWORK -> if (en) "I could not reach the task server." else "Ich habe den Aufgabenserver nicht erreicht."
-        TaskFailure.REFUSED -> if (en) "The task server refused this. Is the address a to-do list?" else "Der Aufgabenserver hat das abgelehnt. Ist die Adresse eine Aufgabenliste?"
-        TaskFailure.RESPONSE -> if (en) "The task server answered in a way I could not use." else "Der Aufgabenserver hat in einer Form geantwortet, die ich nicht nutzen kann."
     }
 }
