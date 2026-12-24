@@ -1,7 +1,6 @@
 package app.iris.capabilities
 
 import androidx.test.core.app.ApplicationProvider
-import app.iris.agent.host.HostActions
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -23,15 +22,12 @@ class AgentCapabilityListTest {
     }.toMap()
     private val core: Set<String> = risks.keys
 
-    @Test fun everyPhoneActionOfTheCoreHasACapabilityOrIsStillForwarded() {
+    @Test fun everyPhoneActionOfTheCoreHasACapability() {
         assertTrue("read ${core.size} actions from the core", core.size >= 39)
         val here = Capabilities.of(context).actions
-        assertEquals("carried out twice", emptySet<String>(), here intersect STILL_FORWARDED)
-        assertEquals("without a capability: add one, do not extend the list", emptySet<String>(), core - here - STILL_FORWARDED)
-        assertEquals("unknown to the core", emptySet<String>(), (here + STILL_FORWARDED) - core)
+        assertEquals("without a capability", emptySet<String>(), core - here)
+        assertEquals("unknown to the core", emptySet<String>(), here - core)
     }
-
-    @Test fun theListIsWhatIsReallyForwarded() = assertEquals(STILL_FORWARDED.toSortedSet(), HostActions(context).forwarded.toSortedSet())
 
     /** A lookup ends when the user ends the turn, everything else is finished first. Only listening to a song stops at once too. */
     @Test fun whatOnlyReadsEndsWithTheTurnAndNothingElseDoes() {
@@ -43,26 +39,5 @@ class AgentCapabilityListTest {
     @Test fun whatDoesMoreThanReadCountsForUndo() {
         val capabilities = Capabilities.of(context)
         assertEquals(capabilities.actions.associateWith { risks[it] != "read" }, capabilities.actions.associateWith(capabilities::acts))
-    }
-
-    private companion object {
-        /**
-         * What had no capability when the registry came (0.3). It only gets shorter: a new action of the core gets a capability, and whoever
-         * moves an action deletes its line here. With the last one (0.4c) the list goes, and the forwarding with it.
-         */
-        val STILL_FORWARDED = setOf(
-            "anime.airing",
-            "anime.next",
-            "anime.behind",
-            "anime.changes",
-            "anime.info",
-            "anime.progress",
-            "anime.status",
-            "anime.refresh",
-            "memory.remember",
-            "memory.recall",
-            "memory.forget",
-            "research.ask",
-        )
     }
 }

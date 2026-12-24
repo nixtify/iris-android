@@ -119,7 +119,7 @@ internal class OnlineAi(
         } catch (e: Exception) {
             log.route = "ai_failed"; lastResearch = null
             IrisLog.w("Assistant", "research failure: ${(e as? CloudException)?.failure ?: (e as? LumoUnavailable)?.code ?: e.javaClass.simpleName}")
-            val setup = (e as? CloudException)?.failure in setOf(CloudFailure.SETUP, CloudFailure.NO_MODEL) || (e as? LumoUnavailable)?.code in setOf("disabled", "login", "connect")
+            val setup = CloudBrain.notSetUp(e)
             Reply(when {
                 setup && de -> "Die Recherche-KI ($who) ist nicht fertig eingerichtet. Prüfe die KI-Einstellungen, Abschnitt Recherche-KI."
                 setup -> "The research AI ($who) is not fully set up. Check the AI settings, section research AI."

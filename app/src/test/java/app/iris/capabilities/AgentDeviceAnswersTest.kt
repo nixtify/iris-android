@@ -53,11 +53,11 @@ class AgentDeviceAnswersTest {
     /** How long it lasts is only a guess, so it is told to whoever asks for it and to nobody else. */
     @Test fun theBattery() {
         context.battery(80, BatteryManager.BATTERY_STATUS_DISCHARGING)
-        check("Der Akku steht bei 80 Prozent. Wie lange der Akku noch hält, sagt Android mir gerade nicht.", false, "80 %", assistant.say("Wie lange hält der Akku noch?"))
+        check("Der Akku steht bei 80 Prozent und lädt nicht. Wie lange der Akku noch hält, sagt Android mir gerade nicht.", false, "80 %", assistant.say("Wie lange hält der Akku noch?"))
         context.drain(hours = 3.5)
-        check("Der Akku steht bei 80 Prozent.", true, "80 %", assistant.say("Akkustand"))
+        check("Der Akku steht bei 80 Prozent und lädt nicht.", true, "80 %", assistant.say("Akkustand"))
         for (how in listOf("Wie lange hält der Akku noch?", "Reicht der Akku noch bis heute Abend?"))
-            check("Der Akku steht bei 80 Prozent. Beim jetzigen Verbrauch sind das etwa 3 Std. 30 Min. Das ist nur eine grobe Schätzung und ändert sich, je nachdem was du machst.",
+            check("Der Akku steht bei 80 Prozent und lädt nicht. Beim jetzigen Verbrauch sind das etwa 3 Std. 30 Min. Das ist nur eine grobe Schätzung und ändert sich, je nachdem was du machst.",
                 false, "80 %", assistant.say(how))
         context.battery(45, BatteryManager.BATTERY_STATUS_CHARGING); context.charge(minutes = 80)
         check("Der Akku steht bei 45 Prozent und lädt.", true, "45 %", assistant.say("Akkustand"))
@@ -117,7 +117,7 @@ class AgentDeviceAnswersTest {
         context.battery(80, BatteryManager.BATTERY_STATUS_DISCHARGING); context.drain(hours = 3.5)
         val answers = DeviceAnswers(context, Conversation(AppSettings(context)), TurnLog(context), MutableSharedFlow())
         val reply = runBlocking { answers.battery(howLong = false, Locale.GERMAN) }
-        check("Der Akku steht bei 80 Prozent.", true, "80 %", reply)
+        check("Der Akku steht bei 80 Prozent und lädt nicht.", true, "80 %", reply)
         assertEquals(reply.text, reply.spoken)
     }
 

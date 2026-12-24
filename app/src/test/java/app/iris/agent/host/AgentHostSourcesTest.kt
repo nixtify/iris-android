@@ -10,9 +10,9 @@ import android.database.MatrixCursor
 import android.net.Uri
 import android.os.Bundle
 import androidx.test.core.app.ApplicationProvider
+import app.iris.capabilities.HiltTestApp
 import java.time.LocalDate
 import java.time.ZoneId
-import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -25,7 +25,7 @@ import org.robolectric.shadows.ShadowContentResolver
 
 /** Anime data for the model, from invented answers of the tracker app. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class)
+@Config(sdk = [35], application = HiltTestApp::class)
 class AgentHostSourcesTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val day = LocalDate.now().plusDays(1)
