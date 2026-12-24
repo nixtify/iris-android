@@ -44,14 +44,14 @@ class AgentTwoWindowsTest {
         private val screen = ViewModelStore().apply { put("window", view) }
         fun close() = screen.clear()
 
-        /** Sends [text] and returns the answer. The test's thread is the main thread, which has to go on working meanwhile. */
+        /** Sends [text] and returns the answer, or the question in the panel when there is no answer. The test's thread is the main thread, which has to go on working meanwhile. */
         fun say(text: String): String {
             view.send(text)
             val end = System.currentTimeMillis() + 20_000
-            fun answered() = view.lines.last().let { it.speaker == Speaker.IRIS && !it.working && it.text.isNotBlank() }
-            while (!answered() && System.currentTimeMillis() < end) { ShadowLooper.idleMainLooper(20, TimeUnit.MILLISECONDS); Thread.sleep(5) }
-            assertTrue(view.lines.map { it.text }.toString(), answered())
-            return view.lines.last().text
+            fun answer() = view.lines.last().takeIf { it.speaker == Speaker.IRIS && !it.working }?.text?.ifBlank { null } ?: view.preview.value?.takeIf { view.lines.none { it.working } && it.question.asked }?.question?.action
+            while (answer() == null && System.currentTimeMillis() < end) { ShadowLooper.idleMainLooper(20, TimeUnit.MILLISECONDS); Thread.sleep(5) }
+            assertTrue(view.lines.map { it.text }.toString(), answer() != null)
+            return answer()!!
         }
 
         /** The tap on the microphone while Iris listens: it ends this window's voice conversation. There is no recogniser here that could listen. */
@@ -77,7 +77,7 @@ class AgentTwoWindowsTest {
 
     private fun Window.isAsked() {
         model.calls("note_remove" to JSONObject().put("text", "Zahlencode Fahrradschloss"))
-        assertEquals("Soll ich die Notiz „Zahlencode Fahrradschloss“ löschen? Sag dann „Ja, löschen“.", say("Lösch die Notiz mit dem Fahrradschloss"))
+        assertEquals("note.remove", say("Lösch die Notiz mit dem Fahrradschloss"))
     }
 
     @Test fun closingTheOtherWindowLeavesTheQuestion() {

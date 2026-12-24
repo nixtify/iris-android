@@ -77,6 +77,19 @@ class AgentSpeechTest {
     /** Everything that is still to be said is said. */
     private fun listenToTheEnd() { goOn(); while (voice.now != null) { voice.finishes(); goOn() } }
 
+    /** The user taps the microphone and says [text]. */
+    private fun hears(text: String): SpeechRecognizer {
+        val service = ComponentName("org.example.stt", "org.example.stt.Service")
+        shadowOf(context.packageManager).run { addServiceIfNotPresent(service); addIntentFilterForService(service, IntentFilter(RecognitionService.SERVICE_INTERFACE)) }
+        chat.toggleListening { }
+        until("listens") { ShadowSpeechRecognizer.getLatestSpeechRecognizer() != null }
+        return ShadowSpeechRecognizer.getLatestSpeechRecognizer().also { it.understands(text) }
+    }
+    private fun SpeechRecognizer.understands(text: String) {
+        shadowOf(this).triggerOnReadyForSpeech(Bundle()); goOn()
+        shadowOf(this).triggerOnResults(Bundle().apply { putStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION, arrayListOf(text)) })
+    }
+
     @Test fun theFirstSentenceIsHeardWhileTheAnswerIsWritten() {
         val pen = model.writes()
         chat.send("Was steht morgen an?")
@@ -237,29 +250,30 @@ class AgentSpeechTest {
         assertTrue(voice.heard.toString(), voice.heard.last().endsWith(line.text))
     }
 
-    @Test fun theQuestionBeforeAnActionIsSaidAfterWhatWasBegun() {
+    /** Who types looks at the screen, where the panel asks. */
+    @Test fun whoTypesHearsNoQuestion() {
         store.put(LocalEntry(kind = EntryKind.NOTE, title = "Zahlencode Fahrradschloss"))
         val pen = model.writes()
         chat.send("Lösch die Notiz mit dem Fahrradschloss")
         pen.write("Die alte Notiz also. Ich frage"); says("Die alte Notiz also.")
         pen.calls("note_remove", JSONObject().put("text", "Zahlencode Fahrradschloss"))
-        val question = "Soll ich die Notiz „Zahlencode Fahrradschloss“ löschen? Sag dann „Ja, löschen“."
-        answered("Die alte Notiz also. Ich frage\n\n$question")
+        answered("Die alte Notiz also. Ich frage")
         assertTrue("it stands there already", line.said.isEmpty())
         assertEquals("Die alte Notiz also.", voice.now)
         listenToTheEnd()
-        assertEquals(listOf("Die alte Notiz also.", "Soll ich die Notiz Zahlencode Fahrradschloss löschen?", "Sag dann Ja, löschen."), voice.heard)
+        assertEquals(listOf("Die alte Notiz also.", "Ich frage"), voice.heard)
+        assertEquals("note.remove", chat.preview.value?.question?.action)
     }
 
-    /** Cut off in the middle, the question still stands in the chat as a whole, so it can be answered. */
-    @Test fun aQuestionThatWasCutOffStandsInTheChat() {
+    /** Cut off in the middle, the question still stands in the panel, so it can be answered. */
+    @Test fun aQuestionThatWasCutOffStandsInThePanel() {
         store.put(LocalEntry(kind = EntryKind.NOTE, title = "Zahlencode Fahrradschloss"))
         model.calls("note_remove" to JSONObject().put("text", "Zahlencode Fahrradschloss"))
-        chat.send("Lösch die Notiz mit dem Fahrradschloss")
+        hears("Lösch die Notiz mit dem Fahrradschloss")
         until("asks") { voice.now?.startsWith("Soll ich") == true }
         chat.pauseInteraction(); goOn()
         assertNull(voice.now)
-        assertEquals("Soll ich die Notiz „Zahlencode Fahrradschloss“ löschen? Sag dann „Ja, löschen“.", line.text)
+        assertEquals("note.remove", chat.preview.value?.question?.action)
         model.decides("yes", "note.remove"); model.says("Ist gelöscht.")
         chat.send("Ja, löschen"); answered("Ist gelöscht.")
         assertTrue(store.all(EntryKind.NOTE).isEmpty())
@@ -267,30 +281,22 @@ class AgentSpeechTest {
 
     /** Iris asks something back: the microphone opens by itself, but not while she still speaks. */
     @Test fun theMicrophoneWaitsForTheLastSentence() {
-        val service = ComponentName("org.example.stt", "org.example.stt.Service")
-        shadowOf(context.packageManager).run { addServiceIfNotPresent(service); addIntentFilterForService(service, IntentFilter(RecognitionService.SERVICE_INTERFACE)) }
         store.put(LocalEntry(kind = EntryKind.NOTE, title = "Zahlencode Fahrradschloss"))
         val pen = model.writes()
-        chat.toggleListening { }
-        until("listens") { ShadowSpeechRecognizer.getLatestSpeechRecognizer() != null }
-        val first = ShadowSpeechRecognizer.getLatestSpeechRecognizer()
-        shadowOf(first).triggerOnReadyForSpeech(Bundle()); goOn()
-        shadowOf(first).triggerOnResults(Bundle().apply { putStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION, arrayListOf("Lösch die Notiz mit dem Fahrradschloss")) })
+        val first = hears("Lösch die Notiz mit dem Fahrradschloss")
         pen.write("Die alte Notiz also. Ich frage"); says("Die alte Notiz also.")
         pen.calls("note_remove", JSONObject().put("text", "Zahlencode Fahrradschloss"))
-        until("asks") { !line.working }
+        until("asks") { chat.lines.none { it.working } }
         goOn(); assertTrue("she still speaks", first === ShadowSpeechRecognizer.getLatestSpeechRecognizer())
-        voice.finishes(); goOn()
-        assertTrue(voice.now!!.startsWith("Soll ich")); assertTrue(first === ShadowSpeechRecognizer.getLatestSpeechRecognizer())
-        voice.finishes(); goOn()
-        assertEquals("Sag dann Ja, löschen.", voice.now); assertTrue(first === ShadowSpeechRecognizer.getLatestSpeechRecognizer())
+        voice.finishes(); goOn(); assertEquals("Ich frage", voice.now)
+        voice.finishes(); goOn(); assertEquals("Soll ich die Notiz Zahlencode Fahrradschloss löschen?", voice.now)
+        assertTrue(first === ShadowSpeechRecognizer.getLatestSpeechRecognizer())
         voice.finishes()
         until("listens again") { first !== ShadowSpeechRecognizer.getLatestSpeechRecognizer() }
         // a tap while she speaks cuts her off at once
         val second = ShadowSpeechRecognizer.getLatestSpeechRecognizer()
         val more = model.writes()
-        shadowOf(second).triggerOnReadyForSpeech(Bundle()); goOn()
-        shadowOf(second).triggerOnResults(Bundle().apply { putStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION, arrayListOf("Erzähl mir lieber eine lange Geschichte über Vulkane")) })
+        second.understands("Erzähl mir lieber eine lange Geschichte über Vulkane")
         more.write("Es war einmal. Ein"); says("Es war einmal.")
         chat.toggleListening { }
         assertNull(voice.now)

@@ -49,4 +49,12 @@
     <string name="device_setting_nfc">NFC</string>
     <string name="device_setting_battery_saver">Energiesparmodus</string>
     <string name="device_setting_display">Display</string>
+
+    <string name="device_song_no_app">Iris erkennt Lieder nicht selbst. Dafür nutze ich die App Audile, die ist aber auf diesem Handy nicht installiert.</string>
+    <string name="lookup_lyrics_found">Hier ist der Text von %1$s von %2$s.</string>
+    <string name="lookup_lyrics_unreachable">An den Text von \"%1$s\" komme ich gerade nicht heran.</string>
+    <string-array name="lookup_lyrics_none">
+        <item>Zu \"%1$s\" habe ich keinen Liedtext gefunden.</item>
+        <item>Den Text von \"%1$s\" finde ich nicht.</item>
+    </string-array>
 </resources>
