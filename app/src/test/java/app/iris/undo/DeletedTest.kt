@@ -4,6 +4,7 @@ import androidx.test.core.app.ApplicationProvider
 import android.app.Application
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
+import java.io.IOException
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -43,6 +44,22 @@ class DeletedTest : StringSpec({
     "a memory that filled up takes as much as fits and says how much did not" {
         val full = List(MemoryDoc.MAX_BULLETS - 1) { "note_$it: Fakt $it" }
         MemoryDoc.putBack(MemoryDoc.render(full), Deleted(all.take(2), all)) shouldBe (MemoryDoc.render(listOf("name: Ada") + full) to 1)
+    }
+    "a fact that was remembered again meanwhile does not stand there twice" {
+        MemoryDoc.putBack("fact_1: mag Tee\n", Deleted(all, all)) shouldBe ("name: Ada\nhund: Bello\nfact_2: Spielt Geige\nfact_1: mag Tee\n" to 0)
+        // under a name of its own it is an entry of its own
+        MemoryDoc.putBack("fact_1: Bello\n", deleted("hund: Bello")) shouldBe ("hund: Bello\nfact_1: Bello\n" to 0)
+    }
+    "the offer is used up by taking it, unless nothing could be stored" {
+        val offer = deleted("hund: Bello").offer()
+        offer.taken { 0 } shouldBe null
+        val lost = offer.taken { 2 }
+        (lost as Undo.NoPlace).count shouldBe 2
+        lost.taken { error("there is nothing left to bring back") } shouldBe lost
+        val failed = offer.taken { throw IOException() } as Undo.Offer
+        failed.failed shouldBe true
+        failed.taken { it.gone.size - 1 } shouldBe null
+        Deleted(emptyList<String>(), all).offer() shouldBe null
     }
     "twice brings it back once" {
         MemoryDoc.putBack(doc, deleted("hund: Bello")) shouldBe (doc to 0)

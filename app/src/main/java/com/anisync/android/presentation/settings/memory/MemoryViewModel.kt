@@ -3,6 +3,9 @@ package com.anisync.android.presentation.settings.memory
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import app.iris.undo.Deleted
+import app.iris.undo.Undo
+import app.iris.undo.offer
+import app.iris.undo.taken
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -21,7 +24,7 @@ data class MemoryUiState(
     val useMemory: Boolean = true,
     val logCount: Int = 0,
     /** What was deleted last, while it can still be taken back. */
-    val deleted: Deleted<String>? = null,
+    val undo: Undo<String>? = null,
 )
 
 /** Backs the Memory screen: what Iris remembers about you, and the optional on-device conversation log. */
@@ -39,14 +42,14 @@ class MemoryViewModel @Inject constructor(
         logCount = ConversationLog.read(context).size,
     )
 
-    fun refresh() { _state.value = read().copy(deleted = _state.value.deleted) }
+    fun refresh() { _state.value = read().copy(undo = _state.value.undo) }
     fun add(typed: String): Remembered = MemoryStore.add(context, typed).also { refresh() }
     fun remove(fact: String) = offer(MemoryStore.remove(context, fact))
     fun clearMemory() = offer(MemoryStore.clear(context))
-    private fun offer(deleted: Deleted<String>) { _state.value = read().copy(deleted = deleted.takeIf { it.gone.isNotEmpty() }) }
-    /** Brings back what was deleted last and answers how many entries found no place any more. */
-    fun undo(): Int = (_state.value.deleted?.let { MemoryStore.putBack(context, it) } ?: 0).also { refresh() }
-    fun undoIsOver() { _state.value = _state.value.copy(deleted = null) }
+    private fun offer(deleted: Deleted<String>) { _state.value = read().copy(undo = deleted.offer()) }
+    /** Brings back what was deleted last. */
+    fun undo() { val after = _state.value.undo.taken { MemoryStore.putBack(context, it) }; _state.value = read().copy(undo = after) }
+    fun undoIsOver() { _state.value = _state.value.copy(undo = null) }
     fun setUseMemory(on: Boolean) { MemoryStore.setUseMemory(context, on); org.stypox.dicio.iris.provider.CloudBrain.memoryChanged(); refresh() }
     fun setLogEnabled(on: Boolean) { ConversationLog.setEnabled(context, on); refresh() }
     fun clearLog() { ConversationLog.clear(context); refresh() }

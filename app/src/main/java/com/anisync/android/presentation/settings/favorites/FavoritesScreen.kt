@@ -59,7 +59,7 @@ fun FavoritesScreen(
     var sheet by rememberSaveable { mutableStateOf(false) }
 
     val bar = remember { SnackbarHostState() }
-    UndoBar(state.deleted, bar, viewModel::undo, viewModel::undoIsOver)
+    UndoBar(state.undo, bar, viewModel::undo, viewModel::undoIsOver)
 
     SettingsScreenScaffold(title = stringResource(R.string.fav_title), onBackClick = onBackClick, modifier = modifier, bar = bar) {
         SettingsSectionLabel(stringResource(R.string.fav_section))

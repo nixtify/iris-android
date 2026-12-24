@@ -63,7 +63,7 @@ fun MemoryScreen(
     var problem by rememberSaveable { mutableStateOf<Int?>(null) }
 
     val bar = remember { SnackbarHostState() }
-    UndoBar(state.deleted, bar, viewModel::undo, viewModel::undoIsOver)
+    UndoBar(state.undo, bar, viewModel::undo, viewModel::undoIsOver)
 
     SettingsScreenScaffold(
         title = stringResource(R.string.memory_title),

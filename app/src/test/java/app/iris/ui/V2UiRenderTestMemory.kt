@@ -3,7 +3,10 @@ package app.iris.ui
 import android.app.Application
 import android.graphics.Bitmap
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
@@ -60,13 +63,16 @@ class V2UiRenderTestMemory {
     @Before fun begin() { MemoryStore.clear(context); MemoryStore.setUseMemory(context, true) }
     @After fun tearDown() { MemoryStore.clear(context) }
 
+    /** The page is on the screen; its model lives on without it, as when the phone is turned. */
+    private var there by mutableStateOf(true)
+
     private fun open(fontScale: Float = 1f, dark: Boolean = false) {
         val model = MemoryViewModel(context)
         compose.setContent {
             val settings = remember { AppSettings(context) }
             val density = LocalDensity.current
             CompositionLocalProvider(LocalAppSettings provides settings, LocalDensity provides Density(density.density, fontScale)) {
-                com.anisync.android.ui.theme.AppTheme(darkTheme = dark, dynamicColor = false) { MemoryScreen(onBackClick = {}, viewModel = model) }
+                com.anisync.android.ui.theme.AppTheme(darkTheme = dark, dynamicColor = false) { if (there) MemoryScreen(onBackClick = {}, viewModel = model) }
             }
         }
         settle()
@@ -163,6 +169,33 @@ class V2UiRenderTestMemory {
         compose.onNodeWithText("Rückgängig").performClick(); soon()
         compose.onNodeWithText("Der Eintrag kam nicht zurück", substring = true).assertIsDisplayed()
         assertEquals(few - few[1] + "hund: Rex", entries())
+    }
+
+    private fun turn() { there = false; compose.waitForIdle(); there = true; soon() }
+
+    @Test fun turningThePhoneKeepsTheOfferUntilItIsTaken() {
+        fill(); val before = entries(); open()
+        row("Alles vergessen").performClick(); soon(); turn()
+        compose.onNodeWithText("40 Einträge gelöscht").assertIsDisplayed()
+        MemoryStore.remember(context, "Mag Tee")
+        compose.onNodeWithText("Rückgängig").performClick(); soon(); turn()
+        compose.onNodeWithText("Rückgängig").assertDoesNotExist()
+        compose.onNodeWithText("Der Eintrag kam nicht zurück", substring = true).assertIsDisplayed()
+        assertEquals(40, entries().size)
+        assertEquals("only the last one had no room", before.map { it.substringAfter(": ") }.dropLast(1) + "Mag Tee", entries().map { it.substringAfter(": ") })
+    }
+
+    @Test fun whatCannotBeStoredIsOfferedAgain() {
+        MemoryStore.write(context, few.joinToString("\n")); open()
+        row("Alles vergessen").performClick(); soon()
+        // a full storage: the file cannot be written
+        val inTheWay = File(context.filesDir, "iris-memory.md.tmp").apply { mkdirs() }
+        try { compose.onNodeWithText("Rückgängig").performClick(); soon() } finally { inTheWay.delete() }
+        compose.onNodeWithText("Das konnte nicht gespeichert werden. Ist der Speicher voll?").assertIsDisplayed()
+        picture("memory-undo-failed")
+        assertEquals(emptyList<String>(), entries())
+        undo()
+        assertEquals(few, entries())
     }
 
     /** Announced by itself, in a pane that can be jumped to, with a button that says what it does. */

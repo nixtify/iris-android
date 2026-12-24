@@ -55,6 +55,7 @@
     <string name="local_required">Please enter a text.</string>
     <string name="local_deleted">Entry deleted</string>
     <string name="local_undo">Undo</string>
+    <string name="undo_failed">That could not be saved. Is the storage full?</string>
     <plurals name="undo_deleted">
         <item quantity="one">Entry deleted</item>
         <item quantity="other">%1$d entries deleted</item>
