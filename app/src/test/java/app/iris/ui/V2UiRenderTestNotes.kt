@@ -5,10 +5,6 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -47,11 +43,15 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import app.iris.local.EntryKind
 import app.iris.notes.NoteSort
 import app.iris.notes.NotesActions
 import app.iris.notes.NotesBrowser
-import app.iris.notes.NotesPage
+import app.iris.notes.NotesView
 import app.iris.notes.SampleShelf
+import app.iris.ui.header.FrontList
+import app.iris.ui.library.LibraryFrame
+import app.iris.ui.library.rememberLibraryHeader
 import app.iris.ui.list.DayWords
 import app.iris.ui.list.Sorting
 import app.iris.ui.motion.LocalMotionLevel
@@ -90,12 +90,10 @@ class V2UiRenderTestNotes {
                     browser = androidx.compose.runtime.remember { NotesBrowser(shelf, scope, Dispatchers.Unconfined).also { it.open(folder) } }
                     val context = LocalContext.current
                     val days = androidx.compose.runtime.remember { DayWords(context, LocalDate.parse("2026-12-23"), DateTimeFormatter.ofPattern("HH:mm")) }
-                    Box(Modifier.fillMaxSize().testTag("page")) {
-                        NotesPage(
-                            browser, NotesActions({ done += "back" }, { done += "note $it" }, { done += "new in $it" }),
-                            days, SampleShelf.zone, 0.dp,
-                            tabs = { Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(48.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)) },
-                        )
+                    val view = androidx.compose.runtime.remember { NotesView(browser, NotesActions({ done += "back" }, { done += "note $it" }, { done += "new in $it" }), days, SampleShelf.zone) }
+                    val list = androidx.compose.runtime.remember { FrontList { browser.list(browser.folder?.at?.id) } }
+                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("page")) {
+                        LibraryFrame(listOf(EntryKind.LIST_ITEM, EntryKind.NOTE), EntryKind.NOTE, { 0 }, view, rememberLibraryHeader(list, 0.dp, browser.selected != null), 0.dp, {}, {}) { _, _ -> }
                     }
                 }
             }
@@ -166,7 +164,7 @@ class V2UiRenderTestNotes {
         dark = true; show("empty"); capture("empty")
         compose.onNodeWithText("Hier ist noch nichts").assertIsDisplayed()
         compose.onNodeWithText("Keine Notizen").assertIsDisplayed()
-        compose.onNodeWithTag("notes-new").performClick(); assertEquals(listOf("new in empty"), done)
+        compose.onNodeWithTag("library-add").performClick(); assertEquals(listOf("new in empty"), done)
     }
 
     @Test fun sortingTakesEffectAtOnce() {
@@ -321,10 +319,10 @@ class V2UiRenderTestNotes {
         field.performTextInput("Serie"); settle()
         compose.onNodeWithText("Die ersten 50 von 60 Treffern").assertIsDisplayed()
         field.performTextReplacement("zu"); settle()
-        compose.onNodeWithText("Wörter unter drei Zeichen werden nur in Titeln gesucht.").assertIsDisplayed()
+        compose.onNodeWithText("So kurze Wörter werden nur in Titeln gesucht.").assertIsDisplayed()
         field.performTextReplacement("zu xyz"); settle(); capture("search-nothing")
         compose.onNodeWithText("Nichts gefunden für „zu xyz“.").assertIsDisplayed()
-        compose.onNodeWithText("Wörter unter drei Zeichen werden nur in Titeln gesucht. Versuch es ohne sie.").assertIsDisplayed()
+        compose.onNodeWithText("Ohne „zu“ gesucht.").assertIsDisplayed()
         field.performTextReplacement("milchreis"); settle()
         compose.onNodeWithText("1 Treffer in allen Ordnern").assertIsDisplayed()
         tap("Milchreis"); assertEquals("note rice", done.last())

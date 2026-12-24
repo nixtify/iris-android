@@ -12,6 +12,7 @@ import org.json.JSONObject
 internal class NoteFixtures(private val context: Context) {
     val store = LocalStore(context)
     val book = NoteBook(context)
+    val shelf = CoreShelf(context)
 
     fun clear() {
         CoreBridge.reset()
@@ -31,7 +32,7 @@ internal class NoteFixtures(private val context: Context) {
 
     /** Notes in the workspace, each made of its text. Their ids. */
     fun add(vararg texts: String): List<String> = texts.map { text ->
-        check(book.save(null, "", text) is Answer.Done)
+        check(book.save(null, null, "", text) is Answer.Done)
         book.all().notes.first { it.text == text }.id
     }
 

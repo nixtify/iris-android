@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -52,7 +53,7 @@ internal fun notesCount(count: Int) = if (count == 0) stringResource(R.string.no
 
 /** A folder: name, how many notes are in it and below it. [handle] stands at its end when it can be dragged. */
 @Composable
-internal fun FolderRow(folder: FolderLine, i: Int, n: Int, taps: LineTaps, handle: (@Composable () -> Unit)? = null) = LineRow(i, n, taps) { quiet ->
+internal fun FolderRow(folder: FolderLine, i: Int, n: Int, taps: LineTaps, handle: (@Composable () -> Unit)? = null) = LineRow(folder.id, i, n, taps) { quiet ->
     val (container, content) = orionTonal(NotesAccent)
     OrionTonalIcon(Icons.Outlined.Folder, container = container, content = content)
     Column(Modifier.weight(1f)) {
@@ -64,7 +65,7 @@ internal fun FolderRow(folder: FolderLine, i: Int, n: Int, taps: LineTaps, handl
 
 /** A note: title, first line, then the day it is sorted by and its tags. */
 @Composable
-internal fun NoteRow(note: NoteLine, sort: NoteSort, days: DayWords, zone: ZoneId, i: Int, n: Int, taps: LineTaps, handle: (@Composable () -> Unit)? = null) = LineRow(i, n, taps) { quiet ->
+internal fun NoteRow(note: NoteLine, sort: NoteSort, days: DayWords, zone: ZoneId, i: Int, n: Int, taps: LineTaps, handle: (@Composable () -> Unit)? = null) = LineRow(note.id, i, n, taps) { quiet ->
     Column(Modifier.weight(1f)) {
         Text(note.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (note.preview.isNotEmpty()) Text(note.preview, color = quiet, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -85,7 +86,7 @@ private fun dayOf(note: NoteLine, sort: NoteSort, days: DayWords, zone: ZoneId):
 
 /** A note that was found: title and place with the words marked, and the folder it lies in. */
 @Composable
-internal fun NoteHitRow(hit: NoteHit, i: Int, n: Int, onOpen: () -> Unit) = LineRow(i, n, LineTaps(null, onOpen, null)) { quiet ->
+internal fun NoteHitRow(hit: NoteHit, i: Int, n: Int, onOpen: () -> Unit) = LineRow(hit.id, i, n, LineTaps(null, onOpen, null)) { quiet ->
     Column(Modifier.weight(1f)) {
         MarkedText(hit.title, MaterialTheme.typography.titleMedium, MaterialTheme.colorScheme.onSurface)
         if (hit.found.isNotEmpty()) MarkedText(hit.found, MaterialTheme.typography.bodyMedium, quiet)
@@ -103,7 +104,7 @@ private fun Small(icon: ImageVector, means: String, text: String, color: Color) 
 
 /** What all lines share: the surface of a group, the tick while selecting, and what taps do. [content] gets the colour of its quieter text. */
 @Composable
-private fun LineRow(i: Int, n: Int, taps: LineTaps, content: @Composable RowScope.(Color) -> Unit) {
+private fun LineRow(id: String, i: Int, n: Int, taps: LineTaps, content: @Composable RowScope.(Color) -> Unit) {
     val selected = taps.selected == true
     val colors = MaterialTheme.colorScheme
     val state = taps.selected?.let { stringResource(if (it) R.string.select_on else R.string.select_off) }
@@ -113,7 +114,7 @@ private fun LineRow(i: Int, n: Int, taps: LineTaps, content: @Composable RowScop
             Modifier.fillMaxWidth().combinedClickable(
                 onClickLabel = if (taps.selected != null) select else null, onLongClickLabel = select.takeIf { taps.onSelect != null },
                 onLongClick = taps.onSelect, onClick = taps.onSelect.takeIf { taps.selected != null } ?: taps.onOpen,
-            ).semantics(mergeDescendants = true) { state?.let { stateDescription = it }; if (taps.spoken.isNotEmpty()) customActions = taps.spoken }.heightIn(min = 60.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+            ).semantics(mergeDescendants = true) { state?.let { stateDescription = it }; if (taps.spoken.isNotEmpty()) customActions = taps.spoken }.testTag("entry-$id").heightIn(min = 60.dp).padding(horizontal = 16.dp, vertical = 10.dp),
             Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
         ) {
             if (taps.selected != null) Checkbox(selected, onCheckedChange = null)

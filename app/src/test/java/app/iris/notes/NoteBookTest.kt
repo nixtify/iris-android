@@ -27,87 +27,97 @@ class NoteBookTest {
     private fun Answer.step() = (this as Answer.Done).step!!
 
     @Test fun aNoteWithoutATitleIsNamedByItsFirstLine() {
-        book.save(null, " ", "Packliste\nZelt")
+        book.save(null, null, " ", "Packliste\nZelt")
         assertEquals("Packliste", one().title)
         assertTrue(one().untitled)
         assertEquals("Zelt", one().rest)
     }
 
     @Test fun aNewFirstLineIsTheNewNameUnlessTheNoteHasOneOfItsOwn() {
-        book.save(null, "", "Packliste\nZelt")
-        book.save(one(), "", "Packliste Sommer\nZelt")
+        book.save(null, null, "", "Packliste\nZelt")
+        book.save(one(), null, "", "Packliste Sommer\nZelt")
         assertEquals("Packliste Sommer", one().title)
-        book.save(one(), "Urlaub", one().text)
+        book.save(one(), null, "Urlaub", one().text)
         assertEquals("Urlaub", one().title)
         assertEquals("Packliste Sommer\nZelt", one().rest)
-        book.save(one(), "Urlaub", "Ganz anders")
+        book.save(one(), null, "Urlaub", "Ganz anders")
         assertEquals("Urlaub", one().title)
     }
 
     @Test fun aLongFirstLineIsCutAfterAWordAndShownWhole() {
         val line = "Rezept für den Apfelkuchen von neulich mit Zimt und sehr viel Streuseln darauf"
-        book.save(null, "", "$line\nMehl")
+        book.save(null, null, "", "$line\nMehl")
         assertEquals("Rezept für den Apfelkuchen von neulich mit Zimt und sehr", one().title)
         assertEquals(line, one().heading)
         assertEquals("Mehl", one().rest)
     }
 
     @Test fun savingWithoutAChangeIsNoStep() {
-        book.save(null, "", "Packliste\nZelt")
-        assertNull((book.save(one(), "", "Packliste\nZelt") as Answer.Done).step)
+        book.save(null, null, "", "Packliste\nZelt")
+        assertNull((book.save(one(), null, "", "Packliste\nZelt") as Answer.Done).step)
     }
 
     @Test fun anotherChangeOfTheSameNoteIsNotOverwritten() {
-        book.save(null, "Urlaub", "Zelt")
+        book.save(null, null, "Urlaub", "Zelt")
         val open = one()
-        book.save(open, "Sommerurlaub", "Zelt")
-        book.save(open, "Urlaub", "Zelt, Kocher")
+        book.save(open, null, "Sommerurlaub", "Zelt")
+        book.save(open, null, "Urlaub", "Zelt, Kocher")
         assertEquals("Sommerurlaub", one().title)
         assertEquals("Zelt, Kocher", one().text)
     }
 
     @Test fun whatWasWrittenIntoADeletedNoteIsKept() {
-        book.save(null, "", "Zelt")
+        book.save(null, null, "", "Zelt")
         val open = one()
-        book.delete(open.id)
-        book.save(open, "", "Zelt\nKocher")
+        notes.shelf.delete(setOf(open.id))
+        book.save(open, null, "", "Zelt\nKocher")
         assertEquals("Zelt\nKocher", one().text)
     }
 
+    @Test fun aNewNoteGoesIntoItsFolderOrToTheTopWhenThatIsGone() {
+        notes.shelf.create(null, "Schule")
+        val school = notes.shelf.folders().single().id
+        book.save(null, school, "", "Zelt")
+        assertEquals("Zelt", notes.shelf.folder(school)!!.notes.single().name)
+        notes.shelf.delete(setOf(school))
+        book.save(null, school, "", "Lampe")
+        assertEquals("Lampe", notes.shelf.folder(null)!!.notes.single().name)
+    }
+
     @Test fun deletingAndItsUndoCanBothBeTakenBack() {
-        book.save(null, "Urlaub", "Zelt")
-        val gone = book.delete(one().id).step()
+        book.save(null, null, "Urlaub", "Zelt")
+        val gone = notes.shelf.delete(setOf(one().id)).step()
         assertEquals(emptyList<Note>(), book.all().notes)
-        val back = book.undo(gone) as Undone.Back
+        val back = notes.shelf.undo(gone) as Undone.Back
         assertEquals("Urlaub", one().title)
         assertEquals(emptyList<String>(), back.lost)
-        book.undo(back.step)
+        notes.shelf.undo(back.step)
         assertEquals(emptyList<Note>(), book.all().notes)
     }
 
     @Test fun anUndoThatComesTooLateChangesNothing() {
-        book.save(null, "", "Zelt")
-        val step = book.save(one(), "", "Zelt, Kocher").step()
-        book.save(one(), "", "Zelt, Kocher, Lampe")
-        assertEquals(Undone.Late, book.undo(step))
+        book.save(null, null, "", "Zelt")
+        val step = book.save(one(), null, "", "Zelt, Kocher").step()
+        book.save(one(), null, "", "Zelt, Kocher, Lampe")
+        assertEquals(Undone.Late, notes.shelf.undo(step))
         assertEquals("Zelt, Kocher, Lampe", one().text)
     }
 
     @Test fun titlesThatCannotBeAreRefusedWithTheirReason() {
-        assertEquals(Answer.Refused(Refusal.TitleTooLong), book.save(null, "x".repeat(201), "Zelt"))
-        assertEquals(Answer.Refused(Refusal.TitleUnusable), book.save(null, "a\u202Eb", "Zelt"))
+        assertEquals(Answer.Refused(Refusal.TitleTooLong), book.save(null, null, "x".repeat(201), "Zelt"))
+        assertEquals(Answer.Refused(Refusal.TitleUnusable), book.save(null, null, "a\u202Eb", "Zelt"))
         assertEquals(emptyList<Note>(), book.all().notes)
     }
 
     @Test fun aTextOfAnyLengthIsKeptWhole() {
         val text = "Zeile mit „Umlauten“ äöü\n".repeat(4_000)
-        book.save(null, "", text)
+        book.save(null, null, "", text)
         assertEquals(text, one().text)
     }
 
     @Test fun everyChangeIsHeard() {
         val before = CoreWorkspace.changes.value
-        book.save(null, "", "Zelt")
+        book.save(null, null, "", "Zelt")
         assertTrue(CoreWorkspace.changes.value > before)
     }
 }

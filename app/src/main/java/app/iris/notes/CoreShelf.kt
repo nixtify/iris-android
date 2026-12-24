@@ -68,21 +68,21 @@ internal class CoreShelf(private val context: Context) : NoteShelf {
     override fun rename(folder: String, name: String): Answer = core.apply(change("folder.update", "id" to folder, "name" to name))
 
     override fun move(ids: Set<String>, to: String?): Answer {
-        val folders = folders().associate { it.id to it.name }
-        return core.apply(ids.map { placed(it, it in folders, to) }) { folders[it].orEmpty() }
+        val folders = folders().mapTo(HashSet()) { it.id }
+        return core.apply(ids.map { placed(it, it in folders, to) })
     }
 
     override fun tag(notes: Set<String>, add: Set<String>, remove: Set<String>): Answer = core.apply(notes.map { id ->
         // one that a note does not have cannot be taken from it
         val has = if (remove.isEmpty()) emptyList() else book.note(id)?.tags.orEmpty()
         change("note.tag", "id" to id, "add" to JSONArray(add), "remove" to JSONArray(has.filter { it in remove }))
-    }) { "" }
+    })
 
     override fun pin(note: String, pinned: Boolean): Answer = core.apply(change("note.update", "id" to note, "pinned" to pinned))
 
     override fun delete(ids: Set<String>): Answer {
         val folders = folders().mapTo(HashSet()) { it.id }
-        return core.apply(ids.map { if (it in folders) change("folder.delete", "id" to it, "with_content" to true) else change("note.delete", "id" to it) }) { "" }
+        return core.apply(ids.map { if (it in folders) change("folder.delete", "id" to it, "with_content" to true) else change("note.delete", "id" to it) })
     }
 
     override fun undo(step: String): Undone = core.undo(step)

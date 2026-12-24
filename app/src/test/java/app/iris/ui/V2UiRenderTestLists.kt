@@ -157,9 +157,9 @@ class V2UiRenderTestLists {
             OrionGroupItem(i, n) { MarkedText(listOf(Piece("Einkauf "), Piece("Milch", true), Piece(" $hit")), MaterialTheme.typography.bodyLarge, MaterialTheme.colorScheme.onSurface, Modifier.padding(16.dp)) }
         }
     }
-    private fun search(text: String, hits: List<String>, total: Int = hits.size) {
+    private fun search(text: String, hits: List<String>, total: Int = hits.size, leftOut: List<String> = emptyList()) {
         compose.onNodeWithTag("search-field").performTextReplacement(text)
-        compose.runOnIdle { found = Found(text, hits, total) }; settle()
+        compose.runOnIdle { found = Found(text, hits, total, leftOut) }; settle()
     }
 
     @Test fun aSearchSaysWhatItFound() {
@@ -169,10 +169,12 @@ class V2UiRenderTestLists {
         search("milch", listOf("eins", "zwei")); capture("search")
         compose.onNodeWithText("2 ausgewählt").assertIsDisplayed()
         search("milch", listOf("eins", "zwei"), 80); compose.onNodeWithText("2, 80").assertIsDisplayed()
-        search("ab milch", emptyList())
+        search("ab milch", emptyList(), leftOut = listOf("ab"))
         compose.onNodeWithText("Nichts gefunden für „ab milch“.").assertIsDisplayed()
-        compose.onNodeWithText("Wörter unter drei Zeichen werden nur in Titeln gesucht. Versuch es ohne sie.").assertIsDisplayed()
-        search("ab", emptyList()); compose.onNodeWithText("Wörter unter drei Zeichen werden nur in Titeln gesucht.").assertIsDisplayed()
+        compose.onNodeWithText("Ohne „ab“ gesucht.").assertIsDisplayed()
+        // a word that was typed twice is named once
+        search("am 8 Am zu milch", listOf("eins"), leftOut = listOf("am", "8", "Am", "zu")); compose.onNodeWithText("Ohne „am“, „8“ und „zu“ gesucht.").assertIsDisplayed()
+        search("ab", emptyList()); compose.onNodeWithText("So kurze Wörter werden nur in Titeln gesucht.").assertIsDisplayed()
         // an emptied field shows nothing, even with the old answer still there
         search("milch", listOf("eins")); compose.onNodeWithTag("search-field").performTextReplacement(""); settle()
         assertTrue(isGone("1 ausgewählt") && isGone("Einkauf Milch eins"))

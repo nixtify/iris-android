@@ -7,7 +7,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 
 /** Invented notes in the way the core keeps them. Today is Wednesday, 23 December 2026. [asked] is called with each question, on its thread. */
-class SampleShelf(private val asked: (String) -> Unit = {}) : NoteShelf {
+internal class SampleShelf(private val asked: (String) -> Unit = {}) : NoteShelf {
     private class Dir(val id: String, val parent: String?, val name: String, var sorting: Sorting<NoteSort>)
     private val top = TopLevelSorting
     private var topSorting = top
@@ -71,12 +71,15 @@ class SampleShelf(private val asked: (String) -> Unit = {}) : NoteShelf {
         null
     }
     /** Only the last step can be taken back here. */
-    override fun undo(step: String): Boolean {
+    override fun undo(step: String): Undone {
         asked("undo $step")
-        val before = steps[step].takeIf { step == last } ?: return false
-        dirs.clear(); dirs += before.first; notes.clear(); notes += before.second; loose.clear(); loose += before.third
-        return true
+        val before = steps[step].takeIf { step == last } ?: return Undone.Late
+        step("undone") { dirs.clear(); dirs += before.first; notes.clear(); notes += before.second; loose.clear(); loose += before.third; null }
+        return Undone.Back(last, emptyList())
     }
+    override fun pin(note: String, pinned: Boolean) = step("pin $note $pinned") { notes.replaceAll { (dir, n) -> dir to if (n.id == note) n.copy(pinned = pinned) else n }; null }
+    override fun save(before: Note?, folder: String?, title: String, text: String) = step("save ${before?.id} in $folder") { note("new$states", folder, title, text); null }
+    override fun note(id: String): Note? = notes.firstOrNull { it.second.id == id }?.second?.let { Note(id, it.name, it.preview, it.created, it.modified, it.pinned, it.tags) }
 
     fun remove(id: String) { notes.removeAll { it.second.id == id }; dirs.removeAll { it.id == id } }
 
@@ -100,13 +103,15 @@ class SampleShelf(private val asked: (String) -> Unit = {}) : NoteShelf {
 
     override fun search(query: String): Found<NoteHit> {
         asked("search $query")
-        val word = query.trim()
+        val (short, long) = query.trim().split(' ').partition { it.length < 3 }
+        val leftOut = if (long.isEmpty()) emptyList() else short.filter { word -> notes.none { it.second.preview.contains(word, true) } }
+        val word = (long.ifEmpty { short }).joinToString(" ")
         fun mark(text: String): List<Piece> {
             val at = text.indexOf(word, ignoreCase = true)
             return if (at < 0) listOf(Piece(text)) else listOf(Piece(text.take(at)), Piece(text.substring(at, at + word.length), true), Piece(text.drop(at + word.length))).filter { it.text.isNotEmpty() }
         }
         val hits = notes.filter { (_, n) -> n.name.contains(word, true) || n.preview.contains(word, true) }.sortedBy { !it.second.name.contains(word, true) }
-        return Found(query, hits.take(50).map { (dir, n) -> NoteHit(n.id, mark(n.name), if (n.name.contains(word, true)) emptyList() else mark(n.preview), way(dir).drop(1).map { it.name }) }, hits.size)
+        return Found(query, hits.take(50).map { (dir, n) -> NoteHit(n.id, mark(n.name), if (n.name.contains(word, true)) emptyList() else mark(n.preview), way(dir).drop(1).map { it.name }) }, hits.size, leftOut)
     }
 
     override fun sort(folder: String?, sorting: Sorting<NoteSort>) {
@@ -115,7 +120,8 @@ class SampleShelf(private val asked: (String) -> Unit = {}) : NoteShelf {
         if (folder == null) topSorting = sorting else dirs.first { it.id == folder }.sorting = sorting
     }
 
-    override fun place(id: String, behind: String?) {
+    override fun place(line: Line, folder: String?, behind: String?) {
+        val id = line.id
         asked("place $id behind $behind")
         check(!refuses) { "full" }
         fun <T> MutableList<T>.put(key: (T) -> String) {

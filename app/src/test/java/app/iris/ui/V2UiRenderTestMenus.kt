@@ -125,7 +125,7 @@ class V2UiRenderTestMenus {
         stage.fill(); stage.show(NOTE)
         stage.drag(-300f)
         val before = stage.top("entry-NOTE-6")
-        compose.onNodeWithTag("entry-NOTE-6").performClick(); stage.settle()
+        stage.edit("entry-NOTE-6")
         assertTrue(stage.has("entry-save"))
         compose.onNodeWithContentDescription(context.getString(R.string.local_back)).performClick(); stage.settle()
         assertEquals("Notizen", title())

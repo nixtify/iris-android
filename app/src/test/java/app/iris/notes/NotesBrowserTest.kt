@@ -108,9 +108,9 @@ class NotesBrowserTest : StringSpec({
         val asked = mutableListOf<String>()
         stage({ synchronized(asked) { asked += it } }) {
             browser.open("geometry"); at("geometry")
-            browser.place("questions", "pythagoras", "rays"); until { folder!!.notes[1].id == "questions" }
+            browser.place(browser.folder!!.line("questions")!!, "pythagoras", "rays"); until { folder!!.notes[1].id == "questions" }
             browser.sort(Sorting(NoteSort.Manual, true)); until { folder!!.notes.map { it.id } == listOf("rays", "questions", "pythagoras") }
-            browser.place("pythagoras", null, "rays"); until { folder!!.notes.map { it.id } == listOf("pythagoras", "rays", "questions") }
+            browser.place(browser.folder!!.line("pythagoras")!!, null, "rays"); until { folder!!.notes.map { it.id } == listOf("pythagoras", "rays", "questions") }
             synchronized(asked) { asked.filter { it.startsWith("place") } } shouldContainExactly listOf("place questions behind pythagoras", "place pythagoras behind rays")
         }
     }
@@ -122,8 +122,10 @@ class NotesBrowserTest : StringSpec({
             browser.changes.delete(setOf("films")); browser.changes.delete(setOf("shelf")); delay(50)
             synchronized(asked) { asked.count { it.startsWith("delete") } } shouldBe 1
             hold.countDown(); until { folder!!.notes.map { it.id } == listOf("wifi", "gifts") && (changes.said as? Said.Done)?.step == "step1" }
-            browser.changes.undo(browser.changes.said as Said.Done); until { folder!!.notes.size == 3 }
-            browser.changes.said shouldBe null
+            browser.changes.undo(browser.changes.said!!); until { folder!!.notes.size == 3 && changes.said is Said.Undone }
+            // and that too
+            browser.changes.undo(browser.changes.said!!); until { folder!!.notes.size == 2 }
+            (browser.changes.said as Said.Done).deed shouldBe Deed.Delete
         }
     }
     "a window that takes long to open does not come up on another page" {

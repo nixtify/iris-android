@@ -23,12 +23,12 @@ internal class NotesCore(private val context: Context) {
 
     private fun tryAsk(query: JSONObject, file: Workspace) = JSONObject(call { file.query(query.toString()) })
 
-    fun apply(change: JSONObject): Answer = apply(listOf(change)) { "" }
+    fun apply(change: JSONObject): Answer = apply(listOf(change))
 
-    /** All [changes] or none, as one step. [name] gives that of a folder which a change only names by its id. */
-    fun apply(changes: List<JSONObject>, name: (id: String) -> String): Answer {
+    /** All [changes] or none, as one step. */
+    fun apply(changes: List<JSONObject>): Answer {
         val answer = JSONObject(call { workspace().apply(JSONObject().put("changes", JSONArray(changes)).toString()) })
-        return if (answer.getBoolean("ok")) Answer.Done(answer.text("step")) else Answer.Refused(why(answer, changes, name))
+        return if (answer.getBoolean("ok")) Answer.Done(answer.text("step")) else Answer.Refused(why(answer, changes))
     }
 
     fun undo(step: String): Undone {
@@ -38,14 +38,14 @@ internal class NotesCore(private val context: Context) {
     }
 
     /** `field` says which of the [changes] it was about and which part of it, such as `changes[1].name` or `changes[0].add[2]`. */
-    private fun why(refused: JSONObject, changes: List<JSONObject>, name: (id: String) -> String): Refusal {
+    private fun why(refused: JSONObject, changes: List<JSONObject>): Refusal {
         val field = Field.matchEntire(refused.optString("field"))
         val change = field?.let { changes.getOrNull(it.groupValues[1].toInt()) }
         val part = field?.groupValues?.get(2)
         return when (val error = refused.getString("error")) {
             "not_found" -> Refusal.Gone
             "cycle" -> Refusal.InItself
-            "name_taken" -> Refusal.NameTaken(change?.let { it.text("name") ?: name(it.getString("id")) }.orEmpty())
+            "name_taken" -> Refusal.NameTaken(refused.getString("name"))
             "invalid" -> {
                 val tooLong = refused.optString("fault") == "too_long"
                 val tag = field?.groupValues?.get(3)?.toIntOrNull()?.let { change?.optJSONArray(part)?.optString(it) }

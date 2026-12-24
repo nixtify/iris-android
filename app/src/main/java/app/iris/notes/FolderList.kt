@@ -111,7 +111,7 @@ internal fun FolderList(folder: Folder, list: LazyListState, selected: Set<Strin
 @Composable
 private fun Swiped(line: Line, i: Int, n: Int, enabled: Boolean, label: String, onDelete: () -> Unit, modifier: Modifier, row: @Composable () -> Unit) {
     // the gap to the next line stays outside of what a swipe uncovers
-    val place = modifier.padding(bottom = 2.dp).testTag("entry-${line.id}")
+    val place = modifier.padding(bottom = 2.dp)
     if (!enabled) return Box(place) { row() }
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(if (i == 0) 20.dp else 4.dp, if (i == 0) 20.dp else 4.dp, if (i == n - 1) 20.dp else 4.dp, if (i == n - 1) 20.dp else 4.dp)

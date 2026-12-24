@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
 import app.iris.local.LocalStore
+import app.iris.notes.Answer
 import app.iris.notes.NoteFixtures
 import app.iris.local.Phone
 import app.iris.ui.motion.LocalMotionLevel
@@ -59,14 +60,21 @@ class MenuStage(private val compose: ComposeContentTestRule, context: Applicatio
         compose.mainClock.advanceTimeBy(1500)
         compose.waitForIdle()
     }
+    /** A tap on what opens the editor, which comes once the entry was read. */
+    fun edit(entry: String) { compose.onNodeWithTag(entry).performClick(); compose.waitUntil(10_000) { compose.mainClock.advanceTimeBy(50); has("entry-save") }; settle() }
     fun change(what: MenuStage.() -> Unit) { compose.runOnUiThread { what() }; settle() }
     fun tab(kind: EntryKind) { compose.onNodeWithTag("library-tab-${kind.name}").performClick(); settle() }
 
     /** Enough of each kind to scroll, or only [each]. The first one's id is "KIND-0". */
     fun fill(vararg kinds: EntryKind = EntryKind.entries.toTypedArray(), each: Int = 14) {
         if (EntryKind.NOTE in kinds) {
-            // They are taken over from the old table when the page opens, the last one changed first.
+            // They are taken over from the old table, the last one changed first.
             for (i in 0 until each) notes.old("${EntryKind.NOTE}-$i", title(EntryKind.NOTE, i), System.currentTimeMillis() - i * 60_000L)
+            // out of the folder they come into, so that they are the first thing to see
+            val all = notes.book.all().notes.map { it.id }
+            val inbox = notes.shelf.folder(null)!!.folders.single().id
+            // all of them change at the same moment, and what stands last then counts as the newest
+            check(notes.shelf.move(all.reversed().toSet(), null) is Answer.Done && notes.shelf.delete(setOf(inbox)) is Answer.Done)
         }
         store.putAll((kinds.toList() - EntryKind.NOTE).flatMap { kind -> entries(kind, each) })
     }

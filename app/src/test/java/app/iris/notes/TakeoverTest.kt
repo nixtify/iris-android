@@ -81,7 +81,7 @@ class TakeoverTest {
                 restart()
             }
             assertEquals(4, notes.oldRows().size)
-            assertThrows(NotesFailed::class.java) { notes.book.delete("a") }
+            assertThrows(NotesFailed::class.java) { notes.shelf.delete(setOf("a")) }
         }
         val shown = notes.book.all()
         assertEquals(Access.Full, shown.access)
@@ -93,8 +93,8 @@ class TakeoverTest {
     @Test fun aSecondStartDoublesNothingAndBringsNothingBack() {
         fill()
         notes.book.all()
-        notes.book.delete("b")
-        notes.book.save(notes.book.all().notes.first { it.id == "a" }, "", "Geschenkideen\nGutschein")
+        notes.shelf.delete(setOf("b"))
+        notes.book.save(notes.book.all().notes.first { it.id == "a" }, null, "", "Geschenkideen\nGutschein")
         restart()
         assertEquals(texts - "Nur eine Zeile" - "Geschenkideen\nPuzzle, Kochbuch" + "Geschenkideen\nGutschein", notes.texts())
         assertEquals(3, notes.book.all().notes.size)
