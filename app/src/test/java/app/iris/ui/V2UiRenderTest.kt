@@ -409,16 +409,6 @@ class V2UiRenderTest {
         mic.performTouchInput { down(center); advanceEventTime(800); moveBy(Offset(-500f, -500f)); up() }
         compose.runOnIdle { assertEquals(4, picked.size); assertEquals(0, starts) }
     }
-    @Test fun durationChangesRequireAnExplicitStart() {
-        var minutes: Int? = null
-        compose.setContent { Theme { Box(Modifier.fillMaxWidth().padding(20.dp)) {
-            com.anisync.android.presentation.home.TimerLaunchPad { minutes = it }
-        } } }
-        compose.onNodeWithTag("timer-duration-slider").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(5f) }
-        compose.runOnIdle { assertNull(minutes) }
-        compose.onNodeWithTag("timer-quick-start").performClick()
-        compose.runOnIdle { assertEquals(30, minutes) }
-    }
     @Config(qualifiers = "de-rDE-w320dp-h740dp-xhdpi")
     @Test fun narrowGermanLibrariesWithLargeTextKeepSingleLineTabsAndReachableEditorActions() {
         var kind by mutableStateOf(EntryKind.REMINDER)

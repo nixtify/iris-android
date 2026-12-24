@@ -49,7 +49,7 @@ fun GlanceCard(glance: Glance, modifier: Modifier = Modifier, onWeek: (() -> Uni
                         Text(w.condition, color = soft, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         w.range?.let { Text(it, color = soft, fontSize = 13.sp) }
                     }
-                    Text(w.temperature, color = fg, fontWeight = FontWeight.Light, fontSize = 48.sp)
+                    Text(w.temperature, color = fg, fontWeight = FontWeight.Light, fontSize = if (w.temperatureIsRange) 28.sp else 48.sp)
                 }
             }
             if (w == null) glance.weatherNotice?.let { n ->

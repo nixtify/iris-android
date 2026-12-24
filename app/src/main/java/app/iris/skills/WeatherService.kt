@@ -114,14 +114,20 @@ class WeatherService(private val context: Context) {
             ?: card(RoutedIntent(IntentKind.WEATHER, DateSlot(LocalDate.now(), Period.NOW)), locale) ?: return null
         val place = BreezyData.match(WeatherStore.places(context), card.city) ?: return null
         val now = degrees(temperatureNow(place, Instant.now()), locale)
-        return if (now != null) card.copy(temperature = now) else card.range?.let { card.copy(temperature = it, range = null) }
+        val measured = degrees(place.currentKelvin, locale)
+        return when {
+            now != null -> card.copy(temperature = now)
+            card.range != null -> card.copy(temperature = card.range, range = null, temperatureIsRange = true)
+            // An old measurement only where nothing else was sent.
+            else -> measured?.let { card.copy(temperature = it) }
+        }
     }
 
-    /** What Breezy measured, for an hour; after that its forecast for the current hour, as far as it was sent. */
+    /** What Breezy measured, for an hour; after that its forecast for the current hour. Null when that was not sent. */
     internal fun temperatureNow(place: BreezyPlace, now: Instant): Double? {
         val measured = place.currentKelvin
         if (measured != null && now.epochSecond - place.timestamp < HOUR) return measured
-        return place.hourly.lastOrNull { it.kelvin != null && now.epochSecond - it.timestamp in 0 until HOUR }?.kelvin ?: measured
+        return place.hourly.lastOrNull { it.kelvin != null && now.epochSecond - it.timestamp in 0 until HOUR }?.kelvin
     }
 
     private fun degrees(kelvin: Double?, locale: Locale): String? = kelvin?.let {

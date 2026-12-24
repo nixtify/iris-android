@@ -233,8 +233,23 @@ class ReminderScheduler(private val context: Context) {
     // --- Timer controls: the same four steps for the voice, the card, the list and the notification. Each returns the timer as it now is, or null when it is gone. ---
 
     fun startTimer(seconds: Long, title: String): LocalEntry = synchronized(LocalStore.lock) {
-        LocalEntry(kind = EntryKind.TIMER, title = title, dueAt = System.currentTimeMillis() + seconds * 1000, durationMs = seconds * 1000).also { LocalStore(context).put(it); schedule(it) }
+        newTimer(seconds, title).also { LocalStore(context).put(it); schedule(it) }
     }
+
+    /** Starts a timer only if the user will notice its end, like [scheduleHeard] for the core. Null when they would not; then nothing is left of it. */
+    fun startHeard(seconds: Long, title: String): LocalEntry? = synchronized(LocalStore.lock) {
+        val store = LocalStore(context)
+        val entry = newTimer(seconds, title)
+        if (!notificationsAllowed(EntryKind.TIMER)) return@synchronized null
+        store.put(entry)
+        if (schedule(entry)) return@synchronized entry
+        cancel(entry)
+        store.delete(entry.id)
+        null
+    }
+
+    private fun newTimer(seconds: Long, title: String) =
+        LocalEntry(kind = EntryKind.TIMER, title = title, dueAt = System.currentTimeMillis() + seconds * 1000, durationMs = seconds * 1000)
 
     fun pause(id: String): LocalEntry? = synchronized(LocalStore.lock) {
         val store = LocalStore(context)

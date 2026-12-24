@@ -145,14 +145,18 @@ private fun outcome(finding: RingFinding): String = stringResource(when (finding
 })
 
 @Composable
-private fun reason(obstacle: RingObstacle?, findings: Set<RingFinding>, access: RingAccess): String = stringResource(when (obstacle) {
+private fun reason(obstacle: RingObstacle?, findings: Set<RingFinding>, access: RingAccess): String =
+    stringResource(ringReason(obstacle, timer = findings.any { it.kind == EntryKind.TIMER }, access))
+
+/** Why a timer or reminder does not ring as asked. No [obstacle]: Android did not take the alarm. */
+internal fun ringReason(obstacle: RingObstacle?, timer: Boolean, access: RingAccess): Int = when (obstacle) {
     RingObstacle.NOTIFICATIONS -> R.string.ring_reason_notifications
     RingObstacle.CHANNEL -> R.string.ring_reason_channel
     RingObstacle.SOUND -> R.string.ring_reason_soundless
     RingObstacle.BATTERY -> access.batteryReason()
     RingObstacle.EXACT_ALARMS -> R.string.ring_reason_exact
-    null -> if (findings.any { it.kind == EntryKind.TIMER }) R.string.ring_reason_refused_timer else R.string.ring_reason_refused_reminder
-})
+    null -> if (timer) R.string.ring_reason_refused_timer else R.string.ring_reason_refused_reminder
+}
 
 @Composable
 private fun solved(findings: Set<RingFinding>): String =
