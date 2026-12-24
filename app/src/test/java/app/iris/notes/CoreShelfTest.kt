@@ -23,7 +23,7 @@ class CoreShelfTest {
     private val notes = NoteFixtures(context)
     private val shelf = notes.shelf
 
-    @Before fun empty() { notes.clear(); context.getSharedPreferences("iris-notes", 0).edit().clear().commit() }
+    @Before fun empty() { java.util.Locale.setDefault(java.util.Locale.ENGLISH); notes.clear(); context.getSharedPreferences("iris-notes", 0).edit().clear().commit() }
     @After fun leave() = notes.clear()
 
     private fun folder(name: String, parent: String? = null): String { shelf.create(parent, name).step(); return shelf.folder(parent)!!.folders.single { it.name == name }.id }
@@ -42,6 +42,23 @@ class CoreShelfTest {
         assertEquals(Place(maths, "Mathe") to listOf(Place(null, ""), Place(school, "Schule")), open.at to open.above)
         assertEquals("Ein Satz", open.notes.single().preview)
         assertNull(shelf.folder("weg"))
+    }
+
+    /** Deleted as a whole, the next note without a place would make another one, and undoing would find its name taken. */
+    @Test fun theFolderForNotesWithoutAPlaceIsOnlyEmptied() {
+        notes.old("a", "Alt"); notes.old("b", "Auch alt")
+        val inbox = shelf.folder(null)!!.folders.single()
+        assertEquals(Triple("Inbox", 2, true), Triple(inbox.name, inbox.notes, inbox.stays))
+        note("Regeln", folder("Spiele", inbox.id)); val other = note("Oben")
+        val step = shelf.delete(setOf(inbox.id, other)).step()
+        val top = shelf.folder(null)!!
+        assertEquals(listOf(FolderLine(inbox.id, "Inbox", 0, isInbox = true)) to emptyList<NoteLine>(), top.folders to top.notes)
+        assertEquals(emptyList<String>(), names(inbox.id))
+        assertEquals(Undone.Back::class, shelf.undo(step)::class)
+        assertEquals(listOf("Alt", "Auch alt", "Oben", "Regeln"), notes.book.all().notes.map { it.title }.sorted())
+        // nothing in it: then it goes like any other
+        shelf.delete(setOf(inbox.id)).step(); shelf.delete(setOf(inbox.id)).step()
+        assertEquals(emptyList<FolderLine>(), shelf.folder(null)!!.folders)
     }
 
     @Test fun eachLevelKeepsItsOwnOrder() {

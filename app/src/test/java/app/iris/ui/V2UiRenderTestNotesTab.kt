@@ -111,6 +111,17 @@ class V2UiRenderTestNotesTab {
         assertEquals(listOf("Hausaufgaben", "Termine"), notes.shelf.folder(school)!!.notes.map { it.name }.sorted())
     }
 
+    @Test fun theFolderForNotesWithoutAPlaceIsEmptied() {
+        notes.old("a", "Alt"); notes.old("b", "Auch alt")
+        show(); tap("Eingang"); until { shown("Auch alt") }
+        compose.onNodeWithContentDescription("Mehr").performClick(); until { shown("Löschen") }; tap("Löschen")
+        until { shown("„Eingang“ leeren?") }; assertTrue(shown("„Eingang“ selbst bleibt, dort landen Notizen ohne Ordner."))
+        compose.onNode(androidx.compose.ui.test.isDialog()).captureToImage().asAndroidBitmap().let { shot -> File(System.getProperty("iris.screenshotDir")!!, "notes-tab-empty-inbox.png").outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        compose.onNode(hasText("Löschen") and androidx.compose.ui.test.hasClickAction()).performClick()
+        until { shown("2 Notizen gelöscht") && shown("Hier ist noch nichts") }
+        assertEquals("Eingang", notes.shelf.folders().single().name)
+    }
+
     @Test fun aTitleThatCannotBeKeepsWhatWasWritten() {
         show()
         compose.onNodeWithTag("library-add").performClick(); stage.settle()

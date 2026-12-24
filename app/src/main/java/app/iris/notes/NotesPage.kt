@@ -170,7 +170,7 @@ internal fun NotesSearch(view: NotesView, statusBar: Dp) {
 }
 
 /** The open folder as a line, when it is to be deleted from its own menu. */
-private fun Folder.itself(ids: Set<String>) = at.id?.takeIf { it in ids }?.let { FolderLine(it, at.name, count) }
+internal fun Folder.itself(ids: Set<String>) = at.id?.takeIf { it in ids }?.let { FolderLine(it, at.name, count, isInbox) }
 
 /** One level gives way to the next: into a folder from the right, out of it from the left, without movement by fading. */
 @Composable

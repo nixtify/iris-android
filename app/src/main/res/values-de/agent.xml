@@ -57,6 +57,8 @@
     <string name="agent_ask_folder_delete_empty">Soll ich den leeren Ordner „%1$s“ löschen?</string>
     <string name="agent_ask_folder_delete">Soll ich den Ordner „%1$s“ mit %2$s löschen?</string>
     <string name="agent_ask_folder_delete_both">Soll ich den Ordner „%1$s“ mit %2$s und %3$s löschen?</string>
+    <string name="agent_ask_folder_empty">Soll ich den Ordner „%1$s“ mit %2$s leeren? Er selbst bleibt.</string>
+    <string name="agent_ask_folder_empty_both">Soll ich den Ordner „%1$s“ mit %2$s und %3$s leeren? Er selbst bleibt.</string>
     <plurals name="agent_notes"><item quantity="one">%1$d Notiz</item><item quantity="other">%1$d Notizen</item></plurals>
     <plurals name="agent_folders_inside"><item quantity="one">%1$d Unterordner</item><item quantity="other">%1$d Unterordnern</item></plurals>
     <plurals name="agent_tag_used"><item quantity="one">„%1$s“ (%2$d Notiz)</item><item quantity="other">„%1$s“ (%2$d Notizen)</item></plurals>

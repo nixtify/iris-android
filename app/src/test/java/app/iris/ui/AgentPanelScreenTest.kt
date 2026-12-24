@@ -70,7 +70,7 @@ class AgentPanelScreenTest {
             CompositionLocalProvider(LocalAppSettings provides settings, LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
                 AppTheme(darkTheme = dark, dynamicColor = false) {
                     ProvideToastManager(toasts) {
-                        Surface { Box(Modifier.fillMaxSize()) { if (overlay) OverlayScreen(false, 1L, {}, stage.chat) else HomeScreen({}, {}, {}, {}, viewModel = stage.chat) } }
+                        Surface { Box(Modifier.fillMaxSize()) { if (overlay) OverlayScreen(false, 1L, {}, stage.chat) else HomeScreen({}, {}, {}, {}, viewModel = stage.chat, today = TodayStage.day()) } }
                     }
                 }
             }

@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.iris.core.CoreBridge
 import app.iris.core.CoreWorkspace
 import app.iris.core.CoreWorkspace.Access
+import app.iris.core.wellFormed
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
 import java.io.File
@@ -88,6 +89,20 @@ class TakeoverTest {
         assertEquals(texts.size, shown.notes.size)
         assertEquals(texts, shown.notes.map { it.text }.toSet())
         assertEquals(emptyList<String>(), notes.oldRows())
+    }
+
+    /** Half an emoji, as pasted text that was cut can end with. The old table kept it, the way into the core cannot. */
+    @Test fun halfACharacterHoldsNothingUp() {
+        notes.old("a", "Gut 👍"); notes.old("b", "Kaputt \uD83D")
+        val shown = notes.book.all()
+        assertEquals(Access.Full, shown.access)
+        assertEquals(mapOf("a" to "Gut 👍", "b" to "Kaputt \uFFFD"), shown.notes.associate { it.id to it.text })
+        assertEquals(emptyList<String>(), notes.oldRows())
+    }
+
+    @Test fun onlyHalvesOfCharactersBecomeUnreadable() {
+        assertEquals("\uFFFD auch \uFFFD\uFFFD so 👍", "\uDC4D auch \uDC4D\uD83D so 👍".wellFormed())
+        assertEquals("", "".wellFormed()); assertEquals("👩‍👩‍👧 Zeile\n\u0000", "👩‍👩‍👧 Zeile\n\u0000".wellFormed())
     }
 
     @Test fun aSecondStartDoublesNothingAndBringsNothingBack() {

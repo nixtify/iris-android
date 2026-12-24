@@ -3,6 +3,7 @@ package app.iris.notes
 import android.content.Context
 import app.iris.core.CoreBridge
 import app.iris.core.CoreWorkspace
+import app.iris.core.wellFormed
 import org.json.JSONArray
 import org.json.JSONObject
 import uniffi.iris_ffi.InternalException
@@ -21,13 +22,13 @@ internal class NotesCore(private val context: Context) {
         return if (answer.getBoolean("ok")) answer else if (answer.getString("error") == "not_found") null else throw NotesFailed(answer.getString("error"))
     }
 
-    private fun tryAsk(query: JSONObject, file: Workspace) = JSONObject(call { file.query(query.toString()) })
+    private fun tryAsk(query: JSONObject, file: Workspace) = JSONObject(call { file.query(query.toString().wellFormed()) })
 
     fun apply(change: JSONObject): Answer = apply(listOf(change))
 
     /** All [changes] or none, as one step. */
     fun apply(changes: List<JSONObject>): Answer {
-        val answer = JSONObject(call { workspace().apply(JSONObject().put("changes", JSONArray(changes)).toString()) })
+        val answer = JSONObject(call { workspace().apply(JSONObject().put("changes", JSONArray(changes)).toString().wellFormed()) })
         return if (answer.getBoolean("ok")) Answer.Done(answer.text("step")) else Answer.Refused(why(answer, changes))
     }
 

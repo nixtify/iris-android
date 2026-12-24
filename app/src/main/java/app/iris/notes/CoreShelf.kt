@@ -25,13 +25,17 @@ internal class CoreShelf(private val context: Context) : NoteShelf {
         val found = core.find(sorted("folder", "id" to id), checkNotNull(now.file)) ?: return null
         val way = found.getJSONArray("path").map { Place(it.getString("id"), it.getString("name")) }
         val top = Place(null, "")
+        val inbox = inbox()
         return Folder(
             way.lastOrNull() ?: top, if (way.isEmpty()) emptyList() else listOf(top) + way.dropLast(1),
             Sorting(sort(found.getString("sort")), found.getBoolean("desc")),
-            found.getJSONArray("folders").map { FolderLine(it.getString("id"), it.getString("name"), it.getInt("notes")) },
-            found.getJSONArray("notes").map(::line),
+            found.getJSONArray("folders").map { FolderLine(it.getString("id"), it.getString("name"), it.getInt("notes"), it.getString("id") == inbox) },
+            found.getJSONArray("notes").map(::line), isInbox = id != null && id == inbox,
         )
     }
+
+    /** The folder for notes without a place, once there is one. */
+    private fun inbox(): String? = core.ask(query("about")).text("inbox")
 
     /** Whatever can be read, while the notes cannot be changed: the folders could not be used anyway, and old notes are in none. */
     private fun flat(): Folder {
@@ -82,7 +86,9 @@ internal class CoreShelf(private val context: Context) : NoteShelf {
 
     override fun delete(ids: Set<String>): Answer {
         val folders = folders().mapTo(HashSet()) { it.id }
-        return core.apply(ids.map { if (it in folders) change("folder.delete", "id" to it, "with_content" to true) else change("note.delete", "id" to it) })
+        val stays = inbox()?.takeIf { it in ids }?.let(::folder)?.takeIf { it.itself(ids)?.stays == true }
+        val gone = if (stays == null) ids else ids - checkNotNull(stays.at.id) + (stays.folders + stays.notes).map { it.id }
+        return core.apply(gone.map { if (it in folders) change("folder.delete", "id" to it, "with_content" to true) else change("note.delete", "id" to it) })
     }
 
     override fun undo(step: String): Undone = core.undo(step)

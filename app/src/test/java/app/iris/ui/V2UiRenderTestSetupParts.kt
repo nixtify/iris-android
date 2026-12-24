@@ -160,7 +160,7 @@ class V2UiRenderTestSetupParts {
     /** After setup: today, the composer and an empty conversation; Iris has no fixed greeting. */
     @Test fun theConversationStartsEmpty() {
         val chat = HomeViewModel(SpeechInput(app), Assistant(app), VoiceOutput(app), app, AppSettings(app))
-        show { CompositionLocalProvider(LocalToastManager provides ToastManager(app)) { HomeScreen({}, {}, {}, {}, viewModel = chat) } }
+        show { CompositionLocalProvider(LocalToastManager provides ToastManager(app)) { HomeScreen({}, {}, {}, {}, viewModel = chat, today = TodayStage.day()) } }
         stage.settle()
         assertEquals(emptyList<String>(), chat.lines.map { it.text })
         compose.onNode(hasSetTextAction()).assertIsDisplayed()

@@ -134,6 +134,14 @@ internal class ActionPreviews(private val context: Context) {
         }
 
         /** The names as they are kept, each with how many notes have it; [used] says more than what the model called them. */
+        fun folderDelete() {
+            // the folder for notes without a place is only emptied
+            take("stays"); val stays = args.optBoolean("stays")
+            head(Icons.Outlined.FolderDelete, if (stays) R.string.preview_title_folder_empty else R.string.preview_title_folder_delete); subject("folder")
+            field(R.string.preview_field_notes, take("notes")); field(R.string.preview_field_folders, take("folders"))
+            if (stays) note(say(R.string.preview_folder_stays))
+        }
+
         fun tagDelete() {
             head(Icons.Outlined.LabelOff, R.string.preview_title_tag_delete)
             val used = args.optJSONArray("used")?.objects().orEmpty()
@@ -192,10 +200,7 @@ internal class ActionPreviews(private val context: Context) {
             "memory.remember" to { head(Icons.Outlined.Psychology, R.string.preview_title_remember); subject("fact") },
             "memory.forget" to { head(Icons.Outlined.Psychology, R.string.preview_title_forget); subject("fact") },
             "note.delete" to { noteDelete() },
-            "note.delete_folder" to {
-                head(Icons.Outlined.FolderDelete, R.string.preview_title_folder_delete); subject("folder")
-                field(R.string.preview_field_notes, take("notes")); field(R.string.preview_field_folders, take("folders"))
-            },
+            "note.delete_folder" to { folderDelete() },
             "notification.reply" to { reply() },
             "reminder.delete" to { reminder() },
             "reminder.clear" to { head(Icons.Outlined.NotificationsOff, R.string.preview_title_reminder_clear); field(R.string.preview_field_count, take("count")) },

@@ -18,8 +18,11 @@ data class Place(val id: String?, val name: String)
 /** What stands as a line in a folder. */
 sealed interface Line { val id: String; val name: String }
 
-/** [notes] counts those in the folders below it too. */
-data class FolderLine(override val id: String, override val name: String, val notes: Int) : Line
+/** [notes] counts those in the folders below it too. [isInbox]: notes without a place go there, the old ones and what is dictated. */
+data class FolderLine(override val id: String, override val name: String, val notes: Int, val isInbox: Boolean = false) : Line {
+    /** Deleting it only empties it: the next note without a place would make a new one of the same name, and the old one could not come back. */
+    val stays get() = isInbox && notes > 0
+}
 
 /** [preview] is the first line of the text without the signs of Markdown, empty when there is none or when the title says the same. */
 data class NoteLine(
@@ -32,6 +35,7 @@ internal data class Folder(
     val at: Place, val above: List<Place>, val sorting: Sorting<NoteSort>, val folders: List<FolderLine>, val notes: List<NoteLine>,
     /** What can be done with the notes. Short of [Access.Full] all of them that can be read stand at the top level, and nothing can be changed. */
     val access: Access = Access.Full,
+    val isInbox: Boolean = false,
 ) {
     val isTop get() = at.id == null
     val count get() = folders.sumOf { it.notes } + notes.size

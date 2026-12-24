@@ -35,6 +35,9 @@
     <!-- One folder holds that many notes; then: several folders do. -->
     <plurals name="notes_delete_holds"><item quantity="one">The folder and those in it hold %1$d note. It is deleted too.</item><item quantity="other">The folder and those in it hold %1$d notes. They are deleted too.</item></plurals>
     <plurals name="notes_delete_hold"><item quantity="one">The folders and those in them hold %1$d note. It is deleted too.</item><item quantity="other">The folders and those in them hold %1$d notes. They are deleted too.</item></plurals>
+    <string name="notes_delete_stays">“%1$s” itself stays, notes without a folder go there.</string>
+    <string name="notes_empty_one">Empty “%1$s”?</string>
+    <plurals name="notes_empty_holds"><item quantity="one">The folder and those in it hold %1$d note. It is deleted.</item><item quantity="other">The folder and those in it hold %1$d notes. They are deleted.</item></plurals>
     <string name="notes_sort_name">Name</string>
     <string name="notes_sort_modified">Modified</string>
     <string name="notes_search_hint">Search notes</string>

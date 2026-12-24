@@ -35,6 +35,9 @@
     <!-- One folder holds that many notes; then: several folders do. -->
     <plurals name="notes_delete_holds"><item quantity="one">Im Ordner und seinen Unterordnern ist %1$d Notiz. Sie wird mitgelöscht.</item><item quantity="other">Im Ordner und seinen Unterordnern sind %1$d Notizen. Sie werden mitgelöscht.</item></plurals>
     <plurals name="notes_delete_hold"><item quantity="one">In den Ordnern und ihren Unterordnern ist %1$d Notiz. Sie wird mitgelöscht.</item><item quantity="other">In den Ordnern und ihren Unterordnern sind %1$d Notizen. Sie werden mitgelöscht.</item></plurals>
+    <string name="notes_delete_stays">„%1$s“ selbst bleibt, dort landen Notizen ohne Ordner.</string>
+    <string name="notes_empty_one">„%1$s“ leeren?</string>
+    <plurals name="notes_empty_holds"><item quantity="one">Im Ordner und seinen Unterordnern ist %1$d Notiz. Sie wird gelöscht.</item><item quantity="other">Im Ordner und seinen Unterordnern sind %1$d Notizen. Sie werden gelöscht.</item></plurals>
     <string name="notes_sort_name">Name</string>
     <string name="notes_sort_modified">Geändert</string>
     <string name="notes_search_hint">Notizen durchsuchen</string>

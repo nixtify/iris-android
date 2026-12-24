@@ -70,6 +70,7 @@ class AgentPreviewWordsTest {
             told = told("note.delete", "id" to "a1b2c3d4", "title" to "Formeln", "folder" to "Schule/Mathe", "text" to "Kreis und Kugel", risk = "delete"))
         check("Notiz löschen", delete, "Milch", told = told("note.delete", "id" to "a1b2c3d4", "title" to "Milch", "text" to "Milch", risk = "delete"))
         check("Ordner löschen", delete, "Schule", "Notizen: 12", "Unterordner: 2", told = told("note.delete_folder", "folder" to "Schule", "notes" to 12, "folders" to 2, risk = "delete"))
+        check("Ordner leeren", delete, "Eingang", "Notizen: 3", "(Der Ordner selbst bleibt.)", told = told("note.delete_folder", "folder" to "Eingang", "notes" to 3, "stays" to true, risk = "delete"))
         check("Schlagworte entfernen", delete, "„alt“ (1 Notiz)", "„Eikauf“ (3 Notizen)", "(Die Notizen bleiben.)", told = told("tag.delete", "tags" to JSONArray(listOf("ALT", "eikauf")),
             "used" to JSONArray(listOf(JSONObject().put("tag", "alt").put("notes", 1), JSONObject().put("tag", "Eikauf").put("notes", 3))), risk = "delete"))
     }

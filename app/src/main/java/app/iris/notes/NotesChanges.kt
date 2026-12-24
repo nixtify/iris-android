@@ -102,7 +102,7 @@ internal class NotesChanges(private val shelf: NoteShelf, private val browser: N
     }
 
     fun delete(ids: Set<String>) {
-        val (folders, notes) = counted(ids)
+        val (folders, notes) = doomed(ids)
         browser.endSelection()
         run({ delete(ids) }) { Said.Done(it, Deed.Delete, "", folders, notes) }
     }
@@ -141,6 +141,13 @@ internal class NotesChanges(private val shelf: NoteShelf, private val browser: N
     }
 
     private fun counted(ids: Set<String>): Pair<Int, Int> = ids.count { browser.folder?.line(it) is NoteLine }.let { ids.size - it to it }
+
+    /** A folder that is only emptied does not count, what was in it does. */
+    private fun doomed(ids: Set<String>): Pair<Int, Int> {
+        val (folders, notes) = counted(ids)
+        val stays = browser.folder?.run { this.folders.filter { it.id in ids } + listOfNotNull(itself(ids)) }.orEmpty().firstOrNull { it.stays } ?: return folders to notes
+        return folders - 1 to notes + stays.notes
+    }
 
     private fun show(next: NotesWindow?) { window = next; refusal = null; isUnsaved = false; isBusy = false }
 

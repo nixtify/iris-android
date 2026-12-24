@@ -33,12 +33,14 @@ internal class AgentTexts(private val context: Context, private val lang: String
                 value("text")?.removePrefix(named("title"))?.trim()?.ifEmpty { null }?.let { say(R.string.agent_ask_note_says, if (it.length > NOTE_START) it.take(NOTE_START).trimEnd() + "…" else it) },
             ).joinToString(" ")
             "note.delete_folder" -> {
+                // the folder for notes without a place is only emptied
+                val stays = args.optBoolean("stays")
                 val holds = listOf(R.plurals.agent_notes to args.optInt("notes"), R.plurals.agent_folders_inside to args.optInt("folders"))
-                    .filter { it.second > 0 }.map { (id, count) -> strings.resources.getQuantityString(id, count, count) }
+                    .filter { it.second > 0 || stays && it.first == R.plurals.agent_notes }.map { (id, count) -> strings.resources.getQuantityString(id, count, count) }
                 when (holds.size) {
                     0 -> say(R.string.agent_ask_folder_delete_empty, named("folder"))
-                    1 -> say(R.string.agent_ask_folder_delete, named("folder"), holds[0])
-                    else -> say(R.string.agent_ask_folder_delete_both, named("folder"), holds[0], holds[1])
+                    1 -> say(if (stays) R.string.agent_ask_folder_empty else R.string.agent_ask_folder_delete, named("folder"), holds[0])
+                    else -> say(if (stays) R.string.agent_ask_folder_empty_both else R.string.agent_ask_folder_delete_both, named("folder"), holds[0], holds[1])
                 }
             }
             "tag.delete" -> args.optJSONArray("used")?.objects().orEmpty().map { strings.resources.getQuantityString(R.plurals.agent_tag_used, it.optInt("notes"), it.optString("tag"), it.optInt("notes")) }

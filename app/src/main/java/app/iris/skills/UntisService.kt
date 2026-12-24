@@ -61,7 +61,14 @@ class UntisService(private val context: Context, internal val client: UntisClien
      */
     internal suspend fun <T> connected(ask: suspend (UntisClient.Session) -> T): T {
         if (!configured) throw UntisException(UntisFailure.SETUP)
-        val session = client.login(server, school, user, requireNotNull(UntisPrefs.password(context)))
+        val login = UntisPrefs.login(context); val version = login.version
+        val session = try {
+            client.login(server, school, user, requireNotNull(UntisPrefs.password(context)))
+        } catch (e: UntisException) {
+            if (e.failure == UntisFailure.LOGIN) login.heard(refused = true, version)
+            throw e
+        }
+        login.heard(refused = false, version)
         return try { ask(session) } finally { logouts.launch { withTimeoutOrNull(LOGOUT_LIMIT) { client.logout(session) } } }
     }
 

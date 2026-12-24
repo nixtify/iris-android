@@ -13,7 +13,6 @@ import app.iris.skills.ContactsService
 import app.iris.skills.DeviceService
 import app.iris.skills.FavoritesService
 import app.iris.skills.Glance
-import app.iris.skills.OverviewService
 import app.iris.skills.Polite
 import app.iris.skills.SpokenLanguage
 import app.iris.skills.TrackerService
@@ -65,7 +64,6 @@ class Assistant internal constructor(
     private val weather = WeatherService(context)
     private val device = DeviceService(context)
     private val favoritesService = FavoritesService(context)
-    private val overview = OverviewService(context, alarms, weather)
     val contacts = ContactsService(context)
     /** The card of an app that is about to cover the conversation, shown before the answer is there. */
     val progress = MutableStateFlow<ChatCard?>(null)
@@ -77,23 +75,22 @@ class Assistant internal constructor(
     private val log = TurnLog(context)
     private val conv = Conversation(appSettings)
     private val answers = DeviceAnswers(context, conv, log, announce)
-    private val phone = PhoneActions(context, conv, contacts)
+    private val own = OwnActions(context)
+    private val phone = PhoneActions(context, conv, contacts, own)
     private val lookups = OnlineLookups(context, conv)
     private val agent = AgentAnswers(context, conv, log, lookups, status, progress)
     private val ai = OnlineAi(context, log, status, agent)
-    private val favorites = FavoriteAnswers(favoritesService, conv, log)
-    private val calendarAnswers = CalendarAnswers(CalendarService(context), conv)
+    private val favorites = FavoriteAnswers(favoritesService, conv, log, own)
+    private val calendarAnswers = CalendarAnswers(CalendarService(context), conv, own)
     private val day = DayAnswers(context, conv)
-    private val intents = IntentAnswers(context, alarms, weather, day, calendarAnswers, conv, log)
+    private val intents = IntentAnswers(context, alarms, weather, day, calendarAnswers, conv, log, own)
     private val school = SchoolAnswers(untis, conv, log)
-    private val anime = AnimeAnswers(TrackerService(context), conv, log)
+    private val anime = AnimeAnswers(TrackerService(context), conv, log, own)
     /** The online AI tidies up reminders, tasks, notes and lists (titles, lists); the core checks every proposal. */
     private val organizing = OrganizeAnswers(context, EntryOrganizer(context), conv, log, ai)
-    private val frames = FrameRunner(context, conv, log, status, ai, phone, answers, lookups, intents, school, anime, day, weather, device)
+    private val frames = FrameRunner(context, conv, log, status, ai, phone, answers, lookups, intents, school, anime, day, weather, device, own)
     private val questions = OpenQuestions(context, conv, log, intents, frames, calendarAnswers, anime, phone, answers, lookups, favorites, organizing, rerun = { respondInternal(it) })
     private val brain = BrainTurn(context, conv, log, ai, frames, questions, ShownAnswers(conv, log))
-
-    suspend fun glance(): Glance = overview.glance(Locale.getDefault().let { if (it.language == "de") Locale.GERMAN else Locale.ENGLISH })
 
     /** True while Iris has asked something back and waits for the answer (so voice mode can reopen the microphone). */
     val awaitingAnswer: Boolean get() = conv.awaitingAnswer || agent.asked() != null
