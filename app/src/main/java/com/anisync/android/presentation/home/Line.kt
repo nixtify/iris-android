@@ -4,8 +4,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
-/** Where a talk begins: when, and what it is about. */
-data class TalkStart(val at: java.time.Instant, val title: String)
+/** Where a talk begins: when, and what it is about. [topic]: which one can go on from here, if it belongs to any. */
+data class TalkStart(val at: java.time.Instant, val title: String, val topic: String? = null)
+
+/** What a notice says that is not why the phone answers: the topic Iris has taken up. [title]: null when it has none. */
+data class TopicTaken(val title: String?)
 
 /** One line of the conversation. [fresh] is true only until its entrance animation has played. */
 class Line(
@@ -23,6 +26,10 @@ class Line(
     /** The line is the first of this talk. */
     var opens by mutableStateOf<TalkStart?>(null)
     var text by mutableStateOf(text)
+    /** A [notice] of its own kind; [text] is then the title. */
+    var taken by mutableStateOf<TopicTaken?>(null)
+    /** Takes back what the notice says, as long as that is possible. */
+    var takeBack by mutableStateOf<(() -> Unit)?>(null)
     var card by mutableStateOf(card)
     /** Further cards of an answer about several things. */
     var moreCards by mutableStateOf<List<app.iris.assistant.ChatCard>>(emptyList())

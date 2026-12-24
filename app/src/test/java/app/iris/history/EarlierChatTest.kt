@@ -125,7 +125,7 @@ class EarlierChatTest {
         val gate = CompletableDeferred<Unit>().also { history.gate = it }
         val chat = chat(history)
         val line = Line(0, Speaker.USER, "Und danach?")
-        chat.said(line, history.lastTalk, history.next(), emptyList())
+        chat.said(line, history.talks.last(), history.next(), emptyList())
         history.gate = null; gate.complete(Unit)
         assertNull(line.opens)
         chat.load()
@@ -135,11 +135,11 @@ class EarlierChatTest {
     @Test fun aTalkThatWasDeletedMeanwhileIsNotTheEnd() {
         val history = InventedHistory.ofThree()
         val chat = chat(history)
-        history.forget("c")
+        history.forget { it.id == "c" }
         chat.load()
         assertEquals("the one before it comes", 2, chat.lines.size)
         assertEquals(State.WAITING, chat.state)
-        history.forget("a")
+        history.forget { it.id == "a" }
         chat.load()
         assertEquals("nothing is left", State.ALL, chat.state)
     }

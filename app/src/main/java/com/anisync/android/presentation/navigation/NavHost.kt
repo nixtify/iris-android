@@ -161,7 +161,14 @@ fun IrisNavHost(
                     onOpenSettings = { navController.navigate(Settings) },
                     onOpenSpeechSettings = { navController.navigate(SettingsSpeechRecognition) },
                     onOpenAiSettings = { navController.navigate(SettingsAiProvider) },
+                    onOpenTopics = { navController.navigate(TopicPages) },
                 )
+            }
+            composable<TopicPages>(
+                enterTransition = settingsEnter, exitTransition = settingsExit,
+                popEnterTransition = settingsPopEnter, popExitTransition = settingsPopExit
+            ) {
+                app.iris.ui.topics.TopicsScreen(onBack = { navController.popBackStack() }, onChat = { navController.popBackStack<Home>(inclusive = false) })
             }
             composable<LocalLibrary>(
                 // Opens and closes exactly like the settings: a third of the width in from the right with a fade, and back out.

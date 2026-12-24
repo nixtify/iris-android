@@ -9,10 +9,10 @@ import kotlinx.coroutines.CompletableDeferred
 /** A history that answers as the core's does: by place, the last ones first asked for. Everything in it is invented. */
 class InventedHistory : ChatHistory {
     override var keeps = true
-    private val talks = mutableListOf<Pair<PastTalk, List<PastMessage>>>()
+    private val kept = mutableListOf<Pair<PastTalk, List<PastMessage>>>()
+    val talks: List<PastTalk> get() = kept.map { it.first }
     var places = 0L
         private set
-    val lastTalk: PastTalk get() = talks.last().first
     /** The next reads fail. */
     var fails = 0
     /** Reads wait for it. */
@@ -23,7 +23,7 @@ class InventedHistory : ChatHistory {
     /** What the user and Iris say in turn. */
     fun talk(id: String, title: String?, at: Instant, vararg says: String, card: ChatCard? = null): PastTalk {
         val talk = PastTalk(id, at, title)
-        talks += talk to says.mapIndexed { i, text -> PastMessage(++places, byUser = i % 2 == 0, text, at.plusSeconds(20L * i), card.takeIf { i == says.lastIndex }) }
+        kept += talk to says.mapIndexed { i, text -> PastMessage(++places, byUser = i % 2 == 0, text, at.plusSeconds(20L * i), card.takeIf { i == says.lastIndex }) }
         return talk
     }
 
@@ -31,7 +31,14 @@ class InventedHistory : ChatHistory {
 
     fun next() = ++places
 
-    fun forget(id: String) { talks.removeAll { it.first.id == id } }
+    fun said(talk: String): List<PastMessage> = kept.first { it.first.id == talk }.second
+    fun file(talk: String, topic: String, title: String?) { kept.replaceAll { (it, said) -> (if (it.id == talk) it.copy(topic = topic, title = title) else it) to said } }
+    fun forget(which: (PastTalk) -> Boolean) { kept.removeAll { which(it.first) } }
+
+    /** The same history with only the talks that fit [which]. */
+    fun only(which: (PastTalk) -> Boolean): ChatHistory = object : ChatHistory by this {
+        override suspend fun talkBefore(place: Long?) = talkBefore(place, which)
+    }
 
     private suspend fun read(what: String) {
         reads += what
@@ -39,14 +46,16 @@ class InventedHistory : ChatHistory {
         if (fails > 0) { fails--; error("not readable") }
     }
 
-    override suspend fun talkBefore(place: Long?): PastTalk? {
+    override suspend fun talkBefore(place: Long?): PastTalk? = talkBefore(place) { true }
+
+    private suspend fun talkBefore(place: Long?, which: (PastTalk) -> Boolean): PastTalk? {
         read("talk before $place")
-        return talks.lastOrNull { (_, said) -> said.any { it.place < (place ?: Long.MAX_VALUE) } }?.first
+        return kept.lastOrNull { (talk, said) -> which(talk) && said.any { it.place < (place ?: Long.MAX_VALUE) } }?.first
     }
 
     override suspend fun page(id: String, place: Long?, count: Int): PastPage {
         read("$id before $place")
-        val all = talks.firstOrNull { it.first.id == id }?.second.orEmpty().filter { it.place < (place ?: Long.MAX_VALUE) }
+        val all = kept.firstOrNull { it.first.id == id }?.second.orEmpty().filter { it.place < (place ?: Long.MAX_VALUE) }
         return PastPage(all.takeLast(count), all.size > count)
     }
 

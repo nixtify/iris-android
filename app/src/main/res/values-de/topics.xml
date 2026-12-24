@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- What one comes back to with Iris (docs/DESIGN.md, section 2). -->
+    <string name="topics">Themen</string>
+    <plurals name="topics_count"><item quantity="one">%1$d Thema</item><item quantity="other">%1$d Themen</item></plurals>
+    <string name="topic_untitled">Ohne Titel</string>
+    <string name="topic_pinned">Angepinnt</string>
+    <string name="topics_loose">Ohne Thema</string>
+    <string name="topics_empty">Noch keine Themen</string>
+    <string name="topics_empty_hint">Iris ordnet eure Gespräche nach Themen, nachdem sie zu Ende sind.</string>
+    <string name="topics_failed">Die Themen ließen sich nicht laden</string>
+    <string name="topics_action_failed">Das hat nicht geklappt. Es ist alles noch wie vorher.</string>
+    <string name="topics_loading">Themen werden geladen</string>
+    <!-- Searching in the titles. -->
+    <string name="topics_search">Themen durchsuchen</string>
+    <plurals name="topics_found"><item quantity="one">%1$d Treffer</item><item quantity="other">%1$d Treffer</item></plurals>
+    <string name="topics_found_first">Die ersten %1$d von %2$d Treffern</string>
+    <!-- The menu of a topic or a talk, for a screen reader. -->
+    <string name="topic_menu">Mehr zu %1$s</string>
+    <string name="topic_rename">Umbenennen</string>
+    <string name="topic_pin">Anpinnen</string>
+    <string name="topic_unpin">Nicht mehr anpinnen</string>
+    <string name="topic_delete">Löschen</string>
+    <string name="topic_deleting">Wird gelöscht</string>
+    <string name="topic_move">In ein Thema verschieben</string>
+    <string name="topic_new">Neues Thema</string>
+    <string name="topic_title_hint">Titel</string>
+    <string name="topic_save">Speichern</string>
+    <!-- What is lost. The dates are written short. -->
+    <string name="topic_delete_ask">Thema löschen?</string>
+    <plurals name="topic_delete_what">
+        <item quantity="one">„%2$s“ und das Gespräch darin (%3$s) verschwinden für immer.</item>
+        <item quantity="other">„%2$s“ und alle %1$d Gespräche darin (%3$s) verschwinden für immer.</item>
+    </plurals>
+    <string name="topic_delete_none">„%1$s“ enthält noch kein Gespräch und verschwindet für immer.</string>
+    <string name="topic_dates">%1$s bis %2$s</string>
+    <string name="talk_delete_ask">Gespräch löschen?</string>
+    <string name="talk_delete_what">Das Gespräch vom %1$s verschwindet für immer.</string>
+    <string name="topic_delete_kept">Auch, was Iris davon zusammengefasst hat. Notizen, Listen, Timer und das Gedächtnis bleiben.</string>
+    <!-- Reading a topic. -->
+    <string name="topic_go_on">Hier weitermachen</string>
+    <string name="topic_nothing_said">Hier wurde noch nichts gesagt</string>
+    <string name="talk_page">Gespräch</string>
+    <!-- In the chat: which topic Iris knows about now. -->
+    <string name="topic_goes_on">Weiter bei: %1$s</string>
+    <string name="topic_options">Möglichkeiten zeigen</string>
+</resources>

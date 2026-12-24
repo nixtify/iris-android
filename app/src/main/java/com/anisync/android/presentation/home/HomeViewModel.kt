@@ -36,6 +36,7 @@ class HomeViewModel @Inject constructor(
     @dagger.hilt.android.qualifiers.ApplicationContext private val appContext: android.content.Context,
     private val settings: com.anisync.android.data.AppSettings,
     history: app.iris.history.ChatHistory = app.iris.history.NoHistory,
+    private val topics: app.iris.history.Topics = app.iris.history.NoTopics,
 ) : ViewModel() {
     private val focus = app.iris.voice.ListenFocus(appContext)
     /** Tells the assistant, which the chat and the assistant window share, which of them speaks. */
@@ -253,6 +254,13 @@ class HomeViewModel @Inject constructor(
     val earlier = app.iris.history.EarlierChat(history, viewModelScope)
     /** After a pause the chat is empty again. Only a question that is still open stays, and the unsent draft. */
     val start = app.iris.history.ChatStart(earlier) { lines.clear(); dismissSuggestions(); preview.value?.question?.id }
+
+    /** Whether there is anything to show on the page of the topics. */
+    val keepsTopics: Boolean get() = topics.keeps
+    /** A topic was taken up, or could not be, or could not be given back. */
+    private val taking = app.iris.history.TopicTaking(topics, viewModelScope, lines) { nextId++ }
+    val topicFailed: kotlinx.coroutines.flow.Flow<Unit> get() = taking.failed
+    fun goOnWith(topic: String) = taking.goOn(topic)
 
     /** The user pressed send: show the line, let the assistant answer, then speak the answer if a voice is set up. */
     fun send(text: String) {

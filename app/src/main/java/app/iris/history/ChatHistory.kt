@@ -7,8 +7,8 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import java.time.Instant
 
-/** One sitting with Iris, as the history keeps it. [title]: of its topic, null until that has one. */
-data class PastTalk(val id: String, val startedAt: Instant, val title: String? = null)
+/** One sitting with Iris, as the history keeps it. [title]: of its [topic], null until that has one. */
+data class PastTalk(val id: String, val startedAt: Instant, val title: String? = null, val topic: String? = null)
 
 /**
  * A message as the chat shows it again. [place] is its place in everything that was ever said: later ones have a higher one, and the
@@ -46,4 +46,5 @@ object NoHistory : ChatHistory {
 @InstallIn(SingletonComponent::class)
 object HistoryBindings {
     @Provides fun history(): ChatHistory = NoHistory
+    @Provides fun topics(): Topics = NoTopics
 }

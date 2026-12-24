@@ -37,6 +37,7 @@ import com.anisync.android.presentation.home.cards.LocalCardsLive
  * The conversation, the same in the chat and in the assistant window. It is laid out from the bottom: the newest line stays above the
  * controls while it grows, unless the reader scrolled up. The room between the lines comes from [groupLines]. [card] draws a result card,
  * [help] what helps when nobody answered. Above the [lines] of now stand those of the [earlier] talks the user asked for, and the way to more.
+ * [onGoOn] takes up the topic of one of them.
  */
 @Composable
 fun ConversationList(
@@ -49,6 +50,7 @@ fun ConversationList(
     follow: ChatFollow = rememberChatFollow(),
     earlier: EarlierChat? = null,
     pull: PullToEarlier? = null,
+    onGoOn: ((topic: String) -> Unit)? = null,
 ) {
     val older = earlier?.lines.orEmpty()
     // An answer changes with every piece that is written, its place among the others hardly ever.
@@ -63,12 +65,12 @@ fun ConversationList(
         verticalArrangement = Arrangement.Top,
     ) {
         itemsIndexed(lines.asReversed(), key = { _, line -> line.id }) { index, line ->
-            LineOfTalk(line, groups.getOrElse(groups.lastIndex - index) { LineInGroup() }, help, card, if (index == 0) Modifier.growsBelowTheReader(state, follow) else Modifier)
+            LineOfTalk(line, groups.getOrElse(groups.lastIndex - index) { LineInGroup() }, help, card, onGoOn, if (index == 0) Modifier.growsBelowTheReader(state, follow) else Modifier)
         }
         itemsIndexed(older.asReversed(), key = { _, line -> line.id }) { index, line ->
             // it fades in where it stands; everything that moves is the pull's
             val appears = Modifier.animateItem(fadeInSpec = MaterialTheme.motionScheme.defaultEffectsSpec(), placementSpec = null, fadeOutSpec = null)
-            LineOfTalk(line, groupAt(older, older.lastIndex - index), help, card, appears)
+            LineOfTalk(line, groupAt(older, older.lastIndex - index), help, card, onGoOn, appears)
         }
         if (earlier != null && earlier.state != EarlierChat.State.NOTHING) item(PullToEarlier.EARLIER_KEY) { EarlierRow(earlier.state, pull, onAsk = { earlier.load() }) }
     }
@@ -76,11 +78,11 @@ fun ConversationList(
 
 /** A line, and above the first of a talk the divider that says which one it is. */
 @Composable
-private fun LineOfTalk(line: Line, group: LineInGroup, help: @Composable (Line) -> Unit, card: @Composable (ChatCard) -> Unit, modifier: Modifier) {
+private fun LineOfTalk(line: Line, group: LineInGroup, help: @Composable (Line) -> Unit, card: @Composable (ChatCard) -> Unit, onGoOn: ((String) -> Unit)?, modifier: Modifier) {
     Column(modifier) {
         if (group.opens != null) {
             Spacer(Modifier.height(group.gapAbove))
-            TalkDivider(group.opens)
+            TalkDivider(group.opens, onGoOn = onGoOn.takeIf { line.past })
         }
         CompositionLocalProvider(LocalCardsLive provides !line.past) {
             ConversationItem(line, group = if (group.opens == null) group else group.copy(gapAbove = 0.dp), help = help, card = card)

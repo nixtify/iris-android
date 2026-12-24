@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- What one comes back to with Iris (docs/DESIGN.md, section 2). -->
+    <string name="topics">Topics</string>
+    <plurals name="topics_count"><item quantity="one">%1$d topic</item><item quantity="other">%1$d topics</item></plurals>
+    <string name="topic_untitled">Untitled</string>
+    <string name="topic_pinned">Pinned</string>
+    <string name="topics_loose">Without a topic</string>
+    <string name="topics_empty">No topics yet</string>
+    <string name="topics_empty_hint">Iris sorts your talks into topics after they have ended.</string>
+    <string name="topics_failed">The topics could not be loaded</string>
+    <string name="topics_action_failed">That did not work. Everything is as it was.</string>
+    <string name="topics_loading">Loading topics</string>
+    <!-- Searching in the titles. -->
+    <string name="topics_search">Search topics</string>
+    <plurals name="topics_found"><item quantity="one">%1$d hit</item><item quantity="other">%1$d hits</item></plurals>
+    <string name="topics_found_first">The first %1$d of %2$d hits</string>
+    <!-- The menu of a topic or a talk, for a screen reader. -->
+    <string name="topic_menu">More about %1$s</string>
+    <string name="topic_rename">Rename</string>
+    <string name="topic_pin">Pin</string>
+    <string name="topic_unpin">Unpin</string>
+    <string name="topic_delete">Delete</string>
+    <string name="topic_deleting">Deleting</string>
+    <string name="topic_move">Move to a topic</string>
+    <string name="topic_new">New topic</string>
+    <string name="topic_title_hint">Title</string>
+    <string name="topic_save">Save</string>
+    <!-- What is lost. The dates are written short. -->
+    <string name="topic_delete_ask">Delete topic?</string>
+    <plurals name="topic_delete_what">
+        <item quantity="one">“%2$s” and the talk in it (%3$s) are gone for good.</item>
+        <item quantity="other">“%2$s” and all %1$d talks in it (%3$s) are gone for good.</item>
+    </plurals>
+    <string name="topic_delete_none">“%1$s” has no talk in it yet and is gone for good.</string>
+    <string name="topic_dates">%1$s to %2$s</string>
+    <string name="talk_delete_ask">Delete talk?</string>
+    <string name="talk_delete_what">The talk of %1$s is gone for good.</string>
+    <string name="topic_delete_kept">So is what Iris summed up of it. Notes, lists, timers and the memory stay.</string>
+    <!-- Reading a topic. -->
+    <string name="topic_go_on">Go on here</string>
+    <string name="topic_nothing_said">Nothing was said here yet</string>
+    <string name="talk_page">Talk</string>
+    <!-- In the chat: which topic Iris knows about now. -->
+    <string name="topic_goes_on">Going on with: %1$s</string>
+    <string name="topic_options">Show options</string>
+</resources>
