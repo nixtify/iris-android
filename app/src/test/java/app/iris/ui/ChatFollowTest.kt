@@ -184,7 +184,7 @@ class ChatFollowTest {
     /** The header gives way (docs/DESIGN.md, section 5) and the answer goes on growing: the reader is at the newest line on every frame. */
     @Test fun theHeaderClosesWhileTheAnswerGrows() {
         val stage = TodayStage(compose, AppSettings(ApplicationProvider.getApplicationContext<Application>()))
-        stage.talk(1); stage.glance = TodayStage.day()
+        stage.talk(1); stage.today = TodayStage.day()
         stage.show()
         val open = stage.height
         stage.change { ask("Erzähl mir etwas."); answer("Es war einmal") }

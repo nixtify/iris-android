@@ -23,6 +23,9 @@ internal interface Capability {
      */
     val endsWithTurn: Boolean get() = false
 
+    /** Whether it does something (`risk` is not `read` in the core): then "undo" means it. */
+    val acts: Boolean get() = !endsWithTurn
+
     suspend fun run(args: HostArgs): HostResult
 
     /**
