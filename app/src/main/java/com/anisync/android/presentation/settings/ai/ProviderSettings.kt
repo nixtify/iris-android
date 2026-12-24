@@ -53,6 +53,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.iris.agent.AiConsent
 import app.iris.agent.KeyState
 import com.anisync.android.R
 import com.anisync.android.presentation.settings.SettingsBlock
@@ -67,6 +68,7 @@ import org.stypox.dicio.iris.lumo.LumoOptions
 import org.stypox.dicio.iris.lumo.LumoPhase
 import org.stypox.dicio.iris.lumo.LumoSession
 import org.stypox.dicio.iris.provider.CloudProviderId
+import org.stypox.dicio.iris.provider.IrisCloudPreferences
 import org.stypox.dicio.iris.provider.VeniceModel
 import org.stypox.dicio.iris.provider.VenicePrivacy
 
@@ -81,12 +83,15 @@ internal fun ProviderAccess(p: CloudProviderId, state: AiProviderUiState, viewMo
     when (p) {
         CloudProviderId.OPENROUTER -> {
             KeyItem(stringResource(R.string.ai_key_openrouter), state.hasKey, state.checkOf(p), viewModel::checkKey, onClick = { open(AiSheet.OPENROUTER_KEY) }, onRemove = viewModel::clearKey)
-            if (!setup) ConnectionCheck(state, viewModel, ready = state.hasKey)
+            if (!setup) ConnectionCheck(p, state, viewModel, ready = state.hasKey)
         }
         CloudProviderId.CUSTOM -> {
             SettingsItem(icon = Icons.Outlined.Dns, title = stringResource(R.string.ai_custom_server),
                 subtitle = state.customUrl.ifBlank { stringResource(R.string.ai_custom_setup) }, onClick = { open(AiSheet.CUSTOM) })
-            if (!setup) ConnectionCheck(state, viewModel, ready = state.customUrl.isNotBlank())
+            // a server may do without a key; a new address starts without the old one's
+            if (state.customUrl.isNotBlank()) KeyItem(stringResource(R.string.ai_key_label), state.customKeySet, state.checkOf(p), viewModel::checkKey, onClick = { open(AiSheet.CUSTOM) },
+                onRemove = viewModel::clearCustomKey, missing = R.string.ai_custom_key_missing)
+            if (!setup) ConnectionCheck(p, state, viewModel, ready = state.customUrl.isNotBlank() && viewModel.agreed(p, AiConsent.Use.RESEARCH))
         }
         CloudProviderId.VENICE -> {
             KeyItem(stringResource(R.string.venice_key), state.veniceHasKey, state.checkOf(p), viewModel::checkKey, onClick = { open(AiSheet.VENICE_KEY) }, onRemove = viewModel::clearVeniceKey)
@@ -204,8 +209,8 @@ internal fun ResearchModelSheet(state: AiProviderUiState, viewModel: AiProviderV
 
 /** The key's row: whether there is one, and below it what the provider said about it. */
 @Composable
-private fun KeyItem(title: String, saved: Boolean, check: KeyState?, onCheck: () -> Unit, onClick: () -> Unit, onRemove: () -> Unit) {
-    SettingsItem(icon = Icons.Outlined.Key, title = title, subtitle = stringResource(if (saved) R.string.ai_key_saved else R.string.ai_key_missing), onClick = onClick,
+private fun KeyItem(title: String, saved: Boolean, check: KeyState?, onCheck: () -> Unit, onClick: () -> Unit, onRemove: () -> Unit, missing: Int = R.string.ai_key_missing) {
+    SettingsItem(icon = Icons.Outlined.Key, title = title, subtitle = stringResource(if (saved) R.string.ai_key_saved else missing), onClick = onClick,
         trailingContent = { if (saved) IconButton(onClick = onRemove) { Icon(Icons.Outlined.Delete, stringResource(R.string.ai_key_remove)) } })
     if (saved) KeyResult(check, onCheck)
 }
@@ -272,6 +277,10 @@ internal fun CustomServerDialog(state: AiProviderUiState, viewModel: AiProviderV
         IrisTextField(url, { url = it }, stringResource(R.string.ai_custom_url), isError = state.customError)
         IrisTextField(model, { model = it }, stringResource(R.string.ai_model))
         IrisTextField(key, { key = it }, stringResource(R.string.ai_key_label), secret = true, paste = true)
+        // the saved key belongs to the server it was entered for
+        if (state.customKeySet && key.isBlank()) Text(
+            if (IrisCloudPreferences.sameServer(url, state.customUrl)) stringResource(R.string.ai_custom_key_kept) else stringResource(R.string.ai_custom_key_other, AiConsent.ownServer(LocalContext.current).orEmpty()),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -424,23 +433,23 @@ private fun VeniceModelSheet(state: AiProviderUiState, selected: String, sameLab
     }
 }
 
-/** Asks the provider for its model list with the saved key or address: the same call the model picker makes, so it proves the setup works. Sends no question. */
+/** Asks [p] itself for its model list, with its own key: that proves the setup works. Sends no question. */
 @Composable
-private fun ConnectionCheck(state: AiProviderUiState, viewModel: AiProviderViewModel, ready: Boolean) {
-    // A result is shown only for a check made on this page, not for a model list that was loaded earlier or for another provider.
-    var asked by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+private fun ConnectionCheck(p: CloudProviderId, state: AiProviderUiState, viewModel: AiProviderViewModel, ready: Boolean) {
+    val result = state.connection?.takeIf { it.provider == p }
+    val models = result?.models
     SettingsItem(
         icon = Icons.Outlined.NetworkCheck,
         title = stringResource(R.string.ai_check_connection),
         subtitle = when {
             !ready -> stringResource(R.string.ai_check_not_ready)
-            !asked -> stringResource(R.string.ai_check_detail)
-            state.modelsLoading -> stringResource(R.string.ai_check_running)
-            state.modelsFailed -> stringResource(R.string.ai_check_failed)
-            state.models.isNotEmpty() -> stringResource(R.string.ai_check_ok, state.models.size)
-            else -> stringResource(R.string.ai_check_detail)
+            result == null -> stringResource(R.string.ai_check_detail)
+            result.running -> stringResource(R.string.ai_check_running)
+            models == null -> stringResource(R.string.ai_check_failed)
+            models == 0 -> stringResource(R.string.ai_check_no_models)
+            else -> stringResource(R.string.ai_check_ok, models)
         },
-        enabled = ready && !state.modelsLoading,
-        onClick = { asked = true; viewModel.loadModels() },
+        enabled = ready && result?.running != true,
+        onClick = { viewModel.checkConnection(p) },
     )
 }

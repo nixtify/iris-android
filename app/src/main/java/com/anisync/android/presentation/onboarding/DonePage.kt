@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.iris.agent.KeyState
 import app.iris.agent.NoModel
 import app.iris.local.RingAccess
@@ -46,6 +47,8 @@ import com.anisync.android.presentation.settings.SettingsItem
 import com.anisync.android.presentation.settings.SettingsSectionLabel
 import com.anisync.android.presentation.settings.ai.AiProviderUiState
 import com.anisync.android.presentation.settings.ai.providerName
+import org.stypox.dicio.iris.lumo.LumoSession
+import org.stypox.dicio.iris.provider.CloudProviderId
 
 /** One line of the last page: [works], or what keeps it from working in [detail]; a tap goes to where it is set. */
 internal class SetupRow(val title: Int, val works: Boolean, val detail: String, val onOpen: () -> Unit)
@@ -113,17 +116,28 @@ private fun Rows(label: Int, rows: List<SetupRow>) {
 
 @Composable
 private fun aiRow(ai: AiProviderUiState, onOpen: () -> Unit): SetupRow {
+    val lumo by LumoSession.connection.collectAsStateWithLifecycle()
+    val problem = aiProblem(ai, lumo.pageReady)
+    return SetupRow(R.string.onb_done_ai, problem == null, if (problem != null) stringResource(problem) else providerName(ai.provider), onOpen)
+}
+
+/** Why the online AI does not answer, or why nobody knows yet whether it does; null: it does. What is wrong with the key says more than that something is missing. */
+private fun aiProblem(ai: AiProviderUiState, lumoSignedIn: Boolean): Int? {
+    if (ai.noModel == NoModel.OFF) return R.string.setup_ai_off
+    if (ai.provider == CloudProviderId.LUMO) return if (lumoSignedIn) null else R.string.setup_lumo_signed_out
     val key = ai.checkOf(ai.provider)
-    // what is wrong with the key says more than that something is missing
-    val problem = when {
-        ai.noModel == NoModel.OFF -> R.string.setup_ai_off
+    return when {
         key == KeyState.REFUSED -> R.string.setup_key_refused
         key == KeyState.NO_CREDIT -> R.string.setup_key_no_credit
         key == KeyState.OFFLINE -> R.string.setup_key_offline
-        ai.noModel == NoModel.SETUP -> R.string.ai_mode_waits
-        else -> null
+        ai.ready -> when (key) {
+            KeyState.VALID -> null
+            KeyState.CHECKING -> R.string.setup_key_checking
+            else -> if (ai.provider == CloudProviderId.CUSTOM && !ai.customKeySet) R.string.setup_server_unchecked else R.string.setup_key_unchecked
+        }
+        ai.provider == CloudProviderId.VENICE && ai.noModel == NoModel.E2EE && ai.veniceTrust.isBlank() -> R.string.venice_trust_missing
+        else -> R.string.ai_mode_waits
     }
-    return SetupRow(R.string.onb_done_ai, problem == null, if (problem != null) stringResource(problem) else providerName(ai.provider), onOpen)
 }
 
 @Composable

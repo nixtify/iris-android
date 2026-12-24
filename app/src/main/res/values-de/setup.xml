@@ -15,10 +15,12 @@
     <string name="setup_ai_off">Aus. Timer, Erinnerungen, Notizen und Listen gehen auf dem Handy. Freie Fragen kann Iris dann nicht beantworten.</string>
     <string name="setup_key_checking">Schlüssel wird geprüft …</string>
     <string name="setup_key_valid">Der Schlüssel funktioniert.</string>
-    <string name="setup_key_refused">Der Schlüssel wurde nicht angenommen. Kopier ihn noch einmal, vielleicht ist er unvollständig oder abgelaufen.</string>
+    <string name="setup_key_refused">Der Schlüssel wurde nicht angenommen. Kopier ihn noch einmal, vielleicht ist er unvollständig, abgelaufen oder eingeschränkt.</string>
     <string name="setup_key_no_credit">Der Schlüssel stimmt, aber es ist kein Guthaben da.</string>
     <string name="setup_key_offline">Keine Verbindung. Der Schlüssel ist noch nicht geprüft.</string>
     <string name="setup_key_unchecked">Nicht geprüft. Ob der Schlüssel geht, zeigt deine erste Frage.</string>
+    <string name="setup_server_unchecked">Nicht geprüft. Ob dein Server antwortet, zeigt deine erste Frage.</string>
+    <string name="setup_lumo_signed_out">Du bist bei Lumo noch nicht angemeldet.</string>
     <string name="setup_key_again">Noch einmal prüfen</string>
     <string name="setup_speech_title">Hören und Sprechen</string>
     <string name="setup_speech_body">Du kannst auch alles tippen.</string>

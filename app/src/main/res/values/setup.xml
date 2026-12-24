@@ -15,10 +15,12 @@
     <string name="setup_ai_off">Off. Timers, reminders, notes and lists work on the phone. Iris cannot answer open questions then.</string>
     <string name="setup_key_checking">Checking the key …</string>
     <string name="setup_key_valid">The key works.</string>
-    <string name="setup_key_refused">The key was not accepted. Copy it again, it may be incomplete or expired.</string>
+    <string name="setup_key_refused">The key was not accepted. Copy it again, it may be incomplete, expired or restricted.</string>
     <string name="setup_key_no_credit">The key is right, but there is no credit on it.</string>
     <string name="setup_key_offline">No connection. The key has not been checked yet.</string>
     <string name="setup_key_unchecked">Not checked. Your first question will show whether the key works.</string>
+    <string name="setup_server_unchecked">Not checked. Your first question will show whether your server answers.</string>
+    <string name="setup_lumo_signed_out">You are not signed in to Lumo yet.</string>
     <string name="setup_key_again">Check again</string>
     <string name="setup_speech_title">Listening and speaking</string>
     <string name="setup_speech_body">You can type everything too.</string>

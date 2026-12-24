@@ -35,7 +35,7 @@ enum class KeyState {
 }
 
 /**
- * Asks a provider whether it takes the saved key, with a request that costs nothing and carries nothing but the key:
+ * Asks a provider whether it takes the saved key, with a request that runs no model and carries nothing but the key:
  *
  * - Venice: `GET /api_keys/rate_limits`, open to every kind of key; `accessPermitted` says whether it can spend. The model list is no
  *   proof, it answers without a key (docs.venice.ai, "Managing API keys").
@@ -53,31 +53,33 @@ object KeyCheck {
         OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).callTimeout(15, TimeUnit.SECONDS).build()
     }
 
-    private class Question(val url: HttpUrl, val key: String)
+    /** One key at one address. Two are equal when the answer to one is the answer to the other. */
+    class Question internal constructor(internal val provider: CloudProviderId, internal val url: HttpUrl, internal val key: String) {
+        override fun equals(other: Any?) = other is Question && provider == other.provider && url == other.url && key == other.key
+        override fun hashCode() = 31 * url.hashCode() + key.hashCode()
+        /** Never the key. */
+        override fun toString() = "Question($provider)"
+    }
 
-    /** Whether there is a key for [provider] and leave to ask about it. */
-    fun possible(context: Context, provider: CloudProviderId): Boolean = question(context, provider) != null
-
-    /** Null when there is nothing to ask, or nobody may be asked. */
-    suspend fun run(context: Context, provider: CloudProviderId): KeyState? {
-        val question = question(context, provider) ?: return null
+    suspend fun run(question: Question): KeyState {
         val request = try { Request.Builder().url(question.url).header("Authorization", "Bearer ${question.key}").build() }
             // a character no header can carry: such a key cannot be right
             catch (_: IllegalArgumentException) { return KeyState.REFUSED }
-        val state = send(request)?.let { (code, body) -> read(provider, code, body) } ?: KeyState.OFFLINE
-        IrisLog.d("KeyCheck", "$provider: $state")
+        val state = send(request)?.let { (code, body) -> read(question.provider, code, body) } ?: KeyState.OFFLINE
+        IrisLog.d("KeyCheck", "${question.provider}: $state")
         return state
     }
 
-    private fun question(context: Context, provider: CloudProviderId): Question? {
+    /** What there is to ask about the saved key of [provider]; null when there is no key or no leave to ask. */
+    fun question(context: Context, provider: CloudProviderId): Question? {
         if (!LumoPreferences.isEnabled(context) || !AiConsent.given(context, provider)) return null
         val (url, key) = when (provider) {
             CloudProviderId.VENICE -> "https://api.venice.ai/api/v1/api_keys/rate_limits" to IrisCloudPreferences.veniceKey(context)
             CloudProviderId.OPENROUTER -> "https://openrouter.ai/api/v1/key" to IrisCloudPreferences.apiKey(context)
-            CloudProviderId.CUSTOM -> "${IrisCloudPreferences.customUrl(context).takeIf(IrisCloudPreferences::validCustomUrl)}/models" to IrisCloudPreferences.customKey(context)
+            CloudProviderId.CUSTOM -> IrisCloudPreferences.customUrl(context).takeIf(IrisCloudPreferences::validCustomUrl).let { "$it/models" to it?.let { url -> IrisCloudPreferences.customKey(context, url) } }
             CloudProviderId.LUMO -> return null
         }
-        return Question(url.toHttpUrlOrNull() ?: return null, key ?: return null)
+        return Question(provider, url.toHttpUrlOrNull() ?: return null, key ?: return null)
     }
 
     private fun read(provider: CloudProviderId, code: Int, body: String): KeyState = when (code) {

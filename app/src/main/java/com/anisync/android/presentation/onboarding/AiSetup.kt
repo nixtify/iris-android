@@ -37,9 +37,9 @@ internal val AiProviderUiState.offered: CloudProviderId get() = if (providerChos
 
 /** What has to be opened before "Continue" can go on; null: nothing. A key the provider refuses holds nobody up, the last page names it. */
 internal fun AiProviderUiState.missing(): AiSheet? = when {
-    online -> AiSheet.VENICE_MODELS.takeIf { provider == CloudProviderId.VENICE && veniceHasKey && defaultMissing }
     offered == CloudProviderId.VENICE && !veniceHasKey -> AiSheet.VENICE_KEY
     offered == CloudProviderId.OPENROUTER && !hasKey -> AiSheet.OPENROUTER_KEY
+    online -> AiSheet.VENICE_MODELS.takeIf { provider == CloudProviderId.VENICE && defaultMissing }
     else -> question(offered, this)
 }
 

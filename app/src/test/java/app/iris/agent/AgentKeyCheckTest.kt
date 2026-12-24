@@ -13,6 +13,7 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -59,7 +60,8 @@ class AgentKeyCheckTest {
         IrisCloudPreferences.forget(context, "or-key", "venice-key", "custom-key", "custom-url", "custom-model")
     }
 
-    private fun check(provider: CloudProviderId, code: Int, body: String = "") = run { answer = code to body; runBlocking { KeyCheck.run(context, provider) } }
+    private fun ask(provider: CloudProviderId): KeyState? = KeyCheck.question(context, provider)?.let { runBlocking { KeyCheck.run(it) } }
+    private fun check(provider: CloudProviderId, code: Int, body: String = "") = run { answer = code to body; ask(provider) }
 
     @Test fun theQuestionCostsNothingAndCarriesNothingButTheKey() {
         listOf(VENICE to "https://api.venice.ai/api/v1/api_keys/rate_limits", OPENROUTER to "https://openrouter.ai/api/v1/key", CUSTOM to "https://llm.example.org/v1/models").forEach { (provider, url) ->
@@ -79,7 +81,7 @@ class AgentKeyCheckTest {
         listOf(VENICE, OPENROUTER, CUSTOM).forEach { provider ->
             assertEquals(KeyState.REFUSED, check(provider, 401)); assertEquals(KeyState.REFUSED, check(provider, 403)); assertEquals(KeyState.NO_CREDIT, check(provider, 402))
             answer = null
-            assertEquals(KeyState.OFFLINE, runBlocking { KeyCheck.run(context, provider) })
+            assertEquals(KeyState.OFFLINE, ask(provider))
         }
     }
 
@@ -92,8 +94,8 @@ class AgentKeyCheckTest {
     @Test fun nobodyIsAskedWithoutAYesAKeyOrTheSwitch() {
         assertNull(check(LUMO, 200))
         IrisCloudPreferences.clearApiKey(context); assertNull(check(OPENROUTER, 200))
-        LumoPreferences.setEnabled(context, false); assertNull(check(VENICE, 200)); assertFalse(KeyCheck.possible(context, VENICE))
-        LumoPreferences.setEnabled(context, true); assertTrue(KeyCheck.possible(context, VENICE))
+        LumoPreferences.setEnabled(context, false); assertNull(check(VENICE, 200)); assertNull(KeyCheck.question(context, VENICE))
+        LumoPreferences.setEnabled(context, true); assertNotNull(KeyCheck.question(context, VENICE))
         AiConsent.withdraw(context); AiConsent.give(context, OPENROUTER)
         assertNull("a yes to another provider", check(VENICE, 200))
         assertEquals(emptyList<Request>(), asked)
@@ -101,8 +103,9 @@ class AgentKeyCheckTest {
 
     @Test fun theKeyIsNotInTheLog() {
         ShadowLog.clear()
-        check(VENICE, 200, """{"data":{"accessPermitted":true}}"""); check(OPENROUTER, 401, key); answer = null; runBlocking { KeyCheck.run(context, CUSTOM) }
+        check(VENICE, 200, """{"data":{"accessPermitted":true}}"""); check(OPENROUTER, 401, key); answer = null; ask(CUSTOM)
         assertTrue(ShadowLog.getLogs().any { it.tag == "Iris.KeyCheck" })
+        assertFalse(key in KeyCheck.question(context, VENICE).toString())
         assertFalse(ShadowLog.getLogs().any { key in it.msg.orEmpty() || key in it.throwable?.toString().orEmpty() })
     }
 }

@@ -35,6 +35,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.iris.agent.AiConsent
 import app.iris.agent.NoModel
@@ -70,6 +72,7 @@ fun AiProviderScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var sheet by rememberSaveable { mutableStateOf<AiSheet?>(null) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.resume() }
 
     SettingsScreenScaffold(title = stringResource(R.string.ai_title), onBackClick = onBackClick, modifier = modifier) {
         AiProviderBody(state, viewModel, onOpenLumoSignIn, onOpenMemory) { sheet = it }

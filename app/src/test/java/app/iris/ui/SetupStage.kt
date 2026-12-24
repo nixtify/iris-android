@@ -128,7 +128,7 @@ internal class SetupStage(private val compose: AndroidComposeTestRule<ActivitySc
             override fun connectFailed(uri: URI?, sa: SocketAddress?, ioe: IOException?) = Unit
         })
         val client = OkHttpClient.Builder().addInterceptor(Interceptor { chain ->
-            online += "${chain.request().method} ${chain.request().url}"; headers += chain.request().headers.toString()
+            online += "${chain.request().method} ${chain.request().url}"; headers += chain.request().headers.joinToString { (name, value) -> "$name: $value" } // toString() blacks out the key
             val (code, body) = answer ?: throw IOException("no route")
             Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(code).message("").body(body.toResponseBody()).build()
         }).build()

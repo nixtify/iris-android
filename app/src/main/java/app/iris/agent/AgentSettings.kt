@@ -51,12 +51,13 @@ object AgentSettings {
         CloudProviderId.CUSTOM -> NoModel.NO_TOOLS.takeIf { !IrisCloudPreferences.customTools(context) }
     }
 
-    private fun setUp(context: Context): Boolean = when (IrisCloudPreferences.provider(context)) {
+    /** Whether the chosen provider has all it needs to answer, whatever its model can do. Lumo has nothing to set up here, its page knows. */
+    fun setUp(context: Context): Boolean = when (IrisCloudPreferences.provider(context)) {
         CloudProviderId.OPENROUTER -> IrisCloudPreferences.apiKey(context) != null && IrisCloudPreferences.model(context).isNotBlank()
         CloudProviderId.VENICE -> IrisCloudPreferences.veniceConsent(context) && IrisCloudPreferences.veniceKey(context) != null &&
             IrisCloudPreferences.veniceUsable(context, IrisCloudPreferences.veniceModel(context))
         CloudProviderId.CUSTOM -> IrisCloudPreferences.validCustomUrl(IrisCloudPreferences.customUrl(context)) && IrisCloudPreferences.customModel(context).isNotBlank()
-        CloudProviderId.LUMO -> false
+        CloudProviderId.LUMO -> true
     }
 
     /**
