@@ -25,6 +25,10 @@ data class TimerSequence(val steps: List<SequenceStep>, val rounds: Int = 1, val
     val isLast: Boolean get() = at + 1 >= played
     /** What comes after the step that runs, null after the last one. */
     val next: SequenceStep? get() = if (isLast) null else steps[(at + 1) % steps.size]
+    /** The step at [position], counted from 0 over all rounds. */
+    fun stepAt(position: Int): SequenceStep = steps[position % steps.size]
+    /** The positions after the step that runs. */
+    val ahead: IntRange get() = at + 1 until played
     /** The length of all steps of all rounds, without the time it waits. */
     val lengthMs: Long get() = steps.sumOf { it.durationMs } * rounds
 
@@ -98,6 +102,10 @@ private fun LocalEntry.playing(at: Int, start: Long): LocalEntry {
 
 /** The next step begins now, whether the sequence runs, is paused or waits. Null when this was the last one: it is over then. */
 fun LocalEntry.skipped(now: Long): LocalEntry? = sequence?.takeUnless { it.isLast }?.let { playing(it.at + 1, now) }
+
+/** When a timer is over, for a sequence with all its steps, if nobody pauses it and it waits for nobody. */
+fun LocalEntry.endsAt(now: Long = System.currentTimeMillis()): Long =
+    now + leftAt(now) + (sequence?.let { it.ahead.sumOf { at -> it.stepAt(at).durationMs } } ?: 0L)
 
 /** Stopped where it is, or null when nothing runs: it is paused already, or its sequence waits. */
 fun LocalEntry.pausedAt(now: Long): LocalEntry? = if (remainingMs > 0 || waits) null else copy(remainingMs = leftAt(now).coerceAtLeast(1))

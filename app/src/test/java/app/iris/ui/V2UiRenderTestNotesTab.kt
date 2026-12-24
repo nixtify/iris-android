@@ -103,6 +103,12 @@ class V2UiRenderTestNotesTab {
         until { stage.has("library-content-ready") }; tap("Schule"); until { shown("Termine") }
         phone.emulateSavedInstanceStateRestore(); until { shown("Termine") }
         assertFalse(shown("Schule") && shown("1 Notiz") && stage.has("library-tabs"))
+        // and a note that is being written goes where it was begun
+        compose.onNodeWithTag("library-add").performClick(); until { stage.has("entry-save") }
+        compose.onNodeWithTag("entry-title").performTextInput("Hausaufgaben")
+        phone.emulateSavedInstanceStateRestore(); until { shown("Hausaufgaben") && stage.has("entry-save") }
+        compose.onNodeWithTag("entry-save").performClick(); until { stage.has("library-content-ready") && !stage.has("entry-save") }
+        assertEquals(listOf("Hausaufgaben", "Termine"), notes.shelf.folder(school)!!.notes.map { it.name }.sorted())
     }
 
     @Test fun aTitleThatCannotBeKeepsWhatWasWritten() {

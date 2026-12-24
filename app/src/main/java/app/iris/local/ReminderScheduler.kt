@@ -216,11 +216,13 @@ class ReminderScheduler(private val context: Context) {
     /**
      * "Stop" on a notification without a title, or that one swiped away, when it arrives after the unlocking. A reminder keeps the title
      * it got meanwhile or gets now: what was pressed was the notification that did not say yet what it is about. Of a sequence only the
-     * step that rang is stopped, as it is before the unlocking: the notification did not say that more steps follow.
+     * step that rang is stopped, as it is before the unlocking: the notification did not say that more steps follow. When the entry is
+     * gone already, what stands there now is the report of its end, and that stays.
      */
     fun stopUnread(id: String) {
-        val sequence = synchronized(LocalStore.lock) { (LocalStore(context).get(id)?.sequence != null).also { if (it) stopNoted(id) } }
-        if (settled { store -> store.get(id)?.kind } != EntryKind.REMINDER && !sequence) done(id)
+        val stopped = synchronized(LocalStore.lock) { LocalStore(context).get(id)?.also { if (it.sequence != null) stopNoted(id) } }
+        val left = settled { store -> store.get(id)?.kind }
+        if (stopped != null && stopped.sequence == null && left != EntryKind.REMINDER) done(id)
     }
 
     /** Takes what rang for [id] before the unlocking off the screen. Once it was taken over, the countdown stands in its place and stays. */

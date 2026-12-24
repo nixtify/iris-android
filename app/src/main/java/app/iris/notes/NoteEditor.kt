@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -20,8 +21,11 @@ import androidx.compose.ui.unit.Dp
 import app.iris.core.CoreWorkspace.Access
 import app.iris.local.EntryKind
 import app.iris.ui.library.EditorFrame
+import app.iris.ui.library.LongText
 import app.iris.ui.library.SoftField
 import com.anisync.android.R
+
+private val written = LongText("note-written")
 
 /** Why the note was not stored. */
 private sealed interface Trouble {
@@ -36,9 +40,10 @@ private sealed interface Trouble {
 @Composable
 internal fun NoteEditor(note: Note?, folder: String?, browser: NotesBrowser, topInset: Dp, onBack: () -> Unit, onFooter: (heightPx: Int) -> Unit) {
     val changes = browser.changes
-    var title by remember(note) { mutableStateOf(note?.takeUnless { it.untitled }?.title.orEmpty()) }
-    var text by remember(note) { mutableStateOf(note?.text.orEmpty()) }
-    var pinned by remember(note) { mutableStateOf(note?.pinned == true) }
+    // What was written outlives a turn of the phone, like the page itself.
+    var title by rememberSaveable(note) { mutableStateOf(note?.takeUnless { it.untitled }?.title.orEmpty()) }
+    var text by rememberSaveable(note, stateSaver = written.saver) { mutableStateOf(note?.text.orEmpty()) }
+    var pinned by rememberSaveable(note) { mutableStateOf(note?.pinned == true) }
     var trouble by remember(note) { mutableStateOf<Trouble?>(null) }
     // The note may lose the right to be changed, or get it, while it is open.
     val writable = browser.folder?.access == Access.Full
