@@ -58,7 +58,7 @@ class AgentAlarmTest {
     private fun sent(): Intent? = shadowOf(context).nextStartedActivity
     private fun asks(time: String? = null): String {
         model.calls("alarm_dismiss" to JSONObject().apply { time?.let { put("time", it) } })
-        return assistant.say("Mach den Wecker aus").text
+        return assistant.say("Mach den Wecker aus").told
     }
     private fun yes() { model.decides("yes", "alarm.dismiss"); model.says("Gut."); assistant.say("Ja, ausschalten") }
     /** What the action said, as the model read it. */
@@ -66,7 +66,7 @@ class AgentAlarmTest {
 
     @Test fun theNextAlarmGoesOffAfterAYes() {
         Clocks.setNext(context, millis(tomorrow, 7), Clocks.ONE)
-        assertEquals("Soll ich den nächsten Wecker morgen um 07:00 ausschalten? $YES", asks())
+        assertEquals("Soll ich den nächsten Wecker morgen um 07:00 ausschalten?", asks())
         assertNull("nothing happens before the yes", sent())
         yes()
         val request = sent()!!
@@ -87,7 +87,7 @@ class AgentAlarmTest {
 
     @Test fun theRingingAlarmGoesOffWhileItRings() {
         Clocks.setNext(context, millis(tomorrow, 7), Clocks.ONE); Clocks.sound(context, USAGE_ALARM)
-        assertEquals("Soll ich den Wecker ausschalten? Falls gerade etwas anderes klingelt, trifft es den nächsten: morgen um 07:00. $YES", asks())
+        assertEquals("Soll ich den Wecker ausschalten? Falls gerade etwas anderes klingelt, trifft es den nächsten: morgen um 07:00.", asks())
         yes()
         assertEquals(AlarmClock.ACTION_DISMISS_ALARM, sent()?.action)
     }
@@ -106,7 +106,7 @@ class AgentAlarmTest {
         Clocks.setNext(context, millis(tomorrow, 6), "com.example.sleep")
         model.calls("alarm_dismiss" to JSONObject())
         model.says("Der gehört einer anderen App.")
-        assertEquals("Der gehört einer anderen App.", assistant.say("Mach den Wecker aus").text)
+        assertEquals("Der gehört einer anderen App.", assistant.say("Mach den Wecker aus").told)
         assertFalse(assistant.awaitingAnswer)
         assertNull(sent())
         assertTrue(model.results().single().getBoolean("other_app"))
@@ -115,7 +115,7 @@ class AgentAlarmTest {
     @Test fun aNamedTimeGoesToTheSameClockApp() {
         Clocks.install(context, Clocks.TWO); Clocks.choose(context, Clocks.TWO)
         Clocks.setNext(context, millis(tomorrow, 7), Clocks.TWO)
-        assertEquals("Soll ich den Wecker morgen um 07:00 ausschalten? $YES", asks("07:00"))
+        assertEquals("Soll ich den Wecker morgen um 07:00 ausschalten?", asks("07:00"))
         yes()
         val request = sent()!!
         assertEquals(Clocks.TWO to 7, request.`package` to request.getIntExtra(AlarmClock.EXTRA_HOUR, -1))
@@ -165,8 +165,6 @@ class AgentAlarmTest {
         assertEquals("Soll ich den Wecker um 07:00 ausschalten? Falls gerade etwas anderes klingelt, trifft es den nächsten um diese Uhrzeit.", question("de", ringing, "time" to "07:00"))
         assertEquals("Shall I switch off the alarm? If something else is ringing right now, it hits the next one: tomorrow at 07:00.", question("en", ringing, "next" to "${tomorrow}T07:00"))
     }
-
-    private companion object { const val YES = "Sag dann „Ja, ausschalten“." }
 
     /** Up to Android 11 a running timer of Iris is the phone's next alarm, and the user's is behind it. */
     @Test fun anAlarmBehindAnOwnTimerIsNotDenied() {

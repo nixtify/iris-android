@@ -204,11 +204,13 @@ class AgentStreamingRenderTest {
         capture("tool-2-two-cards")
     }
 
-    @Test fun theQuestionStandsBelowWhatWasWritten() {
+    /** The panel is the question; what the model wrote before it stays as it is. */
+    @Test fun whatWasWrittenBeforeAQuestionStays() {
         val turn = Turn("Merk dir, meine Lieblingsfarbe ist Petrol")
         turn.writes("Schöne Farbe.")
-        turn.finishes(Reply("Soll ich mir merken: „Lieblingsfarbe ist Petrol“?", before = "Schöne Farbe."))
-        bubble("Schöne Farbe.\n\nSoll ich mir merken").assertIsDisplayed()
+        turn.finishes(Reply("Schöne Farbe.", question = "Soll ich mir merken: „Lieblingsfarbe ist Petrol“?"))
+        bubble("Schöne Farbe.").assertIsDisplayed()
+        compose.onNodeWithText("Soll ich mir merken", substring = true).assertDoesNotExist()
         capture("question")
     }
 

@@ -10,7 +10,8 @@ import org.json.JSONObject
 
 /** The notes of a test: nothing in the workspace, nothing in the old table. */
 internal class NoteFixtures(private val context: Context) {
-    val store = LocalStore(context)
+    /** Asked for anew each time: a test may have closed the file in between. */
+    val store get() = LocalStore(context)
     val book = NoteBook(context)
 
     fun clear() {

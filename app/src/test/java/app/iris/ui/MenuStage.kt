@@ -64,6 +64,7 @@ class MenuStage(private val compose: ComposeContentTestRule, context: Applicatio
 
     /** Enough of each kind to scroll, or only [each]. The first one's id is "KIND-0". */
     fun fill(vararg kinds: EntryKind = EntryKind.entries.toTypedArray(), each: Int = 14) {
+        clear()
         if (EntryKind.NOTE in kinds) {
             // They are taken over from the old table when the page opens, the last one changed first.
             for (i in 0 until each) notes.old("${EntryKind.NOTE}-$i", title(EntryKind.NOTE, i), System.currentTimeMillis() - i * 60_000L)

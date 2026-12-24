@@ -33,6 +33,7 @@ import com.anisync.android.presentation.settings.SettingsIdentityCard
 import com.anisync.android.presentation.settings.SettingsGroup
 import com.anisync.android.presentation.util.LocalAppSettings
 import org.junit.Assert.*
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -49,6 +50,9 @@ class V2UiRenderTest {
     @get:Rule val compose = createComposeRule()
     private val context get() = ApplicationProvider.getApplicationContext<Application>()
     private val notes by lazy { app.iris.notes.NoteFixtures(context) }
+    /** The entries outlive a test, also those of other classes. */
+    @Before fun empty() { notes.clear(); app.iris.local.LocalStore(context).run { all().forEach { delete(it.id) } } }
+
     private fun offers() = Clarifier.offers(listOf(
         org.stypox.dicio.iris.nlu.Prediction("alarm_set", .44f),
         org.stypox.dicio.iris.nlu.Prediction("timer_set", .33f),

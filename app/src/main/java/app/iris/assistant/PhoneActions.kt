@@ -5,40 +5,22 @@ import android.content.Intent
 import android.net.Uri
 import app.iris.core.CoreBridge
 import app.iris.skills.ContactsService
-import app.iris.skills.FavoritesService
-import java.util.Locale
 import org.stypox.dicio.iris.dialog.Choice
 import org.stypox.dicio.iris.dialog.Entity
 
 /**
- * What Iris does on the phone itself: call a contact, recognise a song. Each says only what Android reported, and asks back when the choice is not clear (which app, which number).
+ * Calling a contact without the model, and opening what a card offers. The user picks the number itself, so the call goes to that number
+ * and not through a name again. Says only what Android reported.
  */
 internal class PhoneActions(
     private val context: Context,
     private val conv: Conversation,
-    private val log: TurnLog,
-    private val answers: DeviceAnswers,
-    private val favorites: FavoritesService,
     private val contacts: ContactsService,
 ) {
     fun launch(pkg: String?, url: String?): Boolean = when {
         pkg != null -> try { context.packageManager.getLaunchIntentForPackage(pkg)?.let { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true } ?: false } catch (_: Exception) { false }
         url != null -> try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true } catch (_: Exception) { false }
         else -> false
-    }
-
-    /**
-     * "What song is this?": Iris recognises nothing itself. The same question starts the external app Audile (found by its name among the installed apps),
-     * which listens and shows the result. More recognition apps may be added later.
-     */
-    suspend fun songReply(lang: String): Reply {
-        val de = lang == "de"
-        val installed = favorites.launchableApps().any { it.first.contains("audile", ignoreCase = true) }
-        if (!installed) return Reply(
-            if (de) "Iris erkennt Lieder nicht selbst. Dafür nutze ich die App Audile, die ist aber auf diesem Handy nicht installiert."
-            else "Iris does not recognise songs itself. I use the app Audile for that, but it is not installed on this phone.", ok = false,
-        )
-        return answers.openApp("Audile", if (de) Locale.GERMAN else Locale.ENGLISH)
     }
 
     suspend fun callRequest(who: String, de: Boolean): Reply {

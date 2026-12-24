@@ -19,6 +19,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -48,6 +49,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -55,10 +57,13 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.iris.ui.motion.IrisMotion
 import app.iris.ui.motion.ProvideMotionLevel
+import app.iris.ui.preview.PanelMeasures
+import app.iris.ui.preview.PreviewPanelSlot
 import com.anisync.android.R
 import com.anisync.android.data.AppSettings
 import com.anisync.android.data.NavBarStyle
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.asPaddingValues
 import com.anisync.android.presentation.home.ChatBubble
@@ -137,7 +142,7 @@ class OverlayActivity : ComponentActivity() {
 }
 
 @Composable
-private fun OverlayScreen(listenOnOpen: Boolean, invocationId: Long, onClose: () -> Unit, viewModel: HomeViewModel = hiltViewModel()) {
+internal fun OverlayScreen(listenOnOpen: Boolean, invocationId: Long, onClose: () -> Unit, viewModel: HomeViewModel = hiltViewModel()) {
     val context = LocalContext.current
     com.anisync.android.presentation.home.PauseAssistantWhenHidden(viewModel)
     remember(context) {
@@ -207,10 +212,14 @@ private fun OverlayScreen(listenOnOpen: Boolean, invocationId: Long, onClose: ()
         // squeezes the row, and the microphone button then gets less height than width and looks stretched.
         // The top is kept clear of the status bar and the camera cut-out, the bottom sits right above the controls.
         val topClear = androidx.compose.foundation.layout.WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding() + 8.dp
-        val historyHeight = (maxHeight - 116.dp - topClear).coerceAtLeast(0.dp)
+        val room = (maxHeight - 116.dp - topClear).coerceAtLeast(0.dp)
+        var panelPx by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+        val historyHeight = (room - with(androidx.compose.ui.platform.LocalDensity.current) { panelPx.toDp() }).coerceAtLeast(0.dp)
+        val ideas = if (cloudChoicesEnabled) viewModel.suggestions else emptyList()
+        val asked by viewModel.preview.collectAsStateWithLifecycle()
         Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 12.dp)
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { },
+            // A tap beside something does not close the window. No clickable: it would make one thing of everything in it for TalkBack.
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 12.dp).pointerInput(Unit) { detectTapGestures { } },
             verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
             AnimatedVisibility(
@@ -222,6 +231,11 @@ private fun OverlayScreen(listenOnOpen: Boolean, invocationId: Long, onClose: ()
                     app.iris.ui.ConversationList(viewModel.lines, androidx.compose.foundation.layout.PaddingValues(14.dp), card = { ChatCardView(it, viewModel) }, help = { com.anisync.android.presentation.home.WhatHelps(it, viewModel) })
                 }
             }
+            PreviewPanelSlot(
+                asked.takeIf { shown && ideas.isEmpty() }, room, keyboard = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0,
+                onConfirm = viewModel::confirmQuestion, onCancel = viewModel::cancelQuestion,
+                modifier = Modifier.onSizeChanged { panelPx = it.height }.padding(top = PanelMeasures.Gap),
+            )
             // Controls slide up with a plain translation (without movement they fade in where they stand, before anything on them
             // turns). No fade while they slide: a fading layer is drawn into an offscreen buffer the size
             // of the row, which cut off the listening halo and the rotating mic button (and left a dark edge) while it ran.
@@ -251,7 +265,7 @@ private fun OverlayScreen(listenOnOpen: Boolean, invocationId: Long, onClose: ()
             }
         }
         com.anisync.android.presentation.home.ClarifyCloud(
-            suggestions = if (cloudChoicesEnabled) viewModel.suggestions else emptyList(),
+            suggestions = ideas,
             onPick = viewModel::chooseSuggestion, onDismiss = viewModel::dismissSuggestions,
             modifier = Modifier.align(Alignment.BottomStart).zIndex(3f).padding(bottom = (controlsDp - 32.dp).coerceAtLeast(0.dp)),
         )

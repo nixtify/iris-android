@@ -343,6 +343,9 @@ tasks.withType<Test>().configureEach {
         // names on purpose: a class that was missing in it would run nowhere.
         useJUnit()
         systemProperty("iris.screenshotDir", layout.buildDirectory.dir("reports/ui").get().asFile.absolutePath); System.getProperty("iris.only")?.let { systemProperty("iris.only", it) }
+        // One way to draw for all tests. Each way has its own copy of the app's classes, and the Rust core calls back into the copy that was
+        // loaded last: with two of them in a process, tests of the one would answer the core of the other.
+        systemProperty("robolectric.graphicsMode", "NATIVE")
         systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
         // Preserve the developer environment's proxy and CA configuration in the test worker.
         listOf("http.proxyHost", "http.proxyPort", "https.proxyHost", "https.proxyPort", "http.nonProxyHosts", "javax.net.ssl.trustStore").forEach { name ->

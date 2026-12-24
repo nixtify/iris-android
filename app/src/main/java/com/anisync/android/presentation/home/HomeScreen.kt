@@ -8,6 +8,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Box
@@ -44,6 +45,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.iris.ui.header.HeaderReopen
 import app.iris.ui.motion.IrisMotion
+import app.iris.ui.preview.PreviewPanelSlot
 import app.iris.ui.today.ChatWithToday
 import com.anisync.android.R
 import com.anisync.android.presentation.components.alert.LocalToastManager
@@ -112,6 +114,9 @@ fun HomeScreen(
     val cloudsEnabled by settings.clarificationClouds.collectAsStateWithLifecycle()
     val suggestions = if (cloudsEnabled) viewModel.suggestions else emptyList()
     val showIdeas = suggestions.isNotEmpty()
+    val asked by viewModel.preview.collectAsStateWithLifecycle()
+    // Never both: an answer that is a choice comes first, and the question is there again after it.
+    val preview = asked.takeUnless { showIdeas }
     // Already in the app: a library link navigates, a link to the conversation has nothing left to do.
     LaunchedEffect(viewModel.appLink) {
         val link = viewModel.appLink ?: return@LaunchedEffect
@@ -125,7 +130,9 @@ fun HomeScreen(
     // The same without what the keyboard adds, whose inset the controls follow a frame behind.
     var controlsAtRestPx by remember { mutableStateOf(0) }
     var thoughtsPx by remember { mutableStateOf(0) }
-    val thoughtsDp = if (showIdeas) with(density) { thoughtsPx.toDp() } else 0.dp
+    var panelPx by remember { mutableStateOf(0) }
+    // what stands between the chat and the input bar
+    val aboveBarDp = with(density) { (if (showIdeas) thoughtsPx else 0).toDp() + panelPx.toDp() }
     val listState = rememberLazyListState()
     // Whether the reader follows the newest line, shared by the list and the jump-to-latest button.
     val chatFollow = rememberChatFollow()
@@ -146,7 +153,7 @@ fun HomeScreen(
         following = if (imeVisible) !listState.canScrollBackward else true
     }
     // Extra end padding only while following. The list is laid out from the bottom, so at its end the newest line rides up with the padding.
-    val listPad = (if (following) controlsDp else controlsDp - extraDp) + thoughtsDp
+    val listPad = (if (following) controlsDp else controlsDp - extraDp) + aboveBarDp
 
     // Floating controls enter one after the other with a springy overshoot.
     // Plain graphicsLayer transforms (no AnimatedVisibility): nothing clips the overshoot or the
@@ -195,7 +202,8 @@ fun HomeScreen(
         list = listState,
         follow = chatFollow,
         keyboard = imeVisible,
-        bottomAtRest = with(density) { controlsAtRestPx.toDp() } + thoughtsDp + 24.dp,
+        bottomAtRest = with(density) { controlsAtRestPx.toDp() } + aboveBarDp + 24.dp,
+        panel = preview != null,
         reopen = HeaderReopen.AtOldest,
         onWeek = { viewModel.send(weekAsk) },
         modifier = modifier.background(MaterialTheme.colorScheme.background),
@@ -264,6 +272,12 @@ fun HomeScreen(
                     onPick = { offer -> haptic.performHapticFeedback(HapticFeedbackType.Confirm); viewModel.chooseSuggestion(offer) },
                     onDismiss = { viewModel.dismissSuggestions() },
                     modifier = Modifier.onSizeChanged { thoughtsPx = it.height },
+                )
+                val bar = androidx.compose.foundation.layout.WindowInsets.Companion.statusBars.asPaddingValues().calculateTopPadding() + app.iris.ui.today.BarHeight
+                PreviewPanelSlot(
+                    preview, room = with(density) { androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height.toDp() } - bar - controlsDp, keyboard = imeVisible,
+                    onConfirm = { haptic.performHapticFeedback(HapticFeedbackType.Confirm); viewModel.confirmQuestion(it) }, onCancel = viewModel::cancelQuestion,
+                    modifier = Modifier.onSizeChanged { panelPx = it.height }.padding(horizontal = FloatingEdge),
                 )
 
                 FloatingControls(

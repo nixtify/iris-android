@@ -26,6 +26,7 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -197,21 +198,22 @@ class AgentStreamingTest {
         assertEquals(1, answers())
     }
 
-    @Test fun theQuestionBeforeAnActionStandsBelowTheText() {
+    @Test fun theQuestionBeforeAnActionIsThePanels() {
         shelf.add("Zahlencode Fahrradschloss")
         val pen = model.writes()
         chat.send("Lösch die Notiz mit dem Fahrradschloss")
         pen.write("Die alte Notiz also."); shows("Die alte Notiz also.")
         pen.calls("note_delete", shelf.named("Zahlencode Fahrradschloss"))
-        answered("Die alte Notiz also.\n\nSoll ich die Notiz „Zahlencode Fahrradschloss“ löschen? Sag dann „Ja, Notiz löschen“.")
+        answered("Die alte Notiz also.")
+        assertEquals("note.delete", chat.preview.value?.question?.action)
         assertEquals(1, answers())
         model.decides("yes", "note.delete"); model.says("Ist weg.")
         chat.send("Ja, Notiz löschen"); answered("Ist weg.")
-        // what goes along with the next request is the question alone
+        assertNull(chat.preview.value)
+        // what the model wrote goes along with the next request as it was
         model.says("Paris.")
         chat.send("Was ist die Hauptstadt von Frankreich?"); answered("Paris.")
-        assertTrue(model.messages(), model.messages().contains("Soll ich die Notiz"))
-        assertFalse(model.messages(), model.messages().contains("Die alte Notiz also."))
+        assertTrue(model.messages(), model.messages().contains("Die alte Notiz also."))
     }
 
     /** The core's own action is named second and shown second, although the phone's cards and the core's reach the app separately. */
