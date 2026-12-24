@@ -21,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.iris.assistant.ChatCard
@@ -43,10 +44,12 @@ fun WeatherHourlyChart(card: ChatCard.WeatherHourly, modifier: Modifier = Modifi
     Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = card.description() }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         // What the chart shows, in words: the measure, its unit and the extremes (the dots carry the values, the labels the hours).
         Text(stringResource(R.string.weather_hourly_title, card.unit), Modifier.padding(end = SunRoom).onSky(), color = color, fontSize = 12.sp)
-        Canvas(Modifier.fillMaxWidth().height(64.dp).clearAndSetSemantics { }) {
+        Canvas(Modifier.fillMaxWidth().height(64.dp).onSky(chart = true).clearAndSetSemantics { }) {
             val padY = 8.dp.toPx(); val padX = 6.dp.toPx()
+            // Time runs with the script, like the hours under the chart.
+            fun along(part: Float) = if (layoutDirection == LayoutDirection.Rtl) 1f - part else part
             fun at(p: ChatCard.WeatherHourly.Point) = Offset(
-                padX + (size.width - 2 * padX) * p.hourOffset / span,
+                padX + (size.width - 2 * padX) * along(p.hourOffset.toFloat() / span),
                 padY + (size.height - 2 * padY) * (1f - (p.temperature - min).toFloat() / range),
             )
             pts.zipWithNext().forEach { (a, b) ->
@@ -54,7 +57,7 @@ fun WeatherHourlyChart(card: ChatCard.WeatherHourly, modifier: Modifier = Modifi
             }
             pts.forEach { drawCircle(color, 3.dp.toPx(), at(it)) }
         }
-        Row(Modifier.fillMaxWidth().clearAndSetSemantics { }, horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(Modifier.fillMaxWidth().onSky(chart = true).clearAndSetSemantics { }, horizontalArrangement = Arrangement.SpaceBetween) {
             val labelled = listOf(pts.first(), pts[pts.size / 2], pts.last()).distinct()
             labelled.forEach { Text("${it.hour}  ${it.temperatureText}", Modifier.onSky(), color = color, fontSize = 12.sp) }
         }

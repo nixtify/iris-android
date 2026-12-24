@@ -36,13 +36,13 @@ internal fun DrawScope.weatherClouds(kind: WeatherKind, t: Float, flash: Float) 
     WeatherKind.FOG -> fog(t)
 }
 
-/** What comes down from them. Behind [texts] only as much of it is left as they can bear. */
-internal fun DrawScope.weatherFalls(kind: WeatherKind, t: Float, flash: Float, texts: List<Rect>) {
-    fun quiet(behind: Float) = Quiet(texts, behind, 18.dp.toPx())
+/** What comes down from them. Behind [texts] only as much of it is left as they can bear, and no flake passes for a value in [charts]. */
+internal fun DrawScope.weatherFalls(kind: WeatherKind, t: Float, flash: Float, texts: List<Rect>, charts: List<Rect>) {
+    fun quiet(behind: Float, around: List<Rect> = texts) = Quiet(around, behind, 18.dp.toPx())
     when (kind) {
         WeatherKind.RAIN -> rain(t, 1f, 0.22f, quiet(0.27f))
         WeatherKind.STORM -> { rain(t, 1.3f, 0.36f, quiet(0.17f)); bolt(t, flash, quiet(0.03f)) }
-        WeatherKind.SNOW -> snow(t, quiet(0.05f))
+        WeatherKind.SNOW -> snow(t, quiet(0.05f, texts + charts))
         else -> Unit
     }
 }

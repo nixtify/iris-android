@@ -15,14 +15,19 @@ import kotlin.math.hypot
 /** Where the texts on a sky are, in its own coordinates, so that what falls from it can keep quiet behind them. */
 internal class SkyTexts {
     var sky: LayoutCoordinates? = null
-    private val places = mutableStateMapOf<Any, Rect>()
-    val all: List<Rect> get() = places.values.toList()
+    private val texts = mutableStateMapOf<Any, Rect>()
+    private val charts = mutableStateMapOf<Any, Rect>()
+    val all: List<Rect> get() = texts.values.toList()
 
-    fun stands(key: Any, text: LayoutCoordinates) {
-        val place = sky?.takeIf { it.isAttached }?.localBoundingBoxOf(text, clipBounds = false) ?: return
+    /** Where dots mean something: a flake among them would look like a value. */
+    val dotted: List<Rect> get() = charts.values.toList()
+
+    fun stands(key: Any, what: LayoutCoordinates, chart: Boolean) {
+        val place = sky?.takeIf { it.isAttached }?.localBoundingBoxOf(what, clipBounds = false) ?: return
+        val places = if (chart) charts else texts
         if (places[key] != place) places[key] = place
     }
-    fun gone(key: Any) { places.remove(key) }
+    fun gone(key: Any) { texts.remove(key); charts.remove(key) }
 
     companion object {
         /** On the sky's node, for the test that measures the contrast with the places the sky itself knows. */
@@ -32,13 +37,13 @@ internal class SkyTexts {
 
 internal val LocalSkyTexts = staticCompositionLocalOf<SkyTexts?> { null }
 
-/** For every text on a [WeatherSky]. Without a sky around it does nothing. */
+/** For every text on a [WeatherSky], and for a [chart] with dots on it. Without a sky around it does nothing. */
 @Composable
-internal fun Modifier.onSky(): Modifier {
+internal fun Modifier.onSky(chart: Boolean = false): Modifier {
     val texts = LocalSkyTexts.current ?: return this
     val key = remember { Any() }
     DisposableEffect(texts) { onDispose { texts.gone(key) } }
-    return onGloballyPositioned { texts.stands(key, it) }
+    return onGloballyPositioned { texts.stands(key, it, chart) }
 }
 
 /** How strong something in the sky may be: [behind] a text, 1 from [soft] pixels away on, and gently between. */

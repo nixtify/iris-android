@@ -43,7 +43,8 @@ Startbildschirm in `now/home-*` ist aus den echten Bausteinen so zusammengesetzt
   ist dafür ein ruhiger, dunkler Verlauf in der Farbe des Wetters, Wolken und Nebel sind nur angedeutet. Kräftig ist, was neben
   dem Text Platz hat: die Sonne neben der Überschrift (die lässt `SunRoom` frei) oder in Heute halb hinter der Ecke, der Blitz
   in der breitesten Lücke zwischen den Texten, Tropfen und Flocken überall, wo keine Schrift steht. Hinter der Schrift werden
-  sie über 18 dp weich leiser. Dafür trägt jeder Text auf dem Himmel `Modifier.onSky()`; fehlt es, fällt der Test. Text auf dem
+  sie über 18 dp weich leiser. Dafür trägt jeder Text auf dem Himmel `Modifier.onSky()`; fehlt es, fällt der Test. Ein Diagramm mit Punkten trägt
+  `onSky(chart = true)`, damit keine Flocke wie ein Messwert aussieht. Läuft die Schrift von rechts nach links, steht die Sonne links. Text auf dem
   Himmel ist deckend weiß, Abstufung nur über Größe und Stärke.
 
   ![Alle Karten mit Himmel bei Sonne, Wolken, Regen, Gewitter, Schnee und Nebel](design/now/weather.png)

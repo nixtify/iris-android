@@ -18,14 +18,23 @@ import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import app.iris.assistant.WeatherKind
 import app.iris.ui.motion.IrisMotion
 
-/** Where the light comes from: beside the headline of a card, or for a low one with text up to its right edge, half behind the corner. */
-internal enum class SunPlace(val fromRight: Int, val fromTop: Int) { BESIDE_TITLE(38, 30), CORNER(12, -4) }
+/** Where the light comes from: beside the headline of a card, or for a low one with text up to the end of its line, half behind the corner. */
+internal enum class SunPlace(private val fromEnd: Int, private val fromTop: Int) {
+    BESIDE_TITLE(38, 30), CORNER(12, -4);
 
-/** What a headline leaves free on its right for [SunPlace.BESIDE_TITLE]. */
+    /** On the right, or where the script runs from right to left on the left: always opposite to where the headline starts. */
+    fun on(sky: DrawScope): Offset = with(sky) {
+        val end = fromEnd.dp.toPx()
+        Offset(if (layoutDirection == LayoutDirection.Rtl) end else size.width - end, fromTop.dp.toPx())
+    }
+}
+
+/** What a headline leaves free at its end for [SunPlace.BESIDE_TITLE]. */
 internal val SunRoom = 56.dp
 
 /**
@@ -56,20 +65,20 @@ private fun MovingSky(kind: WeatherKind, sun: SunPlace, texts: SkyTexts, modifie
         val start = withInfiniteAnimationFrameNanos { it }
         while (true) withInfiniteAnimationFrameNanos { clock.floatValue = (it - start) / 1_000_000_000f }
     }
-    Canvas(modifier) { weatherSky(kind, clock.floatValue, sun, texts.all) }
+    Canvas(modifier) { weatherSky(kind, clock.floatValue, sun, texts.all, texts.dotted) }
 }
 
-/** The whole picture, [t] seconds after it appeared, with [texts] on it. */
-internal fun DrawScope.weatherSky(kind: WeatherKind, t: Float, sun: SunPlace, texts: List<Rect>) {
+/** The whole picture, [t] seconds after it appeared, with [texts] and [charts] on it. */
+internal fun DrawScope.weatherSky(kind: WeatherKind, t: Float, sun: SunPlace, texts: List<Rect>, charts: List<Rect> = emptyList()) {
     val flash = if (kind == WeatherKind.STORM) flash(t) else 0f
     drawRect(Brush.verticalGradient(skyColors(kind)))
-    if (kind == WeatherKind.SUN) sun(t, Offset(size.width - sun.fromRight.dp.toPx(), sun.fromTop.dp.toPx()))
+    if (kind == WeatherKind.SUN) sun(t, sun.on(this))
     if (flash > 0f) drawRect(Color(0xFFDDE8FF).copy(alpha = 0.20f * flash))
     // Faded as one layer: where clouds cover each other it gets no brighter than one of them is.
     drawContext.canvas.saveLayer(size.toRect(), Paint().apply { alpha = strength(kind) })
     weatherClouds(kind, t, flash)
     drawContext.canvas.restore()
-    weatherFalls(kind, t, flash, texts)
+    weatherFalls(kind, t, flash, texts, charts)
 }
 
 /** Top, middle and lower edge. Dark enough for white text by themselves. */
