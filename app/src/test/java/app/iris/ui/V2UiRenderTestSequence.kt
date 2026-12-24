@@ -168,21 +168,21 @@ class V2UiRenderTestSequence {
     @Test fun cardDark() = card("dark", dark = true)
     @Test @Config(qualifiers = "de-rDE-w320dp-h1400dp-xhdpi") fun cardLarge() = card("large", font = 1.6f)
 
-    private fun oneCard(entry: LocalEntry) {
+    private fun oneCard(entry: LocalEntry, until: () -> Boolean = { compose.onAllNodesWithTag("sequence-step", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }) {
         stage.store.put(entry)
         val card = EntryCards.card(context, listOf(entry), de = true)
         compose.setContent { AppTheme(darkTheme = false, dynamicColor = false) { Surface { LocalItemsCard(card, {}) } } }
-        waitFor { compose.onAllNodesWithTag("sequence-step", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        waitFor(until)
     }
     private fun reads(text: String) = compose.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
 
     /** When a sequence would be over is a guess: a skipped step ends it sooner, one that waited later. */
     @Test fun aSequenceThatIsGoneIsNotSaidToHaveRunOut() {
-        // by the guess it was over long ago
-        oneCard(entry("cook", "Mittagessen", cooking, -3_600_000))
+        // at its last step, and by the guess that one was over long ago
+        oneCard(entry("cook", "Mittagessen", cooking.copy(at = 2), -3_600_000)) { reads("Abgelaufen") }
         stage.store.delete("cook")
-        waitFor { reads("Beendet") || reads("Abgelaufen") }
-        assertTrue(reads("Beendet"))
+        waitFor { reads("Beendet") }
+        assertFalse(reads("Abgelaufen"))
     }
 
     @Test fun betweenTwoStepsNothingHasEnded() {

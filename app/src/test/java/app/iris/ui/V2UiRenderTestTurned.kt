@@ -63,11 +63,13 @@ class V2UiRenderTestTurned {
         open(EntryKind.REMINDER) { compose.onNodeWithText("Pflanzen gießen").performClick() }
         write("entry-title", "Blumen gießen")
         compose.onNodeWithContentDescription("Mittwoch").performScrollTo().performClick()
+        compose.onNodeWithTag("entry-time").performScrollTo().performClick(); stage.settle()
+        compose.onNodeWithContentDescription("18", substring = true).performClick(); compose.onNodeWithText("OK").performClick(); stage.settle()
         turn()
         compose.onNodeWithContentDescription("Mittwoch").performScrollTo().assertIsOn()
         val after = saved(EntryKind.REMINDER) { it.single().title == "Blumen gießen" }.single()
         assertEquals("the same one, not a second", listOf("r", "days:3", before.createdAt), listOf(after.id, after.repeat, after.createdAt))
-        assertEquals(LocalTime.of(9, 30), Instant.ofEpochMilli(after.dueAt!!).atZone(ZoneId.systemDefault()).toLocalTime())
+        assertEquals(LocalTime.of(18, 30), Instant.ofEpochMilli(after.dueAt!!).atZone(ZoneId.systemDefault()).toLocalTime())
     }
 
     @Test fun aSingleTimer() {
