@@ -127,6 +127,20 @@ class V2UiRenderTestSetupParts {
         assertEquals("nothing was asked by itself", emptyList<String>(), stage.asked)
     }
 
+    /** Muted is not closed: it is shown without a sound, and setup says so and leads to that one channel. */
+    @Test fun aMutedChannelIsNamedOnThePageAndAtTheEnd() {
+        Phone.allowNotifications(app); Phone.muteChannel(app, ReminderScheduler.TIMER_RING)
+        stage.open(); stage.tap(R.string.onb_welcome_cta); stage.tap(R.string.setup_ai_without); stage.tap(R.string.onboarding_continue)
+        assertTrue(stage.shows(R.string.ring_soundless_title)); assertFalse(stage.shows(R.string.setup_ring_channel))
+        while (shadowOf(app).nextStartedActivity != null) Unit
+        stage.tap(R.string.ring_soundless_title)
+        assertEquals(ReminderScheduler.TIMER_RING, shadowOf(app).nextStartedActivity.getStringExtra(Settings.EXTRA_CHANNEL_ID))
+        stage.tap(R.string.onboarding_continue)
+        assertTrue(stage.shows(R.string.ring_reason_soundless)); assertFalse(stage.shows(R.string.setup_ring_ok))
+        Phone.openChannel(app, ReminderScheduler.TIMER_RING); stage.switchAppAndReturn()
+        assertFalse(stage.shows(R.string.ring_reason_soundless))
+    }
+
     @Test fun anUntestedServiceIsNotCalledTested() {
         stage.addSpeech(); stage.allow(Manifest.permission.RECORD_AUDIO); stage.open()
         stage.tap(R.string.onb_welcome_cta); stage.tap(R.string.setup_ai_without); repeat(2) { stage.tap(R.string.onboarding_continue) }

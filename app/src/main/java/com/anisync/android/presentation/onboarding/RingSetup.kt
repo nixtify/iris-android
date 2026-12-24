@@ -7,6 +7,7 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.BatteryAlert
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,7 +49,8 @@ internal fun RingPage() {
         val (icon, title, text) = when (obstacle) {
             RingObstacle.NOTIFICATIONS -> return@forEach
             RingObstacle.CHANNEL -> Triple(Icons.Outlined.NotificationsOff, R.string.setup_ring_channel, R.string.ring_reason_channel)
-            RingObstacle.BATTERY -> Triple(Icons.Outlined.BatteryAlert, R.string.setup_ring_battery, R.string.ring_reason_battery)
+            RingObstacle.SOUND -> Triple(Icons.AutoMirrored.Outlined.VolumeOff, R.string.ring_soundless_title, R.string.ring_reason_soundless)
+            RingObstacle.BATTERY -> Triple(Icons.Outlined.BatteryAlert, R.string.setup_ring_battery, access.batteryReason())
             RingObstacle.EXACT_ALARMS -> Triple(Icons.Outlined.Alarm, R.string.setup_exact, R.string.ring_reason_exact)
         }
         PermissionCard(icon, stringResource(title), stringResource(text), granted = false) { context.open(settings(obstacle)) }

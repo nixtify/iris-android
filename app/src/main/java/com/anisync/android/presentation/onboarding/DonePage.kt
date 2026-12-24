@@ -155,6 +155,7 @@ private fun ringRow(obstacles: List<RingObstacle>, onOpen: () -> Unit) = SetupRo
         null -> R.string.setup_ring_ok
         RingObstacle.NOTIFICATIONS -> R.string.ring_reason_notifications
         RingObstacle.CHANNEL -> R.string.ring_reason_channel
+        RingObstacle.SOUND -> R.string.ring_reason_soundless
         RingObstacle.BATTERY -> R.string.setup_ring_late
         RingObstacle.EXACT_ALARMS -> R.string.ring_reason_exact
     }), onOpen,

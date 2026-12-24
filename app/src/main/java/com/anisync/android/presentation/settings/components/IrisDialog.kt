@@ -67,7 +67,7 @@ fun IrisDialog(
                     Modifier.weight(1f, fill = false).heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) { content() }
-                // one below the other when they do not fit beside each other, instead of a button one letter wide
+                // with large text the two buttons stand below each other instead of breaking a word
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, itemVerticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = onCancel) { Text(cancelLabel) }
                     Button(onClick = onConfirm, enabled = confirmEnabled) { Text(confirmLabel) }
