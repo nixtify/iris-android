@@ -25,10 +25,13 @@ internal class FakeSchool(private val context: Context) {
         "logout" to """{"result":null}""",
         "api/exams" to """{"data":{"exams":[]}}""",
     )
+    /** Runs before the server answers a method; it may take its time or throw. */
+    @Volatile var before: (String) -> Unit = {}
     val untis = UntisService(context, UntisClient(OkHttpClient.Builder().addInterceptor { chain ->
         val request = chain.request()
         val method = request.body?.let { b -> JSONObject(Buffer().also(b::writeTo).readUtf8()).getString("method") } ?: request.url.encodedPath.substringAfterLast("WebUntis/")
         asked += method
+        before(method)
         val body = answers[method] ?: """{"error":{"code":-8500}}"""
         Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("").body(body.toResponseBody()).build()
     }.build()))

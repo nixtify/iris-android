@@ -225,6 +225,7 @@
     <string name="ack_role_kvaesitso">Vorlage für die Tasks.org-Anbindung (Iris hat einen eigenen Adapter)</string>
     <string name="ack_role_minilm">Ausgangspunkt des Iris-Gehirns, des Netzes, das deine Sätze versteht (auf 6 Schichten gekürzt, dann weiter trainiert)</string>
     <string name="ack_role_onnx">Führt das Gehirn (das Netz, das deine Sätze versteht) auf dem Handy aus</string>
+    <string name="ack_role_similar">Vergleicht zwei Fassungen eines Textes, für Entwürfe und Notizen (im Core)</string>
     <string name="ack_role_audile">Songerkennung: Iris startet diese App, wenn du fragst, welches Lied läuft (sie übernimmt das Zuhören)</string>
     <string name="ack_role_kiyori">Anime-Tracker: deine Liste, Ausstrahlungszeiten, Änderungen (eigenes Projekt)</string>
     <string name="ack_role_breezy">Quelle der Wettervorhersage</string>
