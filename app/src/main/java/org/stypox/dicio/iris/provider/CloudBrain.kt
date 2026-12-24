@@ -95,6 +95,10 @@ object CloudBrain {
         return prose(complete(context, provider, chosen, system, emptyList(), user) { IrisCloudPreferences.researchProvider(context) == provider && AiConsent.givenForResearch(context, provider) })
     }
 
+    /** Whether [e] means that something is missing in the settings, not that the service failed. */
+    fun notSetUp(e: Exception): Boolean =
+        (e as? CloudException)?.failure in setOf(CloudFailure.SETUP, CloudFailure.NO_MODEL) || (e as? LumoUnavailable)?.code in setOf("disabled", "login", "connect")
+
     /**
      * The assistant AI learns that the user looked [question] up, without an extra request: a note in the local history that goes
      * along with its next turn. Lumo keeps its own chat, so as the assistant it gets no note (that would cost a message).

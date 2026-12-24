@@ -9,6 +9,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.iris.agent.FakeModel
 import app.iris.assistant.Assistant
 import app.iris.assistant.Reply
+import app.iris.capabilities.HiltTestApp
 import app.iris.skills.IrisNotificationListener
 import java.util.Locale
 import org.json.JSONObject
@@ -30,7 +31,7 @@ import org.stypox.dicio.iris.memory.MemoryStore
  * Iris's own answer repeats it. What the user says themselves is kept without a question. All names and texts are invented.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class)
+@Config(sdk = [35], application = HiltTestApp::class)
 class AgentInformedTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val model = FakeModel(context)

@@ -18,14 +18,21 @@ internal sealed interface HostResult {
 
     /**
      * [choices] belong to [Code.AMBIGUOUS] and to nothing else: the next call with exactly one of them must hit. [message] is only
-     * for a reason the code does not say: what somebody else gave, like the school's server, or that no calendar is visible.
+     * for a reason the code does not say: what somebody else gave, like the school's server, that no calendar is visible, or where the
+     * user allows it. [max] says what would not have been [Code.TOO_LONG].
      */
-    class Failed(val code: Code, val choices: List<String> = emptyList(), val message: String? = null, override val cards: List<ChatCard> = emptyList()) : HostResult {
-        init { require((code == Code.AMBIGUOUS) == choices.isNotEmpty()) { "choices go with ambiguous, not with ${code.id}" } }
+    class Failed(
+        val code: Code, val choices: List<String> = emptyList(), val message: String? = null, override val cards: List<ChatCard> = emptyList(), val max: Int? = null,
+    ) : HostResult {
+        init {
+            require((code == Code.AMBIGUOUS) == choices.isNotEmpty()) { "choices go with ambiguous, not with ${code.id}" }
+            require((code == Code.TOO_LONG) == (max != null)) { "a maximum goes with too_long, not with ${code.id}" }
+        }
 
         override fun json(): JSONObject = JSONObject().put("ok", false).put("error", code.id).apply {
             if (choices.isNotEmpty()) put("choices", JSONArray(choices))
             if (!message.isNullOrBlank()) put("message", message)
+            if (max != null) put("max", max)
         }
     }
 
@@ -41,6 +48,10 @@ internal sealed interface HostResult {
         NOT_FOUND("not_found"),
         AMBIGUOUS("ambiguous"),
         FAILED("failed"),
+
+        // the memory's own
+        TOO_LONG("too_long"),
+        FULL("full"),
 
         // the anime tracker's own
         NOT_IN_LIST("not_in_list"),
