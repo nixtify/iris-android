@@ -89,7 +89,14 @@ def film():
     camera = subprocess.Popen(["adb", "shell", "screenrecord --bit-rate 6000000 --size 720x1560 --time-limit 180 /sdcard/film.mp4"])
     time.sleep(2)
     try:
-        tap("Neuer Timer")
+        # The button for a new timer names itself only in its text, which this Android leaves out of the dump: it sits at the bottom right.
+        width, height = map(int, re.findall(r"(\d+)x(\d+)", shell("wm size"))[-1])
+        print([(n["class"], n["text"], n["content-desc"], n["bounds"]) for n in nodes() if n["clickable"] == "true"], flush=True)
+        if find("Neuer Timer"):
+            tap("Neuer Timer")
+        else:
+            shell(f"input tap {width - 260} {height - 260}")
+            time.sleep(2)
         tap("Abfolge")
         write(0, "Tee")
         write(1, "Wasser kochen")
