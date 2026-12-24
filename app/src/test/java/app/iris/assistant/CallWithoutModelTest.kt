@@ -61,6 +61,11 @@ class CallWithoutModelTest {
         }
     }
 
+    @Test fun `the question about one contact stands in the chat, not only its card`() {
+        phoneOf("Hanna Muster" to ELSE)
+        iris.say("Ruf Anna an").run { assertEquals(listOf("Hanna Muster"), (card as ChatCard.Contacts).entries.map { it.name }); assertEquals(false, quiet) }
+    }
+
     @Test fun `a word that begins like the label is not the name`() {
         for ((name, said) in listOf("Mobilfunk Muster" to "Mobilfunkladen", "Privatpraxis Beispiel" to "Privatschule")) {
             phoneOf(name to ERIKA_HOME, home = if (name.startsWith("Privat")) setOf(ERIKA_HOME) else emptySet())
@@ -101,8 +106,8 @@ class CallWithoutModelTest {
     }
 
     @Test fun `a no ends the question which number`() {
-        for (said in listOf("nein", "nee", "keine davon", "nicht Else")) { omas(); assertEquals(said, "Abgebrochen.", calls(said, null)); calls("ja", null) }
-        for (said in listOf("Sam", "die vierte", "Else privat")) { omas(); assertEquals(said, "Welche meinst du? Sag zum Beispiel „die zweite“.", calls(said, null)) }
+        for (said in listOf("nein", "nee", "keine davon", "nein danke")) { omas(); assertEquals(said, "Abgebrochen.", calls(said, null)); calls("ja", null) }
+        for (said in listOf("Sam", "die vierte", "Else privat", "nicht Else", "ja, aber nicht Else")) { omas(); assertEquals(said, "Welche meinst du? Sag zum Beispiel „die zweite“.", calls(said, null)) }
     }
 
     @Test fun `later the list can still be picked from, by the same rules`() {

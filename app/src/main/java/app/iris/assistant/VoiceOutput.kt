@@ -115,7 +115,10 @@ class VoiceOutput @Inject constructor(
     private val abbreviations by lazy { Sentences.abbreviations { context.assets.open(it) } }
 
     /** A new turn whose answer is read while it grows in [written]. */
-    fun follow(written: AgentText) = LiveReading(this, written, abbreviations)
+    fun follow(written: AgentText): LiveReading { val mine = begin(); return LiveReading({ mine }, written, abbreviations) }
+
+    /** The same for an answer that comes beside another one: the voice goes on with that until [mayRead] says yes or, for one that is only shown, no. */
+    fun followLater(written: AgentText, mayRead: suspend () -> Boolean) = LiveReading({ if (mayRead()) begin() else null }, written, abbreviations)
 
     /** Says [text] in place of anything else and waits until it is said; false when it was not. */
     suspend fun speak(text: String, language: String? = null): Boolean {

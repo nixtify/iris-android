@@ -69,7 +69,8 @@ internal class PhoneActions(
         // a yes or no is an answer to this question alone; a list can still be picked from later
         if (entries.size == 1) conv.dialog.clearChoice() else conv.dialog.offer(Choice("contact", entries.map(::option)))
         val ask = question(entries, de)
-        return Reply(ask, card = ChatCard.Contacts(entries), quiet = true, spoken = ask)
+        // the card of one contact looks as if the call were on its way, so the question has to stand above it
+        return Reply(ask, card = ChatCard.Contacts(entries), quiet = entries.size > 1, spoken = ask)
     }
 
     fun question(entries: List<ChatCard.Contacts.Entry>, de: Boolean): String {
@@ -79,7 +80,7 @@ internal class PhoneActions(
         return if (de) "Welche Nummer soll ich wählen? $names." else "Which number should I dial? $names."
     }
 
-    private fun option(e: ChatCard.Contacts.Entry) = Entity("contact", e.name, mapOf("label" to e.label.orEmpty(), "number" to e.number))
+    fun option(e: ChatCard.Contacts.Entry) = Entity("contact", e.name, mapOf("label" to e.label.orEmpty(), "number" to e.number))
 
     fun callEntry(e: ChatCard.Contacts.Entry, de: Boolean): Reply {
         conv.pending = null

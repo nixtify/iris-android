@@ -30,8 +30,8 @@ internal class OpenQuestions(
     private val lookups: OnlineLookups,
     private val favorites: FavoriteAnswers,
     private val organizing: OrganizeAnswers,
-    /** Answers a sentence from the start, as if just said (after the user allowed online lookups). */
-    private val rerun: suspend (String) -> Reply,
+    /** Answers a sentence from the start, as if just said (after the user allowed online lookups, or for a request in place of an answer). */
+    val rerun: suspend (String) -> Reply,
 ) {
     /** What Iris is waiting for, as the network is told: an answer to a question for a value, a yes/no, or one of several offered options. */
     fun expectation(open: Pending?): Pair<String, String> = when (open) {
@@ -60,16 +60,34 @@ internal class OpenQuestions(
             }
             return Reply(conv.fallbackMessage(Fallback.Plan.Fragment, de, online, last), ok = false)
         }
-        return continueDialog(open, op, text, lang, locale, say) ?: run {
-            if (expectation(open).first == "choice" && declines(text)) return Reply(say(Situation.DIALOG_CANCELLED, emptyMap()))
-            conv.pending = open
-            Reply(question(open, de, say), ok = false)
-        }
+        return continueDialog(open, op, text, lang, locale, say) ?: again(open, text, de, say)
     }
 
-    /** A clear no. Waiting for a choice, the network takes every short answer for one, a "no" too; asked as for a yes/no question it knows better. */
-    private suspend fun declines(text: String): Boolean =
-        !PickTalk.counts(text) && BrainRuntime.understand(context, conv.dialog.brainContext("confirm", ""), text)?.act?.let { it.label == "op_deny" && it.p >= CLEAR } == true
+    /** [text] is no answer to [open]: asks once more and keeps waiting, unless it says no to all that was offered. */
+    suspend fun again(open: Pending, text: String, de: Boolean, say: Say): Reply {
+        if (declines(open, text, de)) return Reply(say(Situation.DIALOG_CANCELLED, emptyMap()))
+        conv.pending = open
+        return Reply(question(open, de, say), ok = false)
+    }
+
+    /**
+     * "Nein", "keine davon". Waiting for a choice, the network takes every short answer for one, a "no" too; asked as for a yes/no question it
+     * knows better. "Nicht die erste" and "nicht Else" rule out one of several, so the others are still open.
+     */
+    private suspend fun declines(open: Pending, text: String, de: Boolean): Boolean {
+        val options = options(open, de)
+        if (options.isEmpty() || options.size > 1 && PickTalk.concerns(text, options)) return false
+        return BrainRuntime.understand(context, conv.dialog.brainContext("confirm", ""), text)?.act?.let { it.label == "op_deny" && it.p >= CLEAR } == true
+    }
+
+    /** What [open] lets the user choose from; empty for a question of another kind. */
+    private fun options(open: Pending, de: Boolean): List<Entity> = when (open) {
+        is Pending.Choose -> open.calendars.map { Entity("calendar", it.name) }
+        is Pending.Choose2 -> listOf(open.first, open.second).map { Entity("function", Fallback.name(it, de)) }
+        is Pending.AppChoose -> open.apps.map { Entity("app", it.label) }
+        is Pending.CallChoose -> open.entries.map(phone::option)
+        else -> emptyList()
+    }
 
     /** The question again, when the answer did not fit. */
     private fun question(open: Pending, de: Boolean, say: Say): String = when (open) {
@@ -102,7 +120,7 @@ internal class OpenQuestions(
             is Pending.Choose2 -> if (no) cancelled() else {
                 val i = when {
                     yes -> 0
-                    pick -> PickTalk.pick(input, listOf(open.first, open.second).map { Entity("function", Fallback.name(it, de)) })
+                    pick -> PickTalk.pick(input, options(open, de))
                     else -> null
                 }
                 i?.let { n ->
@@ -113,7 +131,7 @@ internal class OpenQuestions(
             }
             is Pending.Online -> if (yes) { lookups.allow(open.service); rerun(open.rerun) } else if (no) cancelled() else null
             is Pending.AppChoose -> if (no) cancelled() else if (!pick) null else
-                PickTalk.pick(input, open.apps.map { Entity("app", it.label) })?.let { index ->
+                PickTalk.pick(input, options(open, de))?.let { index ->
                     val chosen = open.apps[index]
                     answers.openApp(chosen, locale).also { if (it.ok) AppMatch.learn(context, open.heard, chosen.label) }
                 }

@@ -155,7 +155,7 @@ class AgentRingTest {
         model.calls(timer)
         model.calls("note_remove" to JSONObject().put("text", "Beispielnotiz"))
         val question = assistant.say("Timer auf fünf Minuten, und lösch die Beispielnotiz")
-        assertTrue(question.text, question.text.contains("Beispielnotiz") && assistant.awaitingAnswer)
+        assertTrue(question.told, question.told.contains("Beispielnotiz") && assistant.awaitingAnswer)
         assertEquals(setOf(RingFinding(EntryKind.TIMER, RingOutcome.NOT_SET)), ring(question))
         model.decides("yes", "note.remove"); model.says("Die Notiz ist weg.")
         assertEquals(null, ring(assistant.say("Ja, löschen")))

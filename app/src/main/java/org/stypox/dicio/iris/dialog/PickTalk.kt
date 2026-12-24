@@ -68,8 +68,8 @@ object PickTalk {
         return said.any { it in yes } && said.all { it in yes || it in around || it names item }
     }
 
-    /** True if [text] speaks of a place in the list, whether or not something is there: "die vierte" of three. */
-    fun counts(text: String): Boolean = words(text).any(::isPosition)
+    /** True if [text] is about one of [items], whether it chooses it or not: "nicht Else", "die vierte" of three. A "ja, aber ..." is about one too. */
+    fun concerns(text: String, items: List<Entity>): Boolean = words(text).any { word -> isPosition(word) || word in yes || items.any { word names it } && word !in around }
 
     /** The options that have every word that any of them has, and among these the ones whose whole title was said. Null: no word belongs to an option. */
     private fun named(said: List<String>, items: List<Entity>, has: (String, Entity) -> Boolean): List<Int>? {
