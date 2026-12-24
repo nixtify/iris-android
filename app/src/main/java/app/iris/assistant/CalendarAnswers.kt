@@ -1,5 +1,6 @@
 package app.iris.assistant
 
+import app.iris.core.CoreBridge
 import app.iris.log.IrisLog
 import app.iris.skills.CalendarService
 import java.time.Instant
@@ -94,6 +95,7 @@ internal class CalendarAnswers(private val calendar: CalendarService, private va
             if (en) "The start time changed or has passed. Please ask again." else "Die Startzeit hat sich geändert oder ist vergangen. Bitte frage noch einmal.", ok = false,
         )
         val saved = calendar.create(c.draft, c.calendar, c.start)
+        if (saved) CoreBridge.actedElsewhere("calendar.event", "title" to c.draft.title!!)
         IrisLog.d("Assistant", "calendar create verified=$saved")
         val date = c.draft.date!!.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale))
         return if (saved) Reply(say(Situation.CALENDAR_CREATED, mapOf("title" to c.draft.title!!, "date" to date, "time" to c.draft.time.toString(), "calendar" to c.calendar.name)))

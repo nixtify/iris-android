@@ -1,5 +1,6 @@
 package app.iris.assistant
 
+import app.iris.core.CoreBridge
 import app.iris.skills.FuzzyTitle
 import app.iris.skills.TrackerContract
 import app.iris.skills.TrackerService
@@ -93,6 +94,11 @@ internal class AnimeAnswers(private val tracker: TrackerService, private val con
     /** The user's yes to a proposed change: sent to the tracker, which carries it out itself. */
     suspend fun confirmed(open: Pending.ConfirmAction, de: Boolean): Reply {
         val err = tracker.perform(open.action)
+        if (err == null) when (open.action) {
+            is TrackerContract.Action.SetProgress -> CoreBridge.actedElsewhere("anime.progress", "title" to open.title)
+            is TrackerContract.Action.SetStatus -> CoreBridge.actedElsewhere("anime.status", "title" to open.title)
+            TrackerContract.Action.Refresh -> CoreBridge.actedElsewhere("anime.refresh")
+        }
         return Reply(
             if (err != null) TrackerContract.refusal(err, de) else when (val a = open.action) {
                 is TrackerContract.Action.SetProgress -> if (de) "Gesendet: „${open.title}“ auf Folge ${a.progress}. Kiyori führt es selbst aus, schau bei Gelegenheit dort nach." else "Sent: “${open.title}” to episode ${a.progress}. The tracker carries it out itself; check there when convenient."

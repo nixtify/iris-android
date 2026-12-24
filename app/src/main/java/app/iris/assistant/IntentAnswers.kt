@@ -2,6 +2,7 @@ package app.iris.assistant
 
 import android.content.Context
 import app.iris.capabilities.HostResult
+import app.iris.core.CoreBridge
 import app.iris.log.IrisLog
 import app.iris.skills.ClockFormat
 import app.iris.skills.WeatherService
@@ -69,6 +70,7 @@ internal class IntentAnswers(
             IntentKind.ALARM_SET -> {
                 val time = intent.time ?: return ask(intent, say(Situation.ASK_TIME, emptyMap()))
                 val r = alarms.set(time.hour, time.minute, intent.date?.date?.takeIf { it != LocalDate.now() }, locale)
+                if (r.ok) CoreBridge.actedElsewhere("alarm.set", "time" to "%02d:%02d".format(Locale.ROOT, time.hour, time.minute))
                 IrisLog.d("Assistant", "alarm set ok=${r.ok}")
                 if (r.ok) Reply(r.text, card = ChatCard.Status(StatusKind.ALARM, ClockFormat.format(context, LocalTime.of(time.hour, time.minute), locale), intent.date?.date?.takeIf { it != LocalDate.now() }?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))))
                 else Reply(r.text, false)
