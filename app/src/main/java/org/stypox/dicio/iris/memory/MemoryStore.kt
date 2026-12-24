@@ -17,7 +17,12 @@ object MemoryStore {
         if (clean.isEmpty()) { f.delete(); return }
         tmp.writeText(clean); if (!tmp.renameTo(f)) { f.writeText(clean); tmp.delete() }
     }
-    @Synchronized fun add(context: Context, fact: String) = write(context, MemoryDoc.add(read(context), fact))
+    /** What the user typed on the Memory screen ([MemoryDoc.add]). */
+    @Synchronized fun add(context: Context, typed: String): Remembered = keep(context, MemoryDoc.add(read(context), typed))
+    /** What Iris was told to remember ([MemoryDoc.remember]). */
+    @Synchronized fun remember(context: Context, fact: String): Remembered = keep(context, MemoryDoc.remember(read(context), fact))
+    /** Only [Remembered.Kept] changes the file. */
+    private fun keep(context: Context, result: Remembered) = result.also { if (it is Remembered.Kept) write(context, it.doc) }
     /** Removes one entry line ("key: value") as shown on the Memory screen. */
     @Synchronized fun remove(context: Context, line: String) = write(context, MemoryDoc.render(MemoryDoc.bullets(read(context)).filterNot { it == line }))
     /** "Gedächtnis nutzen": off keeps the entries but sends none. */
