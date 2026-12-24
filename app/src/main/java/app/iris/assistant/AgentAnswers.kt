@@ -20,8 +20,12 @@ import app.iris.persona.Personas
 import app.iris.skills.OnlineService
 import app.iris.skills.Polite
 import java.util.Locale
+import com.anisync.android.R
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -41,10 +45,10 @@ internal class AgentAnswers(
     /** Shows the card of an app that is about to cover the conversation. */
     private val progress: MutableStateFlow<ChatCard?>,
 ) {
-    private val turns = AgentTurns(context)
     private val history = AgentHistory()
     private val permissions = PermissionCards(context)
     private val questions = AgentQuestions()
+    private val turns = AgentTurns(context, questions::update)
     /** Why the model could not answer the current line; it is not asked a second time then. */
     private var failure: String? = null
     /** What the user is told with the phone's answer to the current line: why it is not the model's. */
@@ -62,8 +66,11 @@ internal class AgentAnswers(
 
     /** All lines share one [status], so a cancelled turn that still finishes an action must not set its word beside the next line. */
     private inner class LineView : TurnView {
-        override fun status(text: String?) { if (view === this) status.value = text }
-        override fun leaving(card: ChatCard) { progress.value = card }
+        /** The step it is at, also while an earlier line has the screen: a ticked action begins before that one is put away. */
+        @Volatile var word: String? = null
+            private set
+        override fun status(text: String?) { word = text; if (view === this) status.value = text }
+        override fun leaving(card: ChatCard) { if (view === this) progress.value = card }
     }
 
     /** A new line of the user begins; the model's answer to it grows in [text]. */
@@ -107,12 +114,11 @@ internal class AgentAnswers(
             .put("persona", PersonaChoice.request(context))
             .put("history", if (online) history.forModel(settings.getJSONObject("models").toString()) else JSONArray())
             .putOpt("privacy", if (online) HiddenNames.forCore(context) else null)
-        questions.closeUnseen()
-        val open = questions.all()
-        val asked = questions.last()
+        var open = emptyList<AgentQuestions.Asked>()
+        var asked: AgentQuestions.Asked? = null
         val host = HostTurn(context, lang, view, text)
         status.value = null
-        val answered = turns.turn(request, host)
+        val answered = turns.turn(request, host) { questions.begin(); open = questions.all(); asked = questions.last() }
         status.value = null
         if ((answered as? AgentResult.Turn)?.done?.personaFellBack == true) withContext(Dispatchers.IO) { PersonaChoice.settle(context, Personas.load(lang)) }
         return when (val result = answered) {
@@ -144,6 +150,42 @@ internal class AgentAnswers(
             }
         }
     }
+
+    /** A question the user ticked: the core knows of it already, whatever Iris is still busy with. */
+    class Tick internal constructor(internal val id: String, internal val host: HostTurn, internal val view: TurnView, internal val running: AgentTurns.Running, /** Completes once the action was carried out and the model is asked for its answer. */ val done: Deferred<Unit>)
+
+    /**
+     * The user ticked the question [id]. That counts at once, also while a turn runs; [respond] then says what came of it, in [text]. Null
+     * when there is nothing to tick: it is not open any more, or it was ticked before.
+     */
+    fun confirm(id: String, text: AgentText): Tick? {
+        val asked = questions.tick(id) ?: return null
+        val view = LineView()
+        val host = HostTurn(context, asked.lang, view, text)
+        val done = CompletableDeferred<Unit>()
+        val running = turns.confirm(id, host, done = { questions.over(id); done.complete(Unit) }) { result -> if (result is AgentResult.Failed && result.error == EXPIRED) questions.expire(id) }
+        return Tick(id, host, view, running, done)
+    }
+
+    /** The answer to the [tick] is the line that counts from now on. */
+    fun begin(tick: Tick) { begin(tick.host.text); view = tick.view as LineView; status.value = view.word }
+
+    /**
+     * What Iris says after the ticked action. Null when nothing came of the tick: the running turn had carried the action out or closed it,
+     * and its answer says so, or it was too late, which the panel says.
+     */
+    suspend fun respond(tick: Tick): Reply? {
+        val result = turns.await(tick.running)
+        status.value = null
+        return if (result !is AgentResult.Turn || result is AgentResult.Failed && result.error in NOTHING_TICKED) null.also { if (result == null) questions.update(null) }
+        else finish(result, tick.host).copy(retry = false)
+    }
+
+    /** Nobody gets to see what comes of the [tick]. */
+    fun leave(tick: Tick) = turns.leave(tick.running)
+
+    /** What the model is told the user said when they ticked. */
+    fun ticked(tick: Tick): String = tick.host.string(R.string.agent_history_ticked)
 
     /** Whether the phone takes the whole request after a failure: a lookup may run twice, anything else would be done twice. */
     private fun phoneTakesOver(result: AgentResult.Failed, host: HostTurn): Boolean {
@@ -178,6 +220,8 @@ internal class AgentAnswers(
         // what the phone still lacks for a ring stands below, whatever else is shown
         val shown = shown(done, host)
         val cards = cards(shown, host).takeLast(MAX_CARDS) + permissions.of(done.actions, host.rings())
+        // what the core's skills say about what was changed, where the model does not
+        val named = shown.filter { it.action.changes }.mapNotNull { it.reply?.text?.takeIf(String::isNotBlank) }
         fun reply(text: String, ok: Boolean = true) = Reply(text, ok = ok, card = cards.firstOrNull(), moreCards = cards.drop(1))
         return when (result) {
             is AgentResult.Answer -> {
@@ -189,9 +233,11 @@ internal class AgentAnswers(
                 log.route = "ai"; log.netPath += " asks before ${asked.action}"
                 log.holds += Privacy.ofAction(asked.action)
                 val service = OnlineService.entries.firstOrNull { it.host == asked.consent }
-                reply(texts.withYes(service?.let { lookups.question(it, host.locale) } ?: texts.question(asked.action, asked.args), asked))
-                    .copy(before = PlainText.of(host.text.state.value.text), informed = result.informed, asks = asked.id)
-                    .also { questions.ask(AgentQuestions.Asked(asked.id, host.lang, asked.yesText), conv.window) }
+                // what the model wrote before it asked stays. The question itself is the app's, from the checked arguments: the panel shows it
+                val before = PlainText.of(host.text.state.value.text)
+                // after a tick the user may have said something new already. The question is closed then, but what the tick did is told
+                if (!questions.ask(AgentQuestions.Asked(asked, host.lang, conv.window))) reply(before.ifBlank { named.joinToString(" ") }).copy(informed = result.informed)
+                else reply(before).copy(question = texts.withYes(service?.let { lookups.question(it, host.locale) } ?: texts.question(asked.action, asked.args), asked), informed = result.informed, asks = asked.id)
             }
             is AgentResult.Failed -> {
                 log.route = "ai_failed"; log.netPath += " failed: ${result.error}"
@@ -201,7 +247,6 @@ internal class AgentAnswers(
                 // lookups change nothing: after them there is nothing to be careful about when the user asks again
                 val begun = done.actions.any { it.changes } || broken && host.acted
                 val worked = done.actions.any { it.changes && it.ok } || broken && host.succeeded
-                val named = shown.filter { it.action.changes }.mapNotNull { it.reply?.text?.takeIf(String::isNotBlank) }
                 if (!begun) failed(texts, result.error).copy(card = cards.firstOrNull(), moreCards = cards.drop(1))
                 else reply(texts.failedAfter(result.error, named, worked), ok = false).copy(remedy = remedy(texts, result.error))
             }
@@ -264,6 +309,18 @@ internal class AgentAnswers(
     /** The model's question that was the last thing Iris said. */
     fun asked(): AgentQuestions.Asked? = questions.last()
 
+    /** What the windows show of the model's questions. */
+    val shown: StateFlow<List<AgentQuestions.Asked>> = questions.shown
+
+    /** Asks the core what is still open, after the app was away. */
+    fun lookAgain() = questions.update(null)
+
+    /** The model writes: a question it has carried out or closed before that goes. */
+    fun dropClosed() = questions.dropClosed()
+
+    /** The user dismissed the question [id]. Returns at once. */
+    fun cancel(id: String) = questions.cancel(id)
+
     /** The user dismissed what the model asked in [window]. Returns at once. */
     fun cancelIn(window: Any?) = questions.cancelIn(window)
 
@@ -274,7 +331,8 @@ internal class AgentAnswers(
     fun remember(input: String, reply: Reply) {
         questions.said(reply.asks)
         if (AgentSettings.noModel(context) != null || !reply.ok) return
-        if (log.skill == "agent") return history.add(input, reply.text, log.skills, reply.informed)
+        // where the model wrote nothing before it asked, the question is what it said: without it the next turn would not know what came of the request
+        if (log.skill == "agent") return history.add(input, reply.told, log.skills, reply.informed)
         val question = Privacy.question(log.skills, input, log.places)
         if (question == Privacy.HIDDEN) return
         val answer = Privacy.answer(log.skills, reply.text).let { if (it == Privacy.HIDDEN) AgentTexts(context, if (Locale.getDefault().language == "de") "de" else "en").answeredOnThePhone(PhoneLookup.action(log)) else it }
@@ -304,5 +362,8 @@ internal class AgentAnswers(
         const val SURE = 0.6f
         /** A question about two or three things shows a card for each. A missing permission is shown besides. */
         const val MAX_CARDS = 3
+        /** The core's codes for a tick it did nothing for. */
+        const val EXPIRED = "expired"
+        val NOTHING_TICKED = setOf(EXPIRED, "not_found", "already_confirmed")
     }
 }

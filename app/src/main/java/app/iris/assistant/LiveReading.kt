@@ -19,11 +19,11 @@ import kotlinx.coroutines.launch
  * Only the sentence being said and the next one are with the speech engine, which has no way to take back a single one. The rest waits
  * here, and goes when a new text or a failure makes it pointless. Everything but the engine's callbacks happens on the main thread.
  */
-class LiveReading(private val voice: VoiceOutput, private val written: AgentText, abbreviations: Set<String>) {
+class LiveReading(/** The voice, once it is this answer's turn; null: nobody reads it. */ private val takeTheVoice: suspend () -> VoiceOutput.Reading?, private val written: AgentText, abbreviations: Set<String>) {
     /** What the chat shows: [said] are the spoken parts of earlier texts, [now] is what the model writes at the moment. */
     data class Shown(val said: List<String>, val now: AgentText.State)
 
-    private val reading = voice.begin()
+    private var reading: VoiceOutput.Reading? = null
     private val sentences = Sentences(abbreviations)
     private val shownNow = MutableStateFlow(Shown(emptyList(), written.state.value))
     val shown: StateFlow<Shown> = shownNow
@@ -46,12 +46,15 @@ class LiveReading(private val voice: VoiceOutput, private val written: AgentText
     suspend fun run() = coroutineScope {
         val watching = launch { written.state.collect { if (!complete) take(it) } }
         try {
-            if (reading.ready()) for (signal in wake) {
-                withTheVoice.removeAll { it.ended }
-                while (withTheVoice.size < AHEAD) if (!sayNext()) break
-                if (!reading.current || complete && waiting.isEmpty() && withTheVoice.isEmpty()) break
-            } else IrisLog.w("Voice", "no speech engine")
-        } catch (e: CancellationException) { reading.stop(); throw e }
+            takeTheVoice()?.let { voice ->
+                reading = voice
+                if (voice.ready()) for (signal in wake) {
+                    withTheVoice.removeAll { it.ended }
+                    while (withTheVoice.size < AHEAD) if (!sayNext()) break
+                    if (!voice.current || complete && waiting.isEmpty() && withTheVoice.isEmpty()) break
+                } else IrisLog.w("Voice", "no speech engine")
+            }
+        } catch (e: CancellationException) { reading?.stop(); throw e }
         finished.await()
         watching.cancel()
     }
@@ -95,7 +98,7 @@ class LiveReading(private val voice: VoiceOutput, private val written: AgentText
     /** False when nothing waits. */
     private fun sayNext(): Boolean {
         val next = waiting.removeFirstOrNull() ?: return false
-        val utterance = reading.say(next.sentence.text, next.language, next.sentence.listed) { if (it.started && next.part != null) heard(); wake.trySend(Unit) } ?: return true
+        val utterance = reading?.say(next.sentence.text, next.language, next.sentence.listed) { if (it.started && next.part != null) heard(); wake.trySend(Unit) } ?: return true
         withTheVoice += utterance
         next.part?.spoken?.add(next.sentence to utterance)
         return true

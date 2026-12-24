@@ -70,6 +70,12 @@ sealed interface AgentResult {
     data class Done(val actions: List<Action> = emptyList(), val replies: List<CoreReply> = emptyList(), val personaFellBack: Boolean = false)
 
     companion object {
+        /** Everything that waits for the user after this result, oldest first; null when the core did not get to say it. */
+        fun open(json: JSONObject): List<Question>? = json.optJSONArray("open")?.let(::questions)
+
+        /** Open confirmations as the core lists them (`agent_open`, `open` in every result). */
+        fun questions(list: JSONArray): List<Question> = list.rows(::question)
+
         fun parse(json: JSONObject): AgentResult {
             val reason = json.optString("reason")
             val leftOut = json.optJSONArray("guidance_left_out")?.let { ids -> List(ids.length(), ids::getString) }.orEmpty()
@@ -89,7 +95,7 @@ sealed interface AgentResult {
             }
         }
 
-        private fun question(json: JSONObject) = Question(json.getString("id"), json.getString("action"), json.optJSONObject("args") ?: JSONObject(),
+        private fun question(json: JSONObject) = Question(json.getString("id"), json.optString("action"), json.optJSONObject("args") ?: JSONObject(),
             json.optString("yes_text").ifBlank { null }, json.optBoolean("needs_named"), json.optString("consent").ifBlank { null },
             json.optString("risk"), json.optBoolean("asked", true), json.optLong("opened_at").takeIf { it > 0 }?.let(Instant::ofEpochMilli), json.optBoolean("confirmed"))
 
