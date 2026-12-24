@@ -90,7 +90,7 @@ class V2UiRenderTestToday {
         stage.today = day(weather = TodayStage.Cloudy.copy(temperature = "-12° / 24°", range = null, temperatureIsRange = true))
         stage.show()
         assertOpen()
-        val text = laidOut("Mittwoch, 23. Dezember 2026")
+        val text = laidOut("Mittwoch, 23. Dezember")
         val lines = (0 until text.lineCount).map { text.layoutInput.text.substring(text.getLineStart(it), text.getLineEnd(it)) }
         assertTrue("whole words: $lines", lines.dropLast(1).all { it.endsWith(" ") })
     }

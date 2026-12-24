@@ -1,6 +1,7 @@
 package app.iris.ui.today
 
 import android.content.Context
+import android.text.format.DateFormat
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.CalendarToday
@@ -28,8 +29,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
-import org.stypox.dicio.iris.overview.DailyOverview
 
 /* How the day is worded in the header. Times become text here and nowhere before. */
 
@@ -39,7 +40,9 @@ internal val DayNow.hasLine: Boolean get() = weather?.card != null || next.rows.
 /** Whether there is anything to open the header for. */
 internal val DayNow.saysSomething: Boolean get() = hasLine || weather?.notice != null || next.free || next.unreadable.isNotEmpty()
 
-internal fun DayNow.dateText(): String = DailyOverview.dateText(date, Locale.getDefault())
+/** The day without its year, which nobody looks up here. */
+internal fun DayNow.dateText(): String =
+    Locale.getDefault().let { date.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(it, "EEEEdMMMM"), it)) }
 
 internal fun DayEntry.icon(): ImageVector = when (part) {
     Part.LESSONS -> if (mark == Mark.CANCELLED) Icons.Outlined.EventBusy else Icons.Outlined.School

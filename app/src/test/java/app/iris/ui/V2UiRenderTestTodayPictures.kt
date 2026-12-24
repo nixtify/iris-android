@@ -92,7 +92,7 @@ class V2UiRenderTestTodayPictures {
     @Test fun home() {
         stage.today = day()
         stage.ask("Was steht heute an?")
-        stage.answer("Heute stehen drei Termine an. Um 10:45 hast du Biologie.")
+        stage.answer("Um 10:45 hast du Biologie, um 15:30 den Zahnarzt.")
         stage.lines.last().card = ChatCard.Agenda("Heute", listOf(Entry("Biologie, Raum B12", "10:45–11:30", false), Entry("Zahnarzt", "15:30–16:00", false), Entry("Training", "18:00–19:30", false)))
         stage.show(); capture("home-light")
         stage.change { dark = true }; capture("home-dark")
