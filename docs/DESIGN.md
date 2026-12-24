@@ -38,9 +38,17 @@ Startbildschirm in `now/home-*` ist aus den echten Bausteinen so zusammengesetzt
 - Blasen: Person rechts, Iris links (`ChatBubbles.kt`), das Messenger-Layout steht also schon. Alle Elemente haben
   denselben Abstand von 8 dp, Gruppen gibt es nicht.
 - Schwebende Eingabeleiste und Mikrofon (`IrisFloating.kt`), Verlauf mit Folgen der neuesten Zeile (`ChatFollow.kt`).
-- Weiße Schrift liegt in Heute und in der Übersichtskarte direkt auf den hellen Wolken des Hintergrunds (im Bild oben: Datum und
-  Ort). Das ist schwer lesbar; J4 hält die Wolken aus der Textzone oder legt einen Schleier hinter den Text und prüft
-  den Kontrast im Test.
+- Weiße Schrift auf dem Himmel (`WeatherSky`: Heute, Wetter-, Wochen-, Stunden- und Übersichtskarte) hat überall mindestens
+  4,5:1, bei jedem Wetter und zu jeder Zeit; `V2UiRenderTestWeatherContrast` misst jeden Punkt hinter jedem Text. Der Himmel
+  ist dafür ein ruhiger, dunkler Verlauf in der Farbe des Wetters, Wolken und Nebel sind nur angedeutet. Kräftig ist, was neben
+  dem Text Platz hat: die Sonne neben der Überschrift (die lässt `SunRoom` frei) oder in Heute halb hinter der Ecke, der Blitz
+  in der breitesten Lücke zwischen den Texten, Tropfen und Flocken überall, wo keine Schrift steht. Hinter der Schrift werden
+  sie über 18 dp weich leiser. Dafür trägt jeder Text auf dem Himmel `Modifier.onSky()`; fehlt es, fällt der Test. Ein Diagramm mit Punkten trägt
+  `onSky(chart = true)`, damit keine Flocke wie ein Messwert aussieht. Läuft die Schrift von rechts nach links, steht die Sonne links. Text auf dem
+  Himmel ist deckend weiß, Abstufung nur über Größe und Stärke.
+
+  ![Alle Karten mit Himmel bei Sonne, Wolken, Regen, Gewitter, Schnee und Nebel](design/now/weather.png)
+
 - Fragt Iris vor einer Aktion nach, steht die Frage als Text in einer Iris-Blase, ohne Knöpfe (`Pending.AgentConfirm`).
   Eine Antwort kann mehrere Karten tragen.
 - Das Assistentenfenster über anderen Apps (`OverlayActivity`) zeigt dieselben Chat-Zeilen (`ConversationItem`). Die
@@ -86,10 +94,10 @@ umgebaut wird.
 
 | Wert | Verwendung | Quelle |
 |---|---|---|
-| 16 dp | Bildschirmrand links und rechts, Abstand zwischen Gruppen im Chat | `FloatingEdge`, Liste in `HomeScreen.kt` |
+| 16 dp | Bildschirmrand links und rechts, Abstand zwischen Gruppen im Chat | `FloatingEdge`, Liste in `HomeScreen.kt`, `ChatMeasures` |
 | 12 dp | Innenabstand von Leisten und neuen Karten, Abstand Eingabeleiste–Mikrofon | `FloatingControls` |
 | 8 dp | Abstand zwischen Abschnitten in einer Karte, zwischen Chips | `OrionCard` |
-| 4 dp | Abstand innerhalb einer Gruppe im Chat [neu: J1] | |
+| 4 dp | Abstand innerhalb einer Gruppe im Chat | `ChatMeasures` in `ChatGroups.kt` |
 | 2 dp | Fuge zwischen segmentierten Zeilen | `OrionGroupItem` |
 
 **Ecken** (Theme: `AppShapes`, `ExpressiveShapes`):
@@ -102,7 +110,7 @@ umgebaut wird.
 | 20 / 4 dp | Segmentierte Listen: außen 20, innen 4 (`OrionGroupItem`) |
 | 14 dp | Kacheln in Karten und Zeilen in Heute (`CardTile`, `TodayRow`) |
 | 8 dp | Chips, Marken wie "Fällt aus", Diff-Zähler |
-| 6 dp | Innere Blasen-Ecke auf der Seite des Sprechers |
+| 6 dp | Blasen-Ecke auf der Seite des Sprechers: unten immer, oben ab der zweiten Blase einer Gruppe |
 
 **Höhen:**
 
@@ -137,12 +145,20 @@ das in hell und dunkel ein lesbares Paar ergibt. Jede neue Fläche wird in hell,
 Kein Avatar, kein Name über der Blase.
 
 **Breite.** Eine Blase lässt auf der Gegenseite 48 dp frei [Bestand]. Auf 320 dp sind das 320 − 2 × 16 − 48 = 240 dp
-Blasenbreite. Auf breiten Fenstern höchstens 560 dp [neu: J1], damit Zeilen lesbar bleiben.
+Blasenbreite. Auf breiten Fenstern sind Blasen und Karten höchstens 560 dp breit, je auf ihrer Seite, damit Zeilen
+lesbar bleiben [Bestand, `ChatMeasures`].
 
-**Gruppen** [neu: J1]. Aufeinanderfolgende Elemente desselben Sprechers bilden eine Gruppe: 4 dp Abstand innen,
-16 dp zwischen Gruppen. Auf der Seite des Sprechers sind die inneren Ecken 6 dp, die äußeren 24 dp; so hat nur die
-letzte Blase der Gruppe den "Schwanz" unten. Das ist derselbe Rhythmus wie `OrionGroupItem` (außen groß, innen
-klein). Uhrzeiten stehen nicht an jeder Blase, sondern im Trenner und in der Beschreibung für TalkBack.
+**Gruppen** [Bestand, `groupLines`]. Aufeinanderfolgende Elemente derselben Seite bilden eine Gruppe: 4 dp Abstand innen,
+16 dp zwischen Gruppen. Elemente sind Blasen, Karten, die Arbeitszeile und Hinweise; was die App selbst sagt, steht auf
+der Seite von Iris. Auf der Seite des Sprechers ist die Ecke unten immer 6 dp. Oben ist sie bei der ersten Blase der
+Gruppe 24 dp und bei jeder weiteren 6 dp. Die andere Seite bleibt überall 24 dp. Eine Blase allein, zwei und drei in
+einer Gruppe:
+
+<img src="design/sketches/chat-groups.png" width="300" alt="Gruppen aus einer, zwei und drei Blasen">
+
+Rückt eine Blase in der Gruppe nach, wechselt ihre Ecke mit der Feder des Themes, ohne Bewegung (Abschnitt 8) sofort.
+Uhrzeiten stehen nicht an den Blasen, sondern im Trenner. TalkBack liest eine Zeile in einem Zug: "Du, 14:05", dann den
+Text. Bei einer Antwort, die nur aus Karten besteht, steht "Iris, 14:05" vor der ersten Karte.
 
 **Karten** gehören zur Iris-Gruppe: 4 dp unter der Blase, linksbündig, volle Breite des Inhalts (sie brauchen den
 Platz auf 320 dp) [vorläufig 2]. Rahmen ist `OrionCard` [Bestand]; eine Karte, die etwas öffnen kann, öffnet es in der
@@ -213,7 +229,7 @@ Titel hat, steht dort der vorläufige aus der ersten Nachricht.
 | ![](design/sketches/header-expanded-dark.png) | ![](design/sketches/header-collapsed-dark.png) |
 
 **Aufgeklappt** (Heute, [Hülle Bestand, neu: J4 Inhalt]): Zeile mit "Iris", Menüs und Einstellungen; darunter die
-Wetterfläche aus `GlanceCard` (Verlauf `skyColors`, bewegter `WeatherBackdrop`, 32 dp) [Bestand]; darunter "Als
+Wetterfläche (bewegter Himmel `WeatherSky`, 32 dp) [Bestand]; darunter "Als
 Nächstes" mit höchstens drei Zeilen (Stunde, Termin, fällige Aufgabe, laufender Timer, nächster Wecker, je nachdem,
 was zuerst kommt; so steht abends der Wecker für morgen da) und "Ganzer Tag", das den ganzen Tag in der Vorschau
 öffnet. Höchstens 50 % der Fensterhöhe, damit der Chat nie verschwindet. Bis J4 stehen dort höchstens drei Termine von
@@ -608,7 +624,7 @@ oder einem Symbol festzumachen.
 
 | Baustein | Stand | Paket |
 |---|---|---|
-| `ChatBubble`, `WorkLine`, `OrionMessageEntrance`, `ChatFollow` | Bestand, Gruppen-Ecken neu | J1 |
+| `ChatBubble`, `WorkLine`, `OrionMessageEntrance`, `ChatFollow`, `groupLines` | Bestand | J1 |
 | `CollapsingTopBarScaffold` (Nested Scroll, Einrasten) | Bestand, auf `CollapsibleHeaderLayout` umgestellt | J2 |
 | `ChatWithToday`, `TodayHeader` (aufgeklappt, Leiste) | Hülle Bestand, Inhalt neu | J4 |
 | `IrisMotion` (drei Stufen) | neu | J2 |

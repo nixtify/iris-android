@@ -17,9 +17,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -31,6 +34,8 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import app.iris.ui.ChatMeasures
+import app.iris.ui.motion.IrisMotion
 
 /** Who said a line in the conversation. */
 enum class Speaker { USER, IRIS }
@@ -46,21 +51,23 @@ fun ChatBubble(
     speaker: Speaker,
     text: String,
     modifier: Modifier = Modifier,
+    /** The first bubble of its group. One further down has a small corner on the speaker's side, where the one above ends. */
+    opensGroup: Boolean = true,
     /** Types the text in quickly, like a streaming reply. The bubble keeps its final size. */
     reveal: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val top by animateDpAsState(
+        if (opensGroup) ChatMeasures.OuterCorner else ChatMeasures.InnerCorner,
+        if (IrisMotion.level.moves) MaterialTheme.motionScheme.fastSpatialSpec() else snap(), label = "corner",
+    )
+    // a spring may overshoot, and there is no corner below nothing
+    val upper = top.coerceAtLeast(0.dp)
+    val mine = RoundedCornerShape(topStart = ChatMeasures.OuterCorner, topEnd = upper, bottomStart = ChatMeasures.OuterCorner, bottomEnd = ChatMeasures.InnerCorner)
+    val hers = RoundedCornerShape(topStart = upper, topEnd = ChatMeasures.OuterCorner, bottomStart = ChatMeasures.InnerCorner, bottomEnd = ChatMeasures.OuterCorner)
     val (container, content, shape, alignment) = when (speaker) {
-        Speaker.USER -> BubbleStyle(
-            scheme.primaryContainer, scheme.onPrimaryContainer,
-            RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 24.dp, bottomEnd = 6.dp),
-            Alignment.End,
-        )
-        Speaker.IRIS -> BubbleStyle(
-            scheme.surfaceContainerHigh, scheme.onSurface,
-            RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 6.dp, bottomEnd = 24.dp),
-            Alignment.Start,
-        )
+        Speaker.USER -> BubbleStyle(scheme.primaryContainer, scheme.onPrimaryContainer, mine, Alignment.End)
+        Speaker.IRIS -> BubbleStyle(scheme.surfaceContainerHigh, scheme.onSurface, hers, Alignment.Start)
     }
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -90,7 +97,7 @@ fun ChatBubble(
         // Both sides are bubbles, mirrored: yours ends at the right edge, Iris' starts at the left one. No avatar.
         val user = speaker == Speaker.USER
         Row(Modifier.fillMaxWidth(), horizontalArrangement = if (user) Arrangement.End else Arrangement.Start) {
-            Surface(color = container, contentColor = content, shape = shape, modifier = Modifier.weight(1f, fill = false).padding(start = if (user) 48.dp else 0.dp, end = if (user) 0.dp else 48.dp)) {
+            Surface(color = container, contentColor = content, shape = shape, modifier = Modifier.weight(1f, fill = false).padding(start = if (user) ChatMeasures.FreeBesideBubble else 0.dp, end = if (user) 0.dp else ChatMeasures.FreeBesideBubble).widthIn(max = ChatMeasures.MaxWidth)) {
                 Box(Modifier.padding(horizontal = 18.dp, vertical = 12.dp)) { body() }
             }
         }
