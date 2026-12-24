@@ -10,8 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Alarm
-import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.EventAvailable
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +31,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -40,6 +41,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -48,6 +50,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.iris.today.DayNow
 import app.iris.ui.header.ramp
 import com.anisync.android.R
 
@@ -61,10 +64,10 @@ private val ButtonInset = 4.dp
 
 /**
  * The day at the top of the chat. It fills the height it is given, and everything in it is a function of that height: at
- * [BarHeight] a line with the weather and the next event, fully open the name, the weather and the rows of the day.
+ * [BarHeight] a line with the weather and what comes next, fully open the name, the weather and the rows of the day.
  *
- * What does not fit into [most] is left out as a whole, events from the last one up, then the alarm. When not even the weather
- * fits, there is nothing to open.
+ * What does not fit into [most] is left out as a whole, what comes next from the last one up. What could not be read is cut short before
+ * it goes too: without a word, a missing timetable looks like a day off. When not even the weather fits, there is nothing to open.
  *
  * @param named the bar says "Iris" instead of the day, because the header is just opening for the first time.
  * @param onToggle null when there is nothing to open right now; the bar is then no button.
@@ -73,7 +76,7 @@ private val ButtonInset = 4.dp
  */
 @Composable
 internal fun TodayHeader(
-    today: Today?,
+    today: DayNow?,
     named: Boolean,
     open: Boolean,
     atRestAsBar: Boolean,
@@ -87,9 +90,12 @@ internal fun TodayHeader(
     actions: @Composable RowScope.() -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val context = LocalContext.current
     val name = stringResource(R.string.home_title)
-    val spoken = if (open || named || today == null) name else today.spoken()
+    val spoken = if (open || named || today == null) name else today.spoken(context)
     val toggles = stringResource(if (open) R.string.today_collapse else R.string.today_expand)
+    // A row of one line, in any size of letters.
+    val oneLine = maxOf(48.dp, 16.dp + with(LocalDensity.current) { MaterialTheme.typography.bodyMedium.lineHeight.toDp() })
     // Without a day to show, the bar is as plain as the page and says the name.
     val plain by animateFloatAsState(if (named || today?.hasLine != true) 1f else 0f, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "plain")
     CompositionLocalProvider(LocalContentColor provides colors.onSurface) { Box(modifier.fillMaxSize().drawBehind { drawRect(lerp(colors.surfaceContainer, colors.background, maxOf(plain, openShare()))) }.clipToBounds()) {
@@ -106,13 +112,13 @@ internal fun TodayHeader(
                 { if (today?.hasLine == true) TodayLine(today, Modifier.clearAndSetSemantics { testTag = "today-line" }) },
                 { if (today != null) TodayDay(today, moving = !atRestAsBar, onWeek, Modifier.testTag("today-day")) },
                 {
-                    today?.events?.forEachIndexed { i, event -> TodayRow(Icons.Outlined.CalendarToday, event.title, Modifier.testTag("today-event-$i"), event.time()) }
-                    if (today?.nothingPlanned == true) TodayRow(Icons.Outlined.EventAvailable, stringResource(R.string.glance_no_events), Modifier.testTag("today-free"))
+                    if (today?.next?.free == true) TodayRow(Icons.Outlined.EventAvailable, AnnotatedString(stringResource(R.string.glance_no_events)), Modifier.testTag("today-free"))
+                    today?.next?.rows?.forEachIndexed { i, row -> TodayRow(row.entry.icon(), row.entry.title(context), Modifier.testTag("today-next-$i"), row.time(context, today.date), lines = if (row.entry.mark == null) 1 else 2) }
                 },
-                { today?.alarm?.let { TodayRow(Icons.Outlined.Alarm, stringResource(R.string.glance_alarm, it), Modifier.testTag("today-alarm"), lines = 2) } },
+                { today?.next?.trouble(context, today.date)?.let { TodayRow(Icons.Outlined.CloudOff, AnnotatedString(it), Modifier.testTag("today-trouble"), quiet = true) } },
             ),
         ) { slots, constraints ->
-            // In the order of the contents above. Never more than one in each but the events.
+            // In the order of the contents above. Never more than one in each but what comes next.
             fun only(slot: Int) = slots[slot].firstOrNull()
             val width = constraints.maxWidth
             val inset = statusBar.roundToPx()
@@ -129,7 +135,11 @@ internal fun TodayHeader(
             val line = only(3)?.measure(Constraints.fixed(left, row))
 
             val wide = Constraints.fixedWidth((width - 2 * edge).coerceAtLeast(0))
-            val stack = fit(only(4)?.measure(wide), slots[5].map { it.measure(wide) }, only(6)?.measure(wide), most.roundToPx() - bar - Bottom.roundToPx(), Gap.roundToPx())
+            val room = most.roundToPx() - bar - Bottom.roundToPx()
+            val day = only(4)?.measure(wide)
+            val leftForTrouble = room - (day?.height ?: 0) - Gap.roundToPx()
+            val trouble = only(6)?.takeIf { leftForTrouble >= oneLine.roundToPx() }?.measure(wide.copy(maxHeight = leftForTrouble))
+            val stack = fit(day, slots[5].map { it.measure(wide) }, trouble, room, Gap.roundToPx())
             val openHeight = if (stack.isEmpty()) bar else bar + stack.sumOf { it.height } + (stack.size - 1) * Gap.roundToPx() + Bottom.roundToPx()
             onOpenHeight(openHeight)
 
@@ -161,13 +171,13 @@ internal fun TodayHeader(
     } }
 }
 
-/** What fits into [room], from the top: the day, the events, the alarm. Whole pieces only; without the day nothing. */
-private fun fit(day: Placeable?, events: List<Placeable>, alarm: Placeable?, room: Int, gap: Int): List<Placeable> {
+/** What fits into [room], from the top: the day, what comes next, what could not be read. Whole pieces only; without the day nothing. */
+private fun fit(day: Placeable?, next: List<Placeable>, trouble: Placeable?, room: Int, gap: Int): List<Placeable> {
     if (day == null || day.height > room) return emptyList()
-    val bell = alarm?.takeIf { day.height + gap + it.height <= room }
-    var used = day.height + if (bell != null) gap + bell.height else 0
-    val rows = events.takeWhile { used += gap + it.height; used <= room }
-    return listOf(day) + rows + listOfNotNull(bell)
+    val last = trouble?.takeIf { day.height + gap + it.height <= room }
+    var used = day.height + if (last != null) gap + last.height else 0
+    val rows = next.takeWhile { used += gap + it.height; used <= room }
+    return listOf(day) + rows + listOfNotNull(last)
 }
 
 /** The upper [height] pixels of the weather area, with its corners. */

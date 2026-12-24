@@ -13,7 +13,6 @@ import app.iris.skills.ContactsService
 import app.iris.skills.DeviceService
 import app.iris.skills.FavoritesService
 import app.iris.skills.Glance
-import app.iris.skills.OverviewService
 import app.iris.skills.Polite
 import app.iris.skills.SpokenLanguage
 import app.iris.skills.TrackerService
@@ -65,7 +64,6 @@ class Assistant internal constructor(
     private val weather = WeatherService(context)
     private val device = DeviceService(context)
     private val favoritesService = FavoritesService(context)
-    private val overview = OverviewService(context, alarms, weather)
     val contacts = ContactsService(context)
     /** The card of an app that is about to cover the conversation, shown before the answer is there. */
     val progress = MutableStateFlow<ChatCard?>(null)
@@ -93,8 +91,6 @@ class Assistant internal constructor(
     private val frames = FrameRunner(context, conv, log, status, ai, phone, answers, lookups, intents, school, anime, day, weather, device, own)
     private val questions = OpenQuestions(context, conv, log, intents, frames, calendarAnswers, anime, phone, answers, lookups, favorites, organizing, rerun = { respondInternal(it) })
     private val brain = BrainTurn(context, conv, log, ai, frames, questions, ShownAnswers(conv, log))
-
-    suspend fun glance(): Glance = overview.glance(Locale.getDefault().let { if (it.language == "de") Locale.GERMAN else Locale.ENGLISH })
 
     /** True while Iris has asked something back and waits for the answer (so voice mode can reopen the microphone). */
     val awaitingAnswer: Boolean get() = conv.awaitingAnswer || agent.asked() != null
