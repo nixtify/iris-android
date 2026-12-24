@@ -2,4 +2,3 @@
 # An entry may only go: a listed file may shrink but not grow, and no file is added. Remove a line once its file is split.
 app/src/main/java/com/anisync/android/data/AppSettings.kt 690
 app/src/main/java/com/anisync/android/presentation/settings/LookAndFeelScreen.kt 629
-app/src/test/java/app/iris/ui/V2UiRenderTest.kt 681

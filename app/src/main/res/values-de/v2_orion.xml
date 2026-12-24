@@ -1,9 +1,5 @@
 <resources>
-    <string name="setup_selected">Ausgewählt</string>
-    <string name="setup_system_detail">Erkenner von Android nutzen.</string>
-    <string name="setup_tts_system">Stimme von Android nutzen.</string>
     <string name="setup_tts_settings">Stimme, Sprache, Sprachdaten.</string>
-    <string name="setup_test">Ausprobieren</string>
     <string name="setup_testing">Test läuft …</string>
     <string name="setup_test_ok">Test abgeschlossen</string>
     <string name="setup_test_failed">Test fehlgeschlagen. Dienst, Sprache und Daten prüfen.</string>
@@ -11,7 +7,6 @@
     <string name="setup_assistant">Standardassistent</string>
     <string name="setup_assistant_detail">Iris per Systemgeste öffnen.</string>
     <string name="setup_exact">Pünktliche Erinnerungen</string>
-    <string name="setup_exact_detail">Pünktliche Erinnerungen.</string>
     <string name="orion_credit">Orion Store · UI-Bausteine</string>
     <string name="orion_credit_detail">RookieEnough und Mitwirkende · GPL-3.0. Angepasste Animationen, gruppierte Bedienelemente und Wischgesten.</string>
     <string name="setup_selected_unchecked">Ausgewählt, noch nicht getestet</string>

@@ -3,13 +3,21 @@ package app.iris.ui
 import android.app.Application
 import android.graphics.Bitmap
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
@@ -21,6 +29,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
@@ -52,7 +61,10 @@ class V2UiRenderTestMemory {
     private val context get() = ApplicationProvider.getApplicationContext<Application>()
 
     @Before fun begin() { MemoryStore.clear(context); MemoryStore.setUseMemory(context, true) }
-    @After fun tearDown() = MemoryStore.clear(context)
+    @After fun tearDown() { MemoryStore.clear(context) }
+
+    /** The page is on the screen; its model lives on without it, as when the phone is turned. */
+    private var there by mutableStateOf(true)
 
     private fun open(fontScale: Float = 1f, dark: Boolean = false) {
         val model = MemoryViewModel(context)
@@ -60,7 +72,7 @@ class V2UiRenderTestMemory {
             val settings = remember { AppSettings(context) }
             val density = LocalDensity.current
             CompositionLocalProvider(LocalAppSettings provides settings, LocalDensity provides Density(density.density, fontScale)) {
-                com.anisync.android.ui.theme.AppTheme(darkTheme = dark, dynamicColor = false) { MemoryScreen(onBackClick = {}, viewModel = model) }
+                com.anisync.android.ui.theme.AppTheme(darkTheme = dark, dynamicColor = false) { if (there) MemoryScreen(onBackClick = {}, viewModel = model) }
             }
         }
         settle()
@@ -103,6 +115,104 @@ class V2UiRenderTestMemory {
         fill(); open()
         compose.onNodeWithContentDescription("„fact_3: Fakt 3“ löschen").performScrollTo().performClick(); settle()
         assertEquals(List(40) { it + 1 }.minus(3).map { "fact_$it: Fakt $it" }, entries())
+    }
+
+    /** The page keeps its messages for four seconds and longer. */
+    private fun soon() { compose.waitForIdle(); compose.mainClock.advanceTimeBy(1200); compose.waitForIdle() }
+    private fun undo() { compose.onNodeWithText("Rückgängig").assertIsDisplayed().performClick(); settle() }
+    private val few = listOf("name: Ada", "hund: Bello", "fact_1: Spielt Geige", "fact_2: Mag Tee")
+    private fun row(line: String) = compose.onNodeWithText(line).performScrollTo()
+
+    @Test fun whatWasDeletedComesBackToItsPlace() {
+        MemoryStore.write(context, few.joinToString("\n")); open()
+        for (line in few) {
+            row(line).performTouchInput { swipeLeft() }; soon()
+            assertEquals(few - line, entries())
+            if (line == few[1]) picture("memory-undo")
+            undo()
+            assertEquals("swiped", few, entries())
+            row(line).assertIsDisplayed()
+            compose.onNodeWithContentDescription("„$line“ löschen").performScrollTo().performClick(); soon()
+            assertEquals(few - line, entries())
+            undo()
+            assertEquals("with the button", few, entries())
+        }
+        compose.onNodeWithText("Rückgängig").assertDoesNotExist()
+    }
+
+    @Test fun everythingForgottenComesBackToo() {
+        fill(); val before = entries(); open()
+        row("Alles vergessen").performClick(); soon()
+        assertEquals(emptyList<String>(), entries())
+        compose.onNodeWithText("40 Einträge gelöscht").assertIsDisplayed()
+        picture("memory-undo-all")
+        undo()
+        assertEquals(before, entries())
+    }
+
+    @Test fun onlyTheLastOneIsOfferedAndOnlyForAWhile() {
+        MemoryStore.write(context, few.joinToString("\n")); open()
+        compose.onNodeWithContentDescription("„${few[0]}“ löschen").performScrollTo().performClick(); soon()
+        compose.onNodeWithContentDescription("„${few[2]}“ löschen").performScrollTo().performClick(); soon()
+        undo()
+        assertEquals(few - few[0], entries())
+        compose.onNodeWithContentDescription("„${few[1]}“ löschen").performScrollTo().performClick(); soon()
+        compose.mainClock.advanceTimeBy(6000); compose.waitForIdle()
+        compose.onNodeWithText("Rückgängig").assertDoesNotExist()
+        assertEquals(few - few[0] - few[1], entries())
+    }
+
+    @Test fun whatFoundNoPlaceIsSaid() {
+        MemoryStore.write(context, few.joinToString("\n")); open()
+        row(few[1]).performTouchInput { swipeLeft() }; soon()
+        MemoryStore.add(context, "hund: Rex")
+        compose.onNodeWithText("Rückgängig").performClick(); soon()
+        compose.onNodeWithText("Der Eintrag kam nicht zurück", substring = true).assertIsDisplayed()
+        assertEquals(few - few[1] + "hund: Rex", entries())
+    }
+
+    private fun turn() { there = false; compose.waitForIdle(); there = true; soon() }
+
+    @Test fun turningThePhoneKeepsTheOfferUntilItIsTaken() {
+        fill(); val before = entries(); open()
+        row("Alles vergessen").performClick(); soon(); turn()
+        compose.onNodeWithText("40 Einträge gelöscht").assertIsDisplayed()
+        MemoryStore.remember(context, "Mag Tee")
+        compose.onNodeWithText("Rückgängig").performClick(); soon(); turn()
+        compose.onNodeWithText("Rückgängig").assertDoesNotExist()
+        compose.onNodeWithText("Der Eintrag kam nicht zurück", substring = true).assertIsDisplayed()
+        assertEquals(40, entries().size)
+        assertEquals("only the last one had no room", before.map { it.substringAfter(": ") }.dropLast(1) + "Mag Tee", entries().map { it.substringAfter(": ") })
+    }
+
+    @Test fun whatCannotBeStoredIsOfferedAgain() {
+        MemoryStore.write(context, few.joinToString("\n")); open()
+        row("Alles vergessen").performClick(); soon()
+        // a full storage: the file cannot be written
+        val inTheWay = File(context.filesDir, "iris-memory.md.tmp").apply { mkdirs() }
+        try { compose.onNodeWithText("Rückgängig").performClick(); soon() } finally { inTheWay.delete() }
+        compose.onNodeWithText("Das konnte nicht gespeichert werden. Ist der Speicher voll?").assertIsDisplayed()
+        picture("memory-undo-failed")
+        assertEquals(emptyList<String>(), entries())
+        undo()
+        assertEquals(few, entries())
+    }
+
+    /** Announced by itself, in a pane that can be jumped to, with a button that says what it does. */
+    @Test fun withTalkBackItIsAnnouncedAndCanBeTakenBack() {
+        MemoryStore.write(context, few.joinToString("\n")); open()
+        compose.onNodeWithContentDescription("„${few[1]}“ löschen").performScrollTo().performClick(); soon()
+        val bar = SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion) and SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss)
+        compose.onNode(bar).assert(hasAnyDescendant(hasText("Eintrag gelöscht")))
+        compose.onNode(hasText("Rückgängig") and hasClickAction() and hasAnyAncestor(bar)).performSemanticsAction(SemanticsActions.OnClick); settle()
+        assertEquals(few, entries())
+    }
+
+    @Test @Config(qualifiers = "de-rDE-w320dp-h640dp-xhdpi") fun theMessageFitsWithLargeText() {
+        fill(); open(fontScale = 1.6f, dark = true)
+        row("Alles vergessen").performClick(); soon()
+        compose.onNodeWithText("40 Einträge gelöscht").assertIsDisplayed(); compose.onNodeWithText("Rückgängig").assertIsDisplayed()
+        picture("memory-undo-small")
     }
 
     @Test @Config(qualifiers = "de-rDE-w320dp-h640dp-xhdpi") fun theReasonFitsOnASmallScreenWithLargeText() {

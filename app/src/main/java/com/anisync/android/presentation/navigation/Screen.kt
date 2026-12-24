@@ -1,14 +1,18 @@
 package com.anisync.android.presentation.navigation
 
+import com.anisync.android.data.AppSettings
 import kotlinx.serialization.Serializable
 
 /** Proton sign-in page of the Lumo provider: the hidden Lumo web view is brought to the front. */
 @Serializable
 object LumoSignIn
 
-/** First-run setup. */
+/** Setup: at the first start, and again from the settings. */
 @Serializable
 object Onboarding
+
+/** Where the app opens: setup as long as it was never finished, then the conversation. */
+internal fun firstScreen(settings: AppSettings): Any = if (settings.onboardingDone.value) Home else Onboarding
 
 /** Home: the voice assistant. */
 @Serializable

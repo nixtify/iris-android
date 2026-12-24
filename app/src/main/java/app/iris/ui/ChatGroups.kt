@@ -37,7 +37,7 @@ private val Line.isEmpty: Boolean get() = !written && !atWork && said.isEmpty() 
 
 /**
  * Puts the [lines], oldest first, into groups: what one side says or shows in a row belongs together. Everything within one line is of
- * one side, so a group is decided where a line begins. The app's own words stand on Iris's side.
+ * one side, so a group is decided where a line begins.
  */
 fun groupLines(lines: List<Line>): List<LineInGroup> {
     var above: Line? = null

@@ -63,6 +63,15 @@ class RingAccess(private val context: Context) {
     /** Nothing keeps an alarm from coming at its minute. */
     fun onTime(): Boolean = exactAllowed() && !batteryRestricted()
 
+    /** Everything that keeps timers and reminders from being heard, or from being on time. */
+    fun obstacles(): List<RingObstacle> = buildList {
+        if (!appAllowed()) add(RingObstacle.NOTIFICATIONS) else if (!notificationsAllowed()) add(RingObstacle.CHANNEL)
+        // a sound is only missing where a notification comes at all
+        if (appAllowed() && (soundless(EntryKind.TIMER) || soundless(EntryKind.REMINDER))) add(RingObstacle.SOUND)
+        if (batteryRestricted()) add(RingObstacle.BATTERY)
+        if (!exactAllowed()) add(RingObstacle.EXACT_ALARMS)
+    }
+
     /** Why a restricted battery use matters. Only from Android 13 on is it certain that nothing rings after a restart. */
     @StringRes fun batteryReason(): Int = if (Build.VERSION.SDK_INT >= 33) R.string.ring_reason_battery else R.string.ring_reason_battery_older
 

@@ -1,5 +1,8 @@
 # Unreleased
 
+- **Setup in five pages, the online AI first.** Provider, key, your yes, model and mode come right after the welcome page, then listening and speaking, ringing on time, and a last page that says what works and what does not; every line there leads to its setting. "Without online AI" is a choice like any other. You find setup again under Settings, General; it shows what is set and resets nothing. The conversation then starts empty, without a fixed greeting.
+- **A key is checked as soon as you agreed to its provider,** with a request that runs no model. A wrong key, no credit and no internet are three different messages, in setup and in the settings. Key fields can be filled from the clipboard and stay out of screenshots.
+- **The key of your own server stays with that server.** Enter another address and the saved key is deleted instead of sent there; the page tells you and asks for a new one. "Check connection" now asks your server itself, and nothing follows a redirect to another address.
 - **Answers appear while they are written.** The online AI's answer grows in the chat and in the assistant window instead of appearing at the end. While Iris looks something up in between, its text stays and the step is shown below it. Whoever scrolled up to read keeps their place.
 - **Answers are read aloud while they are written.** The first sentence is spoken as soon as it stands, not after the whole answer. What was spoken stays in the chat, even when Iris writes on after looking something up or the answer is stopped. The microphone opens again only after the last sentence.
 - **A small ring instead of "… is thinking".** While Iris works, a ring turns where the answer will be, with one word beside it when the app knows the step ("Homework"). The sentences about the AI server and the other services are gone.
@@ -24,6 +27,7 @@
 - **Thinking level per model.** For thinking models: model default, off (fastest, the start setting) or exactly the levels Venice lists for that model (for example low, high, max). Iris reads them from Venice's catalog, so a model that gains levels shows them on the next visit to the settings.
 - **Venice research model of its own,** without E2EE, with its own thinking level.
 - **What you tell Iris to remember stays.** A new fact never takes the place of an old one, a fact that is too long is refused instead of cut, and when the memory is full, Iris says so instead of dropping the oldest fact. On the Memory page your text waits until there is room. Swiping a fact or a favorite away deletes only this one, no longer the next ones too, and not before you let go. Every fact has a delete button.
+- **Deleted by mistake? Undo.** On the Memory and Favorites pages a bar at the bottom brings back what you just deleted, at its old place, also after “Forget everything”.
 
 # Iris 1.3.0
 

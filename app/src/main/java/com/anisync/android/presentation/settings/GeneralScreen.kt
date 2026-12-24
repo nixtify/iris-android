@@ -27,6 +27,7 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import android.provider.Settings
+import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.runtime.Composable
@@ -62,6 +63,7 @@ import com.anisync.android.presentation.util.LocalAppSettings
 fun GeneralScreen(
     onBackClick: () -> Unit,
     onNavigateToLanguage: () -> Unit,
+    onOpenSetup: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
@@ -89,6 +91,12 @@ fun GeneralScreen(
                 icon = Icons.Outlined.Mic,
                 title = stringResource(R.string.services_overlay_open),
                 onClick = { context.startActivity(android.content.Intent(context, com.anisync.android.overlay.OverlayActivity::class.java)) },
+            )
+            SettingsItem(
+                icon = Icons.Outlined.Checklist,
+                title = stringResource(R.string.setup_open),
+                subtitle = stringResource(R.string.setup_open_desc),
+                onClick = onOpenSetup,
             )
         }
 

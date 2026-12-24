@@ -21,12 +21,14 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -35,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.iris.undo.UndoBar
 import com.anisync.android.R
 import com.anisync.android.presentation.settings.components.IrisDialog
 import com.anisync.android.presentation.settings.components.IrisTextField
@@ -55,7 +58,10 @@ fun FavoritesScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     var sheet by rememberSaveable { mutableStateOf(false) }
 
-    SettingsScreenScaffold(title = stringResource(R.string.fav_title), onBackClick = onBackClick, modifier = modifier) {
+    val bar = remember { SnackbarHostState() }
+    UndoBar(state.undo, bar, viewModel::undo, viewModel::undoIsOver)
+
+    SettingsScreenScaffold(title = stringResource(R.string.fav_title), onBackClick = onBackClick, modifier = modifier, bar = bar) {
         SettingsSectionLabel(stringResource(R.string.fav_section))
         SettingsGroup {
             if (state.actions.isEmpty()) {
@@ -72,7 +78,7 @@ fun FavoritesScreen(
                     title = a.name,
                     subtitle = "“" + a.aliases.first() + "” · " + a.target,
                     onClick = {},
-                    trailingContent = { IconButton(onClick = { viewModel.remove(a.id) }) { Icon(Icons.Outlined.Delete, stringResource(R.string.memory_delete)) } },
+                    trailingContent = { IconButton(onClick = { viewModel.remove(a.id) }) { Icon(Icons.Outlined.Delete, stringResource(R.string.memory_delete_entry, a.name)) } },
                 ) }
             }
             SettingsItem(
