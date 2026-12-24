@@ -330,7 +330,8 @@ fun LocalLibraryScreen(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: (
                 }
                 ExtendedFloatingActionButton(
                     onClick = { editing = Editing(kind, list = activeList.ifBlank { model.lists.firstOrNull().orEmpty() }) },
-                    icon = { Icon(Icons.Outlined.Add, null) },
+                    // The button takes its name for TalkBack from the icon: Material hides the text from it.
+                    icon = { Icon(Icons.Outlined.Add, stringResource(newLabel(kind))) },
                     // "Einträge hinzufügen" in large type is wider than a small phone.
                     text = { Text(stringResource(newLabel(kind)), maxLines = 1, overflow = TextOverflow.Ellipsis, autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = LocalTextStyle.current.fontSize)) },
                     expanded = !scroll.getValue(kind).canScrollBackward,

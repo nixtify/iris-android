@@ -13,6 +13,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.captureToImage
@@ -124,6 +125,11 @@ class V2UiRenderTestSequence {
         compose.onNodeWithText("Schrittwechsel ohne Ton").assertExists()
         capture("page-muted")
         Phone.openChannel(context, "iris-timer-step")
+    }
+
+    @Test fun theButtonForANewOneHasAName() {
+        stage.show(EntryKind.TIMER)
+        compose.onNodeWithTag("library-add").assertContentDescriptionEquals("Neuer Timer")
     }
 
     // --- the card ---
