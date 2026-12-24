@@ -16,6 +16,8 @@
 - **Default model at Venice:** Qwen 4 35B A3B, if Venice's catalog lists it. A model you chose, or an E2EE model you approved, stays.
 - **Your own server:** a switch says whether its model can use tools.
 - **Your day stays at the top of the chat and makes room.** Weather, the next three events and the next alarm stand above the conversation. Scrolling, a tap, the keyboard or an answer that needs the room folds them into one line with the weather and the next event; at the start of the chat, or with a tap, they open again.
+- **Reminders, timers, lists and notes start further up.** The large header of these pages is half as high and folds into one line while you scroll; the two tabs stay where they are, and each page keeps its place when you switch.
+- **A quick timer in one tap.** The slider is now a row of lengths from 1 to 60 minutes. A tap starts the timer at once, and "Undo" stops exactly that one. When Iris may not ring, no timer starts and the reason stands there.
 - **Motion in three levels.** With "Bouncy motion" off, things now move calmly instead of jumping, and decoration holds still. With Android's "Remove animations" on, nothing travels, grows or turns.
 - **Personality, a page of its own in the settings.** Choose who speaks, Iris or Tilvar, and set how: each character brings its own sliders with named steps, for Iris self-will, humor and level of detail, each with an example of how she then sounds. You also choose the form of address, can read exactly what goes to the model, and reset everything with an undo. It works with an online model that can use tools, from the next message on.
 - **Venice AI: every model, not only E2EE.** The model list shows Venice's live catalog in three groups: E2EE (encrypted, verified runtime, slower), private (text over TLS to Venice, fast, for example Qwen 4 35B A3B) and anonymized (forwarded to the model's maker; off until you switch it on). An E2EE model never falls back to plaintext. Both ways run through the Rust core.
@@ -33,6 +35,7 @@ The online AI can now do what Iris can do, and you decide how readily it is aske
 - **If the online AI does not answer,** Iris changes nothing and asks you to repeat, instead of guessing locally.
 - **Setup:** short texts, one setup page for the services, the AI step shows the same settings as Settings.
 - **School login:** the address in the results, a bounded list, no jumping fields, the newest search wins, server and school only typed on request.
+- **Text on the weather is easy to read** in every kind of weather: the sky is calmer and darker, rain and snow fade softly behind the words, the sun keeps its place in the corner and lightning strikes beside the text.
 - **Weather:** the overview updates when Breezy sends a forecast, an hourly chart, the week one tap away, the animated backdrop follows the weather that holds on most days.
 - **Timer:** the countdown is the main line of the notification; the app checks the alarm settings of the timer's channel.
 - **Speech:** a send-now button while listening, the final text is always shown, one listening indicator.
