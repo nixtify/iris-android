@@ -36,18 +36,21 @@ object Thinking {
     /** The level that was set and that the model does not have; "" when nothing was lost. Thinking is off since, until the user chooses again. */
     fun lost(context: Context): String = IrisCloudPreferences.lostThinking(context)
 
-    /** After the model or what the catalog says about it changed: a level it does not have turns into [OFF], and [lost] names it. */
+    /**
+     * After the model or what the catalog says about it changed: a level it does not have turns into [OFF], and [lost] names it. A model
+     * that cannot think has no setting to show that in and is told nothing: the level waits for the next one that can.
+     */
     fun settle(context: Context) {
         val model = IrisCloudPreferences.veniceModel(context)
-        if (model.isBlank()) return
-        val levels = IrisCloudPreferences.veniceEfforts(context, model).takeIf { IrisCloudPreferences.veniceCanThink(context, model) }.orEmpty()
+        if (!IrisCloudPreferences.veniceCanThink(context, model)) return
+        val levels = IrisCloudPreferences.veniceEfforts(context, model)
         val now = chosen(context)
         if (now !in listOf(AUTO, OFF, ON) && now !in levels) turnOff(context, now)
         else if (lost(context) in levels) IrisCloudPreferences.setThinking(context, now, lost = "")
     }
 
-    /** The core said that the model does not have [level]. */
-    fun turnOff(context: Context, level: String) = IrisCloudPreferences.setThinking(context, OFF, lost = level)
+    /** The model does not have [level]. When the user has chosen something else in the meantime, that stays. */
+    fun turnOff(context: Context, level: String) { if (chosen(context) == level) IrisCloudPreferences.setThinking(context, OFF, lost = level) }
 
     /** The setting for a plain text request outside a conversation, in the words of `complete_plain`: "" sends nothing. [hard]: worth thinking about. */
     fun forText(context: Context, hard: Boolean): String {

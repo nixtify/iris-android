@@ -58,11 +58,29 @@ class AgentThinkingTest {
         Thinking.choose(context, "auto"); use(plain); use(onOff); assertEquals("auto" to "", state())
     }
 
+    /** There the page has no setting to say so in, and the core is told nothing about thinking. */
+    @Test fun aModelThatCannotThinkLeavesTheLevelAlone() {
+        for (between in listOf(plain, VeniceModel("e2ee-example-model", "Beispiel", reasoning = true))) {
+            use(levels); Thinking.choose(context, "low"); use(between)
+            assertEquals("low" to "", state())
+            assertEquals("nothing is sent", "", Thinking.forText(context, hard = true))
+            use(levels); assertEquals("low" to "", state())
+            use(between); use(onOff); assertEquals("the next one that can think does not have it", "off" to "low", state())
+        }
+    }
+
     @Test fun backAtAModelThatHasTheLevelNothingIsLost() {
-        use(levels); Thinking.choose(context, "low"); use(plain)
+        use(levels); Thinking.choose(context, "low"); use(onOff)
         assertEquals("off" to "low", state())
         use(levels)
         assertEquals("it stays off, but there is nothing to explain", "off" to "", state())
+    }
+
+    /** The core answers for the level a turn began with. */
+    @Test fun aLateAnswerDoesNotUndoANewerChoice() {
+        use(levels); Thinking.choose(context, "low")
+        Thinking.turnOff(context, "high"); assertEquals("low" to "", state())
+        Thinking.turnOff(context, "low"); assertEquals("off" to "low", state())
     }
 
     @Test fun aLevelThatLeavesTheCatalogIsLostToo() {
