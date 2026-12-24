@@ -125,7 +125,7 @@ internal class BrainTurn(
         return when {
             open == null -> Reply(say(Situation.DIALOG_CANCELLED, emptyMap()))
             request -> questions.rerun(text)
-            else -> questions.again(open, lang == "de", say)
+            else -> questions.again(open, text, lang == "de", say)
         }
     }
 
