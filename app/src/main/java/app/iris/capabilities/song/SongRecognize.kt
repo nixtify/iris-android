@@ -15,6 +15,8 @@ internal class SongRecognize @Inject constructor(@ApplicationContext private val
     override val action = "song.recognize"
     // it changes nothing: whoever ends the turn does not want an app to listen any more
     override val endsWithTurn = true
+    // but it opens an app
+    override val acts = true
 
     override suspend fun run(args: HostArgs): HostResult {
         val (label, pkg) = recogniser(context) ?: return HostResult.Failed(HostResult.Code.UNAVAILABLE)
