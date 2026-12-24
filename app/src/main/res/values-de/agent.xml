@@ -100,4 +100,9 @@
     <string name="agent_hint_lumo">Lumo kann nur antworten, aber nichts für dich nachsehen oder erledigen. Das macht Iris deshalb allein auf dem Handy. Soll die KI das übernehmen, wähle unter Einstellungen, KI-Assistent einen anderen Anbieter. Lumo kann dort Recherche-KI bleiben.</string>
     <string name="agent_hint_e2ee">Dein Modell ist Ende-zu-Ende verschlüsselt und kann nur antworten, aber nichts für dich nachsehen oder erledigen. Das macht Iris deshalb allein auf dem Handy. Soll die KI das übernehmen, wähle unter Einstellungen, KI-Assistent ein Modell ohne „E2EE“.</string>
     <string name="agent_hint_no_tools">Dein Modell kann nur antworten, aber nichts für dich nachsehen oder erledigen. Das macht Iris deshalb allein auf dem Handy. Soll die KI das übernehmen, wähle unter Einstellungen, KI-Assistent ein Modell, das Werkzeuge unterstützt.</string>
+
+    <!-- "Remember that …" without the model, when the fact cannot be kept -->
+    <string name="memory_too_long">Das ist mir zum Merken zu lang. Sag es bitte in höchstens %1$d Zeichen.</string>
+    <string name="memory_full">Mein Gedächtnis ist voll, deshalb habe ich es nicht gemerkt. Lösch in den Einstellungen unter Gedächtnis einen Eintrag und sag es mir noch mal.</string>
+    <string name="memory_refused">Das konnte ich mir nicht merken.</string>
 </resources>
