@@ -145,7 +145,10 @@ internal class AndroidPhone(private val context: Context, private val actions: H
                 .putIntegerArrayListExtra(AlarmClock.EXTRA_DAYS, ArrayList(days.map { it % 7 + 1 }))
             return if (start(clock.aim(intent))) false else null
         }
-        val result = runBlocking { alarms.set(a.getInt("hour"), a.getInt("minute")) }
+        // The clock app takes no date and rings the next time the clock shows this time. On any other day than the core
+        // meant, no alarm is better than a wrong one: AlarmActions refuses it.
+        val date = if (a.has("at_ms")) Instant.ofEpochMilli(a.getLong("at_ms")).atZone(ZoneId.systemDefault()).toLocalDate() else null
+        val result = runBlocking { alarms.set(a.getInt("hour"), a.getInt("minute"), date) }
         // AlarmActions says "sent to the clock app, unconfirmed" with status text; only a confirmed alarm is reported as such.
         return if (!result.ok) null else result.status?.contains("next alarm", ignoreCase = true) == true || result.status?.contains("nächste", ignoreCase = true) == true
     }
