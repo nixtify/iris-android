@@ -37,8 +37,10 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.TextDecoration
@@ -61,7 +63,8 @@ private const val DEEPEST = 2
 
 /**
  * An item of a list. It shows only what is set: a bare one is a tick box and a title. The box ticks, the rest of the line opens it, and a
- * swipe to the left deletes it. TalkBack reads the line as one sentence and has the box as a second stop.
+ * swipe to the left deletes it. TalkBack reads the line as one sentence, offers what else can be done with it as actions of the line, and has
+ * the box as a second stop.
  */
 @Composable
 fun TaskRow(line: TaskLine.Item, words: TaskWords, actions: TaskActions, modifier: Modifier = Modifier) {
@@ -71,12 +74,17 @@ fun TaskRow(line: TaskLine.Item, words: TaskWords, actions: TaskActions, modifie
     val delete = OrionSwipeAction(Icons.Outlined.DeleteOutline, stringResource(R.string.local_delete), colors.errorContainer, colors.onErrorContainer, removes = true) { actions.onDelete(item) }
     val sentence = words.sentence(line)
     val title = words.title(item)
+    val toggle = stringResource(toggleLabel(line))
+    val offers = listOfNotNull(
+        CustomAccessibilityAction(delete.label) { actions.onDelete(item); true },
+        if (line.below > 0) CustomAccessibilityAction(toggle) { actions.onSubtasks(item); true } else null,
+    )
     // Large type on a narrow phone: the count of subtasks goes below the title instead of taking its room.
     val roomy = LocalConfiguration.current.screenWidthDp >= 360 * LocalDensity.current.fontScale
     OrionSwipeRow(shape, modifier, left = delete) {
         Surface(
             onClick = { actions.onOpen(item) }, shape = shape, color = colors.surfaceContainer,
-            modifier = Modifier.fillMaxWidth().semantics { contentDescription = sentence }.testTag("task-${item.id}"),
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = sentence; customActions = offers }.testTag("task-${item.id}"),
         ) {
             Row(Modifier.heightIn(min = 52.dp).padding(start = 4.dp + Indent * item.depth.coerceAtMost(DEEPEST), end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(item.done, onCheckedChange = { actions.onTick(item) }, modifier = Modifier.size(48.dp).semantics { contentDescription = title }.testTag("tick-${item.id}"))
@@ -97,7 +105,7 @@ fun TaskRow(line: TaskLine.Item, words: TaskWords, actions: TaskActions, modifie
     }
 }
 
-/** The second line, always in this order. It wraps instead of being cut. Of what is done only the remark is still of use. */
+/** The second line, always in this order. It wraps instead of being cut. What is done keeps it, so that nothing jumps when the box is ticked. */
 @Composable
 private fun Details(item: TaskItem, words: TaskWords) {
     val colors = MaterialTheme.colorScheme
@@ -131,10 +139,12 @@ internal fun Detail(icon: ImageVector?, text: String, color: Color = MaterialThe
     }
 }
 
+private fun toggleLabel(line: TaskLine.Item) = if (line.unfolded) R.string.tasks_subtasks_hide else R.string.tasks_subtasks_show
+
 /** "1 von 3": how many subtasks are done. A tap shows or hides them. [below] the title it begins where the title does. */
 @Composable
 private fun Subtasks(line: TaskLine.Item, words: TaskWords, below: Boolean = false, onToggle: () -> Unit) {
-    val said = "${words.subtasks(line)}, ${stringResource(if (line.unfolded) R.string.tasks_subtasks_hide else R.string.tasks_subtasks_show)}"
+    val said = "${words.subtasks(line)}, ${stringResource(toggleLabel(line))}"
     TextButton(
         onClick = onToggle, contentPadding = if (below) PaddingValues(end = 12.dp) else ButtonDefaults.TextButtonContentPadding,
         modifier = Modifier.semantics { contentDescription = said }.testTag("subtasks-${line.item.id}"),

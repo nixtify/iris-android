@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertHeightIsEqualTo
@@ -172,6 +173,19 @@ class V2UiRenderTestTasks {
         compose.onNodeWithTag("task-vocabulary").assertContentDescriptionEquals("Vokabeln Unit 4, überfällig seit 18. Dezember, Priorität hoch, nicht erledigt")
         compose.onNodeWithTag("tick-vocabulary").assertContentDescriptionEquals("Vokabeln Unit 4")
         compose.onNodeWithTag("task-talk").assertContentDescriptionEquals("Referat über Gezeiten, fällig morgen, 08:00, mit Erinnerung, Priorität mittel, 2 von 5 Unteraufgaben erledigt, nicht erledigt")
+    }
+
+    @Test fun aLineOffersTalkBackWhatElseCanBeDoneWithIt() {
+        list(TaskSamples.school)
+        fun offers(id: String) = compose.onNodeWithTag("task-$id").fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        assertEquals(listOf("Eintrag löschen"), offers("vocabulary").map { it.label })
+        assertEquals(listOf("Eintrag löschen", "Unteraufgaben zeigen"), offers("talk").map { it.label })
+        compose.runOnUiThread { offers("talk").last().action() }
+        compose.waitForIdle()
+        compose.onNodeWithTag("task-slides").assertExists()
+        assertEquals(listOf("Eintrag löschen", "Unteraufgaben verbergen"), offers("talk").map { it.label })
+        compose.runOnUiThread { offers("talk").first().action() }
+        assertEquals("delete talk", calls.last())
     }
 
     @Test fun fiveHundredItemsAreComposedOnlyWhereTheyAreSeen() {
