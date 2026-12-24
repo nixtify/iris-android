@@ -155,8 +155,24 @@ class AndroidPhoneTest {
     }
 
     /** An alarm that rings once must not repeat. */
+    /** The clock app takes no date and would ring tomorrow: none is asked for, and nothing is said to be set. */
+    @Test fun aSingleAlarmForALaterDayIsNotHandedOver() {
+        Clocks.install(context, Clocks.ONE)
+        val next = ZonedDateTime.now().plusHours(2).withSecond(0).withNano(0)
+        fun ask(at: ZonedDateTime) = phone.setAlarm(JSONObject().put("at_ms", at.toInstant().toEpochMilli()).put("hour", next.hour).put("minute", next.minute).toString())
+        // the phone's next alarm is one at the same time of day: no confirmation for another day either
+        Clocks.setNext(context, next.toInstant().toEpochMilli(), Clocks.ONE)
+        for (days in listOf(1L, 7L, 30L)) {
+            assertEquals("in $days days", null, ask(next.plusDays(days)))
+            assertEquals("in $days days", null, shadowOf(context).nextStartedActivity)
+        }
+        assertEquals(true, ask(next))
+        assertEquals(AlarmClock.ACTION_SET_ALARM, shadowOf(context).nextStartedActivity.action)
+    }
+
     @Test fun aSingleAlarmReachesTheClockAppWithoutDays() {
-        phone.setAlarm("""{"at_ms":$soon,"hour":5,"minute":30}""")
+        val at = ZonedDateTime.now().plusHours(2)
+        phone.setAlarm("""{"at_ms":${at.toInstant().toEpochMilli()},"hour":${at.hour},"minute":${at.minute}}""")
         val asked = shadowOf(context).nextStartedActivity
         assertEquals(AlarmClock.ACTION_SET_ALARM, asked.action)
         assertFalse(asked.hasExtra(AlarmClock.EXTRA_DAYS))
