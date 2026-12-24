@@ -31,6 +31,9 @@
     <string name="ai_consent_what_lumo">Iris will then send to %1$s: your question and, once per conversation, what she remembers about you. With “Tidy up entries” on, also new reminders, notes and list items.</string>
     <string name="ai_consent_what_research">Iris will then send to %1$s only the knowledge question as she words it, and with a follow-up also the question before it. Your memory and the conversation are not attached. What the question needs to make sense, such as a place, may be part of it.</string>
     <string name="ai_consent_clear_text">Names, places and numbers in it are sent as they are.</string>
+    <string name="ai_consent_names_hidden">Iris replaces names from your contacts, your weather places and numbers with placeholders where she recognises them. Everything else is sent as it is, including names in appointments, tasks, lists and reminders.</string>
+    <string name="ai_consent_places_hidden">Iris replaces your weather places and numbers with placeholders where she recognises them. Names are sent as they are, because Iris may not read your contacts and so does not know them.</string>
+    <string name="ai_consent_research_names">When a knowledge question is about a name, the research AI gets it as it is.</string>
     <string name="ai_consent_passes_openrouter">OpenRouter passes this on to whoever runs the model you choose.</string>
     <string name="ai_consent_research">Knowledge questions also go to %1$s, there only the question as Iris words it, and with a follow-up also the one before it.</string>
     <string name="ai_consent_off">You can turn this off at any time in Settings, AI assistant.</string>
@@ -73,6 +76,17 @@
     <string name="ai_mode_balanced">Balanced</string>
     <string name="ai_mode_balanced_desc">What Iris understands on the device stays there. The rest goes to the online AI.</string>
     <string name="ai_mode_waits">A key, a permission or a model is still missing. Until then Iris answers only with what she can do on the device.</string>
+
+    <!-- Placeholders in place of names, off by default. -->
+    <string name="ai_section_privacy">Privacy</string>
+    <string name="ai_hide_names">Replace names and places</string>
+    <string name="ai_hide_names_desc">The AI reads [Contact\u00A01], you see the real name.</string>
+    <string name="ai_hide_names_limits">Iris replaces names from your contacts, your weather places, phone numbers, email addresses and account numbers. This is a little caution, not anonymity: appointments, tasks, lists, reminders and school are sent as they are, and so are names that are not in your contacts or are spelled very differently. The research AI gets the real name when a question is about it. “Tidy up entries” is paused meanwhile.</string>
+    <string name="ai_hide_names_talks">“Replace names and places” is on but has no effect with this model: names are sent as they are.</string>
+    <string name="ai_organize_paused">Tidying up is paused while “Replace names and places” is on, because here the AI would read the real names. You can still say “Sort my notes”.</string>
+    <string name="ai_hide_names_no_contacts">No access to your contacts</string>
+    <string name="ai_hide_names_no_contacts_desc">Without it, Iris does not know the names and sends them as they are. Tap to allow.</string>
+
     <string name="ai_consent_mode">Mode: %1$s. %2$s</string>
     <string name="ai_consent_mode_change">Change mode</string>
 </resources>

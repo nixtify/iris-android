@@ -1,16 +1,9 @@
 package app.iris.agent
 
 import android.content.Context
-import app.iris.skills.ClockFormat
 import app.iris.skills.TrackerContract
 import app.iris.skills.localized
 import com.anisync.android.R
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
-import java.time.format.TextStyle
-import java.time.temporal.ChronoUnit
 import java.util.Locale
 import org.json.JSONObject
 import org.stypox.dicio.iris.provider.CloudProviderId
@@ -20,6 +13,7 @@ import org.stypox.dicio.iris.provider.IrisCloudPreferences
 internal class AgentTexts(private val context: Context, private val lang: String) {
     private val locale = if (lang == "de") Locale.GERMAN else Locale.ENGLISH
     private val strings = context.localized(locale)
+    private val times = AgentTimes(context, strings, locale)
     private fun say(id: Int, vararg args: Any): String = strings.getString(id, *args)
 
     /** The question before the action [id], with the values the model wants to use, so that a yes is a yes to exactly that. */
@@ -28,14 +22,14 @@ internal class AgentTexts(private val context: Context, private val lang: String
         fun named(name: String): String = value(name).orEmpty()
         return when (id) {
             "alarm.dismiss" -> alarmQuestion(args, ::value)
-            "reminder.delete" -> value("at")?.let { say(R.string.agent_ask_reminder_delete_at, named("title"), moment(it)) } ?: say(R.string.agent_ask_reminder_delete, named("title"))
+            "reminder.delete" -> value("at")?.let { say(R.string.agent_ask_reminder_delete_at, named("title"), times.moment(it)) } ?: say(R.string.agent_ask_reminder_delete, named("title"))
             "reminder.clear" -> args.optInt("count").takeIf { it > 0 }?.let { strings.resources.getQuantityString(R.plurals.agent_ask_reminder_clear_count, it, it) } ?: say(R.string.agent_ask_reminder_clear)
             "list.remove" -> value("list")?.let { say(R.string.agent_ask_list_remove_from, named("item"), it) } ?: say(R.string.agent_ask_list_remove, named("item"))
             "list.clear" -> value("list")?.let { say(R.string.agent_ask_list_clear, it) } ?: say(R.string.agent_ask_generic)
             "note.remove" -> say(R.string.agent_ask_note_remove, named("text"))
-            "note.clear" -> say(R.string.agent_ask_note_clear)
-            "calendar.event" -> value("time")?.let { say(R.string.agent_ask_calendar_event_at, named("title"), day(named("date")), time(it)) }
-                ?: say(R.string.agent_ask_calendar_event, named("title"), day(named("date")))
+            "note.clear" -> args.optInt("count").takeIf { it > 0 }?.let { strings.resources.getQuantityString(R.plurals.agent_ask_note_clear_count, it, it) } ?: say(R.string.agent_ask_note_clear)
+            "calendar.event" -> value("time")?.let { say(R.string.agent_ask_calendar_event_at, named("title"), times.day(named("date")), times.time(it)) }
+                ?: say(R.string.agent_ask_calendar_event, named("title"), times.day(named("date")))
             "notification.reply" -> value("from")?.let { from ->
                 // the app tells two people of the same name apart
                 value("app")?.takeIf { it != from }?.let { say(R.string.agent_ask_reply_to_in, from, it, named("message")) } ?: say(R.string.agent_ask_reply_to, from, named("message"))
@@ -57,33 +51,27 @@ internal class AgentTexts(private val context: Context, private val lang: String
      * alone, so the question also says what the yes hits otherwise.
      */
     private fun alarmQuestion(args: JSONObject, value: (String) -> String?): String {
-        val named = value("time")?.let { say(R.string.agent_at_time, time(it)) }
-        val known = value("at")?.let(::ringsAt)
+        val named = value("time")?.let { say(R.string.agent_at_time, times.time(it)) }
+        val known = value("at")?.let(times::ringsAt)
         if (!args.optBoolean("ringing")) return when {
             named != null -> say(R.string.agent_ask_alarm_dismiss, known ?: named)
             known != null -> say(R.string.agent_ask_alarm_dismiss_next_at, known)
             else -> say(R.string.agent_ask_alarm_dismiss_next)
         }
         val question = if (named != null) say(R.string.agent_ask_alarm_dismiss, named) else say(R.string.agent_ask_alarm_dismiss_ringing)
-        val next = value("next")?.let(::ringsAt)
-        val otherwise = when {
-            next != null -> say(R.string.agent_ask_alarm_or_next, next)
-            named != null -> say(R.string.agent_ask_alarm_or_that_time)
-            listOf("other_app", "app_unknown", "hidden_by_timer").any(args::optBoolean) -> say(R.string.agent_ask_alarm_or_unknown)
-            else -> return question
-        }
-        return "$question $otherwise"
+        return listOfNotNull(question, otherAlarm(args)).joinToString(" ")
     }
 
-    /** When an alarm rings, inside a sentence: "um 07:00", "morgen um 07:00", "am Freitag um 07:00". */
-    private fun ringsAt(raw: String): String {
-        val at = time(raw.substringAfter('T'))
-        val date = runCatching { LocalDate.parse(raw.substringBefore('T')) }.getOrNull() ?: return say(R.string.agent_at_time, raw)
-        return when (LocalDate.now().until(date, ChronoUnit.DAYS)) {
-            0L -> say(R.string.agent_at_time, at)
-            1L -> say(R.string.agent_moment, say(R.string.agent_tomorrow), at)
-            in 2L..6L -> say(R.string.agent_moment_on, date.dayOfWeek.getDisplayName(TextStyle.FULL, locale), at)
-            else -> say(R.string.agent_moment_on, day("$date"), at)
+    /** What a yes to `alarm.dismiss` hits when it is not an alarm that rings right now; null when nothing rings or nothing else can be hit. */
+    fun otherAlarm(args: JSONObject): String? {
+        fun value(name: String): String? = args.optString(name).takeIf { it.isNotBlank() && !args.isNull(name) }
+        val next = value("next")
+        return when {
+            !args.optBoolean("ringing") -> null
+            next != null -> say(R.string.agent_ask_alarm_or_next, times.ringsAt(next))
+            value("time") != null -> say(R.string.agent_ask_alarm_or_that_time)
+            listOf("other_app", "app_unknown", "hidden_by_timer").any(args::optBoolean) -> say(R.string.agent_ask_alarm_or_unknown)
+            else -> null
         }
     }
 
@@ -92,20 +80,6 @@ internal class AgentTexts(private val context: Context, private val lang: String
         null -> question
         else -> say(if (asked.needsNamed) R.string.agent_ask_named else R.string.agent_ask_with_yes, question, yes)
     }
-
-    private fun day(raw: String): String {
-        val day = runCatching { LocalDate.parse(raw) }.getOrNull() ?: return raw
-        return when (day) {
-            LocalDate.now() -> say(R.string.agent_today)
-            LocalDate.now().plusDays(1) -> say(R.string.agent_tomorrow)
-            else -> DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale).format(day)
-        }
-    }
-
-    /** `YYYY-MM-DDTHH:MM` as the core writes it. */
-    private fun moment(raw: String): String = say(R.string.agent_moment, day(raw.substringBefore('T')), time(raw.substringAfter('T')))
-
-    private fun time(raw: String): String = runCatching { LocalTime.parse(raw) }.getOrNull()?.let { ClockFormat.format(context, it, locale) } ?: raw
 
     /** Who was asked, as the start of a sentence. */
     private fun service(): String = when (IrisCloudPreferences.provider(context)) {

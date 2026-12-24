@@ -8,6 +8,7 @@ import app.iris.agent.AgentTexts
 import app.iris.agent.AgentTurns
 import app.iris.agent.Connection
 import app.iris.agent.DefaultModel
+import app.iris.agent.HiddenNames
 import app.iris.agent.PlainText
 import app.iris.agent.Thinking
 import app.iris.agent.host.HostTurn
@@ -15,10 +16,14 @@ import app.iris.agent.host.TurnView
 import app.iris.brain.BrainRuntime
 import app.iris.core.CoreReply
 import app.iris.core.EntryCards
+import app.iris.persona.PersonaChoice
+import app.iris.persona.Personas
 import app.iris.skills.OnlineService
 import app.iris.skills.Polite
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import org.stypox.dicio.iris.memory.MemoryDoc
@@ -100,7 +105,9 @@ internal class AgentAnswers(
         val request = JSONObject().put("text", input.trim()).put("lang", lang).put("online", Connection.online(context))
             .put("settings", settings).put("options", AgentSettings.options(context))
             .put("memory", if (online && MemoryStore.useMemory(context)) MemoryDoc.forPrompt(MemoryStore.read(context)) else "")
+            .put("persona", PersonaChoice.request(context))
             .put("history", if (online) history.forModel(AgentSettings.modelId(settings)) else JSONArray())
+            .putOpt("privacy", if (online) HiddenNames.forCore(context) else null)
         questions.closeUnseen()
         val open = questions.all()
         val asked = questions.last()
@@ -110,6 +117,7 @@ internal class AgentAnswers(
         status.value = null
         // the settings say so, and the next request is asked as they show it
         (answered as? AgentResult.Turn)?.done?.unknownLevel?.let { Thinking.turnOff(context, it) }
+        if ((answered as? AgentResult.Turn)?.done?.personaFellBack == true) withContext(Dispatchers.IO) { PersonaChoice.settle(context, Personas.load(lang)) }
         return when (val result = answered) {
             null -> null
             is AgentResult.Local -> {

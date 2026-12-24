@@ -41,6 +41,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.iris.agent.AiConsent
 import app.iris.agent.NoModel
 import app.iris.ui.AiModeChoice
+import app.iris.ui.HideNames
 import app.iris.ui.OnlineConsentDialog
 import com.anisync.android.R
 import com.anisync.android.presentation.settings.SettingsGroup
@@ -115,8 +116,10 @@ internal fun AiProviderBody(
     if (state.limit == null) {
         SettingsSectionLabel(stringResource(R.string.ai_section_routing))
         SettingsGroup { AiModeChoice(state.mode, viewModel::setMode) }
+        HideNames(state, viewModel)
     } else {
         TalkRouting()
+        if (state.hideNames) Note(stringResource(R.string.ai_hide_names_talks))
         if (state.limit == NoModel.E2EE) Note(stringResource(R.string.ai_mode_needs_no_e2ee))
     }
 
@@ -137,7 +140,7 @@ internal fun AiProviderBody(
     }
     Note(stringResource(if (state.limit == null) R.string.ai_research_explain_desc else R.string.ai_research_explain_talks))
 
-    Organizing(open)
+    Organizing(paused = state.hideNames && state.limit == null, open)
 
     SettingsSectionLabel(stringResource(R.string.ai_section_memory))
     SettingsGroup {
@@ -220,7 +223,7 @@ private fun TalkRouting() {
 }
 
 @Composable
-private fun Organizing(open: (AiSheet) -> Unit) {
+private fun Organizing(paused: Boolean, open: (AiSheet) -> Unit) {
     val context = LocalContext.current
     var organize by remember { mutableStateOf(IrisCloudPreferences.aiOrganize(context)) }
     var confirm by remember { mutableStateOf(IrisCloudPreferences.aiOrganizeConfirm(context)) }
@@ -228,16 +231,17 @@ private fun Organizing(open: (AiSheet) -> Unit) {
     SettingsSectionLabel(stringResource(R.string.ai_section_organize))
     SettingsGroup {
         SwitchSettingsItem(icon = Icons.Outlined.AutoFixHigh, title = stringResource(R.string.ai_organize_title), subtitle = stringResource(R.string.ai_organize_desc),
-            checked = organize, onCheckedChange = { organize = it; IrisCloudPreferences.setAiOrganize(context, it) })
+            checked = organize, enabled = !paused, onCheckedChange = { organize = it; IrisCloudPreferences.setAiOrganize(context, it) })
         // the rest only matters while tidying up is on
         SwitchSettingsItem(icon = Icons.Outlined.Checklist, title = stringResource(R.string.ai_organize_confirm_title), subtitle = stringResource(R.string.ai_organize_confirm_desc),
-            checked = confirm, enabled = organize, onCheckedChange = { confirm = it; IrisCloudPreferences.setAiOrganizeConfirm(context, it) })
+            checked = confirm, enabled = organize && !paused, onCheckedChange = { confirm = it; IrisCloudPreferences.setAiOrganizeConfirm(context, it) })
         SwitchSettingsItem(icon = Icons.AutoMirrored.Outlined.PlaylistAdd, title = stringResource(R.string.ai_new_lists_title), subtitle = stringResource(R.string.ai_new_lists_desc),
-            checked = newLists, enabled = organize, onCheckedChange = { newLists = it; IrisCloudPreferences.setAiNewLists(context, it) })
+            checked = newLists, enabled = organize && !paused, onCheckedChange = { newLists = it; IrisCloudPreferences.setAiNewLists(context, it) })
         val rules = IrisCloudPreferences.aiRules(context)
         SettingsItem(icon = Icons.AutoMirrored.Outlined.Rule, title = stringResource(R.string.ai_rules_title), subtitle = rules.ifBlank { stringResource(R.string.ai_rules_desc) },
-            enabled = organize, onClick = { open(AiSheet.RULES) })
+            enabled = organize && !paused, onClick = { open(AiSheet.RULES) })
     }
+    if (paused && organize) Note(stringResource(R.string.ai_organize_paused))
 }
 
 @Composable
