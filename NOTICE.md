@@ -46,7 +46,7 @@ retain their own licenses and attribution requirements.
 
 ## Libraries (Apache-2.0 unless noted)
 AndroidX (Compose, Material 3 and adaptive, Navigation, Lifecycle, WebKit, Security Crypto, Biometric), Kotlin and kotlinx
-(serialization, collections-immutable), Dagger/Hilt, Coil, OkHttp, exp4j, MaterialKolor, Reorderable, KSP, jsoup (MIT),
+(serialization, collections-immutable), Dagger/Hilt, Coil, OkHttp, exp4j, MaterialKolor, Reorderable, KSP, jsoup (MIT), JetBrains Markdown,
 ONNX Runtime (MIT), Material icons (Apache-2.0). LeakCanary is a debug-only dependency and is not part of release builds.
 The complete list with versions is in the app under **Settings, About, Open source licenses**.
 

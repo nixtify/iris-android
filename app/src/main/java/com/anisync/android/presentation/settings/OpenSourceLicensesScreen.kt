@@ -91,6 +91,12 @@ private val libraries = listOf(
         url = "https://jsoup.org"
     ),
     OpenSourceLibrary(
+        name = "JetBrains Markdown",
+        version = "0.7.18",
+        license = "Apache License 2.0",
+        url = "https://github.com/JetBrains/markdown"
+    ),
+    OpenSourceLibrary(
         name = "OkHttp",
         version = "4.12.0",
         license = "Apache License 2.0",

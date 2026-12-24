@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Buttons above the keyboard while a note is written; read out by TalkBack. -->
+    <string name="notes_format_heading">Heading</string>
+    <string name="notes_format_bold">Bold</string>
+    <string name="notes_format_italic">Italic</string>
+    <string name="notes_format_check">Checkbox</string>
+    <string name="notes_format_bullet">Bulleted list</string>
+    <string name="notes_format_number">Numbered list</string>
+    <string name="notes_format_indent">Indent</string>
+    <!-- After a tap on a link in a note. The address stands below. -->
+    <string name="notes_link_ask">Open this address?</string>
+    <string name="notes_link_differs">The link leads somewhere else than its text says, or hides where it leads.</string>
+    <string name="notes_link_refused">Iris does not open this kind of link</string>
+    <string name="notes_link_no_app">No app can open this link</string>
+    <string name="notes_link_open">Open</string>
+    <string name="notes_link_close">Close</string>
+</resources>
