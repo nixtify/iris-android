@@ -20,6 +20,7 @@ internal class PhoneActions(
     private val context: Context,
     private val conv: Conversation,
     private val contacts: ContactsService,
+    private val own: OwnActions,
 ) {
     fun launch(pkg: String?, url: String?): Boolean = when {
         pkg != null -> try { context.packageManager.getLaunchIntentForPackage(pkg)?.let { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true } ?: false } catch (_: Exception) { false }
@@ -53,7 +54,7 @@ internal class PhoneActions(
      * The [answer] to the question which of [entries] to call. When it leaves several, or has a word that is not from the one it leaves,
      * these are asked about. A yes is an answer when there is one entry. Null: it names none of them.
      */
-    fun choose(entries: List<ChatCard.Contacts.Entry>, answer: String, de: Boolean): Reply? {
+    suspend fun choose(entries: List<ChatCard.Contacts.Entry>, answer: String, de: Boolean): Reply? {
         val read = PickTalk.read(answer, entries.map(::option))
         val left = read.left.map { entries[it] }
         return when {
@@ -82,9 +83,9 @@ internal class PhoneActions(
 
     fun option(e: ChatCard.Contacts.Entry) = Entity("contact", e.name, mapOf("label" to e.label.orEmpty(), "number" to e.number))
 
-    fun callEntry(e: ChatCard.Contacts.Entry, de: Boolean): Reply {
+    suspend fun callEntry(e: ChatCard.Contacts.Entry, de: Boolean): Reply {
         conv.pending = null
-        val result = contacts.call(e.number)
+        val result = own.reported("call.start", "contact" to e.name, nothing = { it == ContactsService.CallResult.FAILED }) { contacts.call(e.number) }
         val say = when (result) {
             ContactsService.CallResult.FAILED -> if (de) "Die Telefon-App hat sich nicht öffnen lassen." else "I could not open the phone app."
             ContactsService.CallResult.DIRECT -> if (de) listOf("Ich rufe ${e.name} an.", "${e.name} wird angerufen.").random() else listOf("Calling ${e.name}.", "Dialling ${e.name} now.").random()
