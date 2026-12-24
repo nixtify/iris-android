@@ -11,7 +11,7 @@ data class UpNext(
     /** The calendar was read and has nothing at all today, and no other part has anything either. */
     val free: Boolean,
     /** The parts that are set up and could not be read: without a word a missing timetable looks like a day off. */
-    val unreadable: List<Part>,
+    val unreadable: Map<Part, Reading.Unreadable>,
 ) {
     /** @param tomorrow the entry is not today's, and has to say so. */
     data class Row(val entry: DayEntry, val tomorrow: Boolean = false)
@@ -36,7 +36,7 @@ data class UpNext(
             return UpNext(
                 rows = (if (nothingLeft) rows + tomorrow(all, day.plusDays(1), now, zone) else rows).take(MOST),
                 free = nothingLeft && today[Part.EVENTS] is Reading.Known && whole.isEmpty() && all.none { it.part != Part.ALARM && it.day(zone) == day },
-                unreadable = Part.entries.filter { today[it] is Reading.Unreadable },
+                unreadable = Part.entries.mapNotNull { part -> (today[part] as? Reading.Unreadable)?.let { part to it } }.toMap(),
             )
         }
 

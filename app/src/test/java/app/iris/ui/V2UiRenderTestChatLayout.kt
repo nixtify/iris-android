@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.width
 import androidx.test.core.app.ApplicationProvider
 import app.iris.agent.AgentText
 import app.iris.assistant.ChatCard
+import app.iris.skills.Glance
 import app.iris.assistant.LessonMark
 import app.iris.assistant.Reply
 import app.iris.assistant.StatusKind
@@ -263,7 +264,7 @@ class V2UiRenderTestChatLayout {
             ChatCard.Weather("Musterstadt", "Heute", WeatherKind.CLOUD, "Bewölkt", "4°", "1° bis 6°", 60),
             ChatCard.WeatherWeek("Musterstadt", "Diese Woche", listOf("Do", "Fr", "Sa").map { ChatCard.WeatherWeek.Day(it, WeatherKind.RAIN, "6°", "1°", 40, it == "Fr") }),
             ChatCard.WeatherHourly("Musterstadt", (0..5).map { ChatCard.WeatherHourly.Point(it, "${14 + it}", 4 - it / 2, "${4 - it / 2}°", WeatherKind.CLOUD, 20) }, 0),
-            ChatCard.Overview(TodayStage.day()),
+            ChatCard.Overview(Glance("Mittwoch, 23. Dezember", TodayStage.Cloudy, TodayStage.Events, "06:30 Uhr")),
             ChatCard.Lyrics("Beispiellied", "Beispielband", null, "La la la"),
             ChatCard.Status(StatusKind.BATTERY, "80 %", null, .8f),
             ChatCard.Room("Nächste Stunde", "Biologie", "B12", "Frau Muster", "10:45–11:30", LessonMark.REGULAR, null),

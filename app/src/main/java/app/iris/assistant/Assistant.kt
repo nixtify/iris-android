@@ -94,8 +94,6 @@ class Assistant internal constructor(
     private val questions = OpenQuestions(context, conv, log, intents, frames, calendarAnswers, anime, phone, answers, lookups, favorites, organizing, rerun = { respondInternal(it) })
     private val brain = BrainTurn(context, conv, log, ai, frames, questions, ShownAnswers(conv, log))
 
-    suspend fun glance(): Glance = overview.glance(Locale.getDefault().let { if (it.language == "de") Locale.GERMAN else Locale.ENGLISH })
-
     /** True while Iris has asked something back and waits for the answer (so voice mode can reopen the microphone). */
     val awaitingAnswer: Boolean get() = conv.awaitingAnswer
 

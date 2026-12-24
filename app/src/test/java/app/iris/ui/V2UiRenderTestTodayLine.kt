@@ -16,10 +16,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
-import app.iris.skills.Glance
+import app.iris.today.DayNow
 import app.iris.ui.TodayStage.Companion.day
 import app.iris.ui.today.LeastTitle
-import app.iris.ui.today.Today
 import app.iris.ui.today.TodayLine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -41,11 +40,10 @@ class V2UiRenderTestTodayLine {
     private fun placed(what: SemanticsMatcher) = compose.onAllNodes(what).fetchSemanticsNodes().any { it.layoutInfo.isPlaced }
 
     /** What is shown at each width on the way from wide to narrow, without repetitions. */
-    private fun narrowing(glance: Glance, fontScale: Float, narrowest: Int, title: String, time: String?): List<String> {
-        val today = Today.of(glance, System.currentTimeMillis())!!
+    private fun narrowing(day: DayNow, fontScale: Float, narrowest: Int, title: String, time: String?): List<String> {
         compose.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
-                com.anisync.android.ui.theme.AppTheme(darkTheme = false, dynamicColor = false) { TodayLine(today, Modifier.size(width.dp, 48.dp)) }
+                com.anisync.android.ui.theme.AppTheme(darkTheme = false, dynamicColor = false) { TodayLine(day, Modifier.size(width.dp, 48.dp)) }
             }
         }
         val shown = mutableListOf<String>()
@@ -66,10 +64,10 @@ class V2UiRenderTestTodayLine {
 
     private val inOrder = listOf("icon temperature time title", "temperature time title", "time title")
 
-    @Test fun firstTheIconGoesThenTheTemperature() = assertEquals(inOrder, narrowing(day(), 1f, 100, "Biologie, Raum B12", "10:45"))
+    @Test fun firstTheIconGoesThenTheTemperature() = assertEquals(inOrder, narrowing(day(), 1f, 100, "Biologie · Raum B12", "10:45"))
 
-    @Test fun inTheSameOrderWithLargeText() = assertEquals(inOrder, narrowing(day(), 1.6f, 130, "Biologie, Raum B12", "10:45"))
+    @Test fun inTheSameOrderWithLargeText() = assertEquals(inOrder, narrowing(day(), 1.6f, 130, "Biologie · Raum B12", "10:45"))
 
     @Test fun withoutAnEventItIsAboutTheWeatherAndTheDescriptionGoesFirst() =
-        assertEquals(listOf("icon temperature title", "icon temperature"), narrowing(day(events = emptyList()), 1f, 80, TodayStage.Cloudy.condition, null))
+        assertEquals(listOf("icon temperature title", "icon temperature"), narrowing(day(rows = emptyList()), 1f, 80, TodayStage.Cloudy.condition, null))
 }

@@ -39,7 +39,14 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.iris.assistant.ChatCard
 import app.iris.assistant.WeatherKind
-import app.iris.skills.Glance
+import app.iris.skills.WeatherService
+import app.iris.today.DayEntry
+import app.iris.today.DayNow
+import app.iris.today.DayWeather
+import app.iris.today.Part
+import app.iris.today.Reading
+import app.iris.today.Time
+import app.iris.today.UpNext
 import app.iris.ui.header.HeaderReopen
 import app.iris.ui.motion.LocalMotionLevel
 import app.iris.ui.motion.MotionLevel
@@ -55,12 +62,16 @@ import com.anisync.android.presentation.home.Speaker
 import com.anisync.android.presentation.home.rememberChatFollow
 import com.anisync.android.presentation.util.LocalAppSettings
 import com.anisync.android.ui.theme.AppTheme
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
 import org.stypox.dicio.iris.overview.OverviewEvent
 
 /** The chat under its header as Home puts it together, with a day and lines moved by hand. Everything in it is invented. */
 class TodayStage(private val compose: ComposeContentTestRule, private val settings: AppSettings) {
     val lines = mutableStateListOf<Line>()
-    var glance by mutableStateOf<Glance?>(null)
+    var today by mutableStateOf<DayNow?>(null)
     var keyboard by mutableStateOf(false)
     /** What of the keyboard the list's bottom still has although it is gone: in the app the controls follow it down. */
     var keyboardRest by mutableFloatStateOf(0f)
@@ -84,7 +95,7 @@ class TodayStage(private val compose: ComposeContentTestRule, private val settin
                 // The keyboard's place, as the insets would tell it.
                 val below = if (keyboard) 260.dp else keyboardRest.dp
                 ChatWithToday(
-                    glance, list, follow, keyboard, bottom.dp, reopen, onWeek = { weeks++ },
+                    today, list, follow, keyboard, bottom.dp, reopen, onWeek = { weeks++ },
                     modifier = Modifier.background(page).testTag("screen"),
                     actions = {
                         IconButton({}) { Icon(Icons.Outlined.NotificationsActive, "Erinnerungen") }
@@ -140,6 +151,15 @@ class TodayStage(private val compose: ComposeContentTestRule, private val settin
         const val BAR = 64f
         val Cloudy = ChatCard.Weather("Musterstadt", "Heute", WeatherKind.CLOUD, "Bewölkt, ab 14 Uhr Regen", "4°", "1° bis 6°", 60)
         val Events = listOf(OverviewEvent("Biologie, Raum B12", "10:45", false), OverviewEvent("Zahnarzt", "15:30", false), OverviewEvent("Training", "18:00", false))
-        fun day(weather: ChatCard.Weather? = Cloudy, events: List<OverviewEvent>? = Events, alarm: String? = "06:30 Uhr") = Glance("Mittwoch, 23. Dezember", weather, events, alarm)
+        /** A Wednesday. */
+        val Date: LocalDate = LocalDate.of(2026, 12, 23)
+        fun at(time: String, day: LocalDate = Date): Instant = day.atTime(LocalTime.parse(time)).atZone(ZoneId.systemDefault()).toInstant()
+        fun row(part: Part, title: String, time: String) = UpNext.Row(DayEntry(part, title, Time.At(at(time))))
+        val Next = listOf(
+            UpNext.Row(DayEntry(Part.LESSONS, "Biologie", Time.At(at("10:45"), at("11:30")), place = "Raum B12")),
+            row(Part.EVENTS, "Zahnarzt", "15:30"), row(Part.REMINDERS, "Sporttasche packen", "18:00"),
+        )
+        fun day(weather: ChatCard.Weather? = Cloudy, rows: List<UpNext.Row> = Next, notice: WeatherService.Notice? = null, free: Boolean = rows.isEmpty(), unreadable: Map<Part, Reading.Unreadable> = emptyMap()) =
+            DayNow(Date, DayWeather(weather, notice), UpNext(rows, free, unreadable))
     }
 }

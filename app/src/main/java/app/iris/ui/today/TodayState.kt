@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import app.iris.today.DayNow
 import app.iris.ui.header.CollapsibleHeaderState
 import app.iris.ui.header.HeaderReopen
 import app.iris.ui.header.rememberCollapsibleHeaderState
@@ -130,7 +131,7 @@ class TodayState internal constructor(settled: Boolean, byHand: Boolean, openPx:
 
 /** @param reopen the one place that says when the header opens again on the way back to older lines. */
 @Composable
-internal fun rememberTodayState(list: LazyListState, follow: ChatFollow, today: Today?, keyboard: Boolean, bottomAtRest: Dp, barHeight: Dp, reopen: HeaderReopen): TodayState {
+internal fun rememberTodayState(list: LazyListState, follow: ChatFollow, today: DayNow?, keyboard: Boolean, bottomAtRest: Dp, barHeight: Dp, reopen: HeaderReopen): TodayState {
     val state = rememberSaveable(saver = TodayState.Saver) { TodayState(false, false, 0) }
     val density = LocalDensity.current
     val barPx = with(density) { barHeight.roundToPx() }

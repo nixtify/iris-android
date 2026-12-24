@@ -108,12 +108,12 @@ class UpNextTest : StringSpec({
     }
 
     "nothing at all is a free day, and what could not be read is named instead" {
-        day().at("12:00") shouldBe UpNext(emptyList(), free = true, unreadable = emptyList())
+        day().at("12:00") shouldBe UpNext(emptyList(), free = true, unreadable = emptyMap())
         val unreachable = day().with(Part.LESSONS, Reading.Unreadable(Reading.Why.NOT_REACHED, Reading.Known(listOf(school[2]), at("07:40"))))
-        unreachable.at("11:00").run { titles() shouldBe listOf("Sport"); unreadable shouldBe listOf(Part.LESSONS); free shouldBe false }
-        Today().at("12:00") shouldBe UpNext(emptyList(), free = false, unreadable = emptyList())
+        unreachable.at("11:00").run { titles() shouldBe listOf("Sport"); unreadable.keys.toList() shouldBe listOf(Part.LESSONS); free shouldBe false }
+        Today().at("12:00") shouldBe UpNext(emptyList(), free = false, unreadable = emptyMap())
         day(event("Frühsport", "06:00", "07:00")).at("12:00").free shouldBe false
-        day().with(Part.EVENTS, Reading.Unreadable(Reading.Why.NO_ACCESS)).at("12:00").run { free shouldBe false; unreadable shouldBe listOf(Part.EVENTS) }
+        day().with(Part.EVENTS, Reading.Unreadable(Reading.Why.NO_ACCESS)).at("12:00").run { free shouldBe false; unreadable.keys.toList() shouldBe listOf(Part.EVENTS) }
     }
 
     "between two changes nothing changes, also on the days the clocks do" {

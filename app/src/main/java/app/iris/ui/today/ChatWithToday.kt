@@ -29,7 +29,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.iris.skills.Glance
+import app.iris.today.DayNow
 import app.iris.ui.header.CollapsibleHeaderLayout
 import app.iris.ui.header.HeaderReopen
 import com.anisync.android.presentation.home.ChatFollow
@@ -45,7 +45,7 @@ import com.anisync.android.presentation.home.ChatFollow
  */
 @Composable
 fun ChatWithToday(
-    glance: Glance?,
+    day: DayNow?,
     list: LazyListState,
     follow: ChatFollow,
     keyboard: Boolean,
@@ -56,7 +56,7 @@ fun ChatWithToday(
     modifier: Modifier = Modifier,
     content: @Composable (topPadding: Dp) -> Unit,
 ) {
-    val today = rememberToday(glance)
+    val today = day?.takeIf { it.saysSomething }
     val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val bar = statusBar + BarHeight
     val state = rememberTodayState(list, follow, today, keyboard, bottomAtRest, bar, reopen)

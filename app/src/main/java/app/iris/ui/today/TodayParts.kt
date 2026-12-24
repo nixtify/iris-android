@@ -34,21 +34,19 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.iris.assistant.WeatherKind
-import app.iris.skills.ClockFormat
 import app.iris.skills.WeatherService
+import app.iris.today.DayNow
 import com.anisync.android.R
 import app.iris.ui.weather.SunPlace
 import app.iris.ui.weather.WeatherSky
 import app.iris.ui.weather.onSky
-import org.stypox.dicio.iris.overview.OverviewEvent
-import java.time.Instant
-import java.time.ZoneId
-import java.util.Locale
 
 /* The pieces of the header: the weather area and the rows of the open one, and the line of the collapsed one. */
 
@@ -63,32 +61,26 @@ internal fun WeatherKind.icon(): ImageVector = when (this) {
     WeatherKind.FOG -> Icons.Outlined.Dehaze
 }
 
-/** "15:30", in the clock the app writes everywhere, or "All day". */
-@Composable
-internal fun OverviewEvent.time(): String {
-    if (allDay) return stringResource(R.string.glance_all_day)
-    val context = LocalContext.current
-    return begin?.let { ClockFormat.format(context, Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalTime(), Locale.getDefault()) } ?: timeText.orEmpty()
-}
-
 /** Digits of one width, so that times stand under each other. */
 private val TextStyle.tabular get() = copy(fontFeatureSettings = "tnum")
 
 /** The date with the weather on its sky, or on a plain surface with what is missing. [moving] draws the sky that moves. */
 @Composable
-internal fun TodayDay(today: Today, moving: Boolean, onWeek: () -> Unit, modifier: Modifier = Modifier) {
-    val weather = today.weather
+internal fun TodayDay(today: DayNow, moving: Boolean, onWeek: () -> Unit, modifier: Modifier = Modifier) {
+    val weather = today.weather?.card
     val type = MaterialTheme.typography
     val content = if (weather != null) Color.White else MaterialTheme.colorScheme.onSurface
     val page = modifier.fillMaxWidth().clip(DayShape)
     val texts: @Composable () -> Unit = {
         Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
-                Text(today.date, Modifier.onSky(), color = content, style = if (weather != null) type.labelLarge else type.titleMedium)
+                Text(today.dateText(), Modifier.onSky(), color = content, style = if (weather != null) type.labelLarge else type.titleMedium)
                 if (weather != null) {
                     Text(weather.city, Modifier.onSky(), color = content, style = type.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(listOfNotNull(weather.condition, weather.range).joinToString(" · "), Modifier.onSky(), color = content, style = type.bodyMedium)
-                } else today.notice?.let { Text(stringResource(it.text()), color = MaterialTheme.colorScheme.onSurfaceVariant, style = type.bodyMedium) }
+                    // With large text it would take the room of what comes next; the whole of it is a tap away.
+                    val lines = if (today.next.rows.isEmpty() && today.next.unreadable.isEmpty()) Int.MAX_VALUE else 1
+                    Text(listOfNotNull(weather.condition, weather.range).joinToString(" · "), Modifier.onSky(), color = content, style = type.bodyMedium, maxLines = lines, overflow = TextOverflow.Ellipsis)
+                } else today.weather?.notice?.let { Text(stringResource(it.text()), color = MaterialTheme.colorScheme.onSurfaceVariant, style = type.bodyMedium) }
             }
             if (weather != null) {
                 val style = if (weather.temperatureIsRange) type.headlineMedium else type.displayMedium
@@ -107,27 +99,56 @@ private fun WeatherService.Notice.text(): Int = when (this) {
     WeatherService.Notice.STALE -> R.string.glance_weather_stale
 }
 
-/** @param lines more than one where the end of [text] is what counts. */
+/**
+ * One thing of the day. The title stands beside the time, or below it when there is less than [LeastBeside] left for it.
+ *
+ * @param lines how many lines the title may take: more than one where what stands at its end must not be lost.
+ * @param quiet not a thing of the day but a word about it; smaller, and whole, because its end counts too.
+ */
 @Composable
-internal fun TodayRow(icon: ImageVector, text: String, modifier: Modifier = Modifier, time: String? = null, lines: Int = 1) {
+internal fun TodayRow(icon: ImageVector, text: AnnotatedString, modifier: Modifier = Modifier, time: String? = null, quiet: Boolean = false, lines: Int = 1) {
     Surface(modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Icon(icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (time != null) Text(time, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge.tabular, maxLines = 1)
-            Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = lines, overflow = TextOverflow.Ellipsis)
+            Beside(
+                Modifier.weight(1f), 12.dp,
+                { if (time != null) Text(time, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge.tabular, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                {
+                    if (quiet) Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    else Text(text, style = MaterialTheme.typography.bodyLarge, maxLines = lines, overflow = TextOverflow.Ellipsis)
+                },
+            )
         }
     }
 }
 
+/** [first] and [second] next to each other, or one below the other when [second] would be cut to less than [LeastBeside]. */
+@Composable
+private fun Beside(modifier: Modifier, gap: Dp, first: @Composable () -> Unit, second: @Composable () -> Unit) {
+    Layout(listOf(first, second), modifier) { (firsts, seconds), constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val a = firsts.firstOrNull()?.measure(loose)
+        val indent = if (a == null) 0 else a.width + gap.roundToPx()
+        val title = seconds.first()
+        val beside = constraints.maxWidth - indent >= minOf(title.maxIntrinsicWidth(constraints.maxHeight), LeastBeside.roundToPx())
+        val b = title.measure(if (beside) loose.copy(maxWidth = constraints.maxWidth - indent) else loose)
+        if (beside) {
+            val height = maxOf(a?.height ?: 0, b.height)
+            layout(constraints.maxWidth, height) { a?.placeRelative(0, (height - a.height) / 2); b.placeRelative(indent, (height - b.height) / 2) }
+        } else layout(constraints.maxWidth, a!!.height + b.height) { a.placeRelative(0, 0); b.placeRelative(0, a.height) }
+    }
+}
+
 /**
- * One line for the collapsed header: weather icon, temperature, the next event. With less than [LeastTitle] left for the event's
- * title, first the icon goes, then the temperature; the time and the beginning of the title always stay. Without an event the
+ * One line for the collapsed header: weather icon, temperature, what comes next. With less than [LeastTitle] left for its
+ * title, first the icon goes, then the temperature; the time and the beginning of the title always stay. Without one the
  * line is about the weather, and what does not fit is its description.
  */
 @Composable
-internal fun TodayLine(today: Today, modifier: Modifier = Modifier) {
-    val event = today.next
-    val weather = today.weather
+internal fun TodayLine(today: DayNow, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val event = today.next.rows.firstOrNull()
+    val weather = today.weather?.card
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     val type = MaterialTheme.typography
     Layout(
@@ -135,8 +156,8 @@ internal fun TodayLine(today: Today, modifier: Modifier = Modifier) {
             { if (weather != null) Icon(weather.kind.icon(), null, Modifier.size(24.dp).testTag("today-line-icon"), tint = LocalContentColor.current) },
             { if (weather != null) Text(weather.temperature, style = type.titleMedium.tabular, maxLines = 1, softWrap = false) },
             { Text("·", color = soft, style = type.titleSmall) },
-            { if (event != null && !event.allDay) Text(event.time(), color = soft, style = type.titleSmall.tabular, maxLines = 1, softWrap = false) },
-            { (event?.title ?: weather?.condition)?.let { Text(it, color = soft, style = type.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+            { if (event != null && event.timeInBar) Text(event.time(context, today.date), color = soft, style = type.titleSmall.tabular, maxLines = 1, softWrap = false) },
+            { (event?.entry?.title(context) ?: weather?.condition?.let(::AnnotatedString))?.let { Text(it, color = soft, style = type.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
         ),
         modifier,
     ) { (icons, temperatures, dots, times, titles), constraints ->
@@ -166,10 +187,4 @@ internal fun TodayLine(today: Today, modifier: Modifier = Modifier) {
 }
 
 internal val LeastTitle = 64.dp
-
-/** Everything the line may have had to leave out, for a screen reader. */
-@Composable
-internal fun Today.spoken(): String = listOfNotNull(
-    weather?.let { "${it.condition}, ${it.temperature}" },
-    next?.let { "${it.time()} ${it.title}" },
-).joinToString(". ").ifEmpty { stringResource(R.string.home_title) }
+private val LeastBeside = 112.dp

@@ -34,7 +34,6 @@ import androidx.compose.ui.unit.dp
 import app.iris.assistant.ChatCard
 import app.iris.assistant.WeatherKind
 import app.iris.skills.Glance
-import app.iris.ui.today.Today
 import app.iris.ui.today.TodayDay
 import app.iris.ui.weather.SkyTexts
 import app.iris.ui.weather.SunPlace
@@ -71,8 +70,8 @@ class V2UiRenderTestWeatherContrast {
     private val hours get() = List(8) { ChatCard.WeatherHourly.Point(it, "${10 + it}:00", it % 4, "${it % 4}°", kind, 10) }
     /** Everything that puts text on a sky, with as much of it as there can be. */
     private val cards = mapOf<String, Pair<SunPlace, @Composable () -> Unit>>(
-        "Today" to (SunPlace.CORNER to { TodayDay(Today("Donnerstag, 24. Dezember", weather, null, emptyList(), false, null, null), true, {}) }),
-        "Today, a range" to (SunPlace.CORNER to { TodayDay(Today("Donnerstag, 24. Dezember", weather.copy(temperature = "-12° / -4°", range = null, temperatureIsRange = true), null, emptyList(), false, null, null), true, {}) }),
+        "Today" to (SunPlace.CORNER to { TodayDay(TodayStage.day(weather, emptyList()), true, {}) }),
+        "Today, a range" to (SunPlace.CORNER to { TodayDay(TodayStage.day(weather.copy(temperature = "-12° / -4°", range = null, temperatureIsRange = true), emptyList()), true, {}) }),
         "Weather" to (SunPlace.BESIDE_TITLE to { WeatherCard(weather) }),
         "Week" to (SunPlace.BESIDE_TITLE to { WeatherWeekCard(ChatCard.WeatherWeek("Musterstadt an der Langen Aue", "Die nächsten sieben Tage in deiner Nähe", days)) }),
         "Hours" to (SunPlace.BESIDE_TITLE to { WeatherHourlyCard(ChatCard.WeatherHourly("Musterstadt an der Langen Aue", hours, 2)) }),

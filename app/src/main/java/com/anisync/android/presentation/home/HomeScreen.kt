@@ -106,8 +106,8 @@ fun HomeScreen(
 
     val heard by viewModel.heard.collectAsStateWithLifecycle()
     val voiceSession by viewModel.voiceSession.collectAsStateWithLifecycle()
-    val glance by viewModel.glance.collectAsStateWithLifecycle()
-    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { viewModel.refreshGlance(); viewModel.replanLocalEntries() }
+    val today = app.iris.ui.today.followToday()
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { viewModel.replanLocalEntries() }
     val draft = viewModel.draft
     val greeting = remember {
         val lang = if (java.util.Locale.getDefault().language == "de") "de" else "en"
@@ -198,7 +198,7 @@ fun HomeScreen(
 
     val weekAsk = stringResource(R.string.glance_week_query)
     ChatWithToday(
-        glance = glance,
+        day = today,
         list = listState,
         follow = chatFollow,
         keyboard = imeVisible,
