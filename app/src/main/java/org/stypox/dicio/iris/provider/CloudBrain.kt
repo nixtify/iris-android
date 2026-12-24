@@ -109,6 +109,15 @@ object CloudBrain {
 
     suspend fun listModels(context: Context): List<OpenRouterModel> = client.models(IrisCloudPreferences.apiKey(context))
 
+    /** How many models the user's own server lists. It is asked at its own address, with its own key, and only after the user's yes to it. */
+    suspend fun ownServerModels(context: Context): Int {
+        requireOn(context)
+        requireAgreed(AiConsent.given(context, CloudProviderId.CUSTOM, AiConsent.Use.RESEARCH))
+        val url = IrisCloudPreferences.customUrl(context)
+        if (!IrisCloudPreferences.validCustomUrl(url)) throw CloudException(CloudFailure.SETUP)
+        return client.modelCount(IrisCloudPreferences.customKey(context, url), "$url/models")
+    }
+
     private fun requireOn(context: Context) { if (!LumoPreferences.isEnabled(context)) throw LumoUnavailable("disabled") }
     private fun requireAgreed(yes: Boolean) { if (!yes) throw CloudException(CloudFailure.SETUP) }
 
@@ -148,7 +157,7 @@ object CloudBrain {
                 val url = IrisCloudPreferences.customUrl(context)
                 if (!IrisCloudPreferences.validCustomUrl(url)) throw CloudException(CloudFailure.SETUP)
                 val id = model.ifBlank { IrisCloudPreferences.customModel(context) }.ifBlank { throw CloudException(CloudFailure.NO_MODEL) }
-                client.complete(IrisCloudPreferences.customKey(context), OpenRouterProtocol.requestBody(id, system, history, user, denyDataCollection = false), "$url/chat/completions")
+                client.complete(IrisCloudPreferences.customKey(context, url), OpenRouterProtocol.requestBody(id, system, history, user, denyDataCollection = false), "$url/chat/completions")
             }
             CloudProviderId.VENICE -> venice(context, model.ifBlank { IrisCloudPreferences.veniceModel(context) }, system, history, user, allowed)
             CloudProviderId.LUMO -> throw CloudException(CloudFailure.SETUP)

@@ -26,9 +26,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.SkipNext
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.Button
@@ -150,26 +150,23 @@ object OnboardingAccents {
 fun OnboardingStepHeader(
     step: Int,
     total: Int,
-    onSkip: () -> Unit,
+    onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    onBack: (() -> Unit)? = null
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (onBack != null) {
-            // Same control the settings screens use: a default-size IconButton so the touch
-            // target and the glyph match the rest of the app rather than shrinking for the header.
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = stringResource(R.string.navigate_back),
-                    tint = MaterialTheme.colorScheme.onSurface
-                )
-            }
-            Spacer(modifier = Modifier.width(4.dp))
+        // Same control the settings screens use: a default-size IconButton so the touch
+        // target and the glyph match the rest of the app rather than shrinking for the header.
+        IconButton(onClick = onBack) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                contentDescription = stringResource(R.string.navigate_back),
+                tint = MaterialTheme.colorScheme.onSurface
+            )
         }
+        Spacer(modifier = Modifier.width(4.dp))
 
         val progressLabel = stringResource(R.string.onboarding_step_of, step, total)
         Text(text = "$step/$total", style = MaterialTheme.typography.labelLarge,
@@ -184,9 +181,6 @@ fun OnboardingStepHeader(
                 Box(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(color))
             }
         }
-        IconButton(onClick = onSkip) {
-            Icon(Icons.Outlined.SkipNext, stringResource(R.string.onboarding_skip))
-        }
     }
 }
 
@@ -198,7 +192,7 @@ fun OnboardingHeadline(text: String, modifier: Modifier = Modifier) {
         fontWeight = FontWeight.ExtraBold,
         lineHeight = 40.sp,
         color = MaterialTheme.colorScheme.onSurface,
-        modifier = modifier
+        modifier = modifier.semantics { heading() }
     )
 }
 

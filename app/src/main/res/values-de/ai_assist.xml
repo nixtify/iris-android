@@ -51,11 +51,16 @@
     <string name="ai_section_memory">Gedächtnis</string>
     <string name="ai_memory_link">Was Iris über dich weiß</string>
     <string name="ai_memory_link_desc">Einträge ansehen und löschen, Lernen ein- oder ausschalten.</string>
+    <string name="ai_custom_key_missing">Keiner gespeichert. Trag einen ein, falls dein Server einen braucht.</string>
+    <string name="ai_custom_key_kept">Ein Schlüssel ist gespeichert. Lass das Feld leer, um ihn zu behalten.</string>
+    <!-- %1$s: the address of the server so far, such as llm.example.org -->
+    <string name="ai_custom_key_other">Der gespeicherte Schlüssel gilt nur für %1$s und wird beim Speichern gelöscht. Trag den Schlüssel für die neue Adresse ein, falls dein Server einen braucht.</string>
     <string name="ai_check_connection">Verbindung prüfen</string>
     <string name="ai_check_detail">Lädt die Modellliste des Anbieters mit deinem Schlüssel. Es wird keine Frage gesendet.</string>
     <string name="ai_check_not_ready">Trage zuerst Schlüssel oder Serveradresse ein.</string>
     <string name="ai_check_running">Prüfe …</string>
     <string name="ai_check_failed">Nicht erreichbar, oder der Schlüssel wurde abgelehnt. Prüfe Schlüssel und Verbindung.</string>
+    <string name="ai_check_no_models">Der Server antwortet, nennt aber keine Modelle.</string>
     <string name="ai_check_ok">Funktioniert: %1$d Modelle verfügbar.</string>
 
     <!-- Who answers: the four modes, in the settings and in the question before anything goes online. -->

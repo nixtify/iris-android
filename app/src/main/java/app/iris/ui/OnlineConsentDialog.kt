@@ -22,10 +22,12 @@ import org.stypox.dicio.iris.provider.IrisCloudPreferences
 
 /**
  * The question before anything goes to an online AI: which service, what it is sent for this [use], whom it passes that on to. [onAllow] and
- * [onRefuse] are the two buttons; [onLater] is closing the question without an answer, which allows nothing.
+ * [onRefuse] are the two buttons; [onLater] is closing the question without an answer, which allows nothing. [billed]: the yes also covers
+ * that the service bills the requests.
  */
 @Composable
-fun OnlineConsentDialog(provider: CloudProviderId, onAllow: () -> Unit, onRefuse: () -> Unit, onLater: () -> Unit = onRefuse, again: Boolean = false, use: AiConsent.Use = AiConsent.Use.ASSISTANT) {
+fun OnlineConsentDialog(provider: CloudProviderId, onAllow: () -> Unit, onRefuse: () -> Unit, onLater: () -> Unit = onRefuse, again: Boolean = false, use: AiConsent.Use = AiConsent.Use.ASSISTANT,
+    billed: Boolean = false) {
     val context = LocalContext.current
     val name = serviceName(provider)
     // a model that can act takes over as much as the mode says, so the question names it
@@ -46,6 +48,7 @@ fun OnlineConsentDialog(provider: CloudProviderId, onAllow: () -> Unit, onRefuse
         Paragraph(stringResource(R.string.ai_consent_clear_text))
         if (research != null) Paragraph(stringResource(R.string.ai_consent_research, serviceName(research)))
         if (CloudProviderId.OPENROUTER in listOf(provider, research)) Paragraph(stringResource(R.string.ai_consent_passes_openrouter))
+        if (billed) Paragraph(stringResource(R.string.setup_ai_billed, name))
         if (acts) AiModeInQuestion(mode) { mode = it }
         Paragraph(stringResource(R.string.ai_consent_off))
     }

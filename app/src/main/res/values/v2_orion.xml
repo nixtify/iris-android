@@ -1,9 +1,5 @@
 <resources>
-    <string name="setup_selected">Selected</string>
-    <string name="setup_system_detail">Use Android\'s recognizer.</string>
-    <string name="setup_tts_system">Use Android\'s voice engine.</string>
     <string name="setup_tts_settings">Voice, language, voice data.</string>
-    <string name="setup_test">Try it</string>
     <string name="setup_testing">Testing …</string>
     <string name="setup_test_ok">Test completed</string>
     <string name="setup_test_failed">Test failed. Check service, language and data.</string>
@@ -11,7 +7,6 @@
     <string name="setup_assistant">Default assistant</string>
     <string name="setup_assistant_detail">Open Iris with the system gesture.</string>
     <string name="setup_exact">Precise reminders</string>
-    <string name="setup_exact_detail">Reminders on time.</string>
     <string name="orion_credit">Orion Store · UI components</string>
     <string name="orion_credit_detail">RookieEnough and contributors · GPL-3.0. Adapted motion, grouped controls and swipe interactions.</string>
     <string name="setup_selected_unchecked">Selected, not tested yet</string>

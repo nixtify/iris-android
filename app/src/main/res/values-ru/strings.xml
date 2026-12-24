@@ -75,7 +75,6 @@
     <string name="pane_resize_cycle">Переключить ширину панели списка</string>
     <string name="pane_resize_toggle">Свернуть или развернуть панель списка</string>
     <string name="onboarding_continue">Продолжить</string>
-    <string name="onboarding_skip">Пропустить</string>
     <string name="onboarding_step_of">ШАГ %1$d ИЗ %2$d</string>
     <string name="alert_retrying_in">Повтор через %1$d с</string>
     <string name="toast_title_validation">Изменение отклонено</string>

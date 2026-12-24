@@ -4,9 +4,12 @@ import android.app.Application
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.test.core.app.ApplicationProvider
@@ -73,5 +76,23 @@ class V2UiRenderTestFavorites {
         assertEquals(listOf("Seite 1", "Seite 2", "Seite 4", "Seite 5", "Seite 6"), favorites.all().map { it.name })
         compose.onNodeWithText("Seite 5").performTouchInput { swipeLeft() }; settle()
         assertEquals(listOf("Seite 1", "Seite 2", "Seite 4", "Seite 6"), favorites.all().map { it.name })
+    }
+
+    @Test fun whatWasDeletedComesBackToItsPlace() {
+        openSix()
+        val all = favorites.all()
+        fun soon() { compose.waitForIdle(); compose.mainClock.advanceTimeBy(1200); compose.waitForIdle() }
+        fun undo() { compose.onNodeWithText("Rückgängig").assertIsDisplayed().performClick(); settle() }
+        for (name in listOf("Seite 1", "Seite 3", "Seite 6")) {
+            compose.onNodeWithText(name).performTouchInput { swipeLeft() }; soon()
+            assertEquals(all.filter { it.name != name }, favorites.all())
+            undo()
+            assertEquals("swiped", all, favorites.all())
+            compose.onNodeWithText(name).assertIsDisplayed()
+            compose.onNodeWithContentDescription("„$name“ löschen").performClick(); soon()
+            assertEquals(all.filter { it.name != name }, favorites.all())
+            undo()
+            assertEquals("with the button", all, favorites.all())
+        }
     }
 }

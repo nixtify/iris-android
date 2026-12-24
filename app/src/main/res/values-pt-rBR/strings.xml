@@ -71,7 +71,6 @@
     <string name="pane_resize_cycle">Alternar largura do painel da lista</string>
     <string name="pane_placeholder_settings">Selecione uma configuração para ajustar por aqui</string>
     <string name="onboarding_continue">Continuar</string>
-    <string name="onboarding_skip">Pular</string>
     <string name="onboarding_step_of">PASSO %1$d DE %2$d</string>
     <string name="alert_retrying_in">Tentando novamente em %1$ds</string>
     <string name="toast_title_validation">Essa edição foi rejeitada</string>
