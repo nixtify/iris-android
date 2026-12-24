@@ -1,6 +1,8 @@
 package org.stypox.dicio.iris.untis
 
 import android.content.Context
+import app.iris.skills.StoredLogin
+import app.iris.skills.StoredLogin.Companion.anotherLogin
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
 import okhttp3.Callback
@@ -38,9 +40,10 @@ object UntisPrefs {
         require(school.trim().length in 1..80 && school.none { it.isISOControl() }) { "school" }
         require(user.trim().length in 1..120 && user.none { it.isISOControl() }) { "user" }
         require(password.length in 1..200) { "password" }
-        prefs(c).edit().putString("server", host).putString("school", school.trim()).putString("user", user.trim()).putString("password", secrets.encrypt(password)).apply()
+        prefs(c).edit().putString("server", host).putString("school", school.trim()).putString("user", user.trim()).putString("password", secrets.encrypt(password)).anotherLogin(prefs(c)).apply()
     }
-    fun clear(c: Context) { prefs(c).edit().clear().apply() }
+    fun clear(c: Context) { prefs(c).edit().clear().anotherLogin(prefs(c)).apply() }
+    internal fun login(c: Context) = StoredLogin(prefs(c))
 }
 
 /**

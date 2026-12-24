@@ -2,6 +2,7 @@ package app.iris.skills
 
 import android.content.Context
 import androidx.annotation.VisibleForTesting
+import app.iris.skills.StoredLogin.Companion.anotherLogin
 import java.io.IOException
 import java.time.Instant
 import java.time.LocalDate
@@ -53,10 +54,12 @@ class CalDavTasks(private val context: Context) {
         require(parsed != null && parsed.isHttps) { "url" }
         require(user.isNotBlank() && user.length <= 200 && user.none { it.isISOControl() }) { "user" }
         require(password.isNotEmpty() && password.length <= 300) { "password" }
-        prefs().edit().putString("url", clean).putString("user", user.trim()).putString("password", secrets.encrypt(password)).apply()
+        prefs().edit().putString("url", clean).putString("user", user.trim()).putString("password", secrets.encrypt(password)).anotherLogin(prefs()).apply()
     }
 
-    fun clear() { prefs().edit().clear().apply() }
+    fun clear() { prefs().edit().clear().anotherLogin(prefs()).apply() }
+
+    internal val login: StoredLogin get() = StoredLogin(prefs())
 
     private fun auth(builder: Request.Builder) = builder.header("Authorization", Credentials.basic(user, password().orEmpty(), Charsets.UTF_8))
 
@@ -102,11 +105,13 @@ class CalDavTasks(private val context: Context) {
 
     private suspend fun <T> execute(request: Request, handle: (Int, String) -> TaskResult<T>): TaskResult<T> = suspendCancellableCoroutine { c ->
         val call = http.newCall(request)
+        val login = login; val version = login.version
         c.invokeOnCancellation { call.cancel() }
         call.enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) { if (c.isActive) c.resume(TaskResult.Failed(TaskFailure.NETWORK)) }
             override fun onResponse(call: Call, response: Response) {
                 val r = response.use { res -> handle(res.code, res.body?.string().orEmpty().take(1_000_000)) }
+                login.heard(refused = r is TaskResult.Failed && r.failure == TaskFailure.LOGIN, version)
                 if (c.isActive) c.resume(r)
             }
         })
