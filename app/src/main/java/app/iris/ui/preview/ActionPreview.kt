@@ -36,11 +36,14 @@ internal data class ActionPreview(val icon: ImageVector, val title: String, val 
     /** What the action is about, in full: the message, the name of the appointment. */
     data class Subject(val text: String) : Line
     data class Field(val name: String, val value: String) : Line
-    /** What the user should know before saying yes. */
-    data class Note(val text: String) : Line
+    /** What the user should know before saying yes. [short]: for the strip, where it has to be said as well. */
+    data class Note(val text: String, val short: String = text) : Line
 
     /** The values in one line, for the strip, where only the title has room beside them. */
     val brief: String = lines.mapNotNull { when (it) { is Subject -> it.text; is Field -> it.value; is Note -> null } }.joinToString(" · ")
+
+    /** The notes, for the strip: there is a ✓ beside them too. */
+    val notes: String = lines.filterIsInstance<Note>().joinToString(" ") { it.short }
 }
 
 /**
@@ -63,7 +66,7 @@ internal class ActionPreviews(private val context: Context) {
         rest()
         question.consent?.let {
             note(say(if (question.action == "lyrics.show") R.string.preview_lyrics_goes_to else R.string.preview_goes_to, it))
-            note(say(R.string.preview_consent_kept))
+            note(say(R.string.preview_consent_kept), short = say(R.string.preview_consent_kept_short))
         }
         ActionPreview(icon, title, say(if (question.consent != null) R.string.preview_not_sent else pending), lines)
     }
@@ -83,7 +86,7 @@ internal class ActionPreviews(private val context: Context) {
         fun take(name: String): String? { left -= name; return args.opt(name)?.takeUnless { args.isNull(name) }?.let(::words)?.ifBlank { null } }
         fun subject(name: String) { take(name)?.let { lines += ActionPreview.Subject(it) } }
         fun field(label: Int, value: String?) { value?.let { lines += ActionPreview.Field(say(label), it) } }
-        fun note(text: String) { lines += ActionPreview.Note(text) }
+        fun note(text: String, short: String = text) { lines += ActionPreview.Note(text, short) }
 
         /** An [id] only tells apart what already has a name; without one it is all there is to show. */
         fun id(named: Boolean) { val id = take("id"); if (!named) field(R.string.preview_field_id, id) }

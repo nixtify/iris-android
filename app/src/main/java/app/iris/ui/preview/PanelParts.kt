@@ -50,6 +50,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -147,7 +149,7 @@ private fun Field(field: ActionPreview.Field, compact: Boolean) {
 
 /** What there is to say about the yes, and the buttons. Their height stays the same when they give way to the confirmation. */
 @Composable
-internal fun PanelFoot(asked: PanelQuestion, compact: Boolean, onConfirm: () -> Unit, onCancel: () -> Unit, takesFocus: Boolean) {
+internal fun PanelFoot(asked: PanelQuestion, compact: Boolean, settled: Boolean, onConfirm: () -> Unit, onCancel: () -> Unit, takesFocus: Boolean) {
     Column {
         asked.sentence?.let { sentence ->
             Hint(Icons.Outlined.RecordVoiceOver, stringResource(if (compact) R.string.preview_say_short else R.string.preview_say, sentence))
@@ -158,19 +160,19 @@ internal fun PanelFoot(asked: PanelQuestion, compact: Boolean, onConfirm: () -> 
                 Spacer(Modifier.width(4.dp))
                 Working()
                 Text(stringResource(R.string.preview_confirmed), Modifier.weight(1f).noticed(speaks = false, takesFocus), style = MaterialTheme.typography.bodyMedium)
-            } else Buttons(asked, compact, onConfirm, onCancel)
+            } else Buttons(asked, compact, settled, onConfirm, onCancel)
         }
     }
 }
 
 @Composable
-private fun RowScope.Buttons(asked: PanelQuestion, compact: Boolean, onConfirm: () -> Unit, onCancel: () -> Unit) {
+private fun RowScope.Buttons(asked: PanelQuestion, compact: Boolean, settled: Boolean, onConfirm: () -> Unit, onCancel: () -> Unit) {
     val expired = asked.phase == PanelPhase.EXPIRED
     val cancel = stringResource(if (expired) R.string.preview_close else R.string.preview_cancel)
     // half as wide the words would be cut
     if (compact) OutlinedIconButton(onCancel, Modifier.size(ButtonHeight)) { Icon(Icons.Outlined.Close, cancel) }
     else OutlinedButton(onCancel, Modifier.weight(1f).heightIn(min = ButtonHeight)) { Icon(Icons.Outlined.Close, null); Spacer(Modifier.width(8.dp)); Text(cancel, maxLines = 1) }
-    Button(onConfirm, Modifier.weight(1f).heightIn(min = ButtonHeight), enabled = !expired) {
+    Button(onConfirm, Modifier.weight(1f).heightIn(min = ButtonHeight).untouchable(!settled), enabled = !expired) {
         if (!compact) { Icon(Icons.Outlined.Check, null); Spacer(Modifier.width(8.dp)) }
         Text(stringResource(R.string.preview_confirm), maxLines = 1)
     }
@@ -187,28 +189,38 @@ private fun Hint(icon: ImageVector, text: String) {
 
 /** The panel in one row, while the keyboard needs the room or because the user made it small. */
 @Composable
-internal fun PanelStrip(asked: PanelQuestion, preview: ActionPreview, words: PanelWords, compact: Boolean, onConfirm: () -> Unit, onCancel: () -> Unit, speaks: Boolean, takesFocus: Boolean) {
+internal fun PanelStrip(asked: PanelQuestion, preview: ActionPreview, words: PanelWords, compact: Boolean, settled: Boolean, onConfirm: () -> Unit, onCancel: () -> Unit, speaks: Boolean, takesFocus: Boolean) {
     val expired = asked.phase == PanelPhase.EXPIRED
     val confirmed = asked.phase == PanelPhase.CONFIRMED
-    Row(Modifier.fillMaxWidth().heightIn(min = PanelMeasures.Strip).padding(start = if (compact) 12.dp else 20.dp, end = if (confirmed) 20.dp else 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (asked.phase == PanelPhase.ASKED) AskedSymbol() else Icon(preview.icon, null, tint = MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.width(if (compact) 8.dp else 12.dp))
-        Column(Modifier.weight(1f)) {
-            // who gets a message is at the end of the title, and large text would cut it off
-            Text(preview.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmallEmphasized, maxLines = if (compact) 2 else 1, overflow = TextOverflow.Ellipsis)
-            val wraps = compact && asked.phase != PanelPhase.ASKED || confirmed || asked.sentence != null
-            Text(
-                if (compact && asked.phase == PanelPhase.WAITING) words.waits else words.strip, Modifier.noticed(speaks = speaks && (confirmed || expired || asked.sentence != null), takesFocus = confirmed && takesFocus),
-                // only the values may be cut here: the sentence that counts must be there to its last word
-                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = if (wraps) 3 else 1, overflow = TextOverflow.Ellipsis,
-            )
+    Column {
+        Row(Modifier.fillMaxWidth().heightIn(min = PanelMeasures.Strip).padding(start = if (compact) 12.dp else 20.dp, end = if (confirmed) 20.dp else 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (asked.phase == PanelPhase.ASKED) AskedSymbol() else Icon(preview.icon, null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(if (compact) 8.dp else 12.dp))
+            Column(Modifier.weight(1f)) {
+                // who gets a message is at the end of the title, and large text would cut it off
+                Text(preview.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmallEmphasized, maxLines = if (compact) 2 else 1, overflow = TextOverflow.Ellipsis)
+                val wraps = compact && asked.phase != PanelPhase.ASKED || confirmed || asked.sentence != null
+                Text(
+                    if (compact && asked.phase == PanelPhase.WAITING) words.waits else words.strip, Modifier.noticed(speaks = speaks && (confirmed || expired || asked.sentence != null), takesFocus = confirmed && takesFocus),
+                    // only the values may be cut here: the sentence that counts must be there to its last word
+                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = if (wraps) 3 else 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (confirmed) Working()
+            else {
+                IconButton(onCancel) { Icon(Icons.Outlined.Close, stringResource(if (expired) R.string.preview_close else R.string.preview_cancel)) }
+                FilledIconButton(onConfirm, Modifier.untouchable(!settled), enabled = !expired) { Icon(Icons.Outlined.Check, stringResource(R.string.preview_confirm)) }
+            }
         }
-        if (confirmed) Working()
-        else {
-            IconButton(onCancel) { Icon(Icons.Outlined.Close, stringResource(if (expired) R.string.preview_close else R.string.preview_cancel)) }
-            FilledIconButton(onConfirm, enabled = !expired) { Icon(Icons.Outlined.Check, stringResource(R.string.preview_confirm)) }
-        }
+        // never cut, because whoever ticks here has to know it as well; it scrolls where even the strip has too little room
+        if (preview.notes.isNotEmpty() && !confirmed && !expired)
+            Text(preview.notes, Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 12.dp), style = MaterialTheme.typography.labelMedium)
     }
+}
+
+/** Takes no touch while [now]. A screen reader and a keyboard are not kept waiting: they name what they press. */
+private fun Modifier.untouchable(now: Boolean): Modifier = pointerInput(now) {
+    if (now) awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() } }
 }
 
 @Composable private fun Working() = CircularProgressIndicator(Modifier.padding(end = 4.dp).size(20.dp), strokeWidth = 2.dp)
