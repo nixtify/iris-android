@@ -70,6 +70,7 @@ fun HomeScreen(
     onOpenAiSettings: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel(),
+    today: app.iris.today.DayNow? = app.iris.ui.today.followToday(),
 ) {
     PauseAssistantWhenHidden(viewModel)
     app.iris.ui.OnlineConsentRenewal()
@@ -106,7 +107,6 @@ fun HomeScreen(
 
     val heard by viewModel.heard.collectAsStateWithLifecycle()
     val voiceSession by viewModel.voiceSession.collectAsStateWithLifecycle()
-    val today = app.iris.ui.today.followToday()
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { viewModel.replanLocalEntries() }
     val draft = viewModel.draft
     val cloudsEnabled by settings.clarificationClouds.collectAsStateWithLifecycle()
