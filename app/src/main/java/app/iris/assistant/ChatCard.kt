@@ -36,6 +36,8 @@ sealed interface ChatCard {
         val temperature: String,
         val range: String?,
         val rainChance: Int?,
+        /** [temperature] is the day's lowest and highest because the one there is now is not known; it needs more room. */
+        val temperatureIsRange: Boolean = false,
     ) : ChatCard
 
     /**

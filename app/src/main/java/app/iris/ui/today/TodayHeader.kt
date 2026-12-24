@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.iris.ui.header.ramp
 import com.anisync.android.R
 
 /** The row with the name and the buttons, and all there is of the collapsed header. */
@@ -108,7 +109,7 @@ internal fun TodayHeader(
                     today?.events?.forEachIndexed { i, event -> TodayRow(Icons.Outlined.CalendarToday, event.title, Modifier.testTag("today-event-$i"), event.time()) }
                     if (today?.nothingPlanned == true) TodayRow(Icons.Outlined.EventAvailable, stringResource(R.string.glance_no_events), Modifier.testTag("today-free"))
                 },
-                { today?.alarm?.let { TodayRow(Icons.Outlined.Alarm, stringResource(R.string.glance_alarm, it), Modifier.testTag("today-alarm")) } },
+                { today?.alarm?.let { TodayRow(Icons.Outlined.Alarm, stringResource(R.string.glance_alarm, it), Modifier.testTag("today-alarm"), lines = 2) } },
             ),
         ) { slots, constraints ->
             // In the order of the contents above. Never more than one in each but the events.
@@ -168,9 +169,6 @@ private fun fit(day: Placeable?, events: List<Placeable>, alarm: Placeable?, roo
     val rows = events.takeWhile { used += gap + it.height; used <= room }
     return listOf(day) + rows + listOfNotNull(bell)
 }
-
-/** 0 up to [from], 1 from [to] on, straight in between. */
-private fun ramp(value: Float, from: Float, to: Float) = ((value - from) / (to - from)).coerceIn(0f, 1f)
 
 /** The upper [height] pixels of the weather area, with its corners. */
 private data class CutBelow(val height: Float) : Shape {

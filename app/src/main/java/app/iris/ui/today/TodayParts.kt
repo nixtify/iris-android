@@ -27,7 +27,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
@@ -43,8 +42,9 @@ import app.iris.assistant.WeatherKind
 import app.iris.skills.ClockFormat
 import app.iris.skills.WeatherService
 import com.anisync.android.R
-import com.anisync.android.presentation.home.cards.WeatherBackdrop
-import com.anisync.android.presentation.home.cards.skyColors
+import app.iris.ui.weather.SunPlace
+import app.iris.ui.weather.WeatherSky
+import app.iris.ui.weather.onSky
 import org.stypox.dicio.iris.overview.OverviewEvent
 import java.time.Instant
 import java.time.ZoneId
@@ -80,24 +80,24 @@ internal fun TodayDay(today: Today, moving: Boolean, onWeek: () -> Unit, modifie
     val weather = today.weather
     val type = MaterialTheme.typography
     val content = if (weather != null) Color.White else MaterialTheme.colorScheme.onSurface
-    val soft = if (weather != null) content.copy(alpha = .85f) else MaterialTheme.colorScheme.onSurfaceVariant
-    Box(
-        modifier.fillMaxWidth().clip(DayShape)
-            .then(if (weather != null) Modifier.background(Brush.verticalGradient(skyColors(weather.kind))) else Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh))
-            .then(if (weather != null) Modifier.clickable(onClickLabel = stringResource(R.string.glance_week_action), onClick = onWeek) else Modifier.semantics(mergeDescendants = true) {}),
-    ) {
-        if (weather != null && moving) WeatherBackdrop(weather.kind, Modifier.matchParentSize())
+    val page = modifier.fillMaxWidth().clip(DayShape)
+    val texts: @Composable () -> Unit = {
         Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
-                Text(today.date, color = if (weather != null) soft else content, style = if (weather != null) type.labelLarge else type.titleMedium)
+                Text(today.date, Modifier.onSky(), color = content, style = if (weather != null) type.labelLarge else type.titleMedium)
                 if (weather != null) {
-                    Text(weather.city, color = content, style = type.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(listOfNotNull(weather.condition, weather.range).joinToString(" · "), color = soft, style = type.bodyMedium)
-                } else today.notice?.let { Text(stringResource(it.text()), color = soft, style = type.bodyMedium) }
+                    Text(weather.city, Modifier.onSky(), color = content, style = type.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(listOfNotNull(weather.condition, weather.range).joinToString(" · "), Modifier.onSky(), color = content, style = type.bodyMedium)
+                } else today.notice?.let { Text(stringResource(it.text()), color = MaterialTheme.colorScheme.onSurfaceVariant, style = type.bodyMedium) }
             }
-            if (weather != null) Text(weather.temperature, color = content, style = type.displayMedium, fontWeight = FontWeight.Light, maxLines = 1)
+            if (weather != null) {
+                val style = if (weather.temperatureIsRange) type.headlineMedium else type.displayMedium
+                Text(weather.temperature, Modifier.onSky(), color = content, style = style, fontWeight = FontWeight.Light, maxLines = 1)
+            }
         }
     }
+    if (weather != null) WeatherSky(weather.kind, page.clickable(onClickLabel = stringResource(R.string.glance_week_action), onClick = onWeek), SunPlace.CORNER, moving, texts)
+    else Box(page.background(MaterialTheme.colorScheme.surfaceContainerHigh).semantics(mergeDescendants = true) {}) { texts() }
 }
 
 private fun WeatherService.Notice.text(): Int = when (this) {
@@ -107,13 +107,14 @@ private fun WeatherService.Notice.text(): Int = when (this) {
     WeatherService.Notice.STALE -> R.string.glance_weather_stale
 }
 
+/** @param lines more than one where the end of [text] is what counts. */
 @Composable
-internal fun TodayRow(icon: ImageVector, text: String, modifier: Modifier = Modifier, time: String? = null) {
+internal fun TodayRow(icon: ImageVector, text: String, modifier: Modifier = Modifier, time: String? = null, lines: Int = 1) {
     Surface(modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Icon(icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             if (time != null) Text(time, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge.tabular, maxLines = 1)
-            Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = lines, overflow = TextOverflow.Ellipsis)
         }
     }
 }
