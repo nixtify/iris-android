@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import app.iris.agent.host.LineEnd
+import app.iris.ui.preview.PanelQuestion
 import app.iris.voice.SpeechInput
 import app.iris.voice.SttEvent
 import androidx.lifecycle.viewModelScope
@@ -16,68 +17,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.android.awaitFrame
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
-
-/** One line of the conversation. [fresh] is true only until its entrance animation has played. */
-class Line(
-    val id: Long, val speaker: Speaker, text: String, var fresh: Boolean = false,
-    /** A result card shown under the bubble (song, shows, weather, opened app). */
-    card: app.iris.assistant.ChatCard? = null,
-    /** Not an answer but why the next line comes from the phone: small, without a bubble. */
-    val notice: Boolean = false,
-    /** When it was said; for an answer, when it was asked for. Only a screen reader names it. */
-    val at: java.time.Instant = java.time.Instant.now(),
-) {
-    var text by mutableStateOf(text)
-    var card by mutableStateOf(card)
-    /** Further cards of an answer about several things. */
-    var moreCards by mutableStateOf<List<app.iris.assistant.ChatCard>>(emptyList())
-    /** True while the answer is being made; the line then shows what is happening and becomes the reply itself. */
-    var working by mutableStateOf(false)
-    var status by mutableStateOf<String?>(null)
-    /** Where the user can fix what kept the model from answering. */
-    var remedy by mutableStateOf<app.iris.assistant.Remedy?>(null)
-    /** The user's words that got no answer, to be sent again with a tap; only the newest line offers it. */
-    var unanswered by mutableStateOf<String?>(null)
-    /** The answer has been growing in [text] since the model began to write it: it does not type itself in once more. */
-    var streamed by mutableStateOf(false)
-        private set
-    /** While [working] with some [text] there: something is being done again (an action, the next request), shown below the text. */
-    var busy by mutableStateOf(true)
-        private set
-
-    /** Earlier texts of this answer, as far as they were read aloud: what was heard stays, each in a bubble of its own above [text]. */
-    var said by mutableStateOf<List<String>>(emptyList())
-        private set
-
-    /** Shows what the model has written up to now, below what was [said] of its earlier texts. */
-    fun grow(written: app.iris.agent.AgentText.State, said: List<String>) {
-        streamed = true
-        this.said = said
-        text = app.iris.agent.PlainText.soFar(written.text)
-        busy = written.working
-    }
-
-    /** The line becomes the answer, below what was [said] of texts it replaces. [sendAgain]: the user's words, when they got none. */
-    fun finish(reply: app.iris.assistant.Reply, said: List<String>, sendAgain: String?) {
-        status = null; working = false
-        this.said = said
-        text = shownOf(reply)
-        card = reply.card; moreCards = reply.moreCards
-        remedy = reply.remedy; unanswered = sendAgain
-    }
-
-    /** There will be no answer; only what was heard of it is left, and a card already on screen. */
-    fun breakOff(said: List<String>) { status = null; working = false; text = ""; remedy = null; unanswered = null; this.said = said }
-
-    companion object {
-        /** What the bubble shows of [reply]. */
-        fun shownOf(reply: app.iris.assistant.Reply): String =
-            if (reply.quiet) "" else listOf(reply.before, reply.text).filter { it.isNotBlank() }.joinToString("\n\n")
-    }
-}
 
 /**
  * Holds the conversation and the unsent draft, so opening Settings and coming back no longer
@@ -104,6 +49,8 @@ class HomeViewModel @Inject constructor(
     val listening: StateFlow<Boolean> = _listening
     private var listenJob: Job? = null
     private var lastInputWasVoice = false
+    /** Counts what the user does with Iris. An answer that begins later than something newer is not read aloud any more. */
+    private var doings = 0
     private var voiceErrorHandler: ((ListenProblem) -> Unit)? = null
 
     /** Why a listen attempt did not produce text; the screen words it. */
@@ -131,6 +78,7 @@ class HomeViewModel @Inject constructor(
      */
     fun toggleListening(onProblem: (ListenProblem) -> Unit) {
         voiceErrorHandler = onProblem
+        doings++
         dismissSuggestions()
         if (_listening.value) {
             // Tapping while she listens ends the voice conversation.
@@ -229,6 +177,7 @@ class HomeViewModel @Inject constructor(
 
     /** [covered]: the chat went out of sight. Otherwise the user did something that ends the answer. */
     fun pauseInteraction(covered: Boolean = false) {
+        doings++
         dismissSuggestions()
         listenJob?.cancel()
         endAnswer(covered)
@@ -316,6 +265,7 @@ class HomeViewModel @Inject constructor(
 
     private fun answer(text: String, selectedToken: String? = null, fromVoice: Boolean = false, repeated: Boolean = false): Job {
         lastInputWasVoice = fromVoice
+        doings++
         val clean = text.trim()
         if (clean.isEmpty()) return Job().also { it.complete() }
         voice.stop()
@@ -339,40 +289,107 @@ class HomeViewModel @Inject constructor(
             // A cancelled answer goes at once; the core may still finish an action before the turn itself returns.
             val turn = coroutineContext.job
             val writer = launch {
-                try { aloud.shown.collect { if (it.now.part > 0) { thinking.grow(it.now, it.said); awaitFrame() } } } finally { if (turn.isCancelled) giveUp(thinking, aloud.heardSoFar()) }
+                try { aloud.shown.collect { if (it.now.part > 0) grow(thinking, it) } } finally { if (turn.isCancelled) giveUp(thinking, aloud.heardSoFar()) }
             }
             val announcer = launch { assistant.announce.collect(aloud::announce) }
             val reply = try {
                 if (selectedToken == null) assistant.respond(clean, window, written) else assistant.chooseSuggestion(selectedToken, window, written)
             } catch (e: CancellationException) {
                 giveUp(thinking, aloud.heardSoFar()); throw e
-            } catch (e: Exception) {
-                app.iris.log.IrisLog.w("Assistant", "respond failed: ${e.javaClass.simpleName}")
-                // Never the loading dots as an answer: they would stay in the conversation for good.
-                app.iris.assistant.Reply(if (java.util.Locale.getDefault().language == "de") "Das hat gerade nicht geklappt." else "That did not work just now.", ok = false)
-            }
+            } catch (e: Exception) { failed(e) }
             watcher.cancel(); announcer.cancel(); steps.cancel(); writer.cancel()
             // An instant local answer still shows the ring for a moment, so it reads like a conversation.
             if (!reply.quiet && !written.begun) try {
                 kotlinx.coroutines.delay((MIN_THINKING_MS - (android.os.SystemClock.elapsedRealtime() - askedAt)).coerceAtLeast(0L))
             } catch (e: CancellationException) { assistant.unseen(reply); giveUp(thinking, aloud.heardSoFar()); throw e }
-            // What is read goes on from what was already said of the answer.
-            val said = aloud.end(reply.spoken ?: reply.text, Line.shownOf(reply), reply.spokenLanguage)
-            // Why the phone answers stands above its answer, below what was heard of the model's.
-            val heard = said.takeIf { reply.notice != null && it.isNotEmpty() }?.let { above -> Line(nextId++, Speaker.IRIS, "").also { it.breakOff(above) } }
-            val notice = reply.notice?.let { Line(nextId++, Speaker.IRIS, it, fresh = true, notice = true) }
-            lines.addAll(lines.indexOf(thinking).coerceAtLeast(0), listOfNotNull(heard, notice))
-            val kept = if (heard == null) said else emptyList()
-            // The working line itself becomes the reply: nothing is removed and added, so nothing can be left behind.
-            if (reply.text.isNotBlank() || reply.card != null) {
-                if (written.begun) thinking.grow(written.state.value, kept)
-                thinking.finish(reply, kept, sendAgain = clean.takeIf { reply.retry && selectedToken == null })
-            } else if (kept.isEmpty()) lines.remove(thinking) else thinking.breakOff(kept)
-            suggestions = if (settings.clarificationClouds.value) reply.suggestions else emptyList()
+            settle(thinking, reply, written, aloud, fromVoice, sendAgain = clean.takeIf { reply.retry && selectedToken == null })
             // The turn lasts until the last sentence is said: only then the microphone opens again.
             reading.join()
         }
         return answerJob!!
+    }
+
+    /** [line] shows what the model has written so far, one state per frame. */
+    private suspend fun grow(line: Line, shown: app.iris.assistant.LiveReading.Shown) {
+        if (line.part != shown.now.part) assistant.dropClosed()
+        line.grow(shown.now, shown.said)
+        awaitFrame()
+    }
+
+    /** [line] becomes the [reply]. */
+    private fun settle(line: Line, reply: app.iris.assistant.Reply, written: app.iris.agent.AgentText, aloud: app.iris.assistant.LiveReading, talks: Boolean, sendAgain: String?) {
+        // What is read goes on from what was already said of the answer.
+        val said = aloud.end(reply.aloud(talks), Line.shownOf(reply), reply.spokenLanguage)
+        // Why the phone answers stands above its answer, below what was heard of the model's.
+        val heard = said.takeIf { reply.notice != null && it.isNotEmpty() }?.let { above -> Line(nextId++, Speaker.IRIS, "").also { it.breakOff(above) } }
+        val notice = reply.notice?.let { Line(nextId++, Speaker.IRIS, it, fresh = true, notice = true) }
+        lines.addAll(lines.indexOf(line).coerceAtLeast(0), listOfNotNull(heard, notice))
+        val kept = if (heard == null) said else emptyList()
+        // The working line itself becomes the reply: nothing is removed and added, so nothing can be left behind.
+        if (reply.text.isNotBlank() || reply.card != null) {
+            if (written.begun) line.grow(written.state.value, kept)
+            line.finish(reply, kept, sendAgain)
+        } else if (kept.isEmpty()) lines.remove(line) else line.breakOff(kept)
+        suggestions = if (settings.clarificationClouds.value) reply.suggestions else emptyList()
+    }
+
+    /** Never the loading dots as an answer: they would stay in the conversation for good. */
+    private fun failed(e: Exception): app.iris.assistant.Reply {
+        app.iris.log.IrisLog.w("Assistant", "respond failed: ${e.javaClass.simpleName}")
+        return app.iris.assistant.Reply(if (java.util.Locale.getDefault().language == "de") "Das hat gerade nicht geklappt." else "That did not work just now.", ok = false)
+    }
+
+    /** The question of the model that this window shows in the preview panel: one that waits for the user before one that is decided. */
+    internal val preview: StateFlow<PanelQuestion?> = assistant.openQuestions.map { all ->
+        val mine = all.filter { it.window === window }
+        (mine.lastOrNull { !it.question.confirmed && !it.expired } ?: mine.lastOrNull { !it.expired } ?: mine.lastOrNull())?.let { PanelQuestion(it.question, it.expired) }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** The app is back on screen: what lapsed meanwhile goes. */
+    fun lookAgain() = assistant.lookAgain()
+
+    /** The ✕ of the panel. Whatever Iris is still answering goes on; only listening for this answer ends, and reading the question out. */
+    fun cancelQuestion(id: String) {
+        val asked = assistant.awaitingAnswer
+        assistant.cancel(id)
+        if (asked && !assistant.awaitingAnswer) answeredByHand()
+    }
+
+    /**
+     * The ✓ of the panel. It counts at once, and what Iris is still answering goes on: her answer to the tick stands below that one, above
+     * whatever the user says next. Neither ends it, because the action is carried out in any case and the user has to learn what came of it.
+     */
+    fun confirmQuestion(id: String) {
+        val asked = assistant.awaitingAnswer
+        val written = app.iris.agent.AgentText()
+        val tick = assistant.confirm(id, written) ?: return
+        val line = Line(nextId++, Speaker.IRIS, "", fresh = true).also { it.working = true }
+        val talks = asked && lastInputWasVoice && listenJob?.isActive == true
+        val before = answerJob
+        if (asked) answeredByHand()
+        val then = doings
+        fun appear() { if (line !in lines) lines.add(lines.indexOfLast { it.id < line.id } + 1, line) }
+        viewModelScope.launch {
+            // seen as soon as it is there, but heard only after what is being read, and not over something newer
+            val aloud = voice.followLater(written) { before?.join(); doings == then && !_voiceSession.value }
+            val reading = launch { aloud.run() }
+            // until the action is carried out, the panel says that it will be
+            val ring = launch { tick.done.await(); appear(); assistant.status.collect { line.status = it.takeIf { doings == then } } }
+            val writer = launch { aloud.shown.collect { if (it.now.part > 0) { appear(); grow(line, it) } } }
+            val reply = try { assistant.respond(tick, window) } catch (e: CancellationException) { throw e } catch (e: Exception) { failed(e) }
+            ring.cancel(); writer.cancel()
+            if (reply == null) { lines.remove(line); reading.cancel(); return@launch }
+            appear()
+            settle(line, reply, written, aloud, talks, sendAgain = null)
+            reading.join()
+            if (talks && doings == then && assistant.awaitingAnswer) voiceErrorHandler?.let { problem -> listenJob = viewModelScope.launch { runVoice(problem) } }
+        }
+    }
+
+    /** The question Iris is reading out or listening for an answer to has one. */
+    private fun answeredByHand() {
+        if (_voiceSession.value) { listenJob?.cancel(); speech.stop(); _listening.value = false; _voiceSession.value = false }
+        if (lines.none { it.working }) voice.stop()
     }
 
     /**

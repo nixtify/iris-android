@@ -99,39 +99,39 @@ class V2UiRenderTestPreviewPanel {
         near(open.value, height().value)
     }
 
-    /** The room is 850 minus the top bar, the input bar, and what the stage leaves between: 706. */
+    /** The room is 850 minus the top bar, the input bar, and the gap above it: 698. */
     @Test fun aLongMessageIsAllThereAndTheChatStaysVisible() {
         stage.asked = PanelQuestion(PanelStage.reply(long)); stage.show()
-        near(706 * .55f, height().value)
+        near(698 * .55f, height().value)
         assertEquals(listOf("Größer", "Kleiner"), resizes())
         compose.onNodeWithText(long).assertExists()
         stage.capture("long-part")
         resize("Größer")
-        near(706f - 96, height().value)
+        near(698f - 96, height().value)
         assertEquals(listOf("Kleiner"), resizes())
         listOf("Abbrechen", "Bestätigen").forEach { button(it).assertIsDisplayed() }
         stage.capture("long-full")
         compose.onNodeWithTag("preview-content").performTouchInput { swipeUp() }
         stage.settle()
-        near(706f - 96, height().value)
+        near(698f - 96, height().value)
         stage.capture("long-full-end")
         // the keyboard, and then the height the user chose
         stage.change { stage.keyboard = true }
         near(64f, height().value)
         stage.change { stage.keyboard = false }
-        near(706f - 96, height().value)
+        near(698f - 96, height().value)
     }
 
     @Test fun draggingGoesThroughTheHeights() {
         stage.asked = PanelQuestion(PanelStage.reply(long)); stage.show()
         fun drag(by: Float) { panel().performTouchInput { val from = topCenter.copy(y = 12.dp.toPx()); swipe(from, from.copy(y = from.y + by.dp.toPx()), 1_500) }; stage.settle() }
-        drag(-180f); near(706f - 96, height().value)
-        drag(200f); near(706 * .55f, height().value)
+        drag(-180f); near(698f - 96, height().value)
+        drag(200f); near(698 * .55f, height().value)
         drag(250f); near(64f, height().value)
         button("Bestätigen").assertIsDisplayed()
         compose.onNodeWithText(long).assertDoesNotExist()
         // the strip is pulled up again
-        drag(-250f); near(706 * .55f, height().value)
+        drag(-250f); near(698 * .55f, height().value)
         compose.onNodeWithText(long).assertExists()
     }
 
@@ -253,6 +253,23 @@ class V2UiRenderTestPreviewPanel {
         compose.runOnUiThread { stage.keyboard = false }
         compose.waitForIdle(); repeat(3) { compose.mainClock.advanceTimeByFrame() }
         near(part.value, height().value)
+    }
+
+    /** It fades where it stands, and does not slide over the input bar on its way out. */
+    @Test fun withoutMovementItLeavesWhereItStands() {
+        stage.asked = PanelStage.states["asked"]; stage.show(MotionLevel.REDUCED)
+        val bounds = panel().fetchSemanticsNode().boundsInRoot
+        // where its upper rim is drawn, the darkest line there, and how dark
+        fun rim() = stage.screen().let { screen -> (bounds.top.toInt() - 4..bounds.top.toInt() + 60).map { it to android.graphics.Color.luminance(screen.getPixel(bounds.center.x.toInt(), it)) }.minBy { it.second } }
+        val before = rim()
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread { stage.asked = null }
+        compose.waitForIdle(); compose.mainClock.advanceTimeBy(64)
+        val leaving = rim()
+        assertEquals(before.first, leaving.first)
+        assertTrue("it is on its way: $before $leaving", leaving.second > before.second && leaving.second < .8f)
+        compose.mainClock.autoAdvance = true
+        stage.settle(); panel().assertDoesNotExist()
     }
 
     @Test fun everyActionFits() {

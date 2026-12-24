@@ -28,6 +28,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.stypox.dicio.iris.agent.PersonaDefaults
@@ -74,7 +75,7 @@ class Assistant internal constructor(
     private val log = TurnLog(context)
     private val conv = Conversation(appSettings)
     private val answers = DeviceAnswers(context, conv, log, announce)
-    private val phone = PhoneActions(context, conv, log, answers, favoritesService, contacts)
+    private val phone = PhoneActions(context, conv, contacts)
     private val lookups = OnlineLookups(context, conv)
     private val agent = AgentAnswers(context, conv, log, lookups, status, progress)
     private val ai = OnlineAi(context, log, status, agent)
@@ -113,6 +114,33 @@ class Assistant internal constructor(
         if (conv.window !== window) return
         conv.cancelOpenQuestion()
     }
+
+    /** What the model asked and the windows show, each with the window it belongs to. */
+    internal val openQuestions: StateFlow<List<AgentQuestions.Asked>> = agent.shown
+
+    /** Asks the core again which questions are still open, after the app was away. Returns at once. */
+    fun lookAgain() = agent.lookAgain()
+
+    /** Iris begins a text: what she carried out or closed before it is no question any more. Returns at once. */
+    fun dropClosed() = agent.dropClosed()
+
+    /** The user dismissed the question [id]: it is closed at once, also while Iris is still answering something else. */
+    fun cancel(id: String) = agent.cancel(id)
+
+    /**
+     * The user ticked the question [id]. The core knows it when this returns or a moment later, also while Iris is still answering
+     * something else; [respond] says what came of it, and it grows in [text]. Null: it is not open any more, or was ticked before.
+     */
+    internal fun confirm(id: String, text: AgentText = AgentText()): AgentAnswers.Tick? = agent.confirm(id, text)
+
+    /** Iris's answer to the [tick], after what she is still answering. Null: nothing came of it, and the panel has gone or says why. */
+    internal suspend fun respond(tick: AgentAnswers.Tick, window: Any? = null): Reply? = try {
+        one.withLock {
+            conv.window = window
+            log.reset(); agent.begin(tick)
+            try { agent.respond(tick)?.let { stillWanted(it); finished(agent.ticked(tick), it) } } finally { progress.value = null }
+        }
+    } catch (e: CancellationException) { agent.leave(tick); throw e }
 
     /** What answered the last line (for tests and diagnostics): route, skill and the network's view. */
     fun lastLogNote(): String = log.note()
@@ -154,18 +182,23 @@ class Assistant internal constructor(
         } finally {
             progress.value = null
         }
-        // Never an empty bubble without anything else to show (offers to tap are shown instead of text).
-        val reply = if (answered.text.isBlank() && answered.suggestions.isEmpty() && answered.card == null)
+        return finished(input, answered)
+    }
+
+    /** The bookkeeping after [input] was [answered], and the reply as the user gets it. */
+    private fun finished(input: String, answered: Reply): Reply {
+        // Never an empty bubble without anything else to show (offers to tap are shown instead of text, a question of the model in the panel).
+        val reply = if (answered.told.isBlank() && answered.suggestions.isEmpty() && answered.card == null)
             answered.copy(text = conv.notUnderstood(if (Locale.getDefault().language == "de") "de" else "en").text, ok = false, quiet = false, spoken = null) else answered
         // "Sag das nochmal" repeats this answer, whoever gave it; the core forgets its own last answer when someone else spoke
-        conv.dialog.said(reply.spoken ?: reply.text)
+        conv.dialog.said(reply.aloud(talks = true))
         if (log.skill != "core") CoreBridge.answeredElsewhere()
         if (log.skill.isNotBlank()) conv.lastTopic.remember(log.skill)
         val lang = Locale.getDefault().language
         // Personal answers (school, places, calendar, ...) reach neither the on-device log nor the online AI's recent-turns context.
         val netInfo = log.netNote()
         val loggedInput = Privacy.question(log.skills, input, log.places)
-        val loggedReply = Privacy.answer(log.skills, reply.text)
+        val loggedReply = Privacy.answer(log.skills, reply.told)
         conv.lastSkills = log.skills
         conv.phoneAnswered = log.route == "local"
         SharedTurns.add(if (log.route == "ai") TurnRoute.CLOUD else TurnRoute.LOCAL, loggedInput, loggedReply)

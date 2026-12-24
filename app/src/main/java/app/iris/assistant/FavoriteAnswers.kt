@@ -1,10 +1,11 @@
 package app.iris.assistant
 
+import app.iris.capabilities.favorite.card
+import app.iris.capabilities.favorite.openedCard
 import app.iris.log.IrisLog
 import app.iris.skills.FavoritesService
 import org.stypox.dicio.iris.agent.Situation
 import org.stypox.dicio.iris.shortcuts.UserAction
-import org.stypox.dicio.iris.shortcuts.UserActionType
 
 /**
  * The user's own phrases (favorites): exact data, not language, so they run before the network decides. An action marked
@@ -19,11 +20,8 @@ internal class FavoriteAnswers(private val favorites: FavoritesService, private 
             log.skill = "favorites"
             val all = favorites.all()
             if (all.isEmpty()) return Reply(say(Situation.FAVORITES_EMPTY, emptyMap()))
-            val items = all.map { a ->
-                ChatCard.Apps.Item(a.name, a.aliases.firstOrNull(), a.target.takeIf { a.type == UserActionType.OPEN_APP }, a.target.takeIf { a.type == UserActionType.OPEN_URL })
-            }
             val spoken = say(Situation.FAVORITES_LIST, mapOf("items" to all.joinToString(", ") { it.name }))
-            return Reply(spoken, card = ChatCard.Apps(items), spoken = spoken, quiet = true)
+            return Reply(spoken, card = all.card(), spoken = spoken, quiet = true)
         }
         if (conv.pending != null) return null
         val m = favorites.match(text) ?: return null
@@ -39,7 +37,7 @@ internal class FavoriteAnswers(private val favorites: FavoritesService, private 
     fun run(action: UserAction, say: Say): Reply {
         val ok = favorites.run(action)
         IrisLog.d("Assistant", "favorite run ok=$ok")
-        return if (ok) Reply(say(Situation.ACTION_SENT, mapOf("action" to action.name)), quiet = true, card = ChatCard.OpenedApp(action.name, action.target.takeIf { action.type == UserActionType.OPEN_APP }, if (action.type == UserActionType.OPEN_URL) action.target else null))
+        return if (ok) Reply(say(Situation.ACTION_SENT, mapOf("action" to action.name)), quiet = true, card = action.openedCard())
         else Reply(say(Situation.ERROR, mapOf("reason" to action.name)), ok = false)
     }
 
