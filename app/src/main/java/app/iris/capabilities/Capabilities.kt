@@ -36,6 +36,8 @@ internal class Capabilities @Inject constructor(all: Set<@JvmSuppressWildcards C
 
     fun endsWithTurn(action: String): Boolean = byAction[action]?.endsWithTurn ?: false
 
+    fun acts(action: String): Boolean = byAction[action]?.acts ?: true
+
     suspend fun run(action: String, args: HostArgs): HostResult {
         val capability = byAction[action] ?: return HostResult.Failed(HostResult.Code.UNAVAILABLE)
         currentCoroutineContext().ensureActive()   // whoever is cancelled already begins nothing

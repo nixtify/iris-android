@@ -88,6 +88,9 @@ class PullToEarlier internal constructor(private val earlier: EarlierChat, priva
 
     /** Let go past the threshold: the chat stays there until the lines are in it. */
     private var held = false
+    /** The newest line when the finger let go. */
+    private var newest: Any? = null
+    private fun newestNow() = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 }?.key
 
     private fun pull(to: Float) {
         moving?.cancel()
@@ -120,7 +123,7 @@ class PullToEarlier internal constructor(private val earlier: EarlierChat, priva
             finger = 0f
             val loading = if (go) earlier.load() else null
             if (loading == null) rest() else {
-                held = true
+                held = true; newest = newestNow()
                 // Lines that came have ended it, see [comes]; otherwise nothing came of it.
                 scope.launch { loading.join(); if (held) rest() }
             }
@@ -153,8 +156,11 @@ class PullToEarlier internal constructor(private val earlier: EarlierChat, priva
      * noted now: a layout may be there before anything is composed again.
      */
     internal fun comes() {
+        val saidMeanwhile = held && follow.following && newestNow() != newest
         held = false
         moving?.cancel()
+        // whoever says something while they wait wants to see the answer, not the place they had left
+        if (saidMeanwhile) return rest()
         val first = list.layoutInfo.visibleItemsInfo.firstOrNull { it.key != EARLIER_KEY } ?: return rest()
         if (shift != 0f || first.offset > 0) anchor = Anchor(first.key, first.offset - shift)
     }

@@ -47,7 +47,7 @@ class EarlierPullTest {
         history = with
         earlier = EarlierChat(with, MainScope()).also { it.look() }
         stage.earlier = earlier
-        if (day) stage.glance = TodayStage.day()
+        if (day) stage.today = TodayStage.day()
         stage.show()
     }
     /** The finger's way in dp at which the circle is full. */

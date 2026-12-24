@@ -3,4 +3,22 @@
     <!-- What a tap on the header of the chat does; read out by TalkBack. -->
     <string name="today_expand">Heute aufklappen</string>
     <string name="today_collapse">Heute einklappen</string>
+    <string name="today_tomorrow">Morgen</string>
+    <string name="today_tomorrow_at">Morgen %1$s</string>
+    <string name="today_due">Fällig</string>
+    <string name="today_overdue">Überfällig</string>
+    <string name="today_alarm">Wecker</string>
+    <string name="today_timer">Timer</string>
+    <string name="today_reminder">Erinnerung</string>
+    <string name="today_cancelled">Fällt aus</string>
+    <string name="today_changed">Geändert</string>
+    <string name="today_exam">Klausur</string>
+    <string name="today_irregular">Außer der Reihe</string>
+    <string name="today_part_lessons">Stundenplan</string>
+    <string name="today_part_events">Kalender</string>
+    <string name="today_part_tasks">Aufgaben</string>
+    <string name="today_not_reached">%1$s nicht erreichbar</string>
+    <string name="today_not_reached_since">%1$s nicht erreichbar, Stand %2$s</string>
+    <string name="today_no_access">%1$s: Zugang prüfen</string>
+    <string name="today_not_read">Nicht lesbar: %1$s</string>
 </resources>

@@ -43,7 +43,7 @@ class EarlierReadingTest {
     private fun show(with: InventedHistory = InventedHistory.ofThree(), start: Long? = null) {
         history = with
         stage.earlier = EarlierChat(with, MainScope()).also { it.look() }
-        stage.start = start; stage.glance = TodayStage.day()
+        stage.start = start; stage.today = TodayStage.day()
         phone.setContent { stage.Content() }; stage.settle()
     }
     private fun long() = InventedHistory().apply { long("a", 30) }

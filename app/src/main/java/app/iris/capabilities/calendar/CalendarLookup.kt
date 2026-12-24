@@ -29,11 +29,11 @@ import org.stypox.dicio.iris.calendar.DeviceEvent
 internal abstract class CalendarLookup(protected val context: Context, protected val clock: Clock) : Capability {
     final override val endsWithTurn = true
 
-    protected suspend fun read(day: LocalDate, days: Int, answer: (List<DeviceEvent>) -> HostResult): HostResult =
+    protected suspend fun read(day: LocalDate, days: Int, locale: Locale, answer: (CalendarService.Read.Events) -> HostResult): HostResult =
         when (val read = CalendarService(context).read(day, days)) {
             CalendarService.Read.Denied -> HostResult.Failed(HostResult.Code.DENIED)
-            CalendarService.Read.NoCalendar -> HostResult.Failed(HostResult.Code.UNAVAILABLE)
-            is CalendarService.Read.Events -> answer(read.events)
+            CalendarService.Read.NoCalendar -> HostResult.Failed(HostResult.Code.UNAVAILABLE, message = context.localized(locale).getString(R.string.calendar_none))
+            is CalendarService.Read.Events -> answer(read)
         }
 
     protected fun title(e: DeviceEvent, locale: Locale): String = e.title.ifBlank { context.localized(locale).getString(R.string.agent_untitled) }
@@ -59,8 +59,10 @@ internal class CalendarShow @Inject constructor(@ApplicationContext context: Con
 
     override suspend fun run(args: HostArgs): HostResult {
         val day = args.date("date") ?: LocalDate.now(clock); val days = args.int("days", 1)
-        return read(day, days) { events ->
-            HostResult.Ok(JSONObject().put("events", events.json { appointment(it, args.locale) }), listOf(card(events, day, days, args.locale)))
+        return read(day, days, args.locale) { read ->
+            val data = JSONObject().put("events", read.events.json { appointment(it, args.locale) })
+            if (read.more) data.put("more", true)
+            HostResult.Ok(data, listOf(card(read.events, day, days, args.locale)))
         }
     }
 
@@ -84,8 +86,8 @@ internal class CalendarShow @Inject constructor(@ApplicationContext context: Con
 internal class CalendarNext @Inject constructor(@ApplicationContext context: Context, clock: Clock) : CalendarLookup(context, clock) {
     override val action = "calendar.next"
 
-    override suspend fun run(args: HostArgs): HostResult = read(LocalDate.now(clock), DAYS_AHEAD) { events ->
-        val next = events.filter { it.end > clock.millis() || it.allDay }.minByOrNull { it.begin }
+    override suspend fun run(args: HostArgs): HostResult = read(LocalDate.now(clock), DAYS_AHEAD, args.locale) { read ->
+        val next = read.events.filter { it.end > clock.millis() || it.allDay }.minByOrNull { it.begin }
         HostResult.Ok(JSONObject().known("event", next?.let { appointment(it, args.locale) }))
     }
 

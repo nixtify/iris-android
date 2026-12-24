@@ -49,17 +49,17 @@ class V2UiRenderTestTodayPictures {
         capture("$name-5-bar")
     }
 
-    @Test fun light() { stage.talk(2); stage.glance = day(); stage.show(); allTheWay("light") }
-    @Test fun dark() { stage.dark = true; stage.talk(2); stage.glance = day(weather = Cloudy.copy(kind = WeatherKind.RAIN)); stage.show(); allTheWay("dark") }
-    @Test fun amoled() { stage.dark = true; stage.amoled = true; stage.talk(2); stage.glance = day(); stage.show(); allTheWay("amoled") }
+    @Test fun light() { stage.talk(2); stage.today = day(); stage.show(); allTheWay("light") }
+    @Test fun dark() { stage.dark = true; stage.talk(2); stage.today = day(weather = Cloudy.copy(kind = WeatherKind.RAIN)); stage.show(); allTheWay("dark") }
+    @Test fun amoled() { stage.dark = true; stage.amoled = true; stage.talk(2); stage.today = day(); stage.show(); allTheWay("amoled") }
 
     @Test @Config(qualifiers = "de-rDE-w320dp-h640dp-xhdpi") fun narrowWithLargeText() {
         stage.fontScale = 1.6f
-        stage.talk(1); stage.glance = day()
+        stage.talk(1); stage.today = day()
         stage.show()
         if (!stage.has("today-day")) toggle()
         allTheWay("large")
-        stage.change { glance = day(events = emptyList()) }
+        stage.change { today = day(rows = emptyList()) }
         capture("large-6-bar-no-event")
         stage.change { keyboard = true }
         capture("large-7-keyboard")
@@ -67,7 +67,7 @@ class V2UiRenderTestTodayPictures {
 
     /** The day's range where the temperature is not known, as wide as it gets. */
     @Test @Config(qualifiers = "de-rDE-w360dp-h740dp-xhdpi") fun theRangeInsteadOfATemperature() {
-        stage.talk(1); stage.glance = day(weather = Cloudy.copy(temperature = "-12° / 24°", range = null, temperatureIsRange = true))
+        stage.talk(1); stage.today = day(weather = Cloudy.copy(temperature = "-12° / 24°", range = null, temperatureIsRange = true))
         stage.show(); capture("range-open")
         toggle(); capture("range-bar")
         stage.change { fontScale = 1.6f }
@@ -75,24 +75,24 @@ class V2UiRenderTestTodayPictures {
     }
 
     @Test fun withPartsMissing() {
-        stage.talk(1); stage.glance = day(weather = null)
+        stage.talk(1); stage.today = day(weather = null)
         stage.show(); capture("no-weather-open"); toggle(); capture("no-weather-bar")
-        stage.change { glance = day(weather = null, events = emptyList(), alarm = null).copy(weatherNotice = WeatherService.Notice.NO_PLACE) }
+        stage.change { today = day(weather = null, rows = emptyList(), notice = WeatherService.Notice.NO_PLACE) }
         capture("notice-bar"); toggle(); capture("notice-open")
-        stage.change { glance = day(events = null, alarm = null) }
+        stage.change { today = day(rows = emptyList(), free = false) }
         capture("no-events-open"); toggle(); capture("no-events-bar")
-        stage.change { glance = null }
+        stage.change { today = null }
         capture("empty")
         assertTrue(!stage.has("today-line"))
     }
 
-    @Test fun theLongChatUnderBoth() { stage.talk(12); stage.glance = day(); stage.show(); capture("long-bar"); toggle(); capture("long-open") }
+    @Test fun theLongChatUnderBoth() { stage.talk(12); stage.today = day(); stage.show(); capture("long-bar"); toggle(); capture("long-open") }
 
     /** The pictures of the chat in docs/DESIGN.md, section 1. */
     @Test fun home() {
-        stage.glance = day()
+        stage.today = day()
         stage.ask("Was steht heute an?")
-        stage.answer("Heute stehen drei Termine an. Um 10:45 hast du Biologie.")
+        stage.answer("Um 10:45 hast du Biologie, um 15:30 den Zahnarzt.")
         stage.lines.last().card = ChatCard.Agenda("Heute", listOf(Entry("Biologie, Raum B12", "10:45–11:30", false), Entry("Zahnarzt", "15:30–16:00", false), Entry("Training", "18:00–19:30", false)))
         stage.show(); capture("home-light")
         stage.change { dark = true }; capture("home-dark")

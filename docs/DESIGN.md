@@ -233,20 +233,33 @@ etwas anderes steht. Für TalkBack ist er eine Überschrift. Karten über dem Tr
 | ![](design/sketches/header-expanded-light.png) | ![](design/sketches/header-collapsed-light.png) |
 | ![](design/sketches/header-expanded-dark.png) | ![](design/sketches/header-collapsed-dark.png) |
 
-**Aufgeklappt** (Heute, [Hülle Bestand, neu: J4 Inhalt]): Zeile mit "Iris", Menüs und Einstellungen; darunter die
-Wetterfläche (bewegter Himmel `WeatherSky`, 32 dp) [Bestand]; darunter "Als
-Nächstes" mit höchstens drei Zeilen (Stunde, Termin, fällige Aufgabe, laufender Timer, nächster Wecker, je nachdem,
-was zuerst kommt; so steht abends der Wecker für morgen da) und "Ganzer Tag", das den ganzen Tag in der Vorschau
-öffnet. Höchstens 50 % der Fensterhöhe, damit der Chat nie verschwindet. Bis J4 stehen dort höchstens drei Termine von
-heute und der nächste Wecker. Was nicht in die halbe Höhe passt, fällt als Ganzes weg: Termine von hinten, dann der
-Wecker. Passt nicht einmal die Wetterfläche, bleibt es bei der Leiste, und sie ist kein Knopf.
+**Aufgeklappt** (Heute, [Bestand, neu: "Ganzer Tag" mit J4b]): Zeile mit "Iris", Menüs und Einstellungen; darunter die
+Wetterfläche (bewegter Himmel `WeatherSky`, 32 dp); darunter "Als Nächstes" mit höchstens drei Zeilen und "Ganzer
+Tag", das den ganzen Tag in der Vorschau öffnet. Höchstens 50 % der Fensterhöhe, damit der Chat nie verschwindet. Was
+nicht hineinpasst, fällt als Ganzes weg: Zeilen von hinten, dann der Hinweis auf eine Quelle, der vorher noch auf eine
+Zeile gekürzt wird. Passt nicht einmal die Wetterfläche, bleibt es bei der Leiste, und sie ist kein Knopf.
+
+Was als Nächstes kommt (`UpNext`, ohne Android und nur aus Daten, Uhrzeit und Zone):
+
+- Zuerst, was läuft und noch nicht zu 80 % vorbei ist (eine Prüfung bis zu ihrem Ende), dann, was als Nächstes beginnt,
+  dann Termine über den ganzen Tag, dann fällige und überfällige Aufgaben. Hausaufgaben kommen mit J4b dazu.
+- Ist heute nichts mit Uhrzeit und keine Aufgabe mehr übrig, folgen der nächste Wecker und von morgen alles bis zum
+  ersten, das stattfindet. Ein Termin über den ganzen Tag hält das nicht auf. "Morgen" steht dann dabei.
+- Ausfall, Änderung und Prüfung stehen als Wort im Titel, Ausfall zusätzlich durchgestrichen, nie nur als Farbe.
+- "Heute keine Termine" steht nur, wenn alles für heute gelesen wurde und auch nichts von gestern noch läuft. Eine Quelle, die
+  eingerichtet ist und nicht gelesen werden konnte, steht als eigene Zeile da, mit dem Stand von vorher, wenn es einen gibt.
+- Die Daten kommen aus denselben Fähigkeiten, die auch das Modell fragt (`Lookup`), Teil für Teil: Ein langsamer Server
+  hält die anderen nicht auf. Gelesen wird nur, solange Heute zu sehen ist: die Schule höchstens alle 30, ein
+  Aufgabenserver höchstens alle 10 Minuten (`Pace`), ohne Antwort wieder nach 2 und dann jedes Mal nach doppelt so vielen. Eine abgelehnte Anmeldung versucht Heute nicht noch einmal,
+  bevor eine andere gespeichert ist, denn sonst könnte der Server das Konto sperren.
 
 Links neben den Menüs steht das Symbol für die Themen (`Forum`) [steht, sichtbar ab J6a3].
 
 **Eingeklappt** (Kopfleiste, 64 dp): Wettersymbol, Temperatur, das nächste Ereignis in einer Zeile (abgeschnitten mit
 "…"), rechts die zwei Menüs und Einstellungen. Ein Tipp auf die Zeile klappt auf. Der Name "Iris" steht nur im
 aufgeklappten Kopf [vorläufig 1]. Bleiben für den Titel weniger als 64 dp, fällt zuerst das Symbol weg, dann die
-Temperatur; Uhrzeit und Anfang des Titels bleiben, TalkBack liest immer alles. Ohne Termin steht dort das Wetter, ohne
+Temperatur; Uhrzeit und Anfang des Titels bleiben, TalkBack liest immer alles. Ist eine Quelle nicht
+lesbar, steht am Ende ein Wolkensymbol, das nie wegfällt. Ohne Termin steht dort das Wetter, ohne
 beides "Iris". Die Temperatur ist die von jetzt; fehlt sie, steht dort die Spanne des Tages, nie das Tagesmaximum allein.
 
 **Kopplung an den Scroll.** Eingeklappt wird nur durch Scrollen oder durch Inhalt, nie nach Zeit:
@@ -622,7 +635,8 @@ erst nach.
   Haptik-Einstellung beachtet), der Kreis wird `primary`.
 - Loslassen vor der Schwelle: federt zurück (`defaultSpatialSpec`). Nach der Schwelle: das vorige Gespräch erscheint
   über dem aktuellen mit seinem Trenner, der Kopf klappt ein, die Liste bleibt dort stehen, wo der Finger losließ. Ist der
-  Chat dafür zu kurz, gleitet er von dort an seinen neuen Platz.
+  Chat dafür zu kurz, gleitet er von dort an seinen neuen Platz. Wer etwas sagt, während noch geladen wird, bleibt bei
+  der neuesten Zeile.
 - Ab dem vollen Kreis steht "Jetzt loslassen" darunter, damit es nicht nur an der Farbe hängt. Nimmt das System den Finger
   weg (Anruf, Zurück-Geste), zählt das nicht als Loslassen. Der Schwung nach dem Loslassen löst nichts aus.
 - In "Reduziert" bleibt der Chat beim Ziehen stehen, nur der Kreis füllt sich.
@@ -655,7 +669,7 @@ der Chat zum Hinweis; greift das Modell ein Thema auf, bleibt stehen, wer weiter
 
 ## 11. Heute, ganzer Tag
 
-Der ganze Tag ist Heute in voller Länge, geöffnet in der Vorschau [neu: J4]. Das Bild oben rechts zeigt den Inhalt
+Der ganze Tag ist Heute in voller Länge, geöffnet in der Vorschau [neu: J4b]. Das Bild oben rechts zeigt den Inhalt
 ohne Panel-Rahmen und nur mit einem Teil der Abschnitte (Als Nächstes, Fällig, Läuft). Abschnitte in fester
 Reihenfolge, jeder fehlt, wenn er leer ist oder die Quelle nicht lesbar ist; ein Abschnitt wird nie mit Platzhaltern
 gefüllt (wie `GlanceCard` heute):
@@ -685,7 +699,8 @@ oder einem Symbol festzumachen.
 |---|---|---|
 | `ChatBubble`, `WorkLine`, `OrionMessageEntrance`, `ChatFollow`, `groupLines` | Bestand | J1 |
 | `CollapsingTopBarScaffold` (Nested Scroll, Einrasten) | Bestand, auf `CollapsibleHeaderLayout` umgestellt | J2 |
-| `ChatWithToday`, `TodayHeader` (aufgeklappt, Leiste) | Hülle Bestand, Inhalt neu | J4 |
+| `ChatWithToday`, `TodayHeader` (aufgeklappt, Leiste) | Bestand | J4 |
+| `TodayReader`, `UpNext`, `Lookup` (`app.iris.today`): was der Tag bringt, ohne UI | Bestand | J4 |
 | `IrisMotion` (drei Stufen) | neu | J2 |
 | Kompakte Menüseiten (`PageHeader`, Tabs im `belowHeader`, `QuickTimers`) | Bestand | J3 |
 | `SequenceAhead`, `SequenceEditor` (Timer-Abfolgen) | Bestand | 2.11 |

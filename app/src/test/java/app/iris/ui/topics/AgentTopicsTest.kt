@@ -36,6 +36,7 @@ import app.iris.history.InventedTopics
 import app.iris.history.NoTopics
 import app.iris.history.Topics
 import app.iris.ui.ChatStage
+import app.iris.ui.TodayStage
 import com.anisync.android.data.AppSettings
 import com.anisync.android.presentation.components.alert.ProvideToastManager
 import com.anisync.android.presentation.components.alert.ToastManager
@@ -76,7 +77,7 @@ class AgentTopicsTest {
         compose.setContent {
             CompositionLocalProvider(LocalAppSettings provides settings, LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
                 AppTheme(darkTheme = dark, dynamicColor = false) {
-                    ProvideToastManager(toasts) { Surface { Box(Modifier.fillMaxSize()) { HomeScreen({}, {}, {}, {}, viewModel = stage.chat, onOpenTopics = { opened++ }) } } }
+                    ProvideToastManager(toasts) { Surface { Box(Modifier.fillMaxSize()) { HomeScreen({}, {}, {}, {}, viewModel = stage.chat, onOpenTopics = { opened++ }, today = TodayStage.day()) } } }
                 }
             }
         }
