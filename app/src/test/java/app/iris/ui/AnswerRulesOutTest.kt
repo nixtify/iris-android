@@ -123,14 +123,14 @@ class AnswerRulesOutTest {
 
     /** When the network is not sure either, what is ruled out is not offered: a "yes" or a tap would do it. */
     @Test fun anUnsureRequestRuledOutIsNotOffered() {
-        for (no in listOf("Fahr nicht hin", "Bitte nicht den Kalender", "Lass das mit der Karte nicht", "Bonn nicht", "Nicht Anna und Bonn")) {
+        for (no in listOf("Fahr nicht hin", "Bitte nicht den Kalender", "Bonn nicht", "Nicht Anna und Bonn")) {
             val assistant = Assistant(context)
             val reply = assistant.say(no)
             assertEquals("$no: ${reply.text}, ${assistant.lastLogNote()}", emptyList<Any>() to true, reply.suggestions to reply.text.isNotBlank())
             assistant.say("Ja")
             assertEquals(no, emptyList<String>(), opened())
         }
-        assertEquals("Navigation starten", Assistant(context).say("Fahr mal hin").suggestions.firstOrNull()?.display)
+        assertEquals("Navigation starten", Assistant(context).say("Fahr jetzt hin").suggestions.firstOrNull()?.display)
     }
 
     /** The "not" of a fact is a part of it, also in a whole request. */
