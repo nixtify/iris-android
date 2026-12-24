@@ -8,7 +8,6 @@ import app.iris.agent.host.HostTurn
 import app.iris.agent.host.TurnView
 import app.iris.assistant.ChatCard
 import app.iris.assistant.StatusKind
-import com.anisync.android.R
 import java.util.Collections
 import java.util.Locale
 import java.util.concurrent.CountDownLatch
@@ -145,14 +144,14 @@ class AgentCapabilitiesTest {
     @Test fun theTurnShowsTheWordOfTheStepAndTheCardsAfterwards() {
         val seen = Collections.synchronizedList(mutableListOf<String?>())
         val context = ApplicationProvider.getApplicationContext<Application>()
-        val actions = HostActions(context, capabilities = lazy { Capabilities(setOf(ExampleCapability("tea.brew", status = R.string.step_weather) {
+        val actions = HostActions(context, capabilities = lazy { Capabilities(setOf(ExampleCapability("weather.brew") {
             HostResult.Ok(JSONObject().put("seen", seen.size).put("lang", it.locale.language), listOf(card("Kamille")))
         }, ExampleCapability("tea.pour") { HostResult.Failed(HostResult.Code.DENIED, cards = listOf(card("Erlauben"))) })) })
         actions.turn = HostTurn(context, "en", object : TurnView {
             override fun status(text: String?) { seen += text }
             override fun leaving(card: ChatCard) = error("nothing takes the screen")
         })
-        assertEquals("""{"ok":true,"seen":1,"lang":"en"}""", actions.call("tea.brew", "{}"))
+        assertEquals("""{"ok":true,"seen":1,"lang":"en"}""", actions.call("weather.brew", "{}"))
         assertEquals("it stays while the model reads the result", listOf<String?>("Weather"), seen.toList())
         assertEquals("""{"ok":false,"error":"denied"}""", actions.call("tea.pour", "{}"))
         assertEquals("a step without a word shows none", listOf("Weather", null), seen.toList())

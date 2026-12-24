@@ -63,7 +63,6 @@ class Assistant internal constructor(
 
     private val alarms = AlarmActions(context)
     private val weather = WeatherService(context)
-    private val calendar = CalendarService(context)
     private val device = DeviceService(context)
     private val system = SystemService(context)
     private val favoritesService = FavoritesService(context)
@@ -84,13 +83,14 @@ class Assistant internal constructor(
     private val agent = AgentAnswers(context, conv, log, lookups, status, progress)
     private val ai = OnlineAi(context, log, status, agent)
     private val favorites = FavoriteAnswers(favoritesService, conv, log)
-    private val calendarAnswers = CalendarAnswers(calendar, conv)
-    private val intents = IntentAnswers(context, alarms, weather, calendar, calendarAnswers, conv, log)
+    private val calendarAnswers = CalendarAnswers(CalendarService(context), conv)
+    private val day = DayAnswers(context, conv)
+    private val intents = IntentAnswers(context, alarms, weather, day, calendarAnswers, conv, log)
     private val school = SchoolAnswers(untis, conv, log)
     private val anime = AnimeAnswers(TrackerService(context), conv, log)
     /** The online AI tidies up reminders, tasks, notes and lists (titles, lists); the core checks every proposal. */
     private val organizing = OrganizeAnswers(context, EntryOrganizer(context), conv, log, ai)
-    private val frames = FrameRunner(context, conv, log, status, ai, phone, answers, lookups, intents, school, anime, calendarAnswers, calendar, weather, overview, device, system)
+    private val frames = FrameRunner(context, conv, log, status, ai, phone, answers, lookups, intents, school, anime, day, weather, device, system)
     private val questions = OpenQuestions(context, conv, log, intents, frames, calendarAnswers, anime, phone, answers, lookups, favorites, organizing, rerun = { respondInternal(it) })
     private val brain = BrainTurn(context, conv, log, ai, frames, questions, ShownAnswers(conv, log))
 

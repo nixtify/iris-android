@@ -18,6 +18,7 @@ import app.iris.local.LocalStore
 import app.iris.local.PhoneAlarms
 import app.iris.local.ReminderScheduler
 import app.iris.local.RingAccess
+import app.iris.capabilities.day.DayOverview
 import app.iris.skills.CalDavTasks
 import app.iris.skills.CalendarService
 import app.iris.skills.FavoritesService
@@ -69,9 +70,10 @@ internal class AndroidPhone(private val context: Context, private val actions: H
         "contacts" to { granted(Manifest.permission.READ_CONTACTS) },
         "flashlight" to { context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_FLASH) },
         "maps" to { Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=x")).resolveActivity(context.packageManager) != null },
-        "weather" to { WeatherStore.enabled(context) && WeatherStore.places(context).isNotEmpty() },
+        "weather" to { WeatherStore.setUp(context) },
         "notifications" to { IrisNotificationListener.current() != null },
         "school" to { UntisPrefs.configured(context) },
+        "day" to { DayOverview.setUp(context) },
         "tracker" to { TrackerService(context).available },
         "research" to { CloudBrain.researchEnabled(context) },
         "memory" to { MemoryStore.useMemory(context) },
