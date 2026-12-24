@@ -58,7 +58,7 @@ internal class BrainTurn(
         // A whole new question while one of ours is open ("Brauche ich heute einen Regenschirm?" after "Für welche Stadt?"):
         // the network, asked without the open question, knows what it is; then the question is dropped.
         if (open != null && u.act.label.startsWith("op_") && u.act.label !in setOf("op_confirm", "op_deny", "op_answer", "op_pick")) {
-            BrainRuntime.understand(context, dialog.brainContext(), text)
+            BrainRuntime.understand(context, dialog.brainContext().copy(lang = lang), text)
                 ?.takeIf { !it.act.label.startsWith("op_") && it.act.label != "none" && it.act.p >= NET_MIN_CONFIDENCE }
                 ?.let { u = it; log.netPath = "question dropped for a new request" }
         }
@@ -66,7 +66,7 @@ internal class BrainTurn(
         val heads = u.heads.filterValues { it.p >= 0.5f && it.label != "none" }.mapValues { it.value.label }
         log.netHeads = (if (exp.isNotEmpty()) "expect=$exp${if (slot.isNotEmpty()) ":$slot" else ""} " else "") + heads.entries.joinToString(" ") { "${it.key}=${it.value}" } + " | ctx: " + dialog.summary(exp, slot)
         log.netPath = "net"
-        if (u.rulesOut) ruledOut(open, u.act.label, text, lang, say)?.let { return it }
+        if (u.rulesOut) ruledOut(open, u.act, text, lang, say)?.let { return it }
         val online = AiConsent.given(context)
         val lastLabel = dialog.lastFrameFresh()?.label
         val act = u.act
@@ -113,15 +113,20 @@ internal class BrainTurn(
     }
 
     /**
-     * "Nicht die erste", "nicht nach Köln", "nicht nochmal": what is found in [text] is just what is not meant, so nothing is done with it.
-     * The open question is asked again, also when only one option is left; a request of its own starts afresh. Null: the turn goes on.
+     * "Nicht die erste", "bitte nicht nach Köln", "nicht nochmal": what is found in [text] is just what is not meant, so nothing is done with
+     * it. The open question is asked again, also when only one option is left; a request of its own drops it and starts afresh. Null: the
+     * turn goes on, because it is a plain no or nothing would be done anyway.
      */
-    private suspend fun ruledOut(open: Pending?, act: String, text: String, lang: String, say: Say): Reply? = when {
-        act == "op_deny" -> null
-        open != null && !act.startsWith("op_") && act != "none" -> { log.netPath = "question dropped for a new request"; questions.rerun(text) }
-        open != null -> { log.netPath = "answer rules out"; log.netPlan = act; questions.again(open, lang == "de", say) }
-        act in POINTS_BACK -> { log.netPath = "rules out"; log.netPlan = act; Reply(say(Situation.DIALOG_CANCELLED, emptyMap())) }
-        else -> null
+    private suspend fun ruledOut(open: Pending?, act: Understanding.Scored, text: String, lang: String, say: Say): Reply? {
+        val label = act.label
+        val request = !label.startsWith("op_") && label != "none" && act.p >= NET_MIN_CONFIDENCE
+        if (label == "op_deny" || open == null && !request && label !in POINTS_BACK) return null
+        log.netPath = "rules out"; log.netPlan = label
+        return when {
+            open == null -> Reply(say(Situation.DIALOG_CANCELLED, emptyMap()))
+            request -> questions.rerun(text)
+            else -> questions.again(open, lang == "de", say)
+        }
     }
 
     /** The network is not sure: ask back between two near candidates, say what is missing, or hand over to the online AI (only with consent). */

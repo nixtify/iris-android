@@ -52,7 +52,7 @@ class AnswerRulesOutTest {
     }
 
     @Test fun theNumberRuledOutIsNotCalled() {
-        for (no in listOf("Nicht die erste", "Die erste nicht", "Nein, nicht die erste", "Nicht die Nummer 1", "Nicht Mobil", "nicht die zweite", "Alle außer der ersten", "Nicht Mobil, sondern Arbeit", "Ruf Anna nicht an")) {
+        for (no in listOf("Nicht die erste", "Die erste nicht", "Nein, nicht die erste", "Nicht die Nummer 1", "Nicht Mobil", "nicht die zweite", "Alle außer der ersten", "Ohne die erste", "Nicht Mobil, sondern Arbeit", "Ruf Anna nicht an")) {
             val (question, reply, opened) = answered("Ruf Anna an", no)
             assertTrue(question, question.startsWith("Welche Nummer"))
             // two numbers, one ruled out: the other one is not called by itself either
@@ -94,5 +94,28 @@ class AnswerRulesOutTest {
             assistant.say(then)
             assertEquals(then, again, opened().size)
         }
+    }
+
+    /** Without an open question it is a request, which the network hears with the last one in mind: "nicht nach Bonn" is a way to Bonn. */
+    @Test fun aRequestRuledOutIsNotCarriedOut() {
+        for ((before, first) in listOf("Navigiere nach Köln" to "Köln", "Ruf Ben an" to "030 3")) {
+            for (no in listOf("Nicht nach Bonn", "Bitte nicht nach Bonn", "Und bitte nicht nach Bonn", "Ruf Anna nicht an", "Öffne nicht die Kamera")) {
+                val assistant = Assistant(context)
+                assistant.say(before)
+                assertTrue(first, opened().single().endsWith(first))
+                val reply = assistant.say(no).text
+                assertEquals("$before, $no: $reply", emptyList<String>(), opened())
+            }
+        }
+        val assistant = Assistant(context)
+        assistant.say("Navigiere nach Köln"); opened()
+        assistant.say("Und nach Bonn")
+        assertTrue(opened().single().endsWith("Bonn"))
+    }
+
+    /** The "not" of a fact is a part of it, also in a whole request. */
+    @Test fun aRequestKeepsTheNotOfItsWords() {
+        val reply = Assistant(context).say("Merk dir, Anna mag das nicht").text
+        assertTrue(reply, "Anna mag das nicht" in reply)
     }
 }
