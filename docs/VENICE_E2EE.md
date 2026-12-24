@@ -79,15 +79,19 @@ Rust as well (`VeniceConnection.completePlain`); Android only carries the bytes 
 handling, origin pinning, redirect ban, size limits and cancellation as the E2EE path. Venice's own
 system prompt and web search stay off.
 
-**Thinking.** For a model that thinks before it answers, **Thinking** offers *Model default*, *Off*
-(the fastest, sent as `reasoning: {"enabled": false}` plus `venice_parameters.disable_thinking`) and
-exactly the levels the catalog lists for that model (`reasoningEffortOptions`, sent as
-`reasoning: {"effort": "<level>"}`). Thinking models start with *Off*. Some models, for example
-`qwen-4-35b-a3b`, list no levels (`supportsReasoningEffort: false`); they only offer default and off.
+**Thinking.** One setting for the assistant, whichever model is chosen: *Automatic*, *Off* (the default and the
+fastest, sent as `reasoning: {"enabled": false}` plus `venice_parameters.disable_thinking`), and the levels the
+catalog lists for the model (`reasoningEffortOptions`, sent as `reasoning: {"effort": "<level>"}`) or, for a model
+without levels, *On* (the request says nothing and the model does as it does by itself). Automatic thinks only about
+hard requests: at the lowest level the model lists, or as with *On*. `qwen-4-35b-a3b` lists no levels
+(`supportsReasoningEffort: false`). A model that cannot think has no such setting and is sent nothing about it. A
+level that a newly chosen model does not have, or that leaves the catalog, turns to *Off* at once, and the page says
+so. The core decides the level (core `docs/AI_INTEGRATION.md`, "Thinking"); the app passes on what the catalog says.
 Thinking text is never shown or spoken. Opening the AI settings reads the catalog once more (no prompt, nothing billed) and updates the saved levels and privacy of the chosen models, so levels Venice adds later appear without choosing the model again.
 
 **Research.** With Venice as the research AI, a model of its own without E2EE can be chosen (for
-example a larger one with a high thinking level), with its own thinking setting. An E2EE research
+example a larger one with a high thinking level), with its own thinking setting (*Model default*, *Off* or a level). Without a model of its own, research uses the
+assistant's model and its setting; a question for research counts as hard. An E2EE research
 model is the assistant's model with its approved runtime.
 
 ## Development checks

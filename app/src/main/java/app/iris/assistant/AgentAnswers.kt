@@ -9,6 +9,7 @@ import app.iris.agent.AgentTurns
 import app.iris.agent.Connection
 import app.iris.agent.DefaultModel
 import app.iris.agent.PlainText
+import app.iris.agent.Thinking
 import app.iris.agent.host.HostTurn
 import app.iris.agent.host.TurnView
 import app.iris.brain.BrainRuntime
@@ -99,7 +100,7 @@ internal class AgentAnswers(
         val request = JSONObject().put("text", input.trim()).put("lang", lang).put("online", Connection.online(context))
             .put("settings", settings).put("options", AgentSettings.options(context))
             .put("memory", if (online && MemoryStore.useMemory(context)) MemoryDoc.forPrompt(MemoryStore.read(context)) else "")
-            .put("history", if (online) history.forModel(settings.getJSONObject("models").toString()) else JSONArray())
+            .put("history", if (online) history.forModel(AgentSettings.modelId(settings)) else JSONArray())
         questions.closeUnseen()
         val open = questions.all()
         val asked = questions.last()
@@ -107,6 +108,8 @@ internal class AgentAnswers(
         status.value = null
         val answered = turns.turn(request, host)
         status.value = null
+        // the settings say so, and the next request is asked as they show it
+        (answered as? AgentResult.Turn)?.done?.unknownLevel?.let { Thinking.turnOff(context, it) }
         return when (val result = answered) {
             null -> null
             is AgentResult.Local -> {

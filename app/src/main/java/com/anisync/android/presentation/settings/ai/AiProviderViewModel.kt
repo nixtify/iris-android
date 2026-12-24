@@ -9,6 +9,7 @@ import app.iris.agent.AiMode
 import app.iris.agent.DefaultModel
 import app.iris.agent.KeyCheck
 import app.iris.agent.KeyState
+import app.iris.agent.Thinking
 import app.iris.agent.NoModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -71,11 +72,11 @@ data class AiProviderUiState(
     /** How Venice handles the chosen model: E2EE needs an approved runtime, the others go as text over TLS. */
     val venicePrivacy: VenicePrivacy = VenicePrivacy.E2EE,
     val veniceAnonymized: Boolean = false,
-    /** The chosen model's thinking: "" its default, "off", or a level; the choices come from the catalog. */
-    val veniceReasoning: String = "",
-    val veniceReasoningChoices: List<String> = emptyList(),
-    val veniceDefaultEffort: String = "",
-    /** The same for a Venice research model of its own (empty model: the assistant's). */
+    /** How much the assistant's model thinks ([Thinking]); no choices: it cannot. [lostLevel]: the level it does not have. */
+    val thinking: String = Thinking.OFF,
+    val thinkingChoices: List<String> = emptyList(),
+    val lostLevel: String = "",
+    /** The thinking of a Venice research model of its own (empty model: the assistant's): "" its default, "off", or a level. */
     val researchReasoning: String = "",
     val researchReasoningChoices: List<String> = emptyList(),
     val researchDefaultEffort: String = "",
@@ -163,11 +164,11 @@ class AiProviderViewModel @Inject constructor(
         researchModel = IrisCloudPreferences.researchModel(context),
         venicePrivacy = IrisCloudPreferences.venicePrivacy(context),
         veniceAnonymized = IrisCloudPreferences.veniceAnonymized(context),
-        veniceReasoning = IrisCloudPreferences.veniceModel(context).let { IrisCloudPreferences.veniceReasoning(context, it) },
-        veniceReasoningChoices = IrisCloudPreferences.veniceModel(context).let { IrisCloudPreferences.veniceReasoningChoices(context, it) },
-        veniceDefaultEffort = IrisCloudPreferences.veniceDefaultEffort(context, IrisCloudPreferences.veniceModel(context)),
-        researchReasoning = veniceResearchModel()?.let { IrisCloudPreferences.veniceReasoning(context, it) }.orEmpty(),
-        researchReasoningChoices = veniceResearchModel()?.let { IrisCloudPreferences.veniceReasoningChoices(context, it) }.orEmpty(),
+        thinking = Thinking.chosen(context),
+        thinkingChoices = Thinking.choices(context),
+        lostLevel = Thinking.lost(context),
+        researchReasoning = veniceResearchModel()?.let { IrisCloudPreferences.researchReasoning(context, it) }.orEmpty(),
+        researchReasoningChoices = veniceResearchModel()?.let { IrisCloudPreferences.researchReasoningChoices(context, it) }.orEmpty(),
         researchDefaultEffort = veniceResearchModel()?.let { IrisCloudPreferences.veniceDefaultEffort(context, it) }.orEmpty(),
     )
 
@@ -264,8 +265,8 @@ class AiProviderViewModel @Inject constructor(
     fun setVeniceConsent(on: Boolean) { cancelVenice(); IrisCloudPreferences.setVeniceConsent(context, on); refresh() }
     fun selectVeniceModel(model: VeniceModel) { cancelVenice(); runCatching { IrisCloudPreferences.setVeniceModel(context, model) }; refresh() }
     fun setVeniceAnonymized(on: Boolean) { cancelVenice(); IrisCloudPreferences.setVeniceAnonymized(context, on); refresh() }
-    fun setVeniceReasoning(value: String) { runCatching { IrisCloudPreferences.setVeniceReasoning(context, IrisCloudPreferences.veniceModel(context), value) }; refresh() }
-    fun setResearchReasoning(value: String) { veniceResearchModel()?.let { m -> runCatching { IrisCloudPreferences.setVeniceReasoning(context, m, value) } }; refresh() }
+    fun setThinking(value: String) { runCatching { Thinking.choose(context, value) }; refresh() }
+    fun setResearchReasoning(value: String) { veniceResearchModel()?.let { m -> runCatching { IrisCloudPreferences.setResearchReasoning(context, m, value) } }; refresh() }
     /** A Venice research model without E2EE, or null: the assistant's model answers research questions too. */
     fun selectVeniceResearch(model: VeniceModel?) {
         if (model != null && model.privacy == VenicePrivacy.E2EE) return

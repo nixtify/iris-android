@@ -106,9 +106,7 @@ internal fun ProviderAccess(p: CloudProviderId, state: AiProviderUiState, viewMo
                     enabled = state.veniceHasKey && !state.veniceBusy, onClick = viewModel::inspectVenice,
                     trailingContent = { if (state.veniceTrust.isNotBlank()) IconButton(onClick = viewModel::clearVeniceTrust) { Icon(Icons.Outlined.Delete, stringResource(R.string.venice_forget_trust)) } })
             } else if (state.veniceModel.isNotBlank() && !setup) {
-                if (state.veniceReasoningChoices.isNotEmpty())
-                    SettingsItem(icon = Icons.Outlined.Psychology, title = stringResource(R.string.venice_reasoning),
-                        subtitle = reasoningName(state.veniceReasoning, state.veniceDefaultEffort), onClick = { open(AiSheet.VENICE_REASONING) })
+                ThinkingItem(state) { open(AiSheet.THINKING) }
                 SettingsBlock {
                     Text(stringResource(when {
                         state.venicePrivacy == VenicePrivacy.PRIVATE -> R.string.venice_note_private
@@ -302,8 +300,7 @@ internal fun ProviderSheets(sheet: AiSheet?, state: AiProviderUiState, viewModel
             androidx.compose.runtime.LaunchedEffect(Unit) { if (state.veniceModels.isEmpty()) viewModel.loadVeniceModels() }
             VeniceModelSheet(state, state.researchModel, sameLabel = stringResource(R.string.venice_research_same), e2ee = false, onPick = viewModel::selectVeniceResearch, onDone = onDone)
         }
-        AiSheet.VENICE_REASONING -> ChoiceSheet(stringResource(R.string.venice_reasoning), state.veniceReasoningChoices.map { it to reasoningName(it, state.veniceDefaultEffort) },
-            state.veniceReasoning, viewModel::setVeniceReasoning, onDone)
+        AiSheet.THINKING -> ChoiceSheet(stringResource(R.string.ai_thinking), state.thinkingChoices.map { it to thinkingName(it) }, state.thinking, viewModel::setThinking, onDone)
         AiSheet.VENICE_RESEARCH_REASONING -> ChoiceSheet(stringResource(R.string.venice_research_reasoning), state.researchReasoningChoices.map { it to reasoningName(it, state.researchDefaultEffort) },
             state.researchReasoning, viewModel::setResearchReasoning, onDone)
         AiSheet.LUMO_MODEL -> ChoiceSheet(stringResource(R.string.ai_model), LumoOptions.selectableModels.map { it to lumoModelName(it) }, state.lumoModel,
@@ -387,15 +384,8 @@ private fun privacyName(p: VenicePrivacy): String = stringResource(when (p) {
 /** "" the model's default (with its level when the catalog names one), "off", or a level such as "high". */
 @Composable
 private fun reasoningName(value: String, defaultEffort: String): String = when (value) {
-    "" -> if (defaultEffort.isBlank()) stringResource(R.string.venice_reasoning_default) else stringResource(R.string.venice_reasoning_default_level, reasoningName(defaultEffort, ""))
-    "off", "none" -> stringResource(R.string.venice_reasoning_off)
-    "minimal" -> stringResource(R.string.venice_effort_minimal)
-    "low" -> stringResource(R.string.venice_effort_low)
-    "medium" -> stringResource(R.string.venice_effort_medium)
-    "high" -> stringResource(R.string.venice_effort_high)
-    "xhigh" -> stringResource(R.string.venice_effort_xhigh)
-    "max" -> stringResource(R.string.venice_effort_max)
-    else -> value
+    "" -> if (defaultEffort.isBlank()) stringResource(R.string.venice_reasoning_default) else stringResource(R.string.venice_reasoning_default_level, thinkingName(defaultEffort))
+    else -> thinkingName(value)
 }
 
 /**

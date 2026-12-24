@@ -54,8 +54,11 @@ sealed interface AgentResult {
         }
     }
 
-    /** The [actions] tried so far, and what the core's own skills said to them (with their entries). */
-    data class Done(val actions: List<Action> = emptyList(), val replies: List<CoreReply> = emptyList())
+    /**
+     * The [actions] tried so far, and what the core's own skills said to them (with their entries). [unknownLevel]: the level set for thinking
+     * that the model does not have; it did not think.
+     */
+    data class Done(val actions: List<Action> = emptyList(), val replies: List<CoreReply> = emptyList(), val unknownLevel: String? = null)
 
     companion object {
         fun parse(json: JSONObject): AgentResult {
@@ -64,6 +67,7 @@ sealed interface AgentResult {
             val done = Done(
                 json.optJSONArray("done").rows { Action(it.optString("id"), it.optJSONObject("args") ?: JSONObject(), it.optJSONObject("result") ?: JSONObject(), it.optString("risk")) },
                 json.optJSONArray("replies").rows { CoreBridge.reply(it) },
+                json.optString("unknown_level").ifBlank { null },
             )
             val informed = json.opt("informed") as? Boolean
             return when (json.optString("kind")) {

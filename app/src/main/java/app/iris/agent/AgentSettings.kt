@@ -1,12 +1,12 @@
 package app.iris.agent
 
 import android.content.Context
+import org.json.JSONArray
 import org.json.JSONObject
 import org.stypox.dicio.iris.lumo.LumoPreferences
 import org.stypox.dicio.iris.provider.CloudProviderId
 import org.stypox.dicio.iris.provider.IrisCloudPreferences
 import org.stypox.dicio.iris.provider.VeniceClient
-import org.stypox.dicio.iris.provider.VenicePrivacy
 
 /** Why the language model cannot take a turn, so that the assistant on the phone answers by itself. */
 enum class NoModel {
@@ -61,28 +61,29 @@ object AgentSettings {
     }
 
     /**
-     * `settings` of `agent_turn`. There is one model: it fills every tier the core still knows, and the tier stays on automatic.
-     * [mode] is the user's, unless the phone's assistant hands a request over.
+     * `settings` of `agent_turn`: the mode, the one model with what the catalog says about its thinking, and how much it should think. Without
+     * a model that can take the turn the mode is local. [mode] is the user's, unless the phone's assistant hands a request over.
      */
     fun settings(context: Context, mode: Mode = mode(context)): JSONObject {
-        val models = JSONObject()
-        if (noModel(context) == null) for (tier in listOf("blitz", "standard", "max")) models.put(tier, model(context))
-        return JSONObject().put("mode", if (models.length() == 0) Mode.LOCAL.id else mode.id).put("tier", "auto").put("private_only", false).put("models", models)
+        val model = if (noModel(context) == null) model(context) else null
+        return JSONObject().put("mode", if (model == null) Mode.LOCAL.id else mode.id).put("model", model ?: JSONObject.NULL).put("thinking", Thinking.chosen(context))
     }
 
+    /** Who answers, as one word: another model than before starts a new conversation. */
+    fun modelId(settings: JSONObject): String = settings.optJSONObject("model")?.let { "${it.getJSONObject("provider")} ${it.getString("model")}" }.orEmpty()
+
     private fun model(context: Context): JSONObject {
-        fun model(kind: String, id: String, private: Boolean, address: String? = null) =
-            JSONObject().put("provider", JSONObject().put("kind", kind).apply { address?.let { put("base_url", it) } }).put("model", id).put("private", private)
+        fun model(kind: String, id: String, address: String? = null) =
+            JSONObject().put("provider", JSONObject().put("kind", kind).apply { address?.let { put("base_url", it) } }).put("model", id)
         return when (IrisCloudPreferences.provider(context)) {
-            CloudProviderId.VENICE -> IrisCloudPreferences.veniceModel(context).let { model("venice", it, IrisCloudPreferences.venicePrivacy(context, it) == VenicePrivacy.PRIVATE) }
-            CloudProviderId.CUSTOM -> model("custom", IrisCloudPreferences.customModel(context), false, IrisCloudPreferences.customUrl(context))
-            else -> model("open_router", IrisCloudPreferences.model(context), false)
+            CloudProviderId.VENICE -> IrisCloudPreferences.veniceModel(context).let {
+                model("venice", it).put("thinks", IrisCloudPreferences.veniceCanThink(context, it)).put("levels", JSONArray(IrisCloudPreferences.veniceEfforts(context, it)))
+            }
+            CloudProviderId.CUSTOM -> model("custom", IrisCloudPreferences.customModel(context), IrisCloudPreferences.customUrl(context))
+            else -> model("open_router", IrisCloudPreferences.model(context))
         }
     }
 
-    /** `options` of `agent_turn`: OpenRouter's "no data collection", and how long Venice's model thinks. */
-    fun options(context: Context): JSONObject = JSONObject()
-        .put("deny_data_collection", IrisCloudPreferences.denyDataCollection(context))
-        .put("reasoning", if (IrisCloudPreferences.provider(context) == CloudProviderId.VENICE) IrisCloudPreferences.veniceReasoning(context, IrisCloudPreferences.veniceModel(context)) else "")
-        .put("max_tokens", 0)
+    /** `options` of `agent_turn`: OpenRouter's "no data collection". */
+    fun options(context: Context): JSONObject = JSONObject().put("deny_data_collection", IrisCloudPreferences.denyDataCollection(context)).put("max_tokens", 0)
 }

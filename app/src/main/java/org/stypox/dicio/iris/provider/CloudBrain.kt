@@ -3,6 +3,7 @@ package org.stypox.dicio.iris.provider
 import android.content.Context
 import androidx.annotation.VisibleForTesting
 import app.iris.agent.AiConsent
+import app.iris.agent.Thinking
 import app.iris.agent.CurrentTime
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
@@ -92,7 +93,7 @@ object CloudBrain {
             return prose(LumoSession.research(uniffi.iris_ffi.researchPrompt(language, question), choice))
         }
         val (system, user) = question(language, question)
-        return prose(complete(context, provider, chosen, system, emptyList(), user) { IrisCloudPreferences.researchProvider(context) == provider && AiConsent.givenForResearch(context, provider) })
+        return prose(complete(context, provider, chosen, hard = true, system, emptyList(), user) { IrisCloudPreferences.researchProvider(context) == provider && AiConsent.givenForResearch(context, provider) })
     }
 
     /**
@@ -138,14 +139,15 @@ object CloudBrain {
     /** One request to the provider and model chosen for the assistant. */
     private suspend fun assistant(context: Context, system: String, history: List<OpenRouterProtocol.Message>, user: String): String {
         val provider = IrisCloudPreferences.provider(context)
-        return complete(context, provider, "", system, history, user) { IrisCloudPreferences.provider(context) == provider && AiConsent.given(context, provider) }
+        return complete(context, provider, "", hard = false, system, history, user) { IrisCloudPreferences.provider(context) == provider && AiConsent.given(context, provider) }
     }
 
     /**
-     * One request to [provider] (not Lumo, which is a page and no API). [model] blank: the one chosen for the assistant. [allowed]: the
+     * One request to [provider] (not Lumo, which is a page and no API). [model] blank: the one chosen for the assistant, with its setting for
+     * thinking, for which [hard] says whether the work is worth it. [allowed]: the
      * user chose this provider for this work and agreed to sending it there; checked here, where it is sent, so that no caller can forget it.
      */
-    private suspend fun complete(context: Context, provider: CloudProviderId, model: String, system: String, history: List<OpenRouterProtocol.Message>, user: String, allowed: () -> Boolean): String {
+    private suspend fun complete(context: Context, provider: CloudProviderId, model: String, hard: Boolean, system: String, history: List<OpenRouterProtocol.Message>, user: String, allowed: () -> Boolean): String {
         requireAgreed(allowed())
         return when (provider) {
             CloudProviderId.OPENROUTER -> {
@@ -159,7 +161,7 @@ object CloudBrain {
                 val id = model.ifBlank { IrisCloudPreferences.customModel(context) }.ifBlank { throw CloudException(CloudFailure.NO_MODEL) }
                 client.complete(IrisCloudPreferences.customKey(context, url), OpenRouterProtocol.requestBody(id, system, history, user, denyDataCollection = false), "$url/chat/completions")
             }
-            CloudProviderId.VENICE -> venice(context, model.ifBlank { IrisCloudPreferences.veniceModel(context) }, system, history, user, allowed)
+            CloudProviderId.VENICE -> venice(context, model, hard, system, history, user, allowed)
             CloudProviderId.LUMO -> throw CloudException(CloudFailure.SETUP)
         }
     }
@@ -169,7 +171,8 @@ object CloudBrain {
      * (private or anonymized, as the catalog said when it was chosen) goes as plaintext over TLS, which the user chose in the settings.
      * Everything the user allowed is checked again before every network step; a changed switch, provider, model, key or approval ends the call.
      */
-    private suspend fun venice(context: Context, model: String, system: String, history: List<OpenRouterProtocol.Message>, user: String, agreed: () -> Boolean): String {
+    private suspend fun venice(context: Context, own: String, hard: Boolean, system: String, history: List<OpenRouterProtocol.Message>, user: String, agreed: () -> Boolean): String {
+        val model = own.ifBlank { IrisCloudPreferences.veniceModel(context) }
         val key = IrisCloudPreferences.veniceKey(context)
         fun allowed() = key != null && LumoPreferences.isEnabled(context) && agreed() &&
             IrisCloudPreferences.veniceConsent(context) && IrisCloudPreferences.veniceUsable(context, model) && IrisCloudPreferences.veniceKey(context) == key
@@ -177,7 +180,7 @@ object CloudBrain {
         val answer = if (VeniceClient.isE2ee(model)) {
             val fingerprint = IrisCloudPreferences.veniceTrust(context, model)
             VeniceClient.complete(key, model, fingerprint, system, history, user) { allowed() && IrisCloudPreferences.veniceTrust(context, model) == fingerprint }
-        } else VeniceClient.completePlain(key, model, IrisCloudPreferences.veniceReasoning(context, model), system, history, user, ::allowed)
+        } else VeniceClient.completePlain(key, model, if (own.isBlank()) Thinking.forText(context, hard) else IrisCloudPreferences.researchReasoning(context, model), system, history, user, ::allowed)
         // the settings changed while the request ran: say so instead of showing an answer the user no longer wanted
         if (!allowed()) throw CloudException(CloudFailure.SETUP)
         return answer

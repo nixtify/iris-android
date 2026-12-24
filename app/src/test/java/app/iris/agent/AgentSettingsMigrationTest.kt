@@ -63,4 +63,45 @@ class AgentSettingsMigrationTest {
         AiSettingsMigration.run(store)
         assertEquals("example-model", store.getString("venice-model", null))
     }
+
+    /** What version 1 left behind at Venice: a value per model. Null: whatever was never set. */
+    private fun thinkingFrom(old: String?, model: String? = "example-model", efforts: String = "low,high"): String? {
+        store.edit().clear().putInt("settings-version", 1).putString("venice-model", model).putBoolean("venice-thinks-example-model", true)
+            .putString("venice-efforts-example-model", efforts).putString("venice-reasoning-example-model", old).commit()
+        AiSettingsMigration.run(store)
+        return store.getString("thinking", null)
+    }
+
+    @Test fun howMuchTheModelThoughtStays() {
+        assertEquals("off", thinkingFrom("off"))
+        assertEquals("the model's own way", "on", thinkingFrom(""))
+        assertEquals("high", thinkingFrom("high"))
+        assertEquals("a level the model does not have", "off", thinkingFrom("max"))
+        assertEquals("off", thinkingFrom("high", efforts = ""))
+        assertNull("never set: the default, off", thinkingFrom(null))
+        assertNull("another model's value says nothing about this one", thinkingFrom("high", model = "other-model"))
+    }
+
+    @Test fun theDefaultModelsValueCountsWhenNoneWasPicked() {
+        store.edit().putInt("settings-version", 1).putString("venice-reasoning-qwen-4-35b-a3b", "").commit()
+        AiSettingsMigration.run(store)
+        assertEquals("on", store.getString("thinking", null))
+    }
+
+    @Test fun aSecondStartLeavesTheNewSettingAlone() {
+        thinkingFrom("high")
+        store.edit().putString("thinking", "auto").commit()
+        val before = store.all.toMap()
+        AiSettingsMigration.run(store)
+        assertEquals(before, store.all)
+        assertEquals("a research model of its own still finds its value", "high", store.getString("venice-reasoning-example-model", null))
+    }
+
+    /** Version 1 is not run again: a mode chosen since stays, and so does the model. */
+    @Test fun fromVersionOneOnlyTheNewStepRuns() {
+        store.edit().putInt("settings-version", 1).putString("ai-mode", "only_ai").putInt("ai-level", 4).commit()
+        AiSettingsMigration.run(store)
+        assertEquals("only_ai", mode())
+        assertEquals(AiSettingsMigration.VERSION, store.getInt("settings-version", 0))
+    }
 }

@@ -37,7 +37,6 @@ class AgentSettingsTest {
     private fun mode(chosen: Mode): Mode { AiMode.choose(context, chosen); return AgentSettings.mode(context) }
     private fun sent(chosen: Mode): String { AiMode.choose(context, chosen); return AgentSettings.settings(context).getString("mode") }
     private fun use(provider: CloudProviderId) { IrisCloudPreferences.setProvider(context, provider); AiConsent.give(context, provider) }
-    private fun JSONObject.model(tier: String) = getJSONObject("models").getJSONObject(tier)
 
     @Test fun theCoreIsToldTheChosenMode() {
         assertEquals("only_ai", sent(Mode.ONLY_AI))
@@ -69,7 +68,7 @@ class AgentSettingsTest {
         for (chosen in AiMode.choices) assertEquals(Mode.LOCAL, mode(chosen))
         assertEquals(NoModel.OFF, AgentSettings.noModel(context))
         assertEquals("local", AgentSettings.settings(context).getString("mode"))
-        assertEquals(0, AgentSettings.settings(context).getJSONObject("models").length())
+        assertTrue(AgentSettings.settings(context).isNull("model"))
     }
 
     @Test fun theSwitchTurnsEveryModeLocal() {
@@ -105,22 +104,38 @@ class AgentSettingsTest {
         for (chosen in AiMode.choices) assertEquals(Mode.LOCAL, mode(chosen))
     }
 
-    @Test fun theOneModelIsUsedForEveryDifficulty() {
+    @Test fun theCoreIsToldTheOneModelAndNothingItNoLongerKnows() {
+        IrisCloudPreferences.forget(context, "thinking")
         val settings = AgentSettings.settings(context)
-        assertEquals("auto", settings.getString("tier"))
-        assertFalse(settings.getBoolean("private_only"))
-        for (tier in listOf("blitz", "standard", "max")) {
-            assertEquals("example-model", settings.model(tier).getString("model"))
-            assertEquals("custom", settings.model(tier).getJSONObject("provider").getString("kind"))
-            assertEquals("https://llm.example.org/v1", settings.model(tier).getJSONObject("provider").getString("base_url"))
-        }
-        assertFalse(settings.toString(), settings.getJSONObject("models").has("private"))
+        assertEquals("""{"mode":"ai_first","model":{"provider":{"kind":"custom","base_url":"https://llm.example.org/v1"},"model":"example-model"},"thinking":"off"}""",
+            settings.toString().replace("\\/", "/"))
+        assertEquals("""{"deny_data_collection":true,"max_tokens":0}""", AgentSettings.options(context).toString())
+    }
+
+    /** The core does not guess from a name what a model can do. */
+    @Test fun whatTheCatalogSaysAboutThinkingGoesAlong() {
+        use(CloudProviderId.VENICE)
+        IrisCloudPreferences.setVeniceKey(context, "venice-example-key"); IrisCloudPreferences.setVeniceConsent(context, true)
+        fun sent(model: VeniceModel): JSONObject { IrisCloudPreferences.setVeniceModel(context, model); return AgentSettings.settings(context).getJSONObject("model") }
+        val levels = sent(VeniceModel("example-model", "Beispiel", VenicePrivacy.PRIVATE, reasoning = true, effortOptions = listOf("high", "low", "turbo")))
+        assertEquals("""{"provider":{"kind":"venice"},"model":"example-model","thinks":true,"levels":["high","low"]}""", levels.toString())
+        assertEquals("""{"provider":{"kind":"venice"},"model":"plain-model","thinks":false,"levels":[]}""", sent(VeniceModel("plain-model", "Beispiel", VenicePrivacy.PRIVATE)).toString())
+    }
+
+    /** New levels in the catalog are no new model: the conversation goes on. */
+    @Test fun aConversationBelongsToTheModelNotToItsLevels() {
+        val one = JSONObject("""{"model":{"provider":{"kind":"venice"},"model":"example-model","thinks":true,"levels":[]},"thinking":"off"}""")
+        val same = JSONObject("""{"model":{"provider":{"kind":"venice"},"model":"example-model","thinks":true,"levels":["low"]},"thinking":"low"}""")
+        val other = JSONObject("""{"model":{"provider":{"kind":"custom","base_url":"https://llm.example.org/v1"},"model":"example-model"},"thinking":"off"}""")
+        assertEquals(AgentSettings.modelId(one), AgentSettings.modelId(same))
+        assertFalse(AgentSettings.modelId(one) == AgentSettings.modelId(other))
+        assertEquals("", AgentSettings.modelId(JSONObject("""{"mode":"local","model":null}""")))
     }
 
     @Test fun openRoutersDataSettingGoesAlongAndTheKeyDoesNot() {
         use(CloudProviderId.OPENROUTER)
         IrisCloudPreferences.setApiKey(context, "openrouter-example-key"); IrisCloudPreferences.setModel(context, "example/model", tools = true)
-        assertEquals("open_router", AgentSettings.settings(context).model("standard").getJSONObject("provider").getString("kind"))
+        assertEquals("open_router", AgentSettings.settings(context).getJSONObject("model").getJSONObject("provider").getString("kind"))
         IrisCloudPreferences.setDenyDataCollection(context, false)
         assertFalse(AgentSettings.options(context).getBoolean("deny_data_collection"))
         IrisCloudPreferences.setDenyDataCollection(context, true)
