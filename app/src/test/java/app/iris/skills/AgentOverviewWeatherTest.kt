@@ -6,7 +6,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
-import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -14,7 +13,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import org.stypox.dicio.iris.classic.AlarmActions
+import org.stypox.dicio.iris.nlu.DateSlot
+import org.stypox.dicio.iris.nlu.IntentKind
+import org.stypox.dicio.iris.nlu.Period
+import org.stypox.dicio.iris.nlu.RoutedIntent
 import org.stypox.dicio.iris.weather.BreezyHour
 import org.stypox.dicio.iris.weather.BreezyPlace
 import org.stypox.dicio.iris.weather.WeatherStore
@@ -24,7 +26,7 @@ import org.stypox.dicio.iris.weather.WeatherStore
 @Config(sdk = [35], application = Application::class)
 class AgentOverviewWeatherTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
-    private val overview = OverviewService(context, AlarmActions(context), WeatherService(context))
+    private val service = WeatherService(context)
     private val today = LocalDate.now()
 
     /** 1° to 24° today and 2° to 12° tomorrow, with [current] kelvin measured [hoursAgo]. */
@@ -38,12 +40,12 @@ class AgentOverviewWeatherTest {
         WeatherStore.prefs(context).edit().putString("payload", JSONArray().put(place).toString()).commit()
     }
 
-    private fun weather(day: LocalDate = today) = runBlocking { overview.glance(Locale.GERMAN, day) }.weather!!
+    private fun weather() = service.today(Locale.GERMAN)!!
 
     @Test fun todayIsWhatItIsNowAndTheRangeStaysBesideIt() {
         send(current = 282.15)
         assertEquals("9° 1° / 24°", weather().run { "$temperature $range" })
-        assertEquals("tomorrow has no now", "12°", weather(today.plusDays(1)).temperature)
+        assertEquals("tomorrow has no now", "12°", service.card(RoutedIntent(IntentKind.WEATHER, DateSlot(today.plusDays(1), Period.DAY)), Locale.GERMAN)!!.temperature)
     }
 
     @Test fun withoutATemperatureForNowItIsTheRangeAndNotTheHighest() {
@@ -59,7 +61,6 @@ class AgentOverviewWeatherTest {
     }
 
     @Test fun anOldMeasurementGivesWayToTheForecastForThisHour() {
-        val service = WeatherService(context)
         val sent = 1_700_000_000L
         val hours = (0L..5L).map { BreezyHour(sent + it * 3600, 290.0 - it, null, null) }
         fun at(minutes: Long, hourly: List<BreezyHour> = hours, measured: Double? = 297.15) =

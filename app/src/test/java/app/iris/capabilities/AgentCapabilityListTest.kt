@@ -34,4 +34,10 @@ class AgentCapabilityListTest {
         val capabilities = Capabilities.of(context)
         assertEquals(capabilities.actions.associateWith { risks[it] == "read" || it == "song.recognize" }, capabilities.actions.associateWith(capabilities::endsWithTurn))
     }
+
+    /** The core counts these when the model calls them, and the app reports them when it answers without it: "undo" means the same in both. */
+    @Test fun whatDoesMoreThanReadCountsForUndo() {
+        val capabilities = Capabilities.of(context)
+        assertEquals(capabilities.actions.associateWith { risks[it] != "read" }, capabilities.actions.associateWith(capabilities::acts))
+    }
 }

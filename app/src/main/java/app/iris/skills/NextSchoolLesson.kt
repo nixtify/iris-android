@@ -1,5 +1,6 @@
 package app.iris.skills
 
+import app.iris.today.MOSTLY_OVER_PERCENT
 import java.time.LocalDateTime
 import org.stypox.dicio.iris.untis.LessonState
 import org.stypox.dicio.iris.untis.UntisExam
@@ -18,12 +19,12 @@ object NextSchoolLesson {
         return blocks.firstOrNull { b -> !LocalDateTime.of(b.lesson.date, b.lesson.start).isBefore(now) }
     }
 
-    /** A lesson that is at least 80 % over no longer counts as "now"; the next one is meant. */
+    /** A lesson that is mostly over no longer counts as "now"; the next one is meant. */
     private fun mostlyOver(l: UntisLesson, now: LocalDateTime): Boolean {
         val total = SchoolSchedule.durationMinutes(l) * 60L
         if (total <= 0 || l.state == LessonState.EXAM) return false
         val elapsed = java.time.Duration.between(l.start, now.toLocalTime()).seconds
-        return elapsed * 100 >= total * 80
+        return elapsed * 100 >= total * MOSTLY_OVER_PERCENT
     }
 
     /** End of the first upcoming lesson whose subject contains [subject] (case-insensitive), so "and after biology?" can ask for the one after it. */

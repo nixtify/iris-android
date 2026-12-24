@@ -15,7 +15,7 @@ import org.stypox.dicio.iris.nlu.NetCommands
  * The anime tracker: what airs, what is next or behind, one show's state, and changes to the list. A change is only
  * proposed here; it is sent after the user's yes ([Pending.ConfirmAction]).
  */
-internal class AnimeAnswers(private val tracker: TrackerService, private val conv: Conversation, private val log: TurnLog) {
+internal class AnimeAnswers(private val tracker: TrackerService, private val conv: Conversation, private val log: TurnLog, private val own: OwnActions) {
 
     /** A question about the list (anime_airing, anime_next, anime_behind, anime_title, anime_changes). */
     suspend fun query(frame: Frame, text: String, de: Boolean, locale: Locale): Reply {
@@ -92,7 +92,13 @@ internal class AnimeAnswers(private val tracker: TrackerService, private val con
 
     /** The user's yes to a proposed change: sent to the tracker, which carries it out itself. */
     suspend fun confirmed(open: Pending.ConfirmAction, de: Boolean): Reply {
-        val err = tracker.perform(open.action)
+        val (action, args) = when (open.action) {
+            is TrackerContract.Action.SetProgress -> "anime.progress" to arrayOf("title" to open.title)
+            is TrackerContract.Action.SetStatus -> "anime.status" to arrayOf("title" to open.title)
+            TrackerContract.Action.Refresh -> "anime.refresh" to emptyArray()
+        }
+        // every other error is a refusal; after "failed" nobody knows whether the tracker changed something
+        val err = own.reported(action, *args, nothing = { it != null && it != "failed" }) { tracker.perform(open.action) }
         return Reply(
             if (err != null) TrackerContract.refusal(err, de) else when (val a = open.action) {
                 is TrackerContract.Action.SetProgress -> if (de) "Gesendet: „${open.title}“ auf Folge ${a.progress}. Kiyori führt es selbst aus, schau bei Gelegenheit dort nach." else "Sent: “${open.title}” to episode ${a.progress}. The tracker carries it out itself; check there when convenient."
