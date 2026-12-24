@@ -41,6 +41,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.iris.agent.AiConsent
 import app.iris.agent.NoModel
 import app.iris.ui.AiModeChoice
+import app.iris.ui.HideNames
 import app.iris.ui.OnlineConsentDialog
 import com.anisync.android.R
 import com.anisync.android.presentation.settings.SettingsGroup
@@ -115,6 +116,7 @@ internal fun AiProviderBody(
     if (state.limit == null) {
         SettingsSectionLabel(stringResource(R.string.ai_section_routing))
         SettingsGroup { AiModeChoice(state.mode, viewModel::setMode) }
+        HideNames(state, viewModel)
     } else {
         TalkRouting()
         if (state.limit == NoModel.E2EE) Note(stringResource(R.string.ai_mode_needs_no_e2ee))

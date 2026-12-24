@@ -8,6 +8,7 @@ import app.iris.agent.AgentTexts
 import app.iris.agent.AgentTurns
 import app.iris.agent.Connection
 import app.iris.agent.DefaultModel
+import app.iris.agent.HiddenNames
 import app.iris.agent.PlainText
 import app.iris.agent.host.HostTurn
 import app.iris.agent.host.TurnView
@@ -100,6 +101,7 @@ internal class AgentAnswers(
             .put("settings", settings).put("options", AgentSettings.options(context))
             .put("memory", if (online && MemoryStore.useMemory(context)) MemoryDoc.forPrompt(MemoryStore.read(context)) else "")
             .put("history", if (online) history.forModel(settings.getJSONObject("models").toString()) else JSONArray())
+            .putOpt("privacy", if (online) HiddenNames.forCore(context) else null)
         questions.closeUnseen()
         val open = questions.all()
         val asked = questions.last()

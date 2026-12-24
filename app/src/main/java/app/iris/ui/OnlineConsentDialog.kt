@@ -45,7 +45,8 @@ fun OnlineConsentDialog(provider: CloudProviderId, onAllow: () -> Unit, onRefuse
             provider == CloudProviderId.LUMO -> R.string.ai_consent_what_lumo
             else -> R.string.ai_consent_what
         }, name))
-        Paragraph(stringResource(R.string.ai_consent_clear_text))
+        // a model that only talks is asked without the core, which puts the placeholders in
+        Paragraph(stringResource(if (acts && IrisCloudPreferences.hideNames(context)) R.string.ai_consent_names_hidden else R.string.ai_consent_clear_text))
         if (research != null) Paragraph(stringResource(R.string.ai_consent_research, serviceName(research)))
         if (CloudProviderId.OPENROUTER in listOf(provider, research)) Paragraph(stringResource(R.string.ai_consent_passes_openrouter))
         if (billed) Paragraph(stringResource(R.string.setup_ai_billed, name))

@@ -31,6 +31,7 @@
     <string name="ai_consent_what_lumo">Iris schickt dann an %1$s: deine Frage und einmal pro Gespräch, was sie sich über dich gemerkt hat. Ist „Einträge aufräumen“ an, auch neue Erinnerungen, Notizen und Listeneinträge.</string>
     <string name="ai_consent_what_research">Iris formuliert dann die Wissensfrage und schickt nur sie an %1$s, bei einer Nachfrage auch die Frage davor. Dein Gedächtnis und der Verlauf werden nicht angehängt. Was die Frage zum Verstehen braucht, etwa ein Ort, kann aber darin stehen.</string>
     <string name="ai_consent_clear_text">Namen, Orte und Nummern darin gehen im Klartext mit.</string>
+    <string name="ai_consent_names_hidden">Namen aus deinen Kontakten, deine Wetter-Orte und Nummern ersetzt Iris durch Platzhalter, wo sie sie erkennt. Alles andere geht im Klartext mit, auch Namen in Terminen, Aufgaben, Listen und Erinnerungen.</string>
     <string name="ai_consent_passes_openrouter">OpenRouter gibt das an den Betreiber des Modells weiter, das du auswählst.</string>
     <string name="ai_consent_research">Wissensfragen gehen zusätzlich an %1$s, dorthin nur die Frage, so wie Iris sie formuliert, bei einer Nachfrage auch die davor.</string>
     <string name="ai_consent_off">Ausschalten kannst du das jederzeit unter Einstellungen, KI-Assistent.</string>
@@ -73,6 +74,15 @@
     <string name="ai_mode_balanced">Ausgewogen</string>
     <string name="ai_mode_balanced_desc">Was Iris auf dem Gerät versteht, bleibt dort. Der Rest geht an die Online-KI.</string>
     <string name="ai_mode_waits">Es fehlt noch ein Schlüssel, eine Freigabe oder ein Modell. Bis dahin antwortet Iris nur mit dem, was sie auf dem Gerät kann.</string>
+
+    <!-- Platzhalter statt Namen, ab Werk aus. -->
+    <string name="ai_section_privacy">Datenschutz</string>
+    <string name="ai_hide_names">Namen und Orte ersetzen</string>
+    <string name="ai_hide_names_desc">Die KI liest [Kontakt\u00A01], du siehst den echten Namen.</string>
+    <string name="ai_hide_names_limits">Iris ersetzt Namen aus deinen Kontakten, deine Wetter-Orte, Telefonnummern, Mailadressen und Kontonummern. Das ist ein bisschen Vorsicht, keine Anonymität: Termine, Aufgaben, Listen, Erinnerungen und Schule gehen im Klartext mit, ebenso Namen, die nicht in deinen Kontakten stehen oder ganz anders geschrieben sind. Die Recherche-KI bekommt den echten Namen, wenn eine Frage davon handelt.</string>
+    <string name="ai_hide_names_no_contacts">Kein Zugriff auf deine Kontakte</string>
+    <string name="ai_hide_names_no_contacts_desc">Ohne ihn kennt Iris die Namen nicht und schickt sie im Klartext. Tippe zum Erlauben.</string>
+
     <string name="ai_consent_mode">Modus: %1$s. %2$s</string>
     <string name="ai_consent_mode_change">Modus ändern</string>
 </resources>
