@@ -5,6 +5,7 @@ import app.iris.assistant.ChatCard
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
 import app.iris.local.LocalFormat
+import app.iris.local.endsAt
 import java.util.Locale
 
 /**
@@ -30,7 +31,7 @@ object EntryCards {
         return ChatCard.LocalItems(title, entries.take(8).map {
             ChatCard.LocalItems.Item(it.id, it.title,
                 listOf(if (oneList == null) it.collection else "", if (kind == EntryKind.TIMER) "" else timeLabel(it)).filter { s -> s.isNotBlank() }.joinToString(" · "),
-                dueAt = it.dueAt.takeIf { _ -> kind == EntryKind.TIMER }, startedAt = it.createdAt, done = !it.pending)
+                dueAt = if (kind == EntryKind.TIMER) it.endsAt() else null, startedAt = it.createdAt, done = !it.pending, steps = it.sequence != null)
         }, (entries.size - 8).coerceAtLeast(0), kind.name)
     }
 

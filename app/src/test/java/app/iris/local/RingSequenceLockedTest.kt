@@ -158,6 +158,17 @@ class RingSequenceLockedTest {
         assertEquals("Kochen: ziehen lassen · Schritt 2 von 2", countdown!!.title)
     }
 
+    @Test fun aSecondStopLeavesTheReportOfTheEnd() {
+        due(pasta, rest)
+        ringLocked()
+        val stop = countdown!!.actions.single().actionIntent
+        pass(3_600_000)
+        Phone.lock(context, false)
+        repeat(2) { stop.send(); Phone.sends(context, Intent.ACTION_BOOT_COMPLETED) }
+        assertNull(store.get("s"))
+        assertTrue(countdown!!.title.startsWith("Timer abgelaufen: "))
+    }
+
     @Test fun setBackTheClockDoesNotRepeatAStepThatRang() {
         for (stopped in listOf(true, false)) {
             due(pasta, rest)
