@@ -82,7 +82,7 @@ hier ein.
 | Rückgängig im Gespräch (2.1d1, Teil 1) | nimmt alles zurück, was die letzte Bitte geändert hat, mit und ohne Modell, auch was nach einem Ja geschah. Was keinen Rückweg hat, wird genannt, und nichts Älteres geht an seiner Stelle. Hat der Nutzer einen Eintrag seitdem geändert, bleibt alles, wie es ist |
 | Wiederholungen ohne Modell (1.25) | "jeden Tag außer Sonntag" lässt den Sonntag aus, "jeden Montag" und "montags" wiederholen sich. Ein Rhythmus, den Iris nicht stellen kann, stellt nichts und wird genannt |
 | Fremder Text und das Gedächtnis (1.18) | "Merk dir …" läuft ohne Rückfrage. Hat Iris in diesem Gespräch schon etwas nachgesehen oder hat das Handy geantwortet, fragt sie vor dem Merken, auch noch Züge später (Core #43, #48, #51, App 1.18b). Fällt das Modell nach einem Nachsehen aus, übernimmt das Handy; nur nach einer Änderung nicht. Was Iris sich merken soll, ersetzt, kürzt und verdrängt nichts mehr: Zu langes (über 140 Zeichen) und ein volles Gedächtnis (40 Einträge) meldet sie, ebenso die Gedächtnis-Seite (1.18c). Ob ein echtes Modell einem Satz aus einer Nachricht folgt, ist nicht gemessen |
-| Persönlichkeit | `PersonaPack.kt`: feste Satzvorlagen pro Situation; Systemanweisung "Du bist Iris, ein Assistent" |
+| Persönlichkeit (1.13) | Charakter-Pakete im Core (Iris und Tilvar), jedes mit eigenen Reglern in benannten Stufen. Einstellungen › Persönlichkeit baut sich aus dem Paket: Charakter, Regler (darunter der Eigenwille), Anrede, Text ansehen, Zurücksetzen. Die Wahl geht mit jeder Frage an das Modell und wirkt ab der nächsten Nachricht. Modelle, die nur reden, lesen den Charakter nicht; die Seite sagt das. Offline spricht weiter `PersonaPack.kt` mit festen Sätzen. Es fehlen Import (1.21) und Haltung (C4). Wie deutlich ein echtes Modell die Stufen trifft und die Seite auf einem Gerät sind noch nicht geprüft |
 | Modellwahl | vier Tiers (Blitz, Standard, Max, Privat) mit je einem Modell; Venice-Denkstufe pro Modell einstellbar (aus oder eine Stufe aus dem Katalog) |
 | Recherche | Tool `research.ask`, führt die App aus (bisher Lumo) |
 | Tasks.org | nur lesen über die alte Schnittstelle, anlegen über Teilen-Intent |
@@ -193,8 +193,10 @@ Ein Zug ist kein Paar aus Frage und Antwort mehr, sondern ein Strom von Ereignis
   kein Assistenten-Sprech und keinen Butler-Ton. Bei Fehlern, Zeitdruck und riskanten Aktionen geht Klarheit vor. Dazu
   ein zweites Paket als Beweis, dass der Wechsel ohne Codeänderung geht.
 - C3. **Eigenwille in drei Stufen** (Einstellung): 0 sachlich; 1 widerspricht, neckt und sagt ihre Meinung, erledigt
-  es aber (Standard); 2 darf Unwichtiges ablehnen oder verhandeln. Auf jeder Stufe gilt: Timer, Wecker, Erinnerungen,
-  Anrufe und alles Zeitkritische werden ausgeführt, und ein Nein wird ausgesprochen, nie vorgetäuscht.
+  es aber (Standard); 2 darf Spielereien ablehnen, für die es kein Werkzeug gibt (Witz, Geschichte, Rollenspiel), und macht
+  sie beim zweiten Fragen. Auf jeder Stufe gilt: Was ein Werkzeug hat, wird sofort ausgeführt, und ein Nein wird
+  ausgesprochen, nie vorgetäuscht. Der Eigenwille ist ein Regler des Pakets wie Humor und Ausführlichkeit; welche Regler es
+  gibt, sagt das Paket.
 - C4. **Zwei Schichten.**
   - Kern (`persona.md`): fest. Nur ich ändere oder importiere ihn. Das Modell hat kein Werkzeug, das ihn schreibt,
     und die Gedächtnispflege liest ihn nicht einmal.
@@ -206,8 +208,8 @@ Ein Zug ist kein Paar aus Frage und Antwort mehr, sondern ein Strom von Ereignis
   - Dazu das Beziehungsgedächtnis (gemeinsame Geschichte, Running Gags) als Gedächtnis-Datei. Stimmung als
     optionales Feld an `say` für den späteren Avatar, nicht als Text in der Antwort.
 - C5. `PersonaPack.kt` mit den festen Sätzen bleibt nur für die Offline-Antworten des Brain.
-- C6. Einstellungen › Persönlichkeit: Paket wählen, Text ansehen und ändern, Eigenwille, Anrede, Haltung. Pakete
-  lassen sich als Datei importieren und exportieren.
+- C6. Einstellungen › Persönlichkeit: Paket wählen, Regler, Anrede, Text ansehen, Zurücksetzen (1.13). Es fehlen: Text ändern,
+  Haltung, Pakete als Datei importieren (1.21) und exportieren.
 
 ### D. Arbeitsbereich: Notizen, Listen, Erinnerungen, Timer (Core-Daten, Android-UI)
 
@@ -395,8 +397,8 @@ abgesprochen, weil sie alle treffen.
     (J6). Ein laufender Auftrag oder eine offene Bestätigung bleibt dabei als Leiste über dem Eingabefeld sichtbar.
 12. Der nächste Wecker bleibt im Briefing (J4).
 
-Noch offen, vor C3 und C4 zu fragen: Eigenwille-Standard Stufe 1 und eine Haltung, die sich von Anfang an in engen
-Grenzen entwickelt (beides vorerst als Vorschlag).
+Noch offen: ob der Eigenwille ab Werk auf der mittleren Stufe stehen soll (so ist er jetzt, als Vorschlag), und vor C4, ob
+sich die Haltung von Anfang an in engen Grenzen entwickelt.
 
 ## Später
 

@@ -114,9 +114,9 @@ class V2UiRenderTest {
     @Test fun renderTheRealSettingsHubWithoutABanner() {
         compose.setContent { Theme { com.anisync.android.presentation.settings.SettingsHub({}, {}, "0 B") } }
         compose.onNodeWithText(context.getString(R.string.settings_personal_title)).assertDoesNotExist()
-        capture("settings-hub")
+        compose.mainClock.advanceTimeBy(1000); capture("settings-hub") // the page has risen into place
         val field = compose.onNode(hasSetTextAction())
-        compose.mainClock.advanceTimeBy(1000); val before = field.fetchSemanticsNode().boundsInRoot.top // the page has risen into place
+        val before = field.fetchSemanticsNode().boundsInRoot.top
         field.performTextInput("Speicher")
         compose.runOnIdle { assertEquals(before, field.fetchSemanticsNode().boundsInRoot.top) }
         capture("settings-search")
@@ -159,7 +159,7 @@ class V2UiRenderTest {
                 }
             }
         } } }
-        capture("readme-settings-hub")
+        compose.mainClock.advanceTimeBy(1000); capture("readme-settings-hub")
         compose.runOnIdle { page = 1 }; capture("readme-welcome")
         compose.runOnIdle { page = 2 }; capture("readme-chat-cards")
         compose.runOnIdle { page = 3 }; capture("readme-school-cards")
