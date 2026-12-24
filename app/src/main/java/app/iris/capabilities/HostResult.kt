@@ -18,7 +18,7 @@ internal sealed interface HostResult {
 
     /**
      * [choices] belong to [Code.AMBIGUOUS] and to nothing else: the next call with exactly one of them must hit. [message] is only
-     * for the reason somebody else gave, like the school's server.
+     * for a reason the code does not say: what somebody else gave, like the school's server, or that no calendar is visible.
      */
     class Failed(val code: Code, val choices: List<String> = emptyList(), val message: String? = null, override val cards: List<ChatCard> = emptyList()) : HostResult {
         init { require((code == Code.AMBIGUOUS) == choices.isNotEmpty()) { "choices go with ambiguous, not with ${code.id}" } }

@@ -197,7 +197,7 @@ internal fun ResearchModelSheet(state: AiProviderUiState, viewModel: AiProviderV
         ChoiceSheet(stringResource(R.string.ai_research_model), ids.map { it to lumoChoiceName(it) }, state.researchModel.ifBlank { "lumo-max:thinking" },
             { viewModel.setResearch(CloudProviderId.LUMO, it) }, onDone)
     } else {
-        var draft by remember { mutableStateOf(state.researchModel) }
+        var draft by rememberSaveable { mutableStateOf(state.researchModel) }
         IrisDialog(title = stringResource(R.string.ai_research_model), confirmLabel = stringResource(R.string.ai_key_save), cancelLabel = stringResource(android.R.string.cancel),
             confirmEnabled = true, onConfirm = { viewModel.setResearch(research, draft.trim()); onDone() }, onDismiss = onDone) {
             IrisTextField(draft, { draft = it.take(200) }, stringResource(R.string.ai_research_model_hint))

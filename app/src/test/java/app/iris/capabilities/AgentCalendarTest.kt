@@ -10,8 +10,10 @@ import app.iris.capabilities.calendar.CalendarNext
 import app.iris.capabilities.calendar.CalendarShow
 import com.anisync.android.data.AppSettings
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.Locale
+import java.util.TimeZone
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -89,6 +91,7 @@ class AgentCalendarTest {
         assertEquals("Kalender für Dienstag, 10. November 2026: In deinen eingeblendeten Kalendern sind keine Termine gemeldet. Das ist keine Zusicherung, dass du Zeit hast.", agenda().text)
         calendar(dentist).visible = false
         for (question in listOf(show, next)) assertFails(HostResult.Code.UNAVAILABLE, question.ask())
+        assertEquals("No readable visible calendar is available.", show.ask(locale = Locale.ENGLISH).json().getString("message"))
         assertEquals(true, "Es ist kein lesbarer, eingeblendeter Kalender vorhanden." in agenda().text)
         calendar(dentist, before = { throw IllegalStateException() })
         for (question in listOf(show, next)) assertFails(HostResult.Code.FAILED, question.ask())
@@ -108,6 +111,23 @@ class AgentCalendarTest {
         calendar(*Array(26) { FakeCalendar.event("Termin $it", today, 10, 11) })
         val said = agenda()
         assertEquals(8 to 18, (said.card as ChatCard.Agenda).let { it.entries.size to it.more })
+        assertEquals("all of them were read", false, show.ask().json().has("more"))
         assertEquals(true, said.text.endsWith("Termin 24: 10:00 – 11:00. Weitere Termine stehen in deinem Kalender."))
+        calendar(*Array(27) { FakeCalendar.event("Termin $it", today, 10, 11) })
+        val result = show.ask().json()
+        assertEquals(26 to true, result.getJSONArray("events").length() to result.getBoolean("more"))
+    }
+
+    /** The clocks go back in this night: an appointment over it still begins and ends when the calendar says. */
+    @Test fun theClockChangeMovesNothing() {
+        val home = TimeZone.getDefault()
+        try {
+            TimeZone.setDefault(TimeZone.getTimeZone("Europe/Berlin"))
+            val saturday = LocalDate.of(2026, 10, 24); val zone = ZoneId.of("Europe/Berlin")
+            fun at(day: LocalDate, hour: Int) = day.atTime(hour, 0).atZone(zone).toInstant().toEpochMilli()
+            calendar(FakeCalendar.Event("Nachtdienst", at(saturday, 22), at(saturday.plusDays(1), 6)), FakeCalendar.Event("Frühstück", at(saturday.plusDays(1), 9), at(saturday.plusDays(1), 10)))
+            assertEquals("""{"ok":true,"events":[{"date":"2026-10-24","all_day":false,"start":"22:00","end":"06:00","title":"Nachtdienst","end_date":"2026-10-25"},""" +
+                """{"date":"2026-10-25","all_day":false,"start":"09:00","end":"10:00","title":"Frühstück"}]}""", CalendarShow(context, clockAt(saturday.atTime(12, 0))).said("days" to 2))
+        } finally { TimeZone.setDefault(home) }
     }
 }

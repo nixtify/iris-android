@@ -17,6 +17,7 @@
     <string name="day_no_events">In deinen eingeblendeten Kalendern sind keine Termine gemeldet. Das ist keine Zusicherung freier Zeit.</string>
     <string name="day_lessons">Schule von %1$s bis %2$s: %3$s.</string>
     <string name="day_lessons_cancelled">Es entfällt: %1$s.</string>
+    <string name="day_exams">Klausur ohne Uhrzeit: %1$s.</string>
     <string name="day_no_lessons">Es findet kein Unterricht statt.</string>
     <string name="day_tasks">Fällig: %1$s.</string>
     <string name="day_no_tasks">Es ist keine Aufgabe fällig.</string>
@@ -25,6 +26,7 @@
     <string name="day_no_alarm">Android meldet keinen nächsten Wecker.</string>
     <string name="day_missing">Nicht verfügbar: %1$s.</string>
     <string name="day_part_lessons">Schule</string>
+    <string name="day_part_exams">Klausuren</string>
     <string name="day_part_events">Kalender</string>
     <string name="day_part_tasks">Aufgaben</string>
     <string name="day_part_alarm">Wecker</string>
