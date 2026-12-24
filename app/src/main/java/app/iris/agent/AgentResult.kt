@@ -2,6 +2,7 @@ package app.iris.agent
 
 import app.iris.core.CoreBridge
 import app.iris.core.CoreReply
+import java.time.Instant
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -36,6 +37,14 @@ sealed interface AgentResult {
         val needsNamed: Boolean = false,
         /** The same yes lets this online service (its host) be used from now on. */
         val consent: String? = null,
+        /** `send`, `delete`, `pay`, or `act` where the core asks for another reason. */
+        val risk: String = "",
+        /** Iris's last words were this question, so a plain yes means it. */
+        val asked: Boolean = true,
+        /** When it was asked first. */
+        val openedAt: Instant? = null,
+        /** The user ticked it, and the core carries it out as soon as the running turn ends. */
+        val confirmed: Boolean = false,
     )
 
     enum class Fallback { LOCAL, LOCAL_WITH_NOTICE, ERROR }
@@ -54,8 +63,11 @@ sealed interface AgentResult {
         }
     }
 
-    /** The [actions] tried so far, and what the core's own skills said to them (with their entries). */
-    data class Done(val actions: List<Action> = emptyList(), val replies: List<CoreReply> = emptyList())
+    /**
+     * The [actions] tried so far, and what the core's own skills said to them (with their entries). [personaFellBack]: a part of the
+     * user's choice of a character no longer exists, and its default took the place.
+     */
+    data class Done(val actions: List<Action> = emptyList(), val replies: List<CoreReply> = emptyList(), val personaFellBack: Boolean = false)
 
     companion object {
         fun parse(json: JSONObject): AgentResult {
@@ -64,6 +76,7 @@ sealed interface AgentResult {
             val done = Done(
                 json.optJSONArray("done").rows { Action(it.optString("id"), it.optJSONObject("args") ?: JSONObject(), it.optJSONObject("result") ?: JSONObject(), it.optString("risk")) },
                 json.optJSONArray("replies").rows { CoreBridge.reply(it) },
+                personaFellBack = json.has("persona_fallback"),
             )
             val informed = json.opt("informed") as? Boolean
             return when (json.optString("kind")) {
@@ -77,7 +90,8 @@ sealed interface AgentResult {
         }
 
         private fun question(json: JSONObject) = Question(json.getString("id"), json.getString("action"), json.optJSONObject("args") ?: JSONObject(),
-            json.optString("yes_text").ifBlank { null }, json.optBoolean("needs_named"), json.optString("consent").ifBlank { null })
+            json.optString("yes_text").ifBlank { null }, json.optBoolean("needs_named"), json.optString("consent").ifBlank { null },
+            json.optString("risk"), json.optBoolean("asked", true), json.optLong("opened_at").takeIf { it > 0 }?.let(Instant::ofEpochMilli), json.optBoolean("confirmed"))
 
         private fun <T> JSONArray?.rows(row: (JSONObject) -> T): List<T> = if (this == null) emptyList() else List(length()) { row(getJSONObject(it)) }
     }

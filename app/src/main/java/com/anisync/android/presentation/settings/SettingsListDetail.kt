@@ -23,6 +23,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import app.iris.ui.persona.PersonaScreen
+import app.iris.ui.persona.PersonaTextScreen
 import com.anisync.android.R
 import com.anisync.android.presentation.navigation.DetailPanePlaceholder
 import com.anisync.android.presentation.navigation.SettingsAbout
@@ -32,6 +34,8 @@ import com.anisync.android.presentation.navigation.SettingsVoiceEngines
 import com.anisync.android.presentation.navigation.SettingsAiProvider
 import com.anisync.android.presentation.navigation.SettingsServices
 import com.anisync.android.presentation.navigation.SettingsMemory
+import com.anisync.android.presentation.navigation.SettingsPersona
+import com.anisync.android.presentation.navigation.SettingsPersonaText
 import com.anisync.android.presentation.navigation.SettingsFavorites
 import com.anisync.android.presentation.navigation.SettingsAcknowledgments
 import com.anisync.android.presentation.navigation.SettingsGeneral
@@ -103,6 +107,7 @@ enum class SettingsCategory {
     VoiceOutput,
     AiProvider,
     Services,
+    Persona,
     Memory,
     Favorites,
     General,
@@ -116,6 +121,7 @@ private fun SettingsCategory.toPaneRoute(): Any = when (this) {
     SettingsCategory.VoiceOutput -> SettingsVoiceOutput
     SettingsCategory.AiProvider -> SettingsAiProvider
     SettingsCategory.Services -> SettingsServices
+    SettingsCategory.Persona -> SettingsPersona
     SettingsCategory.Memory -> SettingsMemory
     SettingsCategory.Favorites -> SettingsFavorites
     SettingsCategory.General -> SettingsGeneral
@@ -200,6 +206,14 @@ private fun SettingsDetailPane(
         composable<SettingsServices> {
             com.anisync.android.presentation.settings.services.ServicesScreen(onBackClick = popOrClose)
         }
+        composable<SettingsPersona> {
+            PersonaScreen(
+                onBackClick = popOrClose,
+                onOpenAi = { paneNav.navigate(SettingsAiProvider) },
+                onOpenText = { paneNav.navigate(SettingsPersonaText) },
+            )
+        }
+        composable<SettingsPersonaText> { PersonaTextScreen(onBackClick = popOrClose) }
         composable<SettingsMemory> {
             com.anisync.android.presentation.settings.memory.MemoryScreen(onBackClick = popOrClose)
         }

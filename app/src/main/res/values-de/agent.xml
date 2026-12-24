@@ -52,6 +52,10 @@
     <string name="agent_ask_list_remove_from">Soll ich „%1$s“ von der Liste %2$s nehmen?</string>
     <string name="agent_ask_list_clear">Soll ich die Liste %1$s leeren?</string>
     <string name="agent_ask_note_remove">Soll ich die Notiz „%1$s“ löschen?</string>
+    <plurals name="agent_ask_note_clear_count">
+        <item quantity="one">Soll ich deine Notiz löschen?</item>
+        <item quantity="other">Soll ich alle %1$d Notizen löschen?</item>
+    </plurals>
     <string name="agent_ask_note_clear">Soll ich alle Notizen löschen?</string>
     <string name="agent_ask_calendar_event">Soll ich „%1$s“ für %2$s in deinen Kalender eintragen?</string>
     <string name="agent_ask_calendar_event_at">Soll ich „%1$s“ für %2$s um %3$s in deinen Kalender eintragen?</string>

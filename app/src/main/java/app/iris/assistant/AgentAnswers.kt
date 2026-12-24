@@ -15,10 +15,14 @@ import app.iris.agent.host.TurnView
 import app.iris.brain.BrainRuntime
 import app.iris.core.CoreReply
 import app.iris.core.EntryCards
+import app.iris.persona.PersonaChoice
+import app.iris.persona.Personas
 import app.iris.skills.OnlineService
 import app.iris.skills.Polite
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import org.stypox.dicio.iris.memory.MemoryDoc
@@ -100,6 +104,7 @@ internal class AgentAnswers(
         val request = JSONObject().put("text", input.trim()).put("lang", lang).put("online", Connection.online(context))
             .put("settings", settings).put("options", AgentSettings.options(context))
             .put("memory", if (online && MemoryStore.useMemory(context)) MemoryDoc.forPrompt(MemoryStore.read(context)) else "")
+            .put("persona", PersonaChoice.request(context))
             .put("history", if (online) history.forModel(settings.getJSONObject("models").toString()) else JSONArray())
             .putOpt("privacy", if (online) HiddenNames.forCore(context) else null)
         questions.closeUnseen()
@@ -109,6 +114,7 @@ internal class AgentAnswers(
         status.value = null
         val answered = turns.turn(request, host)
         status.value = null
+        if ((answered as? AgentResult.Turn)?.done?.personaFellBack == true) withContext(Dispatchers.IO) { PersonaChoice.settle(context, Personas.load(lang)) }
         return when (val result = answered) {
             null -> null
             is AgentResult.Local -> {

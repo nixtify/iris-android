@@ -38,6 +38,7 @@ fun <T> SettingsPickerSheet(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     itemSubtitle: @Composable (T) -> String? = { null },
+    itemLeading: (@Composable (T) -> Unit)? = null,
 ) {
     val sheetState = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
@@ -76,6 +77,7 @@ fun <T> SettingsPickerSheet(
                         subtitle = itemSubtitle(item),
                         selected = item == selected,
                         onClick = { onSelect(item) },
+                        leadingContent = itemLeading?.let { leading -> { leading(item) } },
                     )
                 }
             }

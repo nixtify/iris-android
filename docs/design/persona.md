@@ -19,25 +19,26 @@ Wörter, die App das Aussehen: So sieht ein importierter Charakter aus wie ein m
 ## Platz in der App
 
 Eigene Kachel "Persönlichkeit" in der Gruppe des Assistenten, vor "Gedächtnis" [vorläufig 9]. `SettingsLook` mit Symbol
-`Mood`, Form `Puffy` und einem neuen Akzent `Fuchsia` (`0xFFD946EF`), weil alle zehn Akzente vergeben sind. Der Ton der
+`Mood`, Form `Puffy` und dem Akzent `Fuchsia` (`0xFFD946EF`), weil alle zehn anderen vergeben sind. Der Ton der
 Abschnittstitel hat damit gerechnet 8,7 : 1 in hell und 10,4 : 1 in dunkel (Standardpalette). Limette fiel aus: 3,9 : 1.
 Untertitel: "Ton, Meinung und Anrede".
 
 Die Seite ist eine normale Einstellungsseite (`SettingsScreenScaffold`), Abschnitte in dieser Reihenfolge:
 
-1. **Hinweis**, nur wenn die Online-KI aus ist: "Die Online-KI ist aus. Bis du sie einschaltest, ändert sich hier nichts am
-   Ton." mit "Öffnen" zur Seite KI-Assistent. Die Regler bleiben bedienbar.
+1. **Hinweis**, nur wenn gerade kein Modell den Charakter liest, mit "Öffnen" zur Seite KI-Assistent. Die Regler bleiben
+   bedienbar. Drei Fälle, jeder mit eigenem Satz: Die Online-KI ist aus ("Bis du sie einschaltest, ändert sich hier nichts
+   am Ton."), sie ist noch nicht fertig eingerichtet, oder das gewählte Modell führt nur Gespräche (Lumo,
+   Ende-zu-Ende-verschlüsselte, solche ohne Werkzeuge) und bekommt den Charakter darum nie.
 2. **Charakter:** eine Zeile mit Anfangsbuchstabe, Name und Herkunft. Immer eine Zeile, egal wie viele es gibt.
 3. **Regler:** eine Gruppe, ein Segment je Regler. Hat das Paket keine, fehlt der Abschnitt samt Titel.
 4. **Anrede:** Du oder Sie (`SegmentedTabGroup`, volle Breite).
 5. **Text ansehen** und **Zurücksetzen**.
 6. Eine Zeile `bodySmall`: "Wirkt nur mit Online-KI und ab der nächsten Nachricht."
 
-## Ein Regler [neu: 1.13c, `DialItem`]
+## Ein Regler [Bestand, `DialItem`]
 
 - **Aufbau:** oben links der Name (`titleMedium`), rechts der Name der Stufe (`titleMedium`, `primary`), darunter der
   Schieber mit Rasten, darunter die Beschreibung der Stufe (`bodyMedium`, `onSurfaceVariant`). Innenabstand 16 × 12 dp.
-  Der Aufbau ist der des Reglers "KI-Einsatz" (`AiLevelSlider`) [Bestand]; beide nutzen danach denselben Baustein.
 - **Beispielsatz** [vorläufig 11]: 8 dp unter der Beschreibung steht, wie Iris auf dieser Stufe klingt (`example`, bis 120
   Zeichen). Er sitzt in einer kleinen Iris-Blase: `surfaceContainerHighest`, Ecken 16 dp und oben links 4 dp, innen 12 × 8 dp,
   `bodyMedium` in `onSurface`. Daran erkennt man ihn als Beispiel, ein Wort davor braucht es nicht. Antippen kann man ihn
@@ -51,9 +52,11 @@ Die Seite ist eine normale Einstellungsseite (`SettingsScreenScaffold`), Abschni
   einer kurzen Stufe ist der Preis dafür.
 - **Rückmeldung:** Name, Beschreibung und Beispiel wechseln beim Überfahren jeder Raste (Überblenden mit `fastEffectsSpec`),
   dazu ein Haptik-Tick (`SegmentTick`). Gespeichert wird beim Loslassen.
-- **Große Schrift:** Passen Name und Stufe nicht nebeneinander, rückt die Stufe in die nächste Zeile (`FlowRow`).
+- **Große Schrift:** Passen Name und Stufe nicht nebeneinander, rückt die Stufe in die nächste
+  Zeile. Es zählt die breiteste Stufe des Reglers, damit beim Ziehen nichts umbricht.
 - **TalkBack:** Der Schieber meldet Name und Stufe ("Humor, Gern, Stufe 3 von 3"), nie Prozent. Nach einer Änderung sagt er
-  zuerst die Beschreibung an, dann "Beispiel:" und den Satz. Wischen hoch und runter geht eine Stufe weiter.
+  zuerst die Beschreibung an, dann "Beispiel:" und den Satz. Wischen hoch und runter geht eine ganze Stufe weiter, die
+  Pfeiltasten einer Tastatur auch.
 
 **Null bis sechs Regler**, die Grenze des Laders (`personas/config.toml` im Core). Alle stehen offen untereinander, nichts
 klappt ein und keine Zahl ändert den Aufbau. Texte an der Grenze (Name und Stufe 24, Beschreibung 100, Beispiel 120 Zeichen)
@@ -88,7 +91,7 @@ höchstens braucht.
 Grenze prüft, und sie stimmt bei jeder Stellung. Darum steht "höchstens" davor.
 
 **Zurücksetzen** wirkt sofort, ohne Frage, mit "Rückgängig" in der Snackbar. Die Unterzeile nennt vorher, was sich
-ändert: bis zu zwei Regler mit Namen, sonst die Anzahl. Steht alles auf Standard, ist die Zeile gesperrt und sagt das. Die Anrede
+ändert: bis zu zwei Einstellungen mit Namen, sonst die Anzahl. Steht alles auf Standard, ist die Zeile gesperrt und sagt das. Die Anrede
 zählt mit.
 
 **Vor dem Übernehmen** [neu: 1.21]:
@@ -108,11 +111,13 @@ zählt mit.
 ## Besondere Zustände
 
 Hinweise auf der Seite sehen aus wie der zur Online-KI: Fläche in `secondaryContainer`, Symbol, Satz, höchstens ein Knopf.
-Sie stehen über "Charakter".
+Sie stehen über "Charakter". Ab 130 % Schrift steht der Knopf unter dem Satz, damit der Satz die Breite behält.
 
 | Zustand | Was die Seite zeigt | Paket |
 |---|---|---|
-| Ein Regler oder eine Stufe ist nach einem Update weg (`persona_fallback`) | "Humor steht wieder auf Standard, weil es die gewählte Stufe nicht mehr gibt." mit "OK". Danach kommt der Hinweis nicht wieder. | 1.13c |
+| Eine Stufe ist nach einem Update weg (`persona_fallback`) | "Humor steht wieder auf Standard, weil es die gewählte Stufe nicht mehr gibt." mit "OK". Danach kommt der Hinweis nicht wieder. | 1.13c |
+| Ein Regler oder der gewählte Charakter ist nach einem Update weg | Ebenso, mit eigenem Satz: "Den Regler „Tempo“ gibt es nicht mehr." oder "„Juno“ gibt es nicht mehr. Jetzt spricht Iris." | 1.13c |
+| Der Core liefert keinen Charakter | "Die Charaktere lassen sich auf diesem Gerät nicht laden." ohne Knopf, sonst ist die Seite leer. | 1.13c |
 | Ein importierter Charakter lädt nicht mehr | "Juno lässt sich nicht laden. Bis dahin spricht Iris." mit "Ansehen" zur Fehlerliste. In der Auswahl ist die Zeile gesperrt und sagt "Lässt sich nicht laden"; Löschen und Ersetzen gehen weiter. | 1.21 |
 | Der aktive Charakter wird gelöscht | Die Frage sagt es vorher: "Juno löschen? Danach spricht wieder Iris." | 1.21 |
 | 20 Charaktere sind importiert | Unter "Importieren" steht "20 von 20 importiert". Die Zeile bleibt offen, weil Ersetzen weiter geht. Ist der Text ein neuer Charakter, steht in der Vorschau "Lösch zuerst einen Charakter, um Platz zu schaffen." statt "Übernehmen". | 1.21 |

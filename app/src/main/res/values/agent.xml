@@ -52,6 +52,10 @@
     <string name="agent_ask_list_remove_from">Shall I take “%1$s” off the list %2$s?</string>
     <string name="agent_ask_list_clear">Shall I empty the list %1$s?</string>
     <string name="agent_ask_note_remove">Shall I delete the note “%1$s”?</string>
+    <plurals name="agent_ask_note_clear_count">
+        <item quantity="one">Shall I delete your note?</item>
+        <item quantity="other">Shall I delete all %1$d notes?</item>
+    </plurals>
     <string name="agent_ask_note_clear">Shall I delete all notes?</string>
     <string name="agent_ask_calendar_event">Shall I put “%1$s” in your calendar for %2$s?</string>
     <string name="agent_ask_calendar_event_at">Shall I put “%1$s” in your calendar for %2$s at %3$s?</string>

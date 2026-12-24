@@ -37,6 +37,7 @@ import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Mood
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Settings
@@ -200,6 +201,13 @@ internal fun SettingsHub(onCategorySelected: (SettingsCategory) -> Unit, onBackC
                 onClick = { onCategorySelected(SettingsCategory.Services) }
             ),
             CategoryData(
+                key = "persona",
+                title = stringResource(R.string.persona_title),
+                subtitle = stringResource(R.string.persona_desc),
+                icon = Icons.Outlined.Mood,
+                onClick = { onCategorySelected(SettingsCategory.Persona) }
+            ),
+            CategoryData(
                 key = "memory",
                 title = stringResource(R.string.memory_title),
                 subtitle = stringResource(R.string.memory_desc),
@@ -265,7 +273,7 @@ internal fun SettingsHub(onCategorySelected: (SettingsCategory) -> Unit, onBackC
                         if (pair.size == 1) Spacer(Modifier.weight(1f))
                     }
                 } else listOf(
-                    R.string.settings_group_assistant to listOf("general", "speech", "voice", "ai", "memory"),
+                    R.string.settings_group_assistant to listOf("general", "speech", "voice", "ai", "persona", "memory"),
                     R.string.settings_group_skills to listOf("services", "favorites"),
                     R.string.settings_group_app to listOf("lookandfeel", "storage", "about"),
                 ).forEach { (label, keys) ->
@@ -398,6 +406,7 @@ private fun SettingsCategory.cardKey(): String = when (this) {
     SettingsCategory.VoiceOutput -> "voice"
     SettingsCategory.AiProvider -> "ai"
     SettingsCategory.Services -> "services"
+    SettingsCategory.Persona -> "persona"
     SettingsCategory.Memory -> "memory"
     SettingsCategory.Favorites -> "favorites"
     SettingsCategory.General -> "general"
