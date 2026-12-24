@@ -73,6 +73,7 @@ hier ein.
 | Notizen | flache Liste, je Notiz max. 200 Zeichen |
 | Listen | Einträge mit Haken, keine Mengen, keine Abschnitte |
 | Gedächtnis | einzelne Fakten bis 200 Zeichen, bis 8 KiB im Prompt |
+| Rückgängig nach dem Löschen (1.24) | auf den Seiten Gedächtnis und Favoriten holt "Rückgängig" den Eintrag an seine alte Stelle zurück, auch nach "Alles vergessen". Was inzwischen dazukam, bleibt; ist der Name inzwischen anders vergeben, sagt die Seite das. Auf einem Gerät noch nicht geprüft |
 | Fremder Text und das Gedächtnis (1.18) | "Merk dir …" läuft ohne Rückfrage. Hat Iris in diesem Gespräch schon etwas nachgesehen oder hat das Handy geantwortet, fragt sie vor dem Merken, auch noch Züge später (Core #43, #48, #51, App 1.18b). Fällt das Modell nach einem Nachsehen aus, übernimmt das Handy; nur nach einer Änderung nicht. Was Iris sich merken soll, ersetzt, kürzt und verdrängt nichts mehr: Zu langes (über 140 Zeichen) und ein volles Gedächtnis (40 Einträge) meldet sie, ebenso die Gedächtnis-Seite (1.18c). Ob ein echtes Modell einem Satz aus einer Nachricht folgt, ist nicht gemessen |
 | Persönlichkeit | `PersonaPack.kt`: feste Satzvorlagen pro Situation; Systemanweisung "Du bist Iris, ein Assistent" |
 | Modellwahl | vier Tiers (Blitz, Standard, Max, Privat) mit je einem Modell; Venice-Denkstufe pro Modell einstellbar (aus oder eine Stufe aus dem Katalog) |

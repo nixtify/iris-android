@@ -7,6 +7,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import app.iris.skills.FavoritesService
+import app.iris.undo.Deleted
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.UUID
@@ -20,6 +21,8 @@ data class FavoritesUiState(
     val actions: List<UserAction> = emptyList(),
     val apps: List<Pair<String, String>> = emptyList(),
     val saveFailed: Boolean = false,
+    /** What was deleted last, while it can still be taken back. */
+    val deleted: Deleted<UserAction>? = null,
 )
 
 /** Backs Favorites: your own phrases that open an app or website. Data only; nothing here can run code. */
@@ -48,6 +51,12 @@ class FavoritesViewModel @Inject constructor(
         return ok
     }
 
-    fun remove(id: String) { service.remove(id); _state.value = _state.value.copy(actions = service.all()) }
+    fun remove(id: String) {
+        val deleted = service.remove(id).takeIf { it.gone.isNotEmpty() }
+        _state.value = _state.value.copy(actions = service.all(), deleted = deleted)
+    }
+    /** Brings back what was deleted last and answers how many favorites found no place any more. */
+    fun undo(): Int = (_state.value.deleted?.let(service::putBack) ?: 0).also { _state.value = _state.value.copy(actions = service.all()) }
+    fun undoIsOver() { _state.value = _state.value.copy(deleted = null) }
     fun clearError() { _state.value = _state.value.copy(saveFailed = false) }
 }

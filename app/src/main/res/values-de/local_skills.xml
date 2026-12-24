@@ -55,6 +55,14 @@
     <string name="local_required">Bitte gib einen Text ein.</string>
     <string name="local_deleted">Eintrag gelöscht</string>
     <string name="local_undo">Rückgängig</string>
+    <plurals name="undo_deleted">
+        <item quantity="one">Eintrag gelöscht</item>
+        <item quantity="other">%1$d Einträge gelöscht</item>
+    </plurals>
+    <plurals name="undo_no_place">
+        <item quantity="one">Der Eintrag kam nicht zurück: Sein Name oder Satz ist inzwischen vergeben, oder es ist kein Platz mehr.</item>
+        <item quantity="other">%1$d Einträge kamen nicht zurück: Ihr Name oder Satz ist inzwischen vergeben, oder es ist kein Platz mehr.</item>
+    </plurals>
     <string name="local_notifications_blocked">Iris darf keine Benachrichtigungen senden. Erinnerungen und Timer bleiben stumm, bis du es erlaubst.</string>
     <string name="local_allow_notifications">Erlauben</string>
     <string name="local_exact_info">Ohne die Erlaubnis für genaue Alarme kann Android Erinnerungen ein paar Minuten zu spät zustellen.</string>

@@ -3,7 +3,7 @@ package com.anisync.android.presentation.settings.memory
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
@@ -15,10 +15,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -32,6 +34,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.iris.undo.UndoBar
 import com.anisync.android.R
 import com.anisync.android.presentation.settings.SettingsBlock
 import com.anisync.android.presentation.settings.SettingsGroup
@@ -59,10 +62,14 @@ fun MemoryScreen(
     /** Why the last text was not taken. */
     var problem by rememberSaveable { mutableStateOf<Int?>(null) }
 
+    val bar = remember { SnackbarHostState() }
+    UndoBar(state.deleted, bar, viewModel::undo, viewModel::undoIsOver)
+
     SettingsScreenScaffold(
         title = stringResource(R.string.memory_title),
         onBackClick = onBackClick,
         modifier = modifier,
+        bar = bar,
     ) {
         SettingsSectionLabel(stringResource(R.string.memory_section_facts))
         SettingsGroup {
@@ -138,7 +145,7 @@ fun MemoryScreen(
                 SettingsBlock {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(stringResource(R.string.memory_log_count, state.logCount), style = MaterialTheme.typography.bodyMedium)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(
                                 onClick = {
                                     val send = Intent(Intent.ACTION_SEND).setType("text/markdown")
