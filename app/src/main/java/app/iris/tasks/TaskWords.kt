@@ -1,16 +1,17 @@
 package app.iris.tasks
 
 import android.content.Context
+import app.iris.ui.list.DayWords
 import com.anisync.android.R
 import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.time.temporal.ChronoUnit
 import java.util.Locale
 
-/** How an item is written and read out, in the language of [context] and with the times as [clock] writes them. */
-class TaskWords(private val context: Context, private val today: LocalDate, private val clock: DateTimeFormatter) {
+/** How an item is written and read out, in the language of [context] and with the times as [clock] writes them. A new day needs new ones. */
+class TaskWords(private val context: Context, today: LocalDate, clock: DateTimeFormatter) {
     private val locale: Locale = context.resources.configuration.locales[0]
+    private val days = DayWords(context, today, clock)
 
     /** "2 kg Mehl": the quantity stands before the title, as on a note of paper. */
     fun title(item: TaskItem): String = listOfNotNull(item.quantity?.let(::number), item.unit, item.title).filter { it.isNotBlank() }.joinToString(" ")
@@ -23,27 +24,7 @@ class TaskWords(private val context: Context, private val today: LocalDate, priv
         if (item.overdue) context.getString(R.string.tasks_overdue_when, moment(it, inside = true)) else moment(it, inside = false)
     }
 
-    /** [inside] a sentence "heute" is written small. */
-    private fun moment(due: TaskDue, inside: Boolean): String {
-        val near = when (ChronoUnit.DAYS.between(today, due.date)) {
-            -1L -> R.string.tasks_yesterday
-            0L -> R.string.tasks_today
-            1L -> R.string.tasks_tomorrow
-            else -> null
-        }
-        val day = near?.let { word -> context.getString(word).let { if (inside) it.replaceFirstChar { c -> c.lowercase(locale) } else it } } ?: date(due.date)
-        return due.time?.let { context.getString(R.string.tasks_day_time, day, it.format(clock)) } ?: day
-    }
-
-    /** The weekday up to six days ahead, then the date, with its year when that is not this one. */
-    private fun date(date: LocalDate): String {
-        val pattern = when {
-            ChronoUnit.DAYS.between(today, date) in 2..6 -> "EEEE"
-            date.year == today.year -> context.getString(R.string.tasks_date)
-            else -> context.getString(R.string.tasks_date_year)
-        }
-        return date.format(DateTimeFormatter.ofPattern(pattern, locale))
-    }
+    private fun moment(due: TaskDue, inside: Boolean): String = days.say(due.date, DayWords.Weekdays.Ahead, due.time, inside)
 
     fun priority(priority: TaskPriority): String? = when (priority) {
         TaskPriority.NONE -> null

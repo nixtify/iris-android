@@ -49,10 +49,13 @@ import app.iris.tasks.TaskContents
 import app.iris.tasks.TaskFolds
 import app.iris.tasks.TaskItem
 import app.iris.tasks.TaskSamples
+import app.iris.tasks.TaskSort
 import app.iris.tasks.TaskWords
 import app.iris.tasks.lines
 import app.iris.tasks.taskLines
 import app.iris.tasks.taskOverview
+import app.iris.ui.list.SortChoices
+import app.iris.ui.list.Sorting
 import com.anisync.android.presentation.components.orion.OrionAccent
 import com.anisync.android.presentation.components.orion.orionTonal
 import com.anisync.android.ui.theme.AppTheme
@@ -177,6 +180,26 @@ class V2UiRenderTestTasks {
         compose.onNodeWithTag("page").performScrollToNode(hasTestTag("task-499"))
         compose.onNodeWithTag("task-499").assertExists()
     }
+
+    // --- sorting ---
+
+    @Test fun eachOrderStartsWithTheDirectionThatFitsIt() {
+        var chosen by mutableStateOf(Sorting(TaskSort.MANUAL, false))
+        window { SortChoices(TaskSort.options, chosen) { chosen = it } }
+        fun started(choice: String, way: String, desc: Boolean) {
+            compose.onNodeWithText(choice).performClick()
+            compose.onNodeWithText(way).assertIsOn()
+            assertEquals(choice, desc, chosen.desc)
+        }
+        started("Fällig", "Früheste zuerst", false)
+        started("Priorität", "Wichtigste zuerst", false)
+        started("Titel", "A bis Z", false)
+        started("Erstellt", "Neueste zuerst", true)
+        compose.onNodeWithText("Manuell").performClick()
+        assertEquals(Sorting(TaskSort.MANUAL, false), chosen)
+        assertEquals("the names of the core", listOf("manual", "due", "priority", "title", "created"), TaskSort.entries.map { it.named })
+    }
+    @Test @Config(qualifiers = "de-rDE-w320dp-h700dp-xhdpi") fun sortingLarge() { window(dark = true, font = 1.6f) { SortChoices(TaskSort.options, Sorting(TaskSort.PRIORITY, true)) {} }; capture("sort-large") }
 
     // --- colours ---
 

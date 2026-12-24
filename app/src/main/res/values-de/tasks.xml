@@ -9,15 +9,7 @@
     <string name="tasks_done">Erledigt</string>
     <string name="tasks_no_list">Noch keine Liste</string>
     <string name="tasks_no_list_hint">Leg eine an oder bitte Iris darum.</string>
-    <!-- When something is due: “Tomorrow, 08:00”. Within a sentence the first letter is written small. -->
-    <string name="tasks_today">Heute</string>
-    <string name="tasks_tomorrow">Morgen</string>
-    <string name="tasks_yesterday">Gestern</string>
-    <string name="tasks_day_time">%1$s, %2$s</string>
     <string name="tasks_overdue_when">Überfällig, %1$s</string>
-    <!-- Patterns of java.time for a day, without and with the year. -->
-    <string name="tasks_date">d. MMMM</string>
-    <string name="tasks_date_year">d. MMMM yyyy</string>
     <string name="tasks_priority_low">Niedrig</string>
     <string name="tasks_priority_medium">Mittel</string>
     <string name="tasks_priority_high">Hoch</string>
@@ -50,4 +42,12 @@
     <string name="tasks_color_blue">Blau</string>
     <string name="tasks_color_purple">Violett</string>
     <string name="tasks_color_pink">Pink</string>
+    <!-- What a list is sorted by, and its two directions. -->
+    <string name="tasks_sort_due">Fällig</string>
+    <string name="tasks_sort_priority">Priorität</string>
+    <string name="tasks_sort_title">Titel</string>
+    <string name="tasks_sort_earliest">Früheste zuerst</string>
+    <string name="tasks_sort_latest">Späteste zuerst</string>
+    <string name="tasks_sort_most">Wichtigste zuerst</string>
+    <string name="tasks_sort_least">Unwichtigste zuerst</string>
 </resources>
