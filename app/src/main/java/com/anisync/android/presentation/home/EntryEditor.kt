@@ -83,6 +83,9 @@ import androidx.compose.ui.unit.sp
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
 import app.iris.skills.ClockFormat
+import app.iris.ui.timer.SequenceChoice
+import app.iris.ui.timer.SequenceDraft
+import app.iris.ui.timer.SequenceEditor
 import com.anisync.android.R
 import com.anisync.android.presentation.components.orion.OrionCtaButton
 import java.time.DayOfWeek
@@ -98,7 +101,7 @@ import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
 
 /** What the editor's fields hold. [entries] turns them into what is saved, or names what is still missing in [error]. */
-private class EditorFields(page: Editing, lists: List<String>, defaultList: String, private val zone: ZoneId) {
+private class EditorFields(page: Editing, lists: List<String>, defaultList: String, private val defaultSequence: String, private val zone: ZoneId) {
     val kind = page.kind
     val entry = page.entry
     // An existing reminder opens with its own time; a new one with the next full hour.
@@ -112,6 +115,9 @@ private class EditorFields(page: Editing, lists: List<String>, defaultList: Stri
     var hours by mutableStateOf("0")
     var minutes by mutableStateOf("5")
     var seconds by mutableStateOf("0")
+    /** The steps of a sequence. They stay while the user looks at the single timer again. */
+    val sequence = SequenceDraft()
+    var inSteps by mutableStateOf(false)
     var error by mutableStateOf<Int?>(null)
 
     /** The weekdays (1 = Monday) the reminder comes back on. */
@@ -132,6 +138,10 @@ private class EditorFields(page: Editing, lists: List<String>, defaultList: Stri
     fun entries(now: Long = System.currentTimeMillis()): List<LocalEntry>? {
         fun fail(reason: Int): List<LocalEntry>? { error = reason; return null }
         val text = title.trim()
+        if (kind == EntryKind.TIMER && inSteps) {
+            val wrong = sequence.error
+            return if (wrong != null) fail(wrong) else listOf(sequence.entry(text.ifBlank { defaultSequence }, now))
+        }
         if (kind == EntryKind.TIMER) {
             val h = hours.toLongOrNull() ?: 0L
             val m = minutes.toLongOrNull() ?: 0L
@@ -166,7 +176,7 @@ private class EditorFields(page: Editing, lists: List<String>, defaultList: Stri
 /**
  * The editor, a page of its own that slides in like a settings page: back and delete on top, the kind's shape and the
  * page's name below, then the fields. A reminder's day and time are picked in Material's own dialogs; a list entry names
- * its list, with the existing lists one tap away; a timer takes hours, minutes and seconds. Save stays reachable at the bottom.
+ * its list, with the existing lists one tap away; a timer takes hours, minutes and seconds, or several steps. Save stays reachable at the bottom.
  */
 @Composable
 internal fun EntryEditor(page: Editing, title: String, lists: List<String>, topInset: Dp, onBack: () -> Unit, onDelete: (() -> Unit)?, onSave: (LocalEntry) -> Unit, onSaveAll: (List<LocalEntry>) -> Unit, onFooter: (heightPx: Int) -> Unit = {}) {
@@ -174,7 +184,8 @@ internal fun EntryEditor(page: Editing, title: String, lists: List<String>, topI
     val locale = LocalConfiguration.current.locales[0]
     val zone = remember { ZoneId.systemDefault() }
     val defaultList = stringResource(R.string.local_default_list)
-    val fields = remember(page) { EditorFields(page, lists, defaultList, zone) }
+    val defaultSequence = stringResource(R.string.sequence_title)
+    val fields = remember(page) { EditorFields(page, lists, defaultList, defaultSequence, zone) }
     val kind = fields.kind
     val multiline = kind == EntryKind.NOTE || kind == EntryKind.LIST_ITEM
     val (accent, shape) = heroLook(kind)
@@ -207,9 +218,10 @@ internal fun EntryEditor(page: Editing, title: String, lists: List<String>, topI
                     lists.take(8).forEach { name -> Choice(name.equals(fields.list, true), name) { fields.list = name; fields.error = null } }
                 }
             }
+            if (kind == EntryKind.TIMER) SequenceChoice(fields.inSteps) { fields.inSteps = it; fields.error = null }
             SoftField(
                 value = fields.title, onChange = { if (it.length <= 500) { fields.title = it; fields.error = null } },
-                hint = stringResource(when (kind) { EntryKind.NOTE -> R.string.local_title_note; EntryKind.LIST_ITEM -> R.string.local_title_item; EntryKind.TIMER -> R.string.timer_name; EntryKind.REMINDER -> R.string.local_title_reminder }),
+                hint = stringResource(when (kind) { EntryKind.NOTE -> R.string.local_title_note; EntryKind.LIST_ITEM -> R.string.local_title_item; EntryKind.TIMER -> if (fields.inSteps) R.string.sequence_name else R.string.timer_name; EntryKind.REMINDER -> R.string.local_title_reminder }),
                 singleLine = false, minLines = if (multiline) 4 else 1, maxLines = if (multiline) 10 else 3,
                 modifier = Modifier.testTag("entry-title"),
             )
@@ -217,7 +229,8 @@ internal fun EntryEditor(page: Editing, title: String, lists: List<String>, topI
                 stringResource(R.string.list_multiline_hint), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 12.dp),
             )
-            if (kind == EntryKind.TIMER) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (kind == EntryKind.TIMER && fields.inSteps) SequenceEditor(fields.sequence) { fields.error = null }
+            if (kind == EntryKind.TIMER && !fields.inSteps) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DurationField(fields.hours, { fields.hours = it.take(4); fields.error = null }, stringResource(R.string.timer_hours), Modifier.weight(1f).testTag("duration-hours"))
                 DurationField(fields.minutes, { fields.minutes = it.take(2); fields.error = null }, stringResource(R.string.timer_minutes), Modifier.weight(1f).testTag("duration-minutes"))
                 DurationField(fields.seconds, { fields.seconds = it.take(2); fields.error = null }, stringResource(R.string.timer_seconds), Modifier.weight(1f).testTag("duration-seconds"))
@@ -306,16 +319,17 @@ private fun Label(text: String) {
  * of the stock field. The hint sits inside until something is written.
  */
 @Composable
-private fun SoftField(
+internal fun SoftField(
     value: String, onChange: (String) -> Unit, hint: String, singleLine: Boolean, modifier: Modifier = Modifier,
     minLines: Int = 1, maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
     textStyle: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.titleLarge,
-    keyboard: KeyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+    keyboard: KeyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), suffix: String? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     TextField(
         value = value, onValueChange = onChange,
         placeholder = { Text(hint, style = textStyle, color = colors.onSurfaceVariant.copy(alpha = .6f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(), textAlign = textStyle.textAlign) },
+        suffix = suffix?.let { { Text(it, style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant, maxLines = 1) } },
         textStyle = textStyle, singleLine = singleLine, minLines = minLines, maxLines = maxLines, keyboardOptions = keyboard,
         shape = MaterialTheme.shapes.extraLarge,
         colors = TextFieldDefaults.colors(

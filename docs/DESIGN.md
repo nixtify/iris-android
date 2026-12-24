@@ -301,6 +301,23 @@ Seiten passt:
   keiner, und dort steht der Grund. Der erste Timer beginnt bei 244 dp statt 482 dp.
 - Die **Snackbar** steht über dem Knopf zum Anlegen, nie auf ihm.
 
+**Timer-Abfolge.** Mehrere Timer nacheinander sind ein Eintrag, nicht mehrere (Bilder:
+[Karte](design/now/timer-sequence-card.png), [Editor](design/now/timer-sequence-editor.png)):
+
+- **Karte und Timer-Seite** zeigen dieselbe `TimerRow`: groß die Restzeit des laufenden Schritts, darunter sein Name, dann
+  Abfolge und Stelle ("Mittagessen · Schritt 1 von 3", bei mehreren Runden "Runde 3 von 8"). Ein Schritt ohne Namen heißt
+  "Schritt 2".
+- **Als Nächstes** (`SequenceAhead`): eine Kachel mit höchstens drei Schritten und ihrer Dauer, der Rest als "und 8 weitere
+  Schritte". Der Knopf daneben springt zum nächsten Schritt. Wartet die Abfolge danach, steht "Als Nächstes, sobald du
+  weitermachst" darüber.
+- **Wartet:** Statt der Zeit steht "Wartet", der Ring fehlt, und der große Knopf startet den nächsten Schritt. Der Knopf zum
+  Springen entfällt, weil er dasselbe täte.
+- **Editor** (`SequenceEditor`): "Ein Timer" oder "Abfolge" als verbundene `ToggleButton`s. Je Schritt eine Karte mit Name,
+  Minuten, Sekunden und "Danach auf mich warten"; beim allerletzten Schritt fehlt dieser Schalter. Verschieben geht am Griff
+  oder über das Menü der Karte, damit es auch mit TalkBack geht. Bei großer Schrift stehen Minuten und Sekunden untereinander.
+- Ist der Kanal für den Schrittwechsel aus oder stumm, steht das als Hinweis über der Liste, aber nur, wenn es eine Abfolge
+  gibt.
+
 ## 6. Vorschau-Panel
 
 | Teilhöhe | Teilhöhe dunkel | Streifen mit Tastatur |
@@ -632,6 +649,7 @@ oder einem Symbol festzumachen.
 | `ChatWithToday`, `TodayHeader` (aufgeklappt, Leiste) | Hülle Bestand, Inhalt neu | J4 |
 | `IrisMotion` (drei Stufen) | neu | J2 |
 | Kompakte Menüseiten (`PageHeader`, Tabs im `belowHeader`, `QuickTimers`) | Bestand | J3 |
+| `SequenceAhead`, `SequenceEditor` (Timer-Abfolgen) | Bestand | 2.11 |
 | `PreviewPanel` (nicht modal, drei Höhen, gefragt, wartet oder bestätigt, Zeile mit dem gültigen Ja, Streifen auch beim leeren Start) | neu | 0.5b |
 | Wartezeile und zwei Vorschauen zugleich | neu | 2.2 |
 | Streaming in der Iris-Blase, gesprochener Teil bleibt stehen | Umbau `ChatBubble` | 0.6, 0.6b |

@@ -118,6 +118,9 @@ private fun newLabel(kind: EntryKind): Int = when (kind) {
 /** The editor that is open: for a new entry of [kind] ([entry] null) or an existing one. [list] presets the list name. */
 internal data class Editing(val kind: EntryKind, val entry: LocalEntry? = null, val list: String = "")
 
+/** A sequence that would not be heard, to ask what is in its way. */
+private val steppedRing = setOf(RingFinding(EntryKind.TIMER, RingOutcome.SILENT, steps = true))
+
 /** No quick timer to compare the next tap with. */
 private val NoStart = 0 to 0L
 
@@ -271,11 +274,13 @@ fun LocalLibraryScreen(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: (
     var exact by remember { mutableStateOf(scheduler.exactAllowed()) }
     var ring by remember { mutableStateOf(scheduler.ringProblem()) }
     var battery by remember { mutableStateOf(access.batteryRestricted()) }
+    // What a sequence sounds with between its steps. Nobody needs it as long as there is none.
+    var steps by remember { mutableStateOf(access.obstacle(steppedRing)) }
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         notifications = scheduler.notificationsAllowed(); model.replan()
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        notifications = scheduler.notificationsAllowed(); exact = scheduler.exactAllowed(); ring = scheduler.ringProblem(); battery = access.batteryRestricted(); model.replan()
+        notifications = scheduler.notificationsAllowed(); exact = scheduler.exactAllowed(); ring = scheduler.ringProblem(); battery = access.batteryRestricted(); steps = access.obstacle(steppedRing); model.replan()
     }
 
     BackHandler(enabled = editing != null) { editing = null }
@@ -319,7 +324,7 @@ fun LocalLibraryScreen(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: (
                 ) { shown, top ->
                     LibraryPage(
                         kind = shown, model = model, state = scroll.getValue(shown), topPadding = top,
-                        notice = planNotice(context, shown, notifications, exact, battery, ring, scheduler) { askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) },
+                        notice = planNotice(context, shown, notifications, exact, battery, ring, scheduler, steps.takeIf { model.of(EntryKind.TIMER).any { it.sequence != null } }) { askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) },
                         onEdit = { entry -> editing = Editing(entry.kind, entry, entry.collection) },
                     )
                 }
@@ -352,7 +357,7 @@ internal fun heroLook(kind: EntryKind) = when (kind) {
 /** What keeps reminders and timers from arriving on time, with the one tap that fixes it. Null: nothing is in the way. */
 internal class PlanNotice(val urgent: Boolean, val title: Int, val text: Int, val fix: () -> Unit)
 
-private fun planNotice(context: Context, kind: EntryKind, notifications: Boolean, exact: Boolean, battery: Boolean, ring: app.iris.local.ReminderScheduler.RingProblem?, scheduler: app.iris.local.ReminderScheduler, ask: () -> Unit): PlanNotice? = when {
+private fun planNotice(context: Context, kind: EntryKind, notifications: Boolean, exact: Boolean, battery: Boolean, ring: app.iris.local.ReminderScheduler.RingProblem?, scheduler: app.iris.local.ReminderScheduler, steps: RingObstacle?, ask: () -> Unit): PlanNotice? = when {
     kind != EntryKind.REMINDER && kind != EntryKind.TIMER -> null
     !notifications -> PlanNotice(true, R.string.library_notifications, R.string.local_notifications_blocked) {
         // Android only shows its own question while it may still be asked; afterwards the app's settings are the way.
@@ -374,5 +379,8 @@ private fun planNotice(context: Context, kind: EntryKind, notifications: Boolean
         app.iris.local.ReminderScheduler.RingProblem.NOT_ALARM -> R.string.local_ring_not_alarm
         app.iris.local.ReminderScheduler.RingProblem.LOW_IMPORTANCE -> R.string.local_ring_low
     }) { runCatching { context.startActivity(scheduler.ringSettings()) } }
+    kind == EntryKind.TIMER && (steps == RingObstacle.CHANNEL || steps == RingObstacle.SOUND) -> PlanNotice(false, R.string.sequence_silent_title, R.string.sequence_silent) {
+        runCatching { context.startActivity(RingAccess(context).settings(steps, setOf(kind), steps = true)) }
+    }
     else -> null
 }
