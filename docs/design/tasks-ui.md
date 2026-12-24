@@ -13,8 +13,9 @@ erfunden. Tasks.org ist Vorbild für die Felder, Gestaltung und Code stammen nic
 ## Übersicht
 
 Kopf und Reiter wie in J3. Je Liste eine Zeile: Form `Gem` in der Farbe der Liste, Name, offene Einträge, überfällige nur,
-wenn es welche gibt. Unteraufgaben zählen mit, wie im Core. Ist nichts offen, steht dort "Alles erledigt". Reihenfolge durch langes
-Drücken und Ziehen, TalkBack hat "Nach oben" und "Nach unten". Der Knopf heißt "Neue Liste".
+wenn es welche gibt. Unteraufgaben zählen mit, wie im Core. Ist nichts offen, steht dort "Alles erledigt",
+in einer Liste oder einem Abschnitt ohne Einträge "Leer". Reihenfolge durch langes Drücken und Ziehen, TalkBack hat
+"Nach oben" und "Nach unten". Der Knopf heißt "Neue Liste".
 Suche und "⋮" stehen in der Leiste.
 
 ## Eine Liste
@@ -32,7 +33,7 @@ Suche und "⋮" stehen in der Leiste.
 - **Nur, was gesetzt ist.** Ein nackter Eintrag ist eine Zeile mit Haken und Titel (`bodyLarge`, 52 dp hoch).
 - **Menge und Einheit** stehen vor dem Titel in derselben Schrift: "2 kg Mehl". So liest man es auf einem Zettel.
 - **Zweite Zeile** (`bodySmall`) in fester Reihenfolge: Vermerk, Fälligkeit, Priorität, Schlagworte. Sie bricht um statt
-  abzuschneiden. Hat der Eintrag eine Erinnerung (ab 2.6), ersetzt die Glocke das Kalender-Symbol.
+  abzuschneiden. Erledigte Einträge behalten sie. Hat der Eintrag eine Erinnerung (ab 2.6), ersetzt die Glocke das Kalender-Symbol.
 - **Fälligkeit** in Worten, solange sie kurz sind ("Heute", "Morgen, 08:00", Wochentag bis sechs Tage), sonst als Datum, in
   einem anderen Jahr mit Jahreszahl.
 - **Überfällig** heißt es auch: eigenes Symbol, das Wort "Überfällig" und `error`.
@@ -48,7 +49,7 @@ Suche und "⋮" stehen in der Leiste.
   Unteraufgaben gehen mit, und die Snackbar sagt es: "Referat über Gezeiten und 3 Unteraufgaben gelöscht". Der Core verlangt das ausdrücklich
   (`with_subtasks`). Dasselbe gilt für Löschen in der Auswahl und in den Einzelheiten.
 - **TalkBack** liest eine Zeile als einen Satz: "Vokabeln Unit 4, überfällig seit 18. Dezember, Priorität hoch, nicht
-  erledigt". Aktionen: Verschieben nach …, Löschen, Unteraufgaben zeigen.
+  erledigt". Aktionen an der Zeile selbst: Verschieben nach …, Löschen, Unteraufgaben zeigen.
 
 ### Abhaken
 
@@ -116,7 +117,7 @@ Zehn Möglichkeiten: keine (Grau), Rot, Orange, Gelb, Grün, Türkis, Himmelblau
 `""`, `red`, `orange`, `yellow`, `green`, `teal`, `sky`, `blue`, `purple`, `pink`. Der Core prüft nur, ob ein Schlüssel aus
 Kleinbuchstaben besteht; kennt die App einen nicht, zeigt sie Grau. Indigo fehlt, weil es in hell kaum von Blau zu unterscheiden ist.
 
-- Die Töne kommen aus `orionTonal`, mit den Werten aus `OrionAccent` und `0xFFEF4444` für Rot (dort noch nicht vorhanden).
+- Die Töne kommen aus `orionTonal`, mit den Werten aus `OrionAccent`; Rot ist dort `0xFFEF4444`.
 - **Die Farbe färbt nur Formen und Zeichen, nie Text.** Gemessen in der Standardpalette, Zeichen auf eigener Fläche: hell
   von 3,6 : 1 (Türkis) bis 8,1 : 1 (Violett), dunkel von 5,4 : 1 bis 6,9 : 1. Das reicht für Zeichen (3 : 1), in hell bei Gelb, Grün
   und Türkis aber nicht für Text (4,5 : 1).
