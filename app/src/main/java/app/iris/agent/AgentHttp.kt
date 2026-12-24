@@ -26,7 +26,7 @@ import uniffi.iris_ffi.HttpSink
  * the online AI is switched on and allowed. The API key is added here, for that address alone, and never crosses into the core.
  * No redirects (a key must not follow one), TLS as Android validates it, at most [LIMIT] bytes read.
  *
- * Status 0 means the request did not get through, 499 that it was stopped ([stop]).
+ * Status 0 means the request did not get through, 499 that it was stopped ([Sending.stop]).
  */
 class AgentHttp(context: Context, client: OkHttpClient = OkHttpClient()) : Http {
     private val context = context.applicationContext
@@ -34,17 +34,29 @@ class AgentHttp(context: Context, client: OkHttpClient = OkHttpClient()) : Http 
         .followRedirects(false).followSslRedirects(false)
         .connectTimeout(15, TimeUnit.SECONDS).readTimeout(90, TimeUnit.SECONDS).callTimeout(180, TimeUnit.SECONDS)
         .build()
-    private val running: MutableSet<Call> = ConcurrentHashMap.newKeySet()
-    @Volatile private var stopped = false
-    @Volatile private var sending: () -> Unit = {}
 
-    /** A new turn begins: requests may go out again. [sending] is called whenever one does. */
-    fun begin(sending: () -> Unit = {}) { this.sending = sending; stopped = false }
+    /**
+     * What one turn of the core sends; [begins] is called whenever a request goes out. A confirmed action goes on right after the turn
+     * before it, which the app may only then be stopping: so each turn has its own, and stopping one leaves the next alone.
+     */
+    class Sending(internal val begins: () -> Unit = {}) {
+        private val running: MutableSet<Call> = ConcurrentHashMap.newKeySet()
+        @Volatile internal var stopped = false
+            private set
 
-    /** The user ended the turn: running requests stop, and the turn sends no further one. The core sees status [CANCELLED]. */
-    fun stop() {
-        stopped = true
-        running.forEach { it.cancel() }
+        internal fun add(call: Call) { running += call }
+        internal fun remove(call: Call) { running -= call }
+
+        /** The user ended the turn: running requests stop, and the turn sends no further one. The core sees status [CANCELLED]. */
+        fun stop() { stopped = true; running.forEach { it.cancel() } }
+    }
+
+    private val ofThisThread = ThreadLocal<Sending?>()
+
+    /** Runs [call], a turn of the core. It asks the model from the thread it was called on, so what this thread requests is the turn's. */
+    fun <T> during(sending: Sending, call: () -> T): T {
+        ofThisThread.set(sending)
+        try { return call() } finally { ofThisThread.remove() }
     }
 
     override fun execute(request: HttpRequest): HttpResponse = send(request) { source ->
@@ -78,23 +90,24 @@ class AgentHttp(context: Context, client: OkHttpClient = OkHttpClient()) : Http 
      */
     private inline fun send(request: HttpRequest, read: (BufferedSource) -> ByteArray?): HttpResponse {
         var call: Call? = null
+        val turn = ofThisThread.get() ?: Sending()
         return try {
             val url = request.url.toHttpUrlOrNull() ?: return failed()
             if (!allowed(context)) return cancelled()
             val access = access(context, url) ?: return failed()
             call = client.newCall(build(request, url, access.key))
-            running += call
+            turn.add(call)
             // checked after the call is listed: a stop in between either sees the call or is seen here
-            if (stopped) return cancelled()
-            sending()
+            if (turn.stopped) return cancelled()
+            turn.begins()
             call.execute().use { r ->
                 val content = read(r.body.source()) ?: return failed()
                 HttpResponse(r.code.toUShort(), headers(r.headers), content)
             }
         } catch (_: Exception) {
-            if (stopped) cancelled() else failed()
+            if (turn.stopped) cancelled() else failed()
         } finally {
-            call?.let { running -= it }
+            call?.let(turn::remove)
         }
     }
 

@@ -123,7 +123,7 @@ umgebaut wird.
 | Heute (aufgeklappt) | nach Inhalt, höchstens 50 % der Fensterhöhe | `TodayHeader.kt` |
 | Eingabeleiste einzeilig / Mikrofon | 60 dp / 68 dp, gemeinsame Unterkante | `IrisFloating.kt` |
 | Schwebender Bereich unten | 88 dp + Einsatz von Navigationsleiste oder Tastatur | `FloatingControlsHeight` |
-| Vorschau als Streifen | 64 dp [neu: 0.5b] | |
+| Vorschau als Streifen | mindestens 64 dp | |
 | Knöpfe "Bestätigen"/"Abbrechen" | 56 dp (`ButtonDefaults.MediumContainerHeight`) | `OrionCtaButton` |
 | Zeilen in Listen, Heute, Diff | mindestens 48 dp | |
 | Arbeitszeile, Trenner | mindestens 32 dp (nicht antippbar) | |
@@ -301,13 +301,30 @@ Seiten passt:
   keiner, und dort steht der Grund. Der erste Timer beginnt bei 244 dp statt 482 dp.
 - Die **Snackbar** steht über dem Knopf zum Anlegen, nie auf ihm.
 
+**Timer-Abfolge.** Mehrere Timer nacheinander sind ein Eintrag, nicht mehrere (Bilder:
+[Karte](design/now/timer-sequence-card.png), [Editor](design/now/timer-sequence-editor.png)):
+
+- **Karte und Timer-Seite** zeigen dieselbe `TimerRow`: groß die Restzeit des laufenden Schritts, darunter sein Name, dann
+  Abfolge und Stelle ("Mittagessen · Schritt 1 von 3", bei mehreren Runden "Runde 3 von 8"). Ein Schritt ohne Namen heißt
+  "Schritt 2".
+- **Als Nächstes** (`SequenceAhead`): eine Kachel mit höchstens drei Schritten und ihrer Dauer, der Rest als "und 8 weitere
+  Schritte". Der Knopf daneben springt zum nächsten Schritt. Wartet die Abfolge danach, steht "Als Nächstes, sobald du
+  weitermachst" darüber.
+- **Wartet:** Statt der Zeit steht "Wartet", der Ring fehlt, und der große Knopf startet den nächsten Schritt. Der Knopf zum
+  Springen entfällt, weil er dasselbe täte.
+- **Editor** (`SequenceEditor`): "Ein Timer" oder "Abfolge" als verbundene `ToggleButton`s. Je Schritt eine Karte mit Name,
+  Minuten, Sekunden und "Danach auf mich warten"; beim allerletzten Schritt fehlt dieser Schalter. Verschieben geht am Griff
+  oder über das Menü der Karte, damit es auch mit TalkBack geht. Bei großer Schrift stehen Minuten und Sekunden untereinander.
+- Ist der Kanal für den Schrittwechsel aus oder stumm, steht das als Hinweis über der Liste, aber nur, wenn es eine Abfolge
+  gibt.
+
 ## 6. Vorschau-Panel
 
 | Teilhöhe | Teilhöhe dunkel | Streifen mit Tastatur |
 |---|---|---|
 | ![](design/sketches/panel-light.png) | ![](design/sketches/panel-dark.png) | ![](design/sketches/panel-minimized-light.png) |
 
-**Neuer Baustein** [neu: 0.5b]: `PreviewPanel` unter `app.iris.ui.*`. `AppModalBottomSheet` passt nicht: Es
+**Baustein** [Bestand seit 0.5b]: `PreviewPanel` unter `app.iris.ui.preview`. `AppModalBottomSheet` passt nicht: Es
 ist modal, legt einen Scrim über den Chat und nimmt der Eingabeleiste den Fokus. Das Panel ist nicht modal und liegt im
 Layout zwischen Chat und Eingabeleiste: oben Kopfleiste, darunter der Chat (wird kürzer, bleibt scrollbar), dann das
 Panel, unten die Eingabeleiste. Die Höhen hängen an `AnchoredDraggableState`.
@@ -316,12 +333,14 @@ Panel, unten die Eingabeleiste. Die Höhen hängen an `AnchoredDraggableState`.
 
 | Zustand | Höhe | Wann |
 |---|---|---|
-| Streifen | 64 dp: Symbol, Titel, Zähler (+2 −1 ~1 ↕2 →1), ✕ und ✓ | offene Tastatur; leerer Start mit offener Bestätigung (Abschnitt 10); auf Wunsch per Ziehen |
+| Streifen | 64 dp, bei großer Schrift so hoch wie sein Text: Symbol, Titel, darunter der wichtigste Wert (ab 2.2 die Zähler +2 −1 ~1 ↕2 →1), ✕ und ✓. Was man vor dem Ja wissen muss (welcher Dienst etwas bekommt, was es sonst treffen kann), steht ungekürzt in voller Breite darunter | offene Tastatur; leerer Start mit offener Bestätigung (Abschnitt 10); auf Wunsch per Ziehen |
 | Teilhöhe | nach Inhalt, höchstens 55 % des Platzes zwischen Kopfleiste und Eingabeleiste | Standard beim Öffnen |
 | Groß | bis 96 dp unter die Kopfleiste (zwei Chat-Zeilen bleiben sichtbar) | per Ziehen oder TalkBack-Aktion |
 
 Öffnet die Tastatur, geht das Panel in den Streifen und kehrt beim Schließen in seinen vorigen Zustand zurück.
-Der Chat bleibt in jedem Zustand sichtbar.
+Der Chat bleibt in jedem Zustand sichtbar. Der Kopf ist die Leiste, solange das Panel offen ist, und klappt danach nicht von
+selbst auf. Vorschläge des Brain (`ClarifyCloud`) und das Panel stehen nie zugleich: Solange Vorschläge da sind, ist das Panel
+ausgeblendet, danach steht die Frage wieder da.
 
 **Aufbau** (von oben): Griff (32 × 4 dp in einer 24 dp hohen, ziehbaren Fläche; mit der Titelzeile zusammen mindestens
 48 dp), Titelzeile (Symbol, Titel `titleMediumEmphasized`, Unterzeile, bei Löschungen mit Zusatz: "Noch nicht
@@ -335,17 +354,22 @@ nicht übernommen", bei einer einzelnen Aktion "Noch nicht gesendet", "Noch nich
 ausgeführt". "Noch nichts geändert" wäre falsch, denn Timer, Wecker und Termine aus demselben Auftrag laufen sofort (ADR
 0009, Entscheidung 5) und stehen unter "Schon erledigt" (Abschnitt 7).
 
-**Inhalt.** Das Panel zeigt die Argumente, die der Core geprüft und gespeichert hat, nie Text des Modells: Bei "An Max
-senden" stehen Empfänger und Nachricht genau so da, wie sie rausgehen. In der Grundform (0.5b) ist das eine
-Zusammenfassung der Aktion, ab 2.2 der Diff.
+**Inhalt.** Das Panel zeigt die Argumente, die der Core geprüft und gespeichert hat, nie Text des Modells. Kennt die App
+eine Aktion oder ein Argument nicht, steht es mit Namen und Wert da; nichts fällt still weg. Bei "An Max senden" stehen
+Empfänger und Nachricht genau so da, wie sie rausgehen. In der Grundform (0.5b) ist das eine Zusammenfassung der Aktion,
+ab 2.2 der Diff.
 
 **Bestätigen per Haken oder per Satz** (Verhalten: Paket 0.5a, ADR 0009). Beides geht immer; der Haken ist nie Pflicht.
 Ein Satz bei offener Vorschau wird eine normale Person-Blase und geht an den Core. Was er bedeutet, entscheidet das
 Modell unter den Regeln des Core, nie ein Textvergleich in Kotlin. Das Panel zeigt nur das Ergebnis:
 
+Der Haken einer neuen Frage nimmt in der ersten halben Sekunde keine Berührung an, das ✕ schon: Ein Tipp, der noch der
+Frage davor oder dem Chat galt, darf nichts bestätigen, das niemand gelesen hat. TalkBack und Tastatur warten nicht. Aus
+demselben Grund meint ein "Ja", das noch auf seine Antwort wartet, nie eine Frage, die erst danach kam.
+
 | Ergebnis | Panel | Chat |
 |---|---|---|
-| Ja oder Haken | schließt mit dem Ergebnis; nach dem Haken steht bis dahin "Bestätigt, wird gleich ausgeführt" | Iris antwortet, darunter ein Hinweis mit "Rückgängig", wenn es sich zurücknehmen lässt |
+| Ja oder Haken | schließt, sobald die Aktion ausgeführt ist und Iris zu antworten beginnt; nach dem Haken steht bis dahin "Bestätigt, wird gleich ausgeführt" | Iris antwortet, darunter ein Hinweis mit "Rückgängig", wenn es sich zurücknehmen lässt |
 | Nein oder ✕ | schließt; ein Entwurf, der nur wartet, bleibt bei einem bloßen "nein" offen | Iris antwortet oder fragt nach |
 | Änderung ("lieber um 17 Uhr") | blendet zur neuen Fassung über, sobald sie da ist; kommt keine, schließt es | Iris nennt die Änderung |
 | Etwas anderes ("wie wird das Wetter?") | bleibt offen, ist aber nicht mehr gefragt | normale Antwort |
@@ -353,7 +377,7 @@ Modell unter den Regeln des Core, nie ein Textvergleich in Kotlin. Das Panel zei
 | Ja ohne die nötige Benennung (`needs_named`) | bleibt gefragt und zeigt, wie das Ja lautet | Iris fragt nach |
 | Abgelaufen, oder die Übernahme geht nicht mehr | der Grund steht im Panel, bei einem Diff an der betroffenen Zeile; ✓ ist gesperrt | Iris fragt neu |
 
-**Bestätigt, aber noch nicht ausgeführt** [neu: 0.5b]. Der Haken bleibt bedienbar, während Iris noch auf einen Satz
+**Bestätigt, aber noch nicht ausgeführt** [Bestand seit 0.5b]. Der Haken bleibt bedienbar, während Iris noch auf einen Satz
 antwortet. Der Core merkt das Ja sofort vor und führt es nach der laufenden Antwort aus, höchstens einmal (0.5a, Regel
 11). Das kann einige Sekunden dauern, deshalb hat das Panel dafür einen eigenen Zustand (`confirmed`):
 
@@ -372,7 +396,7 @@ antwortet. Der Core merkt das Ja sofort vor und führt es nach der laufenden Ant
   geschlossen. Das Panel schließt ohne Fehlermeldung; was passiert ist, sagt Iris' Antwort.
 - Läuft gerade kein Zug, ist der Zustand nur kurz oder gar nicht zu sehen.
 
-**Wenn das Ja die Aktion nennen muss** [neu: 0.5b]. Löschen, Senden und Bezahlen brauchen einen Satz, der die Aktion
+**Wenn das Ja die Aktion nennen muss** [Bestand seit 0.5b]. Löschen, Senden und Bezahlen brauchen einen Satz, der die Aktion
 nennt; "sieht gut aus" genügt nicht. Meldet der Core `needs_named`, erscheint über den Knöpfen eine Zeile mit
 Sprech-Symbol (20 dp, `primary`, Text `bodyMedium`), die den gültigen Satz zeigt:
 
@@ -389,8 +413,8 @@ Sprech-Symbol (20 dp, `primary`, Text `bodyMedium`), die den gültigen Satz zeig
   weg.
 
 Eine Löschung steht außerdem von Anfang an in der Unterzeile des Panels, nicht nur in der Liste.
-Wo es keine Unterzeile gibt (Streifen, kompaktes Panel), steht der Löschzähler "−1" fett in `error`, und TalkBack liest
-"löscht 1 Notiz".
+Wo es keine Unterzeile gibt (Streifen, kompaktes Panel), sagt es bei einer einzelnen Aktion der Titel ("Notiz löschen").
+Beim Entwurf steht dort der Löschzähler "−1" fett in `error`, und TalkBack liest "löscht 1 Notiz" [neu: 2.2].
 Die Sätze im Chat kommen vom Modell; feste Texte gibt es nur auf Knöpfen, in Unterzeilen und in Hinweisen.
 
 Wie lange eine Vorschau offen bleibt, bestimmt der Core; das Panel rechnet keine eigene Frist. Eine einzelne Aktion
@@ -399,7 +423,7 @@ Entscheidung, auch über einen Neustart, und wird beim Übernehmen neu geprüft.
 Neustart nicht mehr. Kommt die App in den Vordergrund, holt sie den Stand neu (`agent_open`). Tippt die Person auf den
 Haken einer abgelaufenen Aktion, führt der Core nichts aus, und das Panel zeigt den Grund.
 
-**Worauf sich ein "ja" bezieht** [neu: 0.5b]. Ein bloßes "ja" zählt nur für die Bestätigung, die gerade gefragt ist
+**Worauf sich ein "ja" bezieht** [Bestand seit 0.5b]. Ein bloßes "ja" zählt nur für die Bestätigung, die gerade gefragt ist
 (0.5a, Regeln 9 und 10). Zwei Wege wirken immer, auch wenn sie nur wartet: der Haken an der geöffneten Vorschau und ein
 Satz, der die Aktion selbst nennt ("ja, an Sam senden"), solange er nur auf eine offene Bestätigung passt. Jede offene
 Vorschau, die noch keinen Haken hat, zeigt, in welchem der zwei Zustände sie ist:
@@ -448,11 +472,11 @@ Ansicht öffnet sich als Vollbild.
   (`OnlineConsentDialog`) [Bestand]. Ohne diese Zustimmung arbeitet das Modell gar nicht, also kann sie nicht Teil eines
   Gesprächs mit ihm sein.
 - **Dienst, den ein Werkzeug mitten im Auftrag braucht**, heute der Liedtext-Dienst (`lyrics.show`): Vorschau wie bei
-  jeder einzelnen Aktion [neu: 0.5b]. Heute steht die Frage als Text im Chat und nimmt ein gesprochenes Ja; das Ja per
-  Satz bleibt, ein Dialog würde es verbauen. Das Panel zeigt als Titel, was Iris tun will ("Liedtext suchen"), als
-  Unterzeile "Noch nichts gesendet" und als Inhalt, was an wen geht: "Der Titel geht an genius.com." Darunter steht,
-  dass das Ja für diesen Dienst gemerkt wird und sich in den Einstellungen unter "Fähigkeiten" ändern lässt. Ein Nein
-  gilt nur für dieses Mal.
+  jeder einzelnen Aktion [Bestand seit 0.5b]. Das Ja per Satz bleibt möglich, ein Dialog würde es verbauen. Das Panel
+  zeigt als Titel, was Iris tun will ("Liedtext suchen"), als Unterzeile "Noch nicht gesendet" ("Noch nichts gesendet"
+  wäre falsch, denn die Anfrage an die Online-KI ist schon raus) und als Inhalt, was an wen geht: "Der Titel geht an
+  genius.com." Darunter steht, dass das Ja für diesen Dienst gemerkt wird und sich in den Einstellungen unter
+  "Fähigkeiten" ändern lässt. Ein Nein gilt nur für dieses Mal.
 
 Die Frage zum Übersetzungsdienst kommt nur im Brain vor (dort übersetzt kein Modell) und bleibt Text im Chat, wie alle
 Rückfragen des Brain.
@@ -469,6 +493,13 @@ schnitten die Wörter ab ("Ab", "Bes"). Daraus folgen diese Regeln, die das Bild
 - Diff-Zeilen brechen um, statt abzuschneiden; der Einzug je Ebene sinkt im kompakten Panel von 20 auf 12 dp.
 
 ![Panel 320 dp, 160 % Schrift](design/sketches/panel-320dp-160pct-light.png)
+
+**Vorlesen** [Bestand seit 0.5b]. Kam die Anfrage per Stimme, liest Iris nach dem Text des Modells die geprüfte Frage vor
+("Soll ich die Notiz … löschen?"), nach einem Ja ohne Benennung auch den gültigen Satz, bei einer Zustimmung den Dienst.
+Danach hört das Mikrofon wieder zu. Wer tippt, sieht die Frage und hört sie nicht. Haken und ✕ beenden Vorlesen und
+Zuhören; liest Iris gerade etwas anderes vor, kommt ihre Antwort auf den Haken danach.
+
+**Im Chat** steht nur, was das Modell selbst geschrieben hat. Hat es nichts geschrieben, ist das Panel die Frage.
 
 ## 7. Änderungen (Diff)
 
@@ -544,7 +575,7 @@ nicht die Animation.
   - Zieh-Geste für ältere Nachrichten → Aktion "Frühere Nachrichten zeigen" an der Liste und ein sichtbarer Knopf am
     oberen Ende der Liste [neu: J6b].
   - Wischen in Listen → `customActions` wie in `OrionSwipeRow` [Bestand].
-  - Panel ziehen → Aktionen "Größer", "Kleiner"; ✓ und ✕ sind normale Knöpfe [neu: 0.5b].
+  - Panel ziehen → Aktionen "Größer", "Kleiner"; ✓ und ✕ sind normale Knöpfe.
   - Kopf ein- und ausklappen → die Kopfleiste ist ein Knopf mit `onClickLabel` "Heute aufklappen", offen "Heute einklappen" [Bestand].
   - Langes Drücken am Mikrofon (Kurzbefehle) behält seine bestehende Aktion [Bestand].
 - Das Panel ist eine eigene Fläche mit `paneTitle`; beim Öffnen wird der Titel angesagt (wie `ClarifyCloud`), der Fokus
@@ -632,7 +663,8 @@ oder einem Symbol festzumachen.
 | `ChatWithToday`, `TodayHeader` (aufgeklappt, Leiste) | Hülle Bestand, Inhalt neu | J4 |
 | `IrisMotion` (drei Stufen) | neu | J2 |
 | Kompakte Menüseiten (`PageHeader`, Tabs im `belowHeader`, `QuickTimers`) | Bestand | J3 |
-| `PreviewPanel` (nicht modal, drei Höhen, gefragt, wartet oder bestätigt, Zeile mit dem gültigen Ja, Streifen auch beim leeren Start) | neu | 0.5b |
+| `SequenceAhead`, `SequenceEditor` (Timer-Abfolgen) | Bestand | 2.11 |
+| `PreviewPanel` (nicht modal, drei Höhen, gefragt, wartet oder bestätigt, Zeile mit dem gültigen Ja, Streifen auch beim leeren Start) | Bestand | 0.5b |
 | Wartezeile und zwei Vorschauen zugleich | neu | 2.2 |
 | Streaming in der Iris-Blase, gesprochener Teil bleibt stehen | Umbau `ChatBubble` | 0.6, 0.6b |
 | Zwischensätze, Schritte des Core in der Arbeitszeile | neu | 1.9 |

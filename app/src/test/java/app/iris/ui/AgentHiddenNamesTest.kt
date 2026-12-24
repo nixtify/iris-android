@@ -83,12 +83,28 @@ class AgentHiddenNamesTest {
         IrisCloudPreferences.setHideNames(context, true)
         model.calls("call_start" to JSONObject().put("contact", "[Kontakt 1]"))
         val question = assistant.say("Ruf Erika Beispiel an")
-        assertTrue(question.text, "Erika Beispiel" in question.text)
+        assertTrue(question.told, "Erika Beispiel" in question.told)
         model.decides("yes", "call.start"); model.says("Ich rufe [Kontakt 1] an.")
         assertEquals("Ich rufe Erika Beispiel an.", assistant.say("Ja, ruf Erika Beispiel an").text)
         val started = generateSequence { shadowOf(context).nextStartedActivity }.first { it.action == Intent.ACTION_DIAL || it.action == Intent.ACTION_CALL }
         assertEquals("0151 5550001", started.data?.schemeSpecificPart)
         assertFalse(sent(), "Erika" in sent())
+    }
+
+    /** The turn after a tick has no request of the app's own, so what the model reads there is what the core still knows to hide. */
+    @Test fun aTickSendsNoNamesEither() {
+        IrisCloudPreferences.setHideNames(context, true)
+        model.calls("note_add" to JSONObject().put("text", "Geschenk für [Kontakt 1] in [Ort 1]")); model.says("Notiert.")
+        assistant.say("Notiere ein Geschenk für Erika Beispiel in Musterstadt")
+        model.calls("note_remove" to JSONObject().put("text", "Geschenk für [Kontakt 1] in [Ort 1]"))
+        val question = assistant.say("Lösch die Notiz zu Erika Beispiel")
+        assertTrue(question.told, "Geschenk für Erika Beispiel in Musterstadt" in question.told)
+        model.says("Die Notiz für [Kontakt 1] ist weg.")
+        val tick = assistant.confirm(assistant.openQuestions.value.single().question.id)!!
+        assertEquals("Die Notiz für Erika Beispiel ist weg.", assistant.answering { respond(tick)!! }.text)
+        assertEquals(emptyList<String>(), notes())
+        assertTrue(model.messages(), "[Kontakt 1]" in model.messages())
+        for (word in listOf("Erika", "Musterstadt")) assertFalse("$word: ${sent()}", word in sent())
     }
 
     /** Tidying up asks the model without the core. While names are replaced it rests, and the core's agent takes "Ordne meine Notizen". */

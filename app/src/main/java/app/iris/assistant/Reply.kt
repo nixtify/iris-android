@@ -17,8 +17,11 @@ data class Reply(
     val suggestions: List<Clarifier.Offer> = emptyList(),
     /** Further cards below [card], when the question was about several things. */
     val moreCards: List<ChatCard> = emptyList(),
-    /** What the model wrote before it asked for a yes; it stays above [text], which is the question. Only shown: not spoken, not kept. */
-    val before: String = "",
+    /**
+     * What Iris asks before an action, from the arguments the core checked. The preview panel shows it, so it is not in [text], which is
+     * what the model wrote before it and may be empty. Whoever talks with Iris hears it after [text].
+     */
+    val question: String? = null,
     /** Why the phone answered and not the model: a line of its own above the answer. [spoken] has it only when it is to be heard. */
     val notice: String? = null,
     /** Where the user can change what kept the model from answering. */
@@ -30,6 +33,12 @@ data class Reply(
     /** The question of the model (its id) that is open and that this reply ends with. */
     val asks: String? = null,
 ) {
+    /** The answer in words, wherever only one text is kept: [text], or the [question] when it is all there was. */
+    val told: String get() = text.ifBlank { question.orEmpty() }
+
+    /** What is read aloud: [question] as well, when the user [talks]. */
+    fun aloud(talks: Boolean): String = listOfNotNull(spoken ?: text, question.takeIf { talks }).filter { it.isNotBlank() }.joinToString("\n\n")
+
     /** This reply with [extra] below its other cards. */
     internal fun withCard(extra: ChatCard?): Reply = when {
         extra == null -> this

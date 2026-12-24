@@ -65,11 +65,12 @@ class AgentConfirmTest {
 
     @Test fun aYesThatNamesTheActionDeletes() {
         val question = asksToDelete()
-        assertEquals("Soll ich die Notiz „Zahlencode Fahrradschloss“ löschen? Sag dann „Ja, löschen“.", question.text)
+        assertEquals("Soll ich die Notiz „Zahlencode Fahrradschloss“ löschen?", question.question)
+        assertEquals("the panel asks, and the model wrote nothing", "", question.text)
         assertTrue(assistant.awaitingAnswer)
         assertEquals("nothing happens before the yes", listOf("Zahlencode Fahrradschloss"), notes())
         model.decides("yes", "note.remove"); model.says("Ist gelöscht.")
-        assertEquals("Ist gelöscht.", assistant.say("Ja, löschen").text)
+        assertEquals("Ist gelöscht.", assistant.say("Ja, löschen").told)
         assertTrue(notes().isEmpty())
         assertTrue(model.results().single().getBoolean("ok"))
         assertFalse(assistant.awaitingAnswer)
@@ -79,7 +80,7 @@ class AgentConfirmTest {
     @Test fun aPlainYesIsNotEnoughToDelete() {
         asksToDelete()
         model.decides("yes")
-        assertEquals("Ein einfaches Ja reicht hier nicht. Soll ich die Notiz „Zahlencode Fahrradschloss“ löschen? Sag dann „Ja, löschen“.", assistant.say("Ja").text)
+        assertEquals("Ein einfaches Ja reicht hier nicht. Soll ich die Notiz „Zahlencode Fahrradschloss“ löschen? Sag dann „Ja, löschen“.", assistant.say("Ja").told)
         assertEquals(listOf("Zahlencode Fahrradschloss"), notes())
         assertTrue(assistant.awaitingAnswer)
         model.decides("yes", "note.remove"); model.says("Ist gelöscht.")
@@ -90,7 +91,7 @@ class AgentConfirmTest {
     @Test fun aNoDoesNot() {
         asksToDelete()
         model.decides("no"); model.says("Gut, sie bleibt.")
-        assertEquals("Gut, sie bleibt.", assistant.say("Nein").text)
+        assertEquals("Gut, sie bleibt.", assistant.say("Nein").told)
         assertEquals(listOf("Zahlencode Fahrradschloss"), notes())
         assertFalse(assistant.awaitingAnswer)
         assertEquals("[]", CoreBridge.openConfirmations())
@@ -101,9 +102,9 @@ class AgentConfirmTest {
         store.put(LocalEntry(kind = EntryKind.REMINDER, title = "Tabletten", dueAt = System.currentTimeMillis() + 3_600_000))
         fun reminders() = store.all(EntryKind.REMINDER).map { it.title }
         model.calls("reminder_delete" to JSONObject().put("title", "Tabletten"))
-        assertTrue(assistant.say("Lösch die Erinnerung an die Tabletten").text.startsWith("Soll ich die Erinnerung „Tabletten“"))
+        assertTrue(assistant.say("Lösch die Erinnerung an die Tabletten").told.startsWith("Soll ich die Erinnerung „Tabletten“"))
         model.decides("yes")
-        assertTrue(assistant.say("Ja, die brauche ich nicht mehr").text.startsWith("Ein einfaches Ja reicht hier nicht."))
+        assertTrue(assistant.say("Ja, die brauche ich nicht mehr").told.startsWith("Ein einfaches Ja reicht hier nicht."))
         assertTrue("the model read the sentence", "Ja, die brauche ich nicht mehr" in model.messages())
         assertEquals("neither deleted nor given up", listOf("Tabletten") to true, reminders() to assistant.awaitingAnswer)
         model.decides("yes", "reminder.delete"); model.says("Ist weg.")
@@ -117,10 +118,10 @@ class AgentConfirmTest {
         fun remember(color: String) = model.calls("memory_recall" to JSONObject()).also { model.calls("memory_remember" to JSONObject().put("fact", "Lieblingsfarbe ist $color")) }
         try {
             remember("Petrol")
-            assertEquals("Soll ich mir merken: „Lieblingsfarbe ist Petrol“?", assistant.say("Merk dir, meine Lieblingsfarbe ist Petrol").text)
+            assertEquals("Soll ich mir merken: „Lieblingsfarbe ist Petrol“?", assistant.say("Merk dir, meine Lieblingsfarbe ist Petrol").told)
             assertFalse(MemoryStore.read(context).contains("Petrol"))
             model.decides("yes"); model.says("Gemerkt.")
-            assertEquals("Gemerkt.", assistant.say("Ja").text)
+            assertEquals("Gemerkt.", assistant.say("Ja").told)
             assertTrue(MemoryStore.read(context).contains("Petrol"))
             remember("Ocker")
             assistant.say("Merk dir, meine Lieblingsfarbe ist jetzt doch Ocker")
@@ -136,9 +137,9 @@ class AgentConfirmTest {
         try {
             model.calls("memory_forget" to JSONObject().put("fact", "türcode  4711"))
             val question = assistant.say("Vergiss den Türcode")
-            assertTrue(question.text, "Türcode 4711" in question.text)
+            assertTrue(question.told, "Türcode 4711" in question.told)
             model.decides("yes", "memory.forget"); model.says("Ist vergessen.")
-            assertEquals("Ist vergessen.", assistant.say("Ja, vergessen").text)
+            assertEquals("Ist vergessen.", assistant.say("Ja, vergessen").told)
             assertFalse(MemoryStore.read(context).contains("4711"))
         } finally { MemoryStore.clear(context) }
     }
@@ -149,11 +150,11 @@ class AgentConfirmTest {
         ShadowContentResolver.registerProviderInternal(ContactsContract.AUTHORITY, FakeContacts(Triple("Oma Erika", "0151 1111111", ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE)))
         model.calls("call_start" to JSONObject().put("contact", "Oma"))
         val question = assistant.say("Ruf Oma an")
-        assertTrue(question.text, question.text.startsWith("Soll ich Oma Erika (Mobil) anrufen?"))
+        assertTrue(question.told, question.told.startsWith("Soll ich Oma Erika (Mobil) anrufen?"))
         assertNull("nobody was called", shadowOf(context).nextStartedActivity)
-        val words = question.text.substringAfter("„").substringBefore("“")
+        val words = assistant.openQuestions.value.single().yes!!
         model.decides("yes", "call.start"); model.says("Ich rufe an.")
-        assertEquals("the words Iris offers work: $words", "Ich rufe an.", assistant.say(words).text)
+        assertEquals("the words the panel shows work: $words", "Ich rufe an.", assistant.say(words).told)
         assertEquals("0151 1111111", shadowOf(context).nextStartedActivity.data?.schemeSpecificPart)
     }
 
@@ -161,7 +162,7 @@ class AgentConfirmTest {
     @Test fun theYesToAnOnlineServiceIsKeptForThatService() {
         model.calls("lyrics_show" to JSONObject().put("song", "Beispiellied"))
         val question = assistant.say("Zeig mir den Text von Beispiellied")
-        assertTrue(question.text, question.text.contains("genius.com"))
+        assertTrue(question.told, question.told.contains("genius.com"))
         assertTrue(looked.isEmpty() && !OnlineConsent.allowed(context, OnlineService.LYRICS))
         model.decides("yes"); model.says("Dazu habe ich nichts gefunden.")
         assistant.say("Ja")
@@ -170,7 +171,7 @@ class AgentConfirmTest {
         assertFalse(OnlineConsent.allowed(context, OnlineService.TRANSLATION))
         // asked once: the next one runs straight away
         model.calls("lyrics_show" to JSONObject().put("song", "Beispiellied")); model.says("Wieder nichts.")
-        assertEquals("Wieder nichts.", assistant.say("Such den Liedtext von Beispiellied noch einmal").text)
+        assertEquals("Wieder nichts.", assistant.say("Such den Liedtext von Beispiellied noch einmal").told)
         assertEquals(2, looked.size)
     }
 
@@ -188,7 +189,7 @@ class AgentConfirmTest {
         assistant.say("Zeig mir den Text von Beispiellied")
         model.says("Paris."); assistant.say("Was ist die Hauptstadt von Frankreich?")
         model.decides("yes", "lyrics.show")
-        assertTrue(assistant.say("Ja, such den Liedtext").text.contains("genius.com"))
+        assertTrue(assistant.say("Ja, such den Liedtext").told.contains("genius.com"))
         assertTrue(looked.isEmpty() && !OnlineConsent.allowed(context, OnlineService.LYRICS))
         model.decides("yes"); model.says("Dazu habe ich nichts gefunden.")
         assistant.say("Ja")
