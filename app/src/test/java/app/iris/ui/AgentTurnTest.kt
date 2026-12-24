@@ -10,6 +10,7 @@ import app.iris.agent.AiMode
 import app.iris.agent.FakeModel
 import app.iris.agent.TestKeystore
 import app.iris.agent.host.FakeCalendar
+import app.iris.capabilities.HiltTestApp
 import app.iris.assistant.Assistant
 import app.iris.assistant.ChatCard
 import app.iris.assistant.Remedy
@@ -34,7 +35,7 @@ import org.stypox.dicio.iris.provider.IrisCloudPreferences
 
 /** A sentence from the chat to the answer: the assistant, the real core and the phone's actions. Only the model is a [FakeModel]. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class)
+@Config(sdk = [35], application = HiltTestApp::class)
 class AgentTurnTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)

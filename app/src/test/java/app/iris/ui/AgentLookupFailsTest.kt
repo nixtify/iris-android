@@ -10,6 +10,7 @@ import app.iris.agent.TestKeystore
 import app.iris.agent.host.FakeCalendar
 import app.iris.assistant.Assistant
 import app.iris.assistant.ChatCard
+import app.iris.capabilities.HiltTestApp
 import app.iris.core.CoreBridge
 import app.iris.local.EntryKind
 import app.iris.local.LocalStore
@@ -35,7 +36,7 @@ import org.stypox.dicio.iris.memory.ConversationLog
 
 /** The model is gone after it called something: a lookup may simply run again, a change may not. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class)
+@Config(sdk = [35], application = HiltTestApp::class)
 class AgentLookupFailsTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)

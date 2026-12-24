@@ -8,6 +8,7 @@ import app.iris.agent.FakeModel
 import app.iris.agent.host.FakeCalendar
 import app.iris.assistant.Assistant
 import app.iris.assistant.VoiceOutput
+import app.iris.capabilities.HiltTestApp
 import app.iris.core.CoreBridge
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
@@ -43,7 +44,7 @@ import org.robolectric.shadows.ShadowLooper
 
 /** Only a question that was shown may be agreed to: when the line that would have asked it is over before, it is closed. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class)
+@Config(sdk = [35], application = HiltTestApp::class)
 class AgentUnseenQuestionTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)

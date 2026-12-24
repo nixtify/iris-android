@@ -15,26 +15,15 @@ import org.stypox.dicio.iris.calendar.CalendarDraft
 import org.stypox.dicio.iris.calendar.DeviceCalendar
 import org.stypox.dicio.iris.dialog.Entity
 import org.stypox.dicio.iris.dialog.PickTalk
-import org.stypox.dicio.iris.dialog.ShownList
 import org.stypox.dicio.iris.nlu.DateExtractor
 import org.stypox.dicio.iris.nlu.Normalizer
 import org.stypox.dicio.iris.nlu.TimeExtractor
 
 /**
- * The calendar in conversation: an agenda that was asked for (kept as a shown list for follow-ups), and a new appointment
+ * A new appointment in conversation,
  * built over several turns (date, time, title, which calendar), saved only after the user's yes and verified afterwards.
  */
 internal class CalendarAnswers(private val calendar: CalendarService, private val conv: Conversation) {
-
-    /** An agenda answer; its events become the shown list, with [focus] on the one meant (-1: none). */
-    fun agendaReply(r: CalendarService.Result, focus: Int): Reply = when (r) {
-        is CalendarService.Result.Text -> Reply(r.text)
-        is CalendarService.Result.Agenda -> {
-            if (r.events.isNotEmpty()) conv.dialog.show(ShownList("event", r.events.map { (title, time, allDay) -> Entity("event", title, buildMap { time?.let { put("time", it) }; put("allDay", allDay.toString()) }) }, focus))
-            Reply(r.text, card = r.card, spoken = r.text, quiet = true)
-        }
-        is CalendarService.Result.NeedsPermission -> Reply(r.text, ok = false)
-    }
 
     /** The next step of a new appointment: ask for what is missing, the calendar, or the confirmation. */
     suspend fun advance(draft: CalendarDraft, locale: Locale, say: Say): Reply {

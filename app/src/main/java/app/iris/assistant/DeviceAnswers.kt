@@ -1,8 +1,6 @@
 package app.iris.assistant
 
 import android.content.Context
-import app.iris.capabilities.Capabilities
-import app.iris.capabilities.HostArgs
 import app.iris.capabilities.HostResult
 import app.iris.capabilities.app.InstalledApp
 import app.iris.capabilities.app.InstalledApps
@@ -13,11 +11,8 @@ import app.iris.skills.localized
 import com.anisync.android.R
 import java.util.Locale
 import kotlin.time.Duration
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
-import org.json.JSONObject
 import org.stypox.dicio.iris.actions.SpokenCalculator
 import org.stypox.dicio.iris.agent.PersonaDefaults
 import org.stypox.dicio.iris.agent.Situation
@@ -33,17 +28,13 @@ internal class DeviceAnswers(
     /** Short lines said out loud before the final answer exists. */
     private val announce: MutableSharedFlow<String>,
 ) {
-    private val capabilities by lazy { Capabilities.of(context) }
+    private val own = OwnActions(context)
     private val apps = InstalledApps(context)
-
-    /** The capability finishes what it began although the user ended the line; the answer to that line ends here. */
-    private suspend fun run(action: String, locale: Locale, vararg args: Pair<String, Any>): HostResult =
-        capabilities.run(action, HostArgs(JSONObject(mapOf(*args)), locale)).also { currentCoroutineContext().ensureActive() }
 
     private fun Locale.text(id: Int, vararg args: Any): String = context.localized(this).getString(id, *args)
 
     suspend fun flashlight(on: Boolean, lang: String, locale: Locale): Reply {
-        val result = run("flashlight.set", locale, "on" to on)
+        val result = own.run("flashlight.set", locale, "on" to on)
         if (result is HostResult.Failed)
             return Reply(locale.text(if (result.code == HostResult.Code.UNAVAILABLE) R.string.device_flashlight_none else R.string.device_flashlight_refused), ok = false)
         val said = PersonaDefaults.pack(lang).render(if (on) Situation.FLASHLIGHT_ON else Situation.FLASHLIGHT_OFF, emptyMap()).orEmpty()
@@ -53,7 +44,7 @@ internal class DeviceAnswers(
     /** [howLong]: the user asked how long it lasts, not only how full it is. */
     suspend fun battery(howLong: Boolean, locale: Locale): Reply {
         log.skill = "battery"
-        val result = run("battery.show", locale) as? HostResult.Ok ?: return Reply(locale.text(R.string.device_battery_unknown))
+        val result = own.run("battery.show", locale) as? HostResult.Ok ?: return Reply(locale.text(R.string.device_battery_unknown))
         val charging = result.data.getBoolean("charging")
         val level = locale.text(if (charging) R.string.device_battery_charging else R.string.device_battery, result.data.getInt("percent"))
         if (!howLong) return Reply(level, card = result.cards.single(), spoken = level, quiet = true)
@@ -65,7 +56,7 @@ internal class DeviceAnswers(
 
     suspend fun calculation(text: String, locale: Locale): Reply {
         log.skill = "calculate"
-        val result = run("calculator.compute", locale, "expression" to text) as? HostResult.Ok ?: return Reply(locale.text(R.string.device_calculation_failed))
+        val result = own.run("calculator.compute", locale, "expression" to text) as? HostResult.Ok ?: return Reply(locale.text(R.string.device_calculation_failed))
         // the contract with the model has no word for a rounded result; the calculator itself does
         val rounded = SpokenCalculator.calculate(text, locale)?.rounded == true
         val said = locale.text(if (rounded) R.string.device_calculation_rounded else R.string.device_calculation, result.data.getString("expression"), result.data.getString("result"))
@@ -90,7 +81,7 @@ internal class DeviceAnswers(
         announce.tryEmit(said)
         delay(1500)
         // The apps may have changed since the user chose, and with them the name that means this one. If it is gone, no other one opens.
-        val ok = apps.again(app)?.let { run("app.open", locale, "app" to it.choice) } is HostResult.Ok
+        val ok = apps.again(app)?.let { own.run("app.open", locale, "app" to it.choice) } is HostResult.Ok
         IrisLog.d("Assistant", "open app ok=$ok")
         val say = if (ok) said else locale.text(R.string.device_app_refused, app.label)
         return Reply(say, ok = ok, card = ChatCard.OpenedApp(app.label, app.packageName, null), quiet = true, spoken = if (ok) "" else say)
