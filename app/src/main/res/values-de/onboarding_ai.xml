@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="onb_perm_call">Direkt anrufen (optional)</string>
     <string name="onb_perm_call_desc">Direkt wählen.</string>
 </resources>

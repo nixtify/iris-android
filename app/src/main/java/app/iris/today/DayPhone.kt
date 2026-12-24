@@ -10,11 +10,10 @@ import android.os.SystemClock
 import android.provider.CalendarContract
 import androidx.core.content.ContextCompat
 import app.iris.assistant.ChatCard
+import app.iris.capabilities.task.TaskShow
 import app.iris.local.EntryKind
 import app.iris.local.LocalStore
 import app.iris.skills.CalDavTasks
-import app.iris.skills.TasksChoice
-import app.iris.skills.TasksOrg
 import app.iris.skills.WeatherService
 import java.time.Instant
 import java.util.Locale
@@ -77,7 +76,7 @@ internal class AndroidDayPhone(private val context: Context) : DayPhone {
 
     override fun pace(part: Part): Pace? = when (part) {
         Part.LESSONS -> school
-        Part.TASKS -> taskServer.takeUnless { TasksChoice.enabled(context) && TasksOrg(context).installed }
+        Part.TASKS -> taskServer.takeUnless { TaskShow.fromApp(context) }
         else -> null
     }
 

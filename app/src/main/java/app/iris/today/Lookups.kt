@@ -2,13 +2,13 @@ package app.iris.today
 
 import app.iris.capabilities.HostArgs
 import app.iris.capabilities.HostResult
+import app.iris.capabilities.objects
 import app.iris.today.Reading.Why
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.util.Locale
-import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -78,5 +78,3 @@ internal enum class Lookup(val part: Part, val action: String) {
 }
 
 internal fun Reading.known(): Reading.Known? = this as? Reading.Known ?: (this as? Reading.Unreadable)?.last
-
-private fun JSONArray.objects(): List<JSONObject> = List(length(), ::getJSONObject)

@@ -3,11 +3,13 @@ package app.iris.skills
 import android.content.Context
 import androidx.annotation.VisibleForTesting
 import app.iris.skills.StoredLogin.Companion.anotherLogin
+import com.anisync.android.R
 import java.io.IOException
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
@@ -25,6 +27,14 @@ import org.stypox.dicio.iris.provider.SecretStore
 
 /** Why a CalDAV request did not work, in terms the user can act on. */
 enum class TaskFailure { SETUP, LOGIN, NETWORK, REFUSED, RESPONSE }
+
+internal fun TaskFailure.text(context: Context, locale: Locale): String = context.localized(locale).getString(when (this) {
+    TaskFailure.SETUP -> R.string.task_server_none
+    TaskFailure.LOGIN -> R.string.task_server_login
+    TaskFailure.NETWORK -> R.string.task_server_network
+    TaskFailure.REFUSED -> R.string.task_server_refused
+    TaskFailure.RESPONSE -> R.string.task_server_response
+})
 
 sealed interface TaskResult<out T> {
     data class Ok<T>(val value: T) : TaskResult<T>
@@ -77,7 +87,7 @@ class CalDavTasks(private val context: Context) {
         val stamp = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").format(Instant.now().atOffset(ZoneOffset.UTC))
         val ics = buildString {
             append("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Iris//Tasks//EN\r\nBEGIN:VTODO\r\n")
-            append("UID:$uid\r\nDTSTAMP:$stamp\r\nCREATED:$stamp\r\nSUMMARY:${escape(title)}\r\n")
+            append("UID:$uid\r\nDTSTAMP:$stamp\r\nCREATED:$stamp\r\nSUMMARY:${TodoText.escape(title)}\r\n")
             if (due != null) append("DUE;VALUE=DATE:${due.format(DateTimeFormatter.BASIC_ISO_DATE)}\r\n")
             append("STATUS:NEEDS-ACTION\r\nEND:VTODO\r\nEND:VCALENDAR\r\n")
         }
@@ -86,8 +96,8 @@ class CalDavTasks(private val context: Context) {
         return execute(req) { code, _ -> if (code == 201 || code == 204) TaskResult.Ok(Unit) else fail(code) }
     }
 
-    /** The titles of up to [max] open to-dos. */
-    suspend fun open(max: Int = 15): TaskResult<List<String>> {
+    /** The open to-dos. */
+    suspend fun open(): TaskResult<List<ServerTask>> {
         if (!configured) return TaskResult.Failed(TaskFailure.SETUP)
         val body = """<?xml version="1.0" encoding="utf-8"?>
 <c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop><c:calendar-data/></d:prop>
@@ -95,7 +105,7 @@ class CalDavTasks(private val context: Context) {
         val req = auth(Request.Builder().url(url).method("REPORT", body.toRequestBody("application/xml; charset=utf-8".toMediaType())).header("Depth", "1")).build()
         return execute(req) { code, text ->
             if (code != 207) fail(code)
-            else TaskResult.Ok(parseTitles(text).take(max))
+            else TaskResult.Ok(TodoText.parse(text))
         }
     }
 
@@ -118,12 +128,7 @@ class CalDavTasks(private val context: Context) {
     }
 
     companion object {
+        /** Tests put the task server here. */
         @VisibleForTesting internal var clientForTests: OkHttpClient? = null
-        fun escape(text: String) = text.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n").take(300)
-        private val summary = Regex("(?m)^SUMMARY[^:\\r\\n]*:(.+?)\\r?$")
-        fun parseTitles(xml: String): List<String> {
-            val unescaped = xml.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
-            return summary.findAll(unescaped).map { it.groupValues[1].trim().replace("\\,", ",").replace("\\;", ";").replace("\\n", " ") }.filter { it.isNotBlank() }.toList()
-        }
     }
 }

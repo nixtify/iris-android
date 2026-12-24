@@ -38,7 +38,7 @@ import app.iris.ui.ChatMeasures
 import app.iris.ui.motion.IrisMotion
 
 /** Who said a line in the conversation. */
-enum class Speaker { USER, IRIS, SYSTEM }
+enum class Speaker { USER, IRIS }
 
 /**
  * One message bubble. Shapes use the same big-corner/small-corner rhythm as AniSync's grouped
@@ -68,7 +68,6 @@ fun ChatBubble(
     val (container, content, shape, alignment) = when (speaker) {
         Speaker.USER -> BubbleStyle(scheme.primaryContainer, scheme.onPrimaryContainer, mine, Alignment.End)
         Speaker.IRIS -> BubbleStyle(scheme.surfaceContainerHigh, scheme.onSurface, hers, Alignment.Start)
-        Speaker.SYSTEM -> BubbleStyle(scheme.secondaryContainer.copy(alpha = 0.5f), scheme.onSecondaryContainer, hers, Alignment.Start)
     }
     Column(
         modifier = modifier.fillMaxWidth(),

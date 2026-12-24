@@ -13,6 +13,7 @@ import app.iris.agent.FakeModel
 import app.iris.agent.host.FakeCalendar
 import app.iris.assistant.Assistant
 import app.iris.assistant.VoiceOutput
+import app.iris.capabilities.HiltTestApp
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
 import app.iris.local.LocalStore
@@ -44,7 +45,7 @@ import org.robolectric.shadows.ShadowSpeechRecognizer
 
 /** The answer is read aloud while the model writes it: only sentences that stand, one after the other, and what was heard stays in the chat. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class, shadows = [FakeVoice::class])
+@Config(sdk = [35], application = HiltTestApp::class, shadows = [FakeVoice::class])
 class AgentSpeechTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)
@@ -242,12 +243,26 @@ class AgentSpeechTest {
         chat.send("Lösch die Notiz mit dem Fahrradschloss")
         pen.write("Die alte Notiz also. Ich frage"); says("Die alte Notiz also.")
         pen.calls("note_remove", JSONObject().put("text", "Zahlencode Fahrradschloss"))
-        val question = "Soll ich die Notiz „Zahlencode Fahrradschloss“ löschen?"
+        val question = "Soll ich die Notiz „Zahlencode Fahrradschloss“ löschen? Sag dann „Ja, löschen“."
         answered("Die alte Notiz also. Ich frage\n\n$question")
         assertTrue("it stands there already", line.said.isEmpty())
         assertEquals("Die alte Notiz also.", voice.now)
         listenToTheEnd()
-        assertEquals(listOf("Die alte Notiz also.", "Soll ich die Notiz Zahlencode Fahrradschloss löschen?"), voice.heard)
+        assertEquals(listOf("Die alte Notiz also.", "Soll ich die Notiz Zahlencode Fahrradschloss löschen?", "Sag dann Ja, löschen."), voice.heard)
+    }
+
+    /** Cut off in the middle, the question still stands in the chat as a whole, so it can be answered. */
+    @Test fun aQuestionThatWasCutOffStandsInTheChat() {
+        store.put(LocalEntry(kind = EntryKind.NOTE, title = "Zahlencode Fahrradschloss"))
+        model.calls("note_remove" to JSONObject().put("text", "Zahlencode Fahrradschloss"))
+        chat.send("Lösch die Notiz mit dem Fahrradschloss")
+        until("asks") { voice.now?.startsWith("Soll ich") == true }
+        chat.pauseInteraction(); goOn()
+        assertNull(voice.now)
+        assertEquals("Soll ich die Notiz „Zahlencode Fahrradschloss“ löschen? Sag dann „Ja, löschen“.", line.text)
+        model.decides("yes", "note.remove"); model.says("Ist gelöscht.")
+        chat.send("Ja, löschen"); answered("Ist gelöscht.")
+        assertTrue(store.all(EntryKind.NOTE).isEmpty())
     }
 
     /** Iris asks something back: the microphone opens by itself, but not while she still speaks. */
@@ -267,6 +282,8 @@ class AgentSpeechTest {
         goOn(); assertTrue("she still speaks", first === ShadowSpeechRecognizer.getLatestSpeechRecognizer())
         voice.finishes(); goOn()
         assertTrue(voice.now!!.startsWith("Soll ich")); assertTrue(first === ShadowSpeechRecognizer.getLatestSpeechRecognizer())
+        voice.finishes(); goOn()
+        assertEquals("Sag dann Ja, löschen.", voice.now); assertTrue(first === ShadowSpeechRecognizer.getLatestSpeechRecognizer())
         voice.finishes()
         until("listens again") { first !== ShadowSpeechRecognizer.getLatestSpeechRecognizer() }
         // a tap while she speaks cuts her off at once

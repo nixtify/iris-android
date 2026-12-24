@@ -131,8 +131,13 @@ class AppSettings @Inject constructor(
 
     fun setOnboardingDone(done: Boolean) {
         _onboardingDone.value = done
-        prefs.edit().putBoolean(KEY_ONBOARDING_DONE, done).apply()
+        prefs.edit().putBoolean(KEY_ONBOARDING_DONE, done).remove(KEY_SETUP_PAGE).apply()
     }
+
+    /** The page the first setup was on when the app ended, so that it goes on there. Gone once setup is done. */
+    var setupPage: String?
+        get() = prefs.getString(KEY_SETUP_PAGE, null)
+        set(value) { prefs.edit().putString(KEY_SETUP_PAGE, value).apply() }
 
     private val _clarificationClouds = MutableStateFlow(prefs.getBoolean(KEY_CLARIFICATION_CLOUDS, true))
     val clarificationClouds: StateFlow<Boolean> = _clarificationClouds.asStateFlow()
@@ -302,46 +307,6 @@ class AppSettings @Inject constructor(
     fun lockDevTools() {
         _devToolsUnlocked.value = false
         prefs.edit().putBoolean(KEY_DEV_TOOLS_UNLOCKED, false).apply()
-    }
-
-    // ==========================================================================
-    // ONBOARDING — first-run flow
-    // ==========================================================================
-
-    private val _onboardingCompleted = MutableStateFlow(
-        prefs.getBoolean(KEY_ONBOARDING_COMPLETED, false)
-    )
-    val onboardingCompleted: StateFlow<Boolean> = _onboardingCompleted.asStateFlow()
-
-    /**
-     * A developer-triggered replay of the first-run flow. Held in memory only: a replay is a review
-     * aid, and persisting it would strand the user in onboarding if the process died mid-flow.
-     */
-    private val _onboardingReplay = MutableStateFlow(false)
-    val onboardingReplay: StateFlow<Boolean> = _onboardingReplay.asStateFlow()
-
-    /**
-     * Whether the flow has ever been opened. Separate from [onboardingCompleted] because the
-     * upgrade backfill keys off "an account exists", and a run that died part way through leaves
-     * exactly that state — without this marker the next launch would skip the rest of the flow.
-     */
-    val onboardingStarted: Boolean get() = prefs.getBoolean(KEY_ONBOARDING_STARTED, false)
-
-    fun markOnboardingStarted() {
-        if (onboardingStarted) return
-        prefs.edit().putBoolean(KEY_ONBOARDING_STARTED, true).apply()
-    }
-
-    /** Marks the first-run flow done, and ends a replay if one was running. */
-    fun completeOnboarding() {
-        _onboardingReplay.value = false
-        _onboardingCompleted.value = true
-        prefs.edit().putBoolean(KEY_ONBOARDING_COMPLETED, true).apply()
-    }
-
-    /** Shows the first-run flow again over the running app (Developer Tools). */
-    fun replayOnboarding() {
-        _onboardingReplay.value = true
     }
 
     // ==========================================================================
@@ -532,6 +497,7 @@ companion object {
         private const val KEY_CLARIFICATION_CLOUDS = "clarification_clouds"
         private const val KEY_BOUNCY = "bouncy_animations"
         private const val KEY_ONBOARDING_DONE = "iris_onboarding_done"
+        private const val KEY_SETUP_PAGE = "iris_setup_page"
         private const val KEY_NAV_BAR_CORNER_RADIUS = "nav_bar_corner_radius"
         private const val KEY_NAV_BAR_DOUBLE_TAP_SEARCH = "nav_bar_double_tap_search"
         private const val KEY_BACK_TRAIL = "back_trail"
@@ -560,8 +526,6 @@ companion object {
 
         private const val KEY_TYPOGRAPHY_OVERRIDES = "typography_overrides"
         private const val KEY_DEV_TOOLS_UNLOCKED = "dev_tools_unlocked"
-        private const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
-        private const val KEY_ONBOARDING_STARTED = "onboarding_started"
         private const val KEY_LAST_SEEN_VERSION_CODE = "last_seen_version_code"
         private const val KEY_BACK_TRAIL_TIPS_SHOWN = "back_trail_tips_shown"
         private const val KEY_BACK_TRAIL_FIRST_TIP = "back_trail_first_tip_shown"

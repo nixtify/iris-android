@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.iris.agent.FakeModel
 import app.iris.agent.PlainText
 import app.iris.agent.host.FakeCalendar
+import app.iris.capabilities.HiltTestApp
 import app.iris.assistant.Assistant
 import app.iris.assistant.ChatCard
 import app.iris.assistant.VoiceOutput
@@ -35,7 +36,7 @@ import org.robolectric.shadows.ShadowLooper
 
 /** The answer appears in its line while the model writes it: one line per answer, and in the end exactly the finished text. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class)
+@Config(sdk = [35], application = HiltTestApp::class)
 class AgentStreamingTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)
@@ -117,10 +118,10 @@ class AgentStreamingTest {
         third.write("Milch steht drauf."); third.done(); answered("Milch steht drauf.")
     }
 
-    /** Of five days asked for at once the core runs four side by side; the fifth begins after the user has asked something else. */
+    /** Of five days asked for at once the core runs four side by side. They end when the user asks something else, and the fifth does not begin. */
     @Test fun aCancelledTurnDoesNotSetItsWordBesideTheNextQuestion() {
-        val reading = CountDownLatch(4); val goOn = CountDownLatch(1); val fifth = CountDownLatch(5)
-        FakeCalendar({ reading.countDown(); fifth.countDown(); goOn.await(20, TimeUnit.SECONDS) }, FakeCalendar.event("Zahnarzt", tomorrow, 15, 16)).install(context)
+        val reading = CountDownLatch(4); val goOn = CountDownLatch(1)
+        FakeCalendar({ reading.countDown(); goOn.await(20, TimeUnit.SECONDS) }, FakeCalendar.event("Zahnarzt", tomorrow, 15, 16)).install(context)
         model.calls(*Array(5) { "calendar_show" to JSONObject().put("date", "${tomorrow.plusDays(it.toLong())}") })
         val pen = model.writes()
         chat.send("Was habe ich in den nächsten Tagen vor?")
@@ -129,9 +130,8 @@ class AgentStreamingTest {
         ShadowLooper.idleMainLooper()
         assertEquals(null, line.status)
         val seen = mutableSetOf<String?>()
-        goOn.countDown()
-        until("reads the fifth") { seen += line.status; fifth.count == 0L }
-        until("asks the next question") { seen += line.status; model.asked.size == 2 }
+        until("asks the next question without waiting for the calendar") { seen += line.status; model.asked.size == 2 }
+        goOn.countDown()   // what still reads finishes now
         pen.write("Paris."); pen.done(); answered("Paris.")
         assertEquals(setOf<String?>(null), seen)
     }
@@ -202,10 +202,10 @@ class AgentStreamingTest {
         chat.send("Lösch die Notiz mit dem Fahrradschloss")
         pen.write("Die alte Notiz also."); shows("Die alte Notiz also.")
         pen.calls("note_remove", JSONObject().put("text", "Zahlencode Fahrradschloss"))
-        answered("Die alte Notiz also.\n\nSoll ich die Notiz „Zahlencode Fahrradschloss“ löschen?")
+        answered("Die alte Notiz also.\n\nSoll ich die Notiz „Zahlencode Fahrradschloss“ löschen? Sag dann „Ja, löschen“.")
         assertEquals(1, answers())
-        model.says("Ist weg.")
-        chat.send("Ja"); answered("Ist weg.")
+        model.decides("yes", "note.remove"); model.says("Ist weg.")
+        chat.send("Ja, löschen"); answered("Ist weg.")
         // what goes along with the next request is the question alone
         model.says("Paris.")
         chat.send("Was ist die Hauptstadt von Frankreich?"); answered("Paris.")
@@ -226,7 +226,7 @@ class AgentStreamingTest {
         }
     }
 
-    /** The core names what came before the question once more after the yes; its card stays with the answer that asked. */
+    /** What came before the question stays with the answer that asked. What stood behind it waits for no yes: the model calls it again. */
     @Test fun afterAYesOnlyTheCardsOfTheRestAreShown() {
         FakeCalendar({}, FakeCalendar.event("Zahnarzt", tomorrow, 15, 16)).install(context)
         store.put(LocalEntry(kind = EntryKind.NOTE, title = "Zahlencode Fahrradschloss"))
@@ -235,8 +235,8 @@ class AgentStreamingTest {
         chat.send("Setz Brot auf die Einkaufsliste, lösch die Notiz mit dem Fahrradschloss, pack den Pass ein und sag, was morgen ansteht")
         until("asks") { !line.working }
         assertEquals("Einkaufsliste", (line.card as ChatCard.LocalItems).title)
-        model.calls(add("Packliste", "Pass"), "calendar_show" to JSONObject().put("date", "$tomorrow")); model.says("Alles erledigt.")
-        chat.send("Ja"); answered("Alles erledigt.")
+        model.decides("yes", "note.remove"); model.calls(add("Packliste", "Pass"), "calendar_show" to JSONObject().put("date", "$tomorrow")); model.says("Alles erledigt.")
+        chat.send("Ja, löschen"); answered("Alles erledigt.")
         val cards = listOf(line.card!!) + line.moreCards
         assertFalse(cards.toString(), cards.any { it is ChatCard.LocalItems && it.title == "Einkaufsliste" })
         assertEquals("Packliste", (cards[cards.lastIndex - 1] as ChatCard.LocalItems).title)

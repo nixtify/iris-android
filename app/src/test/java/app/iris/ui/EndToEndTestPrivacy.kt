@@ -5,6 +5,7 @@ import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import app.iris.agent.FakeModel
 import app.iris.agent.host.FakeCalendar
+import app.iris.capabilities.HiltTestApp
 import app.iris.agent.host.FakeSchool
 import app.iris.assistant.Assistant
 import app.iris.assistant.Privacy
@@ -28,7 +29,7 @@ import org.stypox.dicio.iris.memory.SharedTurns
 
 /** What a turn leaves behind: the log on the phone, which may be exported, and the recent turns an online AI may see. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class)
+@Config(sdk = [35], application = HiltTestApp::class)
 class EndToEndTestPrivacy {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val school = FakeSchool(context)
@@ -104,7 +105,7 @@ class EndToEndTestPrivacy {
             shadowOf(context).grantPermissions(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)
             model.calls("calendar_event" to JSONObject().put("title", "Zahnarzt").put("date", LocalDate.now().plusDays(1).toString()).put("time", "15:00"))
             assertTrue(assistant.say("Trag morgen um 15 Uhr den Zahnarzt ein").text.contains("Zahnarzt"))
-            model.says("Dann nicht.")
+            model.decides("no"); model.says("Dann nicht.")
             assistant.say("Nein")
             assertFalse(kept(), kept().contains("Zahnarzt"))
         } finally { model.disconnect() }

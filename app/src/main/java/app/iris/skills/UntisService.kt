@@ -6,6 +6,12 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.stypox.dicio.iris.untis.LessonState
 import org.stypox.dicio.iris.untis.UntisClient
 import org.stypox.dicio.iris.untis.UntisException
@@ -29,6 +35,11 @@ import app.iris.assistant.LessonMark
 data class UntisAnswer(val text: String, val spoken: String?, val card: ChatCard?, val shown: org.stypox.dicio.iris.dialog.ShownList? = null)
 
 class UntisService(private val context: Context, internal val client: UntisClient = UntisClient()) {
+    private companion object {
+        /** Outlives the question that logged in. */
+        val logouts = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val LOGOUT_LIMIT = 5.seconds
+    }
 
     val configured: Boolean get() = UntisPrefs.configured(context)
     val server: String get() = UntisPrefs.server(context)
@@ -44,7 +55,10 @@ class UntisService(private val context: Context, internal val client: UntisClien
     /** A real login, nothing else. Null means it worked. */
     suspend fun check(): UntisFailure? = try { connected { }; null } catch (e: UntisException) { e.failure }
 
-    /** One login, [ask] with it, and the logout. @throws UntisException when Untis is not set up, refuses or cannot be reached. */
+    /**
+     * One login, [ask] with it, and the logout. Nobody waits for the logout, neither the answer nor whoever is cancelled in the middle, but
+     * the school's server always hears it. @throws UntisException when Untis is not set up, refuses or cannot be reached.
+     */
     internal suspend fun <T> connected(ask: suspend (UntisClient.Session) -> T): T {
         if (!configured) throw UntisException(UntisFailure.SETUP)
         val login = UntisPrefs.login(context); val version = login.version
@@ -55,7 +69,7 @@ class UntisService(private val context: Context, internal val client: UntisClien
             throw e
         }
         login.heard(refused = false, version)
-        return try { ask(session) } finally { runCatching { client.logout(session) } }
+        return try { ask(session) } finally { logouts.launch { withTimeoutOrNull(LOGOUT_LIMIT) { client.logout(session) } } }
     }
 
     suspend fun answer(request: UntisRequest, locale: Locale): String = answerStructured(request, locale).text

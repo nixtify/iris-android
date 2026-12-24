@@ -34,8 +34,6 @@ internal class Capabilities @Inject constructor(all: Set<@JvmSuppressWildcards C
     /** The ids of the actions that have a capability. */
     val actions: Set<String> get() = byAction.keys
 
-    fun status(action: String): Int? = byAction[action]?.status
-
     fun endsWithTurn(action: String): Boolean = byAction[action]?.endsWithTurn ?: false
 
     suspend fun run(action: String, args: HostArgs): HostResult {
@@ -45,10 +43,10 @@ internal class Capabilities @Inject constructor(all: Set<@JvmSuppressWildcards C
         return if (capability.endsWithTurn) result() else withContext(NonCancellable) { result() }
     }
 
-    /** In doubt the user is asked. Asking changes nothing, so it always ends with the turn. An action without a capability is not carried out, so there is nothing to ask. */
-    suspend fun asksFirst(action: String, args: HostArgs): Boolean {
-        val capability = byAction[action] ?: return false
-        return guarded(capability, true) { capability.asksFirst(args) }
+    /** In doubt nothing happens: when the capability cannot say what the call is about, nobody is asked and nothing is carried out. Looking changes nothing, so it always ends with the turn. */
+    suspend fun prepare(action: String, args: HostArgs): Prepared {
+        val capability = byAction[action] ?: return Prepared.Refused(HostResult.Failed(HostResult.Code.UNAVAILABLE).json())
+        return guarded(capability, Prepared.Refused(HostResult.Failed(HostResult.Code.FAILED).json())) { capability.prepare(args) }
     }
 
     /** What [work] gives, or [otherwise] when it throws or takes too long. Whoever is cancelled stays cancelled. */

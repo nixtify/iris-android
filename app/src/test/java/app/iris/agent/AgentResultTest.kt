@@ -24,7 +24,7 @@ class AgentResultTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val kinds = listOf(
         JSONObject().put("kind", "local"), JSONObject().put("kind", "answer").put("text", "Beispielantwort"),
-        JSONObject().put("kind", "confirm").put("id", "note.remove"), JSONObject().put("kind", "failed").put("error", "limit"),
+        JSONObject().put("kind", "confirm").put("id", "q1").put("action", "note.remove"), JSONObject().put("kind", "failed").put("error", "limit"),
     )
 
     private class Core(private val answer: String) : IrisCore(NoPointer) { override fun agentTurn(request: String) = answer }

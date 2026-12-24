@@ -71,7 +71,6 @@
     <string name="pane_close">Tutup</string>
     <string name="pane_placeholder_settings">Pilih pengaturan untuk diatur di sini</string>
     <string name="onboarding_continue">Lanjut</string>
-    <string name="onboarding_skip">Lewati</string>
     <string name="onboarding_step_of">LANGKAH %1$d DARI %2$d</string>
     <string name="alert_retrying_in">Mencoba lagi dalam %1$d detik</string>
     <string name="toast_title_validation">Perubahan ditolak</string>

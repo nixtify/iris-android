@@ -5,14 +5,16 @@ import app.iris.assistant.Steps
 import app.iris.capabilities.Capabilities
 import app.iris.capabilities.HostArgs
 import app.iris.capabilities.HostResult
+import app.iris.capabilities.Prepared
 import app.iris.log.IrisLog
-import app.iris.skills.UntisService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 
 /** An action that has no capability yet: the core's checked arguments in, the data for the model out. */
 internal typealias HostAction = suspend HostTurn.(HostArgs) -> JSONObject
+/** What such an action is about, before it happens. */
+internal typealias HostPreparation = suspend HostTurn.(HostArgs) -> Prepared
 
 /**
  * The phone's own actions as the model calls them (`exec = "host"` in the core's `modules`, `Phone::call`). Each goes to the
@@ -20,23 +22,23 @@ internal typealias HostAction = suspend HostTurn.(HostArgs) -> JSONObject
  * the phone returns" in the core's docs/AI_INTEGRATION.md) and the app shows its usual card with the answer. An action that needs
  * the user's yes was confirmed before it gets here.
  *
- * An action belongs to a capability ([Capabilities]); [forwarded] holds the ones that have not moved there yet (0.4a to c).
+ * An action belongs to a capability ([Capabilities]); [forwarded] holds the ones that have not moved there yet (0.4b and c).
  *
  * Lookups arrive from several threads at once: a call takes the current [turn] once at its start, and what the areas share is
  * either immutable or made for concurrent use.
  */
 internal class HostActions(
     context: Context,
-    untis: UntisService = UntisService(context.applicationContext),
     capabilities: Lazy<Capabilities> = lazy { Capabilities.of(context) },
 ) {
     private val capabilities by capabilities
     private val launch = LaunchActions(context.applicationContext)
     private val knowledge = KnowledgeActions(context.applicationContext)
+    private val anime = AnimeActions(context.applicationContext)
     private val forwardedActions: Map<String, HostAction> = buildMap {
-        for (area in listOf(launch.actions, knowledge.actions, DeviceActions(context.applicationContext).actions, DayActions(context.applicationContext).actions,
-            SchoolActions(untis).actions, AnimeActions(context.applicationContext).actions)) putAll(area)
+        for (area in listOf(launch.actions, knowledge.actions, DeviceActions(context.applicationContext).actions, WeatherActions(context.applicationContext).actions, anime.actions)) putAll(area)
     }
+    private val preparations: Map<String, HostPreparation> = launch.preparations + knowledge.preparations + anime.preparations
     private val fallback = context.applicationContext
 
     /** The turn whose actions run now. */
@@ -45,16 +47,18 @@ internal class HostActions(
     /** The ids of the actions that have no capability yet. */
     val forwarded: Set<String> get() = forwardedActions.keys
 
-    /** Carries out [action] with [args] (a JSON object). Never throws: what goes wrong is `{"ok":false,"error":...}`. Once the turn is over, no action begins ([goesOn] is the exception). */
-    fun call(action: String, args: String): String {
+    /**
+     * Carries out [action] with [args] (a JSON object). [consent]: the online service the user's yes to this call also allows. Never
+     * throws: what goes wrong is `{"ok":false,"error":...}`. Once the turn is over, no action begins ([goesOn] is the exception).
+     */
+    fun call(action: String, args: String, consent: String? = null): String {
         val turn = turn
         if (turn.stopped && !turn.goesOn(action)) return failure("failed").toString()
         return try {
             val json = JSONObject(args)
-            val given = HostArgs(json, turn.locale)
+            val given = HostArgs(json, turn.locale, consent)
             val run = forwardedActions[action]
-            val word = if (run != null) Steps.of(action) else capabilities.status(action)
-            runBlocking { turn.during(action, json.toString(), word) { if (run != null) turn.run(given) else turn.carryOut(action, given) } }
+            runBlocking { turn.during(action, json.toString(), Steps.of(action)) { if (run != null) turn.run(given) else turn.carryOut(action, given) } }
         } catch (_: CancellationException) {
             // the turn is over; an exception must not reach the core, and nobody reads this answer
             failure("failed")
@@ -79,19 +83,20 @@ internal class HostActions(
         return result.json()
     }
 
-    /** Whether this call must wait for the user's yes although its action does not always need one. */
-    fun asksFirst(action: String, args: String): Boolean = try {
+    /** What [action] with [args] is about, before it happens; changes nothing (`Phone::prepare`). When that fails nobody is asked and nothing is done. */
+    fun prepare(action: String, args: String): String {
         val turn = turn
-        val a = HostArgs(JSONObject(args), turn.locale)
-        when (action) {
-            "favorite.run" -> launch.asksFirst(a)
-            "lyrics.show" -> knowledge.lyricsAskFirst()
-            else -> action !in forwardedActions && runBlocking { if (turn.goesOn(action)) capabilities.asksFirst(action, a) else turn.stoppable { capabilities.asksFirst(action, a) } }
-        }
-    } catch (_: CancellationException) {
-        true   // the turn is over, and so is the question
-    } catch (e: Exception) {
-        IrisLog.w("Agent", "asking first for $action failed: ${e.javaClass.simpleName}")
-        true   // in doubt the user is asked
+        return try {
+            val json = JSONObject(args).also { turn.preparing(action, it) }
+            val given = HostArgs(json, turn.locale)
+            val look = preparations[action]
+            suspend fun looked() = if (look != null) turn.look(given) else if (action in forwardedActions) Prepared.Ready() else capabilities.prepare(action, given)
+            runBlocking { if (turn.goesOn(action)) looked() else turn.stoppable { looked() } }.json()
+        } catch (_: CancellationException) {
+            failure("failed")   // the turn is over, and so is the question
+        } catch (e: Exception) {
+            IrisLog.w("Agent", "looking at $action failed: ${e.javaClass.simpleName}")
+            failure("failed")
+        }.toString()
     }
 }

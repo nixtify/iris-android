@@ -13,11 +13,13 @@ object Privacy {
 
     /** Not a skill: the line answered a question of Iris's ("Wie soll der Termin heißen?"), so both sides may name anything. */
     const val DIALOG = "dialog"
+    /** Iris's own reminders, timers, lists and notes, and the phone's notifications. */
+    const val LOCAL = "local"
     /** What the user listens to right now. */
     private const val PLAYING = "playing"
 
-    /** Skills whose QUESTION itself contains personal data (names, facts, titles, what is searched or listened to). "local" are Iris's own reminders, timers, lists and notes. */
-    private val privateQuestions = setOf(DIALOG, "local", "calendar_create", "tasks", "call", "navigation", "memory", "search", "lyrics", "translation", "tracker", "favorite", "favorites")
+    /** Skills whose QUESTION itself contains personal data (names, facts, titles, what is searched or listened to). */
+    private val privateQuestions = setOf(DIALOG, LOCAL, "calendar_create", "tasks", "call", "navigation", "memory", "search", "lyrics", "translation", "tracker", "favorite", "favorites")
     /** Skills whose ANSWER contains personal data: every one with a private question, because the answer names what was asked for, and those whose question alone tells nothing. */
     private val privateAnswers = privateQuestions + setOf("untis", "weather", "calendar", "calendar_query", "overview", "organize", PLAYING)
 
@@ -32,7 +34,7 @@ object Privacy {
     fun ofCore(skill: String, intent: String): String = when {
         intent == "web_search" -> "search"
         intent == PLAYING -> PLAYING
-        skill in setOf("reminder", "lists", "notes", "timer") || intent == "undo" || intent in setOf("notifications", "reply") -> "local"
+        skill in setOf("reminder", "lists", "notes", "timer") || intent == "undo" || intent in setOf("notifications", "reply") -> LOCAL
         else -> "core"
     }
 
@@ -48,7 +50,7 @@ object Privacy {
         "task" -> "tasks"
         "anime" -> "tracker"
         "weather", "call", "navigation", "memory", "lyrics", "search", "favorite" -> module
-        "reminder", "list", "note", "timer", "entry", "notification" -> "local"
+        "reminder", "list", "note", "timer", "entry", "notification" -> LOCAL
         in publicModules -> "agent"
         else -> DIALOG
     }

@@ -125,19 +125,9 @@ class TasksOrg(private val context: Context) {
         }
     }
 
-    suspend fun answer(request: TaskReadRequest, locale: Locale): Reply {
-        val strings = context.localized(locale)
-        if (request.invalidDate) return Reply(strings.getString(R.string.tasks_org_date_invalid), ok = false)
-        return when (val result = read(request.day, request.days)) {
-            TasksOrgResult.Missing -> Reply(strings.getString(R.string.tasks_org_missing), ok = false)
-            TasksOrgResult.Denied -> Reply(strings.getString(R.string.tasks_org_permission_needed), ok = false)
-            TasksOrgResult.Unavailable -> Reply(strings.getString(R.string.tasks_org_unavailable), ok = false)
-            is TasksOrgResult.Ready -> reply(result, request, locale)
-        }
-    }
-
-    /** The tasks that were read, as a card with a short spoken form. */
-    internal fun reply(result: TasksOrgResult.Ready, request: TaskReadRequest, locale: Locale): Reply {
+    /** The tasks that were read as a card, or null when there are none. */
+    internal fun card(result: TasksOrgResult.Ready, request: TaskReadRequest, locale: Locale): ChatCard.Tasks? {
+        if (result.tasks.isEmpty()) return null
         val strings = context.localized(locale)
         val title = request.day?.let { day ->
             val fmt = DateTimeFormatter.ofPattern("EEEE, d. MMMM", locale)
@@ -148,9 +138,7 @@ class TasksOrg(private val context: Context) {
         val shown = result.tasks.take(30)
         val fmt = DateTimeFormatter.ofPattern("EEE, d. MMM", locale)
         val entries = shown.map { t -> ChatCard.Tasks.Item(t.id, t.title, t.list, t.due?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(fmt) }) }
-        val speech = if (result.tasks.isEmpty()) strings.getString(R.string.tasks_org_empty)
-            else strings.resources.getQuantityString(R.plurals.tasks_org_count, result.tasks.size, result.tasks.size) + " " + shown.take(5).joinToString(". ") { it.title }
-        return Reply(if (entries.isEmpty()) speech else title, card = if (entries.isEmpty()) null else ChatCard.Tasks(title, entries, result.tasks.size - shown.size), spoken = speech, quiet = entries.isNotEmpty())
+        return ChatCard.Tasks(title, entries, result.tasks.size - shown.size)
     }
 
     /** A short answer in [locale] for what Iris cannot do with tasks, with where to go next. */

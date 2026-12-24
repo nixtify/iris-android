@@ -6,6 +6,7 @@ import androidx.annotation.VisibleForTesting
 import app.iris.agent.AiSettingsMigration
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 enum class CloudProviderId { LUMO, OPENROUTER, CUSTOM, VENICE }
@@ -103,7 +104,15 @@ object IrisCloudPreferences {
     /** Any OpenAI-compatible server (OpenAI, Groq, Mistral, a server of your own ...): address, model and optional key. */
     fun customUrl(context: Context): String = prefs(context).getString("custom-url", "").orEmpty()
     fun customModel(context: Context): String = prefs(context).getString("custom-model", "").orEmpty()
-    fun customKey(context: Context): String? = prefs(context).getString("custom-key", null)?.let { secrets.decrypt(it) }?.takeIf { it.isNotBlank() }
+    /**
+     * The key for a request to [address]; null when it is not the server the key was entered for. Whoever sends names the address, and
+     * address and key change together ([setCustom]), so that a key never reaches another server.
+     */
+    @Synchronized fun customKey(context: Context, address: String): String? =
+        if (!sameServer(address, customUrl(context))) null else prefs(context).getString("custom-key", null)?.let { secrets.decrypt(it) }?.takeIf { it.isNotBlank() }
+    /** The same scheme, host and port. The path does not count: it is the same server. */
+    fun sameServer(a: String, b: String): Boolean = sameServer(a.trim().toHttpUrlOrNull(), b.trim().toHttpUrlOrNull())
+    fun sameServer(a: HttpUrl?, b: HttpUrl?): Boolean = a != null && b != null && a.scheme == b.scheme && a.host == b.host && a.port == b.port
     /** True for https addresses, and for plain http only on this phone or a private network (a local server). */
     fun validCustomUrl(url: String): Boolean {
         val u = url.trim().toHttpUrlOrNull() ?: return false
@@ -111,10 +120,12 @@ object IrisCloudPreferences {
         val h = u.host
         return h == "localhost" || h == "127.0.0.1" || h.startsWith("192.168.") || h.startsWith("10.") || Regex("172\\.(1[6-9]|2\\d|3[01])\\..*").matches(h)
     }
-    fun setCustom(context: Context, url: String, model: String, key: String?) {
+    /** Without a [key] the saved one stays, but only for the server it was entered for: a new server starts without. */
+    @Synchronized fun setCustom(context: Context, url: String, model: String, key: String?) {
         require(validCustomUrl(url) && model.isNotBlank() && model.length <= 200) { "invalid" }
+        val moved = !sameServer(url, customUrl(context))
         prefs(context).edit().putString("custom-url", url.trim().trimEnd('/')).putString("custom-model", model.trim())
-            .apply { if (!key.isNullOrBlank()) putString("custom-key", secrets.encrypt(key.trim())) }.apply()
+            .apply { if (!key.isNullOrBlank()) putString("custom-key", secrets.encrypt(key.trim())) else if (moved) remove("custom-key") }.apply()
         CloudBrain.forgetConversation()
     }
     /** Whether the model on this server can call tools, which the server does not say. On by default; off, it is asked like any model that only talks. */

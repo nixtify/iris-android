@@ -10,6 +10,7 @@ import app.iris.agent.TestKeystore
 import app.iris.agent.host.FakeCalendar
 import app.iris.assistant.Assistant
 import app.iris.assistant.ChatCard
+import app.iris.capabilities.HiltTestApp
 import app.iris.core.CoreBridge
 import app.iris.local.EntryKind
 import app.iris.local.LocalStore
@@ -35,7 +36,7 @@ import org.stypox.dicio.iris.memory.ConversationLog
 
 /** The model is gone after it called something: a lookup may simply run again, a change may not. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class)
+@Config(sdk = [35], application = HiltTestApp::class)
 class AgentLookupFailsTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)
@@ -136,7 +137,7 @@ class AgentLookupFailsTest {
         // the change waits for a yes and is refused by the calendar: it was begun, but nothing is known to be done
         CoreBridge.eventWriterForTests = { null }
         shadowOf(context).grantPermissions(Manifest.permission.WRITE_CALENDAR)
-        model.calls("timer_show" to JSONObject(), "calendar_event" to args("title" to "Zahnarzt", "date" to "$tomorrow", "time" to "15:00")); model.fails(429)
+        model.calls("timer_show" to JSONObject(), "calendar_event" to args("title" to "Zahnarzt", "date" to "$tomorrow", "time" to "15:00")); model.decides("yes"); model.fails(429)
         assistant.say("Läuft ein Timer? Und trag morgen um 15 Uhr den Zahnarzt ein")
         assertTrue(assistant.awaitingAnswer)
         val refused = assistant.say("Ja")

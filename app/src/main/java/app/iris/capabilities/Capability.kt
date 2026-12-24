@@ -1,6 +1,5 @@
 package app.iris.capabilities
 
-import androidx.annotation.StringRes
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -15,12 +14,6 @@ internal interface Capability {
     /** The action's id in the core, like `battery.show`. */
     val action: String
 
-    /**
-     * The word beside the ring while it runs ("Weather"), never a sentence and never a service's name (docs/DESIGN.md, section 4); only
-     * for what asks something outside the app and can take a moment.
-     */
-    @get:StringRes val status: Int? get() = null
-
     /** After this time the answer is `failed`, whatever still runs. */
     val limit: Duration get() = 20.seconds
 
@@ -32,6 +25,9 @@ internal interface Capability {
 
     suspend fun run(args: HostArgs): HostResult
 
-    /** Whether this call waits for the user's yes although its action does not always need one. */
-    suspend fun asksFirst(args: HostArgs): Boolean = false
+    /**
+     * What this call is about, before it happens. An action that needs the user's yes looks up the real thing here, so that the
+     * question names it, and [run] then touches only what has exactly that name.
+     */
+    suspend fun prepare(args: HostArgs): Prepared = Prepared.Ready()
 }
