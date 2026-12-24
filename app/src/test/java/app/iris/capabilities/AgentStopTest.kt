@@ -218,9 +218,9 @@ class AgentStopTest {
             override fun leaving(card: ChatCard) { seen += card }
         })
         actions.turn = turn
-        assertTrue(JSONObject(actions.call("joke.tell", "{}")).getBoolean("ok"))
+        assertTrue(JSONObject(actions.call("memory.recall", "{}")).getBoolean("ok"))
         turn.stop()
-        for (action in listOf("joke.tell", "app.open")) assertEquals(action, """{"ok":false,"error":"failed"}""", actions.call(action, "{}"))
+        for (action in listOf("memory.recall", "app.open")) assertEquals(action, """{"ok":false,"error":"failed"}""", actions.call(action, "{}"))
         turn.showLeaving(ChatCard.OpenedApp("Galerie", "example.gallery", null))
         assertEquals(emptyList<String>() to emptyList<ChatCard>(), begun.toList() to seen)
     }
@@ -290,7 +290,7 @@ class AgentStopTest {
     @Test fun offlineAnEndedLineIsNotWhatTheNextOnesReferTo() {
         open(ai = false, lookup("battery.show", "percent" to 80, "charging" to false) { false }, effect("flashlight.set"), lookup("calculator.compute", "expression" to "5*7", "result" to "35") { false })
         chat.send("Akkustand")
-        assertTrue(answer(), "80" in answer())
+        assertEquals("battery.show", answer())
         ask("Taschenlampe an", "flashlight.set")
         chat.send("Was ist 5 mal 7?")
         hang.countDown()

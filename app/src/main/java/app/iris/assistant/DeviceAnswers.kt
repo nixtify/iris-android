@@ -6,6 +6,7 @@ import app.iris.capabilities.app.InstalledApp
 import app.iris.capabilities.app.InstalledApps
 import app.iris.capabilities.app.chooser
 import app.iris.capabilities.battery.BatteryShow
+import app.iris.capabilities.settings.id
 import app.iris.log.IrisLog
 import app.iris.skills.localized
 import com.anisync.android.R
@@ -16,6 +17,8 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import org.stypox.dicio.iris.actions.SpokenCalculator
 import org.stypox.dicio.iris.agent.PersonaDefaults
 import org.stypox.dicio.iris.agent.Situation
+import org.stypox.dicio.iris.device.SystemCommand
+import org.stypox.dicio.iris.device.SystemPanel
 
 /**
  * The phone's own answers where a capability does the work: the same one the model calls, and here the sentence is made from its data.
@@ -53,6 +56,48 @@ internal class DeviceAnswers(
             ?: locale.text(R.string.device_battery_left_unknown))
         return Reply(said, card = result.cards.single(), spoken = said)
     }
+
+    /** [query]: what to play, when the user named something. */
+    suspend fun music(command: String, query: String?, locale: Locale): Reply {
+        val result = own.run("music.control", locale, "action" to command, "query" to query)
+        return when {
+            result is HostResult.Failed -> Reply(locale.text(if (query == null) R.string.device_music_refused else R.string.device_music_no_app), ok = false)
+            query == null -> Reply(locale.text(R.string.device_music_sent))
+            else -> Reply(locale.text(R.string.device_music_asked, query))
+        }
+    }
+
+    suspend fun navigation(place: String, locale: Locale): Reply =
+        if (own.run("navigation.start", locale, "place" to place) is HostResult.Failed) Reply(locale.text(R.string.device_map_none), ok = false)
+        else Reply(context.localized(locale).resources.getStringArray(R.array.device_map_opening).random().format(place))
+
+    /** Says whether a setting is on where Android tells it, and otherwise opens its page: only the user can switch it there. */
+    suspend fun setting(asked: SystemCommand, lang: String, locale: Locale): Reply {
+        val name = locale.text(asked.panel.title); val pack = PersonaDefaults.pack(lang)
+        val state = if (asked.query) own.run("settings.state", locale, "panel" to asked.panel.id) as? HostResult.Ok else null
+        if (state != null) {
+            val on = locale.text(if (state.data.getBoolean("on")) R.string.device_setting_on else R.string.device_setting_off)
+            return Reply(pack.render(Situation.SYSTEM_STATE, mapOf("setting" to name, "state" to on)).orEmpty())
+        }
+        if (own.run("settings.open", locale, "panel" to asked.panel.id) is HostResult.Failed) return Reply(locale.text(R.string.device_setting_refused, name), ok = false)
+        return Reply(pack.render(Situation.SYSTEM_PANEL, mapOf("setting" to name)).orEmpty())
+    }
+
+    private val SystemPanel.title: Int get() = when (this) {
+        SystemPanel.WIFI -> R.string.device_setting_wifi
+        SystemPanel.INTERNET -> R.string.device_setting_internet
+        SystemPanel.MOBILE_DATA -> R.string.device_setting_mobile_data
+        SystemPanel.AIRPLANE -> R.string.device_setting_airplane
+        SystemPanel.BLUETOOTH -> R.string.device_setting_bluetooth
+        SystemPanel.SOUND -> R.string.device_setting_sound
+        SystemPanel.LOCATION -> R.string.device_setting_location
+        SystemPanel.NFC -> R.string.device_setting_nfc
+        SystemPanel.BATTERY_SAVER -> R.string.device_setting_battery_saver
+        SystemPanel.DISPLAY -> R.string.device_setting_display
+    }
+
+    /** In the language of [locale], which the user may have named ("a joke in English"). */
+    suspend fun joke(locale: Locale): Reply? = (own.run("joke.tell", locale) as? HostResult.Ok)?.let { Reply(it.data.getString("text")) }
 
     suspend fun calculation(text: String, locale: Locale): Reply {
         log.skill = "calculate"

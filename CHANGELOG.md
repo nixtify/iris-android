@@ -29,6 +29,9 @@
 - **Thinking level per model.** For thinking models: model default, off (fastest, the start setting) or exactly the levels Venice lists for that model (for example low, high, max). Iris reads them from Venice's catalog, so a model that gains levels shows them on the next visit to the settings.
 - **Venice research model of its own,** without E2EE, with its own thinking level.
 - **What you tell Iris to remember stays.** A new fact never takes the place of an old one, a fact that is too long is refused instead of cut, and when the memory is full, Iris says so instead of dropping the oldest fact. On the Memory page your text waits until there is room. Swiping a fact or a favorite away deletes only this one, no longer the next ones too, and not before you let go. Every fact has a delete button.
+- **The battery level is just the battery level.** How long it still lasts is a rough guess and is only told when you ask for it ("How long will the battery last?").
+- **"No school" only when the school says so.** When the Untis server answers with something Iris cannot read, it says that instead of "no lessons" or "no homework".
+- **The next hours of the weather know their day.** Asked in the evening, the online AI no longer has to guess that 02:00 is tomorrow.
 - **Deleted by mistake? Undo.** On the Memory and Favorites pages a bar at the bottom brings back what you just deleted, at its old place, also after “Forget everything”.
 - **What is on today, also without the weather.** The overview of a day answers as soon as weather, school, calendar or tasks are set up, and it now has your lessons and tasks too. A part that could not be read is named instead of left out, so "nothing on" really means that.
 - **Appointments over several days** say when they end: a trip from Friday to Sunday no longer reads as if it ended on Friday.

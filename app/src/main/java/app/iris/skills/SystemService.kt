@@ -7,10 +7,6 @@ import android.hardware.camera2.CameraManager
 import android.location.LocationManager
 import android.net.wifi.WifiManager
 import android.provider.Settings
-import java.util.Locale
-import org.stypox.dicio.iris.agent.PersonaDefaults
-import org.stypox.dicio.iris.agent.Situation
-import org.stypox.dicio.iris.device.SystemCommand
 import org.stypox.dicio.iris.device.SystemPanel
 
 /**
@@ -32,24 +28,6 @@ class SystemService(private val context: Context) {
         val id = cm.cameraIdList.firstOrNull { cm.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true }
         if (id == null) false else { cm.setTorchMode(id, on); true }
     } catch (_: Exception) { false }
-
-    fun run(cmd: SystemCommand, locale: Locale): String {
-        val en = locale.language != "de"
-        val pack = PersonaDefaults.pack(if (en) "en" else "de")
-        val name = panelName(cmd.panel, en)
-        if (cmd.query) {
-            readState(cmd.panel)?.let { on ->
-                return pack.render(Situation.SYSTEM_STATE, mapOf("setting" to name, "state" to if (on) (if (en) "on" else "an") else (if (en) "off" else "aus"))).orEmpty()
-            }
-        }
-        val intent = panelIntent(cmd.panel).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        return try {
-            context.startActivity(intent)
-            pack.render(Situation.SYSTEM_PANEL, mapOf("setting" to name)).orEmpty()
-        } catch (_: Exception) {
-            if (en) "I could not open the settings for $name." else "Ich konnte die Einstellungen für $name nicht öffnen."
-        }
-    }
 
     /** True or false where Android allows reading the state without special access; null otherwise. */
     @Suppress("DEPRECATION")
@@ -76,18 +54,5 @@ class SystemService(private val context: Context) {
         SystemPanel.NFC -> Settings.Panel.ACTION_NFC
         SystemPanel.BATTERY_SAVER -> Settings.ACTION_BATTERY_SAVER_SETTINGS
         SystemPanel.DISPLAY -> Settings.ACTION_DISPLAY_SETTINGS
-    }
-
-    private fun panelName(p: SystemPanel, en: Boolean): String = when (p) {
-        SystemPanel.WIFI -> "Wi-Fi"
-        SystemPanel.INTERNET -> if (en) "internet" else "Internet"
-        SystemPanel.MOBILE_DATA -> if (en) "mobile data" else "mobile Daten"
-        SystemPanel.AIRPLANE -> if (en) "airplane mode" else "Flugmodus"
-        SystemPanel.BLUETOOTH -> "Bluetooth"
-        SystemPanel.SOUND -> if (en) "volume" else "Lautstärke"
-        SystemPanel.LOCATION -> if (en) "location" else "Standort"
-        SystemPanel.NFC -> "NFC"
-        SystemPanel.BATTERY_SAVER -> if (en) "battery saver" else "Energiesparmodus"
-        SystemPanel.DISPLAY -> if (en) "display" else "Display"
     }
 }
