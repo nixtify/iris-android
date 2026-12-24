@@ -2,6 +2,7 @@ package app.iris.assistant
 
 import app.iris.capabilities.favorite.card
 import app.iris.capabilities.favorite.openedCard
+import app.iris.core.CoreBridge
 import app.iris.log.IrisLog
 import app.iris.skills.FavoritesService
 import org.stypox.dicio.iris.agent.Situation
@@ -14,7 +15,7 @@ import org.stypox.dicio.iris.shortcuts.UserAction
 internal class FavoriteAnswers(private val favorites: FavoritesService, private val conv: Conversation, private val log: TurnLog) {
 
     /** "Which favorites do I have?" or one of the user's phrases; null for any other sentence. */
-    fun answer(text: String, say: Say): Reply? {
+    suspend fun answer(text: String, say: Say): Reply? {
         if (favoritesList.matches(text.trim().trimEnd('.', '!', '?'))) {
             conv.pending = null
             log.skill = "favorites"
@@ -34,8 +35,9 @@ internal class FavoriteAnswers(private val favorites: FavoritesService, private 
     /** [text] is one of the phrases the user made up themselves. */
     fun knows(text: String): Boolean = favorites.match(text) != null
 
-    fun run(action: UserAction, say: Say): Reply {
+    suspend fun run(action: UserAction, say: Say): Reply {
         val ok = favorites.run(action)
+        if (ok) CoreBridge.actedElsewhere("favorite.run", "name" to action.name)
         IrisLog.d("Assistant", "favorite run ok=$ok")
         return if (ok) Reply(say(Situation.ACTION_SENT, mapOf("action" to action.name)), quiet = true, card = action.openedCard())
         else Reply(say(Situation.ERROR, mapOf("reason" to action.name)), ok = false)
