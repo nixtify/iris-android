@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
+import android.net.Uri
 import androidx.core.app.NotificationCompat
 import app.iris.start.FirstUnlock
 import com.anisync.android.R
@@ -107,6 +108,7 @@ class ReminderScheduler(private val context: Context) {
     }
 
     fun replan() = settled { store ->
+        MutedRings(context).look()
         val entries = store.all()
         plan.replace(entries)
         val now = System.currentTimeMillis()
@@ -276,19 +278,22 @@ class ReminderScheduler(private val context: Context) {
      * timers are one sound.
      */
     internal fun soundsAsAlarm(): Boolean = manager.activeNotifications.any { it.notification.channelId == TIMER_RING && it.notification.timeoutAfter > 0 } &&
-        manager.getNotificationChannel(TIMER_RING)?.let {
-            it.importance >= NotificationManager.IMPORTANCE_DEFAULT && it.sound != null && it.audioAttributes?.usage == AudioAttributes.USAGE_ALARM
-        } == true
+        manager.getNotificationChannel(TIMER_RING)?.let(::soundsAsAlarm) == true
 
     companion object {
         /** The channel as the system holds it (not as this code would create it) against what a timer needs. */
         internal fun ringProblemOf(channel: NotificationChannel): RingProblem? = when {
             channel.importance == NotificationManager.IMPORTANCE_NONE -> null // blocked: reported as "notifications off"
-            channel.sound == null -> RingProblem.SILENT
+            // "Silent" in the settings of Android lowers the importance and keeps the sound; "none" as the sound removes it
+            channel.importance < NotificationManager.IMPORTANCE_DEFAULT || channel.sound == null || channel.sound == Uri.EMPTY -> RingProblem.SILENT
             channel.audioAttributes?.usage != AudioAttributes.USAGE_ALARM -> RingProblem.NOT_ALARM
             channel.importance < NotificationManager.IMPORTANCE_HIGH -> RingProblem.LOW_IMPORTANCE
             else -> null
         }
+
+        /** Whether what comes through [channel] is heard as an alarm; that it does not pop up ([RingProblem.LOW_IMPORTANCE]) makes no difference to the sound. */
+        internal fun soundsAsAlarm(channel: NotificationChannel): Boolean =
+            channel.importance != NotificationManager.IMPORTANCE_NONE && ringProblemOf(channel).let { it == null || it == RingProblem.LOW_IMPORTANCE }
 
         const val ACTION_DUE = "app.iris.REMINDER"
         const val ACTION_DONE = "app.iris.LOCAL_DONE"

@@ -4,6 +4,7 @@ import android.content.Context
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
 import app.iris.local.LocalStore
+import app.iris.local.MutedRings
 import app.iris.local.RingAccess
 import app.iris.local.RingFinding
 import app.iris.local.RingOutcome
@@ -24,7 +25,7 @@ internal class RingNotes {
     /** Ends what [begin] began: everything planned meanwhile that will not ring as asked. */
     fun end(context: Context): List<RingFinding> {
         val noted = planned?.values.orEmpty(); planned = null
-        val access = RingAccess(context); val store = LocalStore(context)
+        val access = RingAccess(context); val muted = MutedRings(context); val store = LocalStore(context)
         return noted.mapNotNull { (entry, heard) ->
             // the core takes back a timer nobody would hear; a reminder and a running timer it keeps
             val kept = store.get(entry.id) != null
@@ -32,6 +33,7 @@ internal class RingNotes {
             when {
                 !heard && kept -> RingFinding(entry.kind, RingOutcome.SILENT, refused = allowed)
                 !heard && entry.kind == EntryKind.TIMER && !allowed -> RingFinding(entry.kind, RingOutcome.NOT_SET)
+                heard && kept && !entry.paused && muted.untold(entry.kind) -> RingFinding(entry.kind, RingOutcome.SOUNDLESS)
                 heard && kept && !entry.paused && !access.onTime() -> RingFinding(entry.kind, RingOutcome.LATE)
                 else -> null
             }

@@ -147,6 +147,21 @@ class AgentHostActionsTest {
         listOf("memory.recall", "memory.remember", "memory.forget").forEach { assertEquals(it, "unavailable", call(it, "fact" to "x").getString("error")) }
     }
 
+    @Test fun aFactWithAColonReplacesNothingAndCanBeForgottenAgain() {
+        MemoryStore.add(context, "name: Ada")
+        call("memory.remember", "fact" to "name: Kater der Nachbarin"); call("memory.remember", "fact" to "Zahnarzt ist Dr. Muster")
+        assertEquals(listOf("Ada", "name: Kater der Nachbarin", "Zahnarzt ist Dr. Muster"), call("memory.recall").strings("facts"))
+        assertTrue(call("memory.forget", "fact" to "name: Kater der Nachbarin").getBoolean("ok"))
+        assertEquals(listOf("Ada", "Zahnarzt ist Dr. Muster"), call("memory.recall").strings("facts"))
+    }
+
+    @Test fun aFactThatCannotBeKeptIsAnErrorAndCostsNoOtherOne() {
+        assertEquals("""{"ok":false,"error":"too_long","max":140}""", call("memory.remember", "fact" to "x".repeat(141)).toString())
+        repeat(40) { assertTrue(call("memory.remember", "fact" to "Fakt $it").getBoolean("ok")) }
+        assertEquals("""{"ok":false,"error":"full"}""", call("memory.remember", "fact" to "Einer zu viel").toString())
+        assertEquals(List(40) { "Fakt $it" }, call("memory.recall").strings("facts"))
+    }
+
     @Test fun whatIsNotSetUpSaysSo() {
         assertEquals("unavailable", call("school.timetable").getString("error"))
         assertTrue(call("school.timetable").getString("message").contains("Untis"))
