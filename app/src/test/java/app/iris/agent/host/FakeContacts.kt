@@ -5,11 +5,24 @@ import android.content.ContentValues
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
+import android.provider.ContactsContract.CommonDataKinds.Phone
 
 /** The phone's address book: name, number and kind of number. Invented people. */
 internal class FakeContacts(private vararg val people: Triple<String, String, Int>) : ReadOnlyProvider() {
     override fun query(uri: Uri, columns: Array<String>?, selection: String?, args: Array<String>?, sort: String?): Cursor =
-        MatrixCursor(columns).apply { people.forEach { (name, number, type) -> addRow(arrayOf<Any?>(people.indexOfFirst { it.first == name }.toLong(), name, number, type, null, null)) } }
+        MatrixCursor(columns).apply {
+            people.forEach { (name, number, type) ->
+                addRow(columnNames.map { column ->
+                    when (column) {
+                        Phone.CONTACT_ID -> people.indexOfFirst { it.first == name }.toLong()
+                        Phone.DISPLAY_NAME -> name
+                        Phone.NUMBER -> number
+                        Phone.TYPE -> type
+                        else -> null
+                    }
+                }.toTypedArray<Any?>())
+            }
+        }
 }
 
 internal abstract class ReadOnlyProvider : ContentProvider() {

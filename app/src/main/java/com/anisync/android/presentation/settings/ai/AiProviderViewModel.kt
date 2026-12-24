@@ -10,6 +10,7 @@ import app.iris.agent.DefaultModel
 import app.iris.agent.KeyCheck
 import app.iris.agent.KeyState
 import app.iris.agent.NoModel
+import app.iris.skills.ContactsService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -37,6 +38,9 @@ data class AiProviderUiState(
     val noModel: NoModel? = null,
     /** Who answers, as the user chose it. */
     val mode: AgentSettings.Mode = AgentSettings.Mode.ONLY_AI,
+    /** The model reads placeholders in place of names, and whether Iris may read the contacts for that. */
+    val hideNames: Boolean = false,
+    val contactsReadable: Boolean = false,
     val enabled: Boolean = false,
     val consent: Boolean = false,
     val hasKey: Boolean = false,
@@ -126,6 +130,8 @@ class AiProviderViewModel @Inject constructor(
         limit = AgentSettings.limit(context),
         noModel = AgentSettings.noModel(context),
         mode = AiMode.chosen(context),
+        hideNames = IrisCloudPreferences.hideNames(context),
+        contactsReadable = ContactsService(context).permitted,
         enabled = LumoPreferences.isEnabled(context),
         consent = AiConsent.given(context),
         providerChosen = IrisCloudPreferences.providerChosen(context),
@@ -227,6 +233,7 @@ class AiProviderViewModel @Inject constructor(
     }
 
     fun setMode(mode: AgentSettings.Mode) { AiMode.choose(context, mode); refresh() }
+    fun setHideNames(on: Boolean) { IrisCloudPreferences.setHideNames(context, on); refresh() }
     fun setCustomTools(on: Boolean) { IrisCloudPreferences.setCustomTools(context, on); refresh() }
 
     private fun refresh() { _state.value = read(_state.value) }

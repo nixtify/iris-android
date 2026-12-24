@@ -2,6 +2,7 @@ package app.iris.assistant
 
 import android.content.Context
 import app.iris.agent.AiConsent
+import app.iris.agent.HiddenNames
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
 import app.iris.local.LocalStore
@@ -22,7 +23,8 @@ class EntryOrganizer(private val context: Context) {
     /** One proposed change, with the entry as it is now. */
     data class Change(val before: LocalEntry, val title: String, val collection: String)
 
-    fun enabled(): Boolean = AiConsent.given(context) && IrisCloudPreferences.aiOrganize(context)
+    /** Not while names are replaced: this asks the model without the core, so it would read them. "Ordne meine Notizen" then goes to the core's agent. */
+    fun enabled(): Boolean = AiConsent.given(context) && IrisCloudPreferences.aiOrganize(context) && !HiddenNames.active(context)
 
     private fun kindOf(e: LocalEntry): String? = when (e.kind) {
         EntryKind.REMINDER -> "reminder"; EntryKind.LIST_ITEM -> "item"; EntryKind.NOTE -> "note"; else -> null

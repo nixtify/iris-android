@@ -6,6 +6,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
@@ -113,6 +115,22 @@ class V2UiRenderTestAiSettings {
 
     @Config(qualifiers = "en-rUS-w320dp-h5600dp-xhdpi", fontScale = 1.6f)
     @Test fun theModesInEnglishOnASmallScreenInTheDark() { ownServer(Mode.MOSTLY_AI); render("ai-custom-small-en-dark", CloudProviderId.CUSTOM, true, null, dark = true) }
+
+    /** While names are replaced, tidying up rests; with a model that only talks the page says that the switch does nothing. */
+    @Test fun whatReplacingNamesChangesOnThePage() {
+        ownServer(Mode.ONLY_AI); IrisCloudPreferences.setHideNames(context, true)
+        try {
+            render("ai-custom-hide-names", CloudProviderId.CUSTOM, true, null)
+            name(R.string.ai_organize_paused).assertExists(); name(R.string.ai_hide_names_talks).assertDoesNotExist()
+            name(R.string.ai_organize_title).assertIsNotEnabled()
+            name(R.string.ai_hide_names).performClick(); compose.waitForIdle()
+            name(R.string.ai_organize_paused).assertDoesNotExist()
+            name(R.string.ai_organize_title).assertIsEnabled()
+            name(R.string.ai_hide_names).performClick(); compose.waitForIdle()
+            name(R.string.ai_custom_tools).performClick(); compose.waitForIdle()
+            name(R.string.ai_hide_names_talks).assertExists(); name(R.string.ai_organize_paused).assertDoesNotExist()
+        } finally { IrisCloudPreferences.setCustomTools(context, true); IrisCloudPreferences.forget(context, "hide-names") }
+    }
 
     /** Venice without a key: no model yet, and the page says that the phone answers until then. */
     @Test fun veniceWithoutAKeyIsNotReady() {
