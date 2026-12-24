@@ -4,10 +4,6 @@ name: Timer steps in idle
 # (Actions › Timer steps in idle › Run workflow): it takes about an hour, and an emulator does not replace a real phone.
 on:
   workflow_dispatch:
-  # TEMPORARY, removed before the pull request: a workflow can only be started by hand once it is on main.
-  push:
-    branches: [claude/project-thread-cgrsd0]
-    paths: ['.github/workflows/timer-steps.yml', 'scripts/measure-timer-steps.py']
 
 permissions:
   contents: read

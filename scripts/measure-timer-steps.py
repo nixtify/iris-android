@@ -19,8 +19,8 @@ DATABASE = "/data/data/{}/databases/iris-local.db"
 RECEIVER = "{}/app.iris.local.ReminderReceiver"
 LEAD_S = 25
 # name, steps in seconds, rounds. Steps under a minute are planned as an alarm clock, longer ones as an exact alarm (RingAlarms).
-# Android does not go into idle at all when an alarm clock is due within the hour, so 20/10 cannot be measured in idle; 90/30 goes
-# into it during a long step and has a short one to signal from there.
+# Android refuses to go into idle during 20/10, because an alarm clock is always about to ring (measured on 11 and 15). 90/30 goes into
+# it during a long step and has a short one to signal from there.
 RUNS = [("20/10", (20, 10), 8), ("60/60", (60, 60), 4), ("90/30", (90, 30), 4)]
 
 
