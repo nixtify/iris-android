@@ -35,7 +35,7 @@ sealed interface LinkCheck {
             // "https://bank.example@example.org" leads to example.org
             if ('@' in authority || '\\' in address) return false
             val place = WebPlace.of(authority, address.substringAfter("//").substring(authority.length)) ?: return false
-            if (runCatching { URI("http://${place.host}") }.isFailure) return false
+            if (runCatching { URI("http://${place.host}") }.isFailure || place.goesUp) return false
             if (text.trim() == address) return true
             val named = NamedInText.of(text)
             return named.mails.isEmpty() && named.numbers.none { it.isTelephone() } && named.places.all { it != null && it.leadsTo(place) }
@@ -73,6 +73,9 @@ sealed interface LinkCheck {
 
 /** A place on the web: [host] as the network writes it, [port] when it is not the usual one, and [path] with all that follows. */
 internal data class WebPlace(val host: String, val port: String, val path: String) {
+    /** A part of the path is `.` or `..`, which the browser resolves: `/firma/../angreifer` is `/angreifer`. */
+    val goesUp get() = path.takeWhile { it !in "?#" }.replace("%2e", ".", ignoreCase = true).split('/').any { it == "." || it == ".." }
+
     /** Whether someone who reads this address expects [target]: the same host, and within the path if one is named. */
     fun leadsTo(target: WebPlace): Boolean {
         if (host != target.host || port != target.port) return false
