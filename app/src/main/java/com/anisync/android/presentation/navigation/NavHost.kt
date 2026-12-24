@@ -29,6 +29,8 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import app.iris.ui.persona.PersonaScreen
+import app.iris.ui.persona.PersonaTextScreen
 import com.anisync.android.presentation.home.HomeScreen
 import com.anisync.android.presentation.settings.AboutScreen
 import com.anisync.android.presentation.settings.AcknowledgmentsScreen
@@ -242,6 +244,27 @@ fun IrisNavHost(
                     onBackClick = { navController.popBackStack() }
                 )
                 }
+            }
+            composable<SettingsPersona>(
+                // The hub tile grows into its page and shrinks back (Orion's settings); the rest only cross-fades.
+                enterTransition = settingsEnter, exitTransition = settingsExit,
+                popEnterTransition = settingsPopEnter, popExitTransition = settingsPopExit
+            ) {
+                com.anisync.android.presentation.components.orion.OrionSharedScreen(this@SharedTransitionLayout, this) {
+                PersonaScreen(
+                    onBackClick = { navController.popBackStack() },
+                    onOpenAi = { navController.navigate(SettingsAiProvider) },
+                    onOpenText = { navController.navigate(SettingsPersonaText) },
+                )
+                }
+            }
+            composable<SettingsPersonaText>(
+                enterTransition = { sharedAxisZEnter() },
+                exitTransition = { sharedAxisZExit() },
+                popEnterTransition = { sharedAxisZPopEnter() },
+                popExitTransition = { sharedAxisZPopExit() }
+            ) {
+                PersonaTextScreen(onBackClick = { navController.popBackStack() })
             }
             composable<SettingsMemory>(
                 // The hub tile grows into its page and shrinks back (Orion's settings); the rest only cross-fades.

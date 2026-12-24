@@ -604,9 +604,9 @@ Begriffe; sie bekommt kein eigenes Design.
 | Markdown-Renderer (Blasen und Editor) | neu | 2.3 |
 | `TopicDivider`, Zieh-Geste, Themenliste | neu | J6b |
 | Ansichten in der Vorschau | neu | 2.10 |
-| `DialItem` (Regler mit benannten Stufen) | neu, aus `AiLevelSlider` | 1.13c |
-| Unterseiten der Einstellungen mit Farbe und Symbol | Umbau: `SettingsScreenScaffold` findet das Aussehen heute nur über den Titel der Seite | 1.13c |
-| Snackbar auf Einstellungsseiten ("Rückgängig", "Jetzt verwenden") | neu im Gerüst `SettingsScreenScaffold` | 1.13c |
+| `DialItem` (Regler mit benannten Stufen) | Bestand | 1.13c |
+| Unterseiten der Einstellungen mit Farbe und Symbol | Bestand: `SettingsScreenScaffold` mit `partOf`; ohne findet es das Aussehen über den Titel der Seite | 1.13c |
+| Snackbar auf Einstellungsseiten ("Rückgängig", "Jetzt verwenden") | Bestand im Gerüst `SettingsScreenScaffold` (`snackbar`); "Jetzt verwenden" kommt mit 1.21 | 1.13c |
 
 ## 13. Vorläufig entschieden
 
