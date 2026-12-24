@@ -91,6 +91,22 @@ class AgentSchoolTest {
         assertEquals("""{"ok":true,"homework":[]}""", SchoolHomework(server.untis, clock).said())
     }
 
+    /** What a server in trouble or of another version might send. It does not say that there is no school. */
+    @Test fun anAnswerNobodyCanReadIsAFailure() {
+        val lists = listOf("getTimetable", "api/homeworks/lessons", "api/exams", "api/rest/view/v1/messages")
+        server.answers["api/token/new"] = "T"
+        val otherNames = """{"result":[{"tag":1}],"data":{"homeworks":[{"tag":1}],"exams":[{"tag":1}]},"incomingMessages":[{"tag":1}]}"""
+        for (answer in listOf("""{"errorCode":"E1"}""", """{"result":null,"data":{}}""", "<html>Wartung</html>", otherNames)) {
+            for (list in lists) server.answers[list] = answer
+            for (question in all) assertFails(HostResult.Code.FAILED, question.ask())
+        }
+        for (list in lists) server.answers[list] = """{"result":[],"data":{"homeworks":[],"exams":[]},"incomingMessages":[]}"""
+        for (question in all) assertTrue(question.action, question.ask() is HostResult.Ok)
+        // one entry that cannot be read does not cost the others
+        server.lessons(JSONObject("""{"tag":1}"""), server.lesson(tomorrow, 800, 845, "Mathematik"))
+        assertTrue(timetable.said("date" to "$tomorrow").contains("Mathematik"))
+    }
+
     @Test fun whatGoesWrongIsNamedForEveryQuestion() {
         for (question in all) {
             server.answers["authenticate"] = """{"error":{"code":-8504}}"""
