@@ -33,8 +33,8 @@ internal class IntentAnswers(
     private val calendarAnswers: CalendarAnswers,
     private val conv: Conversation,
     private val log: TurnLog,
+    private val own: OwnActions,
 ) {
-    private val own = OwnActions(context)
 
     suspend fun handle(intent: RoutedIntent, raw: String, lang: String, locale: Locale, say: Say): Reply {
         log.skill = intent.kind.name.lowercase()
@@ -68,7 +68,9 @@ internal class IntentAnswers(
             )
             IntentKind.ALARM_SET -> {
                 val time = intent.time ?: return ask(intent, say(Situation.ASK_TIME, emptyMap()))
-                val r = alarms.set(time.hour, time.minute, intent.date?.date?.takeIf { it != LocalDate.now() }, locale)
+                val r = own.reported("alarm.set", "time" to "%02d:%02d".format(Locale.ROOT, time.hour, time.minute), nothing = { !it.ok }) {
+                    alarms.set(time.hour, time.minute, intent.date?.date?.takeIf { it != LocalDate.now() }, locale)
+                }
                 IrisLog.d("Assistant", "alarm set ok=${r.ok}")
                 if (r.ok) Reply(r.text, card = ChatCard.Status(StatusKind.ALARM, ClockFormat.format(context, LocalTime.of(time.hour, time.minute), locale), intent.date?.date?.takeIf { it != LocalDate.now() }?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))))
                 else Reply(r.text, false)
