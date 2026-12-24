@@ -63,8 +63,11 @@ sealed interface AgentResult {
         }
     }
 
-    /** The [actions] tried so far, and what the core's own skills said to them (with their entries). */
-    data class Done(val actions: List<Action> = emptyList(), val replies: List<CoreReply> = emptyList())
+    /**
+     * The [actions] tried so far, and what the core's own skills said to them (with their entries). [personaFellBack]: a part of the
+     * user's choice of a character no longer exists, and its default took the place.
+     */
+    data class Done(val actions: List<Action> = emptyList(), val replies: List<CoreReply> = emptyList(), val personaFellBack: Boolean = false)
 
     companion object {
         fun parse(json: JSONObject): AgentResult {
@@ -73,6 +76,7 @@ sealed interface AgentResult {
             val done = Done(
                 json.optJSONArray("done").rows { Action(it.optString("id"), it.optJSONObject("args") ?: JSONObject(), it.optJSONObject("result") ?: JSONObject(), it.optString("risk")) },
                 json.optJSONArray("replies").rows { CoreBridge.reply(it) },
+                personaFellBack = json.has("persona_fallback"),
             )
             val informed = json.opt("informed") as? Boolean
             return when (json.optString("kind")) {
