@@ -1,10 +1,13 @@
 package app.iris.ui
 
+import android.Manifest
 import android.app.Application
 import app.iris.core.CoreBridge
 import app.iris.ui.ChatStage.Companion.NOTE
 import app.iris.ui.preview.PanelPhase
+import java.time.LocalDate
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -15,6 +18,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** The ✓ and the ✕ of the panel, through the real core: they count at once, also while Iris still answers something else. */
@@ -26,7 +30,7 @@ class AgentTickTest {
     private val chat get() = stage.chat
 
     @Before fun setUp() = stage.open()
-    @After fun tearDown() = stage.close()
+    @After fun tearDown() { CoreBridge.eventWriterForTests = null; stage.close() }
 
     @Test fun theTickCarriesItOutAndIrisSaysSo() = with(stage) {
         asksToDelete()
@@ -80,6 +84,59 @@ class AgentTickTest {
         assertEquals("Gut.", texts[texts.indexOf("Und von Spanien?") - 1])
         assertEquals("Gut.", texts.last())
         assertTrue(notes().isEmpty()); assertNull(panel)
+    }
+
+    /**
+     * "Ja" is sent while Iris is still busy, and then the tick for the note. After it the model wants to enter an appointment, which nobody
+     * has seen: the "ja" that waits is older than that question and must not mean it.
+     */
+    @Test fun aSentenceThatWaitsBehindTheTickCannotAgreeToWhatComesAfterIt() = with(stage) {
+        val entered = calendar()
+        asksToDelete()
+        val hold = busy()
+        chat.send("Ja, mach das"); goOn()
+        chat.confirmQuestion(question!!.id); goOn()
+        model.calls(APPOINTMENT); model.says("Was meinst du?")
+        hold.countDown()
+        until("both answers") { "Was meinst du?" in texts && chat.lines.none { it.working } }
+        assertTrue("the note was agreed to", notes().isEmpty())
+        assertEquals("the appointment was not", emptyList<String>() to 0, entered to openInCore())
+        assertFalse("the model is not told of it", "calendar.event" in model.messages())
+        assertNull(panel)
+        assertEquals("what the tick did is told all the same", listOf("Ja, mach das", "Was meinst du?", "Die Notiz „$NOTE“ ist gelöscht."), texts.takeLast(3))
+    }
+
+    /** The window closes while the tick still waits for its turn. Nobody hears what comes of it, so the model asks nothing that another window could agree to. */
+    @Test fun aWindowThatClosesBehindItsTickLeavesNothingToAgreeTo() = with(stage) {
+        val entered = calendar()
+        val overlay = window("overlay")
+        asksToDelete()
+        val hold = busy()
+        chat.confirmQuestion(question!!.id); goOn()
+        window("chat") // in its place, which clears the old one
+        goOn()
+        model.says("Was meinst du?")
+        overlay.send("Ja, mach das"); goOn()
+        hold.countDown()
+        until("the answer") { overlay.lines.none { it.working } }
+        assertEquals("Was meinst du?", overlay.lines.last().text)
+        assertTrue("it was agreed to", notes().isEmpty())
+        assertEquals(emptyList<String>() to 0, entered to openInCore())
+    }
+
+    /** The appointments that are entered. */
+    private fun calendar(): List<String> = mutableListOf<String>().also { entered ->
+        CoreBridge.eventWriterForTests = { entered += it.toString(); "1" }
+        shadowOf(stage.context).grantPermissions(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)
+    }
+
+    /** Iris is asked something and the model does not answer before the latch opens. */
+    private fun busy(): CountDownLatch = CountDownLatch(1).also { hold ->
+        val arrived = CountDownLatch(1)
+        model.onRequest = { model.onRequest = {}; arrived.countDown(); hold.await(20, TimeUnit.SECONDS) }
+        model.says("Paris.")
+        chat.send("Was ist die Hauptstadt von Frankreich?")
+        stage.until("the model has it") { arrived.count == 0L }
     }
 
     @Test fun theCrossClosesItWithoutAWord() = with(stage) {
@@ -209,5 +266,9 @@ class AgentTickTest {
         chat.confirmQuestion(question!!.id)
         window("chat") // in its place, which clears the old one
         until("it is done") { notes().isEmpty() }
+    }
+
+    private companion object {
+        val APPOINTMENT = "calendar_event" to JSONObject().put("title", "Friseur").put("date", "${LocalDate.now().plusDays(1)}").put("time", "15:00")
     }
 }

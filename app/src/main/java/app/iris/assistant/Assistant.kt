@@ -140,11 +140,13 @@ class Assistant internal constructor(
     internal fun confirm(id: String, text: AgentText = AgentText()): AgentAnswers.Tick? = agent.confirm(id, text)
 
     /** Iris's answer to the [tick], after what she is still answering. Null: nothing came of it, and the panel has gone or says why. */
-    internal suspend fun respond(tick: AgentAnswers.Tick, window: Any? = null): Reply? = one.withLock {
-        conv.window = window
-        log.reset(); agent.begin(tick)
-        try { agent.respond(tick)?.let { stillWanted(it); finished(agent.ticked(tick), it) } } finally { progress.value = null }
-    }
+    internal suspend fun respond(tick: AgentAnswers.Tick, window: Any? = null): Reply? = try {
+        one.withLock {
+            conv.window = window
+            log.reset(); agent.begin(tick)
+            try { agent.respond(tick)?.let { stillWanted(it); finished(agent.ticked(tick), it) } } finally { progress.value = null }
+        }
+    } catch (e: CancellationException) { agent.leave(tick); throw e }
 
     /** What answered the last line (for tests and diagnostics): route, skill and the network's view. */
     fun lastLogNote(): String = log.note()

@@ -107,12 +107,11 @@ internal class AgentAnswers(
             .put("settings", settings).put("options", AgentSettings.options(context))
             .put("memory", if (online && MemoryStore.useMemory(context)) MemoryDoc.forPrompt(MemoryStore.read(context)) else "")
             .put("history", if (online) history.forModel(settings.getJSONObject("models").toString()) else JSONArray())
-        questions.begin()
-        val open = questions.all()
-        val asked = questions.last()
+        var open = emptyList<AgentQuestions.Asked>()
+        var asked: AgentQuestions.Asked? = null
         val host = HostTurn(context, lang, view, text)
         status.value = null
-        val answered = turns.turn(request, host)
+        val answered = turns.turn(request, host) { questions.begin(); open = questions.all(); asked = questions.last() }
         status.value = null
         return when (val result = answered) {
             null -> null
@@ -174,6 +173,9 @@ internal class AgentAnswers(
         else finish(result, tick.host).copy(retry = false)
     }
 
+    /** Nobody gets to see what comes of the [tick]. */
+    fun leave(tick: Tick) = turns.leave(tick.running)
+
     /** What the model is told the user said when they ticked. */
     fun ticked(tick: Tick): String = tick.host.string(R.string.agent_history_ticked)
 
@@ -210,6 +212,8 @@ internal class AgentAnswers(
         // what the phone still lacks for a ring stands below, whatever else is shown
         val shown = shown(done, host)
         val cards = cards(shown, host).takeLast(MAX_CARDS) + permissions.of(done.actions, host.rings())
+        // what the core's skills say about what was changed, where the model does not
+        val named = shown.filter { it.action.changes }.mapNotNull { it.reply?.text?.takeIf(String::isNotBlank) }
         fun reply(text: String, ok: Boolean = true) = Reply(text, ok = ok, card = cards.firstOrNull(), moreCards = cards.drop(1))
         return when (result) {
             is AgentResult.Answer -> {
@@ -222,9 +226,10 @@ internal class AgentAnswers(
                 log.holds += Privacy.ofAction(asked.action)
                 val service = OnlineService.entries.firstOrNull { it.host == asked.consent }
                 // what the model wrote before it asked stays. The question itself is the app's, from the checked arguments: the panel shows it
-                reply(PlainText.of(host.text.state.value.text))
-                    .copy(question = texts.withYes(service?.let { lookups.question(it, host.locale) } ?: texts.question(asked.action, asked.args), asked), informed = result.informed, asks = asked.id)
-                    .also { questions.ask(AgentQuestions.Asked(asked, host.lang, conv.window)) }
+                val before = PlainText.of(host.text.state.value.text)
+                // after a tick the user may have said something new already. The question is closed then, but what the tick did is told
+                if (!questions.ask(AgentQuestions.Asked(asked, host.lang, conv.window))) reply(before.ifBlank { named.joinToString(" ") }).copy(informed = result.informed)
+                else reply(before).copy(question = texts.withYes(service?.let { lookups.question(it, host.locale) } ?: texts.question(asked.action, asked.args), asked), informed = result.informed, asks = asked.id)
             }
             is AgentResult.Failed -> {
                 log.route = "ai_failed"; log.netPath += " failed: ${result.error}"
@@ -234,7 +239,6 @@ internal class AgentAnswers(
                 // lookups change nothing: after them there is nothing to be careful about when the user asks again
                 val begun = done.actions.any { it.changes } || broken && host.acted
                 val worked = done.actions.any { it.changes && it.ok } || broken && host.succeeded
-                val named = shown.filter { it.action.changes }.mapNotNull { it.reply?.text?.takeIf(String::isNotBlank) }
                 if (!begun) failed(texts, result.error).copy(card = cards.firstOrNull(), moreCards = cards.drop(1))
                 else reply(texts.failedAfter(result.error, named, worked), ok = false).copy(remedy = remedy(texts, result.error))
             }

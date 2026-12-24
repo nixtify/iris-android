@@ -31,8 +31,17 @@ internal class AgentQuestions(private val core: () -> String? = CoreBridge::open
     /** What the last answer ended with, as the app sees it: it also reminds of a question without the core, which calls it an old one then. */
     @Volatile private var saidLast: String? = null
 
-    /** The turn ended with the question [asked], and its window shows it from now on. */
-    fun ask(asked: Asked) { update(null); places.update { all -> all.filterNot { it.id == asked.id } + asked } }
+    /**
+     * The turn ended with the question [asked], and its window shows it from now on. False: the core has closed it meanwhile, because
+     * something new was said before anybody could see it ([begin]). Then it is not shown either.
+     */
+    fun ask(asked: Asked): Boolean {
+        val open = listed()
+        update(open)
+        if (open.none { it.id == asked.id }) return false
+        places.update { all -> all.filterNot { it.id == asked.id } + asked }
+        return true
+    }
 
     /** Iris answered, and her answer ended with the question [id], or with none. */
     fun said(id: String?) { saidLast = id }

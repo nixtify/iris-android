@@ -76,6 +76,14 @@ class AgentQuestionsTest {
         questions.begin()
     }
 
+    /** What came after a tick while the user had said something new already: [AgentQuestions.begin] closed it, and it is not shown any more. */
+    @Test fun whatIsClosedBeforeItIsShownStaysAway() {
+        open = """[{"id":"a","asked":true}]"""
+        assertTrue(questions.ask(asked("a", chat)))
+        assertFalse(questions.ask(asked("b", chat)))
+        assertEquals("a", shown().id)
+    }
+
     /** Without the core the app can remind of a question; to the core it is an old one then. */
     @Test fun aReminderMakesItTheLastThingSaid() {
         open = """[{"id":"a","asked":false,"yes_text":"Ja, löschen"}]"""
