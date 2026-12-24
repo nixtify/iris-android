@@ -46,6 +46,7 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Mood
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material.icons.outlined.RecordVoiceOver
@@ -93,6 +94,7 @@ private val SettingsLooks = listOf(
     SettingsLook("voice", R.string.voice_title, R.string.voice_desc, Icons.Outlined.RecordVoiceOver, OrionAccent.Orange, MaterialShapes.Sunny),
     SettingsLook("ai", R.string.ai_title, R.string.ai_desc, Icons.Outlined.AutoAwesome, OrionAccent.Green, MaterialShapes.Gem),
     SettingsLook("services", R.string.services_title, R.string.services_desc, Icons.Outlined.Extension, OrionAccent.Pink, MaterialShapes.Cookie6Sided),
+    SettingsLook("persona", R.string.persona_title, R.string.persona_desc, Icons.Outlined.Mood, OrionAccent.Fuchsia, MaterialShapes.Puffy),
     SettingsLook("memory", R.string.memory_title, R.string.memory_desc, Icons.Outlined.Psychology, OrionAccent.Teal, MaterialShapes.Pentagon),
     SettingsLook("favorites", R.string.fav_title, R.string.fav_desc, Icons.Outlined.Star, OrionAccent.Yellow, MaterialShapes.SoftBurst),
     SettingsLook("storage", R.string.settings_storage, null, Icons.Outlined.Storage, OrionAccent.Indigo, MaterialShapes.Cookie12Sided),
@@ -107,7 +109,8 @@ val LocalSettingsAccent = compositionLocalOf<Color?> { null }
 /**
  * A settings page, laid out like Orion ui/Settings.kt Page: it opens on a tinted hero with a turning shape and the title in
  * display type, and everything scrolls together, hero included. A page whose title names a hub category takes that
- * category's accent, shape and description and grows out of its hub tile; any other page gets a plain hero in the theme's colour.
+ * category's accent, shape and description and grows out of its hub tile. A page below such a page names it in [partOf] and looks
+ * like it, with a [description] of its own. Any other page gets a plain hero in the theme's colour.
  * What the page says in its [bar] comes up at the bottom edge, above the keyboard.
  */
 @Composable
@@ -115,22 +118,26 @@ fun SettingsScreenScaffold(
     title: String,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
+    partOf: SettingsLook? = null,
+    description: String? = null,
     actions: @Composable RowScope.() -> Unit = {},
     bar: SnackbarHostState? = null,
     content: @Composable () -> Unit
 ) {
-    val look = SettingsLooks.firstOrNull { stringResource(it.title) == title }
+    val category = SettingsLooks.firstOrNull { stringResource(it.title) == title }
+    val look = partOf ?: category
+    val desc = description ?: category?.desc?.let { stringResource(it) }.orEmpty()
     val accent = look?.accent ?: MaterialTheme.colorScheme.primary
     val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     CompositionLocalProvider(LocalSettingsAccent provides accent) {
-        Box(modifier.orionSharedBounds(look?.let { "settings-${it.key}" }).fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding()) {
+        Box(modifier.orionSharedBounds(category?.let { "settings-${it.key}" }).fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding()) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 40.dp),
             ) {
                 item(key = "hero") {
                     OrionPageHero(
-                        look?.icon ?: Icons.Outlined.Settings, title, look?.desc?.let { stringResource(it) }.orEmpty(), accent,
+                        look?.icon ?: Icons.Outlined.Settings, title, desc, accent,
                         look?.shape ?: MaterialShapes.Cookie9Sided, topInset = statusBar,
                     ) {
                         Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
