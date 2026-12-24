@@ -46,19 +46,33 @@ class NoteText(text: String = "", private val reader: CoroutineDispatcher = Disp
 
     /** Begins to write at [place], a position in [text]; at the end without one. */
     suspend fun write(place: Int = Int.MAX_VALUE) {
-        finish()
-        val note = read ?: readAside(settled).also { read = it }
-        val at = place.coerceIn(0, note.text.length)
-        val range = Part.around(note, at)
-        val typed = note.text.substring(range.first, range.last + 1)
-        part = Part(range.first, range.last + 1, typed, at - range.first, readAside(typed.replace("\r\n", "\n")), note.text.usesWindowsBreaks())
+        while (true) {
+            finish()
+            val note = read ?: readAside(settled).also { read = it }
+            val at = place.coerceIn(0, note.text.length)
+            val range = Part.around(note, at)
+            val typed = note.text.substring(range.first, range.last + 1)
+            val marks = readAside(typed.replace("\r\n", "\n"))
+            // a tick, or a second tap, while it was read
+            if (part != null || read !== note) continue
+            part = Part(range.first, range.last + 1, typed, at - range.first, marks, note.text.usesWindowsBreaks())
+            return
+        }
     }
 
-    /** Shows the note rendered again. Until it has been read, the field stays. */
+    /** Shows the note rendered again. Until it has been read, the field stays, and what is typed meanwhile is read once more. */
     suspend fun finish() {
         val writing = part ?: return
-        writing.takeOver()
-        load(text)
+        while (true) {
+            val now = latest()
+            val new = readAside(now)
+            if (part !== writing) return
+            if (latest() != now) continue
+            settled = now
+            read = new
+            part = null
+            return
+        }
     }
 
     /** Ticks the box at [check], outside of what is being written. When the line is another one by now, the note is read anew instead. */

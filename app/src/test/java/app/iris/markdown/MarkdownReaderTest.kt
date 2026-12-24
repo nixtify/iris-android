@@ -10,7 +10,11 @@ import app.iris.markdown.Marker.Check
 import app.iris.markdown.Marker.Number
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.ints.shouldBeLessThanOrEqual
 import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.withTimeout
 
 internal val Body.shown: Shown? get() = when (this) {
     is Body.Words -> shown

@@ -6,7 +6,11 @@ import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.ints.shouldBeLessThan
 import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Runnable
+import kotlinx.coroutines.runBlocking
+import kotlin.coroutines.CoroutineContext
 
 class NoteTextTest : StringSpec({
     suspend fun note(text: String) = NoteText(reader = Dispatchers.Unconfined).apply { load(text) }
@@ -84,6 +88,23 @@ class NoteTextTest : StringSpec({
         after("a **bX** c") shouldBe "**bX**"
         after("a **b** cX") shouldBe "**b**"
         after("c") shouldBe ""
+    }
+    "what is typed or ticked while the note is being read is not lost" {
+        var meanwhile: (() -> Unit)? = null
+        val reader = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) { block.run(); meanwhile?.also { meanwhile = null }?.invoke() }
+        }
+        val note = NoteText(reader = reader)
+        note.load("- [ ] eins\nzwei")
+        meanwhile = { runBlocking { note.tick(note.checks()[0]) } }
+        note.write()
+        note.latest() shouldBe "- [x] eins\nzwei"
+        meanwhile = { note.part!!.field.edit { append(" drei") } }
+        note.finish()
+        note.isWriting shouldBe false
+        note.text shouldBe "- [x] eins\nzwei drei"
+        note.read!!.text shouldBe note.text
+        meanwhile shouldBe null
     }
     "undo takes back a button and what was written" {
         val note = note("eins")

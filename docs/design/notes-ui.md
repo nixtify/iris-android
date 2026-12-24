@@ -68,11 +68,14 @@ Er und seine Unterordner sind in der Auswahl gesperrt.
 - **"Fertig"** und Zurück beenden das Bearbeiten, ein zweites Zurück verlässt die Notiz. Einen Knopf zum Speichern gibt es
   nicht. Neben dem Pfeil steht "Gespeichert", beim Schreiben "Speichert …", bei einem Fehler "Nicht gespeichert" mit
   "Erneut" in `error`.
-- **Text:** `bodyLarge`, Titel `headlineMedium`, Überschriften in drei Größen (`titleLarge`, `titleMedium`,
-  `titleSmall`), tiefere Ebenen wie die dritte. Zitat mit 3-dp-Strich in `primary`, Code in `surfaceContainerHigh`.
+- **Text:** `bodyLarge`, Titel `headlineMedium`, Überschriften in drei Größen (`headlineSmall`, `titleLarge`,
+  `titleMedium`), tiefere Ebenen wie die dritte; `titleSmall` wäre kleiner als der Text darunter. Zitat mit 3-dp-Strich in `primary`, Code in `surfaceContainerHigh`.
 - **Markdown-Zeichen** stehen beim Bearbeiten blass da (`outline`). Eine Ausnahme sind Haken: `- [ ]` bleibt im Text und
   behält seine Breite, darüber wird ein Kästchen gezeichnet. So springt der Cursor nicht, und niemand liest eckige
-  Klammern. Ob das im Textfeld sauber geht, ist **nicht geprüft**; das klärt 2.3b zuerst, sonst stehen auch diese Zeichen blass da.
+  Klammern. Eine lange Zeile einer Liste läuft beim Bearbeiten unter dem Zeichen weiter, erst beim Lesen steht sie
+  eingerückt: Das Textfeld von Compose setzt nach jedem Absatz mit eigenem Einzug eine leere Zeile.
+- **Lange Notizen:** Ab 12.000 Zeichen ist beim Bearbeiten nur der Abschnitt um den Cursor (etwa 8.000 Zeichen) ein Textfeld,
+  der Rest bleibt gerendert; ein Tipp dorthin verschiebt den Abschnitt. Ein Feld mit 100 KB brauchte je Buchstabe 60 bis 100 ms (gemessen auf einem Rechner, nicht auf einem Handy).
 - **Haken** haben beim Lesen eine 48 dp hohe Zeile. Beim Bearbeiten richtet sich die Zeile nach dem Text, die Tippfläche
   bleibt mindestens 48 dp breit. Erledigtes ist durchgestrichen und `onSurfaceVariant`.
 
