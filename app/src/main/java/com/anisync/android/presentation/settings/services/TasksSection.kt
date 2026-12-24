@@ -85,6 +85,7 @@ fun TasksSection(state: ServicesUiState, viewModel: ServicesViewModel) {
             confirmEnabled = !state.tasksBusy && url.isNotBlank() && user.isNotBlank() && viewModel.tasksPassword.isNotBlank(),
             onConfirm = { viewModel.saveTasks(url, user); dialog = false },
             onDismiss = { viewModel.tasksPassword = ""; dialog = false },
+            secure = true,
         ) {
             IrisTextField(url, { url = it }, stringResource(R.string.tasks_url))
             IrisTextField(user, { user = it }, stringResource(R.string.untis_user))
