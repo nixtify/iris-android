@@ -83,11 +83,9 @@ internal class AndroidPhone(private val context: Context, private val actions: H
         "ring_reminder" to { access.notificationsAllowed(EntryKind.REMINDER) },
         "ring_exact" to { access.onTime() },
         // always there: each asks the user, or says what is missing, when it is used
-        "schedule" to { true }, "device" to { true }, "media" to { true }, "apps" to { true }, "lookups" to { true },
+        "schedule" to { true }, "device" to { true }, "media" to { true }, "apps" to { true }, "lookups" to { true }, "timer_sequence" to { true },
         // the core has these names, but no action of it needs them from this app
         "http" to { false }, "location" to { false },
-        // steps that run one after the other (2.11): they ring, but nothing on the screen shows or changes them yet
-        "timer_sequence" to { false },
     )
 
     /** A name this version of the app does not know: nothing is promised for it. */
