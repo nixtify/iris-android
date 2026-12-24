@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.first
  * - It makes room: when a line comes or the newest one grows, the chat no longer fits under the open header, and the reader
  *   follows the newest line. Opened again by hand, it stays until the next new line.
  * - While the keyboard is there, it is the bar, and afterwards what it was before.
+ * - When the chat starts empty again after a pause, it opens.
  * - A question in the preview panel closes it: while that is open it is the bar, and it does not open by itself after it.
  *
  * Everything else is the finger's and [CollapsibleHeaderState]'s.
@@ -87,6 +88,14 @@ class TodayState internal constructor(settled: Boolean, byHand: Boolean, openPx:
         } finally {
             named = false
         }
+    }
+
+    /** The chat starts empty, with the day open, whatever the header was before. A hand that comes first is not disturbed. */
+    internal suspend fun startAgain() {
+        touched = false
+        snapshotFlow { dayMeasured && decided && !held }.first { it }
+        if (!touched && !header.isOpen) { openingItself = true; header.expand() }
+        byHand = false
     }
 
     internal suspend fun noticeHands() {

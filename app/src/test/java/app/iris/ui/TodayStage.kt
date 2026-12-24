@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
@@ -35,14 +36,20 @@ import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.iris.assistant.ChatCard
 import app.iris.assistant.WeatherKind
+import app.iris.history.EarlierChat
 import app.iris.skills.Glance
+import app.iris.ui.earlier.PullToEarlier
+import app.iris.ui.earlier.rememberPullToEarlier
 import app.iris.ui.header.HeaderReopen
 import app.iris.ui.motion.LocalMotionLevel
 import app.iris.ui.motion.MotionLevel
+import app.iris.ui.preview.PanelQuestion
+import app.iris.ui.preview.PreviewPanelSlot
 import app.iris.ui.today.ChatWithToday
 import com.anisync.android.data.AppSettings
 import com.anisync.android.data.NavBarStyle
@@ -73,6 +80,14 @@ class TodayStage(private val compose: ComposeContentTestRule, private val settin
     var level by mutableStateOf(MotionLevel.FULL)
     var reopen by mutableStateOf(HeaderReopen.AtOldest)
     var weeks = 0
+    /** The talks before the lines, and the start of the chat as the app marks it. */
+    var earlier: EarlierChat? = null
+    var start by mutableStateOf<Long?>(null)
+    /** What the preview panel asks; [asStrip]: in one row, because the chat starts empty. */
+    internal var question by mutableStateOf<PanelQuestion?>(null)
+    var asStrip by mutableStateOf(false)
+    var pull: PullToEarlier? = null
+    var card: @Composable (ChatCard) -> Unit = {}
     lateinit var list: LazyListState
     lateinit var follow: ChatFollow
     private var ids = 0L
@@ -81,11 +96,12 @@ class TodayStage(private val compose: ComposeContentTestRule, private val settin
         CompositionLocalProvider(LocalAppSettings provides settings, LocalMotionLevel provides level, LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
             AppTheme(darkTheme = dark, dynamicColor = false, amoled = amoled) {
                 list = rememberLazyListState(); follow = rememberChatFollow()
+                pull = earlier?.let { rememberPullToEarlier(it, list, follow) }
                 val page = MaterialTheme.colorScheme.background
                 // The keyboard's place, as the insets would tell it.
                 val below = if (keyboard) 260.dp else keyboardRest.dp
                 ChatWithToday(
-                    glance, list, follow, keyboard, bottom.dp, panel, reopen, onWeek = { weeks++ },
+                    glance, list, follow, keyboard, bottom.dp, panel || question != null && !asStrip, reopen, pull, start, onWeek = { weeks++ },
                     modifier = Modifier.background(page).testTag("screen"),
                     actions = {
                         IconButton({}) { Icon(Icons.Outlined.NotificationsActive, "Erinnerungen") }
@@ -94,12 +110,13 @@ class TodayStage(private val compose: ComposeContentTestRule, private val settin
                     },
                 ) { top ->
                     Box(Modifier.fillMaxSize()) {
-                        ConversationList(lines, PaddingValues(16.dp, top + 8.dp, 16.dp, bottom.dp + below), {}, {}, Modifier.fillMaxSize().testTag("list"), list, follow)
+                        ConversationList(lines, PaddingValues(16.dp, top + 8.dp, 16.dp, bottom.dp + below), { card(it) }, {}, Modifier.fillMaxSize().testTag("list"), list, follow, earlier, pull)
                         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(128.dp + below).background(Brush.verticalGradient(listOf(Color.Transparent, page))))
                         FloatingControls(
                             composer = { FloatingComposer("", {}, {}, NavBarStyle.FLOATING, 28f, it) }, mic = { FloatingMicButton(false, {}, it) },
                             style = NavBarStyle.FLOATING, cornerRadius = 28f, modifier = Modifier.align(Alignment.BottomCenter), bottomInset = below,
                         )
+                        PreviewPanelSlot(question, 500.dp, keyboard, {}, {}, Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = 80.dp + below), asStrip) { asStrip = false }
                         if (keyboard) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(below).background(MaterialTheme.colorScheme.surfaceContainerHighest))
                     }
                 }
@@ -134,7 +151,11 @@ class TodayStage(private val compose: ComposeContentTestRule, private val settin
     private fun touch(block: TouchInjectionScope.() -> Unit) = compose.onNodeWithTag("screen").performTouchInput(block)
     fun grab(up: Boolean) = touch { down(center); moveBy(Offset(0f, if (up) -viewConfiguration.touchSlop else viewConfiguration.touchSlop)) }
     fun move(dp: Float) = touch { repeat(10) { moveBy(Offset(0f, dp.dp.toPx() / 10)) } }
-    fun release() { touch { advanceEventTime(300); moveBy(Offset.Zero); up() }; settle() }
+    /** The system takes the finger away. */
+    fun cancel() { touch { cancel() }; settle() }
+    fun fling(dp: Float, ms: Long) { touch { swipe(center, center + Offset(0f, dp.dp.toPx()), ms) }; settle() }
+    fun releaseOnly() = touch { advanceEventTime(300); moveBy(Offset.Zero); up() }
+    fun release() { releaseOnly(); settle() }
     fun drag(dp: Float) { grab(dp < 0); move(dp); release() }
 
     companion object {

@@ -1,7 +1,6 @@
 package com.anisync.android.presentation.home.cards
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,7 +43,7 @@ fun GlanceCard(glance: Glance, modifier: Modifier = Modifier, onWeek: (() -> Uni
         Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(glance.date, if (kind != null) Modifier.padding(end = SunRoom).onSky() else Modifier, color = soft, fontSize = 14.sp)
             if (w != null) {
-                Row(Modifier.fillMaxWidth().let { m -> if (onWeek != null) m.clickable(onClickLabel = stringResource(R.string.glance_week_action), onClick = onWeek) else m }, verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween) {
+                Row(Modifier.fillMaxWidth().let { m -> if (onWeek != null) m.cardTap(stringResource(R.string.glance_week_action), onClick = onWeek) else m }, verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(Modifier.weight(1f)) {
                         Text(w.city, Modifier.onSky(), color = fg, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                         Text(w.condition, Modifier.onSky(), color = soft, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

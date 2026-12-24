@@ -8,6 +8,8 @@ import app.iris.agent.FakeModel
 import app.iris.assistant.Assistant
 import app.iris.assistant.VoiceOutput
 import app.iris.core.CoreBridge
+import app.iris.history.ChatHistory
+import app.iris.history.NoHistory
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
 import app.iris.local.LocalStore
@@ -25,7 +27,7 @@ import org.junit.Assert.assertTrue
 import org.robolectric.shadows.ShadowLooper
 
 /** One chat with the whole app behind it, a played model, and one note that can be deleted. */
-internal class ChatStage {
+internal class ChatStage(private val history: ChatHistory = NoHistory) {
     val context: Application = ApplicationProvider.getApplicationContext()
     val store = LocalStore(context)
     val model = FakeModel(context)
@@ -46,7 +48,7 @@ internal class ChatStage {
     /** For the core, which lets a question lapse after ten. */
     fun elevenMinutesPass() { val now = (CoreBridge.clockForTests?.invoke() ?: System.currentTimeMillis()) + 11 * 60_000; CoreBridge.clockForTests = { now } }
 
-    fun window(name: String) = HomeViewModel(SpeechInput(context), assistant, VoiceOutput(context), context, AppSettings(context)).also { screens.put(name, it) }
+    fun window(name: String) = HomeViewModel(SpeechInput(context), assistant, VoiceOutput(context), context, AppSettings(context), history).also { screens.put(name, it) }
 
     /** What the panel of the chat shows. */
     val panel: PanelQuestion? get() = chat.preview.value

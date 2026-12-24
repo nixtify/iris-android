@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.AnchoredDraggableState
 import androidx.compose.foundation.gestures.DraggableAnchors
 import androidx.compose.foundation.gestures.Orientation
@@ -75,9 +76,10 @@ internal object PanelMeasures {
 /**
  * The place of the panel between chat and input bar. Shows [asked], fades over to the next question and leaves when there is none.
  * What is on its way out takes no taps. [room]: the height between the top bar and the input bar, of which the slot also takes the gap below.
+ * [closed]: only one row of it, until the user opens it ([onOpen]).
  */
 @Composable
-internal fun PreviewPanelSlot(asked: PanelQuestion?, room: Dp, keyboard: Boolean, onConfirm: (String) -> Unit, onCancel: (String) -> Unit, modifier: Modifier = Modifier) {
+internal fun PreviewPanelSlot(asked: PanelQuestion?, room: Dp, keyboard: Boolean, onConfirm: (String) -> Unit, onCancel: (String) -> Unit, modifier: Modifier = Modifier, closed: Boolean = false, onOpen: () -> Unit = {}) {
     val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val moves = IrisMotion.level.moves
     val resize = MaterialTheme.motionScheme.defaultSpatialSpec<androidx.compose.ui.unit.IntSize>()
@@ -98,13 +100,13 @@ internal fun PreviewPanelSlot(asked: PanelQuestion?, room: Dp, keyboard: Boolean
         // as wide as the panel, so that the place only ever changes its height
         if (shown == null) return@AnimatedContent Spacer(Modifier.fillMaxWidth())
         val live = shown.question.id == asked?.question?.id
-        PreviewPanel(shown, room - PanelMeasures.Gap, keyboard, { if (live) onConfirm(shown.question.id) }, { if (live) onCancel(shown.question.id) }, Modifier.padding(bottom = PanelMeasures.Gap).then(if (live) Modifier else Modifier.clearAndSetSemantics {}))
+        PreviewPanel(shown, room - PanelMeasures.Gap, keyboard, { if (live) onConfirm(shown.question.id) }, { if (live) onCancel(shown.question.id) }, Modifier.padding(bottom = PanelMeasures.Gap).then(if (live) Modifier else Modifier.clearAndSetSemantics {}), closed && live) { if (live) onOpen() }
     }
 }
 
 /** What Iris wants to do, for the user to confirm or to cancel. It is no dialog: chat, input bar and microphone stay in use beside it. */
 @Composable
-internal fun PreviewPanel(asked: PanelQuestion, room: Dp, keyboard: Boolean, onConfirm: () -> Unit, onCancel: () -> Unit, modifier: Modifier = Modifier) {
+internal fun PreviewPanel(asked: PanelQuestion, room: Dp, keyboard: Boolean, onConfirm: () -> Unit, onCancel: () -> Unit, modifier: Modifier = Modifier, closed: Boolean = false, onOpen: () -> Unit = {}) {
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
     val compact = configuration.screenWidthDp < PanelMeasures.COMPACT_WIDTH || LocalDensity.current.fontScale >= PanelMeasures.COMPACT_FONT
@@ -116,6 +118,7 @@ internal fun PreviewPanel(asked: PanelQuestion, room: Dp, keyboard: Boolean, onC
     LaunchedEffect(asked.question.id) { delay(PanelMeasures.UNTOUCHED_MS); settled = true }
 
     var wish by rememberSaveable(asked.question.id) { mutableStateOf(PanelSize.PART) }
+    fun wants(size: PanelSize) { wish = size; if (closed && size != PanelSize.STRIP) onOpen() }
     var sizes by remember(asked.question.id) { mutableStateOf<PanelSizes?>(null) }
     val drag = remember(asked.question.id) { AnchoredDraggableState(PanelSize.PART) }
     val scope = rememberCoroutineScope()
@@ -131,15 +134,16 @@ internal fun PreviewPanel(asked: PanelQuestion, room: Dp, keyboard: Boolean, onC
         onDragStopped = { velocity ->
             val heights = sizes?.heights.orEmpty()
             val to = settleAt(heights, drag.requireOffset(), -velocity) ?: return@draggable
-            wish = to
+            wants(to)
             scope.launch { go(to) }
         },
     )
+    val opens = if (closed && !keyboard) Modifier.clickable(onClickLabel = stringResource(R.string.preview_open)) { wants(PanelSize.PART) } else Modifier
     val order = sizes?.heights?.keys?.sorted().orEmpty()
     val at = order.indexOf(size)
     val resize = listOf(R.string.preview_larger to at + 1, R.string.preview_smaller to at - 1).mapNotNull { (label, next) ->
         val to = order.getOrNull(next)?.takeIf { at >= 0 } ?: return@mapNotNull null
-        CustomAccessibilityAction(stringResource(label)) { wish = to; true }
+        CustomAccessibilityAction(stringResource(label)) { wants(to); true }
     }
 
     val rim by animateColorAsState(if (asked.phase == PanelPhase.ASKED) MaterialTheme.colorScheme.primary else Color.Transparent, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "rim")
@@ -151,7 +155,7 @@ internal fun PreviewPanel(asked: PanelQuestion, room: Dp, keyboard: Boolean, onC
     ) {
         // Both looks are always there, because the open one has to be measured to know whether it fits. Only one can be seen, touched and read out.
         Layout(listOf(
-            { Box(dragged.unseen(!strip)) { PanelStrip(asked, preview, words, compact, settled, onConfirm, onCancel, speaks = strip && keyboard, takesFocus = strip && !keyboard) } },
+            { Box(dragged.then(opens).unseen(!strip)) { PanelStrip(asked, preview, words, compact, settled, onConfirm, onCancel, speaks = strip && keyboard, takesFocus = strip && !keyboard) } },
             { Box(dragged.unseen(strip)) { PanelHead(asked, preview, words, compact) } },
             { Box(Modifier.unseen(strip)) { PanelContent(preview, compact) } },
             { Box(Modifier.unseen(strip)) { PanelFoot(asked, compact, settled, onConfirm, onCancel, takesFocus = !strip) } },
@@ -163,7 +167,7 @@ internal fun PreviewPanel(asked: PanelQuestion, room: Dp, keyboard: Boolean, onC
             val frame = head.height + foot.height
             val now = panelSizes(
                 room.roundToPx(), PanelMeasures.Chat.roundToPx(), row.height, frame,
-                contentPart.first().maxIntrinsicHeight(constraints.maxWidth), least.roundToPx(), keyboard, wish,
+                contentPart.first().maxIntrinsicHeight(constraints.maxWidth), least.roundToPx(), keyboard, if (closed) PanelSize.STRIP else wish,
             )
             if (sizes != now) {
                 // the first time it stands right at once; later a change of the size itself is animated, see above

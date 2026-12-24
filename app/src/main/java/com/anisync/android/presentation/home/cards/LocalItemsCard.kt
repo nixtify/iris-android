@@ -1,6 +1,5 @@
 package com.anisync.android.presentation.home.cards
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -69,7 +68,7 @@ fun LocalItemsCard(card: ChatCard.LocalItems, onManage: () -> Unit) {
     val (accent, shape) = heroLook(kind)
     OrionCard(
         card.title, entryIcon(kind), accent, shape,
-        modifier = Modifier.clip(RoundedCornerShape(28.dp)).clickable(role = Role.Button, onClickLabel = stringResource(R.string.local_manage), onClick = onManage),
+        modifier = Modifier.clip(RoundedCornerShape(28.dp)).cardTap(stringResource(R.string.local_manage), Role.Button, onManage),
     ) {
         card.items.forEachIndexed { i, item ->
             if (kind == EntryKind.TIMER) TimerRow(item, named = !item.title.equals(card.title, true))

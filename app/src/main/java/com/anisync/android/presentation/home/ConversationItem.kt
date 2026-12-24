@@ -86,10 +86,10 @@ private fun saidBy(line: Line): String {
     return stringResource(if (line.speaker == Speaker.USER) R.string.chat_said_by_you else R.string.chat_said_by_iris, time)
 }
 
-/** A stop of TalkBack: who, when, and the text. It reads Iris's answer by itself, once, when it is finished; while it grows, by touch only. */
+/** A stop of TalkBack: who, when, and the text. It reads Iris's answer by itself, once, when it is finished; while it grows, and in an earlier talk, by touch only. */
 private fun Modifier.readInOneGo(line: Line, said: String): Modifier = semantics(mergeDescendants = true) {
     if (line.speaks) contentDescription = said
-    if (line.speaker == Speaker.IRIS && !line.working) liveRegion = LiveRegionMode.Polite
+    if (line.speaker == Speaker.IRIS && !line.working && !line.past) liveRegion = LiveRegionMode.Polite
 }
 
 /** A notice as docs/DESIGN.md has it: one line on its own surface, not a bubble, because nobody said it. */

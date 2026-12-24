@@ -4,6 +4,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
+/** Where a talk begins: when, and what it is about. */
+data class TalkStart(val at: java.time.Instant, val title: String)
+
 /** One line of the conversation. [fresh] is true only until its entrance animation has played. */
 class Line(
     val id: Long, val speaker: Speaker, text: String, var fresh: Boolean = false,
@@ -13,7 +16,12 @@ class Line(
     val notice: Boolean = false,
     /** When it was said; for an answer, when it was asked for. Only a screen reader names it. */
     val at: java.time.Instant = java.time.Instant.now(),
+    past: Boolean = false,
 ) {
+    /** From an earlier talk: its cards show how things were then, and nothing on them can be tapped. */
+    var past by mutableStateOf(past)
+    /** The line is the first of this talk. */
+    var opens by mutableStateOf<TalkStart?>(null)
     var text by mutableStateOf(text)
     var card by mutableStateOf(card)
     /** Further cards of an answer about several things. */
