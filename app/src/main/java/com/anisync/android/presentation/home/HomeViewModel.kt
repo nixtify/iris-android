@@ -27,6 +27,8 @@ class Line(
     card: app.iris.assistant.ChatCard? = null,
     /** Not an answer but why the next line comes from the phone: small, without a bubble. */
     val notice: Boolean = false,
+    /** When it was said; for an answer, when it was asked for. Only a screen reader names it. */
+    val at: java.time.Instant = java.time.Instant.now(),
 ) {
     var text by mutableStateOf(text)
     var card by mutableStateOf(card)
