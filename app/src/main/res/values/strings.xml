@@ -385,6 +385,7 @@
     <string name="ack_role_kvaesitso">Reference for the Tasks.org interface (Iris has its own adapter)</string>
     <string name="ack_role_minilm">Starting point of the Iris Brain, the network that understands your sentences (pruned to 6 layers, then trained further)</string>
     <string name="ack_role_onnx">Runs the Brain (the network that understands your sentences) on the phone</string>
+    <string name="ack_role_similar">Compares two versions of a text, for drafts and notes (in the core)</string>
     <string name="ack_role_audile">Song recognition: Iris starts this app when you ask what song is playing (it does the listening)</string>
     <string name="ack_role_kiyori">Anime tracker: your list, airing times, changes (own project)</string>
     <string name="ack_role_breezy">Source of the weather forecast</string>
