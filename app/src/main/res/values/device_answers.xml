@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- What the phone itself says when it answers without the language model: flashlight, battery, calculator, opening an app. -->
+<!-- What the phone itself says when it answers without the language model: flashlight, battery, calculator, opening an app, music, maps, system settings. -->
 <resources>
     <string name="device_flashlight_none">This phone has no flashlight I can reach.</string>
     <string name="device_flashlight_refused">Android did not let me switch the flashlight.</string>
@@ -23,4 +23,31 @@
         <item>Okay, %1$s.</item>
         <item>Sure, %1$s coming up.</item>
     </string-array>
+
+    <string name="device_music_sent">Media command sent. The player does not confirm execution.</string>
+    <string name="device_music_refused">I could not send the media command.</string>
+    <string name="device_music_asked">Asked your music app to play \"%1$s\". It decides what that finds.</string>
+    <string name="device_music_no_app">No music app answered that request.</string>
+
+    <string name="device_map_none">I could not find a maps app.</string>
+    <string-array name="device_map_opening">
+        <item>Looking up %1$s in your maps app.</item>
+        <item>Okay, opening %1$s on the map.</item>
+    </string-array>
+
+    <string name="device_weather_hours">The next hours in %1$s.</string>
+
+    <string name="device_setting_on">on</string>
+    <string name="device_setting_off">off</string>
+    <string name="device_setting_refused">I could not open the settings for %1$s.</string>
+    <string name="device_setting_wifi">Wi-Fi</string>
+    <string name="device_setting_internet">internet</string>
+    <string name="device_setting_mobile_data">mobile data</string>
+    <string name="device_setting_airplane">airplane mode</string>
+    <string name="device_setting_bluetooth">Bluetooth</string>
+    <string name="device_setting_sound">volume</string>
+    <string name="device_setting_location">location</string>
+    <string name="device_setting_nfc">NFC</string>
+    <string name="device_setting_battery_saver">battery saver</string>
+    <string name="device_setting_display">display</string>
 </resources>

@@ -46,19 +46,11 @@ class AgentCapabilityListTest {
          */
         val STILL_FORWARDED = setOf(
             // 0.4b
-            "weather.show",
-            "weather.forecast",
-            "weather.hourly",
-            "music.control",
             "song.recognize",
             "lyrics.show",
-            "navigation.start",
             "call.start",
-            "settings.open",
-            "settings.state",
             "favorite.list",
             "favorite.run",
-            "joke.tell",
 
             // 0.4c
             "anime.airing",

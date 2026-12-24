@@ -18,7 +18,8 @@ internal class RingNotice(private val context: Context, private val alarms: Ring
     private val manager get() = context.getSystemService(NotificationManager::class.java)
     private val access = RingAccess(context)
 
-    fun ensureChannels() {
+    /** [steps]: also the one for the steps of a sequence. It stands in the settings of Android only for those who have set a sequence. */
+    fun ensureChannels(steps: Boolean = false) {
         manager.createNotificationChannel(NotificationChannel(ReminderScheduler.REMINDERS, context.getString(R.string.local_reminders), NotificationManager.IMPORTANCE_HIGH))
         manager.createNotificationChannel(NotificationChannel(ReminderScheduler.TIMER_RING, context.getString(R.string.local_channel_timer_ring), NotificationManager.IMPORTANCE_HIGH).apply {
             setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
@@ -30,6 +31,18 @@ internal class RingNotice(private val context: Context, private val alarms: Ring
         manager.createNotificationChannel(NotificationChannel(ReminderScheduler.TIMER_RUNNING, context.getString(R.string.local_channel_timer_running), NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
         // The first version's timer channel made only a single notification sound.
         manager.deleteNotificationChannel("iris-timers")
+        if (steps) ensureStepChannel()
+    }
+
+    private fun ensureStepChannel() {
+        manager.createNotificationChannel(NotificationChannel(ReminderScheduler.TIMER_STEP, context.getString(R.string.sequence_channel), NotificationManager.IMPORTANCE_HIGH).apply {
+            // short, but as loud as an alarm: nobody looks at the phone between two exercises
+            setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
+                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+            enableVibration(true)
+            vibrationPattern = longArrayOf(0, 300, 150, 300)
+            setBypassDnd(false)
+        })
     }
 
     /** Rings [entry] for its time [dueAt]. False when Android does not let Iris show it. */
@@ -43,6 +56,36 @@ internal class RingNotice(private val context: Context, private val alarms: Ring
             builder.setFullScreenIntent(ringScreen(entry.id), true)
         }
         return post(entry.id, entry.kind, builder, insistent = entry.kind == EntryKind.TIMER && !longOver(dueAt, now))
+    }
+
+    /** One sound for the step of [entry] that has just begun, with its name. The countdown of the sequence stays below it. */
+    fun signalStep(entry: LocalEntry): Boolean {
+        val sequence = entry.sequence ?: return false
+        val text = context.getString(R.string.sequence_at, entry.title, SequenceText.place(context, sequence))
+        val builder = NotificationCompat.Builder(context, ReminderScheduler.TIMER_STEP)
+            .setSmallIcon(R.drawable.ic_local_reminder).setContentTitle(SequenceText.step(context, sequence)).setContentText(text)
+            .setContentIntent(alarms.openIris()).setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_ALARM).setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setTimeoutAfter(minOf(STEP_MILLIS, entry.durationMs))
+        return post(entry.id, EntryKind.TIMER, builder, insistent = false, slot = SIGNAL)
+    }
+
+    /**
+     * Rings because a step of [entry] was over at [dueAt] and the next one waits for the user. After five minutes it is quiet, and the
+     * sequence still waits: that says the notification of the running timer. Swiping it away ends only the sound.
+     */
+    fun ringWaiting(entry: LocalEntry, dueAt: Long): Boolean {
+        val sequence = entry.sequence ?: return false
+        val rings = !longOver(dueAt, System.currentTimeMillis())
+        val next = sequence.next?.name.orEmpty()
+        val text = if (next.isBlank()) SequenceText.name(context, entry) else context.getString(R.string.sequence_then, next)
+        val builder = builder(entry.id, EntryKind.TIMER, dueAt, text)
+            .setContentTitle(context.getString(R.string.sequence_step_over, SequenceText.step(context, sequence)))
+            .setDeleteIntent(null)
+            .addAction(0, context.getString(R.string.local_timer_resume), alarms.action(ReminderScheduler.ACTION_RESUME, entry.id))
+            .addAction(0, context.getString(R.string.local_timer_stop), alarms.action(ReminderScheduler.ACTION_DONE, entry.id))
+        if (rings) builder.setTimeoutAfter(RING_MILLIS).setFullScreenIntent(ringScreen(entry.id), true)
+        return post(entry.id, EntryKind.TIMER, builder, insistent = rings, slot = SIGNAL)
     }
 
     /**
@@ -95,13 +138,13 @@ internal class RingNotice(private val context: Context, private val alarms: Ring
             .addAction(0, context.getString(R.string.local_snooze), alarms.action(ReminderScheduler.ACTION_SNOOZE, id))
     }
 
-    private fun post(id: String, kind: EntryKind, builder: NotificationCompat.Builder, insistent: Boolean): Boolean {
+    private fun post(id: String, kind: EntryKind, builder: NotificationCompat.Builder, insistent: Boolean, slot: Int = NOTIFICATION): Boolean {
         if (!access.notificationsAllowed(kind)) return false
-        ensureChannels()
+        ensureChannels(steps = slot == SIGNAL)
         val notification = builder.build()
         // A timer keeps ringing until someone reacts, like a clock's.
         if (insistent) notification.flags = notification.flags or Notification.FLAG_INSISTENT
-        return try { manager.notify(id, NOTIFICATION, notification); true } catch (_: SecurityException) { false }
+        return try { manager.notify(id, slot, notification); true } catch (_: SecurityException) { false }
     }
 
     private fun time(at: Long, locked: Boolean): String {
@@ -118,6 +161,10 @@ internal class RingNotice(private val context: Context, private val alarms: Ring
 
     companion object {
         const val NOTIFICATION = 1
+        /** What a sequence signals on the way, beside its countdown. */
+        const val SIGNAL = 2
+        /** How long the name of the next step stands over everything else. */
+        private const val STEP_MILLIS = 15_000L
         /** How long a finished timer rings by itself. */
         const val RING_MILLIS = 5 * 60_000L
         /** From then on a notification names the time it was meant for. */

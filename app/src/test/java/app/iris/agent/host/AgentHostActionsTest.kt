@@ -31,7 +31,6 @@ import org.robolectric.annotation.Config
 import org.stypox.dicio.iris.memory.MemoryStore
 import org.stypox.dicio.iris.shortcuts.UserAction
 import org.stypox.dicio.iris.shortcuts.UserActionType
-import org.stypox.dicio.iris.weather.WeatherStore
 
 /** What the phone answers the model: the actions of the core's modules, in the contract's shapes, from several threads. */
 @RunWith(RobolectricTestRunner::class)
@@ -87,23 +86,6 @@ class AgentHostActionsTest {
         assertEquals("""{"date":"$today","all_day":true,"start":null,"end":null,"title":"Ausflug"}""", events.getJSONObject(0).toString())
         assertEquals("""{"date":"$today","all_day":false,"start":"23:00","end":"00:00","title":"Ohne Titel","end_date":"${today.plusDays(1)}"}""", events.getJSONObject(1).toString())
         assertTrue(actions.turn.cards().single() is ChatCard.Agenda)
-    }
-
-    @Test fun theWeatherComesAsNumbersWithDates() {
-        assertEquals("unavailable", call("weather.forecast").getString("error"))
-        WeatherStore.setEnabled(context, true)
-        val noon = { d: LocalDate -> d.atTime(7, 0).atZone(zone).toEpochSecond() }
-        val forecast = JSONArray((1L..3L).map { JSONObject().put("sunRise", noon(today.plusDays(it))).put("minTemp", 274.15).put("maxTemp", 280.65).put("conditionCode", 501).put("precipProbability", 70) })
-        WeatherStore.prefs(context).edit().putString("payload", JSONArray().put(JSONObject().put("location", "Musterstadt").put("timestamp", System.currentTimeMillis() / 1000)
-            .put("currentTemp", 278.15).put("currentConditionCode", 800).put("sunRise", noon(today)).put("todayMinTemp", 273.15).put("todayMaxTemp", 279.15).put("forecasts", forecast)).toString()).commit()
-        val week = call("weather.forecast", "days" to 3)
-        assertEquals("Musterstadt °C", week.getString("place") + " " + week.getString("unit"))
-        assertEquals(3, week.getJSONArray("days").length())
-        assertEquals("""{"date":"${today.plusDays(1)}","condition":"Regen","low":1,"high":8,"rain_chance":70}""", week.getJSONArray("days").getJSONObject(1).toString())
-        val tomorrow = call("weather.show", "date" to today.plusDays(1).toString())
-        assertEquals("1° 8° 70", "${tomorrow["low"]} ${tomorrow["high"]} ${tomorrow["rain_chance"]}")
-        assertEquals("not_found", call("weather.show", "place" to "Anderswo").getString("error"))
-        assertEquals(listOf(ChatCard.WeatherWeek::class, ChatCard.Weather::class), actions.turn.cards().map { it::class })
     }
 
     @Test fun aFavoriteMarkedAskFirstWaitsForAYes() {

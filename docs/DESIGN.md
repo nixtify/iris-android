@@ -647,7 +647,8 @@ oder einem Symbol festzumachen.
 | Snackbar auf Einstellungsseiten ("Rückgängig", "Jetzt verwenden") | im Gerüst `SettingsScreenScaffold` (`bar`); Löschen mit "Rückgängig" über `UndoBar`; "Jetzt verwenden" kommt mit 1.21 | 1.24, 1.13c |
 | `FormatBar` (Leiste über der Tastatur) | steht, Teil von `NoteTextView` | 2.3b |
 | `TaskRow` (Eintrag, zeigt nur Gesetztes) | neu | 2.5a |
-| Sortierfenster (Notizen und Aufgaben) | neu | 2.3a |
+| `SortSheet`, `SearchPage`, `SelectionBar`, `DayWords` (`app.iris.ui.list`, für Notizen und Aufgaben) | stehen, noch auf keiner Seite | 2.3a |
+| `PageHeader` mit Knöpfen in der Leiste (`actions`), `headerStrip` unter Reitern und Pfad | steht | 2.3a |
 
 ## 13. Vorläufig entschieden
 
