@@ -31,7 +31,10 @@ class ContactsService(private val context: Context) {
     }
 
     /** Numbers of contacts whose name resembles [query] (fuzzy: speech recognition garbles names), best matches first. */
-    suspend fun find(query: String): List<ChatCard.Contacts.Entry> = withContext(Dispatchers.IO) {
+    suspend fun find(query: String): List<ChatCard.Contacts.Entry> = similar(query, entries())
+
+    /** Every number of every contact, each number once per contact. */
+    suspend fun entries(): List<ChatCard.Contacts.Entry> = withContext(Dispatchers.IO) {
         val rows = mutableListOf<Row>()
         try {
             context.contentResolver.query(
@@ -53,16 +56,9 @@ class ContactsService(private val context: Context) {
             IrisLog.w("Contacts", "no permission")
             return@withContext emptyList()
         }
-        val byContact = rows.groupBy { it.contactId }
-        val names = byContact.values.map { it.first().name }.distinct()
-        val ranked = FuzzyTitle.rank(query, names, limit = 3)
-        ranked.flatMap { name ->
-            byContact.values.filter { it.first().name == name }.flatMap { list ->
-                list.distinctBy { it.number.filter(Char::isDigit).takeLast(9) }.map {
-                    ChatCard.Contacts.Entry(it.name, it.number, typeLabel(it.type, it.label), it.photo)
-                }
-            }
-        }.take(6)
+        rows.groupBy { it.contactId }.values.flatMap { list ->
+            PhoneNumbers.distinct(list) { it.number }.map { ChatCard.Contacts.Entry(it.name, it.number, typeLabel(it.type, it.label), it.photo) }
+        }
     }
 
     private fun typeLabel(type: Int, custom: String?): String? = when (type) {
@@ -95,6 +91,10 @@ class ContactsService(private val context: Context) {
     enum class CallResult { DIRECT, DIALER, DIALER_ERROR, FAILED }
 
     companion object {
+        /** Those of [entries] whose name resembles [query], best matches first. */
+        fun similar(query: String, entries: List<ChatCard.Contacts.Entry>): List<ChatCard.Contacts.Entry> =
+            FuzzyTitle.rank(query, entries.map { it.name }.distinct(), limit = 3).flatMap { name -> entries.filter { it.name == name } }.take(6)
+
         /** What happened after the direct call was not placed. Pure, so the outcomes are tested. */
         fun fallback(permissionGranted: Boolean, directFailed: Boolean, dialerOpened: Boolean): CallResult = when {
             !dialerOpened -> CallResult.FAILED

@@ -13,7 +13,7 @@ import androidx.compose.material.icons.outlined.MoreTime
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.IconButtonDefaults
-import com.anisync.android.presentation.util.LocalAppSettings
+import app.iris.ui.motion.IrisMotion
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material.icons.outlined.Stop
@@ -79,7 +79,6 @@ fun rememberTimer(id: String): State<TimerNow> {
 @Composable
 fun TimerPanel(entry: LocalEntry, showTitle: Boolean, modifier: Modifier = Modifier) {
     val context = LocalContext.current.applicationContext
-    val motion by LocalAppSettings.current.bouncyAnimations.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val running = entry.pending && !entry.paused
@@ -97,7 +96,7 @@ fun TimerPanel(entry: LocalEntry, showTitle: Boolean, modifier: Modifier = Modif
             // The ring empties as the time runs; its wave rests while the timer is paused. Pause and resume sit in its middle.
             Box(Modifier.size(88.dp), contentAlignment = Alignment.Center) {
                 if (!ended && entry.durationMs > 0) {
-                    if (motion && !entry.paused) CircularWavyProgressIndicator(progress = progress, modifier = Modifier.fillMaxSize())
+                    if (IrisMotion.level.decorates && !entry.paused) CircularWavyProgressIndicator(progress = progress, modifier = Modifier.fillMaxSize())
                     else CircularProgressIndicator(progress = progress, modifier = Modifier.fillMaxSize())
                 }
                 if (ended) FilledIconButton(shapes = IconButtonDefaults.shapes(), onClick = { act { restart(it) } }, enabled = entry.durationMs > 0, modifier = Modifier.size(IconButtonDefaults.mediumContainerSize())) {

@@ -34,3 +34,19 @@ submodule at `core/` (`git submodule update --init core`). Building the app buil
 you need Rust (`rustup target add aarch64-linux-android`), `cargo install cargo-ndk` and an
 Android NDK. `cd core && cargo test` runs the core's tests on your machine without Android.
 See `docs/ARCHITECTURE_CORE.md`.
+
+## Something new the phone does for the model (a capability)
+
+An action with `exec = "host"` in one of the core's modules (`core/modules/<module>/module.toml`) is carried out here, by one class in
+`app/src/main/java/app/iris/capabilities/<module>/`:
+
+1. Implement `Capability`: `action` is the core's id, `run` calls a service in `app/iris/skills/` and gives back a `HostResult`. Its data and error
+   codes are the ones in the core's `docs/AI_INTEGRATION.md`, "What the phone returns". No sentences: the model writes them.
+2. Bind it in the module's own `<Module>Bindings.kt` (`@Binds @IntoSet`). There is no list to extend.
+3. An action with `risk = "read"` sets `endsWithTurn = true`: it ends at once when the user ends the turn, everything else is finished first. Catch
+   no `CancellationException` (a bare `catch (e: Exception)` does), or it goes on.
+4. Keep nothing between two calls; lookups run at the same time. `ambiguous` names its `choices`, and a call with exactly one of them hits.
+   Threads, the time limit and exceptions are handled in `Capabilities`.
+5. An offline answer calls the same capability and makes its sentence from the data (`DeviceAnswers`).
+6. Test success and every error (`AgentDeviceCapabilitiesTest`). `AgentCapabilityListTest` fails while an action of the core has no
+   capability. Tests that reach one run with `application = HiltTestApp::class`.

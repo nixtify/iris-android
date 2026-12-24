@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import app.iris.agent.AiConsent
+import app.iris.agent.KeyCheck
 import app.iris.agent.TestKeystore
 import com.anisync.android.R
 import com.anisync.android.data.AppSettings
@@ -27,6 +28,8 @@ import com.anisync.android.presentation.settings.ai.AiProviderViewModel
 import com.anisync.android.presentation.util.LocalAppSettings
 import com.anisync.android.ui.theme.AppTheme
 import java.io.File
+import java.io.IOException
+import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -54,11 +57,13 @@ class V2UiRenderTestAiConsentFlow {
     /** The online AI is on, OpenRouter is the assistant. */
     @Before fun setUp() {
         TestKeystore.install()
+        KeyCheck.clientForTests = OkHttpClient.Builder().addInterceptor { throw IOException("no route") }.build()
         LumoPreferences.setEnabled(context, true)
         IrisCloudPreferences.setProvider(context, CloudProviderId.OPENROUTER); AiConsent.give(context, CloudProviderId.OPENROUTER)
     }
 
     @After fun tearDown() {
+        KeyCheck.clientForTests = null
         LumoPreferences.setEnabled(context, false); AiConsent.withdraw(context)
         IrisCloudPreferences.setResearch(context, null, ""); IrisCloudPreferences.setProvider(context, CloudProviderId.OPENROUTER)
         context.getSharedPreferences("iris-cloud", Application.MODE_PRIVATE).edit().remove("custom-url").remove("custom-model").commit()

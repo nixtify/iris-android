@@ -2,42 +2,35 @@ package app.iris.agent.host
 
 import android.content.Context
 import app.iris.assistant.ChatCard
-import app.iris.skills.AppMatch
+import app.iris.capabilities.HostArgs
+import app.iris.capabilities.json
+import app.iris.capabilities.launch
 import app.iris.skills.ContactsService
 import app.iris.skills.ContactsService.CallResult
 import app.iris.skills.FavoritesService
 import app.iris.skills.FuzzyTitle
+import com.anisync.android.R
 import org.json.JSONObject
 import org.stypox.dicio.iris.shortcuts.UserAction
 import org.stypox.dicio.iris.shortcuts.UserActionType
 
-/** What takes the user somewhere else: an app, a call, a favorite. A name that fits several is asked back with the choices. */
-internal class LaunchActions(private val context: Context, private val offered: OfferedChoices) {
+/** What takes the user somewhere else: a call, a favorite, the app that recognises a song. A name that fits several is asked back with the choices. */
+internal class LaunchActions(private val context: Context) {
     private val favorites = FavoritesService(context)
     private val contacts = ContactsService(context)
 
     val actions: Map<String, HostAction> = mapOf(
-        "app.open" to { openApp(it.required("app")) },
         "song.recognize" to { recognizeSong() },
         "call.start" to { call(it.required("contact")) },
         "favorite.list" to { listFavorites() },
         "favorite.run" to { runFavorite(it.required("name")) },
     )
 
-    /** A favorite the user marked "ask first" waits for a yes, whoever asks for it. */
-    fun asksFirst(a: HostArgs): Boolean = favoritesFor(a.required("name")).singleOrNull()?.confirm == true
-
-    private fun HostTurn.openApp(name: String): JSONObject {
-        val apps = favorites.launchableApps()
-        val picked = offered.picked("app", name)?.let { choice -> apps.firstOrNull { it.first == choice } }
-        val candidates = if (picked != null) listOf(picked) else AppMatch.candidates(context, name, apps)
-        if (candidates.isEmpty()) return failure("not_found")
-        if (candidates.size > 1) {
-            show(ChatCard.Apps(candidates.map { (label, pkg) -> ChatCard.Apps.Item(label, null, pkg, null) }))
-            return offered.ambiguous("app", candidates.map { it.first })
-        }
-        return open(candidates.single())
-    }
+    /**
+     * A favorite the user marked "ask first" waits for a yes, whoever asks for it. When the name is only similar to it there is
+     * nothing to ask yet: [runFavorite] offers the real name, and the call with that one asks.
+     */
+    fun asksFirst(a: HostArgs): Boolean = (favorite(a.required("name")) as? Aim.Hit)?.value?.confirm == true
 
     /** Iris recognises nothing itself: the app Audile listens and shows the song. */
     private fun HostTurn.recognizeSong(): JSONObject =
@@ -53,30 +46,26 @@ internal class LaunchActions(private val context: Context, private val offered: 
 
     private suspend fun HostTurn.call(who: String): JSONObject {
         if (!contacts.permitted) return failure("denied")
-        fun name(e: ChatCard.Contacts.Entry) = e.name + e.label?.takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty()
-        val choice = offered.picked("contact", who)
-        // a choice reads "Name (Mobil)"; the search knows only the name
-        val found = contacts.find(choice?.substringBeforeLast(" (") ?: who)
-        val entry = found.firstOrNull { name(it) == choice } ?: when (found.size) {
-            0 -> return failure("not_found")
-            1 -> found.single()
-            else -> { show(ChatCard.Contacts(found)); return offered.ambiguous("contact", found.map(::name)) }
+        val aim = contactTargets(contacts.entries(), string(R.string.agent_contact_no_label)).aim(who) { all ->
+            val similar = ContactsService.similar(who, all.map { it.value })
+            similar.mapNotNull { entry -> all.firstOrNull { it.value == entry } }
+        }
+        val (entry, name) = when (aim) {
+            is Aim.Unknown -> return failure("not_found")
+            is Aim.Offer -> { if (aim.found.size > 1) show(ChatCard.Contacts(aim.found)); return ambiguous(aim.choices) }
+            is Aim.Hit -> aim
         }
         val result = contacts.call(entry.number)
         if (result == CallResult.FAILED) return failure("failed")
         showLeaving(ChatCard.Contacts(listOf(entry)))
         // without the call permission the dialer opens with the number, and the user still has to press call
-        return success().put("contact", name(entry)).apply { if (result != CallResult.DIRECT) put("dialer_opened", true) }
+        return success().put("contact", name).apply { if (result != CallResult.DIRECT) put("dialer_opened", true) }
     }
 
-    private fun favoritesFor(name: String): List<UserAction> {
-        val all = favorites.all()
-        offered.picked("favorite", name)?.let { choice -> all.filter { it.name == choice }.takeIf { it.isNotEmpty() }?.let { return it.take(1) } }
-        val exact = all.filter { a -> a.name.equals(name, true) || a.aliases.any { it.equals(name, true) } }
-        if (exact.isNotEmpty()) return exact
-        favorites.match(name)?.let { return listOf(it.action) }
-        val best = FuzzyTitle.best(name, all.map { it.name }) ?: return emptyList()
-        return all.filter { it.name == best }
+    private fun favorite(name: String): Aim<UserAction> = favoriteTargets(favorites.all()).aim(name) { all ->
+        val matched = favorites.match(name)?.action
+        val best = if (matched == null) FuzzyTitle.best(name, all.map { it.value.name }) else null
+        all.filter { if (matched != null) it.value.id == matched.id else it.value.name == best }
     }
 
     private fun HostTurn.listFavorites(): JSONObject {
@@ -86,11 +75,11 @@ internal class LaunchActions(private val context: Context, private val offered: 
     }
 
     private fun HostTurn.runFavorite(name: String): JSONObject {
-        val found = favoritesFor(name)
-        val action = when (found.size) {
-            0 -> return failure("not_found")
-            1 -> found.single()
-            else -> return offered.ambiguous("favorite", found.map { it.name })
+        val action = when (val aim = favorite(name)) {
+            is Aim.Unknown -> return failure("not_found")
+            // one that needs no yes opens for a similar name too: the answer says which one it was
+            is Aim.Offer -> aim.found.singleOrNull()?.takeIf { !it.confirm } ?: return ambiguous(aim.choices)
+            is Aim.Hit -> aim.value
         }
         if (!favorites.run(action)) return failure("failed")
         showLeaving(ChatCard.OpenedApp(action.name, action.app(), action.link()))

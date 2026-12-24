@@ -1,0 +1,145 @@
+package app.iris.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Checklist
+import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.TouchInjectionScope
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import app.iris.assistant.ChatCard
+import app.iris.assistant.WeatherKind
+import app.iris.skills.Glance
+import app.iris.ui.header.HeaderReopen
+import app.iris.ui.motion.LocalMotionLevel
+import app.iris.ui.motion.MotionLevel
+import app.iris.ui.today.ChatWithToday
+import com.anisync.android.data.AppSettings
+import com.anisync.android.data.NavBarStyle
+import com.anisync.android.presentation.home.ChatFollow
+import com.anisync.android.presentation.home.FloatingComposer
+import com.anisync.android.presentation.home.FloatingControls
+import com.anisync.android.presentation.home.FloatingMicButton
+import com.anisync.android.presentation.home.Line
+import com.anisync.android.presentation.home.Speaker
+import com.anisync.android.presentation.home.rememberChatFollow
+import com.anisync.android.presentation.util.LocalAppSettings
+import com.anisync.android.ui.theme.AppTheme
+import org.stypox.dicio.iris.overview.OverviewEvent
+
+/** The chat under its header as Home puts it together, with a day and lines moved by hand. Everything in it is invented. */
+class TodayStage(private val compose: ComposeContentTestRule, private val settings: AppSettings) {
+    val lines = mutableStateListOf<Line>()
+    var glance by mutableStateOf<Glance?>(null)
+    var keyboard by mutableStateOf(false)
+    /** What of the keyboard the list's bottom still has although it is gone: in the app the controls follow it down. */
+    var keyboardRest by mutableFloatStateOf(0f)
+    /** The list's bottom padding without the keyboard. */
+    var bottom by mutableFloatStateOf(112f)
+    var dark by mutableStateOf(false)
+    var amoled by mutableStateOf(false)
+    var fontScale by mutableFloatStateOf(1f)
+    var level by mutableStateOf(MotionLevel.FULL)
+    var reopen by mutableStateOf(HeaderReopen.AtOldest)
+    var weeks = 0
+    lateinit var list: LazyListState
+    lateinit var follow: ChatFollow
+    private var ids = 0L
+
+    @Composable fun Content() {
+        CompositionLocalProvider(LocalAppSettings provides settings, LocalMotionLevel provides level, LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+            AppTheme(darkTheme = dark, dynamicColor = false, amoled = amoled) {
+                list = rememberLazyListState(); follow = rememberChatFollow()
+                val page = MaterialTheme.colorScheme.background
+                // The keyboard's place, as the insets would tell it.
+                val below = if (keyboard) 260.dp else keyboardRest.dp
+                ChatWithToday(
+                    glance, list, follow, keyboard, bottom.dp, reopen, onWeek = { weeks++ },
+                    modifier = Modifier.background(page).testTag("screen"),
+                    actions = {
+                        IconButton({}) { Icon(Icons.Outlined.NotificationsActive, "Erinnerungen") }
+                        IconButton({}) { Icon(Icons.Outlined.Checklist, "Listen") }
+                        IconButton({}, Modifier.testTag("settings")) { Icon(Icons.Outlined.Settings, "Einstellungen") }
+                    },
+                ) { top ->
+                    Box(Modifier.fillMaxSize()) {
+                        ConversationList(lines, PaddingValues(16.dp, top + 8.dp, 16.dp, bottom.dp + below), {}, {}, Modifier.fillMaxSize().testTag("list"), list, follow)
+                        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(128.dp + below).background(Brush.verticalGradient(listOf(Color.Transparent, page))))
+                        FloatingControls(
+                            composer = { FloatingComposer("", {}, {}, NavBarStyle.FLOATING, 28f, it) }, mic = { FloatingMicButton(false, {}, it) },
+                            style = NavBarStyle.FLOATING, cornerRadius = 28f, modifier = Modifier.align(Alignment.BottomCenter), bottomInset = below,
+                        )
+                        if (keyboard) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(below).background(MaterialTheme.colorScheme.surfaceContainerHighest))
+                    }
+                }
+            }
+        }
+    }
+
+    fun show() { compose.setContent { Content() }; settle() }
+    fun settle() { compose.waitForIdle(); compose.mainClock.advanceTimeBy(1500); compose.waitForIdle() }
+    fun change(what: TodayStage.() -> Unit) { compose.runOnUiThread { what() }; settle() }
+
+    fun ask(text: String) { lines += Line(ids++, Speaker.USER, text) }
+    fun answer(text: String) { lines += Line(ids++, Speaker.IRIS, text) }
+    fun talk(turns: Int) = repeat(turns) { ask("Frage Nummer ${it + 1}?"); answer("Antwort Nummer ${it + 1}, in einem ganzen Satz.") }
+
+    /** In dp: the header's height as drawn, and where a line of the chat stands. */
+    val height: Float get() = compose.onNodeWithTag("today").getUnclippedBoundsInRoot().run { bottom - top }.value
+    fun top(tag: String): Float = compose.onNodeWithTag(tag).getUnclippedBoundsInRoot().top.value
+    /** Whether it is there for the eye and for a screen reader; what is not placed is neither. */
+    fun has(tag: String): Boolean = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().any { it.layoutInfo.isPlaced }
+
+    /** A finger that goes down on [tag] and moves by [dp], slow enough not to fling. */
+    fun dragOn(tag: String, dp: Float) {
+        compose.onNodeWithTag(tag).performTouchInput {
+            down(center); moveBy(Offset(0f, if (dp < 0) -viewConfiguration.touchSlop else viewConfiguration.touchSlop))
+            repeat(10) { moveBy(Offset(0f, dp.dp.toPx() / 10)) }
+            advanceEventTime(300); moveBy(Offset.Zero); up()
+        }
+        settle()
+    }
+
+    private fun touch(block: TouchInjectionScope.() -> Unit) = compose.onNodeWithTag("screen").performTouchInput(block)
+    fun grab(up: Boolean) = touch { down(center); moveBy(Offset(0f, if (up) -viewConfiguration.touchSlop else viewConfiguration.touchSlop)) }
+    fun move(dp: Float) = touch { repeat(10) { moveBy(Offset(0f, dp.dp.toPx() / 10)) } }
+    fun release() { touch { advanceEventTime(300); moveBy(Offset.Zero); up() }; settle() }
+    fun drag(dp: Float) { grab(dp < 0); move(dp); release() }
+
+    companion object {
+        const val BAR = 64f
+        val Cloudy = ChatCard.Weather("Musterstadt", "Heute", WeatherKind.CLOUD, "Bewölkt, ab 14 Uhr Regen", "4°", "1° bis 6°", 60)
+        val Events = listOf(OverviewEvent("Biologie, Raum B12", "10:45", false), OverviewEvent("Zahnarzt", "15:30", false), OverviewEvent("Training", "18:00", false))
+        fun day(weather: ChatCard.Weather? = Cloudy, events: List<OverviewEvent>? = Events, alarm: String? = "06:30 Uhr") = Glance("Mittwoch, 23. Dezember", weather, events, alarm)
+    }
+}

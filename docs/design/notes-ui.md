@@ -36,8 +36,13 @@ Ordner. Griffe zum Ziehen erscheinen nur bei "Manuell"; TalkBack hat dort "Nach 
 
 **Suche** ersetzt den Kopf durch ein Feld und sucht immer in allen Ordnern. Jeder Treffer zeigt Titel, Fundstelle mit
 hervorgehobenem Wort (`tertiaryContainer`) und den Ordner, ganz oben im Baum "Notizen". Stehen alle Wörter im Titel, fehlt die
-Fundstelle. Der Core liefert die ersten 50; sind es mehr, heißt die Zeile darüber "Die ersten 50 von 212 Treffern". Bei ein oder zwei Zeichen steht unter dem Feld "Sucht nur in
-Titeln, ab drei Zeichen auch im Text". Ohne Treffer: "Nichts gefunden für …".
+Fundstelle. Der Core liefert die ersten 50; sind es mehr, heißt die Zeile darüber "Die ersten 50 von 212 Treffern". Ohne
+Treffer: "Nichts gefunden für …".
+
+**Kurze Wörter** mit ein oder zwei Zeichen findet der Core nur in Titeln, und das gilt für jedes Wort einzeln: "arzt am montag"
+findet eine Notiz mit genau diesem Text nicht, "arzt montag" schon. Sobald ein Wort der Eingabe so kurz ist, steht unter dem Feld
+"Wörter unter drei Zeichen werden nur in Titeln gesucht." Der Hinweis steht auch neben Treffern und unter "Nichts gefunden
+für …", dort mit dem Zusatz "Versuch es ohne sie.", wenn auch ein längeres Wort dabei ist.
 
 **Auswahl** beginnt mit langem Drücken oder über "⋮". Die Leiste nennt die Anzahl und bietet Verschieben, Schlagworte und
 Löschen, ✕ und Zurück beenden sie. Gewählte Zeilen haben Haken und Farbe. Ordner lassen sich genauso wählen. Danach meldet eine Snackbar mit
@@ -76,8 +81,10 @@ fett, kursiv, Haken, Aufzählung, Nummern, Einrücken, dann fest am rechten Rand
 ist hinterlegt (`secondaryContainer`). Passt sie nicht, scrollt der linke Teil seitlich, Rückgängig bleibt stehen. Mehrmaliges
 Tippen auf Überschrift geht durch die drei Größen und zurück zu Text.
 
-**Ohne Titel:** Der Core verlangt einen Titel. Bleibt das Feld leer, wird beim Verlassen die erste Textzeile zum Titel, höchstens 200
-Zeichen lang. Eine Notiz ohne Titel und ohne Text wird nicht angelegt.
+**Ohne Titel:** Der Core verlangt einen Titel. Bleibt das Feld leer, wird beim Verlassen die erste Textzeile ohne
+Markdown-Zeichen zum Titel, höchstens 200 Zeichen lang. Im Text bleibt sie stehen. In der Übersicht steht sie trotzdem nur
+einmal: Ist die Textzeile einer Notiz gleich dem Titel, bei langen Zeilen gleich seinem Anfang, fehlt sie, und unter dem
+Titel folgt gleich das Datum. Eine Notiz ohne Titel und ohne Text wird nicht angelegt.
 
 **Gleichzeitig geändert:** Unter der Leiste steht eine Fläche in `tertiaryContainer`: "Iris hat diese Notiz gerade
 geändert." mit "Meine behalten" und "Neue laden". Der Text darunter bleibt, wie er ist, und das Schreiben geht weiter.

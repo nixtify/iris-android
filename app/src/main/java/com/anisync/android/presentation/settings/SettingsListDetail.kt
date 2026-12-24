@@ -210,6 +210,7 @@ private fun SettingsDetailPane(
             GeneralScreen(
                 onBackClick = popOrClose,
                 onNavigateToLanguage = { paneNav.navigate(SettingsLanguage) },
+                onOpenSetup = { navController.navigate(com.anisync.android.presentation.navigation.Onboarding) },
             )
         }
         composable<SettingsLookAndFeel> {

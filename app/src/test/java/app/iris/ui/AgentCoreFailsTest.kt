@@ -6,7 +6,6 @@ import androidx.test.core.app.ApplicationProvider
 import app.iris.agent.AgentHttp
 import app.iris.agent.AgentParts
 import app.iris.agent.AgentResult
-import app.iris.agent.AgentText
 import app.iris.agent.AgentTurns
 import app.iris.agent.FakeModel
 import app.iris.agent.host.HostActions
@@ -19,6 +18,7 @@ import app.iris.core.CoreChoice
 import app.iris.core.WatchedPhone
 import app.iris.local.EntryKind
 import app.iris.local.LocalStore
+import app.iris.local.Phone.allowNotifications
 import java.time.LocalDate
 import java.util.Locale
 import kotlinx.coroutines.runBlocking
@@ -51,6 +51,7 @@ class AgentCoreFailsTest {
         Locale.setDefault(Locale.GERMAN)
         EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }
         shadowOf(context).grantPermissions(Manifest.permission.WRITE_CALENDAR)
+        allowNotifications(context)
         model.connect()
         assistant = Assistant(context)
     }
@@ -61,7 +62,7 @@ class AgentCoreFailsTest {
         override fun agentCancel(): Unit = throw InternalException("example")
     }
 
-    private fun turns(before: () -> Unit = {}) = AgentTurns { AgentParts(FailingCore(before), AgentHttp(context), HostActions(context), AgentText()) }
+    private fun turns(before: () -> Unit = {}) = AgentTurns { AgentParts(FailingCore(before), AgentHttp(context), HostActions(context)) }
 
     @Test fun aFailingCoreLeavesTheRequestToThePhone() = runBlocking {
         val turns = turns()
@@ -80,7 +81,7 @@ class AgentCoreFailsTest {
     /** The stopwatch is no entry, only a plain value the phone keeps: that counts as well. */
     @Test fun aStopwatchCommandIsNotCarriedOutAgain() = runBlocking {
         val host = HostTurn(context, "de")
-        val phone = WatchedPhone(AndroidPhone(context, HostActions(context), AgentText())) { host }
+        val phone = WatchedPhone(AndroidPhone(context, HostActions(context))) { host }
         val result = turns { phone.keep("stopwatch.started", null) }.turn(JSONObject(), host) as AgentResult.Failed
         assertEquals(AgentResult.Fallback.ERROR, result.fallback)
     }
@@ -99,12 +100,26 @@ class AgentCoreFailsTest {
     @Test fun afterAnActionThatFailedNothingIsSaidToBeDone() {
         val reply = books({ null }) { model.isUnreachable() }
         assertFalse(reply.ok)
-        assertEquals("Dein KI-Server war nicht erreichbar. $MAYBE", reply.text)
+        assertEquals("Dein KI-Server ist gerade nicht erreichbar. $MAYBE", reply.text)
     }
 
     @Test fun afterAnActionThatWorkedItIsNamed() {
         val reply = books({ "Beispielkalender" }) { model.isUnreachable() }
-        assertTrue(reply.text, reply.text.startsWith("Dein KI-Server war nicht erreichbar. Davor erledigt:"))
+        assertTrue(reply.text, reply.text.startsWith("Dein KI-Server ist gerade nicht erreichbar. Davor erledigt:"))
+    }
+
+    /** What worked before the question counts, although the turn after the yes only saw the calendar refuse. */
+    @Test fun whatWorkedBeforeTheQuestionIsSaid() {
+        CoreBridge.eventWriterForTests = { null }
+        model.calls(
+            "list_add" to JSONObject().put("list", "Einkaufsliste").put("items", JSONArray(listOf("Brot"))),
+            "calendar_event" to JSONObject().put("title", "Zahnarzt").put("date", "${LocalDate.now().plusDays(1)}").put("time", "15:00"),
+        )
+        model.isUnreachable()
+        assistant.say("Setz Brot auf die Einkaufsliste und trag morgen um 15 Uhr den Zahnarzt in den Kalender ein")
+        assertTrue(assistant.awaitingAnswer)
+        assertEquals("Dein KI-Server ist gerade nicht erreichbar. Ein Teil deiner Anfrage lief da schon, deshalb fange ich sie nicht noch einmal von vorn an.", assistant.say("Ja").text)
+        assertEquals(listOf("Brot"), store.all(EntryKind.LIST_ITEM).map { it.title })
     }
 
     /** The calendar throws while the core waits for it, with the core's locks held: a panic in the real core. */

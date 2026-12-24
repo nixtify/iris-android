@@ -2,8 +2,11 @@ package org.stypox.dicio.iris.provider
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.annotation.VisibleForTesting
+import app.iris.agent.AiSettingsMigration
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 enum class CloudProviderId { LUMO, OPENROUTER, CUSTOM, VENICE }
@@ -25,12 +28,14 @@ object IrisCloudPreferences {
 
     @Synchronized fun initialize(context: Context) {
         if (store == null) {
-            store = context.applicationContext.getSharedPreferences("iris-cloud", Context.MODE_PRIVATE)
+            store = context.applicationContext.getSharedPreferences("iris-cloud", Context.MODE_PRIVATE).also(AiSettingsMigration::run)
             _provider.value = runCatching { CloudProviderId.valueOf(store!!.getString("provider", "OPENROUTER").orEmpty()) }.getOrDefault(CloudProviderId.OPENROUTER)
             _research.value = store!!.getString("research-provider", "").orEmpty().let { n -> CloudProviderId.entries.firstOrNull { it.name == n } }
         }
     }
     private fun prefs(context: Context): SharedPreferences { initialize(context); return store!! }
+    /** As if the user had never set [keys]. */
+    @VisibleForTesting internal fun forget(context: Context, vararg keys: String) { prefs(context).edit().apply { keys.forEach(::remove) }.commit() }
 
     fun provider(context: Context): CloudProviderId { initialize(context); return _provider.value }
     /** False until the user picked a provider themselves; [provider] then names a default. */
@@ -84,11 +89,11 @@ object IrisCloudPreferences {
     fun conversationsToAi(context: Context): Boolean = prefs(context).getBoolean("conversations-to-ai", true)
     fun setConversationsToAi(context: Context, value: Boolean) { prefs(context).edit().putBoolean("conversations-to-ai", value).apply() }
 
-    /** Knowledge and web questions go to the online AI at once instead of being asked back first. Needs the consent above. On by default. */
-    /** How readily sentences go to the online AI, 1 (only what Iris does not understand) to 4 (everything but simple commands). */
-    fun aiLevel(context: Context): Int = prefs(context).getInt("ai-level", 2).coerceIn(1, 4)
-    fun setAiLevel(context: Context, step: Int) { prefs(context).edit().putInt("ai-level", step.coerceIn(1, 4)).apply() }
+    /** The core's name of the mode the user chose, "" before they chose one. Read it through [app.iris.agent.AiMode]. */
+    fun mode(context: Context): String = prefs(context).getString("ai-mode", "").orEmpty()
+    fun setMode(context: Context, id: String) { prefs(context).edit().putString("ai-mode", id).apply() }
 
+    /** Knowledge and web questions go to the online AI at once instead of being asked back first. Needs the consent above. On by default. */
     fun knowledgeToAi(context: Context): Boolean = prefs(context).getBoolean("knowledge-to-ai", true)
     fun setKnowledgeToAi(context: Context, value: Boolean) { prefs(context).edit().putBoolean("knowledge-to-ai", value).apply() }
 
@@ -99,7 +104,15 @@ object IrisCloudPreferences {
     /** Any OpenAI-compatible server (OpenAI, Groq, Mistral, a server of your own ...): address, model and optional key. */
     fun customUrl(context: Context): String = prefs(context).getString("custom-url", "").orEmpty()
     fun customModel(context: Context): String = prefs(context).getString("custom-model", "").orEmpty()
-    fun customKey(context: Context): String? = prefs(context).getString("custom-key", null)?.let { secrets.decrypt(it) }?.takeIf { it.isNotBlank() }
+    /**
+     * The key for a request to [address]; null when it is not the server the key was entered for. Whoever sends names the address, and
+     * address and key change together ([setCustom]), so that a key never reaches another server.
+     */
+    @Synchronized fun customKey(context: Context, address: String): String? =
+        if (!sameServer(address, customUrl(context))) null else prefs(context).getString("custom-key", null)?.let { secrets.decrypt(it) }?.takeIf { it.isNotBlank() }
+    /** The same scheme, host and port. The path does not count: it is the same server. */
+    fun sameServer(a: String, b: String): Boolean = sameServer(a.trim().toHttpUrlOrNull(), b.trim().toHttpUrlOrNull())
+    fun sameServer(a: HttpUrl?, b: HttpUrl?): Boolean = a != null && b != null && a.scheme == b.scheme && a.host == b.host && a.port == b.port
     /** True for https addresses, and for plain http only on this phone or a private network (a local server). */
     fun validCustomUrl(url: String): Boolean {
         val u = url.trim().toHttpUrlOrNull() ?: return false
@@ -107,12 +120,17 @@ object IrisCloudPreferences {
         val h = u.host
         return h == "localhost" || h == "127.0.0.1" || h.startsWith("192.168.") || h.startsWith("10.") || Regex("172\\.(1[6-9]|2\\d|3[01])\\..*").matches(h)
     }
-    fun setCustom(context: Context, url: String, model: String, key: String?) {
+    /** Without a [key] the saved one stays, but only for the server it was entered for: a new server starts without. */
+    @Synchronized fun setCustom(context: Context, url: String, model: String, key: String?) {
         require(validCustomUrl(url) && model.isNotBlank() && model.length <= 200) { "invalid" }
+        val moved = !sameServer(url, customUrl(context))
         prefs(context).edit().putString("custom-url", url.trim().trimEnd('/')).putString("custom-model", model.trim())
-            .apply { if (!key.isNullOrBlank()) putString("custom-key", secrets.encrypt(key.trim())) }.apply()
+            .apply { if (!key.isNullOrBlank()) putString("custom-key", secrets.encrypt(key.trim())) else if (moved) remove("custom-key") }.apply()
         CloudBrain.forgetConversation()
     }
+    /** Whether the model on this server can call tools, which the server does not say. On by default; off, it is asked like any model that only talks. */
+    fun customTools(context: Context): Boolean = prefs(context).getBoolean("custom-tools", true)
+    fun setCustomTools(context: Context, value: Boolean) { prefs(context).edit().putBoolean("custom-tools", value).apply(); CloudBrain.forgetConversation() }
     fun clearCustomKey(context: Context) { prefs(context).edit().remove("custom-key").apply() }
 
     fun hasKey(context: Context): Boolean = apiKey(context) != null
@@ -135,7 +153,15 @@ object IrisCloudPreferences {
     fun clearVeniceKey(context: Context) { VeniceClient.cancelActive(); prefs(context).edit().remove("venice-key").apply(); CloudBrain.forgetConversation() }
     fun veniceConsent(context: Context): Boolean = prefs(context).getBoolean("venice-consent", false)
     fun setVeniceConsent(context: Context, on: Boolean) { VeniceClient.cancelActive(); prefs(context).edit().putBoolean("venice-consent", on).apply(); CloudBrain.forgetConversation() }
-    fun veniceModel(context: Context): String = prefs(context).getString("venice-model", VeniceClient.DEFAULT_MODEL).orEmpty()
+    /** The model the user picked, else the default if Venice's catalog lists it, else "" ([app.iris.agent.DefaultModel]). */
+    fun veniceModel(context: Context): String = prefs(context).let { p ->
+        p.getString("venice-model", null) ?: VeniceClient.DEFAULT_MODEL.takeIf { p.getBoolean("venice-default-listed", false) }.orEmpty()
+    }
+    /** What the catalog said about the default model; null: it does not list it. */
+    fun setVeniceDefault(context: Context, model: VeniceModel?) {
+        if (model != null) rememberVeniceModel(context, model)
+        prefs(context).edit().putBoolean("venice-default-listed", model != null).apply()
+    }
     /** Any Venice model id; whether it is E2EE ("e2ee-...") decides the protocol, the catalog decides what is offered. */
     fun validVeniceModel(id: String): Boolean = id.isNotEmpty() && id.length <= 200 && id.all { it.isLetterOrDigit() || it in "._-" }
     fun setVeniceModel(context: Context, model: VeniceModel) {
@@ -180,7 +206,7 @@ object IrisCloudPreferences {
     fun veniceAnonymized(context: Context): Boolean = prefs(context).getBoolean("venice-anonymized", false)
     fun setVeniceAnonymized(context: Context, on: Boolean) { VeniceClient.cancelActive(); prefs(context).edit().putBoolean("venice-anonymized", on).apply() }
     /** Whether a model may be used now: E2EE needs its approved runtime, anonymized ones the switch above. */
-    fun veniceUsable(context: Context, model: String): Boolean = when (venicePrivacy(context, model)) {
+    fun veniceUsable(context: Context, model: String): Boolean = model.isNotBlank() && when (venicePrivacy(context, model)) {
         VenicePrivacy.E2EE -> veniceTrust(context, model).isNotBlank()
         VenicePrivacy.PRIVATE -> true
         VenicePrivacy.ANONYMIZED -> veniceAnonymized(context)

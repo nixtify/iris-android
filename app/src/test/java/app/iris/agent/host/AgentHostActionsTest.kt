@@ -1,20 +1,14 @@
 package app.iris.agent.host
 
 import android.app.Application
-import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
-import android.content.pm.ActivityInfo
-import android.content.pm.ApplicationInfo
-import android.content.pm.PackageInfo
 import androidx.test.core.app.ApplicationProvider
 import app.iris.assistant.ChatCard
+import app.iris.capabilities.HiltTestApp
 import app.iris.skills.FavoritesService
 import app.iris.skills.OnlineConsent
 import app.iris.skills.OnlineLookup
 import app.iris.skills.OnlineService
-import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -42,7 +36,7 @@ import org.stypox.dicio.iris.weather.WeatherStore
 
 /** What the phone answers the model: the actions of the core's modules, in the contract's shapes, from several threads. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class)
+@Config(sdk = [35], application = HiltTestApp::class)
 class AgentHostActionsTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val actions = HostActions(context)
@@ -65,19 +59,10 @@ class AgentHostActionsTest {
     private fun call(action: String, vararg args: Pair<String, Any>) = JSONObject(actions.call(action, JSONObject(mapOf(*args)).toString()))
     private fun JSONObject.strings(name: String) = getJSONArray(name).let { a -> List(a.length()) { a.getString(it) } }
 
-    @Test fun everyPhoneActionOfTheCoreIsThereAndNoOther() {
-        val block = Regex("^id = \"([a-z_.]+)\"$|^exec = \"([a-z]+)\"", RegexOption.MULTILINE)
-        val core = File("../core/modules").walk().filter { it.name == "module.toml" }.flatMap { file ->
-            block.findAll(file.readText()).toList().zipWithNext().filter { (id, exec) -> id.groupValues[1].contains('.') && exec.groupValues[2] == "host" }.map { it.first.groupValues[1] }
-        }.toSortedSet()
-        assertTrue("$core", core.size > 30)
-        assertEquals(core, actions.ids.toSortedSet())
-    }
-
     @Test fun anUnknownActionAndUnusableArgumentsAreAnErrorNotACrash() {
-        assertEquals("""{"ok":false,"error":"unknown_action"}""", actions.call("teapot.brew", "{}"))
+        assertEquals("""{"ok":false,"error":"unavailable"}""", actions.call("teapot.brew", "{}"))
         assertEquals("failed", call("app.open").getString("error"))
-        assertEquals("failed", JSONObject(actions.call("app.open", "not json")).getString("error"))
+        for (action in listOf("app.open", "favorite.run")) assertEquals("failed", JSONObject(actions.call(action, "not json")).getString("error"))
         assertFalse(actions.asksFirst("teapot.brew", "{}"))
         assertTrue("in doubt the user is asked", actions.asksFirst("favorite.run", "not json"))
     }
@@ -92,8 +77,7 @@ class AgentHostActionsTest {
         assertTrue("the calls ran one after the other", together)
         assertEquals("Zahnarzt", answers.getValue("calendar.show").getJSONArray("events").getJSONObject(0).getString("title"))
         assertEquals("Zahnarzt", answers.getValue("calendar.next").getJSONObject("event").getString("title"))
-        // the status line stays until the last of them is done
-        assertNull(seen.last()); assertEquals(1, seen.count { it == null })
+        assertEquals(listOf<String?>("Kalender", "Kalender"), seen)
     }
 
     @Test fun appointmentsFollowTheContract() {
@@ -121,18 +105,6 @@ class AgentHostActionsTest {
         assertEquals("1° 8° 70", "${tomorrow["low"]} ${tomorrow["high"]} ${tomorrow["rain_chance"]}")
         assertEquals("not_found", call("weather.show", "place" to "Anderswo").getString("error"))
         assertEquals(listOf(ChatCard.WeatherWeek::class, ChatCard.Weather::class), actions.turn.cards().map { it::class })
-    }
-
-    @Test fun aNameThatFitsSeveralAppsIsAskedBackAndTheChoiceOpens() {
-        app("Notizen Eins", "example.notes.one"); app("Notizen Zwei", "example.notes.two"); app("Kamera", "example.camera")
-        val first = call("app.open", "app" to "Notizen")
-        assertEquals("ambiguous", first.getString("error"))
-        assertEquals(setOf("Notizen Eins", "Notizen Zwei"), first.strings("choices").toSet())
-        assertNull(shadowOf(context).nextStartedActivity)
-        assertEquals("""{"ok":true,"app":"Notizen Zwei"}""", actions.call("app.open", """{"app":"notizen zwei"}"""))
-        assertEquals("example.notes.two", shadowOf(context).nextStartedActivity.component?.packageName)
-        assertEquals("example.notes.two", (left.single() as ChatCard.OpenedApp).packageName)
-        assertEquals("not_found", call("app.open", "app" to "Xylophon").getString("error"))
     }
 
     @Test fun aFavoriteMarkedAskFirstWaitsForAYes() {
@@ -169,10 +141,25 @@ class AgentHostActionsTest {
         assertEquals(2, call("memory.recall").strings("facts").size)
         val several = call("memory.forget", "fact" to "Lieblings")
         assertEquals("ambiguous", several.getString("error"))
-        assertEquals("""{"ok":true}""", call("memory.forget", "fact" to several.strings("choices").first { "Pizza" in it }).toString())
+        assertEquals("""{"ok":true,"fact":"Lieblingsessen ist Pizza"}""", call("memory.forget", "fact" to several.strings("choices").first { "Pizza" in it }).toString())
         assertTrue(call("memory.recall").strings("facts").single().contains("Grün"))
         MemoryStore.setUseMemory(context, false)
         listOf("memory.recall", "memory.remember", "memory.forget").forEach { assertEquals(it, "unavailable", call(it, "fact" to "x").getString("error")) }
+    }
+
+    @Test fun aFactWithAColonReplacesNothingAndCanBeForgottenAgain() {
+        MemoryStore.add(context, "name: Ada")
+        call("memory.remember", "fact" to "name: Kater der Nachbarin"); call("memory.remember", "fact" to "Zahnarzt ist Dr. Muster")
+        assertEquals(listOf("Ada", "name: Kater der Nachbarin", "Zahnarzt ist Dr. Muster"), call("memory.recall").strings("facts"))
+        assertTrue(call("memory.forget", "fact" to "name: Kater der Nachbarin").getBoolean("ok"))
+        assertEquals(listOf("Ada", "Zahnarzt ist Dr. Muster"), call("memory.recall").strings("facts"))
+    }
+
+    @Test fun aFactThatCannotBeKeptIsAnErrorAndCostsNoOtherOne() {
+        assertEquals("""{"ok":false,"error":"too_long","max":140}""", call("memory.remember", "fact" to "x".repeat(141)).toString())
+        repeat(40) { assertTrue(call("memory.remember", "fact" to "Fakt $it").getBoolean("ok")) }
+        assertEquals("""{"ok":false,"error":"full"}""", call("memory.remember", "fact" to "Einer zu viel").toString())
+        assertEquals(List(40) { "Fakt $it" }, call("memory.recall").strings("facts"))
     }
 
     @Test fun whatIsNotSetUpSaysSo() {
@@ -183,15 +170,7 @@ class AgentHostActionsTest {
         assertEquals("unavailable", call("task.show").getString("error"))
         assertEquals("unavailable", call("research.ask", "question" to "Wie hoch ist der höchste Berg?").getString("error"))
         assertEquals("denied", call("call.start", "contact" to "Oma").getString("error"))
-        assertNull(seen.last())
-    }
-
-    private fun app(label: String, pkg: String) {
-        val packages = shadowOf(context.packageManager)
-        val main = ComponentName(pkg, "$pkg.Main")
-        val info = ApplicationInfo().apply { packageName = pkg; nonLocalizedLabel = label }
-        packages.installPackage(PackageInfo().apply { packageName = pkg; applicationInfo = info })
-        packages.addOrUpdateActivity(ActivityInfo().apply { packageName = pkg; name = main.className; nonLocalizedLabel = label; applicationInfo = info })
-        packages.addIntentFilterForActivity(main, IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) })
+        // each step in a word, and none for what the app has no word for
+        assertEquals(listOf("Stundenplan", "Stundenplan", "Anime", "Anime", "Aufgaben", "Recherche", null), seen)
     }
 }

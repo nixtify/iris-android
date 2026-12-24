@@ -17,7 +17,27 @@ data class Reply(
     val suggestions: List<Clarifier.Offer> = emptyList(),
     /** Further cards below [card], when the question was about several things. */
     val moreCards: List<ChatCard> = emptyList(),
-)
+    /** What the model wrote before it asked for a yes; it stays above [text], which is the question. Only shown: not spoken, not kept. */
+    val before: String = "",
+    /** Why the phone answered and not the model: a line of its own above the answer. [spoken] has it only when it is to be heard. */
+    val notice: String? = null,
+    /** Where the user can change what kept the model from answering. */
+    val remedy: Remedy? = null,
+    /** Nobody answered and nothing was done: the same line can be sent again as it is. */
+    val retry: Boolean = false,
+    /** [text] is the model's (or its question), and may repeat what was looked up: as the core said it. Null for everything else, which the core takes for a yes. */
+    val informed: Boolean? = null,
+) {
+    /** This reply with [extra] below its other cards. */
+    internal fun withCard(extra: ChatCard?): Reply = when {
+        extra == null -> this
+        card == null -> copy(card = extra)
+        else -> copy(moreCards = moreCards + extra)
+    }
+}
+
+/** A place in the app that helps with a failure. */
+enum class Remedy { AI_SETTINGS }
 
 /** Iris's own phrase for a situation in the language of the current sentence (the persona pack); "" when it has none. */
 internal typealias Say = (Situation, Map<String, String>) -> String

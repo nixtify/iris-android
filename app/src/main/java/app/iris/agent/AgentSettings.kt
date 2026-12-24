@@ -18,7 +18,7 @@ enum class NoModel {
     LUMO,
     /** The same for models that are end-to-end encrypted. */
     E2EE,
-    /** The chosen model does not list tool calling. */
+    /** The chosen model does not list tool calling, or the user said that the one on their server cannot. */
     NO_TOOLS;
 
     /** The model can hold a conversation, only not act: it keeps answering what the phone cannot. */
@@ -31,13 +31,10 @@ enum class NoModel {
  */
 object AgentSettings {
     /** How much the model is used; [id] is the core's name for it. */
-    enum class Mode(val id: String) { LOCAL("local"), BALANCED("balanced"), AI_FIRST("ai_first"), MOSTLY_AI("mostly_ai") }
+    enum class Mode(val id: String) { LOCAL("local"), BALANCED("balanced"), AI_FIRST("ai_first"), MOSTLY_AI("mostly_ai"), ONLY_AI("only_ai") }
 
-    /** The mode the user's "AI use" level stands for. Only a model that can take the turn makes it anything but [Mode.LOCAL]. */
-    fun mode(context: Context): Mode = when {
-        noModel(context) != null -> Mode.LOCAL
-        else -> when (IrisCloudPreferences.aiLevel(context)) { 3 -> Mode.AI_FIRST; 4 -> Mode.MOSTLY_AI; else -> Mode.BALANCED }
-    }
+    /** The mode that counts now: the user's choice ([AiMode]), but [Mode.LOCAL] without a yes and a model that can take the turn. */
+    fun mode(context: Context): Mode = if (noModel(context) != null) Mode.LOCAL else AiMode.chosen(context)
 
     /** What keeps the chosen model from taking a turn; null when it can. */
     fun noModel(context: Context): NoModel? {
@@ -45,21 +42,22 @@ object AgentSettings {
         return limit(context) ?: NoModel.SETUP.takeIf { !setUp(context) }
     }
 
-    /** Whether the chosen model could never act, however well it is set up; null when it could. */
-    fun limit(context: Context): NoModel? = when (IrisCloudPreferences.provider(context)) {
+    /** Whether the model chosen for [provider] could never act, however well it is set up; null when it could. */
+    fun limit(context: Context, provider: CloudProviderId = IrisCloudPreferences.provider(context)): NoModel? = when (provider) {
         CloudProviderId.LUMO -> NoModel.LUMO
         CloudProviderId.VENICE -> NoModel.E2EE.takeIf { VeniceClient.isE2ee(IrisCloudPreferences.veniceModel(context)) }
         CloudProviderId.OPENROUTER -> NoModel.NO_TOOLS.takeIf { IrisCloudPreferences.model(context).isNotBlank() && !IrisCloudPreferences.modelTools(context) }
-        // a server of the user's own does not say what its model can do
-        CloudProviderId.CUSTOM -> null
+        // a server of the user's own does not say what its model can do, so the user does
+        CloudProviderId.CUSTOM -> NoModel.NO_TOOLS.takeIf { !IrisCloudPreferences.customTools(context) }
     }
 
-    private fun setUp(context: Context): Boolean = when (IrisCloudPreferences.provider(context)) {
+    /** Whether the chosen provider has all it needs to answer, whatever its model can do. Lumo has nothing to set up here, its page knows. */
+    fun setUp(context: Context): Boolean = when (IrisCloudPreferences.provider(context)) {
         CloudProviderId.OPENROUTER -> IrisCloudPreferences.apiKey(context) != null && IrisCloudPreferences.model(context).isNotBlank()
         CloudProviderId.VENICE -> IrisCloudPreferences.veniceConsent(context) && IrisCloudPreferences.veniceKey(context) != null &&
             IrisCloudPreferences.veniceUsable(context, IrisCloudPreferences.veniceModel(context))
         CloudProviderId.CUSTOM -> IrisCloudPreferences.validCustomUrl(IrisCloudPreferences.customUrl(context)) && IrisCloudPreferences.customModel(context).isNotBlank()
-        CloudProviderId.LUMO -> false
+        CloudProviderId.LUMO -> true
     }
 
     /**

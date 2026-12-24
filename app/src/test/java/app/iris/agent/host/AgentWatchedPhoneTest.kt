@@ -20,7 +20,7 @@ import uniffi.iris_ffi.Phone
 class AgentWatchedPhoneTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val all = Phone::class.java.methods.filter { Modifier.isAbstract(it.modifiers) }
-    private val reads = setOf("nowMs", "zone", "setting", "hasCapability", "asksFirst", "agentText", "taskLists", "nextAlarm", "nowPlaying", "notifications", "entries", "entry")
+    private val reads = setOf("nowMs", "zone", "setting", "hasCapability", "asksFirst", "agentText", "taskLists", "alarmState", "nowPlaying", "notifications", "entries", "entry")
 
     /** Calls [function] on a phone that does what [answer] says; begun and worked, as the turn knows it afterwards. */
     private fun after(function: Method, answer: () -> Any?): Pair<Boolean, Boolean> {

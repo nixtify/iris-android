@@ -40,6 +40,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Extension
@@ -68,6 +69,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchColors
 import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -105,6 +108,7 @@ val LocalSettingsAccent = compositionLocalOf<Color?> { null }
  * A settings page, laid out like Orion ui/Settings.kt Page: it opens on a tinted hero with a turning shape and the title in
  * display type, and everything scrolls together, hero included. A page whose title names a hub category takes that
  * category's accent, shape and description and grows out of its hub tile; any other page gets a plain hero in the theme's colour.
+ * What the page says in its [bar] comes up at the bottom edge, above the keyboard.
  */
 @Composable
 fun SettingsScreenScaffold(
@@ -112,36 +116,40 @@ fun SettingsScreenScaffold(
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
     actions: @Composable RowScope.() -> Unit = {},
+    bar: SnackbarHostState? = null,
     content: @Composable () -> Unit
 ) {
     val look = SettingsLooks.firstOrNull { stringResource(it.title) == title }
     val accent = look?.accent ?: MaterialTheme.colorScheme.primary
     val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     CompositionLocalProvider(LocalSettingsAccent provides accent) {
-        LazyColumn(
-            modifier = modifier.orionSharedBounds(look?.let { "settings-${it.key}" }).fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding(),
-            contentPadding = PaddingValues(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 40.dp),
-        ) {
-            item(key = "hero") {
-                OrionPageHero(
-                    look?.icon ?: Icons.Outlined.Settings, title, look?.desc?.let { stringResource(it) }.orEmpty(), accent,
-                    look?.shape ?: MaterialShapes.Cookie9Sided, topInset = statusBar,
-                ) {
-                    Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = onBackClick) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.local_back)) }
-                        Spacer(Modifier.weight(1f))
-                        actions()
+        Box(modifier.orionSharedBounds(look?.let { "settings-${it.key}" }).fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding()) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 40.dp),
+            ) {
+                item(key = "hero") {
+                    OrionPageHero(
+                        look?.icon ?: Icons.Outlined.Settings, title, look?.desc?.let { stringResource(it) }.orEmpty(), accent,
+                        look?.shape ?: MaterialShapes.Cookie9Sided, topInset = statusBar,
+                    ) {
+                        Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = onBackClick) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.local_back)) }
+                            Spacer(Modifier.weight(1f))
+                            actions()
+                        }
+                    }
+                }
+                item(key = "content") {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).adaptiveReadingWidth().orionReveal(1),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        content()
                     }
                 }
             }
-            item(key = "content") {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).adaptiveReadingWidth().orionReveal(1),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    content()
-                }
-            }
+            bar?.let { SnackbarHost(it, Modifier.align(Alignment.BottomCenter).navigationBarsPadding()) }
         }
     }
 }

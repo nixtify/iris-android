@@ -2,24 +2,51 @@
 <!-- The assistant's turns with the language model: what the phone does for them. -->
 <resources>
     <string name="agent_untitled">Untitled</string>
+    <!-- behind a contact's name, when only another number of the same name has a label: "Sam (no label)" -->
+    <string name="agent_contact_no_label">no label</string>
     <string name="agent_charging">charging</string>
-    <string name="agent_status_weather">Fetching the weather …</string>
-    <string name="agent_status_calendar">Searching the calendar …</string>
-    <string name="agent_status_tasks">Loading tasks …</string>
-    <string name="agent_status_overview">Putting your day together …</string>
-    <string name="agent_status_lyrics">Looking up the lyrics …</string>
-    <string name="agent_status_school">Asking Untis …</string>
-    <string name="agent_status_research">Researching …</string>
-    <string name="agent_status_tracker">Asking the anime tracker …</string>
+    <!-- Beside the ring while Iris works: one short noun, no sentence, no service. -->
+    <string name="step_homework">Homework</string>
+    <string name="step_exams">Exams</string>
+    <string name="step_school_messages">School messages</string>
+    <string name="step_timetable">Timetable</string>
+    <string name="step_weather">Weather</string>
+    <string name="step_day">Day overview</string>
+    <string name="step_calendar">Calendar</string>
+    <string name="step_tasks">Tasks</string>
+    <string name="step_anime">Anime</string>
+    <string name="step_research">Research</string>
+    <string name="step_web">Web search</string>
+    <string name="step_lyrics">Lyrics</string>
+    <string name="step_song">Song recognition</string>
+    <string name="step_route">Route</string>
+    <string name="step_translation">Translation</string>
+    <string name="step_working">Iris is working</string>
+    <string name="step_working_on">Iris is working: %1$s</string>
 
     <string name="agent_today">today</string>
     <string name="agent_tomorrow">tomorrow</string>
     <string name="agent_own_server">Your AI server</string>
-    <string name="agent_status_thinking">%1$s is thinking …</string>
 
-    <string name="agent_ask_alarm_dismiss_at">Shall I switch off the alarm at %1$s?</string>
+    <!-- %1$s is when the alarm rings: "at 7:00 AM", "tomorrow at 7:00 AM" -->
+    <string name="agent_ask_alarm_dismiss">Shall I switch off the alarm %1$s?</string>
+    <string name="agent_ask_alarm_dismiss_next_at">Shall I switch off the next alarm %1$s?</string>
     <string name="agent_ask_alarm_dismiss_next">Shall I switch off the next alarm?</string>
+    <string name="agent_ask_alarm_dismiss_ringing">Shall I switch off the alarm?</string>
+    <string name="agent_ask_alarm_or_next">If something else is ringing right now, it hits the next one: %1$s.</string>
+    <string name="agent_ask_alarm_or_unknown">If something else is ringing right now, it hits the next one in your clock app. I do not know when that rings.</string>
+    <string name="agent_ask_alarm_or_that_time">If something else is ringing right now, it hits the next one at that time.</string>
     <string name="agent_ask_reminder_delete">Shall I delete the reminder “%1$s”?</string>
+    <string name="agent_ask_reminder_delete_at">Shall I delete the reminder “%1$s” (%2$s)?</string>
+    <!-- a day and a time: "tomorrow at 4:00 PM" -->
+    <string name="agent_moment">%1$s at %2$s</string>
+    <!-- a weekday or a date, and a time: "on Friday at 4:00 PM" -->
+    <string name="agent_moment_on">on %1$s at %2$s</string>
+    <string name="agent_at_time">at %1$s</string>
+    <plurals name="agent_ask_reminder_clear_count">
+        <item quantity="one">Shall I delete your open reminder?</item>
+        <item quantity="other">Shall I delete all %1$d open reminders?</item>
+    </plurals>
     <string name="agent_ask_reminder_clear">Shall I delete all open reminders?</string>
     <string name="agent_ask_list_remove">Shall I take “%1$s” off the list?</string>
     <string name="agent_ask_list_remove_from">Shall I take “%1$s” off the list %2$s?</string>
@@ -30,6 +57,7 @@
     <string name="agent_ask_calendar_event_at">Shall I put “%1$s” in your calendar for %2$s at %3$s?</string>
     <string name="agent_ask_reply">Shall I send this reply: “%1$s”?</string>
     <string name="agent_ask_reply_to">Shall I reply to %1$s: “%2$s”?</string>
+    <string name="agent_ask_reply_to_in">Shall I reply to %1$s in %2$s: “%3$s”?</string>
     <string name="agent_ask_call">Shall I call %1$s?</string>
     <string name="agent_ask_anime_progress">Shall I set “%1$s” to episode %2$d?</string>
     <string name="agent_ask_anime_status">Shall I set “%1$s” to %2$s?</string>
@@ -43,28 +71,38 @@
     <string name="agent_confirm_no">Okay, I will not do it.</string>
 
     <string name="agent_fail_authentication">%1$s rejected the key. Check it in Settings, AI assistant.</string>
-    <string name="agent_fail_credits">The credit at %1$s is used up.</string>
+    <string name="agent_fail_credits">The credit at %1$s is used up. Top it up there, or pick another model or provider in Settings, AI assistant.</string>
     <string name="agent_fail_rate_limit">%1$s is getting too many requests right now. Try again in a moment.</string>
-    <string name="agent_fail_network">%1$s could not be reached.</string>
+    <string name="agent_fail_network">%1$s cannot be reached right now.</string>
     <string name="agent_fail_cancelled">Cancelled.</string>
     <string name="agent_fail_model">The chosen model is not available at %1$s right now. Pick another one in Settings, AI assistant.</string>
     <string name="agent_fail_provider">The address of your AI server cannot be used. Check it in Settings, AI assistant.</string>
+    <string name="agent_fail_own_server_tools">Your AI server could not handle the request. Check the model in Settings, AI assistant. If it cannot use tools, turn off “Model can use tools” there.</string>
     <string name="agent_fail_steps">The AI needed too many steps for that; I stopped it.</string>
     <string name="agent_fail_core">Something went wrong on my side.</string>
     <string name="agent_fail_protocol">I could not use the answer from %1$s. Please try again.</string>
-    <string name="agent_fail_offline">I need the online AI for that, and you are offline right now.</string>
+    <string name="agent_fail_offline">I need the online AI for that, and you have no internet right now.</string>
     <string name="agent_fail_after_actions">%1$s Part of your request was already running, so I do not start it again from the beginning.</string>
     <string name="agent_fail_maybe_done">%1$s Part of it may have been done all the same. Please have a quick look before you ask again.</string>
     <string name="agent_fail_done_before">%1$s Done before that: %2$s</string>
 
-    <string name="agent_notice_unreachable">%1$s could not be reached, so I answered without it.</string>
-    <string name="agent_notice_offline">You are offline, so I answered without the online AI.</string>
+    <string name="notice_unreachable">%1$s cannot be reached right now. This answer comes from the phone.</string>
+    <string name="notice_offline">No internet. This answer comes from the phone.</string>
+    <string name="agent_open_settings">AI settings</string>
+    <string name="agent_send_again">Send again</string>
     <string name="agent_truncated">(The answer was cut off.)</string>
     <string name="agent_only_talks">(%1$s can only answer. Nothing was done on the phone.)</string>
     <string name="agent_history_hidden">(Answered on the phone. The content is private and not shown here.)</string>
+    <string name="agent_history_hidden_action">(Answered on the phone: %1$s. The content is not shown here.)</string>
+    <string name="agent_now">It is now %1$s, %2$s, time zone %3$s.</string>
 
     <string name="agent_hint_renewal">The online AI only joins in again once you agree anew. Iris asks you when you open the app.</string>
     <string name="agent_hint_lumo">Lumo can only answer, not look things up or do them for you, so Iris does that by herself on the phone. If the AI should do it, choose another provider in Settings, AI assistant. Lumo can stay the research AI there.</string>
     <string name="agent_hint_e2ee">Your model is end-to-end encrypted and can only answer, not look things up or do them for you, so Iris does that by herself on the phone. If the AI should do it, choose a model without “E2EE” in Settings, AI assistant.</string>
     <string name="agent_hint_no_tools">Your model can only answer, not look things up or do them for you, so Iris does that by herself on the phone. If the AI should do it, choose a model that supports tools in Settings, AI assistant.</string>
+
+    <!-- "Remember that …" without the model, when the fact cannot be kept -->
+    <string name="memory_too_long">That is too long to remember. Please say it in at most %1$d characters.</string>
+    <string name="memory_full">My memory is full, so I did not note it. Delete an entry in Settings, Memory, and tell me again.</string>
+    <string name="memory_refused">I could not note that.</string>
 </resources>

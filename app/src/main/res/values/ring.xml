@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cards under an answer: timers and reminders that will not ring as asked, and the access to the notifications of other apps. -->
+    <string name="ring_silent_title">Will not ring</string>
+    <string name="ring_late_title">May ring late</string>
+    <string name="ring_soundless_title">No sound</string>
+    <string name="ring_solved_title">Allowed</string>
+    <string name="ring_timer_not_set">The timer was not set.</string>
+    <string name="ring_timer_silent">The timer is running, but it will not ring.</string>
+    <string name="ring_reminder_silent">The reminder is saved, but it will not ring.</string>
+    <string name="ring_timer_soundless">The timer is running, but it will end without a sound.</string>
+    <string name="ring_timer_settable_soundless">You can set the timer now, but it will end without a sound.</string>
+    <string name="ring_reminder_soundless">The reminder is saved, but it will come without a sound.</string>
+    <string name="ring_late">Timers and reminders may come late.</string>
+    <string name="ring_reason_notifications">Iris may not show notifications.</string>
+    <string name="ring_reason_channel">This kind of notification is switched off for Iris.</string>
+    <string name="ring_reason_soundless">This kind of notification is muted for Iris.</string>
+    <string name="ring_reason_battery">Android restricts the battery use of Iris. It may not ring until you open Iris, and after a restart it will not. Under “Battery”, allow use in the background.</string>
+    <!-- Up to Android 12, where nothing is certain about a restart. -->
+    <string name="ring_reason_battery_older">Android restricts the battery use of Iris. It may not ring until you open Iris. Under “Battery”, allow use in the background.</string>
+    <string name="ring_reason_exact">Iris may not set exact alarms.</string>
+    <string name="ring_reason_refused_timer">Android did not accept the alarm. Please set the timer again.</string>
+    <string name="ring_reason_refused_reminder">Android did not accept the alarm. Iris tries again when you next open the app.</string>
+    <string name="ring_allow">Allow</string>
+    <string name="ring_open_settings">Open settings</string>
+    <string name="ring_solved">Timers and reminders ring on time now.</string>
+    <string name="ring_solved_timer">Timers ring now. Please set the timer again.</string>
+    <string name="access_notifications_title">Access is missing</string>
+    <string name="access_notifications_text">Iris needs access to the notifications of other apps to read messages and to see what is playing.</string>
+    <string name="access_notifications_solved">Iris can read the notifications of other apps now. Please ask again.</string>
+    <string name="library_battery">Battery use is restricted</string>
+    <!-- A notification that comes late names its time, for example "today, 14:05". -->
+    <string name="ring_was_due_timer">Timer finished: %1$s</string>
+    <string name="ring_was_due_reminder">Reminder was due: %1$s</string>
+    <!-- After a restart, before the phone is unlocked for the first time. -->
+    <string name="ring_locked">The title appears once the phone is unlocked.</string>
+</resources>

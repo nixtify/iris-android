@@ -10,6 +10,9 @@ import java.time.ZonedDateTime
 import java.util.Locale
 import org.stypox.dicio.iris.agent.PersonaDefaults
 import org.stypox.dicio.iris.agent.Situation
+import org.stypox.dicio.iris.nlu.DateSlot
+import org.stypox.dicio.iris.nlu.IntentKind
+import org.stypox.dicio.iris.nlu.Period
 import org.stypox.dicio.iris.nlu.RoutedIntent
 import org.stypox.dicio.iris.weather.BreezyData
 import org.stypox.dicio.iris.weather.BreezyPlace
@@ -77,11 +80,7 @@ class WeatherService(private val context: Context) {
         val place = BreezyData.match(places, city) ?: return null
         val zone = ZoneId.systemDefault()
         if (!BreezyData.fresh(place, java.time.Instant.now())) return null
-        val fahrenheit = locale.country in FAHRENHEIT_COUNTRIES
-        fun deg(kelvin: Double?): String? = kelvin?.let {
-            val v = if (fahrenheit) (it - 273.15) * 1.8 + 32 else it - 273.15
-            "${Math.round(v)}°"
-        }
+        fun deg(kelvin: Double?) = degrees(kelvin, locale)
         val date = request.date?.date ?: LocalDate.now()
         val isNow = date == LocalDate.now() && (request.date?.period == null || request.date?.period == org.stypox.dicio.iris.nlu.Period.NOW)
         val day = BreezyData.day(place, date, zone)
@@ -104,6 +103,35 @@ class WeatherService(private val context: Context) {
             range = if (low != null && high != null) "$low / $high" else null,
             rainChance = day?.rain,
         )
+    }
+
+    /**
+     * Today for the overview: the day's forecast with the temperature there is now. Without one it is the day's lowest and highest,
+     * never one of the two alone, which would read like the temperature outside.
+     */
+    fun today(locale: Locale): ChatCard.Weather? {
+        val card = card(RoutedIntent(IntentKind.WEATHER, DateSlot(LocalDate.now(), Period.DAY)), locale)
+            ?: card(RoutedIntent(IntentKind.WEATHER, DateSlot(LocalDate.now(), Period.NOW)), locale) ?: return null
+        val place = BreezyData.match(WeatherStore.places(context), card.city) ?: return null
+        val now = degrees(temperatureNow(place, Instant.now()), locale)
+        val measured = degrees(place.currentKelvin, locale)
+        return when {
+            now != null -> card.copy(temperature = now)
+            card.range != null -> card.copy(temperature = card.range, range = null, temperatureIsRange = true)
+            // An old measurement only where nothing else was sent.
+            else -> measured?.let { card.copy(temperature = it) }
+        }
+    }
+
+    /** What Breezy measured, for an hour; after that its forecast for the current hour. Null when that was not sent. */
+    internal fun temperatureNow(place: BreezyPlace, now: Instant): Double? {
+        val measured = place.currentKelvin
+        if (measured != null && now.epochSecond - place.timestamp < HOUR) return measured
+        return place.hourly.lastOrNull { it.kelvin != null && now.epochSecond - it.timestamp in 0 until HOUR }?.kelvin
+    }
+
+    private fun degrees(kelvin: Double?, locale: Locale): String? = kelvin?.let {
+        "${Math.round(if (locale.country in FAHRENHEIT_COUNTRIES) (it - 273.15) * 1.8 + 32 else it - 273.15)}°"
     }
 
     /** Why the overview has no weather although the user turned the connection on; null when it is fine (or switched off on purpose). */
@@ -265,6 +293,7 @@ class WeatherService(private val context: Context) {
     }
 
     private companion object {
+        const val HOUR = 3600L
         val FAHRENHEIT_COUNTRIES = setOf("US", "LR", "MM", "BS", "BZ", "KY", "PW")
     }
 }

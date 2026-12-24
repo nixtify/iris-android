@@ -34,7 +34,7 @@ class AgentTalkOnlyTest {
     private val model = FakeModel(context)
     private lateinit var assistant: Assistant
 
-    @Before fun setUp() { Locale.setDefault(Locale.GERMAN); model.connect(level = 4); assistant = Assistant(context) }
+    @Before fun setUp() { Locale.setDefault(Locale.GERMAN); model.connect(AgentSettings.Mode.MOSTLY_AI); assistant = Assistant(context) }
     @After fun tearDown() { CloudBrain.lumoForTests = null; model.disconnect() }
 
     private fun use(provider: CloudProviderId) { IrisCloudPreferences.setProvider(context, provider); AiConsent.give(context, provider) }
@@ -88,6 +88,26 @@ class AgentTalkOnlyTest {
             assertEquals("1847.", assistant.say("Und wann wurde er geboren?").text)
             assertEquals("Wer hat die Glühbirne erfunden?", sent()[1].second)
         } finally { IrisCloudPreferences.clearApiKey(context) }
+    }
+
+    /** It has no clock to look at: "wie viele Tage sind es bis Weihnachten" needs today's date. */
+    @Test fun itIsToldTheDateTheTimeAndTheZone() {
+        talksOnly()
+        try {
+            model.saysAtOnce("Thomas Edison.")
+            assistant.say("Wer hat die Glühbirne erfunden?")
+            val today = java.time.LocalDate.now()
+            val system = sent().first().second
+            assertTrue(system, system.startsWith("Jetzt ist ") && system.contains(today.year.toString()) && system.contains(java.time.ZoneId.systemDefault().id))
+            assertTrue(system, Regex("\\d\\d:\\d\\d Uhr").containsMatchIn(system))
+        } finally { IrisCloudPreferences.clearApiKey(context) }
+    }
+
+    @Test fun aModelOnTheUsersServerWithoutToolsIsAskedLikeThis() {
+        IrisCloudPreferences.setCustomTools(context, false)
+        model.saysAtOnce("Thomas Edison.")
+        assertTrue(assistant.say("Wer hat die Glühbirne erfunden?").text.startsWith("Thomas Edison."))
+        assertFalse(model.asked.single().has("tools"))
     }
 
     @Test fun theMemoryIsBackgroundOfAConversationNotOfAKnowledgeQuestion() {

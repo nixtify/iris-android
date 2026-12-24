@@ -5,7 +5,8 @@ name: CI
 # and render the UI (-Piris.uiTests=true selects them, app/build.gradle.kts).
 # It also runs on main after a merge: a pull request can read only the caches of its own runs and of main, and
 # setup-gradle saves its cache on main only. Without that run every pull request downloads all plugins and libraries.
-# No APK here; installable builds come from the manual workflows (Pixel test APK, Release).
+# No APK here: full-build.yml builds them all when the build files or the core change, and installable builds come from the
+# manual workflows (Pixel test APK, Release).
 on:
   pull_request:
     paths-ignore: &no-code

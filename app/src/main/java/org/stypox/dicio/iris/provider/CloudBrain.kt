@@ -3,6 +3,7 @@ package org.stypox.dicio.iris.provider
 import android.content.Context
 import androidx.annotation.VisibleForTesting
 import app.iris.agent.AiConsent
+import app.iris.agent.CurrentTime
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import org.stypox.dicio.iris.lumo.LumoChoice
@@ -47,22 +48,23 @@ object CloudBrain {
 
     /**
      * One turn of a conversation with a model that can only talk: the user's words, the memory as background, no app rules. [factual]: a
-     * question of knowledge, asked without the memory. [currentInfo]: it needs the web, which only Lumo has; the others throw `no_search`.
+     * question of knowledge, asked without the memory. Such a model has no clock, so date and time go along. [currentInfo]: it needs the web, which only Lumo has; the others throw `no_search`.
      * Returns prose ready to show and speak. Throws [CloudException] / [LumoUnavailable].
      */
     suspend fun talk(context: Context, input: String, language: String, currentInfo: Boolean, factual: Boolean): String {
         requireOn(context)
+        val now = CurrentTime.line(context, language)
         if (IrisCloudPreferences.provider(context) == CloudProviderId.LUMO) {
             requireAgreed(AiConsent.given(context, CloudProviderId.LUMO))
             if (lumoMemoryStale) {
                 lumoMemoryStale = false
                 try { LumoSession.newConversation() } catch (e: CancellationException) { throw e } catch (_: Exception) { }
             }
-            return prose(lumoForTests?.invoke(input) ?: LumoSession.talk(input, language, currentInfo, factual))
+            return prose(lumoForTests?.invoke(input) ?: LumoSession.talk(input, language, currentInfo, factual, now))
         }
         if (currentInfo) throw LumoUnavailable("no_search")
         val (system, user) = if (factual) question(language, input) else uniffi.iris_ffi.researchChat(language, "", MemoryContext.current()).trim() to input
-        return prose(assistant(context, system, conversation(), user))
+        return prose(assistant(context, "$now\n$system", conversation(), user))
     }
 
     /** One plain text exchange with the chosen provider for work that is not a conversation (tidying up entries): no history, no memory. */
@@ -107,6 +109,15 @@ object CloudBrain {
 
     suspend fun listModels(context: Context): List<OpenRouterModel> = client.models(IrisCloudPreferences.apiKey(context))
 
+    /** How many models the user's own server lists. It is asked at its own address, with its own key, and only after the user's yes to it. */
+    suspend fun ownServerModels(context: Context): Int {
+        requireOn(context)
+        requireAgreed(AiConsent.given(context, CloudProviderId.CUSTOM, AiConsent.Use.RESEARCH))
+        val url = IrisCloudPreferences.customUrl(context)
+        if (!IrisCloudPreferences.validCustomUrl(url)) throw CloudException(CloudFailure.SETUP)
+        return client.modelCount(IrisCloudPreferences.customKey(context, url), "$url/models")
+    }
+
     private fun requireOn(context: Context) { if (!LumoPreferences.isEnabled(context)) throw LumoUnavailable("disabled") }
     private fun requireAgreed(yes: Boolean) { if (!yes) throw CloudException(CloudFailure.SETUP) }
 
@@ -146,7 +157,7 @@ object CloudBrain {
                 val url = IrisCloudPreferences.customUrl(context)
                 if (!IrisCloudPreferences.validCustomUrl(url)) throw CloudException(CloudFailure.SETUP)
                 val id = model.ifBlank { IrisCloudPreferences.customModel(context) }.ifBlank { throw CloudException(CloudFailure.NO_MODEL) }
-                client.complete(IrisCloudPreferences.customKey(context), OpenRouterProtocol.requestBody(id, system, history, user, denyDataCollection = false), "$url/chat/completions")
+                client.complete(IrisCloudPreferences.customKey(context, url), OpenRouterProtocol.requestBody(id, system, history, user, denyDataCollection = false), "$url/chat/completions")
             }
             CloudProviderId.VENICE -> venice(context, model.ifBlank { IrisCloudPreferences.veniceModel(context) }, system, history, user, allowed)
             CloudProviderId.LUMO -> throw CloudException(CloudFailure.SETUP)

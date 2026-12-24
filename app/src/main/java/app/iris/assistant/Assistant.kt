@@ -2,6 +2,7 @@ package app.iris.assistant
 
 import android.content.Context
 import android.os.SystemClock
+import app.iris.agent.AgentText
 import app.iris.agent.AiConsent
 import app.iris.brain.BrainRuntime
 import app.iris.core.CoreBridge
@@ -25,8 +26,12 @@ import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.stypox.dicio.iris.agent.PersonaDefaults
 import org.stypox.dicio.iris.agent.Situation
 import org.stypox.dicio.iris.classic.AlarmActions
@@ -66,14 +71,15 @@ class Assistant internal constructor(
     val contacts = ContactsService(context)
     /** The card of an app that is about to cover the conversation, shown before the answer is there. */
     val progress = MutableStateFlow<ChatCard?>(null)
-    /** What is happening right now, in the user's words ("Lumo wird befragt …"); null when nothing worth naming. */
+    /** What Iris is working on, in a word ("Homework", [Steps]); null while the app does not know. */
     val status = MutableStateFlow<String?>(null)
     /** Short lines said out loud while a task starts ("Ich höre zu."), before the final answer exists. */
     val announce = MutableSharedFlow<String>(extraBufferCapacity = 8)
 
     private val log = TurnLog(context)
     private val conv = Conversation(appSettings)
-    private val phone = PhoneActions(context, conv, log, announce, favoritesService, device, system, contacts)
+    private val answers = DeviceAnswers(context, conv, log, announce)
+    private val phone = PhoneActions(context, conv, log, answers, favoritesService, device, contacts)
     private val lookups = OnlineLookups(context, conv)
     private val agent = AgentAnswers(context, conv, log, lookups, status, progress)
     private val ai = OnlineAi(context, log, status, agent)
@@ -84,8 +90,8 @@ class Assistant internal constructor(
     private val anime = AnimeAnswers(TrackerService(context), conv, log)
     /** The online AI tidies up reminders, tasks, notes and lists (titles, lists); the core checks every proposal. */
     private val organizing = OrganizeAnswers(context, EntryOrganizer(context), conv, log, ai)
-    private val frames = FrameRunner(context, conv, log, status, ai, phone, lookups, intents, school, anime, calendarAnswers, calendar, weather, overview, device, system)
-    private val questions = OpenQuestions(context, conv, log, intents, frames, calendarAnswers, anime, phone, lookups, favorites, organizing, rerun = { respondInternal(it) })
+    private val frames = FrameRunner(context, conv, log, status, ai, phone, answers, lookups, intents, school, anime, calendarAnswers, calendar, weather, overview, device, system)
+    private val questions = OpenQuestions(context, conv, log, intents, frames, calendarAnswers, anime, phone, answers, lookups, favorites, organizing, rerun = { respondInternal(it) })
     private val brain = BrainTurn(context, conv, log, ai, frames, questions, ShownAnswers(conv, log))
 
     suspend fun glance(): Glance = overview.glance(Locale.getDefault().let { if (it.language == "de") Locale.GERMAN else Locale.ENGLISH })
@@ -95,12 +101,13 @@ class Assistant internal constructor(
 
     /**
      * The answer to one line, also noted in the short shared memory and (only if the user turned it on) the on-device log. The chat and
-     * the assistant window share this one assistant; [window] tells them apart (any object of the window's own).
+     * the assistant window share this one assistant; [window] tells them apart (any object of the window's own). While the model writes
+     * the answer, it grows in [text], which belongs to this line alone; the reply is what counts in the end.
      */
-    suspend fun respond(input: String, window: Any? = null): Reply = respondTurn(input, null, window)
+    suspend fun respond(input: String, window: Any? = null, text: AgentText = AgentText()): Reply = respondTurn(input, null, window, text)
 
     /** A tap selects an exact, still-current offer; it is not transcribed or classified again. */
-    suspend fun chooseSuggestion(token: String, window: Any? = null): Reply = respondTurn("", token, window)
+    suspend fun chooseSuggestion(token: String, window: Any? = null, text: AgentText = AgentText()): Reply = respondTurn("", token, window, text)
     fun dismissSuggestions() { conv.offers = emptyList() }
 
     /**
@@ -121,20 +128,28 @@ class Assistant internal constructor(
 
     fun launch(pkg: String?, url: String?): Boolean = phone.launch(pkg, url)
 
-    private suspend fun respondTurn(input: String, pickedToken: String?, window: Any?): Reply {
+    /** One line after the other: a cancelled one may still finish an action, and only then the next begins. */
+    private val one = Mutex()
+
+    private suspend fun respondTurn(input: String, pickedToken: String?, window: Any?, text: AgentText): Reply {
+        status.value = null
+        return one.withLock { answer(input, pickedToken, window, text) }
+    }
+
+    private suspend fun answer(input: String, pickedToken: String?, window: Any?, text: AgentText): Reply {
         status.value = null
         conv.window = window
-        log.reset(); agent.begin()
+        log.reset(); agent.begin(text)
         if (conv.lapsed() is Pending.AgentConfirm) agent.drop()
         if (awaitingAnswer) log.holds += Privacy.DIALOG
         val answered = try {
-            if (pickedToken != null) {
+            (if (pickedToken != null) {
                 val chosen = conv.offers.firstOrNull { it.token == pickedToken }
                 if (chosen == null || SystemClock.elapsedRealtime() - conv.offeredAt > 120_000L || !conv.cloudsEnabled()) {
                     conv.offers = emptyList()
                     Reply("", ok = false, quiet = true, spoken = "")
                 } else { conv.selectedOffer = chosen; respondInternal(chosen.text) }
-            } else respondInternal(input)
+            } else respondInternal(input)).also { currentCoroutineContext().ensureActive() }   // a cancelled line leaves no trace in what follows
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
@@ -200,7 +215,7 @@ class Assistant internal constructor(
             CoreBridge.ask(context, input, lang)?.let { r ->
                 log.skill = "core"; log.netPath = "rust core ${r.skill}/${r.intent}"
                 log.holds += if (r.intent == "say_again") conv.lastSkills else setOf(Privacy.ofCore(r.skill, r.intent))
-                val reply = Reply(r.text, ok = r.ok, card = r.entries.takeIf { it.isNotEmpty() }?.let { EntryCards.card(context, it, lang == "de", r.cardTitle) })
+                val reply = Reply(r.text, ok = r.ok, card = r.entries.takeIf { it.isNotEmpty() }?.let { EntryCards.card(context, it, lang == "de", r.cardTitle) }).withCard(PermissionCards(context).ring(r.rings))
                 if (before != null && r.ok && r.skill in setOf("reminder", "lists", "notes")) return organizing.organizeNew(reply, before, askedAt, input, lang)
                 return reply
             }

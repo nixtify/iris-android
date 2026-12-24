@@ -22,23 +22,32 @@ import kotlin.system.exitProcess
 class IrisApplication : Application(), SingletonImageLoader.Factory {
 
     @Inject
-    lateinit var imageLoader: ImageLoader
+    lateinit var imageLoader: dagger.Lazy<ImageLoader>
 
     @Inject
-    lateinit var appIconManager: com.anisync.android.data.AppIconManager
+    lateinit var appIconManager: dagger.Lazy<com.anisync.android.data.AppIconManager>
 
-    override fun newImageLoader(context: PlatformContext): ImageLoader = imageLoader
+    /** Settings and files can be read, see [startUnlocked]. */
+    private var started = false
+
+    override fun newImageLoader(context: PlatformContext): ImageLoader = imageLoader.get()
 
     override fun onCreate() {
         super.onCreate()
 
         if (currentProcessName().endsWith(":crash")) return
 
+        installCrashHandler()
+        app.iris.start.FirstUnlock.then(this, ::startUnlocked)
+    }
+
+    /** Everything that needs the app's storage. After a restart that is closed until the phone is unlocked, and until then only ReminderReceiver runs. */
+    private fun startUnlocked() {
+        started = true
         // Apply the saved light/dark choice before any window is drawn so the splash follows the
         // in-app theme (same approach as upstream).
         AppCompatDelegate.setDefaultNightMode(AppSettings.persistedNightMode(this))
 
-        installCrashHandler()
         app.iris.log.IrisLog.i(
             "App",
             "start v${BuildConfig.VERSION_NAME} sdk=${android.os.Build.VERSION.SDK_INT} " +
@@ -50,7 +59,11 @@ class IrisApplication : Application(), SingletonImageLoader.Factory {
 
         org.stypox.dicio.iris.memory.MemoryStore.install(this)
 
-        appIconManager.bindTo(androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle)
+        // "Force stop" removes an app's alarms, and Iris may be opened again through the assistant's window or the tile, not only
+        // through its home page: whatever starts the process, open timers and reminders are planned again.
+        app.iris.local.ReminderScheduler.replanSoon(this)
+
+        appIconManager.get().bindTo(androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle)
     }
 
     private fun currentProcessName(): String = try {
@@ -84,13 +97,14 @@ class IrisApplication : Application(), SingletonImageLoader.Factory {
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
+        if (!started) return
         when (level) {
             ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW,
             ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL,
             ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN,
             ComponentCallbacks2.TRIM_MEMORY_BACKGROUND,
             ComponentCallbacks2.TRIM_MEMORY_MODERATE,
-            ComponentCallbacks2.TRIM_MEMORY_COMPLETE -> imageLoader.memoryCache?.clear()
+            ComponentCallbacks2.TRIM_MEMORY_COMPLETE -> imageLoader.get().memoryCache?.clear()
         }
     }
 }

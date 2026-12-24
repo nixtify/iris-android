@@ -2,24 +2,51 @@
 <!-- The assistant's turns with the language model: what the phone does for them. -->
 <resources>
     <string name="agent_untitled">Ohne Titel</string>
+    <!-- behind a contact's name, when only another number of the same name has a label: "Sam (ohne Bezeichnung)" -->
+    <string name="agent_contact_no_label">ohne Bezeichnung</string>
     <string name="agent_charging">lädt</string>
-    <string name="agent_status_weather">Wetterdaten werden abgerufen …</string>
-    <string name="agent_status_calendar">Kalender wird durchsucht …</string>
-    <string name="agent_status_tasks">Aufgaben werden geladen …</string>
-    <string name="agent_status_overview">Dein Tag wird zusammengestellt …</string>
-    <string name="agent_status_lyrics">Liedtext wird gesucht …</string>
-    <string name="agent_status_school">Untis wird abgefragt …</string>
-    <string name="agent_status_research">Wird recherchiert …</string>
-    <string name="agent_status_tracker">Anime-Tracker wird abgefragt …</string>
+    <!-- Beside the ring while Iris works: one short noun, no sentence, no service. -->
+    <string name="step_homework">Hausaufgaben</string>
+    <string name="step_exams">Prüfungen</string>
+    <string name="step_school_messages">Schulnachrichten</string>
+    <string name="step_timetable">Stundenplan</string>
+    <string name="step_weather">Wetter</string>
+    <string name="step_day">Tagesüberblick</string>
+    <string name="step_calendar">Kalender</string>
+    <string name="step_tasks">Aufgaben</string>
+    <string name="step_anime">Anime</string>
+    <string name="step_research">Recherche</string>
+    <string name="step_web">Websuche</string>
+    <string name="step_lyrics">Liedtext</string>
+    <string name="step_song">Liederkennung</string>
+    <string name="step_route">Route</string>
+    <string name="step_translation">Übersetzung</string>
+    <string name="step_working">Iris arbeitet</string>
+    <string name="step_working_on">Iris arbeitet: %1$s</string>
 
     <string name="agent_today">heute</string>
     <string name="agent_tomorrow">morgen</string>
     <string name="agent_own_server">Dein KI-Server</string>
-    <string name="agent_status_thinking">%1$s denkt nach …</string>
 
-    <string name="agent_ask_alarm_dismiss_at">Soll ich den Wecker um %1$s ausschalten?</string>
+    <!-- %1$s is when the alarm rings: "um 07:00", "morgen um 07:00" -->
+    <string name="agent_ask_alarm_dismiss">Soll ich den Wecker %1$s ausschalten?</string>
+    <string name="agent_ask_alarm_dismiss_next_at">Soll ich den nächsten Wecker %1$s ausschalten?</string>
     <string name="agent_ask_alarm_dismiss_next">Soll ich den nächsten Wecker ausschalten?</string>
+    <string name="agent_ask_alarm_dismiss_ringing">Soll ich den Wecker ausschalten?</string>
+    <string name="agent_ask_alarm_or_next">Falls gerade etwas anderes klingelt, trifft es den nächsten: %1$s.</string>
+    <string name="agent_ask_alarm_or_unknown">Falls gerade etwas anderes klingelt, trifft es den nächsten in deiner Uhr-App. Wann der klingelt, weiß ich nicht.</string>
+    <string name="agent_ask_alarm_or_that_time">Falls gerade etwas anderes klingelt, trifft es den nächsten um diese Uhrzeit.</string>
     <string name="agent_ask_reminder_delete">Soll ich die Erinnerung „%1$s“ löschen?</string>
+    <string name="agent_ask_reminder_delete_at">Soll ich die Erinnerung „%1$s“ (%2$s) löschen?</string>
+    <!-- a day and a time: "morgen um 16:00" -->
+    <string name="agent_moment">%1$s um %2$s</string>
+    <!-- a weekday or a date, and a time: "am Freitag um 16:00" -->
+    <string name="agent_moment_on">am %1$s um %2$s</string>
+    <string name="agent_at_time">um %1$s</string>
+    <plurals name="agent_ask_reminder_clear_count">
+        <item quantity="one">Soll ich deine offene Erinnerung löschen?</item>
+        <item quantity="other">Soll ich alle %1$d offenen Erinnerungen löschen?</item>
+    </plurals>
     <string name="agent_ask_reminder_clear">Soll ich alle offenen Erinnerungen löschen?</string>
     <string name="agent_ask_list_remove">Soll ich „%1$s“ von der Liste nehmen?</string>
     <string name="agent_ask_list_remove_from">Soll ich „%1$s“ von der Liste %2$s nehmen?</string>
@@ -30,6 +57,7 @@
     <string name="agent_ask_calendar_event_at">Soll ich „%1$s“ für %2$s um %3$s in deinen Kalender eintragen?</string>
     <string name="agent_ask_reply">Soll ich diese Antwort senden: „%1$s“?</string>
     <string name="agent_ask_reply_to">Soll ich %1$s antworten: „%2$s“?</string>
+    <string name="agent_ask_reply_to_in">Soll ich %1$s in %2$s antworten: „%3$s“?</string>
     <string name="agent_ask_call">Soll ich %1$s anrufen?</string>
     <string name="agent_ask_anime_progress">Soll ich „%1$s“ auf Folge %2$d setzen?</string>
     <string name="agent_ask_anime_status">Soll ich „%1$s“ auf %2$s setzen?</string>
@@ -43,28 +71,38 @@
     <string name="agent_confirm_no">Okay, dann mache ich das nicht.</string>
 
     <string name="agent_fail_authentication">%1$s hat den Schlüssel abgelehnt. Prüfe ihn unter Einstellungen, KI-Assistent.</string>
-    <string name="agent_fail_credits">Das Guthaben bei %1$s ist aufgebraucht.</string>
+    <string name="agent_fail_credits">Das Guthaben bei %1$s ist aufgebraucht. Lade es dort auf oder wähle unter Einstellungen, KI-Assistent ein anderes Modell oder einen anderen Anbieter.</string>
     <string name="agent_fail_rate_limit">%1$s bekommt gerade zu viele Anfragen. Versuch es gleich noch einmal.</string>
-    <string name="agent_fail_network">%1$s war nicht erreichbar.</string>
+    <string name="agent_fail_network">%1$s ist gerade nicht erreichbar.</string>
     <string name="agent_fail_cancelled">Abgebrochen.</string>
     <string name="agent_fail_model">Das gewählte Modell ist bei %1$s gerade nicht verfügbar. Wähle unter Einstellungen, KI-Assistent ein anderes.</string>
     <string name="agent_fail_provider">Die Adresse deines KI-Servers ist nicht nutzbar. Prüfe sie unter Einstellungen, KI-Assistent.</string>
+    <string name="agent_fail_own_server_tools">Dein KI-Server konnte mit der Anfrage nichts anfangen. Prüfe das Modell unter Einstellungen, KI-Assistent. Kann es keine Werkzeuge benutzen, schalte dort „Modell kann Werkzeuge benutzen“ aus.</string>
     <string name="agent_fail_steps">Die KI hat dafür zu viele Schritte gebraucht, ich habe abgebrochen.</string>
     <string name="agent_fail_core">Bei mir ist dabei etwas schiefgegangen.</string>
     <string name="agent_fail_protocol">Mit der Antwort von %1$s konnte ich nichts anfangen. Versuch es bitte noch einmal.</string>
-    <string name="agent_fail_offline">Dafür brauche ich die Online-KI, und du bist gerade offline.</string>
+    <string name="agent_fail_offline">Dafür brauche ich die Online-KI, und du hast gerade kein Internet.</string>
     <string name="agent_fail_after_actions">%1$s Ein Teil deiner Anfrage lief da schon, deshalb fange ich sie nicht noch einmal von vorn an.</string>
     <string name="agent_fail_maybe_done">%1$s Vielleicht ist ein Teil davon trotzdem erledigt. Sieh bitte kurz nach, bevor du es noch einmal sagst.</string>
     <string name="agent_fail_done_before">%1$s Davor erledigt: %2$s</string>
 
-    <string name="agent_notice_unreachable">%1$s war nicht erreichbar, darum habe ich ohne KI geantwortet.</string>
-    <string name="agent_notice_offline">Du bist offline, darum habe ich ohne Online-KI geantwortet.</string>
+    <string name="notice_unreachable">%1$s ist gerade nicht erreichbar. Diese Antwort kommt vom Handy.</string>
+    <string name="notice_offline">Kein Internet. Diese Antwort kommt vom Handy.</string>
+    <string name="agent_open_settings">KI-Einstellungen</string>
+    <string name="agent_send_again">Erneut senden</string>
     <string name="agent_truncated">(Die Antwort wurde abgeschnitten.)</string>
     <string name="agent_only_talks">(%1$s kann nur antworten. Auf dem Handy ist nichts passiert.)</string>
     <string name="agent_history_hidden">(Auf dem Handy beantwortet. Der Inhalt ist privat und steht hier nicht.)</string>
+    <string name="agent_history_hidden_action">(Auf dem Handy beantwortet: %1$s. Der Inhalt steht hier nicht.)</string>
+    <string name="agent_now">Jetzt ist %1$s, %2$s Uhr, Zeitzone %3$s.</string>
 
     <string name="agent_hint_renewal">Die Online-KI ist erst wieder dabei, wenn du neu zustimmst. Iris fragt dich danach, wenn du die App öffnest.</string>
     <string name="agent_hint_lumo">Lumo kann nur antworten, aber nichts für dich nachsehen oder erledigen. Das macht Iris deshalb allein auf dem Handy. Soll die KI das übernehmen, wähle unter Einstellungen, KI-Assistent einen anderen Anbieter. Lumo kann dort Recherche-KI bleiben.</string>
     <string name="agent_hint_e2ee">Dein Modell ist Ende-zu-Ende verschlüsselt und kann nur antworten, aber nichts für dich nachsehen oder erledigen. Das macht Iris deshalb allein auf dem Handy. Soll die KI das übernehmen, wähle unter Einstellungen, KI-Assistent ein Modell ohne „E2EE“.</string>
     <string name="agent_hint_no_tools">Dein Modell kann nur antworten, aber nichts für dich nachsehen oder erledigen. Das macht Iris deshalb allein auf dem Handy. Soll die KI das übernehmen, wähle unter Einstellungen, KI-Assistent ein Modell, das Werkzeuge unterstützt.</string>
+
+    <!-- "Remember that …" without the model, when the fact cannot be kept -->
+    <string name="memory_too_long">Das ist mir zum Merken zu lang. Sag es bitte in höchstens %1$d Zeichen.</string>
+    <string name="memory_full">Mein Gedächtnis ist voll, deshalb habe ich es nicht gemerkt. Lösch in den Einstellungen unter Gedächtnis einen Eintrag und sag es mir noch mal.</string>
+    <string name="memory_refused">Das konnte ich mir nicht merken.</string>
 </resources>

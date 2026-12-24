@@ -130,8 +130,8 @@ class AgentHttp(context: Context, client: OkHttpClient = OkHttpClient()) : Http 
             CloudProviderId.CUSTOM -> {
                 val own = IrisCloudPreferences.customUrl(context).trim().toHttpUrlOrNull()
                 // the same scheme, host and port as the address the user entered; plain http only where the settings allow it
-                if (own != null && url.scheme == own.scheme && url.host == own.host && url.port == own.port && IrisCloudPreferences.validCustomUrl(own.toString()))
-                    Access(IrisCloudPreferences.customKey(context)) else null
+                if (own != null && IrisCloudPreferences.sameServer(url, own) && IrisCloudPreferences.validCustomUrl(own.toString()))
+                    Access(IrisCloudPreferences.customKey(context, url.toString())) else null
             }
             CloudProviderId.LUMO -> null
         }

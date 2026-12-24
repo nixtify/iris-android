@@ -27,7 +27,7 @@
 
 # Gotchas
 - `-Piris.abis=arm64-v8a` builds the core for one ABI. Without it every build compiles the core four times.
-- The Brain loads `libonnxruntime.so` from the `onnxruntime-android` dependency; `verify<Variant>OnnxRuntime` stops an assemble whose APK lacks it.
+- The Brain loads `libonnxruntime.so` from the `onnxruntime-android` dependency; `verify<Variant>NativeLibraries` stops an assemble whose APK lacks it or the core's `libiris_ffi.so` for one of its ABIs.
 - The `core` submodule must point at a commit on iris-core `main`, never at a branch commit (branches are deleted after merge).
 - Cleartext HTTP is allowed for `127.0.0.1` only (local MCP servers such as Metrolist). Do not widen it.
 - Metrolist's MCP server only runs while its UI exists; an unreachable server is a normal case, not an error to log as a crash.

@@ -4,9 +4,12 @@ import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import app.iris.assistant.Assistant
 import app.iris.assistant.ChatCard
+import app.iris.capabilities.HiltTestApp
 import app.iris.local.EntryKind
 import app.iris.local.LocalStore
+import app.iris.local.Phone.allowNotifications
 import kotlinx.coroutines.runBlocking
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -14,10 +17,12 @@ import org.robolectric.annotation.Config
 
 /** Everything that happens after the user's sentence reaches the assistant: local rules, the real Brain, dialogue state, executors. No UI. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class)
+@Config(sdk = [35], application = HiltTestApp::class)
 class EndToEndTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)
+    @Before fun allow() = allowNotifications(context)
+
     private var assistant = Assistant(context)
     private fun fresh() { app.iris.core.CoreBridge.reset(); java.util.Locale.setDefault(java.util.Locale.GERMAN); EntryKind.entries.forEach { k -> store.all(k).forEach { store.delete(it.id) } }; assistant = Assistant(context) }
     private fun say(text: String): app.iris.assistant.Reply = assistant.say(text)

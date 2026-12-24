@@ -13,7 +13,8 @@ sealed interface Source<out T> {
     data class Unavailable(val hint: String? = null) : Source<Nothing>
 }
 
-data class OverviewEvent(val title: String, val timeText: String?, val allDay: Boolean)
+/** [begin] and [end] in epoch milliseconds, where the calendar was asked for them. */
+data class OverviewEvent(val title: String, val timeText: String?, val allDay: Boolean, val begin: Long? = null, val end: Long? = null)
 
 /** Builds the factual part of a daily overview from real data. Pure; the persona only frames it. */
 object DailyOverview {

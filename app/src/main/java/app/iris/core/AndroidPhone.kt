@@ -10,12 +10,14 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.AlarmClock
 import android.service.notification.StatusBarNotification
-import app.iris.agent.AgentText
 import app.iris.agent.host.HostActions
+import app.iris.local.ClockApp
 import app.iris.local.DeviceControls
 import app.iris.local.EntryKind
 import app.iris.local.LocalStore
+import app.iris.local.PhoneAlarms
 import app.iris.local.ReminderScheduler
+import app.iris.local.RingAccess
 import app.iris.skills.CalDavTasks
 import app.iris.skills.CalendarService
 import app.iris.skills.FavoritesService
@@ -39,46 +41,60 @@ import uniffi.iris_ffi.Phone
  * The phone, as the core sees it: the adapter of the FFI's `Phone`. It answers for the core's own actions (reminders, tasks,
  * alarms); the actions the phone carries out for the model are [HostActions].
  */
-internal class AndroidPhone(private val context: Context, private val actions: HostActions, private val text: AgentText) : Phone {
+internal class AndroidPhone(private val context: Context, private val actions: HostActions, private val rings: RingNotes = RingNotes()) : Phone {
     private val store = LocalStore(context)
     private val scheduler = ReminderScheduler(context)
+    private val access = RingAccess(context)
 
     override fun nowMs(): Long = System.currentTimeMillis()
     override fun zone(): String = ZoneId.systemDefault().id
     override fun setting(key: String): String? = context.getSharedPreferences("iris-local", Context.MODE_PRIVATE).getString(key, null)
 
-    override fun schedule(entry: String): Boolean = scheduler.schedule(CoreBridge.entryOf(JSONObject(entry)))
-    override fun unschedule(id: String) { store.get(id)?.let(scheduler::cancel) }
-
-    /** What this phone can do right now, by the names in `need` of the core's modules. The model is offered only what can be carried out. */
-    override fun hasCapability(name: String): Boolean = when (name) {
-        "alarm" -> Intent(AlarmClock.ACTION_SET_ALARM).resolveActivity(context.packageManager) != null
-        "tasks" -> caldav.configured
-        // the calendar is offered once the user allowed Iris to write (or, to read it out, to read) it in Settings, Abilities
-        "calendar" -> granted(Manifest.permission.WRITE_CALENDAR)
-        "calendar_read" -> granted(Manifest.permission.READ_CALENDAR)
-        "contacts" -> granted(Manifest.permission.READ_CONTACTS)
-        "flashlight" -> context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_FLASH)
-        "maps" -> Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=x")).resolveActivity(context.packageManager) != null
-        "weather" -> WeatherStore.enabled(context) && WeatherStore.places(context).isNotEmpty()
-        "notifications" -> IrisNotificationListener.current() != null
-        "school" -> UntisPrefs.configured(context)
-        "tracker" -> TrackerService(context).available
-        "research" -> CloudBrain.researchEnabled(context)
-        "memory" -> MemoryStore.useMemory(context)
-        "favorites" -> FavoritesService(context).all().isNotEmpty()
-        // always there: each asks the user, or says what is missing, when it is used
-        "schedule", "device", "media", "apps", "lookups" -> true
-        // a name this version of the app does not know: nothing is promised for it
-        else -> false
+    override fun schedule(entry: String): Boolean {
+        val planned = CoreBridge.entryOf(JSONObject(entry))
+        return scheduler.scheduleHeard(planned).also { heard -> rings.note(planned, heard); if (heard) actions.turn.planned(planned) }
     }
+    override fun unschedule(id: String) { store.get(id)?.let(scheduler::cancel); actions.turn.dropped(id) }
+
+    /**
+     * What this phone can do right now, by the core's names (`Capability` in iris-core). The model is offered only what can be carried
+     * out. AndroidPhoneTest compares the names with the core's, so that a new one is noticed when the core is raised.
+     */
+    internal val capabilities: Map<String, () -> Boolean> = mapOf(
+        "alarm" to { Intent(AlarmClock.ACTION_SET_ALARM).resolveActivity(context.packageManager) != null },
+        "tasks" to { caldav.configured },
+        // the calendar is offered once the user allowed Iris to write (or, to read it out, to read) it in Settings, Abilities
+        "calendar" to { granted(Manifest.permission.WRITE_CALENDAR) },
+        "calendar_read" to { granted(Manifest.permission.READ_CALENDAR) },
+        "contacts" to { granted(Manifest.permission.READ_CONTACTS) },
+        "flashlight" to { context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_FLASH) },
+        "maps" to { Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=x")).resolveActivity(context.packageManager) != null },
+        "weather" to { WeatherStore.enabled(context) && WeatherStore.places(context).isNotEmpty() },
+        "notifications" to { IrisNotificationListener.current() != null },
+        "school" to { UntisPrefs.configured(context) },
+        "tracker" to { TrackerService(context).available },
+        "research" to { CloudBrain.researchEnabled(context) },
+        "memory" to { MemoryStore.useMemory(context) },
+        "favorites" to { FavoritesService(context).all().isNotEmpty() },
+        // how timers and reminders arrive: noticed at all, each by its own kind of notification, and at the minute
+        "ring_timer" to { access.notificationsAllowed(EntryKind.TIMER) },
+        "ring_reminder" to { access.notificationsAllowed(EntryKind.REMINDER) },
+        "ring_exact" to { access.onTime() },
+        // always there: each asks the user, or says what is missing, when it is used
+        "schedule" to { true }, "device" to { true }, "media" to { true }, "apps" to { true }, "lookups" to { true },
+        // the core has these names, but no action of it needs them from this app
+        "http" to { false }, "location" to { false },
+    )
+
+    /** A name this version of the app does not know: nothing is promised for it. */
+    override fun hasCapability(name: String): Boolean = capabilities[name]?.invoke() ?: false
 
     // called from several threads at once when the model looks up several things
     override fun call(action: String, args: String): String = actions.call(action, args)
     override fun asksFirst(action: String, args: String): Boolean = actions.asksFirst(action, args)
 
-    /** The answer while it is being written is not shown yet (roadmap 0.6); the finished one comes with the turn's result. */
-    override fun agentText(text: String) = this.text.update(text)
+    /** The answer while it is being written, on the thread that runs the turn. The finished one comes with the turn's result. */
+    override fun agentText(text: String) = actions.turn.write(text)
 
     private fun granted(permission: String) = context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
@@ -111,6 +127,8 @@ internal class AndroidPhone(private val context: Context, private val actions: H
 
     // Alarms go through the clock app, exactly as the Kotlin assistant does it (AlarmActions).
     private val alarms by lazy { AlarmActions(context) }
+    private val clock by lazy { ClockApp(context) }
+    private val phoneAlarms by lazy { PhoneAlarms(context) }
 
     override fun setAlarm(alarm: String): Boolean? {
         val a = JSONObject(alarm)
@@ -121,13 +139,13 @@ internal class AndroidPhone(private val context: Context, private val actions: H
                 .putExtra(AlarmClock.EXTRA_HOUR, a.getInt("hour")).putExtra(AlarmClock.EXTRA_MINUTES, a.getInt("minute"))
                 .putExtra(AlarmClock.EXTRA_MESSAGE, "Iris")
                 .putIntegerArrayListExtra(AlarmClock.EXTRA_DAYS, ArrayList(days.map { it % 7 + 1 }))
-            return if (start(intent)) false else null
+            return if (start(clock.aim(intent))) false else null
         }
         val result = runBlocking { alarms.set(a.getInt("hour"), a.getInt("minute")) }
         // AlarmActions says "sent to the clock app, unconfirmed" with status text; only a confirmed alarm is reported as such.
         return if (!result.ok) null else result.status?.contains("next alarm", ignoreCase = true) == true || result.status?.contains("nächste", ignoreCase = true) == true
     }
-    override fun nextAlarm(): Long? = alarms.nextAlarm()?.toInstant()?.toEpochMilli()
+    override fun alarmState(): String = phoneAlarms.state().toString()
     override fun showAlarms(): Boolean = runBlocking { alarms.showAll(java.util.Locale.getDefault()).ok }
 
     override fun keep(key: String, value: String?) {
@@ -154,7 +172,7 @@ internal class AndroidPhone(private val context: Context, private val actions: H
                 if (a.has("hour")) intent.putExtra(AlarmClock.EXTRA_ALARM_SEARCH_MODE, AlarmClock.ALARM_SEARCH_MODE_TIME)
                     .putExtra(AlarmClock.EXTRA_HOUR, a.getInt("hour")).putExtra(AlarmClock.EXTRA_MINUTES, a.optInt("minute"))
                 else intent.putExtra(AlarmClock.EXTRA_ALARM_SEARCH_MODE, AlarmClock.ALARM_SEARCH_MODE_NEXT)
-                if (start(intent)) DeviceControls.Change.Done() else return """{"ok":false,"error":"missing"}"""
+                if (start(clock.aim(intent))) DeviceControls.Change.Done() else return """{"ok":false,"error":"missing"}"""
             }
             else -> return """{"ok":false,"error":"missing"}"""
         }

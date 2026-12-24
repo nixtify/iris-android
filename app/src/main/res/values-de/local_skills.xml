@@ -55,6 +55,15 @@
     <string name="local_required">Bitte gib einen Text ein.</string>
     <string name="local_deleted">Eintrag gelöscht</string>
     <string name="local_undo">Rückgängig</string>
+    <string name="undo_failed">Das konnte nicht gespeichert werden. Ist der Speicher voll?</string>
+    <plurals name="undo_deleted">
+        <item quantity="one">Eintrag gelöscht</item>
+        <item quantity="other">%1$d Einträge gelöscht</item>
+    </plurals>
+    <plurals name="undo_no_place">
+        <item quantity="one">Der Eintrag kam nicht zurück: Sein Name oder Satz ist inzwischen vergeben, oder es ist kein Platz mehr.</item>
+        <item quantity="other">%1$d Einträge kamen nicht zurück: Ihr Name oder Satz ist inzwischen vergeben, oder es ist kein Platz mehr.</item>
+    </plurals>
     <string name="local_notifications_blocked">Iris darf keine Benachrichtigungen senden. Erinnerungen und Timer bleiben stumm, bis du es erlaubst.</string>
     <string name="local_allow_notifications">Erlauben</string>
     <string name="local_exact_info">Ohne die Erlaubnis für genaue Alarme kann Android Erinnerungen ein paar Minuten zu spät zustellen.</string>
@@ -75,7 +84,7 @@
     <string name="local_timer_minutes">%1$d Min</string>
     <string name="local_timer_paused_label">%1$s · pausiert</string>
     <string name="local_ring_title">Timer-Ton</string>
-    <string name="local_ring_silent">Der Kanal „Timer abgelaufen“ hat keinen Ton. Öffne seine Einstellungen und wähle einen Alarmton.</string>
+    <string name="local_ring_silent">Der Kanal „Timer abgelaufen“ ist stumm gestellt. Öffne seine Einstellungen und schalte den Ton ein.</string>
     <string name="local_ring_not_alarm">Der Kanal „Timer abgelaufen“ spielt nicht mehr als Alarm und folgt damit der Klingelton- oder Benachrichtigungslautstärke. Öffne seine Einstellungen. „Nicht stören“ kann ihn weiterhin stumm schalten.</string>
     <string name="local_ring_low">Der Kanal „Timer abgelaufen“ hat eine niedrige Wichtigkeit und klingelt oder erscheint womöglich nicht. Öffne seine Einstellungen.</string>
     <string name="local_ring_more">+10 Min</string>
