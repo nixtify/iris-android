@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The preview panel: what the user is asked to confirm (docs/DESIGN.md, section 6). -->
+<resources>
+    <string name="preview_asks">Iris asks</string>
+    <string name="preview_asks_what">Iris asks: %1$s</string>
+    <!-- %2$s is a time, with the date when it is not today -->
+    <string name="preview_waits_what">Waiting: %1$s, since %2$s</string>
+    <string name="preview_waiting_since">Waiting since %1$s</string>
+    <string name="preview_confirmed_what">Confirmed: %1$s</string>
+    <string name="preview_expired_what">Expired: %1$s</string>
+    <string name="preview_confirm">Confirm</string>
+    <string name="preview_cancel">Cancel</string>
+    <string name="preview_close">Close</string>
+    <string name="preview_larger">Larger</string>
+    <string name="preview_smaller">Smaller</string>
+    <string name="preview_confirmed">Confirmed, will be done in a moment</string>
+    <string name="preview_expired">Open for too long. Nothing will be done any more. Tell Iris again if you still want it.</string>
+    <string name="preview_expired_short">Open for too long, expired</string>
+    <!-- %1$s is a sentence that counts as a yes, word for word from the core -->
+    <string name="preview_say">Say “%1$s” or tap Confirm.</string>
+    <string name="preview_say_short">“%1$s”</string>
+    <string name="preview_not_sent">Not sent yet</string>
+    <string name="preview_not_deleted">Not deleted yet</string>
+    <string name="preview_not_done">Not done yet</string>
+
+    <string name="preview_title_message_to">Message to %1$s</string>
+    <string name="preview_title_message">Send reply</string>
+    <string name="preview_title_call">Call %1$s</string>
+    <string name="preview_title_alarm">Switch off alarm</string>
+    <string name="preview_title_alarm_next">Switch off next alarm</string>
+    <string name="preview_title_event">Add appointment</string>
+    <string name="preview_title_reminder_delete">Delete reminder</string>
+    <string name="preview_title_reminder_clear">Delete all open reminders</string>
+    <string name="preview_title_list_remove">Take off the list</string>
+    <string name="preview_title_list_clear">Empty list</string>
+    <string name="preview_title_note_remove">Delete note</string>
+    <string name="preview_title_note_clear">Delete all notes</string>
+    <string name="preview_title_remember">Add to memory</string>
+    <string name="preview_title_forget">Delete from memory</string>
+    <string name="preview_title_favorite">Run favorite</string>
+    <string name="preview_title_anime_progress">Set episode</string>
+    <string name="preview_title_anime_status">Change anime status</string>
+    <string name="preview_title_anime_refresh">Refresh tracker app</string>
+    <string name="preview_title_lyrics">Look up lyrics</string>
+    <string name="preview_title_other">Run action</string>
+
+    <string name="preview_field_to">To</string>
+    <string name="preview_field_app">App</string>
+    <string name="preview_field_contact">Contact</string>
+    <string name="preview_field_when">When</string>
+    <string name="preview_field_day">Day</string>
+    <string name="preview_field_time">Time</string>
+    <string name="preview_field_length">Length</string>
+    <string name="preview_field_repeat">Repeats</string>
+    <string name="preview_field_list">List</string>
+    <string name="preview_field_count">Number</string>
+    <string name="preview_field_episode">Episode</string>
+    <string name="preview_field_status">Status</string>
+    <string name="preview_field_id">ID</string>
+    <string name="preview_field_action">Action</string>
+    <string name="preview_rings_now">ringing now</string>
+    <string name="preview_yes">yes</string>
+    <string name="preview_no">no</string>
+
+    <string name="preview_lyrics_goes_to">The title goes to %1$s.</string>
+    <string name="preview_goes_to">This information goes to %1$s.</string>
+    <string name="preview_consent_kept">Your yes is kept for this service. You can change it in Settings under “Skills”.</string>
+</resources>

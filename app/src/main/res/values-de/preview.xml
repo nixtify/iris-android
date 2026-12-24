@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The preview panel: what the user is asked to confirm (docs/DESIGN.md, section 6). -->
+<resources>
+    <string name="preview_asks">Iris fragt</string>
+    <string name="preview_asks_what">Iris fragt: %1$s</string>
+    <!-- %2$s is a time, with the date when it is not today -->
+    <string name="preview_waits_what">Wartet: %1$s, seit %2$s</string>
+    <string name="preview_waiting_since">Wartet seit %1$s</string>
+    <string name="preview_confirmed_what">Bestätigt: %1$s</string>
+    <string name="preview_expired_what">Abgelaufen: %1$s</string>
+    <string name="preview_confirm">Bestätigen</string>
+    <string name="preview_cancel">Abbrechen</string>
+    <string name="preview_close">Schließen</string>
+    <string name="preview_larger">Größer</string>
+    <string name="preview_smaller">Kleiner</string>
+    <string name="preview_confirmed">Bestätigt, wird gleich ausgeführt</string>
+    <string name="preview_expired">Zu lange offen. Es wird nichts mehr ausgeführt. Sag es Iris neu, wenn du es noch willst.</string>
+    <string name="preview_expired_short">Zu lange offen, abgelaufen</string>
+    <!-- %1$s is a sentence that counts as a yes, word for word from the core -->
+    <string name="preview_say">Sag „%1$s“ oder tippe auf Bestätigen.</string>
+    <string name="preview_say_short">„%1$s“</string>
+    <string name="preview_not_sent">Noch nicht gesendet</string>
+    <string name="preview_not_deleted">Noch nicht gelöscht</string>
+    <string name="preview_not_done">Noch nicht ausgeführt</string>
+
+    <string name="preview_title_message_to">Nachricht an %1$s</string>
+    <string name="preview_title_message">Antwort senden</string>
+    <string name="preview_title_call">%1$s anrufen</string>
+    <string name="preview_title_alarm">Wecker ausschalten</string>
+    <string name="preview_title_alarm_next">Nächsten Wecker ausschalten</string>
+    <string name="preview_title_event">Termin eintragen</string>
+    <string name="preview_title_reminder_delete">Erinnerung löschen</string>
+    <string name="preview_title_reminder_clear">Alle offenen Erinnerungen löschen</string>
+    <string name="preview_title_list_remove">Von der Liste nehmen</string>
+    <string name="preview_title_list_clear">Liste leeren</string>
+    <string name="preview_title_note_remove">Notiz löschen</string>
+    <string name="preview_title_note_clear">Alle Notizen löschen</string>
+    <string name="preview_title_remember">Ins Gedächtnis aufnehmen</string>
+    <string name="preview_title_forget">Aus dem Gedächtnis löschen</string>
+    <string name="preview_title_favorite">Favorit ausführen</string>
+    <string name="preview_title_anime_progress">Folge eintragen</string>
+    <string name="preview_title_anime_status">Anime-Status ändern</string>
+    <string name="preview_title_anime_refresh">Tracker-App aktualisieren</string>
+    <string name="preview_title_lyrics">Liedtext suchen</string>
+    <string name="preview_title_other">Aktion ausführen</string>
+
+    <string name="preview_field_to">An</string>
+    <string name="preview_field_app">App</string>
+    <string name="preview_field_contact">Kontakt</string>
+    <string name="preview_field_when">Wann</string>
+    <string name="preview_field_day">Tag</string>
+    <string name="preview_field_time">Uhrzeit</string>
+    <string name="preview_field_length">Dauer</string>
+    <string name="preview_field_repeat">Wiederholt sich</string>
+    <string name="preview_field_list">Liste</string>
+    <string name="preview_field_count">Anzahl</string>
+    <string name="preview_field_episode">Folge</string>
+    <string name="preview_field_status">Status</string>
+    <string name="preview_field_id">Kennung</string>
+    <string name="preview_field_action">Aktion</string>
+    <string name="preview_rings_now">klingelt gerade</string>
+    <string name="preview_yes">ja</string>
+    <string name="preview_no">nein</string>
+
+    <string name="preview_lyrics_goes_to">Der Titel geht an %1$s.</string>
+    <string name="preview_goes_to">Die Angaben gehen an %1$s.</string>
+    <string name="preview_consent_kept">Dein Ja wird für diesen Dienst gemerkt. Ändern kannst du es in den Einstellungen unter „Fähigkeiten“.</string>
+</resources>

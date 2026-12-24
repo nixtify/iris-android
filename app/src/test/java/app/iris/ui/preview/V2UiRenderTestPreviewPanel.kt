@@ -1,0 +1,216 @@
+package app.iris.ui.preview
+
+import android.app.Application
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import app.iris.ui.motion.MotionLevel
+import kotlin.math.abs
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The preview panel by itself: every state in every height, small screens, the keyboard, dragging, and a screen reader (docs/DESIGN.md, section 6). */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = Application::class, qualifiers = "de-rDE-w393dp-h850dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class V2UiRenderTestPreviewPanel {
+    @get:Rule val compose = createComposeRule()
+    private val stage = PanelStage(compose)
+    private val long = List(40) { "Satz $it: Ich komme heute etwas später." }.joinToString(" ")
+
+    private fun panel() = compose.onNodeWithTag("preview-panel")
+    private fun height() = panel().getUnclippedBoundsInRoot().height
+    /** The button with this word, written or described. */
+    private fun button(word: String) = compose.onNode((hasText(word) or hasContentDescription(word)) and hasClickAction())
+    private fun near(expected: Float, actual: Float) = assertTrue("$actual, not $expected", abs(expected - actual) <= 1f)
+    private fun paneTitle() = panel().fetchSemanticsNode().config[SemanticsProperties.PaneTitle]
+    private fun resize(name: String) = compose.runOnUiThread { panel().fetchSemanticsNode().config[SemanticsActions.CustomActions].single { it.label == name }.action() }.also { stage.settle() }
+    private fun resizes() = panel().fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions).orEmpty().map { it.label }
+
+    /** Title, a line of the content and both buttons can be seen, or the panel is the strip. */
+    private fun usable(state: String) {
+        compose.onNodeWithText("Nachricht an Sam").assertIsDisplayed()
+        if (state == "confirmed") { compose.onNodeWithText("Bestätigt, wird gleich ausgeführt").assertIsDisplayed(); return }
+        listOf(if (state == "expired") "Schließen" else "Abbrechen", "Bestätigen").forEach {
+            val touch = button(it).assertIsDisplayed().fetchSemanticsNode().touchBoundsInRoot
+            assertTrue("$it: $touch", touch.height >= 95f && touch.width >= 95f) // 48 dp at two pixels each
+        }
+        val open = compose.onAllNodes(hasText(PanelStage.MESSAGE, substring = true) and !hasClickAction()).fetchSemanticsNodes()
+        assertTrue("$state: nothing of the message", open.isNotEmpty() || state in listOf("waiting", "named", "expired"))
+        if (state == "expired") button("Bestätigen").assertIsNotEnabled() else button("Bestätigen").assertIsEnabled()
+        if (state == "named") compose.onNodeWithText("Ja, an Sam senden", substring = true).assertIsDisplayed()
+    }
+
+    private fun everyState(prefix: String, keyboard: Boolean = true) {
+        stage.show()
+        for (look in listOf("light", "dark", "amoled")) {
+            stage.change { stage.dark = look != "light"; stage.amoled = look == "amoled" }
+            for (withKeyboard in listOf(false, true).filter { keyboard || !it }) PanelStage.states.forEach { (name, question) ->
+                stage.change { stage.asked = question; stage.keyboard = withKeyboard }
+                usable(name)
+                stage.capture("$prefix$name${if (withKeyboard) "-keyboard" else ""}-$look")
+            }
+        }
+    }
+
+    @Test fun everyStateOnAPhone() {
+        everyState("")
+        assertTrue(height() < 80.dp)
+    }
+
+    @Config(sdk = [35], application = Application::class, qualifiers = "de-rDE-w320dp-h640dp-xhdpi")
+    @Test fun everyStateOnASmallPhoneWithLargeText() { stage.fontScale = 1.6f; everyState("320-160-") }
+
+    @Test fun theStripIsSixtyFourHighAndTheOpenPanelAsHighAsItsContent() {
+        stage.asked = PanelStage.states["asked"]; stage.show()
+        val open = height()
+        assertTrue("$open", open > 200.dp && open < 330.dp)
+        stage.change { stage.keyboard = true }
+        near(64f, height().value)
+        stage.change { stage.keyboard = false }
+        near(open.value, height().value)
+    }
+
+    /** The room is 850 minus the top bar, the input bar, and what the stage leaves between: 706. */
+    @Test fun aLongMessageIsAllThereAndTheChatStaysVisible() {
+        stage.asked = PanelQuestion(PanelStage.reply(long)); stage.show()
+        near(706 * .55f, height().value)
+        assertEquals(listOf("Größer", "Kleiner"), resizes())
+        compose.onNodeWithText(long).assertExists()
+        stage.capture("long-part")
+        resize("Größer")
+        near(706f - 96, height().value)
+        assertEquals(listOf("Kleiner"), resizes())
+        listOf("Abbrechen", "Bestätigen").forEach { button(it).assertIsDisplayed() }
+        stage.capture("long-full")
+        compose.onNodeWithTag("preview-content").performTouchInput { swipeUp() }
+        stage.settle()
+        near(706f - 96, height().value)
+        stage.capture("long-full-end")
+        // the keyboard, and then the height the user chose
+        stage.change { stage.keyboard = true }
+        near(64f, height().value)
+        stage.change { stage.keyboard = false }
+        near(706f - 96, height().value)
+    }
+
+    @Test fun draggingGoesThroughTheHeights() {
+        stage.asked = PanelQuestion(PanelStage.reply(long)); stage.show()
+        fun drag(by: Float) { panel().performTouchInput { val from = topCenter.copy(y = 12.dp.toPx()); swipe(from, from.copy(y = from.y + by.dp.toPx()), 1_500) }; stage.settle() }
+        drag(-180f); near(706f - 96, height().value)
+        drag(200f); near(706 * .55f, height().value)
+        drag(250f); near(64f, height().value)
+        button("Bestätigen").assertIsDisplayed()
+        compose.onNodeWithText(long).assertDoesNotExist()
+        // the strip is pulled up again
+        drag(-250f); near(706 * .55f, height().value)
+        compose.onNodeWithText(long).assertExists()
+    }
+
+    @Test fun theButtonsSayWhichQuestionTheyMean() {
+        stage.asked = PanelStage.states["asked"]; stage.show()
+        button("Bestätigen").performClick(); button("Abbrechen").performClick()
+        stage.change { stage.keyboard = true }
+        button("Bestätigen").performClick(); button("Abbrechen").performClick()
+        assertEquals(listOf("yes q1", "no q1", "yes q1", "no q1"), stage.taps)
+    }
+
+    /** The panel that leaves can still be seen for a moment. Whoever taps then meant something that is no longer there. */
+    @Test fun whatIsOnItsWayOutTakesNoTap() {
+        stage.asked = PanelStage.states["asked"]; stage.show()
+        val at = button("Bestätigen").fetchSemanticsNode().boundsInRoot.center
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread { stage.asked = null }
+        compose.waitForIdle(); compose.mainClock.advanceTimeBy(48)
+        compose.onNodeWithTag("screen").performTouchInput { down(at); up() }
+        compose.mainClock.autoAdvance = true
+        stage.settle()
+        assertEquals(emptyList<String>(), stage.taps)
+        panel().assertDoesNotExist()
+    }
+
+    @Test fun aNewVersionReplacesTheOldOne() {
+        stage.asked = PanelQuestion(PanelStage.reply("Bin um 17 Uhr da.")); stage.show()
+        stage.change { stage.asked = PanelQuestion(PanelStage.reply("Bin um 18 Uhr da.", id = "q2")) }
+        compose.onNodeWithText("Bin um 18 Uhr da.").assertIsDisplayed()
+        compose.onNodeWithText("Bin um 17 Uhr da.").assertDoesNotExist()
+        button("Bestätigen").performClick()
+        assertEquals(listOf("yes q2"), stage.taps)
+    }
+
+    @Test fun theConfirmationTakesTheHeightOfTheButtonsAndTheFocus() {
+        stage.asked = PanelStage.states["asked"]; stage.show()
+        val before = height()
+        stage.change { stage.asked = PanelStage.states["confirmed"] }
+        near(before.value, height().value)
+        compose.onNodeWithText("Bestätigt, wird gleich ausgeführt").assertIsFocused()
+        compose.onNodeWithText("Noch nicht gesendet").assertIsDisplayed()
+        assertEquals("Bestätigt: Nachricht an Sam", paneTitle())
+    }
+
+    @Test fun aScreenReaderHearsTheStateAndFindsOneOfEach() {
+        stage.asked = PanelStage.states["asked"]; stage.show()
+        assertEquals("Iris fragt: Nachricht an Sam", paneTitle())
+        listOf(false, true).forEach { keyboard ->
+            stage.change { stage.keyboard = keyboard }
+            assertEquals(1, compose.onAllNodes(hasText("Nachricht an Sam")).fetchSemanticsNodes().size)
+        }
+        stage.change { stage.asked = PanelStage.states["waiting"]; stage.keyboard = false }
+        assertEquals("Wartet: Nachricht an Sam, seit 14:10", paneTitle())
+        compose.onNodeWithText("Wartet seit 14:10").assertIsDisplayed()
+        stage.change { stage.asked = PanelStage.states["expired"] }
+        assertEquals("Abgelaufen: Nachricht an Sam", paneTitle())
+    }
+
+    /** With Android's animations removed the panel stands where it belongs on the next frame, and nothing is seen on its way. */
+    @Test fun withoutMovementItStandsAtOnce() {
+        stage.asked = PanelQuestion(PanelStage.reply(long)); stage.show(MotionLevel.REDUCED)
+        val part = height()
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread { stage.keyboard = true }
+        compose.waitForIdle(); repeat(3) { compose.mainClock.advanceTimeByFrame() }
+        near(64f, height().value)
+        compose.runOnUiThread { stage.keyboard = false }
+        compose.waitForIdle(); repeat(3) { compose.mainClock.advanceTimeByFrame() }
+        near(part.value, height().value)
+    }
+
+    @Test fun everyActionFits() {
+        stage.show()
+        val args = linkedMapOf(
+            "calendar.event" to """{"title":"Zahnarzt","date":"2027-01-14","time":"09:30","minutes":45}""",
+            "alarm.dismiss" to """{"ringing":true,"next":"2027-01-14T07:00"}""", "reminder.clear" to """{"count":3}""", "note.clear" to "{}",
+            "call.start" to """{"contact":"Sam (Mobil)"}""", "files.shred" to """{"path":"/tmp/a","all_files":true}""",
+        )
+        args.forEach { (action, json) ->
+            stage.change { stage.asked = PanelQuestion(app.iris.agent.AgentResult.Question(action, action, org.json.JSONObject(json), risk = "act")) }
+            stage.capture("action-$action")
+        }
+        stage.change { stage.asked = PanelQuestion(app.iris.agent.AgentResult.Question("l", "lyrics.show", org.json.JSONObject("""{"song":"Beispiellied"}"""), consent = "genius.com", risk = "read")) }
+        compose.onNodeWithText("Der Titel geht an genius.com.").assertIsDisplayed()
+        stage.capture("action-lyrics")
+    }
+}
