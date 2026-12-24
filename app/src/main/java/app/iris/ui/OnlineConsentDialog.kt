@@ -85,7 +85,7 @@ private fun Paragraph(text: String) = Text(text, style = MaterialTheme.typograph
 
 /** The service as the question names it; a server of the user's own by its address. */
 @Composable
-private fun serviceName(provider: CloudProviderId): String = when (provider) {
+internal fun serviceName(provider: CloudProviderId): String = when (provider) {
     CloudProviderId.OPENROUTER -> stringResource(R.string.ai_provider_openrouter)
     CloudProviderId.LUMO -> stringResource(R.string.ai_provider_lumo)
     CloudProviderId.VENICE -> stringResource(R.string.ai_provider_venice)

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings › Personality. The words of the characters themselves (names, sliders, steps) come from the core. -->
+<resources>
+    <string name="persona_title">Persönlichkeit</string>
+    <string name="persona_desc">Ton, Meinung und Anrede</string>
+    <string name="persona_section_character">Charakter</string>
+    <string name="persona_section_dials">Regler</string>
+    <string name="persona_section_address">Anrede</string>
+    <string name="persona_informal">Du</string>
+    <string name="persona_formal">Sie</string>
+    <string name="persona_built_in">Mitgeliefert</string>
+    <string name="persona_switch">Wechseln</string>
+    <string name="persona_choose">Charakter wählen</string>
+    <string name="persona_no_dials">Keine Regler · mitgeliefert</string>
+    <plurals name="persona_dials">
+        <item quantity="one">%d Regler · mitgeliefert</item>
+        <item quantity="other">%d Regler · mitgeliefert</item>
+    </plurals>
+    <!-- What TalkBack says about a slider: the name of the step, its number and how many there are. -->
+    <string name="persona_step_of">%1$s, Stufe %2$d von %3$d</string>
+    <!-- What TalkBack says once a slider has moved: what the step does, then how Iris sounds on it. -->
+    <string name="persona_step_heard">%1$s Beispiel: %2$s</string>
+    <string name="persona_text">Text ansehen</string>
+    <string name="persona_text_desc">Was genau an das Modell geht</string>
+    <!-- %1$s: the service, as in ai_consent_what -->
+    <string name="persona_text_to">Geht mit deinen Fragen an %1$s</string>
+    <string name="persona_text_step">%1$s: %2$s</string>
+    <string name="persona_text_rules">Danach folgen feste Regeln, die für jeden Charakter gelten. Der Charakter braucht je Frage höchstens %1$d Token (geschätzt).</string>
+    <string name="persona_reset">Zurücksetzen</string>
+    <string name="persona_reset_nothing">Alles steht auf Standard</string>
+    <string name="persona_reset_one">%1$s wieder auf Standard</string>
+    <string name="persona_reset_two">%1$s und %2$s wieder auf Standard</string>
+    <string name="persona_reset_many">%1$d Einstellungen wieder auf Standard</string>
+    <string name="persona_reset_done">%1$s steht wieder auf Standard</string>
+    <string name="persona_when">Wirkt nur mit Online-KI und ab der nächsten Nachricht.</string>
+    <string name="persona_ai_off">Die Online-KI ist aus. Bis du sie einschaltest, ändert sich hier nichts am Ton.</string>
+    <string name="persona_ai_setup">Die Online-KI ist noch nicht fertig eingerichtet. Bis dahin ändert sich hier nichts am Ton.</string>
+    <string name="persona_ai_talks_only">Das gewählte Modell führt nur Gespräche und liest den Charakter nicht. Erst ein Modell, das Werkzeuge benutzen kann, ändert hier etwas am Ton.</string>
+    <string name="persona_ai_open">Öffnen</string>
+    <string name="persona_lost_step">%1$s steht wieder auf Standard, weil es die gewählte Stufe nicht mehr gibt.</string>
+    <string name="persona_lost_dial">Den Regler „%1$s“ gibt es nicht mehr.</string>
+    <string name="persona_lost_character">„%1$s“ gibt es nicht mehr. Jetzt spricht %2$s.</string>
+    <string name="persona_unavailable">Die Charaktere lassen sich auf diesem Gerät nicht laden.</string>
+</resources>

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings › Personality. The words of the characters themselves (names, sliders, steps) come from the core. -->
+<resources>
+    <string name="persona_title">Personality</string>
+    <string name="persona_desc">Tone, opinions and form of address</string>
+    <string name="persona_section_character">Character</string>
+    <string name="persona_section_dials">Sliders</string>
+    <string name="persona_section_address">Form of address</string>
+    <string name="persona_informal">Casual</string>
+    <string name="persona_formal">Formal</string>
+    <string name="persona_built_in">Included</string>
+    <string name="persona_switch">Switch</string>
+    <string name="persona_choose">Choose a character</string>
+    <string name="persona_no_dials">No sliders · included</string>
+    <plurals name="persona_dials">
+        <item quantity="one">%d slider · included</item>
+        <item quantity="other">%d sliders · included</item>
+    </plurals>
+    <!-- What TalkBack says about a slider: the name of the step, its number and how many there are. -->
+    <string name="persona_step_of">%1$s, step %2$d of %3$d</string>
+    <!-- What TalkBack says once a slider has moved: what the step does, then how Iris sounds on it. -->
+    <string name="persona_step_heard">%1$s Example: %2$s</string>
+    <string name="persona_text">View text</string>
+    <string name="persona_text_desc">Exactly what goes to the model</string>
+    <!-- %1$s: the service, as in ai_consent_what -->
+    <string name="persona_text_to">Goes to %1$s with your questions</string>
+    <string name="persona_text_step">%1$s: %2$s</string>
+    <string name="persona_text_rules">Fixed rules that hold for every character follow. The character takes at most %1$d tokens per question (estimated).</string>
+    <string name="persona_reset">Reset</string>
+    <string name="persona_reset_nothing">Everything is at its default</string>
+    <string name="persona_reset_one">%1$s back to default</string>
+    <string name="persona_reset_two">%1$s and %2$s back to default</string>
+    <string name="persona_reset_many">%1$d settings back to default</string>
+    <string name="persona_reset_done">%1$s is back to default</string>
+    <string name="persona_when">Only works with the online AI, from the next message on.</string>
+    <string name="persona_ai_off">The online AI is off. Until you turn it on, nothing here changes the tone.</string>
+    <string name="persona_ai_setup">The online AI is not fully set up yet. Until then, nothing here changes the tone.</string>
+    <string name="persona_ai_talks_only">The chosen model only talks and does not read the character. It takes a model that can use tools to change the tone here.</string>
+    <string name="persona_ai_open">Open</string>
+    <string name="persona_lost_step">%1$s is back to its default, because the step you chose no longer exists.</string>
+    <string name="persona_lost_dial">The slider “%1$s” no longer exists.</string>
+    <string name="persona_lost_character">“%1$s” no longer exists. %2$s speaks now.</string>
+    <string name="persona_unavailable">The characters cannot be loaded on this device.</string>
+</resources>
