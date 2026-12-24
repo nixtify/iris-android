@@ -110,8 +110,8 @@ val LocalSettingsAccent = compositionLocalOf<Color?> { null }
  * A settings page, laid out like Orion ui/Settings.kt Page: it opens on a tinted hero with a turning shape and the title in
  * display type, and everything scrolls together, hero included. A page whose title names a hub category takes that
  * category's accent, shape and description and grows out of its hub tile. A page below such a page names it in [partOf] and looks
- * like it, with a [description] of its own. Any other page gets a plain hero in the theme's colour. What [snackbar] shows appears at
- * the bottom of the page.
+ * like it, with a [description] of its own. Any other page gets a plain hero in the theme's colour.
+ * What the page says in its [bar] comes up at the bottom edge, above the keyboard.
  */
 @Composable
 fun SettingsScreenScaffold(
@@ -120,8 +120,8 @@ fun SettingsScreenScaffold(
     modifier: Modifier = Modifier,
     partOf: SettingsLook? = null,
     description: String? = null,
-    snackbar: SnackbarHostState? = null,
     actions: @Composable RowScope.() -> Unit = {},
+    bar: SnackbarHostState? = null,
     content: @Composable () -> Unit
 ) {
     val category = SettingsLooks.firstOrNull { stringResource(it.title) == title }
@@ -130,9 +130,9 @@ fun SettingsScreenScaffold(
     val accent = look?.accent ?: MaterialTheme.colorScheme.primary
     val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     CompositionLocalProvider(LocalSettingsAccent provides accent) {
-        Box(modifier.orionSharedBounds(category?.let { "settings-${it.key}" }).fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        Box(modifier.orionSharedBounds(category?.let { "settings-${it.key}" }).fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding()) {
             LazyColumn(
-                modifier = Modifier.fillMaxSize().imePadding(),
+                modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 40.dp),
             ) {
                 item(key = "hero") {
@@ -156,7 +156,7 @@ fun SettingsScreenScaffold(
                     }
                 }
             }
-            if (snackbar != null) SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+            bar?.let { SnackbarHost(it, Modifier.align(Alignment.BottomCenter).navigationBarsPadding()) }
         }
     }
 }

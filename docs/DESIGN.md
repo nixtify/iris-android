@@ -631,7 +631,7 @@ Begriffe; sie bekommt kein eigenes Design.
 | Ansichten in der Vorschau | neu | 2.10 |
 | `DialItem` (Regler mit benannten Stufen) | Bestand | 1.13c |
 | Unterseiten der Einstellungen mit Farbe und Symbol | Bestand: `SettingsScreenScaffold` mit `partOf`; ohne findet es das Aussehen über den Titel der Seite | 1.13c |
-| Snackbar auf Einstellungsseiten ("Rückgängig", "Jetzt verwenden") | Bestand im Gerüst `SettingsScreenScaffold` (`snackbar`); "Jetzt verwenden" kommt mit 1.21 | 1.13c |
+| Snackbar auf Einstellungsseiten ("Rückgängig", "Jetzt verwenden") | Bestand im Gerüst `SettingsScreenScaffold` (`bar`); "Jetzt verwenden" kommt mit 1.21 | 1.13c |
 
 ## 13. Vorläufig entschieden
 

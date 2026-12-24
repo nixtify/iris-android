@@ -67,13 +67,13 @@ fun PersonaScreen(onBackClick: () -> Unit, onOpenAi: () -> Unit, onOpenText: () 
     val page by viewModel.state.collectAsStateWithLifecycle()
     // the way to the AI settings and back changes whether a character is heard
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onAction(PersonaAction.Refresh) }
-    val snackbar = remember { SnackbarHostState() }
+    val bar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var choosing by rememberSaveable { mutableStateOf(false) }
     /** Whatever the user does next, "Undo" would now take that back as well. */
-    fun act(action: PersonaAction) { snackbar.currentSnackbarData?.dismiss(); viewModel.onAction(action) }
+    fun act(action: PersonaAction) { bar.currentSnackbarData?.dismiss(); viewModel.onAction(action) }
 
-    SettingsScreenScaffold(stringResource(R.string.persona_title), onBackClick, modifier, snackbar = snackbar) {
+    SettingsScreenScaffold(stringResource(R.string.persona_title), onBackClick, modifier, bar = bar) {
         when (val state = page) {
             PersonaPage.Loading -> {}
             PersonaPage.Unavailable -> PersonaNotice(Icons.Outlined.Info, stringResource(R.string.persona_unavailable))
@@ -97,7 +97,7 @@ fun PersonaScreen(onBackClick: () -> Unit, onOpenAi: () -> Unit, onOpenText: () 
                         onClick = {
                             val before = state.setting
                             act(PersonaAction.Reset)
-                            scope.launch { if (snackbar.showSnackbar(done, undo, duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) viewModel.onAction(PersonaAction.Restore(before)) }
+                            scope.launch { if (bar.showSnackbar(done, undo, duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) viewModel.onAction(PersonaAction.Restore(before)) }
                         })
                 }
                 SmallPrint(stringResource(R.string.persona_when))
