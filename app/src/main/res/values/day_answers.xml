@@ -18,6 +18,7 @@
     <string name="day_no_events">No appointments are reported in your visible calendars. That does not guarantee free time.</string>
     <string name="day_lessons">School from %1$s to %2$s: %3$s.</string>
     <string name="day_lessons_cancelled">Cancelled: %1$s.</string>
+    <string name="day_exams">Exam without a time: %1$s.</string>
     <string name="day_no_lessons">No lessons take place.</string>
     <string name="day_tasks">Due: %1$s.</string>
     <string name="day_no_tasks">No task is due.</string>
@@ -26,6 +27,7 @@
     <string name="day_no_alarm">Android reports no next alarm.</string>
     <string name="day_missing">Not available: %1$s.</string>
     <string name="day_part_lessons">school</string>
+    <string name="day_part_exams">exams</string>
     <string name="day_part_events">calendar</string>
     <string name="day_part_tasks">tasks</string>
     <string name="day_part_alarm">alarm</string>

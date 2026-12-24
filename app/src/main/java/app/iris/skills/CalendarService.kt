@@ -26,8 +26,8 @@ class CalendarService(private val context: Context) {
     private fun has(p: String) = ContextCompat.checkSelfPermission(context, p) == PackageManager.PERMISSION_GRANTED
 
     sealed interface Read {
-        /** Sorted by their start; empty when the calendars really have nothing. */
-        data class Events(val events: List<DeviceEvent>) : Read
+        /** Sorted by their start; empty when the calendars really have nothing. [more]: there are others that were not read. */
+        data class Events(val events: List<DeviceEvent>, val more: Boolean) : Read
         /** The permission to read is missing. */
         data object Denied : Read
         /** No calendar that can be read is visible on this phone. */
@@ -39,7 +39,9 @@ class CalendarService(private val context: Context) {
         if (!canRead) return Read.Denied
         return withContext(Dispatchers.IO) {
             val calendars = store.calendars()
-            if (calendars.isEmpty()) Read.NoCalendar else Read.Events(store.events(day, days, calendars).sortedBy { it.begin })
+            if (calendars.isEmpty()) return@withContext Read.NoCalendar
+            val found = store.events(day, days, calendars)
+            Read.Events(found.take(CalendarStore.MOST).sortedBy { it.begin }, more = found.size > CalendarStore.MOST)
         }
     }
 
