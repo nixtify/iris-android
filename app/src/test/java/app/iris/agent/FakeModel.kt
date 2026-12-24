@@ -1,6 +1,7 @@
 package app.iris.agent
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import app.iris.core.CoreBridge
@@ -48,10 +49,11 @@ internal class FakeModel(private val context: Context) {
         AiMode.choose(context, mode)
         AiConsent.give(context, CloudProviderId.CUSTOM)
         online(true)
-        CoreBridge.reset()
         val client = OkHttpClient.Builder().addInterceptor(Interceptor(::serve)).build()
         CoreBridge.modelClientForTests = client
         CloudBrain.clientForTests = OpenRouterClient(client)
+        // last: something that still loads in the background may make the next core at any moment, and it takes the client that is set then
+        CoreBridge.reset()
     }
 
     fun disconnect() {
@@ -62,6 +64,8 @@ internal class FakeModel(private val context: Context) {
         LumoPreferences.setEnabled(context, false)
         AiMode.choose(context, AgentSettings.Mode.ONLY_AI); IrisCloudPreferences.setCustomTools(context, true)
         IrisCloudPreferences.setProvider(context, CloudProviderId.OPENROUTER)
+        // the object keeps its settings over the end of a test, and the next one may want to see that no server is set up
+        (IrisCloudPreferences::class.java.getDeclaredField("store").apply { isAccessible = true }.get(IrisCloudPreferences) as SharedPreferences).edit().remove("custom-url").remove("custom-model").remove("custom-key").commit()
         context.getSharedPreferences("iris-hints", Context.MODE_PRIVATE).edit().clear().commit()
     }
 

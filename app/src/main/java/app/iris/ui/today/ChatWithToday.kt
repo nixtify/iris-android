@@ -39,6 +39,7 @@ import com.anisync.android.presentation.home.ChatFollow
  *
  * @param list the chat's list, laid out from the bottom. [content] has to use the padding it is given as the top of the list's.
  * @param keyboard whether the keyboard is on screen; the header is then only its bar.
+ * @param panel whether the preview panel is open; the header is then only its bar, and stays that afterwards.
  * @param bottomAtRest the bottom of the list's padding without the keyboard, also while the real one still follows the keyboard down.
  * @param reopen when the header opens again while the reader goes back to older lines.
  * @param onWeek a tap on the weather.
@@ -50,6 +51,7 @@ fun ChatWithToday(
     follow: ChatFollow,
     keyboard: Boolean,
     bottomAtRest: Dp,
+    panel: Boolean = false,
     reopen: HeaderReopen,
     onWeek: () -> Unit,
     actions: @Composable RowScope.() -> Unit,
@@ -59,7 +61,7 @@ fun ChatWithToday(
     val today = rememberToday(glance)
     val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val bar = statusBar + BarHeight
-    val state = rememberTodayState(list, follow, today, keyboard, bottomAtRest, bar, reopen)
+    val state = rememberTodayState(list, follow, today, keyboard, panel, bottomAtRest, bar, reopen)
     val header = state.header
     // The chat never gets less than half of the window.
     val most = with(LocalDensity.current) { (LocalWindowInfo.current.containerSize.height / 2).toDp() }

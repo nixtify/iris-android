@@ -73,8 +73,8 @@ class AgentUnseenQuestionTest {
     }
     private fun HomeViewModel.answer(text: String): String {
         send(text)
-        until("an answer to $text") { lines.last().let { it.speaker == Speaker.IRIS && !it.working && it.text.isNotBlank() } }
-        return lines.last().text
+        until("an answer to $text") { lines.none { it.working } }
+        return lines.last().takeIf { it.speaker == Speaker.IRIS }?.text?.ifBlank { null } ?: preview.value!!.question.action
     }
     private fun wantsTheEvent() =
         model.calls("calendar_show" to JSONObject().put("date", "$tomorrow"), "calendar_event" to JSONObject().put("title", "Friseur").put("date", "$tomorrow").put("time", "15:00"))
@@ -104,7 +104,7 @@ class AgentUnseenQuestionTest {
         FakeCalendar({}, FakeCalendar.event("Zahnarzt", tomorrow, 9, 10)).install(context)
         wantsTheEvent()
         val chat = window("chat")
-        assertTrue(chat.answer("Schau, ob morgen um drei frei ist, und trag den Friseur ein").startsWith("Soll ich"))
+        assertEquals("calendar.event", chat.answer("Schau, ob morgen um drei frei ist, und trag den Friseur ein"))
         model.decides("yes"); model.says("Eingetragen.")
         assertEquals("Eingetragen.", chat.answer("Ja, mach das"))
         assertEquals(1, written.size)
@@ -142,7 +142,7 @@ class AgentUnseenQuestionTest {
     @Test fun theQuestionOnScreenDoesNotTurnIntoAnotherOne() {
         val chat = window("chat")
         model.calls("note_remove" to JSONObject().put("text", NOTE))
-        assertTrue(chat.answer("Lösch die Notiz mit dem Fahrradschloss").startsWith("Soll ich"))
+        assertEquals("note.remove", chat.answer("Lösch die Notiz mit dem Fahrradschloss"))
         chat.isEndedWhileItLooks { chat.pauseInteraction() }
         chat.aYesMeansNothing()
         assertEquals(listOf(NOTE), store.all(EntryKind.NOTE).map { it.title })

@@ -75,11 +75,9 @@ internal class AgentTexts(private val context: Context, private val lang: String
         }
     }
 
-    /** [question] with the words that count as a yes to it, when not every yes does. They are the core's own, so exactly they work. */
-    fun withYes(question: String, asked: AgentResult.Question): String = when (val yes = asked.yesText) {
-        null -> question
-        else -> say(if (asked.needsNamed) R.string.agent_ask_named else R.string.agent_ask_with_yes, question, yes)
-    }
+    /** [question] with the words that count as a yes to it, once a plain yes was not enough. They are the core's own, so exactly they work. */
+    fun withYes(question: String, asked: AgentResult.Question): String =
+        asked.yesText?.takeIf { asked.needsNamed }?.let { say(R.string.agent_ask_named, question, it) } ?: question
 
     /** Who was asked, as the start of a sentence. */
     private fun service(): String = when (IrisCloudPreferences.provider(context)) {

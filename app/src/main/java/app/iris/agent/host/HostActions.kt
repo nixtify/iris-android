@@ -44,8 +44,22 @@ internal class HostActions(
     private val preparations: Map<String, HostPreparation> = launch.preparations + knowledge.preparations + anime.preparations
     private val fallback = context.applicationContext
 
+    @Volatile private var running: HostTurn = HostTurn(fallback, "de")
+    private val ahead = ThreadLocal<HostTurn?>()
+
     /** The turn whose actions run now. */
-    @Volatile var turn: HostTurn = HostTurn(fallback, "de")
+    var turn: HostTurn
+        get() { ahead.get()?.let { turn = it }; return running }
+        set(value) { ahead.remove(); running = value }
+
+    /**
+     * Runs [call], a turn of the core for [host]. The core may let it wait for the turn before it, whose actions still belong to that one:
+     * [host] takes over with the first thing the core wants on this thread. Lookups come from other threads, but never before that.
+     */
+    fun <T> during(host: HostTurn, call: () -> T): T {
+        ahead.set(host)
+        try { return call() } finally { ahead.remove() }
+    }
 
     /** The ids of the actions that have no capability yet. */
     val forwarded: Set<String> get() = forwardedActions.keys

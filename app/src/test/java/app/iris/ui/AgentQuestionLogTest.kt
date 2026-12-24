@@ -59,7 +59,7 @@ class AgentQuestionLogTest {
     @Test fun whoIsToBeCalled() {
         contacts("Oma Erika" to "0151 1111111")
         model.calls("call_start" to JSONObject().put("contact", "Oma"))
-        assertTrue(assistant.say("Ruf Oma an").text.startsWith("Soll ich Oma Erika (Mobil) anrufen?"))
+        assertTrue(assistant.say("Ruf Oma an").told.startsWith("Soll ich Oma Erika (Mobil) anrufen?"))
         model.decides("no"); model.says("Gut, ich rufe Oma Erika nicht an.")
         assistant.say("Nein, doch nicht Oma Erika")
         kept(2, "Erika", "Oma", "1111111")
@@ -68,7 +68,7 @@ class AgentQuestionLogTest {
     @Test fun whoCouldBeMeant() {
         contacts("Beispiel Anna" to "0151 1111111", "Beispiel Bert" to "0151 2222222")
         model.calls("call_start" to JSONObject().put("contact", "Beispiel")); model.says("Meinst du Beispiel Anna oder Beispiel Bert?")
-        assertEquals("Meinst du Beispiel Anna oder Beispiel Bert?", assistant.say("Ruf Beispiel an").text)
+        assertEquals("Meinst du Beispiel Anna oder Beispiel Bert?", assistant.say("Ruf Beispiel an").told)
         kept(1, "Beispiel", "Anna", "Bert")
     }
 
@@ -91,7 +91,7 @@ class AgentQuestionLogTest {
         MemoryStore.setUseMemory(context, true)
         MemoryStore.add(context, "Türcode 4711"); MemoryStore.add(context, "Türcode Keller 4712")
         model.calls("memory_forget" to JSONObject().put("fact", "Türcode")); model.says("Meinst du 4711 oder den Keller mit 4712?")
-        assertEquals("Meinst du 4711 oder den Keller mit 4712?", assistant.say("Vergiss den Türcode").text)
+        assertEquals("Meinst du 4711 oder den Keller mit 4712?", assistant.say("Vergiss den Türcode").told)
         kept(1, "4711", "4712", "Türcode")
     }
 
@@ -100,7 +100,7 @@ class AgentQuestionLogTest {
         val tomorrow = System.currentTimeMillis() + 86_400_000
         for (title in listOf("Geschenk Anna", "Geschenk Bert")) store.put(LocalEntry(kind = EntryKind.REMINDER, title = title, dueAt = tomorrow))
         model.calls("reminder_delete" to JSONObject().put("title", "Geschenk")); model.says("Meinst du Anna oder Bert?")
-        assertEquals("Meinst du Anna oder Bert?", assistant.say("Lösch die Erinnerung an das Geschenk").text)
+        assertEquals("Meinst du Anna oder Bert?", assistant.say("Lösch die Erinnerung an das Geschenk").told)
         assertEquals("ambiguous", model.results().single().getString("error"))
         kept(1, "Geschenk", "Anna", "Bert")
     }

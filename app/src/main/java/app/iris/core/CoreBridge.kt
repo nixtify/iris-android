@@ -35,7 +35,7 @@ class CoreReply(
 
 /** The Rust core (core/ in this repository), loaded on first use. */
 object CoreBridge {
-    private var parts: AgentParts? = null
+    @Volatile private var parts: AgentParts? = null
     private val core: IrisCore? get() = parts?.core
     private var broken = false
     private val rings = RingNotes()
@@ -54,17 +54,18 @@ object CoreBridge {
     @Synchronized
     fun cancelQuestion(): Boolean = try { core?.cancelQuestion() ?: false } catch (e: Throwable) { unavailable(e); false }
 
-    /** What the model asked and the user has not answered (`agent_open`, a JSON list), or null without a core. Never waits for a turn. */
-    @Synchronized
+    /** What the model asked and the user has not answered (`agent_open`, a JSON list), or null without a core. Waits for nothing, so the screen may ask. */
     fun openConfirmations(): String? = try { core?.agentOpen() } catch (e: Throwable) { unavailable(e); null }
 
-    /** The user dismissed the confirmation [id]. It counts at once, also while a turn runs. */
-    @Synchronized
+    /** The user dismissed the confirmation [id]. It counts at once, also while a turn runs, and waits for nothing. */
     fun cancelConfirmation(id: String) { try { core?.agentCancel(id) } catch (e: Throwable) { unavailable(e) } }
 
     /** Tests write calendar events here instead of to a device calendar. */
     @VisibleForTesting
     var eventWriterForTests: ((JSONObject) -> String?)? = null
+
+    /** What time the core is told; ten minutes make an open question lapse. */
+    @VisibleForTesting internal var clockForTests: (() -> Long)? = null
 
     /** Tests put the model's server and the school's here before the core is loaded. */
     @VisibleForTesting internal var modelClientForTests: OkHttpClient? = null

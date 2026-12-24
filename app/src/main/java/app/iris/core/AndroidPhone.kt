@@ -46,7 +46,7 @@ internal class AndroidPhone(private val context: Context, private val actions: H
     private val scheduler = ReminderScheduler(context)
     private val access = RingAccess(context)
 
-    override fun nowMs(): Long = System.currentTimeMillis()
+    override fun nowMs(): Long = CoreBridge.clockForTests?.invoke() ?: System.currentTimeMillis()
     override fun zone(): String = ZoneId.systemDefault().id
     override fun setting(key: String): String? = context.getSharedPreferences("iris-local", Context.MODE_PRIVATE).getString(key, null)
 

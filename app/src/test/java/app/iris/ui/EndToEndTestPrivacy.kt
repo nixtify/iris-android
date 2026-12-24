@@ -103,7 +103,7 @@ class EndToEndTestPrivacy {
             model.connect(); assistant = Assistant(context)
             shadowOf(context).grantPermissions(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)
             model.calls("calendar_event" to JSONObject().put("title", "Zahnarzt").put("date", LocalDate.now().plusDays(1).toString()).put("time", "15:00"))
-            assertTrue(assistant.say("Trag morgen um 15 Uhr den Zahnarzt ein").text.contains("Zahnarzt"))
+            assertTrue(assistant.say("Trag morgen um 15 Uhr den Zahnarzt ein").told.contains("Zahnarzt"))
             model.decides("no"); model.says("Dann nicht.")
             assistant.say("Nein")
             assertFalse(kept(), kept().contains("Zahnarzt"))
