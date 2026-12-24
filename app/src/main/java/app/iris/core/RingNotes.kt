@@ -29,12 +29,13 @@ internal class RingNotes {
         return noted.mapNotNull { (entry, heard) ->
             // the core takes back a timer nobody would hear; a reminder and a running timer it keeps
             val kept = store.get(entry.id) != null
-            val allowed = access.notificationsAllowed(entry.kind)
+            val steps = entry.sequence != null
+            val allowed = access.notificationsAllowed(entry.kind, steps)
             when {
-                !heard && kept -> RingFinding(entry.kind, RingOutcome.SILENT, refused = allowed)
-                !heard && entry.kind == EntryKind.TIMER && !allowed -> RingFinding(entry.kind, RingOutcome.NOT_SET)
-                heard && kept && !entry.paused && muted.untold(entry.kind) -> RingFinding(entry.kind, RingOutcome.SOUNDLESS)
-                heard && kept && !entry.paused && !access.onTime() -> RingFinding(entry.kind, RingOutcome.LATE)
+                !heard && kept -> RingFinding(entry.kind, RingOutcome.SILENT, refused = allowed, steps)
+                !heard && entry.kind == EntryKind.TIMER && !allowed -> RingFinding(entry.kind, RingOutcome.NOT_SET, steps = steps)
+                heard && kept && !entry.paused && muted.untold(entry.kind, steps) -> RingFinding(entry.kind, RingOutcome.SOUNDLESS, steps = steps)
+                heard && kept && !entry.paused && !access.onTime() -> RingFinding(entry.kind, RingOutcome.LATE, steps = steps)
                 else -> null
             }
         }

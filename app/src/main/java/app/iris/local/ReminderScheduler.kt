@@ -6,9 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
 import android.net.Uri
-import androidx.core.app.NotificationCompat
 import app.iris.start.FirstUnlock
-import com.anisync.android.R
 import java.util.concurrent.Executors
 
 /**
@@ -22,6 +20,7 @@ class ReminderScheduler(private val context: Context) {
     private val access = RingAccess(context)
     private val alarms = RingAlarms(context)
     private val notice = RingNotice(context, alarms)
+    private val running = RunningNotice(context, alarms)
     private val plan = RingPlan(context)
 
     /** Why the timer may not ring as an alarm, read back from the channel. A channel keeps the settings it was created with, so the code alone proves nothing. */
@@ -45,16 +44,16 @@ class ReminderScheduler(private val context: Context) {
      */
     fun scheduleHeard(entry: LocalEntry): Boolean {
         // a paused timer does not ring anyway
-        if (entry.paused || access.notificationsAllowed(entry.kind)) return schedule(entry)
+        if (entry.paused || entry.waits || access.notificationsAllowed(entry.kind, steps = entry.sequence != null)) return schedule(entry)
         if (entry.kind != EntryKind.TIMER) schedule(entry)
         return false
     }
 
     fun schedule(entry: LocalEntry): Boolean {
+        // A paused timer has no alarm, and neither has a sequence that waits; the notification says where it stands.
+        if (entry.paused || entry.waits) { alarms.cancel(entry.id); showRunning(entry); return true }
         if (!entry.pending || entry.dueAt == null) return false
-        // A paused timer has no alarm; its notification says where it stands.
-        if (entry.paused) { alarms.cancel(entry.id); showRunning(entry); return true }
-        val planned = alarms.set(entry.id, entry.kind, entry.dueAt)
+        val planned = alarms.set(entry.id, entry.kind, entry.dueAt, entry.sequence?.step?.durationMs)
         if (planned && entry.kind == EntryKind.TIMER) showRunning(entry)
         return planned
     }
@@ -63,49 +62,18 @@ class ReminderScheduler(private val context: Context) {
     private fun showRunning(entry: LocalEntry) {
         if (!notificationsAllowed(EntryKind.TIMER)) return
         try {
-            notice.ensureChannels()
-            if (!access.channelOpen(TIMER_RUNNING)) return
-            // The remaining time is the main line; the label stays under it. Paused shows a fixed time, running a countdown the
-            // system itself updates (no app wake-ups).
-            fun timerView(layout: Int) = android.widget.RemoteViews(context.packageName, layout).apply {
-                setTextViewText(R.id.timer_label, if (entry.paused) context.getString(R.string.local_timer_paused_label, entry.title) else entry.title)
-                if (entry.paused) {
-                    setViewVisibility(R.id.timer_time, android.view.View.GONE)
-                    setViewVisibility(R.id.timer_paused_time, android.view.View.VISIBLE)
-                    setTextViewText(R.id.timer_paused_time, LocalFormat.clock((entry.remainingMs + 999) / 1000))
-                } else {
-                    val left = ((entry.dueAt ?: 0) - System.currentTimeMillis()).coerceAtLeast(0)
-                    setChronometerCountDown(R.id.timer_time, true)
-                    setChronometer(R.id.timer_time, android.os.SystemClock.elapsedRealtime() + left, null, true)
-                }
-            }
-            manager.notify(entry.id, NOTIFICATION, NotificationCompat.Builder(context, TIMER_RUNNING)
-                .setSmallIcon(R.drawable.ic_local_reminder)
-                // Title and text remain for the lock screen, wearables and accessibility; the custom view replaces them in the shade.
-                .setContentTitle(entry.title)
-                .setContentText(if (entry.paused) context.getString(R.string.local_timer_paused_at, LocalFormat.clock((entry.remainingMs + 999) / 1000)) else context.getString(R.string.local_timer_running))
-                .setStyle(NotificationCompat.DecoratedCustomViewStyle())
-                .setCustomContentView(timerView(R.layout.notification_timer_compact)).setCustomBigContentView(timerView(R.layout.notification_timer))
-                .setOngoing(true).setOnlyAlertOnce(true).setSilent(true)
-                .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
-                .setContentIntent(alarms.openIris())
-                .apply {
-                    if (entry.paused) addAction(0, context.getString(R.string.local_timer_resume), alarms.action(ACTION_RESUME, entry.id))
-                    else {
-                        setWhen(entry.dueAt ?: 0).setShowWhen(false)
-                        addAction(0, context.getString(R.string.local_timer_pause), alarms.action(ACTION_PAUSE, entry.id))
-                        addAction(0, context.getString(R.string.local_timer_add_minute), alarms.action(ACTION_ADD, entry.id))
-                    }
-                }
-                .addAction(0, context.getString(R.string.local_timer_stop), alarms.action(ACTION_DONE, entry.id))
-                .build())
+            notice.ensureChannels(steps = entry.sequence != null)
+            if (access.channelOpen(TIMER_RUNNING)) running.show(entry)
         } catch (_: RuntimeException) { /* the timer itself is planned; only its countdown is not shown */ }
     }
 
     fun cancel(entry: LocalEntry) {
         alarms.cancel(entry.id)
-        manager.cancel(entry.id, NOTIFICATION)
+        clear(entry.id)
     }
+
+    /** Takes everything about the entry [id] off the screen. */
+    private fun clear(id: String) { manager.cancel(id, NOTIFICATION); manager.cancel(id, RingNotice.SIGNAL) }
 
     fun replan() = settled { store ->
         MutedRings(context).look()
@@ -115,7 +83,9 @@ class ReminderScheduler(private val context: Context) {
         val shown = onScreen().keys
         entries.forEach { entry ->
             when {
-                entry.pending && entry.dueAt != null -> schedule(entry)
+                entry.pending && entry.dueAt != null || entry.waits -> schedule(entry)
+                // a sequence that waited and whose steps cannot be read any more: a timer without a time, which would never ring
+                entry.kind == EntryKind.TIMER && entry.pending && !entry.paused -> { cancel(entry); store.delete(entry.id) }
                 // A timer that has rung and is no longer on screen is over; a delivered reminder stays visible for a month.
                 entry.kind == EntryKind.TIMER && !entry.pending && (entry.id !in shown || (entry.dueAt ?: 0) < now - RingNotice.LONG_OVER_MILLIS - RING_MILLIS) -> store.delete(entry.id)
                 entry.kind == EntryKind.REMINDER && !entry.pending && (entry.dueAt ?: now) < now - 30L * 86_400_000 -> store.delete(entry.id)
@@ -125,7 +95,7 @@ class ReminderScheduler(private val context: Context) {
 
     /** The notifications of entries that are on screen, with the time they were shown. */
     private fun onScreen(): Map<String, Long> =
-        runCatching { manager.activeNotifications.mapNotNull { shown -> shown.tag?.let { it to shown.postTime } }.toMap() }.getOrDefault(emptyMap())
+        runCatching { manager.activeNotifications.filter { it.id == NOTIFICATION }.mapNotNull { shown -> shown.tag?.let { it to shown.postTime } }.toMap() }.getOrDefault(emptyMap())
 
     /**
      * Works on the store after taking over what rang while the phone was locked after a restart. The core hears of it only when the store
@@ -160,6 +130,8 @@ class ReminderScheduler(private val context: Context) {
             val dueAt = maxOf(shown, shownAt?.let { entry?.lastDue(it) } ?: shown)
             when {
                 entry == null -> { manager.cancel(ring.id, NOTIFICATION); null }
+                // Only the step that ran could ring while the phone was locked. The sequence goes on from there, and what came after it is new.
+                entry.sequence != null -> { manager.cancel(ring.id, NOTIFICATION); moveOn(store, entry, rang = shown, stopped = shownAt == null); null }
                 // stopped, or its five minutes are over
                 entry.kind == EntryKind.TIMER && shownAt == null -> { store.delete(entry.id); null }
                 else -> {
@@ -194,6 +166,7 @@ class ReminderScheduler(private val context: Context) {
         val entry = store.get(id)?.takeIf { it.pending && !it.paused && it.dueAt == dueAt } ?: return null
         val now = System.currentTimeMillis()
         if (dueAt > now + 1000) { schedule(entry); return null }
+        if (entry.sequence != null) return moveOn(store, entry)
         // Of a repeating reminder that was missed several times only the last one comes.
         val last = entry.lastDue(now) ?: dueAt
         if (!notificationsAllowed(entry.kind)) {
@@ -206,20 +179,52 @@ class ReminderScheduler(private val context: Context) {
         return entry.kind
     }
 
+    /**
+     * The time of a sequence has come: it is stored and planned as it stands now, and only then the user hears of it. What breaks off in
+     * between costs a sound and never the sequence. However late this is, only the step that runs now is signalled.
+     *
+     * [rang]: the step that was over then has rung before the phone was unlocked, and does not run again when the clock was set back
+     * since. [stopped]: that ringing is over, so the same moment is not signalled a second time.
+     */
+    private fun moveOn(store: LocalStore, entry: LocalEntry, rang: Long? = null, stopped: Boolean = false): EntryKind? {
+        val now = maxOf(System.currentTimeMillis(), rang ?: 0)
+        val (next, moved, since) = entry.caughtUp(now)
+        // the clock was set back since the alarm was planned, or the alarm came a moment early
+        if (moved == Moved.NOT) { schedule(entry); return null }
+        manager.cancel(entry.id, RingNotice.SIGNAL)
+        val signal = !(stopped && since == rang)
+        if (moved == Moved.ENDED) {
+            // over, and nobody will hear or has heard of it: as for a single timer nothing of it stays
+            if (!signal || !notificationsAllowed(EntryKind.TIMER)) { cancel(entry); store.delete(entry.id); return null }
+            alarms.cancel(entry.id)
+            advance(store, next, since, now)
+            return EntryKind.TIMER.takeIf { notice.ring(next, since) }
+        }
+        store.put(next)
+        schedule(next)
+        val heard = signal && if (moved == Moved.WAITS) notice.ringWaiting(next, since) else notice.signalStep(next)
+        return EntryKind.TIMER.takeIf { heard }
+    }
+
     /** "Done"/"Stop" on the notification, or the notification swiped away. A finished timer is removed; a reminder stays in the list as delivered. */
     fun done(id: String) = settled { store ->
-        manager.cancel(id, NOTIFICATION)
+        clear(id)
         val entry = store.get(id) ?: return@settled
         if (entry.kind == EntryKind.TIMER) { alarms.cancel(entry.id); store.delete(id) }
     }
 
     /**
      * "Stop" on a notification without a title, or that one swiped away, when it arrives after the unlocking. A reminder keeps the title
-     * it got meanwhile or gets now: what was pressed was the notification that did not say yet what it is about.
+     * it got meanwhile or gets now: what was pressed was the notification that did not say yet what it is about. Of a sequence only the
+     * step that rang is stopped, as it is before the unlocking: the notification did not say that more steps follow.
      */
     fun stopUnread(id: String) {
-        if (settled { store -> store.get(id)?.kind } != EntryKind.REMINDER) done(id)
+        val sequence = synchronized(LocalStore.lock) { (LocalStore(context).get(id)?.sequence != null).also { if (it) stopNoted(id) } }
+        if (settled { store -> store.get(id)?.kind } != EntryKind.REMINDER && !sequence) done(id)
     }
+
+    /** Takes what rang for [id] before the unlocking off the screen. Once it was taken over, the countdown stands in its place and stays. */
+    private fun stopNoted(id: String) { if (plan.read().any { it.id == id && it.shown != null }) manager.cancel(id, NOTIFICATION) }
 
     /** "In 10 minutes": a new single reminder with the same words, so a repeating one keeps its rhythm. */
     fun snooze(id: String) = settled { store ->
@@ -254,15 +259,29 @@ class ReminderScheduler(private val context: Context) {
     fun pause(id: String): LocalEntry? = synchronized(LocalStore.lock) {
         val store = LocalStore(context)
         val entry = store.get(id)?.takeIf { it.kind == EntryKind.TIMER && it.pending && !it.paused } ?: return@synchronized null
-        val left = entry.leftAt(System.currentTimeMillis())
-        if (left <= 0) return@synchronized null
-        entry.copy(remainingMs = left).also { store.put(it); schedule(it) }
+        val now = System.currentTimeMillis()
+        // its time has come, and it rings in a moment
+        if (entry.leftAt(now) <= 0) return@synchronized null
+        manager.cancel(id, RingNotice.SIGNAL)
+        entry.pausedAt(now)?.also { store.put(it); schedule(it) }
     }
 
+    /** Lets a paused timer run on, and a sequence that waits begin its next step. */
     fun resume(id: String): LocalEntry? = synchronized(LocalStore.lock) {
         val store = LocalStore(context)
-        val entry = store.get(id)?.takeIf { it.paused } ?: return@synchronized null
-        entry.copy(dueAt = System.currentTimeMillis() + entry.remainingMs, remainingMs = 0).also { store.put(it); schedule(it) }
+        val entry = store.get(id)?.takeIf { it.kind == EntryKind.TIMER && it.pending } ?: return@synchronized null
+        manager.cancel(id, RingNotice.SIGNAL)
+        entry.resumedAt(System.currentTimeMillis())?.also { store.put(it); schedule(it) }
+    }
+
+    /** Goes on to the next step of a sequence, whether it runs, is paused or waits. After the last one it is over and gone. */
+    fun skip(id: String): LocalEntry? = synchronized(LocalStore.lock) {
+        val store = LocalStore(context)
+        val entry = store.get(id)?.takeIf { it.sequence != null && it.pending } ?: return@synchronized null
+        manager.cancel(id, RingNotice.SIGNAL)
+        val next = entry.skipped(System.currentTimeMillis())
+        if (next == null) { cancel(entry); store.delete(id) } else { store.put(next); schedule(next) }
+        next
     }
 
     /** Makes a running or paused timer longer (or, with a negative [millis], shorter; never below one second). */
@@ -270,6 +289,10 @@ class ReminderScheduler(private val context: Context) {
         val store = LocalStore(context)
         val entry = store.get(id)?.takeIf { it.kind == EntryKind.TIMER && it.pending } ?: return@synchronized null
         val now = System.currentTimeMillis()
+        if (entry.sequence != null) {
+            manager.cancel(id, RingNotice.SIGNAL)
+            return@synchronized entry.extended(millis, now).also { store.put(it); schedule(it) }
+        }
         val left = (entry.leftAt(now) + millis).coerceAtLeast(1000)
         val longer = (entry.durationMs + millis).coerceAtLeast(left)
         (if (entry.paused) entry.copy(remainingMs = left, durationMs = longer) else entry.copy(dueAt = now + left, durationMs = longer)).also { store.put(it); schedule(it) }
@@ -279,9 +302,10 @@ class ReminderScheduler(private val context: Context) {
     fun restart(id: String): LocalEntry? = synchronized(LocalStore.lock) {
         val store = LocalStore(context)
         val entry = store.get(id)?.takeIf { it.kind == EntryKind.TIMER && it.durationMs > 0 } ?: return@synchronized null
-        manager.cancel(id, NOTIFICATION)
+        clear(id)
         val now = System.currentTimeMillis()
-        entry.copy(dueAt = now + entry.durationMs, remainingMs = 0, pending = true, createdAt = now).also { store.put(it); schedule(it) }
+        val again = if (entry.sequence != null) entry.fromTheTop(now) else entry.copy(dueAt = now + entry.durationMs, remainingMs = 0)
+        again.copy(pending = true, createdAt = now).also { store.put(it); schedule(it) }
     }
 
     /** Timers that have ended and still ring. */
@@ -317,10 +341,12 @@ class ReminderScheduler(private val context: Context) {
         const val ACTION_PAUSE = "app.iris.TIMER_PAUSE"
         const val ACTION_RESUME = "app.iris.TIMER_RESUME"
         const val ACTION_ADD = "app.iris.TIMER_ADD"
+        const val ACTION_SKIP = "app.iris.TIMER_SKIP"
         const val ACTION_RESTART = "app.iris.TIMER_RESTART"
         internal const val REMINDERS = "iris-reminders"
         internal const val TIMER_RING = "iris-timer-alarm"
         internal const val TIMER_RUNNING = "iris-timer-running"
+        internal const val TIMER_STEP = "iris-timer-step"
         private const val NOTIFICATION = RingNotice.NOTIFICATION
         private const val RING_MILLIS = RingNotice.RING_MILLIS
         const val SNOOZE_MILLIS = 10 * 60_000L

@@ -58,7 +58,7 @@ fun RingCard(card: ChatCard.Ring, modifier: Modifier = Modifier) {
         obstacle = access.obstacle(card.findings)
         if (before != null && obstacle != before) ReminderScheduler.replanSoon(context)
     }
-    fun open(what: RingObstacle) { runCatching { context.startActivity(access.settings(what, card.findings.map { it.kind }.toSet())) } }
+    fun open(what: RingObstacle) { runCatching { context.startActivity(access.settings(what, card.findings.map { it.kind }.toSet(), steps = card.findings.any { it.steps })) } }
     fun mayExplain() = activity != null && ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.POST_NOTIFICATIONS)
     var explained by remember { mutableStateOf(false) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -119,7 +119,7 @@ private fun AllowCard(title: String, lines: List<String>, button: String?, solve
 private fun standing(finding: RingFinding, obstacle: RingObstacle?): List<RingFinding> = when {
     obstacle == null || finding.refused -> listOf(finding)
     // a timer that was not set stays so; the next one may be late
-    obstacle.onlyLate -> listOfNotNull(finding.takeIf { it.outcome == RingOutcome.NOT_SET }, RingFinding(finding.kind, RingOutcome.LATE))
+    obstacle.onlyLate -> listOfNotNull(finding.takeIf { it.outcome == RingOutcome.NOT_SET }, finding.copy(outcome = RingOutcome.LATE, refused = false))
     finding.outcome < RingOutcome.SILENT -> listOf(finding.copy(outcome = RingOutcome.SILENT))
     else -> listOf(finding)
 }
@@ -127,10 +127,12 @@ private fun standing(finding: RingFinding, obstacle: RingObstacle?): List<RingFi
 /** What holds for [finding] when all that is left is a muted kind. That never keeps a timer from being set, so it is not called the reason. */
 @Composable
 private fun onlyMuted(finding: RingFinding, access: RingAccess): String? {
-    val muted = access.soundless(finding.kind)
+    val muted = access.soundless(finding.kind, finding.steps)
     return when {
         finding.refused -> outcome(finding)
         finding.outcome == RingOutcome.NOT_SET -> stringResource(if (muted) R.string.ring_timer_settable_soundless else R.string.ring_solved_timer)
+        // it rings at its end, only the change from one step to the next is not heard
+        muted && !access.soundless(finding.kind) -> stringResource(R.string.ring_steps_soundless)
         muted -> outcome(finding.copy(outcome = RingOutcome.SOUNDLESS))
         else -> null
     }
