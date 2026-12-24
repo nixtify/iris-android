@@ -34,6 +34,7 @@ The online AI can now do what Iris can do, and you decide how readily it is aske
 - **If the online AI does not answer,** Iris changes nothing and asks you to repeat, instead of guessing locally.
 - **Setup:** short texts, one setup page for the services, the AI step shows the same settings as Settings.
 - **School login:** the address in the results, a bounded list, no jumping fields, the newest search wins, server and school only typed on request.
+- **Text on the weather is easy to read** in every kind of weather: the sky is calmer and darker, rain and snow fade softly behind the words, the sun keeps its place in the corner and lightning strikes beside the text.
 - **Weather:** the overview updates when Breezy sends a forecast, an hourly chart, the week one tap away, the animated backdrop follows the weather that holds on most days.
 - **Timer:** the countdown is the main line of the notification; the app checks the alarm settings of the timer's channel.
 - **Speech:** a send-now button while listening, the final text is always shown, one listening indicator.
