@@ -16,6 +16,7 @@ object PickTalk {
     )
     private val last = Regex("letzte[nrs]?|last")
     private val other = Regex("andere[nrs]?|other")
+    private val endings = setOf("", "e", "en", "er", "nummer", "snummer")
     private val theOne = Regex("^the (.+) one\\b", RegexOption.IGNORE_CASE)   // "the mobile one"
     private val not = Regex("nicht|kein(?:e[nmrs]?)?|außer|not|none|neither|except")
 
@@ -42,15 +43,23 @@ object PickTalk {
         val said = words(text.replace(theOne, "$1"))
         if (said.isEmpty() || said.size > 8 || said.any(not::matches)) return Answer(emptyList(), false)
         val telling = said.filter { it !in around }
-        named(telling, items) { word, item -> word names item }?.let { left -> return Answer(left, left.all { i -> said.all { it names items[i] || it in around || it in yes } }) }
+        named(telling, items) { word, item -> word names item }?.let { left ->
+            // "1: Taxi 2, 2: Taxi 1": "die 1" may be the first or Taxi 1, so both are left
+            val place = position(text, items) ?: said.firstNotNullOfOrNull { ordinals[it] }?.minus(1)?.takeIf { it in items.indices }
+            if (place != null && place !in left && telling.all { word -> isPosition(word) || items.none { word names it } }) return Answer((left + place).sorted(), false)
+            return Answer(left, left.all { i -> said.all { it names items[i] || it in around || it in yes } })
+        }
         position(text, items)?.let { return Answer(listOf(it), telling.all { isPosition(it) || it in yes }) }
         return Answer(named(telling, items) { word, item -> word resembles item } ?: named(said, items) { word, item -> word names item }.orEmpty(), false)
     }
 
-    /** True if [text] names [item] and nothing else: every word is a whole word of its title or its label. "Oma" says "Oma Erika", "Anna" does not say "Hanna". */
+    /**
+     * True if [text] names [item] and nothing else: every word is a whole word of its title or its label, and one is of the title.
+     * "Oma" says "Oma Erika", "Anna" does not say "Hanna".
+     */
     fun says(text: String, item: Entity): Boolean {
         val said = words(text)
-        return said.any { it names item } && said.all { it names item || it in articles }
+        return said.any { it in words(item.title) } && said.all { it names item || it in articles }
     }
 
     /** True if [text] is a yes to [item] and nothing else. "Ja, Anna" is no yes to Hanna, and a name alone is none either. */
@@ -67,7 +76,7 @@ object PickTalk {
         val known = said.filter { word -> items.any { has(word, it) } }
         if (known.isEmpty()) return null
         val fitting = items.indices.filter { i -> known.all { has(it, items[i]) } }
-        return fitting.filter { i -> words(items[i].title).all { it in known } }.ifEmpty { fitting }
+        return fitting.filter { i -> words(items[i].title).let { it.isNotEmpty() && known.containsAll(it) } }.ifEmpty { fitting }
     }
 
     /** The place in the list. Read from the words as spoken ("one" must not become the number 1). */
@@ -83,8 +92,8 @@ object PickTalk {
 
     private fun isPosition(word: String) = word in ordinals || last.matches(word) || other.matches(word)
 
-    /** A label may have an ending: "die private", "Arbeitsnummer". */
-    private infix fun String.names(item: Entity): Boolean = this in words(item.title) || label(item).any { this == it || it.length >= 4 && startsWith(it) }
+    /** A label may have an ending: "die private", "Arbeitsnummer". Any other longer word is another word: "Arbeitsamt" is not the number at work. */
+    private infix fun String.names(item: Entity): Boolean = this in words(item.title) || label(item).any { startsWith(it) && drop(it.length) in endings }
 
     /** "Untis" for "UntisMobile", "Arbeitskalender" for "Arbeit". */
     private infix fun String.resembles(item: Entity): Boolean =

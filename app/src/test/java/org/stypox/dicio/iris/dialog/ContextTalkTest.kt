@@ -60,6 +60,18 @@ class SwitchAndPickTest : StringSpec({
         PickTalk.read("Else Beispiel", two).run { left shouldBe listOf(1); sure shouldBe false }
     }
 
+    "a number that is a place and a name of another leaves both" {
+        val taxis = listOf(contact("Taxi 2", "Mobil"), contact("Taxi 1", "Mobil"), contact("Taxi 3", "Mobil"))
+        for (said in listOf("die 1", "eins", "Nummer 1", "1")) PickTalk.read(said, taxis).run { left shouldBe listOf(0, 1); sure shouldBe false }
+        for ((said, index) in listOf("Taxi 1" to 1, "Taxi 2" to 0, "3" to 2, "die dritte" to 2, "die letzte" to 2)) PickTalk.read(said, taxis).run { left shouldBe listOf(index); sure shouldBe true }
+    }
+
+    "a longer word is not the label" {
+        val two = listOf(contact("Anna", "Arbeit"), contact("Anna", "Mobil"))
+        PickTalk.pick("die Arbeitsnummer", two) shouldBe 0
+        PickTalk.read("Arbeitsamt", two).sure shouldBe false
+    }
+
     "what it is not is no choice" {
         for (said in listOf("nicht Else", "keine", "nicht die erste", "not the first one")) PickTalk.read(said, omas).left shouldBe emptyList()
     }
@@ -75,6 +87,7 @@ class SwitchAndPickTest : StringSpec({
     "a request names a contact only with whole words" {
         for ((said, name) in listOf("Oma" to "Oma Erika", "meine Oma" to "Oma Erika", "Hans Peter" to "Hans-Peter Muster", "Dr. Bauer" to "Dr. Bauer")) PickTalk.says(said, contact(name, "Mobil")) shouldBe true
         for ((said, name) in listOf("Anna" to "Hanna Muster", "Martina" to "Martin Beispiel", "Dr. Brauer" to "Dr. Bauer", "Frau Klar" to "Frau Muster", "Taxi 1" to "Taxi 2", "meine" to "Oma")) PickTalk.says(said, contact(name, "Mobil")) shouldBe false
+        for ((said, item) in listOf("Arbeitsamt" to contact("Arbeitsagentur", "Arbeit"), "Mobilfunkladen" to contact("Mobilfunk Muster", "Mobil"), "Mobil" to contact("Mobilfunk Muster", "Mobil"))) PickTalk.says(said, item) shouldBe false
     }
 
     "a yes with another name is no yes" {

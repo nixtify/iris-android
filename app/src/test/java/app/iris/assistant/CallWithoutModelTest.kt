@@ -61,6 +61,22 @@ class CallWithoutModelTest {
         }
     }
 
+    @Test fun `a word that begins like the label is not the name`() {
+        for ((name, said) in listOf("Mobilfunk Muster" to "Mobilfunkladen", "Privatpraxis Beispiel" to "Privatschule")) {
+            phoneOf(name to ERIKA_HOME, home = if (name.startsWith("Privat")) setOf(ERIKA_HOME) else emptySet())
+            val answer = calls("Ruf $said an", null)
+            assertEquals(said, true, answer.startsWith("Soll ich $name (") || said in answer)
+        }
+    }
+
+    @Test fun `a number that is a place and another name is asked about`() {
+        for (said in listOf("die 1", "eins", "Nummer 1")) {
+            phoneOf("Taxi 2" to ERIKA, "Taxi 1" to ELSE); calls("Ruf Taxi an", null)
+            assertEquals(said, "Welche Nummer soll ich wählen? 1: Taxi 2 (Mobil), 2: Taxi 1 (Mobil).", calls(said, null))
+            calls("Taxi 1", ELSE)
+        }
+    }
+
     @Test fun `the name itself is called at once`() {
         for ((name, said) in listOf("Oma Erika" to "Oma", "Oma Erika" to "meine Oma", "Dr. Bauer" to "Dr. Bauer", "Hans-Peter Muster" to "Hans Peter")) { phoneOf(name to ELSE); calls("Ruf $said an", ELSE) }
     }
