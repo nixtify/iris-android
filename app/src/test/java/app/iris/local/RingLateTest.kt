@@ -32,7 +32,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35], application = Application::class, shadows = [ClosedStorage::class])
 class RingLateTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
-    private val store = LocalStore(context)
+    private val store = Phone.freshDatabase().let { LocalStore(context) }
     private val day = 86_400_000L
 
     private fun title(id: String) = notification(context, id)!!.extras.getCharSequence(Notification.EXTRA_TITLE).toString()

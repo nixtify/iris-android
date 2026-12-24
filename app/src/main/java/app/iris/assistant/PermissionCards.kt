@@ -4,8 +4,10 @@ import android.content.Context
 import androidx.core.app.NotificationManagerCompat
 import app.iris.agent.AgentResult
 import app.iris.local.EntryKind
+import app.iris.local.MutedRings
 import app.iris.local.RingAccess
 import app.iris.local.RingFinding
+import app.iris.local.RingObstacle
 import app.iris.local.RingOutcome
 import org.json.JSONObject
 
@@ -14,17 +16,28 @@ import org.json.JSONObject
  * (iris-core, docs/AI_INTEGRATION.md) and shown whatever the model makes of these in its answer.
  */
 internal class PermissionCards(private val context: Context) {
-    /** For what the model did in a turn: at most one card about ringing and one about the notifications of other apps. */
-    fun of(actions: List<AgentResult.Action>): List<ChatCard> = listOfNotNull(
-        ring(actions.flatMap(::findings)),
+    private val muted = MutedRings(context)
+
+    /**
+     * For what the model did in a turn, and [rings], the kinds of entries it planned: at most one card about ringing and one about the
+     * notifications of other apps. That a kind is muted only the phone knows; the model is not told, for the timer does run.
+     */
+    fun of(actions: List<AgentResult.Action>, rings: Set<EntryKind>): List<ChatCard> = listOfNotNull(
+        ring(actions.flatMap(::findings) + rings.filter(muted::untold).map { RingFinding(it, RingOutcome.SOUNDLESS) }),
         ChatCard.NotificationAccess.takeIf { actions.any { readsNotifications(it.result) } && context.packageName !in NotificationManagerCompat.getEnabledListenerPackages(context) },
     )
 
     /** One card for all of [findings]; none when what was in the way is gone by now. */
     fun ring(findings: List<RingFinding>): ChatCard.Ring? {
-        // what comes late is not worth a word beside something that does not come at all
-        val told = findings.filter { it.outcome != RingOutcome.LATE }.ifEmpty { findings }.toSet()
-        return ChatCard.Ring(told).takeIf { told.any(RingFinding::refused) || RingAccess(context).obstacle(told) != null }
+        // what comes late or without a sound is not worth a word beside something that does not come at all
+        val told = findings.filter { it.outcome > RingOutcome.SOUNDLESS }.ifEmpty { findings.filter { it.outcome == RingOutcome.SOUNDLESS } }.ifEmpty { findings }.toSet()
+        if (told.any(RingFinding::refused)) return ChatCard.Ring(told)
+        val kinds = told.map { it.kind }
+        return when (RingAccess(context).obstacle(told)) {
+            null -> null
+            RingObstacle.SOUND -> if (kinds.any(muted::untold)) ChatCard.Ring(told).also { muted.told(kinds) } else null
+            else -> ChatCard.Ring(told)
+        }
     }
 
     private fun findings(action: AgentResult.Action): List<RingFinding> {

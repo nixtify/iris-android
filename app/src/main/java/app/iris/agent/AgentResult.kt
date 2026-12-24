@@ -10,16 +10,19 @@ sealed interface AgentResult {
     /** Why the core decided as it did, for the log: codes, no text of the user's. */
     val reason: String
 
+    /** The modules whose guidance had no room in the request, for the log. */
+    val leftOut: List<String>
+
     /** The phone's own assistant answers. [offline]: only because there is no connection, in a mode that relies on the model. */
-    data class Local(val offline: Boolean, override val reason: String) : AgentResult
+    data class Local(val offline: Boolean, override val reason: String, override val leftOut: List<String> = emptyList()) : AgentResult
 
     /** What the model's turn did, whichever way it ended. */
     sealed interface Turn : AgentResult { val done: Done }
     /** [informed]: the text may repeat what was looked up, and so words of others. Null: the core did not say. It goes back to the core with the text ([app.iris.assistant.Reply.informed]). */
-    data class Answer(val text: String, val truncated: Boolean, override val done: Done, override val reason: String, val informed: Boolean? = null) : Turn
+    data class Answer(val text: String, val truncated: Boolean, override val done: Done, override val reason: String, val informed: Boolean? = null, override val leftOut: List<String> = emptyList()) : Turn
     /** The model wants to do something, and the user must say yes first. [informed] is the question's own, because its arguments may name what was looked up. */
-    data class Confirm(val question: Question, override val done: Done, override val reason: String, val informed: Boolean? = null) : Turn
-    data class Failed(val error: String, val fallback: Fallback, override val done: Done, override val reason: String) : Turn
+    data class Confirm(val question: Question, override val done: Done, override val reason: String, val informed: Boolean? = null, override val leftOut: List<String> = emptyList()) : Turn
+    data class Failed(val error: String, val fallback: Fallback, override val done: Done, override val reason: String, override val leftOut: List<String> = emptyList()) : Turn
 
     /**
      * What the user is asked: whether to run [action] with [args], which the core checked and will use as they are. The core keeps it
@@ -57,18 +60,19 @@ sealed interface AgentResult {
     companion object {
         fun parse(json: JSONObject): AgentResult {
             val reason = json.optString("reason")
+            val leftOut = json.optJSONArray("guidance_left_out")?.let { ids -> List(ids.length(), ids::getString) }.orEmpty()
             val done = Done(
                 json.optJSONArray("done").rows { Action(it.optString("id"), it.optJSONObject("args") ?: JSONObject(), it.optJSONObject("result") ?: JSONObject(), it.optString("risk")) },
                 json.optJSONArray("replies").rows { CoreBridge.reply(it) },
             )
             val informed = json.opt("informed") as? Boolean
             return when (json.optString("kind")) {
-                "local" -> Local(json.optBoolean("offline"), reason)
-                "answer" -> Answer(json.optString("text"), json.optBoolean("truncated"), done, reason, informed)
-                "confirm" -> Confirm(question(json), done, reason, informed)
+                "local" -> Local(json.optBoolean("offline"), reason, leftOut)
+                "answer" -> Answer(json.optString("text"), json.optBoolean("truncated"), done, reason, informed, leftOut)
+                "confirm" -> Confirm(question(json), done, reason, informed, leftOut)
                 else -> Failed(json.optString("error").ifBlank { "protocol" }, when (json.optString("fallback")) {
                     "local" -> Fallback.LOCAL; "local_with_notice" -> Fallback.LOCAL_WITH_NOTICE; else -> Fallback.ERROR
-                }, done, reason)
+                }, done, reason, leftOut)
             }
         }
 

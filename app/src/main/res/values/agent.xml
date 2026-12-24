@@ -104,4 +104,9 @@
     <string name="agent_hint_lumo">Lumo can only answer, not look things up or do them for you, so Iris does that by herself on the phone. If the AI should do it, choose another provider in Settings, AI assistant. Lumo can stay the research AI there.</string>
     <string name="agent_hint_e2ee">Your model is end-to-end encrypted and can only answer, not look things up or do them for you, so Iris does that by herself on the phone. If the AI should do it, choose a model without “E2EE” in Settings, AI assistant.</string>
     <string name="agent_hint_no_tools">Your model can only answer, not look things up or do them for you, so Iris does that by herself on the phone. If the AI should do it, choose a model that supports tools in Settings, AI assistant.</string>
+
+    <!-- "Remember that …" without the model, when the fact cannot be kept -->
+    <string name="memory_too_long">That is too long to remember. Please say it in at most %1$d characters.</string>
+    <string name="memory_full">My memory is full, so I did not note it. Delete an entry in Settings, Memory, and tell me again.</string>
+    <string name="memory_refused">I could not note that.</string>
 </resources>
