@@ -36,7 +36,7 @@ internal class HostActions(
     private val knowledge = KnowledgeActions(context.applicationContext)
     private val anime = AnimeActions(context.applicationContext)
     private val forwardedActions: Map<String, HostAction> = buildMap {
-        for (area in listOf(launch.actions, knowledge.actions, DeviceActions(context.applicationContext).actions, WeatherActions(context.applicationContext).actions, anime.actions)) putAll(area)
+        for (area in listOf(launch.actions, knowledge.actions, anime.actions)) putAll(area)
     }
     private val preparations: Map<String, HostPreparation> = launch.preparations + knowledge.preparations + anime.preparations
     private val fallback = context.applicationContext
@@ -92,8 +92,7 @@ internal class HostActions(
     /** Has the capability do it: its cards are the user's, its data the model's. */
     private suspend fun HostTurn.carryOut(action: String, args: HostArgs): JSONObject {
         val result = if (goesOn(action)) capabilities.run(action, args) else stoppable { capabilities.run(action, args) }
-        val leaves = result is HostResult.Ok && result.leaves
-        result.cards.forEach { if (leaves) showLeaving(it) else show(it) }
+        if (result is HostResult.Ok && result.leaves) leave(result.cards) else result.cards.forEach(::show)
         return result.json()
     }
 

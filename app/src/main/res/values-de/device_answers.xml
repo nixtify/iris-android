@@ -22,4 +22,31 @@
         <item>Okay, %1$s.</item>
         <item>Klar, %1$s kommt.</item>
     </string-array>
+
+    <string name="device_music_sent">Medienbefehl gesendet. Der Player bestätigt die Ausführung nicht.</string>
+    <string name="device_music_refused">Ich konnte den Medienbefehl nicht senden.</string>
+    <string name="device_music_asked">Deine Musik-App wurde gebeten, \"%1$s\" abzuspielen. Sie entscheidet, was sie findet.</string>
+    <string name="device_music_no_app">Keine Musik-App hat diese Anfrage angenommen.</string>
+
+    <string name="device_map_none">Ich habe keine Karten-App gefunden.</string>
+    <string-array name="device_map_opening">
+        <item>Ich suche %1$s in deiner Karten-App.</item>
+        <item>Okay, %1$s wird auf der Karte geöffnet.</item>
+    </string-array>
+
+    <string name="device_weather_hours">Der Verlauf der nächsten Stunden in %1$s.</string>
+
+    <string name="device_setting_on">an</string>
+    <string name="device_setting_off">aus</string>
+    <string name="device_setting_refused">Ich konnte die Einstellungen für %1$s nicht öffnen.</string>
+    <string name="device_setting_wifi">WLAN</string>
+    <string name="device_setting_internet">Internet</string>
+    <string name="device_setting_mobile_data">mobile Daten</string>
+    <string name="device_setting_airplane">Flugmodus</string>
+    <string name="device_setting_bluetooth">Bluetooth</string>
+    <string name="device_setting_sound">Lautstärke</string>
+    <string name="device_setting_location">Standort</string>
+    <string name="device_setting_nfc">NFC</string>
+    <string name="device_setting_battery_saver">Energiesparmodus</string>
+    <string name="device_setting_display">Display</string>
 </resources>

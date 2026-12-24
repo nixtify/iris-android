@@ -62,7 +62,7 @@ internal class FakeModel(private val context: Context) {
         CoreBridge.reset()
         AiConsent.withdraw(context)
         LumoPreferences.setEnabled(context, false)
-        AiMode.choose(context, AgentSettings.Mode.ONLY_AI); IrisCloudPreferences.setCustomTools(context, true)
+        AiMode.choose(context, AgentSettings.Mode.ONLY_AI); IrisCloudPreferences.setCustomTools(context, true); IrisCloudPreferences.forget(context, "hide-names")
         IrisCloudPreferences.setProvider(context, CloudProviderId.OPENROUTER)
         // the object keeps its settings over the end of a test, and the next one may want to see that no server is set up
         (IrisCloudPreferences::class.java.getDeclaredField("store").apply { isAccessible = true }.get(IrisCloudPreferences) as SharedPreferences).edit().remove("custom-url").remove("custom-model").remove("custom-key").commit()

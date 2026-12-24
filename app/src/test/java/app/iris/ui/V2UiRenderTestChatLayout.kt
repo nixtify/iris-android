@@ -53,6 +53,7 @@ import com.anisync.android.presentation.util.LocalAppSettings
 import com.anisync.android.ui.theme.AppTheme
 import java.io.File
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import kotlin.math.abs
@@ -262,7 +263,7 @@ class V2UiRenderTestChatLayout {
             ChatCard.Apps(listOf(ChatCard.Apps.Item("Kamera", null, "example.camera", null))),
             ChatCard.Weather("Musterstadt", "Heute", WeatherKind.CLOUD, "Bewölkt", "4°", "1° bis 6°", 60),
             ChatCard.WeatherWeek("Musterstadt", "Diese Woche", listOf("Do", "Fr", "Sa").map { ChatCard.WeatherWeek.Day(it, WeatherKind.RAIN, "6°", "1°", 40, it == "Fr") }),
-            ChatCard.WeatherHourly("Musterstadt", (0..5).map { ChatCard.WeatherHourly.Point(it, "${14 + it}", 4 - it / 2, "${4 - it / 2}°", WeatherKind.CLOUD, 20) }, 0),
+            ChatCard.WeatherHourly("Musterstadt", (0..5).map { ChatCard.WeatherHourly.Point(it, "${14 + it}", 4 - it / 2, "${4 - it / 2}°", WeatherKind.CLOUD, 20, LocalDateTime.of(2026, 12, 23, 14 + it, 0)) }, 0),
             ChatCard.Overview(TodayStage.day()),
             ChatCard.Lyrics("Beispiellied", "Beispielband", null, "La la la"),
             ChatCard.Status(StatusKind.BATTERY, "80 %", null, .8f),
