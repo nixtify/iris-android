@@ -11,6 +11,7 @@
     <string name="preview_confirm">Bestätigen</string>
     <string name="preview_cancel">Abbrechen</string>
     <string name="preview_close">Schließen</string>
+    <string name="preview_open">Vorschau öffnen</string>
     <string name="preview_larger">Größer</string>
     <string name="preview_smaller">Kleiner</string>
     <string name="preview_confirmed">Bestätigt, wird gleich ausgeführt</string>

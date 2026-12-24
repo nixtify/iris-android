@@ -220,9 +220,11 @@ Regeln:
 - Markdown in Blasen (fett, kursiv, Listen) rendert derselbe Baustein wie der Notiz-Editor aus 2.3; bis dahin bleibt
   es bei Klartext: Das Modell soll kein Markdown schreiben, und `PlainText` entfernt Reste.
 
-**Trenner** [neu: J6b]: 32 dp, Linie in `outlineVariant`, Text `labelMedium` mittig: "Gestern, 18:20 · Schule".
+**Trenner** [steht, sichtbar ab J6a2]: `TalkDivider`, 32 dp, Linie in `outlineVariant`, Text `labelMedium` mittig: "Gestern, 18:20 · Schule".
 Er steht über dem ersten Element jedes Gesprächs und nennt Zeit und Titel des Themas. Solange das Thema noch keinen
-Titel hat, steht dort der vorläufige aus der ersten Nachricht.
+Titel hat, steht dort der vorläufige aus der ersten Nachricht. Über dem Gespräch von jetzt steht er nur, wenn darüber noch
+etwas anderes steht. Für TalkBack ist er eine Überschrift. Karten über dem Trenner haben nichts mehr zum Tippen
+(`LocalCardsLive`); was unter einer Antwort hilft, die nicht kam ("KI-Einstellungen öffnen"), bleibt.
 
 ## 5. Kopfbereich: Heute und Kopfleiste
 
@@ -586,7 +588,7 @@ nicht die Animation.
 
 - Jede Geste hat eine TalkBack-Aktion mit demselben Ergebnis:
   - Zieh-Geste für ältere Nachrichten → Aktion "Frühere Nachrichten zeigen" an der Liste und ein sichtbarer Knopf am
-    oberen Ende der Liste [neu: J6b].
+    oberen Ende der Liste [steht, sichtbar ab J6a2].
   - Wischen in Listen → `customActions` wie in `OrionSwipeRow` [Bestand].
   - Panel ziehen → Aktionen "Größer", "Kleiner"; ✓ und ✕ sind normale Knöpfe.
   - Kopf ein- und ausklappen → die Kopfleiste ist ein Knopf mit `onClickLabel` "Heute aufklappen", offen "Heute einklappen" [Bestand].
@@ -604,10 +606,12 @@ nicht die Animation.
 | ![](design/sketches/start-light.png) | ![](design/sketches/pull-light.png) | ![](design/sketches/briefing-light.png) |
 | ![](design/sketches/start-dark.png) | ![](design/sketches/pull-dark.png) | ![](design/sketches/briefing-dark.png) |
 
-**Start** [neu: J6b]. Nach dem Öffnen zeigt der Bildschirm Heute aufgeklappt und einen leeren Chat. Kein fester
+**Start** [steht, sichtbar ab J6a2]. Nach dem Öffnen zeigt der Bildschirm Heute aufgeklappt und einen leeren Chat. Kein fester
 Begrüßungssatz [Bestand seit J5]: In "Nur KI" hat Iris keine festen Sätze. Gibt es frühere Nachrichten, steht unter
 Heute eine leise Zeile mit Symbol: "Frühere Nachrichten: nach unten ziehen" (`labelMedium`, `onSurfaceVariant`); sie ist
-zugleich der Knopf für TalkBack. Wann "nach dem Öffnen" ist, siehe [vorläufig 3].
+zugleich der Knopf für TalkBack. Wann "nach dem Öffnen" ist, siehe [vorläufig 3]. Die Pause zählt nur, solange kein
+Fenster von Iris zu sehen ist (`ChatPause`): Wer lange liest und kurz in eine andere App wechselt, findet alles wieder. Ein
+nicht abgeschickter Text bleibt stehen. Ohne Verlauf wird nie geleert, denn dann gäbe es keinen Weg zurück.
 
 **Offenes bleibt sichtbar** (Roadmap J, entschieden am 21.12.2026). Ein leerer Start versteckt keine Arbeit, die noch
 auf die Person wartet: Eine offene Bestätigung oder ein laufender Auftrag steht als Streifen (Abschnitt 6) über der
@@ -620,7 +624,7 @@ erst nach.
 |---|---|
 | ![](design/sketches/start-open-light.png) | ![](design/sketches/start-open-dark.png) |
 
-**Zieh-Geste.** Am oberen Ende der Liste, Kopf ganz offen, weiter nach unten ziehen:
+**Zieh-Geste** [steht, sichtbar ab J6a2]. Am oberen Ende der Liste, Kopf ganz offen, weiter nach unten ziehen:
 
 - Widerstand: Der Inhalt folgt mit `y = D · (1 − e^(−x / D))`, D = 120 dp. Er kommt also nie weiter als 120 dp, egal
   wie weit der Finger zieht; bei x = 120 dp Fingerweg sind es rund 76 dp.
@@ -628,7 +632,14 @@ erst nach.
   ein Haptik-Tick (`HapticFeedbackType.GestureThresholdActivate` über `rememberHapticFeedback()`, das die
   Haptik-Einstellung beachtet), der Kreis wird `primary`.
 - Loslassen vor der Schwelle: federt zurück (`defaultSpatialSpec`). Nach der Schwelle: das vorige Gespräch erscheint
-  über dem aktuellen mit seinem Trenner, der Kopf klappt ein, die Liste bleibt dort stehen, wo der Finger losließ.
+  über dem aktuellen mit seinem Trenner, der Kopf klappt ein, die Liste bleibt dort stehen, wo der Finger losließ. Ist der
+  Chat dafür zu kurz, gleitet er von dort an seinen neuen Platz. Wer etwas sagt, während noch geladen wird, bleibt bei
+  der neuesten Zeile.
+- Ab dem vollen Kreis steht "Jetzt loslassen" darunter, damit es nicht nur an der Farbe hängt. Nimmt das System den Finger
+  weg (Anruf, Zurück-Geste), zählt das nicht als Loslassen. Der Schwung nach dem Loslassen löst nichts aus.
+- In "Reduziert" bleibt der Chat beim Ziehen stehen, nur der Kreis füllt sich.
+- Die Zeile zeigt auch, was sonst gilt: "Frühere Nachrichten werden geladen", "… ließen sich nicht laden" mit "Nochmal
+  versuchen", am Ende "Das ist alles".
 - Ein langes Gespräch kommt seitenweise nach (`history.page`), beim Weiterscrollen von selbst. Die Geste braucht es nur
   für das jeweils nächstältere Gespräch.
 
@@ -686,7 +697,8 @@ oder einem Symbol festzumachen.
 | Hinweis-Zeile mit Rückgängig | neu | das erste Paket, das sie braucht (2.2, J6b oder Roadmap E2) |
 | `DiffList` (Zeichen, Farbe, Wort, Bewegung) | neu | 2.2 |
 | Markdown-Renderer (Blasen und Editor) | `NoteTextView` in `app.iris.ui.markdown`, Leser `app.iris.markdown`; noch auf keiner Seite | 2.3b |
-| `TopicDivider`, Zieh-Geste, Themenliste | neu | J6b |
+| `TalkDivider`, `EarlierRow`, `PullToEarlier` (`app.iris.ui.earlier`) | stehen, sichtbar ab J6a2 | J6b1 |
+| Themenliste | neu | J6b2 |
 | Ansichten in der Vorschau | neu | 2.10 |
 | `DialItem` (Regler mit benannten Stufen) | Bestand | 1.13c |
 | Unterseiten der Einstellungen mit Farbe und Symbol | Bestand: `SettingsScreenScaffold` mit `partOf`; ohne findet es das Aussehen über den Titel der Seite | 1.13c |

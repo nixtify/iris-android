@@ -104,6 +104,7 @@ fun TimerPanel(entry: LocalEntry, showTitle: Boolean, modifier: Modifier = Modif
     val ended = !entry.pending || (running && left == 0L && sequence?.isLast != false)
     fun act(step: ReminderScheduler.(String) -> Unit) { scope.launch(Dispatchers.IO) { runCatching { ReminderScheduler(context).step(entry.id) } } }
 
+    val live = LocalCardsLive.current
     val progress = { if (entry.durationMs > 0) (left.toFloat() / entry.durationMs).coerceIn(0f, 1f) else 0f }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -113,7 +114,8 @@ fun TimerPanel(entry: LocalEntry, showTitle: Boolean, modifier: Modifier = Modif
                     if (IrisMotion.level.decorates && !entry.paused) CircularWavyProgressIndicator(progress = progress, modifier = Modifier.fillMaxSize())
                     else CircularProgressIndicator(progress = progress, modifier = Modifier.fillMaxSize())
                 }
-                if (ended) FilledIconButton(shapes = IconButtonDefaults.shapes(), onClick = { act { restart(it) } }, enabled = entry.durationMs > 0, modifier = Modifier.size(IconButtonDefaults.mediumContainerSize())) {
+                if (!live) Unit
+                else if (ended) FilledIconButton(shapes = IconButtonDefaults.shapes(), onClick = { act { restart(it) } }, enabled = entry.durationMs > 0, modifier = Modifier.size(IconButtonDefaults.mediumContainerSize())) {
                     Icon(Icons.Outlined.Replay, stringResource(R.string.local_timer_restart))
                 }
                 else FilledIconButton(shapes = IconButtonDefaults.shapes(), onClick = { if (!running) act { resume(it) } else act { pause(it) } }, modifier = Modifier.size(IconButtonDefaults.mediumContainerSize())) {
@@ -138,7 +140,7 @@ fun TimerPanel(entry: LocalEntry, showTitle: Boolean, modifier: Modifier = Modif
             }
         }
         if (sequence != null && !ended) SequenceAhead(sequence, entry.waits, onSkip = { act { skip(it) } })
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (live) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (!ended) FilledTonalButton(onClick = { act { extend(it, 60_000) } }, shapes = ButtonDefaults.shapes()) {
                 Icon(Icons.Outlined.MoreTime, null, Modifier.size(ButtonDefaults.IconSize))
                 Spacer(Modifier.width(ButtonDefaults.IconSpacing))

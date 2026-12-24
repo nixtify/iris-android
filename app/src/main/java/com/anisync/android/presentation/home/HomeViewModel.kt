@@ -35,6 +35,7 @@ class HomeViewModel @Inject constructor(
     private val voice: app.iris.assistant.VoiceOutput,
     @dagger.hilt.android.qualifiers.ApplicationContext private val appContext: android.content.Context,
     private val settings: com.anisync.android.data.AppSettings,
+    history: app.iris.history.ChatHistory = app.iris.history.NoHistory,
 ) : ViewModel() {
     private val focus = app.iris.voice.ListenFocus(appContext)
     /** Tells the assistant, which the chat and the assistant window share, which of them speaks. */
@@ -188,7 +189,7 @@ class HomeViewModel @Inject constructor(
     }
 
     /** The conversation leaves the screen for good: a question nobody can see any more must not be answered by the next "ok". */
-    override fun onCleared() { pauseInteraction(); assistant.cancelOpenQuestion(window) }
+    override fun onCleared() { start.unwatch(); pauseInteraction(); assistant.cancelOpenQuestion(window) }
 
     init { viewModelScope.launch { runCatching { voice.warmUp() } }; assistant.warmUpNlu() }
 
@@ -239,6 +240,11 @@ class HomeViewModel @Inject constructor(
     val lines = mutableStateListOf<Line>()
     var draft by mutableStateOf("")
     private var nextId = 0L
+
+    /** What was said before [lines], as far as the user asked for it. */
+    val earlier = app.iris.history.EarlierChat(history, viewModelScope)
+    /** After a pause the chat is empty again. Only a question that is still open stays, and the unsent draft. */
+    val start = app.iris.history.ChatStart(earlier) { lines.clear(); dismissSuggestions(); preview.value?.question?.id }
 
     /** The user pressed send: show the line, let the assistant answer, then speak the answer if a voice is set up. */
     fun send(text: String) {

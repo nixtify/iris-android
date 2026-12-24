@@ -1,7 +1,6 @@
 package com.anisync.android.presentation.home.cards
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,7 +36,7 @@ fun AppsCard(card: ChatCard.Apps, onOpen: (ChatCard.Apps.Item) -> Unit, modifier
             card.items.forEach { item ->
                 val icon = remember(item.packageName) { item.packageName?.let { runCatching { context.packageManager.getApplicationIcon(it) }.getOrNull() } }
                 Row(
-                    Modifier.fillMaxWidth().clickable { onOpen(item) }.padding(horizontal = 16.dp, vertical = 10.dp),
+                    Modifier.fillMaxWidth().cardTap { onOpen(item) }.padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     if (icon != null) Image(icon.toBitmap(96, 96).asImageBitmap(), null, Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)))
