@@ -53,6 +53,7 @@ import app.iris.local.LocalEntry
 import app.iris.local.LocalFormat
 import app.iris.skills.ClockFormat
 import app.iris.ui.library.LibraryGap
+import app.iris.ui.library.QuickTimers
 import app.iris.ui.library.atStart
 import com.anisync.android.R
 import com.anisync.android.presentation.components.orion.OrionEmptyState
@@ -103,7 +104,7 @@ internal fun LibraryPage(kind: EntryKind, model: LibraryModel, state: LazyListSt
             }
             EntryKind.NOTE -> group(entries, model, onEdit, entrance)
             EntryKind.TIMER -> {
-                item(key = "quick") { TimerLaunchPad(Modifier.animateItem(), onStart = model::startTimer) }
+                item(key = "quick") { QuickTimers(Modifier.animateItem(), onStart = model::startTimer) }
                 items(entries.sortedBy { !it.pending }, key = { it.id }) { entry ->
                     Surface(
                         shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer,

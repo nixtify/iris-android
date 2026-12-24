@@ -276,7 +276,11 @@ Seiten passt:
   Kopf sind die Listen der Seiten eine einzige (`FrontList`).
 - Der erste Eintrag beginnt damit bei 188 dp statt 330 dp, zugeklappt gehört ab 112 dp alles der Liste (ohne Statusleiste
   und Hinweis; gilt auch auf 320 dp mit 160 % Schrift).
-- Der Schnell-Timer (`TimerLaunchPad`) wird zu einer Chip-Zeile mit den Standardlängen [neu: J3b].
+- **Schnell-Timer** (`QuickTimers`): eine Zeile Chips mit den Längen 1, 3, 5, 10, 15, 30 und 60 Minuten, 40 dp hoch in der
+  Farbe der Seite, seitlich scrollbar bis an den Bildschirmrand. Ein Tipp startet sofort, ein Doppeltipp startet nur einen.
+  Die Snackbar "Timer mit 5 Minuten gestartet" nimmt mit "Rückgängig" genau diesen zurück. Dürfte er nicht klingeln, startet
+  keiner, und dort steht der Grund. Der erste Timer beginnt bei 244 dp statt 482 dp.
+- Die **Snackbar** steht über dem Knopf zum Anlegen, nie auf ihm.
 
 ## 6. Vorschau-Panel
 
@@ -606,7 +610,7 @@ Begriffe; sie bekommt kein eigenes Design.
 | `CollapsingTopBarScaffold` (Nested Scroll, Einrasten) | Bestand, auf `CollapsibleHeaderLayout` umgestellt | J2 |
 | `ChatWithToday`, `TodayHeader` (aufgeklappt, Leiste) | Hülle Bestand, Inhalt neu | J4 |
 | `IrisMotion` (drei Stufen) | neu | J2 |
-| Kompakte Menüseiten (`PageHeader` klappt ein, Tabs im `belowHeader`) | Umbau | J3 |
+| Kompakte Menüseiten (`PageHeader`, Tabs im `belowHeader`, `QuickTimers`) | Bestand | J3 |
 | `PreviewPanel` (nicht modal, drei Höhen, gefragt, wartet oder bestätigt, Zeile mit dem gültigen Ja, Streifen auch beim leeren Start) | neu | 0.5b |
 | Wartezeile und zwei Vorschauen zugleich | neu | 2.2 |
 | Streaming in der Iris-Blase, gesprochener Teil bleibt stehen | Umbau `ChatBubble` | 0.6, 0.6b |

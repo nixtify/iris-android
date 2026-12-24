@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.statusBars
 import com.anisync.android.presentation.util.AppMotion
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.TextAutoSize
@@ -58,9 +60,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -72,9 +76,12 @@ import app.iris.local.LocalEntry
 import app.iris.local.LocalStore
 import app.iris.local.ReminderScheduler
 import app.iris.local.RingAccess
+import app.iris.local.RingFinding
 import app.iris.local.RingObstacle
+import app.iris.local.RingOutcome
 import com.anisync.android.R
 import com.anisync.android.presentation.components.orion.OrionAccent
+import com.anisync.android.presentation.home.cards.ringReason
 import app.iris.ui.header.FrontList
 import app.iris.ui.header.PageHeaderHeight
 import app.iris.ui.header.rememberCollapsibleHeaderState
@@ -111,6 +118,9 @@ private fun newLabel(kind: EntryKind): Int = when (kind) {
 /** The editor that is open: for a new entry of [kind] ([entry] null) or an existing one. [list] presets the list name. */
 internal data class Editing(val kind: EntryKind, val entry: LocalEntry? = null, val list: String = "")
 
+/** No quick timer to compare the next tap with. */
+private val NoStart = 0 to 0L
+
 /**
  * What the pages show and what can be done to it. Everything is read once and again whenever the store changes, so a
  * tab switch never empties the page, and voice, notification and conversation cards stay in step with this screen.
@@ -123,7 +133,11 @@ internal class LibraryModel(
     val snackbar: SnackbarHostState,
     private val messages: Messages,
 ) {
-    class Messages(val deleted: String, val undo: String, val storageError: String, val scheduleFailed: String)
+    /** [timerStarted] gets the minutes; [timerNotSet] is asked when it happens and says why. */
+    class Messages(
+        val deleted: String, val undo: String, val storageError: String, val scheduleFailed: String,
+        val timerStarted: (Int) -> String, val timerNotSet: () -> String,
+    )
 
     var entries by mutableStateOf<List<LocalEntry>>(emptyList())
         private set
@@ -191,10 +205,25 @@ internal class LibraryModel(
         withContext(Dispatchers.IO) { of(EntryKind.LIST_ITEM).filter { it.collection == list && !it.pending }.forEach { store.delete(it.id) } }
     }
 
+    /** The last chip that was tapped, and when; [NoStart] once its timer was taken back or never came to be, so that the next tap counts. */
+    private var lastStart = NoStart
+
+    /** A quick timer. The bar at the bottom says it runs and stops exactly this one again, or says why there is none. */
     fun startTimer(minutes: Int) {
-        scope.launch {
-            val started = withContext(Dispatchers.IO) { runCatching { scheduler.startTimer(minutes * 60L, "Timer") }.isSuccess }
-            if (!started) snackbar.showSnackbar(messages.scheduleFailed)
+        val now = SystemClock.elapsedRealtime()
+        // A double tap means one timer.
+        if (minutes == lastStart.first && now - lastStart.second < 1000) return
+        lastStart = minutes to now
+        change {
+            val timer = withContext(Dispatchers.IO) { scheduler.startHeard(minutes * 60L, "Timer") }
+            snackbar.currentSnackbarData?.dismiss()
+            if (timer == null) {
+                lastStart = NoStart
+                snackbar.showSnackbar(messages.timerNotSet(), duration = SnackbarDuration.Long)
+            } else if (snackbar.showSnackbar(messages.timerStarted(minutes), messages.undo, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
+                lastStart = NoStart
+                withContext(Dispatchers.IO) { scheduler.done(timer.id) }
+            }
         }
     }
 }
@@ -209,9 +238,17 @@ fun LocalLibraryScreen(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: (
     val moves = IrisMotion.level.moves
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
+    val resources = LocalResources.current
+    val access = remember { RingAccess(context) }
     val messages = LibraryModel.Messages(
         stringResource(R.string.local_deleted), stringResource(R.string.local_undo),
         stringResource(R.string.local_storage_error), stringResource(R.string.local_schedule_failed),
+        timerStarted = { resources.getQuantityString(R.plurals.timer_started, it, it) },
+        timerNotSet = {
+            val refused = access.notificationsAllowed(EntryKind.TIMER)
+            val obstacle = access.obstacle(setOf(RingFinding(EntryKind.TIMER, RingOutcome.NOT_SET, refused)))
+            resources.getString(R.string.ring_timer_not_set) + " " + resources.getString(ringReason(obstacle, timer = true, access))
+        },
     )
     val scheduler = remember { ReminderScheduler(context) }
     val model = remember { LibraryModel(LocalStore(context), scheduler, scope, snackbar, messages) }
@@ -223,13 +260,14 @@ fun LocalLibraryScreen(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: (
     var editing by remember { mutableStateOf<Editing?>(null) }
     // The list that was written to last: the next new entry starts there.
     var activeList by rememberSaveable { mutableStateOf("") }
+    // How much of the editor's lower edge its save button takes, in pixels.
+    var saveArea by remember { mutableIntStateOf(0) }
     // One scroll position per tab, kept while the other tab or the editor is in front.
     val scroll = section.kinds.associateWith { rememberLazyListState() }
 
     var notifications by remember { mutableStateOf(scheduler.notificationsAllowed()) }
     var exact by remember { mutableStateOf(scheduler.exactAllowed()) }
     var ring by remember { mutableStateOf(scheduler.ringProblem()) }
-    val access = remember { RingAccess(context) }
     var battery by remember { mutableStateOf(access.batteryRestricted()) }
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         notifications = scheduler.notificationsAllowed(); model.replan()
@@ -266,6 +304,7 @@ fun LocalLibraryScreen(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: (
                 onDelete = page.entry?.let { entry -> { editing = null; model.delete(entry) } },
                 onSave = { entry -> model.save(entry, page.entry) { if (entry.kind == EntryKind.LIST_ITEM) activeList = entry.collection; editing = null } },
                 onSaveAll = { batch -> model.saveAll(batch) { activeList = batch.first().collection; editing = null } },
+                onFooter = { saveArea = it },
             )
             else Box(Modifier.fillMaxSize()) {
                 LibraryFrame(
@@ -292,7 +331,11 @@ fun LocalLibraryScreen(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: (
                 )
             }
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding())
+        // Above the add button, and in the editor above its save button: a tap there must not land on "Undo". Read while placing, so
+        // that it is right in the first picture of the editor too.
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().offset {
+            IntOffset(0, -(if (editing == null) 0 else saveArea).coerceAtLeast(72.dp.roundToPx()))
+        })
     }
 }
 
