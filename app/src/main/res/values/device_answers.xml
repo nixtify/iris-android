@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- What the phone itself says when it answers without the language model: flashlight, battery, calculator, opening an app, music, maps, system settings. -->
+<!-- What the phone itself says when it answers without the language model: flashlight, battery, calculator, opening an app, music, lyrics, maps, system settings. -->
 <resources>
     <string name="device_flashlight_none">This phone has no flashlight I can reach.</string>
     <string name="device_flashlight_refused">Android did not let me switch the flashlight.</string>
@@ -50,4 +50,12 @@
     <string name="device_setting_nfc">NFC</string>
     <string name="device_setting_battery_saver">battery saver</string>
     <string name="device_setting_display">display</string>
+
+    <string name="device_song_no_app">Iris does not recognise songs itself. I use the app Audile for that, but it is not installed on this phone.</string>
+    <string name="lookup_lyrics_found">Here are the lyrics of %1$s by %2$s.</string>
+    <string name="lookup_lyrics_unreachable">I cannot get the lyrics of \"%1$s\" right now.</string>
+    <string-array name="lookup_lyrics_none">
+        <item>I found no lyrics for \"%1$s\".</item>
+        <item>I cannot find the lyrics of \"%1$s\".</item>
+    </string-array>
 </resources>

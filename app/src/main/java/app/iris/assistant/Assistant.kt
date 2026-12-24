@@ -77,7 +77,7 @@ class Assistant internal constructor(
     private val log = TurnLog(context)
     private val conv = Conversation(appSettings)
     private val answers = DeviceAnswers(context, conv, log, announce)
-    private val phone = PhoneActions(context, conv, log, answers, favoritesService, contacts)
+    private val phone = PhoneActions(context, conv, contacts)
     private val lookups = OnlineLookups(context, conv)
     private val agent = AgentAnswers(context, conv, log, lookups, status, progress)
     private val ai = OnlineAi(context, log, status, agent)

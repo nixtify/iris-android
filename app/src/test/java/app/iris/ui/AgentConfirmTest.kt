@@ -9,6 +9,7 @@ import app.iris.agent.FakeModel
 import app.iris.agent.host.FakeContacts
 import app.iris.assistant.Assistant
 import app.iris.assistant.Reply
+import app.iris.capabilities.HiltTestApp
 import app.iris.core.CoreBridge
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
@@ -36,7 +37,7 @@ import org.stypox.dicio.iris.memory.MemoryStore
 
 /** What the model may not do by itself: Iris asks, and only a yes lets it happen. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class)
+@Config(sdk = [35], application = HiltTestApp::class)
 class AgentConfirmTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)

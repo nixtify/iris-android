@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Application
 import android.provider.ContactsContract
 import androidx.test.core.app.ApplicationProvider
+import app.iris.capabilities.HiltTestApp
 import app.iris.agent.FakeModel
 import app.iris.agent.host.FakeContacts
 import app.iris.assistant.Assistant
@@ -27,7 +28,7 @@ import org.stypox.dicio.iris.memory.MemoryStore
 
 /** The names and facts Iris finds before she asks stay out of the conversation log, also when several fit and nothing is asked. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class)
+@Config(sdk = [35], application = HiltTestApp::class)
 class AgentQuestionLogTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)

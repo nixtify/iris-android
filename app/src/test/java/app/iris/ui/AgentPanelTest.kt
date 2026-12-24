@@ -1,8 +1,8 @@
 package app.iris.ui
 
 import android.Manifest
-import android.app.Application
 import app.iris.assistant.ChatCard
+import app.iris.capabilities.HiltTestApp
 import app.iris.skills.OnlineService
 import app.iris.ui.ChatStage.Companion.NOTE
 import app.iris.ui.preview.ActionPreview
@@ -24,7 +24,7 @@ import org.robolectric.annotation.Config
 
 /** What a sentence does to the panel, line by line as in `docs/DESIGN.md` section 6, and that it shows what the core checked. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class, qualifiers = "de-rDE")
+@Config(sdk = [35], application = HiltTestApp::class, qualifiers = "de-rDE")
 class AgentPanelTest {
     private val stage = ChatStage()
     private val model get() = stage.model

@@ -1,6 +1,5 @@
 package app.iris.ui
 
-import android.app.Application
 import android.app.Notification
 import android.app.PendingIntent
 import android.app.RemoteInput
@@ -10,6 +9,7 @@ import android.content.IntentFilter
 import android.os.Bundle
 import android.speech.RecognitionService
 import android.speech.SpeechRecognizer
+import app.iris.capabilities.HiltTestApp
 import app.iris.skills.IrisNotificationListener
 import app.iris.skills.OnlineConsent
 import app.iris.skills.OnlineLookup
@@ -33,7 +33,7 @@ import org.robolectric.shadows.ShadowSpeechRecognizer
 
 /** From the request to the action without looking and without a tap on the panel: Iris reads out what she is about to do, and listens. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class, shadows = [FakeVoice::class])
+@Config(sdk = [35], application = HiltTestApp::class, shadows = [FakeVoice::class])
 class AgentVoiceTest {
     private val stage = ChatStage()
     private val model get() = stage.model

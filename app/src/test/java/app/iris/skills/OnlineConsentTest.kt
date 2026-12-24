@@ -89,7 +89,7 @@ class OnlineConsentTest {
         assertNull(runBlocking { OnlineLookup.translate(context, "guten Morgen", "auto", "en") })
         assertEquals(0, sent)
         OnlineConsent.set(context, OnlineService.LYRICS, false)
-        assertNull(runBlocking { OnlineLookup.lyrics(context, "Beispiellied") })
+        assertEquals(OnlineLookup.LyricsSearch.Unreachable, runBlocking { OnlineLookup.lyrics(context, "Beispiellied") })
         assertEquals(0, sent)
     }
 
