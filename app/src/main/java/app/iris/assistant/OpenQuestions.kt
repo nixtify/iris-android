@@ -1,6 +1,7 @@
 package app.iris.assistant
 
 import android.content.Context
+import app.iris.brain.BrainRuntime
 import app.iris.skills.AppMatch
 import java.util.Locale
 import org.stypox.dicio.iris.agent.Situation
@@ -51,18 +52,24 @@ internal class OpenQuestions(
         log.netPath = "answer to open question"; log.netPlan = op
         if (open == null) {
             if (op == "op_pick") conv.dialog.choiceFresh()?.let { c ->
-                PickTalk.pick(text, c.items)?.let { i ->
-                    conv.dialog.clearChoice()
-                    if (c.kind == "contact") conv.offeredContacts.getOrNull(i)?.let { log.netPath = "pick contact"; log.skill = "call"; return phone.callEntry(it, de) }
+                if (c.kind == "contact") phone.choose(conv.offeredContacts, text, de)?.let {
+                    if (conv.pending == null) conv.dialog.clearChoice()
+                    log.netPath = "pick contact"; log.skill = "call"
+                    return it
                 }
             }
             return Reply(conv.fallbackMessage(Fallback.Plan.Fragment, de, online, last), ok = false)
         }
         return continueDialog(open, op, text, lang, locale, say) ?: run {
+            if (expectation(open).first == "choice" && declines(text)) return Reply(say(Situation.DIALOG_CANCELLED, emptyMap()))
             conv.pending = open
             Reply(question(open, de, say), ok = false)
         }
     }
+
+    /** A clear no. Waiting for a choice, the network takes every short answer for one, a "no" too; asked as for a yes/no question it knows better. */
+    private suspend fun declines(text: String): Boolean =
+        !PickTalk.counts(text) && BrainRuntime.understand(context, conv.dialog.brainContext("confirm", ""), text)?.act?.let { it.label == "op_deny" && it.p >= CLEAR } == true
 
     /** The question again, when the answer did not fit. */
     private fun question(open: Pending, de: Boolean, say: Say): String = when (open) {
@@ -71,6 +78,7 @@ internal class OpenQuestions(
             Clarification.TIME, Clarification.INVALID_TIME -> say(Situation.ASK_TIME, emptyMap()); Clarification.DURATION -> say(Situation.ASK_DURATION, emptyMap()); else -> say(Situation.ASK_PLACE, emptyMap())
         }
         is Pending.Draft -> say(when { open.draft.date == null -> Situation.CALENDAR_ASK_DATE; open.draft.time == null -> Situation.ASK_TIME; else -> Situation.CALENDAR_ASK_TITLE }, emptyMap())
+        is Pending.CallChoose if open.entries.size == 1 -> phone.question(open.entries, de)
         is Pending.Choose, is Pending.Choose2, is Pending.CallChoose, is Pending.AppChoose -> if (de) "Welche meinst du? Sag zum Beispiel „die zweite“." else "Which one do you mean? Say for example “the second one”."
         else -> if (de) "Sag bitte ja oder nein." else "Please say yes or no."
     }
@@ -109,13 +117,15 @@ internal class OpenQuestions(
                     val chosen = open.apps[index]
                     answers.openApp(chosen, locale).also { if (it.ok) AppMatch.learn(context, open.heard, chosen.label) }
                 }
-            is Pending.CallChoose -> if (no) cancelled() else if (!pick) null else
-                PickTalk.pick(input, open.entries.map { Entity("contact", it.name, mapOf("label" to it.label.orEmpty())) })
-                    ?.let { phone.callEntry(open.entries[it], de) }
+            is Pending.CallChoose -> if (no) cancelled() else phone.choose(open.entries, input, de)
             is Pending.RunAction -> if (yes) favorites.run(open.action, say) else if (no) cancelled() else null
             is Pending.Confirm -> if (yes) calendarAnswers.save(open, locale, say) else if (no) cancelled() else null
             is Pending.Organize -> if (yes) organizing.confirmed(open, de)
                 else if (no) Reply(if (de) "Okay, ich lasse es so, wie es ist." else "Okay, I leave it as it is.") else null
         }
+    }
+
+    private companion object {
+        const val CLEAR = 0.9f
     }
 }

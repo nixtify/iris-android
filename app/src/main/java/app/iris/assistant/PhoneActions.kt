@@ -4,12 +4,17 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import app.iris.skills.ContactsService
+import app.iris.skills.localized
+import com.anisync.android.R
+import java.util.Locale
 import org.stypox.dicio.iris.dialog.Choice
 import org.stypox.dicio.iris.dialog.Entity
+import org.stypox.dicio.iris.dialog.PickTalk
 
 /**
- * Calling a contact without the model, and opening what a card offers. The user picks the number itself, so the call goes to that number
- * and not through a name again. Says only what Android reported.
+ * Calling a contact without the model, and opening what a card offers. A call starts without a question only when the one number found has
+ * the name that was said. When the name is merely similar, or several numbers fit, the user is asked, and the call goes to the number that
+ * was offered, not through a name again. Says only what Android reported.
  */
 internal class PhoneActions(
     private val context: Context,
@@ -40,14 +45,41 @@ internal class PhoneActions(
                 ok = false,
             )
         }
-        if (found.size == 1) return callEntry(found.first(), de)
-        conv.pending = Pending.CallChoose(found)
-        conv.offeredContacts = found
-        conv.dialog.offer(Choice("contact", found.map { Entity("contact", it.name, mapOf("label" to (it.label ?: ""), "number" to it.number)) }))
-        val names = found.mapIndexed { i, e -> "${i + 1}: ${e.name}" + (e.label?.let { " ($it)" } ?: "") }.joinToString(", ")
-        val ask = if (de) "Welche Nummer soll ich wählen? $names." else "Which number should I dial? $names."
-        return Reply(ask, card = ChatCard.Contacts(found), quiet = true, spoken = ask)
+        val only = found.singleOrNull()
+        return if (only != null && PickTalk.says(who, option(only))) callEntry(only, de) else ask(found, de)
     }
+
+    /**
+     * The [answer] to the question which of [entries] to call. When it leaves several, or has a word that is not from the one it leaves,
+     * these are asked about. A yes is an answer when there is one entry. Null: it names none of them.
+     */
+    fun choose(entries: List<ChatCard.Contacts.Entry>, answer: String, de: Boolean): Reply? {
+        val read = PickTalk.read(answer, entries.map(::option))
+        val left = read.left.map { entries[it] }
+        return when {
+            left.isEmpty() -> entries.singleOrNull()?.takeIf { PickTalk.agrees(answer, option(it)) }?.let { callEntry(it, de) }
+            left.size == 1 && read.sure -> callEntry(left.single(), de)
+            else -> ask(left, de)
+        }
+    }
+
+    private fun ask(entries: List<ChatCard.Contacts.Entry>, de: Boolean): Reply {
+        conv.pending = Pending.CallChoose(entries)
+        conv.offeredContacts = entries
+        // a yes or no is an answer to this question alone; a list can still be picked from later
+        if (entries.size == 1) conv.dialog.clearChoice() else conv.dialog.offer(Choice("contact", entries.map(::option)))
+        val ask = question(entries, de)
+        return Reply(ask, card = ChatCard.Contacts(entries), quiet = true, spoken = ask)
+    }
+
+    fun question(entries: List<ChatCard.Contacts.Entry>, de: Boolean): String {
+        fun named(e: ChatCard.Contacts.Entry) = e.name + (e.label?.let { " ($it)" } ?: "")
+        entries.singleOrNull()?.let { return context.localized(if (de) Locale.GERMAN else Locale.ENGLISH).getString(R.string.agent_ask_call, named(it)) }
+        val names = entries.mapIndexed { i, e -> "${i + 1}: ${named(e)}" }.joinToString(", ")
+        return if (de) "Welche Nummer soll ich wählen? $names." else "Which number should I dial? $names."
+    }
+
+    private fun option(e: ChatCard.Contacts.Entry) = Entity("contact", e.name, mapOf("label" to e.label.orEmpty(), "number" to e.number))
 
     fun callEntry(e: ChatCard.Contacts.Entry, de: Boolean): Reply {
         conv.pending = null

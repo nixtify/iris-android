@@ -35,4 +35,51 @@ class SwitchAndPickTest : StringSpec({
         PickTalk.pick("nimm die Mobil", items) shouldBe 0
         PickTalk.pick("wie wird das Wetter", items) shouldBe null
     }
+
+    fun contact(name: String, label: String?) = Entity("contact", name, mapOf("label" to label.orEmpty()))
+    val omas = listOf(contact("Oma Erika", "Mobil"), contact("Oma Erika", "Privat"), contact("Oma Else", "Mobil"))
+
+    "name and label count together" {
+        for (said in listOf("Else mobil", "die mobile von Else", "Else", "Oma Else bitte", "die dritte", "the last one")) {
+            PickTalk.read(said, omas).run { left shouldBe listOf(2); sure shouldBe true }
+        }
+        PickTalk.pick("Erika privat", omas) shouldBe 1
+        PickTalk.pick("Else privat", omas) shouldBe null
+    }
+
+    "several that fit are left, none of them is chosen" {
+        PickTalk.read("mobil", omas).left shouldBe listOf(0, 2)
+        PickTalk.read("Oma Erika", omas).left shouldBe listOf(0, 1)
+        PickTalk.pick("mobil", omas) shouldBe null
+    }
+
+    "only whole words are a name" {
+        val two = listOf(contact("Hanna Muster", "Mobil"), contact("Anna Beispiel", "Mobil"))
+        PickTalk.pick("Anna", two) shouldBe 1
+        PickTalk.pick("Hanna", two) shouldBe 0
+        PickTalk.read("Else Beispiel", two).run { left shouldBe listOf(1); sure shouldBe false }
+    }
+
+    "what it is not is no choice" {
+        for (said in listOf("nicht Else", "keine", "nicht die erste", "not the first one")) PickTalk.read(said, omas).left shouldBe emptyList()
+    }
+
+    "a title that was said in full wins, and a part of a word is enough for an app" {
+        val apps = listOf(Entity("app", "Muster Musik"), Entity("app", "Muster"), Entity("app", "BeispielMobil"))
+        PickTalk.pick("Muster", apps) shouldBe 1
+        PickTalk.pick("Muster Musik", apps) shouldBe 0
+        PickTalk.pick("Beispiel", apps) shouldBe 2
+        PickTalk.pick("die zweite", apps) shouldBe 1
+    }
+
+    "a request names a contact only with whole words" {
+        for ((said, name) in listOf("Oma" to "Oma Erika", "meine Oma" to "Oma Erika", "Hans Peter" to "Hans-Peter Muster", "Dr. Bauer" to "Dr. Bauer")) PickTalk.says(said, contact(name, "Mobil")) shouldBe true
+        for ((said, name) in listOf("Anna" to "Hanna Muster", "Martina" to "Martin Beispiel", "Dr. Brauer" to "Dr. Bauer", "Frau Klar" to "Frau Muster", "Taxi 1" to "Taxi 2", "meine" to "Oma")) PickTalk.says(said, contact(name, "Mobil")) shouldBe false
+    }
+
+    "a yes with another name is no yes" {
+        val hanna = contact("Hanna Muster", "Mobil")
+        for (said in listOf("ja", "ja bitte", "Ja, Hanna", "genau", "mach das", "yes please")) PickTalk.agrees(said, hanna) shouldBe true
+        for (said in listOf("ja, Anna", "das", "Anna", "Hanna", "nein", "ja, aber nicht jetzt")) PickTalk.agrees(said, hanna) shouldBe false
+    }
 })
