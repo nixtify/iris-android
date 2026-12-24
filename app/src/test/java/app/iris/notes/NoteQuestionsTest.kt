@@ -31,6 +31,8 @@ class NoteQuestionsTest {
         assertEquals("Soll ich den Ordner „Alt“ mit 1 Notiz löschen?", de("note.delete_folder", """{"folder":"Alt","notes":1}"""))
         assertEquals("Soll ich den Ordner „Schule“ mit 3 Notizen und 2 Unterordnern löschen?", de("note.delete_folder", """{"folder":"Schule","notes":3,"folders":2}"""))
         assertEquals("Soll ich den Ordner „Schule“ mit 1 Unterordner löschen?", de("note.delete_folder", """{"folder":"Schule","notes":0,"folders":1}"""))
+        assertEquals("Soll ich den Ordner „Eingang“ mit 3 Notizen leeren? Er selbst bleibt.", de("note.delete_folder", """{"folder":"Eingang","notes":3,"stays":true}"""))
+        assertEquals("Soll ich den Ordner „Eingang“ mit 3 Notizen und 1 Unterordner leeren? Er selbst bleibt.", de("note.delete_folder", """{"folder":"Eingang","notes":3,"folders":1,"stays":true}"""))
     }
 
     @Test fun tagsAreNamedWithHowManyNotesHaveThem() {

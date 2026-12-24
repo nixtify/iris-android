@@ -21,7 +21,7 @@ internal class OldNotes(private val store: LocalStore) {
         val rows = rows()
         if (rows.isEmpty()) return true
         val request = JSONObject().put("lang", Locale.getDefault().language).put("entries", JSONArray(rows.map(CoreBridge::json)))
-        val answer = JSONObject(workspace.importLegacy(request.toString()))
+        val answer = JSONObject(workspace.importLegacy(request.toString().wellFormed()))
         if (!answer.optBoolean("ok")) return stay(answer.optString("error"))
         // the rows are the only other copy, so their notes are looked for before these go
         val kept = JSONObject(workspace.query("""{"get":"notes"}""")).optJSONArray("notes") ?: return stay("unread")

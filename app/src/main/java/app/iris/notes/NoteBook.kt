@@ -4,6 +4,7 @@ import android.content.Context
 import app.iris.core.CoreBridge
 import app.iris.core.CoreWorkspace
 import app.iris.core.CoreWorkspace.Access
+import app.iris.core.wellFormed
 import app.iris.local.LocalEntry
 import java.time.Instant
 import org.json.JSONArray
@@ -55,7 +56,7 @@ internal class NoteBook(private val context: Context) {
     }
 
     private fun apply(change: JSONObject): Answer {
-        val answer = JSONObject(call { workspace().apply(JSONObject().put("changes", JSONArray().put(change)).toString()) })
+        val answer = JSONObject(call { workspace().apply(JSONObject().put("changes", JSONArray().put(change)).toString().wellFormed()) })
         if (answer.getBoolean("ok")) return Answer.Done(if (answer.isNull("step")) null else answer.getString("step"))
         return Answer.Refused(when (val error = answer.getString("error")) {
             "not_found" -> Refusal.Gone

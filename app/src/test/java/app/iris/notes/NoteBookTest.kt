@@ -99,6 +99,14 @@ class NoteBookTest {
         assertEquals(emptyList<Note>(), book.all().notes)
     }
 
+    /** Pasted text that was cut may end with half an emoji. */
+    @Test fun halfACharacterIsStoredAsUnreadable() {
+        assertTrue(book.save(null, "Titel \uD83D", "Text 👍 \uDC4D") is Answer.Done)
+        assertEquals("Titel \uFFFD" to "Text 👍 \uFFFD", one().title to one().text)
+        assertTrue(book.save(one(), one().title, "Mehr \uD83D") is Answer.Done)
+        assertEquals("Mehr \uFFFD", one().text)
+    }
+
     @Test fun aTextOfAnyLengthIsKeptWhole() {
         val text = "Zeile mit „Umlauten“ äöü\n".repeat(4_000)
         book.save(null, "", text)

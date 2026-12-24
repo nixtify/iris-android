@@ -58,6 +58,8 @@
     <!-- a folder and what it holds: "3 notes", or "3 notes" and "1 folder" -->
     <string name="agent_ask_folder_delete">Shall I delete the folder “%1$s” with %2$s?</string>
     <string name="agent_ask_folder_delete_both">Shall I delete the folder “%1$s” with %2$s and %3$s?</string>
+    <string name="agent_ask_folder_empty">Shall I empty the folder “%1$s” with %2$s? The folder itself stays.</string>
+    <string name="agent_ask_folder_empty_both">Shall I empty the folder “%1$s” with %2$s and %3$s? The folder itself stays.</string>
     <plurals name="agent_notes"><item quantity="one">%1$d note</item><item quantity="other">%1$d notes</item></plurals>
     <plurals name="agent_folders_inside"><item quantity="one">%1$d folder in it</item><item quantity="other">%1$d folders in it</item></plurals>
     <!-- one or more tags, each with how many notes have it -->
