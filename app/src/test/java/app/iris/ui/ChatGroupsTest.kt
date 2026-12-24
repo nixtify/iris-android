@@ -23,7 +23,6 @@ class ChatGroupsTest : StringSpec({
 
     "taking turns, every line is a group" { groupLines(listOf(you(), iris(), you(), iris())) shouldBe listOf(first, opens, opens, opens) }
     "several in a row are one group" { groupLines(listOf(you(), you(), you(), iris(), iris())) shouldBe listOf(first, goesOn, goesOn, opens, goesOn) }
-    "the app's own words stand on Iris's side" { groupLines(listOf(Line(id++, Speaker.SYSTEM, "Hallo"), iris(), you())) shouldBe listOf(first, goesOn, opens) }
     "cards do not end the group of their answer" {
         val answer = iris().also { it.finish(Reply("Antwort", card = card, moreCards = listOf(card)), emptyList(), null) }
         groupLines(listOf(you(), answer, iris(), you())) shouldBe listOf(first, opens, goesOn, opens)

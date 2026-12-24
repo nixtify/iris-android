@@ -14,8 +14,9 @@ class SpeechSelectionTest : StringSpec({
         recognizerAvailable(null, emptySet()) shouldBe false
         recognizerAvailable(null, setOf("external")) shouldBe true
     }
-    "back from the first configuration step returns to welcome" {
-        OnboardingStep.LISTEN.previous shouldBe OnboardingStep.WELCOME
+    "the online AI comes right after welcome" {
+        OnboardingStep.WELCOME.next shouldBe OnboardingStep.AI
+        OnboardingStep.AI.previous shouldBe OnboardingStep.WELCOME
         OnboardingStep.WELCOME.previous shouldBe null
         OnboardingStep.DONE.next shouldBe null
     }

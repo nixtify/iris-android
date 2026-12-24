@@ -17,13 +17,17 @@ import androidx.test.core.app.ApplicationProvider
 import app.iris.agent.AgentSettings.Mode
 import app.iris.agent.AiConsent
 import app.iris.agent.AiMode
+import app.iris.agent.KeyCheck
 import com.anisync.android.R
 import com.anisync.android.data.AppSettings
 import com.anisync.android.presentation.settings.ai.AiProviderScreen
 import com.anisync.android.presentation.settings.ai.AiProviderViewModel
 import com.anisync.android.presentation.util.LocalAppSettings
+import okhttp3.OkHttpClient
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -35,6 +39,7 @@ import org.stypox.dicio.iris.provider.CloudProviderId
 import org.stypox.dicio.iris.provider.IrisCloudPreferences
 import org.stypox.dicio.iris.provider.VeniceModel
 import java.io.File
+import java.io.IOException
 
 /** The AI settings page as a person sees it, rendered whole (tall window) for review. */
 @RunWith(RobolectricTestRunner::class)
@@ -43,6 +48,10 @@ import java.io.File
 class V2UiRenderTestAiSettings {
     @get:Rule val compose = createComposeRule()
     private val context get() = ApplicationProvider.getApplicationContext<Application>()
+
+    /** The page asks about a saved key when it opens. Here nobody answers, and nothing leaves the test. */
+    @Before fun setUp() { KeyCheck.clientForTests = OkHttpClient.Builder().addInterceptor { throw IOException("no route") }.build() }
+    @After fun tearDown() { KeyCheck.clientForTests = null }
 
     private fun render(name: String, provider: CloudProviderId, on: Boolean, research: CloudProviderId?, dark: Boolean = false, amoled: Boolean = false) {
         LumoPreferences.setEnabled(context, on)

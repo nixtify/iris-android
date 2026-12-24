@@ -548,7 +548,7 @@ nicht die Animation.
   bleibt aber in der Eingabeleiste, wenn die Person gerade tippt.
 - Gestreamter Text wird nicht Wort für Wort angesagt: Die Blase ist erst nach dem Ende des Zugs eine Live-Region.
 - Jedes UI-Paket hat einen Render-Test mit deutschem Text auf 320 dp Breite und 160 % Schrift (Muster:
-  `setupHeaderDoesNotWrapOrCollideAtLargeGermanFontScale` in `V2UiRenderTest.kt`), in hell und dunkel.
+  `V2UiRenderTestSetupPicturesLarge`), in hell und dunkel.
 
 ## 10. Leerer Start und ältere Nachrichten
 
@@ -558,10 +558,9 @@ nicht die Animation.
 | ![](design/sketches/start-dark.png) | ![](design/sketches/pull-dark.png) | ![](design/sketches/briefing-dark.png) |
 
 **Start** [neu: J6b]. Nach dem Öffnen zeigt der Bildschirm Heute aufgeklappt und einen leeren Chat. Kein fester
-Begrüßungssatz: In "Nur KI" hat Iris keine festen Sätze, die heutige Begrüßungszeile (`HomeViewModel.ensureWelcome`)
-gehört dann weg. Gibt es frühere Nachrichten, steht unter Heute eine leise Zeile mit Symbol: "Frühere Nachrichten:
-nach unten ziehen" (`labelMedium`, `onSurfaceVariant`); sie ist zugleich der Knopf für TalkBack. Wann "nach dem
-Öffnen" ist, siehe [vorläufig 3].
+Begrüßungssatz [Bestand seit J5]: In "Nur KI" hat Iris keine festen Sätze. Gibt es frühere Nachrichten, steht unter
+Heute eine leise Zeile mit Symbol: "Frühere Nachrichten: nach unten ziehen" (`labelMedium`, `onSurfaceVariant`); sie ist
+zugleich der Knopf für TalkBack. Wann "nach dem Öffnen" ist, siehe [vorläufig 3].
 
 **Offenes bleibt sichtbar** (Roadmap J, entschieden am 21.12.2026). Ein leerer Start versteckt keine Arbeit, die noch
 auf die Person wartet: Eine offene Bestätigung oder ein laufender Auftrag steht als Streifen (Abschnitt 6) über der
@@ -616,7 +615,10 @@ Werkzeuge des Modells. Ein leerer Tag zeigt nur das Wetter und die Zeile "Heute 
 (`glance_no_events` [Bestand]).
 
 **Einrichtung** (J5) nutzt die bestehenden Bausteine (`StepScaffold`, `WelcomeStep`, `OrionCtaButton`) und dieselben
-Begriffe; sie bekommt kein eigenes Design.
+Begriffe; sie bekommt kein eigenes Design. Fünf Seiten: Willkommen, Online-KI, Sprache, Zuverlässig klingeln, Fertig.
+Zwei gleichwertige Wege ("Weiter", "Ohne Online-KI") stehen als zwei gleich große Knöpfe nebeneinander, bei großer Schrift
+übereinander. "Fertig" ordnet in zwei benannte Gruppen, was geht und was aus oder offen ist, ohne es nur an einer Farbe
+oder einem Symbol festzumachen.
 
 ## 12. Bausteine im Überblick
 
