@@ -39,7 +39,7 @@ internal fun DeleteQuestion(lines: List<Line>, onNo: () -> Unit, onYes: () -> Un
     AppAlertDialog(
         onDismissRequest = onNo,
         title = { Text(lines.singleOrNull()?.let { stringResource(if (onlyEmpties) R.string.notes_empty_one else R.string.notes_delete_one, it.name) } ?: pluralStringResource(R.plurals.notes_delete_many, lines.size, lines.size)) },
-        text = { Column(Modifier.verticalScroll(rememberScrollState())) { 
+        text = { Column(Modifier.verticalScroll(rememberScrollState())) {
             Text(pluralStringResource(if (onlyEmpties) R.plurals.notes_empty_holds else if (lines.size == 1) R.plurals.notes_delete_holds else R.plurals.notes_delete_hold, notes, notes))
             if (stays != null) Text(stringResource(R.string.notes_delete_stays, stays.name))
         } },
