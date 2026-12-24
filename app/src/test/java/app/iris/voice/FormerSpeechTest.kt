@@ -6,9 +6,11 @@ import android.content.IntentFilter
 import android.speech.RecognitionService
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
+import java.nio.file.Files
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -58,6 +60,21 @@ class FormerSpeechTest {
         write(*others.toTypedArray(), "models/whisper-turbo/turbo-encoder.int8.onnx", "models/parakeet-ja.partial/tokens.txt", "models/canary-180m-flash/tokens.txt")
         repeat(2) { FormerSpeechModels.remove(folder.root); assertEquals(others.toSortedSet(), left()) }
         assertFalse(File(folder.root, "models/canary-180m-flash").exists())
+    }
+
+    @Test fun nothingBehindALinkIsTouched() {
+        val others = listOf("elsewhere/tokens.txt", "elsewhere/model.int8.onnx", "elsewhere/parakeet-ja/tokens.txt")
+        write(*others.toTypedArray(), "models/canary-180m-flash/tokens.txt")
+        fun link(at: String) = Files.createSymbolicLink(File(folder.root, at).toPath(), File(folder.root, "elsewhere").toPath())
+        link("models/parakeet-ja")
+        FormerSpeechModels.remove(folder.root)
+        assertFalse(File(folder.root, "models/canary-180m-flash").exists())
+        assertTrue(others.all { File(folder.root, it).exists() })
+        // the link itself is still there; deleteRecursively would go through it
+        assertTrue(File(folder.root, "models/parakeet-ja").delete() && File(folder.root, "models").delete())
+        link("models")
+        FormerSpeechModels.remove(folder.root)
+        assertTrue(others.all { File(folder.root, it).exists() })
     }
 
     /** The app ended while it deleted: some files are gone already. The same start also finds a download that never finished. */

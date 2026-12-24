@@ -3,6 +3,7 @@ package app.iris.voice
 import android.content.Context
 import app.iris.log.IrisLog
 import java.io.File
+import java.nio.file.Files
 import kotlin.concurrent.thread
 
 /**
@@ -34,6 +35,9 @@ internal object FormerSpeechModels {
 
     private fun both(vararg names: String) = names.flatMap { listOf("$it.onnx", "$it.ort") }
 
+    /** The recogniser never made a link. What one leads to lies elsewhere and is not its own. */
+    private fun ownFolder(folder: File) = folder.isDirectory && !Files.isSymbolicLink(folder.toPath())
+
     fun removeSoon(context: Context) {
         val files = context.applicationContext.filesDir
         thread(name = "iris-former-speech") { runCatching { remove(files) }.onFailure { IrisLog.w("Speech", "former models: ${it.javaClass.simpleName}") } }
@@ -42,13 +46,13 @@ internal object FormerSpeechModels {
     /** Deletes what is left under [files]`/models`. */
     fun remove(files: File) {
         val root = File(files, "models")
-        if (!root.isDirectory) return
+        if (!ownFolder(root)) return
         var freed = 0L
         fun delete(file: File) { val size = file.length(); if (file.isFile && file.delete()) freed += size }
         for ((id, names) in MODELS) {
             // a download that was not finished lies next to the model, and in it the file it had come to
             for (folder in listOf(File(root, id), File(root, "$id.partial"))) {
-                if (!folder.isDirectory) continue
+                if (!ownFolder(folder)) continue
                 for (name in names) { delete(File(folder, name)); delete(File(folder, "$name.part")) }
                 delete(File(folder, RECORD))
                 folder.delete() // only when nothing else is in it
