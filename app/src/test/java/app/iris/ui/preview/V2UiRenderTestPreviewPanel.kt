@@ -8,14 +8,17 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeUp
@@ -24,6 +27,7 @@ import androidx.compose.ui.unit.height
 import app.iris.ui.motion.MotionLevel
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -41,6 +45,7 @@ class V2UiRenderTestPreviewPanel {
     private val stage = PanelStage(compose)
     private val long = List(40) { "Satz $it: Ich komme heute etwas später." }.joinToString(" ")
 
+    private val context get() = androidx.test.core.app.ApplicationProvider.getApplicationContext<Application>()
     private fun panel() = compose.onNodeWithTag("preview-panel")
     private fun height() = panel().getUnclippedBoundsInRoot().height
     /** The button with this word, written or described. */
@@ -151,6 +156,58 @@ class V2UiRenderTestPreviewPanel {
         assertEquals(emptyList<String>(), stage.taps)
         panel().assertDoesNotExist()
     }
+
+    /** One question takes the place of another. A tap that meant the first must not agree to the second, which nobody has read yet; "no" may be quick. */
+    @Test fun aTapRightAfterTheChangeDoesNotAgreeToTheNewQuestion() {
+        val other = PanelQuestion(PanelStage.reply("Bin um 18 Uhr da.", id = "q2"))
+        stage.asked = PanelStage.states["asked"]; stage.show()
+        for (keyboard in listOf(false, true)) for ((after, taps) in listOf(16L to emptyList(), 300L to emptyList(), 600L to listOf("yes q2"))) {
+            stage.change { stage.asked = PanelStage.states["asked"]; stage.keyboard = keyboard }
+            val yes = button("Bestätigen").fetchSemanticsNode().boundsInRoot.center
+            changeTo(other, after) { compose.onNodeWithTag("screen").performTouchInput { click(yes) } }
+            assertEquals("after $after ms, keyboard $keyboard", taps, stage.taps); stage.taps.clear()
+        }
+        stage.change { stage.asked = PanelStage.states["asked"]; stage.keyboard = false }
+        val no = button("Abbrechen").fetchSemanticsNode().boundsInRoot.center
+        changeTo(other, 100) { compose.onNodeWithTag("screen").performTouchInput { click(no) } }
+        assertEquals(listOf("no q2"), stage.taps); stage.taps.clear()
+        // a screen reader has said which question it is
+        stage.change { stage.asked = PanelStage.states["asked"] }
+        changeTo(other, 100) { compose.onAllNodes(hasText("Bestätigen") and hasClickAction()).onLast().performSemanticsAction(SemanticsActions.OnClick) }
+        assertEquals(listOf("yes q2"), stage.taps)
+    }
+
+    private fun changeTo(question: PanelQuestion, after: Long, then: () -> Unit) {
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread { stage.asked = question }
+        compose.waitForIdle(); compose.mainClock.advanceTimeByFrame(); compose.mainClock.advanceTimeBy(after)
+        then()
+        compose.mainClock.autoAdvance = true
+        stage.settle()
+    }
+
+    /** Where the ✓ is, stands also what has to be known before it: which service gets something, and what else the yes could hit. */
+    private fun theStripSaysWhatToKnow(prefix: String) {
+        stage.keyboard = true; stage.show()
+        fun question(action: String, args: String, consent: String? = null) = app.iris.agent.AgentResult.Question(action, action, org.json.JSONObject(args), consent = consent, risk = "act", yesText = "Ja, ausschalten")
+        val lyrics = question("lyrics.show", """{"song":"Beispiellied"}""", consent = "genius.com")
+        val alarm = question("alarm.dismiss", """{"ringing":true,"next":"2027-01-14T07:00"}""")
+        for ((name, asked, note) in listOf(Triple("lyrics", lyrics, "Der Titel geht an genius.com. Dein Ja wird gemerkt."), Triple("alarm", alarm, "Falls gerade etwas anderes klingelt, trifft es den nächsten"))) {
+            for ((state, question) in listOf("asked" to asked, "waiting" to asked.copy(asked = false), "named" to asked.copy(needsNamed = true))) {
+                stage.change { stage.asked = PanelQuestion(question) }
+                stage.capture("${prefix}strip-$name-$state")
+                val text = compose.onNodeWithText(note, substring = true).assertIsDisplayed().fetchSemanticsNode()
+                val laid = mutableListOf<androidx.compose.ui.text.TextLayoutResult>().also { text.config[SemanticsActions.GetTextLayoutResult].action!!(it) }.single()
+                assertFalse("$name $state is cut", laid.hasVisualOverflow)
+                // with the keyboard open: the screen without that, the top bar and the input bar
+                assertTrue("$name $state: ${height()}", height() <= (context.resources.configuration.screenHeightDp - 240 - 64 - 80).dp)
+                button("Bestätigen").assertIsDisplayed(); button("Abbrechen").assertIsDisplayed()
+            }
+        }
+    }
+    @Test fun theStripSaysWhatToKnowBeforeTheYes() = theStripSaysWhatToKnow("")
+    @Config(sdk = [35], application = Application::class, qualifiers = "de-rDE-w320dp-h640dp-xhdpi")
+    @Test fun theStripSaysWhatToKnowOnASmallPhoneWithLargeText() { stage.fontScale = 1.6f; theStripSaysWhatToKnow("320-160-") }
 
     @Test fun aNewVersionReplacesTheOldOne() {
         stage.asked = PanelQuestion(PanelStage.reply("Bin um 17 Uhr da.")); stage.show()

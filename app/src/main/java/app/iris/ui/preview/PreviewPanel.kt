@@ -50,6 +50,7 @@ import com.anisync.android.R
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Lengths of the panel that its neighbours need too. */
@@ -61,6 +62,8 @@ internal object PanelMeasures {
     /** Under this width, or from this font scale on, the panel leaves out what is only nice to have. */
     const val COMPACT_WIDTH = 360
     const val COMPACT_FONT = 1.3f
+    /** So long the ✓ of a new question takes no touch: nobody has read it before. */
+    const val UNTOUCHED_MS = 500L
 }
 
 /**
@@ -99,6 +102,10 @@ internal fun PreviewPanel(asked: PanelQuestion, room: Dp, keyboard: Boolean, onC
     val preview = remember(asked.question.action, asked.question.args, asked.question.consent, configuration) { ActionPreviews(context).of(asked.question) }
     val words = PanelWords.of(asked, preview)
 
+    // It may come up, or take the place of another question, right under a finger that meant something else.
+    var settled by remember(asked.question.id) { mutableStateOf(false) }
+    LaunchedEffect(asked.question.id) { delay(PanelMeasures.UNTOUCHED_MS); settled = true }
+
     var wish by rememberSaveable(asked.question.id) { mutableStateOf(PanelSize.PART) }
     var sizes by remember(asked.question.id) { mutableStateOf<PanelSizes?>(null) }
     val drag = remember(asked.question.id) { AnchoredDraggableState(PanelSize.PART) }
@@ -135,13 +142,13 @@ internal fun PreviewPanel(asked: PanelQuestion, room: Dp, keyboard: Boolean, onC
     ) {
         // Both looks are always there, because the open one has to be measured to know whether it fits. Only one can be seen, touched and read out.
         Layout(listOf(
-            { Box(dragged.unseen(!strip)) { PanelStrip(asked, preview, words, compact, onConfirm, onCancel, speaks = strip && keyboard, takesFocus = strip && !keyboard) } },
+            { Box(dragged.unseen(!strip)) { PanelStrip(asked, preview, words, compact, settled, onConfirm, onCancel, speaks = strip && keyboard, takesFocus = strip && !keyboard) } },
             { Box(dragged.unseen(strip)) { PanelHead(asked, preview, words, compact) } },
             { Box(Modifier.unseen(strip)) { PanelContent(preview, compact) } },
-            { Box(Modifier.unseen(strip)) { PanelFoot(asked, compact, onConfirm, onCancel, takesFocus = !strip) } },
+            { Box(Modifier.unseen(strip)) { PanelFoot(asked, compact, settled, onConfirm, onCancel, takesFocus = !strip) } },
         )) { (stripPart, headPart, contentPart, footPart), constraints ->
             val wide = constraints.copy(minWidth = constraints.maxWidth, minHeight = 0)
-            val row = stripPart.first().measure(wide)
+            val row = stripPart.first().measure(wide.copy(maxHeight = room.roundToPx().coerceAtLeast(0)))
             val head = headPart.first().measure(wide)
             val foot = footPart.first().measure(wide)
             val frame = head.height + foot.height
@@ -159,7 +166,7 @@ internal fun PreviewPanel(asked: PanelQuestion, room: Dp, keyboard: Boolean, onC
             val open = now.heights.filterKeys { it != PanelSize.STRIP }.values.minOrNull() ?: frame
             val body = max(height, open)
             val content = contentPart.first().measure(wide.copy(maxHeight = (body - frame).coerceAtLeast(0)))
-            val opened = if (open <= row.height) 1f else ((height - row.height).toFloat() / (open - row.height)).coerceIn(0f, 1f)
+            val opened = if (now.heights.size == 1 && height <= row.height) 0f else if (open <= row.height) 1f else ((height - row.height).toFloat() / (open - row.height)).coerceIn(0f, 1f)
             layout(constraints.maxWidth, height) {
                 if (opened > 0f && (now.heights.size > 1 || height > row.height)) {
                     val seen = (opened * 2 - 1).coerceIn(0f, 1f)

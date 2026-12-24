@@ -65,4 +65,5 @@
     <string name="preview_lyrics_goes_to">Der Titel geht an %1$s.</string>
     <string name="preview_goes_to">Die Angaben gehen an %1$s.</string>
     <string name="preview_consent_kept">Dein Ja wird für diesen Dienst gemerkt. Ändern kannst du es in den Einstellungen unter „Fähigkeiten“.</string>
+    <string name="preview_consent_kept_short">Dein Ja wird gemerkt.</string>
 </resources>

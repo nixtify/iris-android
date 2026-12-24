@@ -65,4 +65,5 @@
     <string name="preview_lyrics_goes_to">The title goes to %1$s.</string>
     <string name="preview_goes_to">This information goes to %1$s.</string>
     <string name="preview_consent_kept">Your yes is kept for this service. You can change it in Settings under “Skills”.</string>
+    <string name="preview_consent_kept_short">Your yes is kept.</string>
 </resources>
