@@ -104,6 +104,9 @@ class UpdateTest {
 
     @Test fun thePageIsOpenedFirst() { installed(4); thePageHasAll(); irisHasAll() }
 
+    /** The previews of December 2026, before sequences of timers. */
+    @Test fun fromTheVersionThatWasDeliveredLast() { installed(3); irisHasAll(); thePageHasAll() }
+
     @Test fun fromTheFirstVersionOfTheFile() { installed(1); irisHasAll(); thePageHasAll() }
 
     /** Without the model too: the phone answers from the same notes. */
