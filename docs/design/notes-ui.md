@@ -22,12 +22,18 @@ verweist auf die Tabelle in Abschnitt 13. Die Bilder sind Compose-Renderings aus
   Notizen" bei null), Pfeil. Der Kopf zählt genauso.
 - **Notizzeile:** Titel (`titleMedium`, höchstens zwei Zeilen), erste Textzeile ohne Markdown-Zeichen (eine Zeile), dann
   Datum und Schlagworte. Das Datum ist das, nach dem sortiert wird: bei "Erstellt" das der Anlage, sonst das der Änderung.
+- **Datum in Worten:** heute mit Uhrzeit ("Heute, 14:20"), dann "Gestern", davor bis sechs Tage zurück der Wochentag
+  ("Montag"), sonst Tag und Monat ("17. Dezember"), in einem anderen Jahr mit Jahreszahl. Tage zählen nach dem Kalender der
+  Person, nicht nach 24 Stunden.
+- **Wischen nach links** löscht eine Notiz sofort, wie heute (`OrionSwipeRow`) [Bestand], mit "Rückgängig" in der Snackbar.
+  Bei einem Ordner auch, nur fragt ein voller vorher, mit der Anzahl; bis zur Antwort steht seine Zeile wieder da.
 - **Anlegen:** Der Knopf "Neue Notiz" legt im offenen Ordner an und öffnet gleich das Bearbeiten.
 - **Leerer Ordner:** `OrionEmptyState` mit "Hier ist noch nichts" und dem Knopf.
 
 **Sortieren** öffnet unten ein Fenster: wonach, darunter die Richtung in Worten, die zur Wahl passen ("Neueste zuerst" /
 "Älteste zuerst", "A bis Z" / "Z bis A"). Bei "Manuell" fehlt die Richtung. Eine Wahl wirkt sofort und gilt für diesen
-Ordner. Griffe zum Ziehen erscheinen nur bei "Manuell"; TalkBack hat dort "Nach oben" und "Nach unten".
+Ordner. Ganz oben im Baum gibt es keinen Ordner, der sie speichern könnte: Dort merkt sie sich die App, anfangs "Geändert, neueste
+zuerst". Wer neu wählt, beginnt bei Name mit "A bis Z", bei Erstellt und Geändert mit "Neueste zuerst". Griffe zum Ziehen erscheinen nur bei "Manuell"; TalkBack hat dort "Nach oben" und "Nach unten".
 
 | Suche | Auswahl | 320 dp, 160 % Schrift |
 |---|---|---|
@@ -68,11 +74,15 @@ Er und seine Unterordner sind in der Auswahl gesperrt.
 - **"Fertig"** und Zurück beenden das Bearbeiten, ein zweites Zurück verlässt die Notiz. Einen Knopf zum Speichern gibt es
   nicht. Neben dem Pfeil steht "Gespeichert", beim Schreiben "Speichert …", bei einem Fehler "Nicht gespeichert" mit
   "Erneut" in `error`.
-- **Text:** `bodyLarge`, Titel `headlineMedium`, Überschriften in drei Größen (`titleLarge`, `titleMedium`,
-  `titleSmall`), tiefere Ebenen wie die dritte. Zitat mit 3-dp-Strich in `primary`, Code in `surfaceContainerHigh`.
+- **Text:** `bodyLarge`, Titel `headlineMedium`, Überschriften in drei Größen (`headlineSmall`, `titleLarge`,
+  `titleMedium`), tiefere Ebenen wie die dritte; `titleSmall` wäre kleiner als der Text darunter. Zitat mit 3-dp-Strich in `primary`, Code in `surfaceContainerHigh`.
 - **Markdown-Zeichen** stehen beim Bearbeiten blass da (`outline`). Eine Ausnahme sind Haken: `- [ ]` bleibt im Text und
   behält seine Breite, darüber wird ein Kästchen gezeichnet. So springt der Cursor nicht, und niemand liest eckige
-  Klammern. Ob das im Textfeld sauber geht, ist **nicht geprüft**; das klärt 2.3b zuerst, sonst stehen auch diese Zeichen blass da.
+  Klammern. Eine lange Zeile einer Liste läuft beim Bearbeiten unter dem Zeichen weiter, erst beim Lesen steht sie
+  eingerückt: Das Textfeld von Compose setzt nach jedem Absatz mit eigenem Einzug eine leere Zeile. Ein einzelner
+  Zeilenumbruch bleibt auch beim Lesen einer, anders als im strengen Markdown.
+- **Lange Notizen:** Ab 12.000 Zeichen ist beim Bearbeiten nur der Abschnitt um den Cursor (etwa 8.000 Zeichen) ein Textfeld,
+  der Rest bleibt gerendert; ein Tipp dorthin verschiebt den Abschnitt. Ein Feld mit 100 KB brauchte je Buchstabe 60 bis 100 ms (gemessen auf einem Rechner, nicht auf einem Handy).
 - **Haken** haben beim Lesen eine 48 dp hohe Zeile. Beim Bearbeiten richtet sich die Zeile nach dem Text, die Tippfläche
   bleibt mindestens 48 dp breit. Erledigtes ist durchgestrichen und `onSurfaceVariant`.
 
@@ -80,6 +90,13 @@ Er und seine Unterordner sind in der Auswahl gesperrt.
 fett, kursiv, Haken, Aufzählung, Nummern, Einrücken, dann fest am rechten Rand Rückgängig. Was an der Schreibstelle gilt,
 ist hinterlegt (`secondaryContainer`). Passt sie nicht, scrollt der linke Teil seitlich, Rückgängig bleibt stehen. Mehrmaliges
 Tippen auf Überschrift geht durch die drei Größen und zurück zu Text.
+
+- **Einrücken** ist ein Kreislauf: eine Stufe tiefer, solange der Punkt darüber es erlaubt, dann zurück an den Rand. Ein
+  eigener Knopf zum Ausrücken fehlt deshalb.
+- **Fett und Kursiv** gelten für die Auswahl, ohne Auswahl für das Wort am Cursor. Ist nur ein Teil der Auswahl schon fett,
+  wird alles fett; ist alles fett, wird es zurückgenommen, auch bei einer Auswahl mitten in fetten Wörtern für diese ganz.
+- **Haken** auf gemischten Zeilen macht aus jeder einen Punkt mit Kästchen; was schon abgehakt ist, bleibt es.
+- **Rückgängig** reicht bis zu der Stelle zurück, an der das Schreiben begann, nicht weiter.
 
 **Ohne Titel:** Der Core verlangt einen Titel. Bleibt das Feld leer, wird beim Verlassen die erste Textzeile ohne
 Markdown-Zeichen zum Titel, höchstens 200 Zeichen lang. Im Text bleibt sie stehen. In der Übersicht steht sie trotzdem nur
@@ -92,7 +109,8 @@ Beides lässt sich rückgängig machen. TalkBack sagt die Zeile an, der Fokus bl
 die Notiz inzwischen gelöscht, heißt es "Diese Notiz wurde gelöscht." mit "Wiederherstellen" und "Schließen".
 
 **Links:** Zeigt der Text eine andere Adresse als das Ziel, fragt ein Fenster "Diese Adresse öffnen?" und nennt das Ziel
-ganz.
+ganz. Gesucht wird die Adresse überall im Text, auch direkt neben anderen Zeichen; nennt er einen Pfad, muss das Ziel darin
+liegen. Im Zweifel fragt Iris, auch bei unsichtbaren Zeichen, weiteren Empfängern einer Mail und Nummern mit `*` oder `#`.
 
 ## Was aus dem Core kommt
 

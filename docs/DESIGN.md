@@ -639,13 +639,13 @@ oder einem Symbol festzumachen.
 | Stopp-Knopf in der Eingabeleiste, Hinweis "Gestoppt" | neu | 1.10 |
 | Hinweis-Zeile mit Rückgängig | neu | das erste Paket, das sie braucht (2.2, J6b oder Roadmap E2) |
 | `DiffList` (Zeichen, Farbe, Wort, Bewegung) | neu | 2.2 |
-| Markdown-Renderer (Blasen und Editor) | neu | 2.3 |
+| Markdown-Renderer (Blasen und Editor) | `NoteTextView` in `app.iris.ui.markdown`, Leser `app.iris.markdown`; noch auf keiner Seite | 2.3b |
 | `TopicDivider`, Zieh-Geste, Themenliste | neu | J6b |
 | Ansichten in der Vorschau | neu | 2.10 |
 | `DialItem` (Regler mit benannten Stufen) | neu, aus `AiLevelSlider` | 1.13c |
 | Unterseiten der Einstellungen mit Farbe und Symbol | Umbau: `SettingsScreenScaffold` findet das Aussehen heute nur über den Titel der Seite | 1.13c |
 | Snackbar auf Einstellungsseiten ("Rückgängig", "Jetzt verwenden") | im Gerüst `SettingsScreenScaffold` (`bar`); Löschen mit "Rückgängig" über `UndoBar` | 1.24, 1.13c |
-| `FormatBar` (Leiste über der Tastatur) | neu | 2.3b |
+| `FormatBar` (Leiste über der Tastatur) | steht, Teil von `NoteTextView` | 2.3b |
 | `TaskRow` (Eintrag, zeigt nur Gesetztes) | neu | 2.5a |
 | Sortierfenster (Notizen und Aufgaben) | neu | 2.3a |
 

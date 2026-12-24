@@ -35,6 +35,7 @@ fun AcknowledgmentsScreen(
             Credit(R.string.ack_role_dicio, "Dicio", "GPL-3.0", null, "https://github.com/DicioTeam/dicio-android"),
             Credit(R.string.ack_role_orion, "Orion Store", "GPL-3.0", null, "https://github.com/RookieEnough/Orion-Store"),
             Credit(R.string.ack_role_kvaesitso, "Kvaesitso", "GPL-3.0", null, "https://github.com/MM2-0/Kvaesitso"),
+            Credit(R.string.ack_role_similar, "similar", "Apache-2.0", null, "https://github.com/mitsuhiko/similar"),
         ),
         R.string.ack_section_network to listOf(
             Credit(R.string.ack_role_minilm, "paraphrase-multilingual-MiniLM-L12-v2", "Apache-2.0", null, "https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"),
