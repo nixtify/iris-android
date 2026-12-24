@@ -34,8 +34,6 @@ internal class Capabilities @Inject constructor(all: Set<@JvmSuppressWildcards C
     /** The ids of the actions that have a capability. */
     val actions: Set<String> get() = byAction.keys
 
-    fun status(action: String): Int? = byAction[action]?.status
-
     fun endsWithTurn(action: String): Boolean = byAction[action]?.endsWithTurn ?: false
 
     suspend fun run(action: String, args: HostArgs): HostResult {

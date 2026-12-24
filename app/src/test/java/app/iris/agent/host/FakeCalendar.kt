@@ -23,10 +23,13 @@ internal class FakeCalendar(private val beforeEvents: () -> Unit = {}, private v
         ShadowContentResolver.registerProviderInternal(CalendarContract.AUTHORITY, this)
     }
 
+    /** Whether the user sees any calendar on this phone. */
+    var visible = true
+
     override fun onCreate() = true
     override fun query(uri: Uri, columns: Array<String>?, selection: String?, args: Array<String>?, sort: String?): Cursor {
         val rows = MatrixCursor(columns!!)
-        if (uri.pathSegments.first() == "calendars") rows.addRow(arrayOf<Any>(1L, "Privat", 700))
+        if (uri.pathSegments.first() == "calendars") { if (visible) rows.addRow(arrayOf<Any>(1L, "Privat", 700)) }
         else {
             beforeEvents()
             events.forEach { rows.addRow(arrayOf<Any>(it.title, it.begin, it.end, if (it.allDay) 1 else 0, 1L)) }

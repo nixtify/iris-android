@@ -6,6 +6,7 @@ import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import app.iris.agent.FakeModel
 import app.iris.agent.host.FakeCalendar
+import app.iris.capabilities.HiltTestApp
 import app.iris.assistant.Assistant
 import app.iris.assistant.VoiceOutput
 import app.iris.voice.SpeechInput
@@ -34,7 +35,7 @@ import org.robolectric.shadows.ShadowLooper
  * blocked by a turn, no test here could go on.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class)
+@Config(sdk = [35], application = HiltTestApp::class)
 class AgentCancelTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val model = FakeModel(context)
