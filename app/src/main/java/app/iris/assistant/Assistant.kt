@@ -26,8 +26,12 @@ import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.stypox.dicio.iris.agent.PersonaDefaults
 import org.stypox.dicio.iris.agent.Situation
 import org.stypox.dicio.iris.classic.AlarmActions
@@ -67,7 +71,7 @@ class Assistant internal constructor(
     val contacts = ContactsService(context)
     /** The card of an app that is about to cover the conversation, shown before the answer is there. */
     val progress = MutableStateFlow<ChatCard?>(null)
-    /** What is happening right now, in the user's words ("Lumo wird befragt …"); null when nothing worth naming. */
+    /** What Iris is working on, in a word ("Homework", [Steps]); null while the app does not know. */
     val status = MutableStateFlow<String?>(null)
     /** Short lines said out loud while a task starts ("Ich höre zu."), before the final answer exists. */
     val announce = MutableSharedFlow<String>(extraBufferCapacity = 8)
@@ -93,7 +97,7 @@ class Assistant internal constructor(
     suspend fun glance(): Glance = overview.glance(Locale.getDefault().let { if (it.language == "de") Locale.GERMAN else Locale.ENGLISH })
 
     /** True while Iris has asked something back and waits for the answer (so voice mode can reopen the microphone). */
-    val awaitingAnswer: Boolean get() = conv.awaitingAnswer
+    val awaitingAnswer: Boolean get() = conv.awaitingAnswer || agent.asked() != null
 
     /**
      * The answer to one line, also noted in the short shared memory and (only if the user turned it on) the on-device log. The chat and
@@ -111,8 +115,8 @@ class Assistant internal constructor(
      * and nothing else. A question asked in the other window stays, because it can still be read and answered there.
      */
     fun cancelOpenQuestion(window: Any? = null) {
+        agent.cancelIn(window)
         if (conv.window !== window) return
-        if (conv.pending is Pending.AgentConfirm) agent.drop()
         conv.cancelOpenQuestion()
     }
 
@@ -124,20 +128,27 @@ class Assistant internal constructor(
 
     fun launch(pkg: String?, url: String?): Boolean = phone.launch(pkg, url)
 
+    /** One line after the other: a cancelled one may still finish an action, and only then the next begins. */
+    private val one = Mutex()
+
     private suspend fun respondTurn(input: String, pickedToken: String?, window: Any?, text: AgentText): Reply {
+        status.value = null
+        return one.withLock { answer(input, pickedToken, window, text) }
+    }
+
+    private suspend fun answer(input: String, pickedToken: String?, window: Any?, text: AgentText): Reply {
         status.value = null
         conv.window = window
         log.reset(); agent.begin(text)
-        if (conv.lapsed() is Pending.AgentConfirm) agent.drop()
-        if (awaitingAnswer) log.holds += Privacy.DIALOG
+        if (awaitingAnswer || agent.waiting) log.holds += Privacy.DIALOG
         val answered = try {
-            if (pickedToken != null) {
+            (if (pickedToken != null) {
                 val chosen = conv.offers.firstOrNull { it.token == pickedToken }
                 if (chosen == null || SystemClock.elapsedRealtime() - conv.offeredAt > 120_000L || !conv.cloudsEnabled()) {
                     conv.offers = emptyList()
                     Reply("", ok = false, quiet = true, spoken = "")
                 } else { conv.selectedOffer = chosen; respondInternal(chosen.text) }
-            } else respondInternal(input)
+            } else respondInternal(input)).also { stillWanted(it) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
@@ -173,8 +184,14 @@ class Assistant internal constructor(
         return agent.withNotice(reply, ModelHint.next(context, Locale.getDefault()))
     }
 
-    /** The phone may be set to English while you speak German: each sentence is judged by its words. */
-    private fun languageOf(input: String): String = SpokenLanguage.detect(input, Locale.getDefault().language.let { if (it == "de") "de" else "en" })
+    /** A cancelled line leaves no trace in what follows. */
+    private suspend fun stillWanted(reply: Reply) = try { currentCoroutineContext().ensureActive() } catch (e: CancellationException) { unseen(reply); throw e }
+
+    /** The user ended the line before [reply] was shown. If it asks something, that is closed: a yes to the next thing must not mean it. */
+    fun unseen(reply: Reply) = agent.unseen(reply)
+
+    /** The phone may be set to English while you speak German: each sentence is judged by its words, and one that tells nothing ("ok") by the question it answers. */
+    private fun languageOf(input: String): String = SpokenLanguage.detect(input, agent.asked()?.lang ?: if (Locale.getDefault().language == "de") "de" else "en")
 
     private suspend fun respondInternal(input: String, forcedLang: String? = null): Reply {
         val text = Polite.clean(input)
@@ -183,16 +200,17 @@ class Assistant internal constructor(
         val persona = PersonaDefaults.pack(lang)
         fun say(situation: Situation, slots: Map<String, String>): String = persona.render(situation, slots) ?: ""
 
-        // The model asked whether it may do something: the answer goes back to it, a new request goes on below.
-        (conv.pending as? Pending.AgentConfirm)?.let { open -> agent.answer(open, input)?.let { return it } }
+        // The model asked whether it may do something. What is said right after that goes to the core, always: only there is known what counts
+        // as an answer, and that Iris said something else since. Later on, only what stays out for its exact words does so as usual.
+        val asked = agent.asked() != null
 
         // "Ordne meine Erinnerungen / Aufgaben / Listen": the online AI proposes, Iris shows it and changes nothing before a yes.
-        if (conv.pending == null && organizing.enabled()) uniffi.iris_ffi.organizeRequest(text)?.let { what -> return organizing.organizeAll(what, text, lang) }
+        if (conv.pending == null && !asked && organizing.enabled()) uniffi.iris_ffi.organizeRequest(text)?.let { what -> return organizing.organizeAll(what, text, lang) }
 
         // Every request goes to the core's agent, which decides by the user's settings whether the model or the phone answers. Exact things
         // stay out of it: the answer to a question of the phone's own, a tapped reading, a phrase the user made up. So does, where the model
         // is only asked for what the phone does not understand, "und übermorgen?" after an answer of the phone.
-        if (conv.pending == null && conv.selectedOffer == null && !favorites.knows(text) && !(agent.balanced && brain.refersBack(text)))
+        if (conv.pending == null && conv.selectedOffer == null && (asked || !favorites.knows(text) && !(agent.balanced && !agent.waiting && brain.refersBack(text))))
             agent.turn(input, lang)?.let { return it }
 
         // The phone answers. The Rust core's skills first: timers, reminders, lists, notes, alarms, the clock, undo and its own questions.

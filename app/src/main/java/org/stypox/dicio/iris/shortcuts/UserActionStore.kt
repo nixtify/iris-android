@@ -1,6 +1,8 @@
 package org.stypox.dicio.iris.shortcuts
 
 import android.content.Context
+import app.iris.undo.Deleted
+import app.iris.undo.withBack
 import org.json.JSONArray
 
 object UserActionStore {
@@ -16,10 +18,24 @@ object UserActionStore {
     @Synchronized fun save(context: Context,action: UserAction): Boolean {
         if(!action.valid())return false
         val current=all(context).filter { it.id!=action.id }
-        if(current.size>=100 || action.aliases.any { alias -> current.any { old -> old.aliases.any { UserActionMatcher.key(it)==UserActionMatcher.key(alias) } } })return false
+        if(!fits(action,current))return false
         write(context,current+action);return true
     }
-    @Synchronized fun remove(context: Context,id: String) { write(context,all(context).filter { it.id!=id }) }
+    /** There is room, and none of its phrases opens something else already. */
+    private fun fits(action: UserAction,current: List<UserAction>): Boolean = current.size<100 &&
+        action.aliases.none { alias -> current.any { old -> old.aliases.any { UserActionMatcher.key(it)==UserActionMatcher.key(alias) } } }
+    @Synchronized fun remove(context: Context,id: String): Deleted<UserAction> {
+        val before = all(context)
+        val (gone, left) = before.partition { it.id == id }
+        write(context, left)
+        return Deleted(gone, before)
+    }
+    /** Undoes [remove]: back in its old place. Answers how many found none, because their phrase opens something else by now or the list is full. */
+    @Synchronized fun putBack(context: Context, deleted: Deleted<UserAction>): Int {
+        val (fit, lost) = deleted.gone.filter { it !in all(context) }.partition { fits(it, all(context)) }
+        write(context, fit.fold(all(context)) { list, action -> list.withBack(action, deleted.before) })
+        return lost.size
+    }
     private fun write(context: Context,actions: List<UserAction>) {
         val a=JSONArray();actions.forEach { a.put(it.json()) }
         context.getSharedPreferences(STORE,0).edit().putString("actions",a.toString()).apply()

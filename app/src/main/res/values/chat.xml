@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Read by a screen reader before the text of a bubble: who said it, and at what time. -->
+    <string name="chat_said_by_you">You, %1$s</string>
+    <string name="chat_said_by_iris">Iris, %1$s</string>
+</resources>

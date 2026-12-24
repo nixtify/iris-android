@@ -10,7 +10,12 @@ import app.iris.agent.AgentTexts
 import app.iris.agent.FakeModel
 import app.iris.assistant.Assistant
 import app.iris.local.Clocks
+import app.iris.local.EntryKind
+import app.iris.local.LocalEntry
+import app.iris.local.LocalStore
 import app.iris.local.Phone.exactAlarms
+import app.iris.local.Phone.onAndroid
+import app.iris.local.ReminderScheduler
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -55,17 +60,19 @@ class AgentAlarmTest {
         model.calls("alarm_dismiss" to JSONObject().apply { time?.let { put("time", it) } })
         return assistant.say("Mach den Wecker aus").text
     }
-    private fun yes() { model.says("Gut."); assistant.say("Ja") }
+    private fun yes() { model.decides("yes", "alarm.dismiss"); model.says("Gut."); assistant.say("Ja, ausschalten") }
+    /** What the action said, as the model read it. */
+    private fun result() = model.results().single().getJSONObject("result")
 
     @Test fun theNextAlarmGoesOffAfterAYes() {
         Clocks.setNext(context, millis(tomorrow, 7), Clocks.ONE)
-        assertEquals("Soll ich den nächsten Wecker morgen um 07:00 ausschalten?", asks())
+        assertEquals("Soll ich den nächsten Wecker morgen um 07:00 ausschalten? $YES", asks())
         assertNull("nothing happens before the yes", sent())
         yes()
         val request = sent()!!
         assertEquals(AlarmClock.ACTION_DISMISS_ALARM to Clocks.ONE, request.action to request.`package`)
         assertEquals(AlarmClock.ALARM_SEARCH_MODE_NEXT, request.getStringExtra(AlarmClock.EXTRA_ALARM_SEARCH_MODE))
-        assertTrue(model.results().single().getBoolean("ok"))
+        assertTrue(result().getBoolean("ok"))
     }
 
     /** Switched off by hand before the yes: the phone names the next day's alarm, and that one was not meant. */
@@ -75,12 +82,12 @@ class AgentAlarmTest {
         Clocks.setNext(context, millis(tomorrow.plusDays(1), 7), Clocks.ONE)
         yes()
         assertNull(sent())
-        assertEquals("not_found", model.results().single().getString("error"))
+        assertEquals("not_found", result().getString("error"))
     }
 
     @Test fun theRingingAlarmGoesOffWhileItRings() {
         Clocks.setNext(context, millis(tomorrow, 7), Clocks.ONE); Clocks.sound(context, USAGE_ALARM)
-        assertEquals("Soll ich den Wecker ausschalten? Falls gerade etwas anderes klingelt, trifft es den nächsten: morgen um 07:00.", asks())
+        assertEquals("Soll ich den Wecker ausschalten? Falls gerade etwas anderes klingelt, trifft es den nächsten: morgen um 07:00. $YES", asks())
         yes()
         assertEquals(AlarmClock.ACTION_DISMISS_ALARM, sent()?.action)
     }
@@ -91,7 +98,7 @@ class AgentAlarmTest {
         Clocks.sound(context)
         yes()
         assertNull(sent())
-        assertTrue(model.results().single().getBoolean("ringing_stopped"))
+        assertTrue(result().getBoolean("ringing_stopped"))
     }
 
     /** The clock app would switch off its own next alarm instead. Nobody is asked, and the model learns why. */
@@ -108,7 +115,7 @@ class AgentAlarmTest {
     @Test fun aNamedTimeGoesToTheSameClockApp() {
         Clocks.install(context, Clocks.TWO); Clocks.choose(context, Clocks.TWO)
         Clocks.setNext(context, millis(tomorrow, 7), Clocks.TWO)
-        assertEquals("Soll ich den Wecker morgen um 07:00 ausschalten?", asks("07:00"))
+        assertEquals("Soll ich den Wecker morgen um 07:00 ausschalten? $YES", asks("07:00"))
         yes()
         val request = sent()!!
         assertEquals(Clocks.TWO to 7, request.`package` to request.getIntExtra(AlarmClock.EXTRA_HOUR, -1))
@@ -157,5 +164,24 @@ class AgentAlarmTest {
             question("de", ringing, "time" to "07:00", "next" to "${tomorrow}T07:00"))
         assertEquals("Soll ich den Wecker um 07:00 ausschalten? Falls gerade etwas anderes klingelt, trifft es den nächsten um diese Uhrzeit.", question("de", ringing, "time" to "07:00"))
         assertEquals("Shall I switch off the alarm? If something else is ringing right now, it hits the next one: tomorrow at 07:00.", question("en", ringing, "next" to "${tomorrow}T07:00"))
+    }
+
+    private companion object { const val YES = "Sag dann „Ja, ausschalten“." }
+
+    /** Up to Android 11 a running timer of Iris is the phone's next alarm, and the user's is behind it. */
+    @Test fun anAlarmBehindAnOwnTimerIsNotDenied() {
+        for ((api, hidden) in listOf(30 to true, 31 to false)) onAndroid(api) {
+            Clocks.clear(context)
+            Clocks.setNext(context, millis(tomorrow.plusDays(1), 7), Clocks.ONE)
+            val timer = LocalEntry(id = "t", kind = EntryKind.TIMER, title = "Timer", dueAt = System.currentTimeMillis() + 600_000, durationMs = 600_000)
+            LocalStore(context).put(timer)
+            assertTrue(ReminderScheduler(context).schedule(timer))
+            model.calls("alarm_next" to JSONObject()); model.says("Gut.")
+            assistant.say("Wann klingelt mein Wecker?")
+            val told = model.results().last()
+            assertEquals("$api: $told", hidden, told.optBoolean("hidden_by_timer"))
+            assertEquals("$api: $told", !hidden, told.has("next"))
+            ReminderScheduler(context).cancel(timer); LocalStore(context).delete("t")
+        }
     }
 }

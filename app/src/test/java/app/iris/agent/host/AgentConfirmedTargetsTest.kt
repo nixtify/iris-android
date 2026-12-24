@@ -2,8 +2,6 @@ package app.iris.agent.host
 
 import android.Manifest
 import android.app.Application
-import android.content.ContentProvider
-import android.content.ContentValues
 import android.content.Context
 import android.content.pm.ProviderInfo
 import android.database.Cursor
@@ -15,7 +13,6 @@ import androidx.test.core.app.ApplicationProvider
 import app.iris.skills.FavoritesService
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -46,6 +43,7 @@ class AgentConfirmedTargetsTest {
     }
 
     private fun call(action: String, vararg args: Pair<String, Any>) = JSONObject(actions.call(action, JSONObject(mapOf(*args)).toString()))
+    private fun looks(action: String, vararg args: Pair<String, Any>) = JSONObject(actions.prepare(action, JSONObject(mapOf(*args)).toString()))
     private fun JSONObject.strings(name: String) = getJSONArray(name).let { a -> List(a.length()) { a.getString(it) } }
     /** The call was not carried out; the choices it offers. */
     private fun JSONObject.offered(): List<String> { assertEquals(toString(), "ambiguous", getString("error")); return strings("choices") }
@@ -58,6 +56,7 @@ class AgentConfirmedTargetsTest {
             MemoryStore.clear(context)
             call("memory.remember", "fact" to kept); call("memory.remember", "fact" to "Wohnt in Musterstadt")
             val choice = call("memory.forget", "fact" to asked).offered().single()
+            assertEquals("the question has the entry's own words", """{"ask":false,"args":{"fact":"$kept"}}""", looks("memory.forget", "fact" to asked).toString())
             assertEquals(kept, choice)
             assertEquals("nothing is gone", listOf(kept, "Wohnt in Musterstadt"), facts())
             assertEquals("""{"ok":true,"fact":"$kept"}""", call("memory.forget", "fact" to choice).toString())
@@ -88,6 +87,9 @@ class AgentConfirmedTargetsTest {
         }
         assertEquals(seasons, call("anime.progress", "title" to "Beispielserie", "episode" to 2).offered().toSet())
         for (title in listOf("Die Beispielserie Zwei", "Ganz anderer Titel")) assertEquals("not_in_list", call("anime.progress", "title" to title, "episode" to 2).getString("error"))
+        assertEquals("""{"ask":false,"args":{"title":"Beispielserie Staffel 3"}}""", looks("anime.progress", "title" to "beispielserie staffel 3", "episode" to 2).toString())
+        assertEquals(seasons, looks("anime.progress", "title" to "Beispielserie", "episode" to 2).offered().toSet())
+        assertEquals("nobody is asked for a change the tracker refuses", "beyond_total", looks("anime.progress", "title" to "Beispielserie Staffel 3", "episode" to 99).getString("error"))
         assertEquals("the tracker heard of nothing", emptyList<String>(), tracker.changes)
         assertEquals("""{"ok":true,"title":"Beispielserie Staffel 3","progress":2}""", call("anime.progress", "title" to "beispielserie staffel 3", "episode" to 2).toString())
         assertEquals("""{"ok":true,"title":"Beispielserie Staffel 2","status":"paused"}""", call("anime.status", "title" to "Beispielserie Staffel 2", "status" to "paused").toString())
@@ -96,7 +98,7 @@ class AgentConfirmedTargetsTest {
 
     @Test fun onlyTheContactInTheQuestionIsCalled() {
         shadowOf(context).grantPermissions(Manifest.permission.READ_CONTACTS)
-        ShadowContentResolver.registerProviderInternal(ContactsContract.AUTHORITY, Contacts(
+        ShadowContentResolver.registerProviderInternal(ContactsContract.AUTHORITY, FakeContacts(
             Triple("Oma Erika", "0151 1111111", ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE),
             Triple("Dr. Beispiel", "030 5550001", ContactsContract.CommonDataKinds.Phone.TYPE_HOME),
             Triple("Dr. Beispiel", "0151 5551234", ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE),
@@ -104,7 +106,9 @@ class AgentConfirmedTargetsTest {
         ))
         val choice = call("call.start", "contact" to "Oma").offered().single()
         assertEquals("Oma Erika (Mobil)", choice)
+        assertEquals("the question has the real name", """{"ask":false,"args":{"contact":"$choice"}}""", looks("call.start", "contact" to "Oma").toString())
         val numbers = call("call.start", "contact" to "Dr. Beispiel").offered()
+        assertEquals("the user picks before anybody is asked", numbers, looks("call.start", "contact" to "Dr. Beispiel").offered())
         assertEquals(listOf("Dr. Beispiel (Privat)", "Dr. Beispiel (Mobil)"), numbers)
         assertEquals("not_found", call("call.start", "contact" to "Zirkuszelt").getString("error"))
         assertNull("nobody was called", started())
@@ -118,7 +122,7 @@ class AgentConfirmedTargetsTest {
     @Test fun twoNumbersOfOneNameAndLabelAreToldApartByTheirLastDigitsOnly() {
         val mobile = ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE
         shadowOf(context).grantPermissions(Manifest.permission.READ_CONTACTS)
-        ShadowContentResolver.registerProviderInternal(ContactsContract.AUTHORITY, Contacts(
+        ShadowContentResolver.registerProviderInternal(ContactsContract.AUTHORITY, FakeContacts(
             Triple("Dr. Beispiel", "0151 5551234", mobile), Triple("Dr. Beispiel", "0151 5555678", mobile),
             Triple("Sam", "0151 23456789", mobile), Triple("Sam", "0171 23456789", mobile),
         ))
@@ -137,11 +141,10 @@ class AgentConfirmedTargetsTest {
         val favorites = FavoritesService(context)
         favorites.save(UserAction("a", "Vereinsseite", listOf("verein", "club"), UserActionType.OPEN_URL, "https://example.org/", confirm = true))
         favorites.save(UserAction("b", "Kantine", listOf("essen"), UserActionType.OPEN_URL, "https://example.com/", confirm = false))
-        fun asks(name: String) = actions.asksFirst("favorite.run", JSONObject().put("name", name).toString())
-        for (name in listOf("Vereinsseite", "VEREINSSEITE", "verein", "Club")) assertTrue(name, asks(name))
+        for (name in listOf("Vereinsseite", "VEREINSSEITE", "verein", "Club")) assertEquals(name, """{"ask":true,"args":{"name":"Vereinsseite"}}""", looks("favorite.run", "name" to name).toString())
         for (name in listOf("vereins seite", "Vereinseite", "die Vereinsseite", "Vereinsseite bitte")) {
-            // nobody is asked about the wrong name, because nothing happens under it
-            assertFalse(name, asks(name))
+            // the question has the real name; without one nothing happens under the wrong name
+            assertEquals(name, """{"ask":true,"args":{"name":"Vereinsseite"}}""", looks("favorite.run", "name" to name).toString())
             assertEquals(name, listOf("Vereinsseite"), call("favorite.run", "name" to name).offered())
         }
         assertNull(started())
@@ -152,14 +155,8 @@ class AgentConfirmedTargetsTest {
         assertEquals("https://example.com/", started().dataString)
     }
 
-    /** The phone's address book: name, number and kind of number. */
-    private class Contacts(vararg val people: Triple<String, String, Int>) : ReadOnly() {
-        override fun query(uri: Uri, columns: Array<String>?, selection: String?, args: Array<String>?, sort: String?): Cursor =
-            MatrixCursor(columns).apply { people.forEach { (name, number, type) -> addRow(arrayOf<Any?>(people.indexOfFirst { it.first == name }.toLong(), name, number, type, null, null)) } }
-    }
-
     /** A tracker app with two seasons of one show. */
-    private class Tracker : ReadOnly() {
+    private class Tracker : ReadOnlyProvider() {
         val changes = mutableListOf<String>()
         override fun query(uri: Uri, columns: Array<String>?, selection: String?, args: Array<String>?, sort: String?): Cursor =
             MatrixCursor(arrayOf("media_id", "title_romaji", "progress", "latest_episode", "episodes_total")).apply {
@@ -170,13 +167,5 @@ class AgentConfirmedTargetsTest {
             changes += "$method ${extras!!.getLong("media_id")} ${extras.getString("status") ?: extras.getInt("progress")}"
             return Bundle().apply { putBoolean("ok", true) }
         }
-    }
-
-    private abstract class ReadOnly : ContentProvider() {
-        override fun onCreate() = true
-        override fun getType(uri: Uri): String? = null
-        override fun insert(uri: Uri, values: ContentValues?): Uri? = null
-        override fun update(uri: Uri, values: ContentValues?, where: String?, args: Array<String>?) = 0
-        override fun delete(uri: Uri, where: String?, args: Array<String>?) = 0
     }
 }

@@ -52,9 +52,9 @@ internal class AndroidPhone(private val context: Context, private val actions: H
 
     override fun schedule(entry: String): Boolean {
         val planned = CoreBridge.entryOf(JSONObject(entry))
-        return scheduler.scheduleHeard(planned).also { heard -> rings.note(planned, heard) }
+        return scheduler.scheduleHeard(planned).also { heard -> rings.note(planned, heard); if (heard) actions.turn.planned(planned) }
     }
-    override fun unschedule(id: String) { store.get(id)?.let(scheduler::cancel) }
+    override fun unschedule(id: String) { store.get(id)?.let(scheduler::cancel); actions.turn.dropped(id) }
 
     /**
      * What this phone can do right now, by the core's names (`Capability` in iris-core). The model is offered only what can be carried
@@ -84,14 +84,16 @@ internal class AndroidPhone(private val context: Context, private val actions: H
         "schedule" to { true }, "device" to { true }, "media" to { true }, "apps" to { true }, "lookups" to { true },
         // the core has these names, but no action of it needs them from this app
         "http" to { false }, "location" to { false },
+        // steps that run one after the other (2.11): the scheduler does not move them on yet
+        "timer_sequence" to { false },
     )
 
     /** A name this version of the app does not know: nothing is promised for it. */
     override fun hasCapability(name: String): Boolean = capabilities[name]?.invoke() ?: false
 
     // called from several threads at once when the model looks up several things
-    override fun call(action: String, args: String): String = actions.call(action, args)
-    override fun asksFirst(action: String, args: String): Boolean = actions.asksFirst(action, args)
+    override fun call(action: String, args: String, consent: String?): String = actions.call(action, args, consent)
+    override fun prepare(action: String, args: String): String = actions.prepare(action, args)
 
     /** The answer while it is being written, on the thread that runs the turn. The finished one comes with the turn's result. */
     override fun agentText(text: String) = actions.turn.write(text)

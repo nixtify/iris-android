@@ -5,19 +5,28 @@
     <!-- behind a contact's name, when only another number of the same name has a label: "Sam (ohne Bezeichnung)" -->
     <string name="agent_contact_no_label">ohne Bezeichnung</string>
     <string name="agent_charging">lädt</string>
-    <string name="agent_status_weather">Wetterdaten werden abgerufen …</string>
-    <string name="agent_status_calendar">Kalender wird durchsucht …</string>
-    <string name="agent_status_tasks">Aufgaben werden geladen …</string>
-    <string name="agent_status_overview">Dein Tag wird zusammengestellt …</string>
-    <string name="agent_status_lyrics">Liedtext wird gesucht …</string>
-    <string name="agent_status_school">Untis wird abgefragt …</string>
-    <string name="agent_status_research">Wird recherchiert …</string>
-    <string name="agent_status_tracker">Anime-Tracker wird abgefragt …</string>
+    <!-- Beside the ring while Iris works: one short noun, no sentence, no service. -->
+    <string name="step_homework">Hausaufgaben</string>
+    <string name="step_exams">Prüfungen</string>
+    <string name="step_school_messages">Schulnachrichten</string>
+    <string name="step_timetable">Stundenplan</string>
+    <string name="step_weather">Wetter</string>
+    <string name="step_day">Tagesüberblick</string>
+    <string name="step_calendar">Kalender</string>
+    <string name="step_tasks">Aufgaben</string>
+    <string name="step_anime">Anime</string>
+    <string name="step_research">Recherche</string>
+    <string name="step_web">Websuche</string>
+    <string name="step_lyrics">Liedtext</string>
+    <string name="step_song">Liederkennung</string>
+    <string name="step_route">Route</string>
+    <string name="step_translation">Übersetzung</string>
+    <string name="step_working">Iris arbeitet</string>
+    <string name="step_working_on">Iris arbeitet: %1$s</string>
 
     <string name="agent_today">heute</string>
     <string name="agent_tomorrow">morgen</string>
     <string name="agent_own_server">Dein KI-Server</string>
-    <string name="agent_status_thinking">%1$s denkt nach …</string>
 
     <!-- %1$s is when the alarm rings: "um 07:00", "morgen um 07:00" -->
     <string name="agent_ask_alarm_dismiss">Soll ich den Wecker %1$s ausschalten?</string>
@@ -56,7 +65,11 @@
     <string name="agent_ask_memory_remember">Soll ich mir merken: „%1$s“?</string>
     <string name="agent_ask_memory_forget">Soll ich „%1$s“ vergessen?</string>
     <string name="agent_ask_generic">Soll ich das machen?</string>
-    <string name="agent_ask_again">Sag bitte ja oder nein.</string>
+    <!-- a question from above, and the words that count as a yes to it, which come from the core -->
+    <string name="agent_ask_with_yes">%1$s Sag dann „%2$s“.</string>
+    <string name="agent_ask_named">Ein einfaches Ja reicht hier nicht. %1$s Sag dann „%2$s“.</string>
+    <!-- a failure from below, after the user said yes -->
+    <string name="agent_confirm_unchecked">%1$s Ich habe es deshalb noch nicht gemacht, meine Frage ist noch offen.</string>
     <string name="agent_ask_favorite">Soll ich „%1$s“ ausführen?</string>
 
     <string name="agent_confirm_no">Okay, dann mache ich das nicht.</string>
@@ -91,4 +104,9 @@
     <string name="agent_hint_lumo">Lumo kann nur antworten, aber nichts für dich nachsehen oder erledigen. Das macht Iris deshalb allein auf dem Handy. Soll die KI das übernehmen, wähle unter Einstellungen, KI-Assistent einen anderen Anbieter. Lumo kann dort Recherche-KI bleiben.</string>
     <string name="agent_hint_e2ee">Dein Modell ist Ende-zu-Ende verschlüsselt und kann nur antworten, aber nichts für dich nachsehen oder erledigen. Das macht Iris deshalb allein auf dem Handy. Soll die KI das übernehmen, wähle unter Einstellungen, KI-Assistent ein Modell ohne „E2EE“.</string>
     <string name="agent_hint_no_tools">Dein Modell kann nur antworten, aber nichts für dich nachsehen oder erledigen. Das macht Iris deshalb allein auf dem Handy. Soll die KI das übernehmen, wähle unter Einstellungen, KI-Assistent ein Modell, das Werkzeuge unterstützt.</string>
+
+    <!-- "Remember that …" without the model, when the fact cannot be kept -->
+    <string name="memory_too_long">Das ist mir zum Merken zu lang. Sag es bitte in höchstens %1$d Zeichen.</string>
+    <string name="memory_full">Mein Gedächtnis ist voll, deshalb habe ich es nicht gemerkt. Lösch in den Einstellungen unter Gedächtnis einen Eintrag und sag es mir noch mal.</string>
+    <string name="memory_refused">Das konnte ich mir nicht merken.</string>
 </resources>

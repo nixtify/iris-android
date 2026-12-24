@@ -5,19 +5,28 @@
     <!-- behind a contact's name, when only another number of the same name has a label: "Sam (no label)" -->
     <string name="agent_contact_no_label">no label</string>
     <string name="agent_charging">charging</string>
-    <string name="agent_status_weather">Fetching the weather …</string>
-    <string name="agent_status_calendar">Searching the calendar …</string>
-    <string name="agent_status_tasks">Loading tasks …</string>
-    <string name="agent_status_overview">Putting your day together …</string>
-    <string name="agent_status_lyrics">Looking up the lyrics …</string>
-    <string name="agent_status_school">Asking Untis …</string>
-    <string name="agent_status_research">Researching …</string>
-    <string name="agent_status_tracker">Asking the anime tracker …</string>
+    <!-- Beside the ring while Iris works: one short noun, no sentence, no service. -->
+    <string name="step_homework">Homework</string>
+    <string name="step_exams">Exams</string>
+    <string name="step_school_messages">School messages</string>
+    <string name="step_timetable">Timetable</string>
+    <string name="step_weather">Weather</string>
+    <string name="step_day">Day overview</string>
+    <string name="step_calendar">Calendar</string>
+    <string name="step_tasks">Tasks</string>
+    <string name="step_anime">Anime</string>
+    <string name="step_research">Research</string>
+    <string name="step_web">Web search</string>
+    <string name="step_lyrics">Lyrics</string>
+    <string name="step_song">Song recognition</string>
+    <string name="step_route">Route</string>
+    <string name="step_translation">Translation</string>
+    <string name="step_working">Iris is working</string>
+    <string name="step_working_on">Iris is working: %1$s</string>
 
     <string name="agent_today">today</string>
     <string name="agent_tomorrow">tomorrow</string>
     <string name="agent_own_server">Your AI server</string>
-    <string name="agent_status_thinking">%1$s is thinking …</string>
 
     <!-- %1$s is when the alarm rings: "at 7:00 AM", "tomorrow at 7:00 AM" -->
     <string name="agent_ask_alarm_dismiss">Shall I switch off the alarm %1$s?</string>
@@ -56,7 +65,11 @@
     <string name="agent_ask_memory_remember">Shall I remember “%1$s”?</string>
     <string name="agent_ask_memory_forget">Shall I forget “%1$s”?</string>
     <string name="agent_ask_generic">Shall I do that?</string>
-    <string name="agent_ask_again">Please say yes or no.</string>
+    <!-- a question from above, and the words that count as a yes to it, which come from the core -->
+    <string name="agent_ask_with_yes">%1$s Say “%2$s”.</string>
+    <string name="agent_ask_named">A plain yes is not enough here. %1$s Say “%2$s”.</string>
+    <!-- a failure from below, after the user said yes -->
+    <string name="agent_confirm_unchecked">%1$s So I have not done it yet, and my question is still open.</string>
     <string name="agent_ask_favorite">Shall I run “%1$s”?</string>
 
     <string name="agent_confirm_no">Okay, I will not do it.</string>
@@ -91,4 +104,9 @@
     <string name="agent_hint_lumo">Lumo can only answer, not look things up or do them for you, so Iris does that by herself on the phone. If the AI should do it, choose another provider in Settings, AI assistant. Lumo can stay the research AI there.</string>
     <string name="agent_hint_e2ee">Your model is end-to-end encrypted and can only answer, not look things up or do them for you, so Iris does that by herself on the phone. If the AI should do it, choose a model without “E2EE” in Settings, AI assistant.</string>
     <string name="agent_hint_no_tools">Your model can only answer, not look things up or do them for you, so Iris does that by herself on the phone. If the AI should do it, choose a model that supports tools in Settings, AI assistant.</string>
+
+    <!-- "Remember that …" without the model, when the fact cannot be kept -->
+    <string name="memory_too_long">That is too long to remember. Please say it in at most %1$d characters.</string>
+    <string name="memory_full">My memory is full, so I did not note it. Delete an entry in Settings, Memory, and tell me again.</string>
+    <string name="memory_refused">I could not note that.</string>
 </resources>

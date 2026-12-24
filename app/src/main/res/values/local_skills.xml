@@ -55,6 +55,15 @@
     <string name="local_required">Please enter a text.</string>
     <string name="local_deleted">Entry deleted</string>
     <string name="local_undo">Undo</string>
+    <string name="undo_failed">That could not be saved. Is the storage full?</string>
+    <plurals name="undo_deleted">
+        <item quantity="one">Entry deleted</item>
+        <item quantity="other">%1$d entries deleted</item>
+    </plurals>
+    <plurals name="undo_no_place">
+        <item quantity="one">The entry did not come back: something else has its name or phrase by now, or there is no more room.</item>
+        <item quantity="other">%1$d entries did not come back: something else has their name or phrase by now, or there is no more room.</item>
+    </plurals>
     <string name="local_notifications_blocked">Iris may not send notifications. Reminders and timers stay silent until you allow them.</string>
     <string name="local_allow_notifications">Allow</string>
     <string name="local_exact_info">Without permission for exact alarms, Android may deliver reminders a few minutes late.</string>
@@ -75,7 +84,7 @@
     <string name="local_timer_minutes">%1$d min</string>
     <string name="local_timer_paused_label">%1$s · paused</string>
     <string name="local_ring_title">Timer sound</string>
-    <string name="local_ring_silent">The timer-finished channel has no sound. Open its settings to choose an alarm sound.</string>
+    <string name="local_ring_silent">The timer-finished channel is muted. Open its settings and turn the sound on.</string>
     <string name="local_ring_not_alarm">The timer-finished channel no longer plays as an alarm, so it follows the ringtone or notification volume. Open its settings to check. Do Not Disturb can still silence it.</string>
     <string name="local_ring_low">The timer-finished channel is set to a low importance and may not sound or pop up. Open its settings to check.</string>
     <string name="local_ring_more">+10 min</string>

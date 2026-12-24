@@ -23,6 +23,16 @@ class ChatFollow {
     var following by mutableStateOf(true)
         internal set
 
+    internal var movedByReader by mutableStateOf(false)
+
+    /** Notices the reader's own scrolling, on the list or on what scrolls it from around it. */
+    val reader = object : NestedScrollConnection {
+        override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+            movedByReader = true
+            return Offset.Zero
+        }
+    }
+
     /** Follows again and scrolls to the newest line. */
     suspend fun jumpToLatest(state: LazyListState) {
         following = true
@@ -36,7 +46,7 @@ fun rememberChatFollow(): ChatFollow = remember { ChatFollow() }
 /**
  * Keeps a chat list that is laid out from the bottom (newest line at index 0, `reverseLayout = true`) on its newest line.
  *
- * What grows at the bottom edge (a reply that replaces the working bubble, a card) needs nothing: the layout pushes the older
+ * What grows at the bottom edge (a reply that replaces the ring, a card) needs nothing: the layout pushes the older
  * lines up by itself. A new line does, because the list keeps the line the reader was looking at, so [count] changing scrolls to
  * the bottom, smoothly, as long as the reader is following. The reader is following until they move the list themselves and let
  * go anywhere but at the newest line; coming back to the newest line, or sending a line (one more in [sent]), follows again.
@@ -56,19 +66,10 @@ fun Modifier.followNewest(
     sent: Int,
     follow: ChatFollow = rememberChatFollow(),
 ): Modifier {
-    var movedByReader by remember { mutableStateOf(false) }
-    val connection = remember {
-        object : NestedScrollConnection {
-            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                movedByReader = true
-                return Offset.Zero
-            }
-        }
-    }
     // A drag and the fling after it are one movement: judge the place where the list comes to rest.
-    LaunchedEffect(state) {
+    LaunchedEffect(state, follow) {
         snapshotFlow { state.isScrollInProgress }.collect { moving ->
-            if (!moving && movedByReader) { movedByReader = false; follow.following = !state.canScrollBackward }
+            if (!moving && follow.movedByReader) { follow.movedByReader = false; follow.following = !state.canScrollBackward }
         }
     }
     var sentBefore by remember { mutableIntStateOf(sent) }
@@ -90,7 +91,7 @@ fun Modifier.followNewest(
             if (follow.following && !state.isScrollInProgress && state.canScrollBackward) state.scrollToItem(0)
         }
     }
-    return nestedScroll(connection)
+    return nestedScroll(follow.reader)
 }
 
 /**

@@ -1,6 +1,7 @@
 package app.iris.capabilities
 
 import android.content.Context
+import androidx.annotation.VisibleForTesting
 import app.iris.log.IrisLog
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -10,15 +11,18 @@ import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Every capability of the app, and the one place with the rules of carrying one out: never on the caller's thread, not longer than its
- * limit, and what goes wrong is a result. The model's calls and the offline answers both come through here.
+ * limit, and what goes wrong is a result. When the user ends the turn, the caller is cancelled: a lookup ends with it, anything else is
+ * finished and its result counts. The model's calls and the offline answers both come through here.
  */
 internal class Capabilities @Inject constructor(all: Set<@JvmSuppressWildcards Capability>) {
     private val byAction = all.associateBy { it.action }
@@ -32,15 +36,19 @@ internal class Capabilities @Inject constructor(all: Set<@JvmSuppressWildcards C
 
     fun status(action: String): Int? = byAction[action]?.status
 
+    fun endsWithTurn(action: String): Boolean = byAction[action]?.endsWithTurn ?: false
+
     suspend fun run(action: String, args: HostArgs): HostResult {
         val capability = byAction[action] ?: return HostResult.Failed(HostResult.Code.UNAVAILABLE)
-        return guarded(capability, HostResult.Failed(HostResult.Code.FAILED)) { capability.run(args) }
+        currentCoroutineContext().ensureActive()   // whoever is cancelled already begins nothing
+        suspend fun result() = guarded(capability, HostResult.Failed(HostResult.Code.FAILED)) { capability.run(args) }
+        return if (capability.endsWithTurn) result() else withContext(NonCancellable) { result() }
     }
 
-    /** In doubt the user is asked. An action without a capability is not carried out, so there is nothing to ask. */
-    suspend fun asksFirst(action: String, args: HostArgs): Boolean {
-        val capability = byAction[action] ?: return false
-        return guarded(capability, true) { capability.asksFirst(args) }
+    /** In doubt nothing happens: when the capability cannot say what the call is about, nobody is asked and nothing is carried out. Looking changes nothing, so it always ends with the turn. */
+    suspend fun prepare(action: String, args: HostArgs): Prepared {
+        val capability = byAction[action] ?: return Prepared.Refused(HostResult.Failed(HostResult.Code.UNAVAILABLE).json())
+        return guarded(capability, Prepared.Refused(HostResult.Failed(HostResult.Code.FAILED).json())) { capability.prepare(args) }
     }
 
     /** What [work] gives, or [otherwise] when it throws or takes too long. Whoever is cancelled stays cancelled. */
@@ -63,8 +71,11 @@ internal class Capabilities @Inject constructor(all: Set<@JvmSuppressWildcards C
     }
 
     companion object {
+        /** Tests put invented ones here before the first is needed. */
+        @VisibleForTesting internal var forTests: Capabilities? = null
+
         /** For code that Hilt does not build. */
-        fun of(context: Context): Capabilities = EntryPointAccessors.fromApplication(context, CapabilitiesAccess::class.java).capabilities()
+        fun of(context: Context): Capabilities = forTests ?: EntryPointAccessors.fromApplication(context, CapabilitiesAccess::class.java).capabilities()
     }
 }
 

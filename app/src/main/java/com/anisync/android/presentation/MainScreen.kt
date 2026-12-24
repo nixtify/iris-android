@@ -27,10 +27,7 @@ fun MainScreen(toastManager: ToastManager = hiltViewModel<ToastViewModel>().toas
     ProvideToastManager(toastManager) {
         // First start goes through setup; after that the app opens on Home.
         val settings = com.anisync.android.presentation.util.LocalAppSettings.current
-        val start: Any = androidx.compose.runtime.remember {
-            if (settings.onboardingDone.value) com.anisync.android.presentation.navigation.Home
-            else com.anisync.android.presentation.navigation.Onboarding
-        }
+        val start: Any = androidx.compose.runtime.remember { com.anisync.android.presentation.navigation.firstScreen(settings) }
         // The Lumo provider needs one live web page. It sits behind the app (every screen is opaque) and is only brought
         // to the front on the Proton sign-in screen. It exists only while Lumo is the chosen, enabled provider.
         // Both preference stores hold their saved values only once they are initialised. Without this the provider read as the

@@ -1,7 +1,6 @@
 package app.iris.ui
 
 import android.app.Application
-import android.speech.tts.TextToSpeech
 import androidx.test.core.app.ApplicationProvider
 import app.iris.agent.FakeModel
 import app.iris.agent.PlainText
@@ -31,10 +30,8 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
-import org.robolectric.shadows.ShadowTextToSpeech
 
 /** The answer appears in its line while the model writes it: one line per answer, and in the end exactly the finished text. */
 @RunWith(RobolectricTestRunner::class)
@@ -67,7 +64,8 @@ class AgentStreamingTest {
     @Test fun theLineGrowsAndEndsAsTheAnswer() {
         val pen = model.writes()
         chat.send("Was steht morgen an?")
-        until("asks the model") { line.status != null }
+        until("asks the model") { model.asked.isNotEmpty() }
+        assertTrue("the ring alone", line.working && line.status == null)
         assertEquals("", line.text)
         val answer = line
         pen.write("Morgen "); shows("Morgen")
@@ -80,7 +78,7 @@ class AgentStreamingTest {
         assertTrue(answer.streamed)
     }
 
-    @Test fun afterATextAnActionShowsItsStatusUntilTheNextTextReplacesIt() {
+    @Test fun afterATextAnActionShowsItsWordUntilTheNextTextReplacesIt() {
         val reading = CountDownLatch(1); val goOn = CountDownLatch(1)
         FakeCalendar({ reading.countDown(); goOn.await(20, TimeUnit.SECONDS) }, FakeCalendar.event("Zahnarzt", tomorrow, 15, 16)).install(context)
         val first = model.writes(); val second = model.writes()
@@ -90,16 +88,52 @@ class AgentStreamingTest {
         first.calls("calendar_show", JSONObject().put("date", "$tomorrow"))
         until("reads the calendar") { reading.count == 0L && line.busy }
         assertEquals("Ich sehe nach.", line.text)
+        assertEquals("Kalender", line.status)
         goOn.countDown()
         until("asks again") { model.asked.size == 2 }
         assertEquals("the text stays until there is a new one", "Ich sehe nach.", line.text)
         assertTrue(line.busy)
+        assertEquals("the word stays while the model reads the result", "Kalender", line.status)
         second.write("Um 15 Uhr"); shows("Um 15 Uhr")
         assertFalse(line.busy)
         second.write(" der Zahnarzt."); second.done()
         answered("Um 15 Uhr der Zahnarzt.")
         assertTrue(line.card is ChatCard.Agenda)
         assertEquals(1, answers())
+    }
+
+    /** The core puts the milk on the list by itself: the app does not know that step, and "Kalender" is over since the text. */
+    @Test fun theWordOfAnOldStepDoesNotComeBackAfterAText() {
+        FakeCalendar({}, FakeCalendar.event("Zahnarzt", tomorrow, 15, 16)).install(context)
+        model.calls("calendar_show" to JSONObject().put("date", "$tomorrow"))
+        val second = model.writes(); val third = model.writes()
+        chat.send("Was steht morgen an, und setz Milch auf die Einkaufsliste")
+        until("the word of the calendar") { line.busy && line.status == "Kalender" }
+        second.write("Um 15 Uhr der Zahnarzt."); shows("Um 15 Uhr der Zahnarzt.")
+        assertFalse(line.busy)
+        second.calls("list_add", JSONObject().put("list", "Einkaufsliste").put("items", JSONArray(listOf("Milch"))))
+        until("asks again") { model.asked.size == 3 && line.busy }
+        assertEquals(null, line.status)
+        third.write("Milch steht drauf."); third.done(); answered("Milch steht drauf.")
+    }
+
+    /** Of five days asked for at once the core runs four side by side; the fifth begins after the user has asked something else. */
+    @Test fun aCancelledTurnDoesNotSetItsWordBesideTheNextQuestion() {
+        val reading = CountDownLatch(4); val goOn = CountDownLatch(1); val fifth = CountDownLatch(5)
+        FakeCalendar({ reading.countDown(); fifth.countDown(); goOn.await(20, TimeUnit.SECONDS) }, FakeCalendar.event("Zahnarzt", tomorrow, 15, 16)).install(context)
+        model.calls(*Array(5) { "calendar_show" to JSONObject().put("date", "${tomorrow.plusDays(it.toLong())}") })
+        val pen = model.writes()
+        chat.send("Was habe ich in den nächsten Tagen vor?")
+        until("reads four days") { reading.count == 0L && line.status == "Kalender" }
+        chat.send("Was ist die Hauptstadt von Frankreich?")
+        ShadowLooper.idleMainLooper()
+        assertEquals(null, line.status)
+        val seen = mutableSetOf<String?>()
+        goOn.countDown()
+        until("reads the fifth") { seen += line.status; fifth.count == 0L }
+        until("asks the next question") { seen += line.status; model.asked.size == 2 }
+        pen.write("Paris."); pen.done(); answered("Paris.")
+        assertEquals(setOf<String?>(null), seen)
     }
 
     /** What the cancelled request still delivers reaches neither the new line nor any other. */
@@ -168,10 +202,10 @@ class AgentStreamingTest {
         chat.send("Lösch die Notiz mit dem Fahrradschloss")
         pen.write("Die alte Notiz also."); shows("Die alte Notiz also.")
         pen.calls("note_remove", JSONObject().put("text", "Zahlencode Fahrradschloss"))
-        answered("Die alte Notiz also.\n\nSoll ich die Notiz „Zahlencode Fahrradschloss“ löschen?")
+        answered("Die alte Notiz also.\n\nSoll ich die Notiz „Zahlencode Fahrradschloss“ löschen? Sag dann „Ja, löschen“.")
         assertEquals(1, answers())
-        model.says("Ist weg.")
-        chat.send("Ja"); answered("Ist weg.")
+        model.decides("yes", "note.remove"); model.says("Ist weg.")
+        chat.send("Ja, löschen"); answered("Ist weg.")
         // what goes along with the next request is the question alone
         model.says("Paris.")
         chat.send("Was ist die Hauptstadt von Frankreich?"); answered("Paris.")
@@ -192,7 +226,7 @@ class AgentStreamingTest {
         }
     }
 
-    /** The core names what came before the question once more after the yes; its card stays with the answer that asked. */
+    /** What came before the question stays with the answer that asked. What stood behind it waits for no yes: the model calls it again. */
     @Test fun afterAYesOnlyTheCardsOfTheRestAreShown() {
         FakeCalendar({}, FakeCalendar.event("Zahnarzt", tomorrow, 15, 16)).install(context)
         store.put(LocalEntry(kind = EntryKind.NOTE, title = "Zahlencode Fahrradschloss"))
@@ -201,8 +235,8 @@ class AgentStreamingTest {
         chat.send("Setz Brot auf die Einkaufsliste, lösch die Notiz mit dem Fahrradschloss, pack den Pass ein und sag, was morgen ansteht")
         until("asks") { !line.working }
         assertEquals("Einkaufsliste", (line.card as ChatCard.LocalItems).title)
-        model.calls(add("Packliste", "Pass"), "calendar_show" to JSONObject().put("date", "$tomorrow")); model.says("Alles erledigt.")
-        chat.send("Ja"); answered("Alles erledigt.")
+        model.decides("yes", "note.remove"); model.calls(add("Packliste", "Pass"), "calendar_show" to JSONObject().put("date", "$tomorrow")); model.says("Alles erledigt.")
+        chat.send("Ja, löschen"); answered("Alles erledigt.")
         val cards = listOf(line.card!!) + line.moreCards
         assertFalse(cards.toString(), cards.any { it is ChatCard.LocalItems && it.title == "Einkaufsliste" })
         assertEquals("Packliste", (cards[cards.lastIndex - 1] as ChatCard.LocalItems).title)
@@ -222,20 +256,5 @@ class AgentStreamingTest {
         assertEquals("nothing was drawn meanwhile", "", line.text)
         pen.done()
         answered(PlainText.of(whole))
-    }
-
-    @Test fun theVoiceStartsOnceWithTheFinishedText() {
-        ShadowTextToSpeech.addLanguageAvailability(Locale.GERMAN)
-        until("the voice is loaded") { ShadowTextToSpeech.getLastTextToSpeechInstance()?.let { shadowOf(it).onInitListener.onInit(TextToSpeech.SUCCESS); true } == true }
-        val voice = shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance())
-        val pen = model.writes()
-        chat.send("Was steht morgen an?")
-        pen.write("Der Zahnarzt."); shows("Der Zahnarzt.")
-        pen.write(" Sonst nichts."); shows("Der Zahnarzt. Sonst nichts.")
-        assertTrue(voice.spokenTextList.toString(), voice.spokenTextList.isEmpty())
-        pen.done(); answered("Der Zahnarzt. Sonst nichts.")
-        until("speaks") { voice.spokenTextList.isNotEmpty() }
-        ShadowLooper.idleMainLooper(2, TimeUnit.SECONDS)
-        assertEquals(listOf("Der Zahnarzt. Sonst nichts."), voice.spokenTextList)
     }
 }

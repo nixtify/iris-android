@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import app.iris.undo.Deleted
 import java.util.Locale
 import org.stypox.dicio.iris.actions.WebAddress
 import org.stypox.dicio.iris.shortcuts.UserAction
@@ -21,7 +22,8 @@ class FavoritesService(private val context: Context) {
     fun all(): List<UserAction> = UserActionStore.all(context)
     fun match(input: String): UserActionMatch? = UserActionMatcher.match(input, all())
     fun save(action: UserAction): Boolean = UserActionStore.save(context, action)
-    fun remove(id: String) = UserActionStore.remove(context, id)
+    fun remove(id: String): Deleted<UserAction> = UserActionStore.remove(context, id)
+    fun putBack(deleted: Deleted<UserAction>): Int = UserActionStore.putBack(context, deleted)
 
     /** Opens the target. True only if Android accepted the intent. */
     fun run(action: UserAction): Boolean = try {

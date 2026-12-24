@@ -8,17 +8,14 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
@@ -28,44 +25,27 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.ui.unit.Dp
 import com.anisync.android.presentation.util.AppMotion
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -79,16 +59,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -100,12 +76,17 @@ import app.iris.local.LocalEntry
 import app.iris.local.LocalStore
 import app.iris.local.ReminderScheduler
 import app.iris.local.RingAccess
+import app.iris.local.RingFinding
 import app.iris.local.RingObstacle
+import app.iris.local.RingOutcome
 import com.anisync.android.R
 import com.anisync.android.presentation.components.orion.OrionAccent
-import com.anisync.android.presentation.components.orion.OrionPageHero
-import com.anisync.android.presentation.components.orion.orionBleed
-import com.anisync.android.presentation.home.cards.entryIcon
+import com.anisync.android.presentation.home.cards.ringReason
+import app.iris.ui.header.FrontList
+import app.iris.ui.header.PageHeaderHeight
+import app.iris.ui.header.rememberCollapsibleHeaderState
+import app.iris.ui.library.LibraryFrame
+import app.iris.ui.library.atStart
 import app.iris.ui.motion.IrisMotion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -137,6 +118,9 @@ private fun newLabel(kind: EntryKind): Int = when (kind) {
 /** The editor that is open: for a new entry of [kind] ([entry] null) or an existing one. [list] presets the list name. */
 internal data class Editing(val kind: EntryKind, val entry: LocalEntry? = null, val list: String = "")
 
+/** No quick timer to compare the next tap with. */
+private val NoStart = 0 to 0L
+
 /**
  * What the pages show and what can be done to it. Everything is read once and again whenever the store changes, so a
  * tab switch never empties the page, and voice, notification and conversation cards stay in step with this screen.
@@ -149,14 +133,18 @@ internal class LibraryModel(
     val snackbar: SnackbarHostState,
     private val messages: Messages,
 ) {
-    class Messages(val deleted: String, val undo: String, val storageError: String, val scheduleFailed: String)
+    /** [timerStarted] gets the minutes; [timerNotSet] is asked when it happens and says why. */
+    class Messages(
+        val deleted: String, val undo: String, val storageError: String, val scheduleFailed: String,
+        val timerStarted: (Int) -> String, val timerNotSet: () -> String,
+    )
 
     var entries by mutableStateOf<List<LocalEntry>>(emptyList())
         private set
     var loaded by mutableStateOf(false)
         private set
 
-    /** Raised when a delete failed, so a row that already slid away is composed afresh and comes back. */
+    /** Raised when a delete failed or was taken back, so a row that already slid away is composed afresh and comes back. */
     var generation by mutableIntStateOf(0)
         private set
 
@@ -169,8 +157,12 @@ internal class LibraryModel(
 
     suspend fun reload() {
         val read = withContext(Dispatchers.IO) { runCatching { store.all() }.getOrNull() }
-        if (read != null) entries = read
-        loaded = true
+        // The lists are measured on the main thread and must not change under it. In the app this is that thread already; where a
+        // caller's coroutine goes on somewhere else, as in Compose's tests, a list came out shorter than it had just been counted.
+        withContext(Dispatchers.Main.immediate) {
+            if (read != null) entries = read
+            loaded = true
+        }
     }
 
     fun replan() { scope.launch(Dispatchers.IO) { runCatching { scheduler.replan() } } }
@@ -204,6 +196,8 @@ internal class LibraryModel(
         snackbar.currentSnackbarData?.dismiss()
         if (snackbar.showSnackbar(messages.deleted, messages.undo, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
             withContext(Dispatchers.IO) { store.put(entry); if (entry.pending && entry.dueAt != null) scheduler.schedule(entry) }
+            // when the page had not read the delete yet, nothing in its list changed, and only the row knows that it slid away
+            generation++
         }
     }
 
@@ -213,10 +207,25 @@ internal class LibraryModel(
         withContext(Dispatchers.IO) { of(EntryKind.LIST_ITEM).filter { it.collection == list && !it.pending }.forEach { store.delete(it.id) } }
     }
 
+    /** The last chip that was tapped, and when; [NoStart] once its timer was taken back or never came to be, so that the next tap counts. */
+    private var lastStart = NoStart
+
+    /** A quick timer. The bar at the bottom says it runs and stops exactly this one again, or says why there is none. */
     fun startTimer(minutes: Int) {
-        scope.launch {
-            val started = withContext(Dispatchers.IO) { runCatching { scheduler.startTimer(minutes * 60L, "Timer") }.isSuccess }
-            if (!started) snackbar.showSnackbar(messages.scheduleFailed)
+        val now = SystemClock.elapsedRealtime()
+        // A double tap means one timer.
+        if (minutes == lastStart.first && now - lastStart.second < 1000) return
+        lastStart = minutes to now
+        change {
+            val timer = withContext(Dispatchers.IO) { scheduler.startHeard(minutes * 60L, "Timer") }
+            snackbar.currentSnackbarData?.dismiss()
+            if (timer == null) {
+                lastStart = NoStart
+                snackbar.showSnackbar(messages.timerNotSet(), duration = SnackbarDuration.Long)
+            } else if (snackbar.showSnackbar(messages.timerStarted(minutes), messages.undo, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
+                lastStart = NoStart
+                withContext(Dispatchers.IO) { scheduler.done(timer.id) }
+            }
         }
     }
 }
@@ -231,9 +240,17 @@ fun LocalLibraryScreen(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: (
     val moves = IrisMotion.level.moves
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
+    val resources = LocalResources.current
+    val access = remember { RingAccess(context) }
     val messages = LibraryModel.Messages(
         stringResource(R.string.local_deleted), stringResource(R.string.local_undo),
         stringResource(R.string.local_storage_error), stringResource(R.string.local_schedule_failed),
+        timerStarted = { resources.getQuantityString(R.plurals.timer_started, it, it) },
+        timerNotSet = {
+            val refused = access.notificationsAllowed(EntryKind.TIMER)
+            val obstacle = access.obstacle(setOf(RingFinding(EntryKind.TIMER, RingOutcome.NOT_SET, refused)))
+            resources.getString(R.string.ring_timer_not_set) + " " + resources.getString(ringReason(obstacle, timer = true, access))
+        },
     )
     val scheduler = remember { ReminderScheduler(context) }
     val model = remember { LibraryModel(LocalStore(context), scheduler, scope, snackbar, messages) }
@@ -245,13 +262,14 @@ fun LocalLibraryScreen(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: (
     var editing by remember { mutableStateOf<Editing?>(null) }
     // The list that was written to last: the next new entry starts there.
     var activeList by rememberSaveable { mutableStateOf("") }
+    // How much of the editor's lower edge its save button takes, in pixels.
+    var saveArea by remember { mutableIntStateOf(0) }
     // One scroll position per tab, kept while the other tab or the editor is in front.
     val scroll = section.kinds.associateWith { rememberLazyListState() }
 
     var notifications by remember { mutableStateOf(scheduler.notificationsAllowed()) }
     var exact by remember { mutableStateOf(scheduler.exactAllowed()) }
     var ring by remember { mutableStateOf(scheduler.ringProblem()) }
-    val access = remember { RingAccess(context) }
     var battery by remember { mutableStateOf(access.batteryRestricted()) }
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         notifications = scheduler.notificationsAllowed(); model.replan()
@@ -262,9 +280,9 @@ fun LocalLibraryScreen(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: (
 
     BackHandler(enabled = editing != null) { editing = null }
 
-    // Measured once, here: an inset read inside a list item is lost when the list composes that item anew, which left the
-    // back arrow inside the status bar after entries were deleted.
     val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val front = remember(initialKind) { FrontList { scroll.getValue(kind) } }
+    val header = rememberCollapsibleHeaderState(front, statusBar + PageHeaderHeight.Bar, statusBar + PageHeaderHeight.Open)
     val slide = AppMotion.rememberOffsetSpatialSpec()
     val fade = AppMotion.rememberEffectsSpec()
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("library-window")) {
@@ -288,33 +306,38 @@ fun LocalLibraryScreen(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: (
                 onDelete = page.entry?.let { entry -> { editing = null; model.delete(entry) } },
                 onSave = { entry -> model.save(entry, page.entry) { if (entry.kind == EntryKind.LIST_ITEM) activeList = entry.collection; editing = null } },
                 onSaveAll = { batch -> model.saveAll(batch) { activeList = batch.first().collection; editing = null } },
+                onFooter = { saveArea = it },
             )
             else Box(Modifier.fillMaxSize()) {
-                AnimatedContent(
-                    targetState = kind,
-                    transitionSpec = { fadeIn(fade) togetherWith fadeOut(fade) },
-                    label = "library-tab",
-                ) { shown ->
+                LibraryFrame(
+                    kinds = section.kinds, kind = kind, open = { of -> model.of(of).count { it.pending } }, header = header, statusBar = statusBar, onBack = onDismiss,
+                    onKind = { next ->
+                        // Never an open header above a list that has been scrolled; above the start of one it stays as it is.
+                        if (!scroll.getValue(next).atStart) header.collapse()
+                        kind = next
+                    },
+                ) { shown, top ->
                     LibraryPage(
-                        kind = shown, model = model, state = scroll.getValue(shown),
+                        kind = shown, model = model, state = scroll.getValue(shown), topPadding = top,
                         notice = planNotice(context, shown, notifications, exact, battery, ring, scheduler) { askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) },
                         onEdit = { entry -> editing = Editing(entry.kind, entry, entry.collection) },
-                        header = {
-                            LibraryHero(shown, open = model.of(shown).count { it.pending }, topInset = statusBar, onBack = onDismiss)
-                            KindTabs(section.kinds, shown, onSelect = { kind = it }, Modifier.padding(top = 4.dp, bottom = 12.dp))
-                        },
                     )
                 }
                 ExtendedFloatingActionButton(
                     onClick = { editing = Editing(kind, list = activeList.ifBlank { model.lists.firstOrNull().orEmpty() }) },
                     icon = { Icon(Icons.Outlined.Add, null) },
-                    text = { Text(stringResource(newLabel(kind)), maxLines = 1) },
+                    // "Einträge hinzufügen" in large type is wider than a small phone.
+                    text = { Text(stringResource(newLabel(kind)), maxLines = 1, overflow = TextOverflow.Ellipsis, autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = LocalTextStyle.current.fontSize)) },
                     expanded = !scroll.getValue(kind).canScrollBackward,
                     modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp).testTag("library-add"),
                 )
             }
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding())
+        // Above the add button, and in the editor above its save button: a tap there must not land on "Undo". Read while placing, so
+        // that it is right in the first picture of the editor too.
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().offset {
+            IntOffset(0, -(if (editing == null) 0 else saveArea).coerceAtLeast(72.dp.roundToPx()))
+        })
     }
 }
 
@@ -324,42 +347,6 @@ internal fun heroLook(kind: EntryKind) = when (kind) {
     EntryKind.TIMER -> OrionAccent.Blue to MaterialShapes.Cookie9Sided
     EntryKind.LIST_ITEM -> OrionAccent.Green to MaterialShapes.Gem
     EntryKind.NOTE -> OrionAccent.Purple to MaterialShapes.Flower
-}
-
-/** The page's tinted opening: back, the turning shape with the kind's icon, its name in display type and how much is open. */
-@Composable
-private fun LibraryHero(kind: EntryKind, open: Int, topInset: Dp, onBack: () -> Unit) {
-    val (accent, shape) = heroLook(kind)
-    OrionPageHero(
-        entryIcon(kind), stringResource(kindLabel(kind)), pluralStringResource(R.plurals.library_entry_count, open, open), accent, shape,
-        Modifier.orionBleed(16.dp), topInset = topInset,
-    ) {
-        IconButton(onClick = onBack, Modifier.padding(start = 8.dp, top = 4.dp)) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.local_back)) }
-    }
-}
-
-/** The two tabs as one connected pair of toggle buttons: equal widths, one line each, nothing that changes size. */
-@Composable
-private fun KindTabs(kinds: List<EntryKind>, selected: EntryKind, onSelect: (EntryKind) -> Unit, modifier: Modifier = Modifier) {
-    // Large type on a narrow phone: the label needs the room the icon would take.
-    val roomy = LocalConfiguration.current.screenWidthDp >= 360 * LocalDensity.current.fontScale
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-        kinds.forEachIndexed { index, kind ->
-            ToggleButton(
-                checked = kind == selected,
-                onCheckedChange = { onSelect(kind) },
-                modifier = Modifier.weight(1f).heightIn(min = 52.dp).semantics { role = Role.Tab }.testTag("library-tab-${kind.name}"),
-                shapes = if (index == 0) ButtonGroupDefaults.connectedLeadingButtonShapes() else ButtonGroupDefaults.connectedTrailingButtonShapes(),
-                contentPadding = PaddingValues(horizontal = 12.dp),
-            ) {
-                if (roomy) { Icon(entryIcon(kind), null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)) }
-                Text(
-                    stringResource(kindLabel(kind)), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = MaterialTheme.typography.titleSmall.fontSize),
-                )
-            }
-        }
-    }
 }
 
 /** What keeps reminders and timers from arriving on time, with the one tap that fixes it. Null: nothing is in the way. */
@@ -375,7 +362,7 @@ private fun planNotice(context: Context, kind: EntryKind, notifications: Boolean
         else runCatching { context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }
     }
     // While it is restricted, Android may hold back what is due until Iris is opened.
-    battery -> PlanNotice(true, R.string.library_battery, R.string.ring_reason_battery) {
+    battery -> PlanNotice(true, R.string.library_battery, RingAccess(context).batteryReason()) {
         runCatching { context.startActivity(RingAccess(context).settings(RingObstacle.BATTERY, setOf(kind))) }
     }
     !exact -> PlanNotice(false, R.string.setup_exact, R.string.local_exact_info) {
