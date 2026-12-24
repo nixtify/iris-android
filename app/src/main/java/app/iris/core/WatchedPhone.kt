@@ -7,7 +7,7 @@ import uniffi.iris_ffi.Phone
 /**
  * The [phone] as the core sees it, noting in the current turn what is done with it. Should the core fail in the middle of a turn, this
  * is all that is left to tell whether the request may be carried out a second time, and whether a part of it is done. Everything that
- * changes something is listed here; the rest only reads.
+ * changes something is listed here; the rest only reads, and of that only what is private is noted.
  */
 internal class WatchedPhone(private val phone: Phone, private val turn: () -> HostTurn) : Phone by phone {
     /** An [action] counts as begun even if it throws, and as done only when its result says that it [worked]. */
@@ -30,6 +30,11 @@ internal class WatchedPhone(private val phone: Phone, private val turn: () -> Ho
     override fun showAlarms() = acting({ it }) { phone.showAlarms() }
     override fun restore(token: String) = acting({ it }) { phone.restore(token) }
     override fun replyTo(key: String, message: String) = acting({ it }) { phone.replyTo(key, message) }
+
+    // what the core looks up on its own names other people and the user's own words, and may end in no action that tells of it
+    override fun entries(kind: String?) = phone.entries(kind).also { turn().sawOwnData = true }
+    override fun entry(id: String) = phone.entry(id).also { turn().sawOwnData = true }
+    override fun notifications(from: String) = phone.notifications(from).also { turn().sawOwnData = true }
 
     /** `{"ok": true, ...}`, as the phone's own actions and the device answer. */
     private fun ok(result: String): Boolean = runCatching { JSONObject(result).optBoolean("ok") }.getOrDefault(false)

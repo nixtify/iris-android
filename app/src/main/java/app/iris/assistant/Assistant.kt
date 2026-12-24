@@ -148,7 +148,7 @@ class Assistant internal constructor(
                     conv.offers = emptyList()
                     Reply("", ok = false, quiet = true, spoken = "")
                 } else { conv.selectedOffer = chosen; respondInternal(chosen.text) }
-            } else respondInternal(input)).also { currentCoroutineContext().ensureActive() }   // a cancelled line leaves no trace in what follows
+            } else respondInternal(input)).also { stillWanted(it) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
@@ -183,6 +183,12 @@ class Assistant internal constructor(
         agent.remember(input, reply)
         return agent.withNotice(reply, ModelHint.next(context, Locale.getDefault()))
     }
+
+    /** A cancelled line leaves no trace in what follows. */
+    private suspend fun stillWanted(reply: Reply) = try { currentCoroutineContext().ensureActive() } catch (e: CancellationException) { unseen(reply); throw e }
+
+    /** The user ended the line before [reply] was shown. If it asks something, that is closed: a yes to the next thing must not mean it. */
+    fun unseen(reply: Reply) = agent.unseen(reply)
 
     /** The phone may be set to English while you speak German: each sentence is judged by its words, and one that tells nothing ("ok") by the question it answers. */
     private fun languageOf(input: String): String = SpokenLanguage.detect(input, agent.asked()?.lang ?: if (Locale.getDefault().language == "de") "de" else "en")

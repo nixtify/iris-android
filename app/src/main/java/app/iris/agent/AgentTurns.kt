@@ -14,6 +14,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -29,7 +30,7 @@ internal class AgentParts(val core: IrisCore, val http: AgentHttp, val actions: 
  *
  * A turn that is cancelled stops its request to the model and its lookups; an action that changes something and already runs is
  * finished, because half an action is worse than a late answer. The cancelled caller returns when the core let go, and only then the
- * next turn begins.
+ * next turn begins. What the turn still wants to ask by then is closed: nobody has seen it, so no yes can mean it.
  */
 internal class AgentTurns(private val load: () -> AgentParts?) {
     constructor(context: Context) : this({ CoreBridge.agent(context) })
@@ -51,7 +52,10 @@ internal class AgentTurns(private val load: () -> AgentParts?) {
             running.await()
         } catch (e: CancellationException) {
             parts.http.stop(); host.stop()
-            withContext(NonCancellable) { running.join() }
+            withContext(NonCancellable) {
+                val unseen = running.await() as? AgentResult.Confirm ?: return@withContext
+                calls.launch { runCatching { parts.core.agentCancel(unseen.question.id) }.onFailure(CoreBridge::agentFailed) }.join()
+            }
             throw e
         }
     }

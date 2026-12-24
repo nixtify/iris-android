@@ -10,22 +10,36 @@ import org.json.JSONArray
  * stays open while the user talks about something else, there or in the other window.
  */
 internal class AgentQuestions(private val core: () -> String? = CoreBridge::openConfirmations, private val close: (String) -> Unit = CoreBridge::cancelConfirmation) {
-    /** An open question, and the language it was asked in. */
-    class Asked(val id: String, val lang: String)
-    private class Place(val window: Any?, val lang: String)
+    /** An open question, the language it was asked in, and the words that count as a yes to it, when not every yes does. */
+    class Asked(val id: String, val lang: String, val yes: String? = null)
+    private class Place(val window: Any?, val asked: Asked)
     private val places = ConcurrentHashMap<String, Place>()
+    /** What the last answer ended with, as the app sees it: it also reminds of a question without the core, which calls it an old one then. */
+    @Volatile private var saidLast: String? = null
 
-    /** The turn ended with the question [id], asked in [window]. */
-    fun ask(id: String, window: Any?, lang: String) {
+    /** The turn ended with the question [asked], shown in [window]. */
+    fun ask(asked: Asked, window: Any?) {
         places.keys.retainAll(open().keys)
-        places[id] = Place(window, lang)
+        places[asked.id] = Place(window, asked)
     }
+
+    /** Iris answered, and her answer ended with the question [id], or with none. */
+    fun said(id: String?) { saidLast = id }
+
+    /**
+     * Closes whatever the core has open and the app never showed. Belongs before every turn: only a question that somebody saw or heard
+     * may be agreed to.
+     */
+    fun closeUnseen() = listed().keys.filterNot(places::containsKey).forEach(close)
 
     /** Whether anything waits for the user. */
     val waiting: Boolean get() = open().isNotEmpty()
 
     /** The question that was the last thing Iris said, so that a bare yes means it. */
-    fun last(): Asked? = open().entries.firstOrNull { it.value }?.let { (id, _) -> places[id]?.let { Asked(id, it.lang) } }
+    fun last(): Asked? = open().entries.firstOrNull { it.value || it.key == saidLast }?.let { places[it.key]?.asked }
+
+    /** Everything that is open. */
+    fun all(): List<Asked> = open().keys.mapNotNull { places[it]?.asked }
 
     fun isOpen(id: String): Boolean = id in open()
 
@@ -36,9 +50,10 @@ internal class AgentQuestions(private val core: () -> String? = CoreBridge::open
     fun cancelIn(window: Any?) = places.filterValues { it.window === window }.keys.forEach(::cancel)
 
     /** The ids of what is open, each with whether it was the last thing Iris said. The core is not even loaded to find out that nothing is. */
-    private fun open(): Map<String, Boolean> {
-        if (places.isEmpty()) return emptyMap()
+    private fun open(): Map<String, Boolean> = if (places.isEmpty()) emptyMap() else listed().filterKeys(places::containsKey)
+
+    private fun listed(): Map<String, Boolean> {
         val all = JSONArray(core() ?: return emptyMap())
-        return List(all.length()) { all.getJSONObject(it) }.associate { it.getString("id") to it.optBoolean("asked") }.filterKeys(places::containsKey)
+        return List(all.length()) { all.getJSONObject(it) }.associate { it.getString("id") to it.optBoolean("asked") }
     }
 }

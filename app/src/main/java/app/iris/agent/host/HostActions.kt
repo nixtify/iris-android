@@ -91,7 +91,8 @@ internal class HostActions(
     fun prepare(action: String, args: String): String {
         val turn = turn
         return try {
-            val given = HostArgs(JSONObject(args), turn.locale)
+            val json = JSONObject(args).also { turn.preparing(action, it) }
+            val given = HostArgs(json, turn.locale)
             val look = preparations[action]
             suspend fun looked() = if (look != null) turn.look(given) else if (action in forwardedActions) Prepared.Ready() else capabilities.prepare(action, given)
             runBlocking { if (turn.goesOn(action)) looked() else turn.stoppable { looked() } }.json()

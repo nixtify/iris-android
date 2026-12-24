@@ -250,6 +250,20 @@ class AgentSpeechTest {
         assertEquals(listOf("Die alte Notiz also.", "Soll ich die Notiz Zahlencode Fahrradschloss löschen?", "Sag dann Ja, löschen."), voice.heard)
     }
 
+    /** Cut off in the middle, the question still stands in the chat as a whole, so it can be answered. */
+    @Test fun aQuestionThatWasCutOffStandsInTheChat() {
+        store.put(LocalEntry(kind = EntryKind.NOTE, title = "Zahlencode Fahrradschloss"))
+        model.calls("note_remove" to JSONObject().put("text", "Zahlencode Fahrradschloss"))
+        chat.send("Lösch die Notiz mit dem Fahrradschloss")
+        until("asks") { voice.now?.startsWith("Soll ich") == true }
+        chat.pauseInteraction(); goOn()
+        assertNull(voice.now)
+        assertEquals("Soll ich die Notiz „Zahlencode Fahrradschloss“ löschen? Sag dann „Ja, löschen“.", line.text)
+        model.decides("yes", "note.remove"); model.says("Ist gelöscht.")
+        chat.send("Ja, löschen"); answered("Ist gelöscht.")
+        assertTrue(store.all(EntryKind.NOTE).isEmpty())
+    }
+
     /** Iris asks something back: the microphone opens by itself, but not while she still speaks. */
     @Test fun theMicrophoneWaitsForTheLastSentence() {
         val service = ComponentName("org.example.stt", "org.example.stt.Service")

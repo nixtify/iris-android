@@ -146,6 +146,71 @@ class AgentOpenQuestionTest {
         assertEquals(0, open())
     }
 
+    /** Iris said that her question is still open, so the next word answers it. */
+    @Test fun aNoCountsAfterAYesThatDidNothing() {
+        model.online(false)
+        assertTrue(assistant.say("Ja").text.endsWith("meine Frage ist noch offen."))
+        assertTrue("the microphone opens for the answer", assistant.awaitingAnswer)
+        assertEquals("Okay, dann mache ich das nicht.", assistant.say("Nein").text)
+        assertEquals(false to 0, assistant.awaitingAnswer to open())
+    }
+
+    /** But not when something else was said in between. */
+    @Test fun aReminderOfTheQuestionLastsForOneAnswer() {
+        model.online(false)
+        assistant.say("Ja"); assertTrue(assistant.say("Wie spät ist es?").ok)
+        assertFalse(assistant.awaitingAnswer)
+        assistant.say("Nein")
+        assertEquals(1, open())
+    }
+
+    /** The words she asked to hear are a yes, although the phone's network takes them for a no. */
+    @Test fun theWordsSheAskedForAreAYesWithoutTheModelToo() {
+        model.online(false)
+        for (words in listOf("Ja, löschen", "ja löschen", "Ja, bitte löschen")) {
+            val reply = assistant.say(words)
+            assertTrue("$words: ${reply.text}", reply.text.endsWith("Ich habe es deshalb noch nicht gemacht, meine Frage ist noch offen."))
+        }
+        assertEquals(listOf(NOTE) to 1, notes() to open())
+        model.online(true)
+        agrees()
+    }
+
+    @Test fun backingOutCountsWithoutTheModel() {
+        for (words in listOf("Stopp", "Halt", "Abbrechen", "Ja nee, lass mal")) {
+            model.online(false)
+            assertEquals(words, "Okay, dann mache ich das nicht.", assistant.say(words).text)
+            assertEquals(words, 0, open())
+            model.online(true)
+            model.calls("note_remove" to JSONObject().put("text", NOTE)); assistant.say("Lösch die Notiz mit dem Fahrradschloss")
+        }
+        assertEquals(listOf(NOTE), notes())
+    }
+
+    /** The model took the question back, however old it was, and is gone. The no must not become a request of its own that writes or deletes a note. */
+    @Test fun aNoToAnOlderQuestionIsNoRequestWhenTheModelGoesAfterIt() {
+        store.put(LocalEntry(kind = EntryKind.NOTE, title = "$NOTE Keller"))
+        val before = notes()
+        for (no in listOf("Nein, die Notiz $NOTE nicht löschen", "Lösch die Notiz $NOTE doch nicht", "Nein")) {
+            model.says("Paris."); assistant.say("Was ist eigentlich die Hauptstadt von Frankreich?")
+            model.decides("no"); model.isUnreachable()
+            val reply = assistant.say(no)
+            assertTrue("$no: ${reply.text}", reply.text.startsWith("Okay, dann mache ich das nicht."))
+            assertFalse("without the question it would mean something else", reply.retry)
+            assertEquals(no, before to 0, notes() to open())
+            model.calls("note_remove" to JSONObject().put("text", NOTE)); assistant.say("Lösch die Notiz mit dem Fahrradschloss")
+        }
+    }
+
+    /** A core that breaks takes its questions along. That is no answer to one that was asked some time ago, so the phone does what was said. */
+    @Test fun aRequestIsNotTakenForANoWhenTheCoreBreaks() {
+        model.says("Paris."); assistant.say("Was ist eigentlich die Hauptstadt von Frankreich?")
+        model.onRequest = { model.onRequest = {}; throw AssertionError("the core cannot go on") }
+        val reply = assistant.say("Wie spät ist es?")
+        assertNull("it is a new core", CoreBridge.openConfirmations()?.takeIf { JSONArray(it).length() > 0 })
+        assertTrue(reply.text, reply.ok && ":" in reply.text)
+    }
+
     /** Something else is a request, which the phone takes when the model is gone; the question stays. */
     @Test fun anotherRequestWithoutTheModelIsThePhones() {
         model.isUnreachable()

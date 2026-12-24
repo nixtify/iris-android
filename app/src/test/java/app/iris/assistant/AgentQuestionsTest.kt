@@ -28,7 +28,7 @@ class AgentQuestionsTest {
 
     @Test fun theCoreSaysWhatIsOpen() {
         open = """[{"id":"a","asked":true}]"""
-        questions.ask("a", chat, "de")
+        questions.ask(AgentQuestions.Asked("a", "de"), chat)
         assertEquals("a" to "de", questions.last()?.let { it.id to it.lang })
         open = """[{"id":"a","asked":false}]"""
         assertNull("something else was said", questions.last())
@@ -43,7 +43,7 @@ class AgentQuestionsTest {
 
     @Test fun aWindowTakesOnlyItsOwnQuestionsAlong() {
         open = """[{"id":"a","asked":false},{"id":"b","asked":true}]"""
-        questions.ask("a", chat, "de"); questions.ask("b", overlay, "en")
+        questions.ask(AgentQuestions.Asked("a", "de"), chat); questions.ask(AgentQuestions.Asked("b", "en"), overlay)
         questions.cancelIn(Any())
         assertEquals(emptyList<String>(), closed)
         questions.cancelIn(overlay)
@@ -55,9 +55,33 @@ class AgentQuestionsTest {
     /** Asked again somewhere else, it belongs there. */
     @Test fun aQuestionBelongsToTheWindowThatShowedItLast() {
         open = """[{"id":"a","asked":true}]"""
-        questions.ask("a", chat, "de"); questions.ask("a", overlay, "de")
+        questions.ask(AgentQuestions.Asked("a", "de"), chat); questions.ask(AgentQuestions.Asked("a", "de"), overlay)
         questions.cancelIn(chat)
         assertTrue(questions.isOpen("a"))
+    }
+
+    /** The core asked in a turn that nobody saw the end of. */
+    @Test fun whatWasNeverShownIsClosed() {
+        open = """[{"id":"a","asked":false},{"id":"b","asked":true}]"""
+        questions.ask(AgentQuestions.Asked("a", "de"), chat)
+        assertNull(questions.last())
+        questions.closeUnseen()
+        assertEquals(listOf("b"), closed)
+        open = null
+        questions.closeUnseen()
+    }
+
+    /** Without the core the app can remind of a question; to the core it is an old one then. */
+    @Test fun aReminderMakesItTheLastThingSaid() {
+        open = """[{"id":"a","asked":false}]"""
+        questions.ask(AgentQuestions.Asked("a", "de", "Ja, löschen"), chat)
+        assertNull(questions.last())
+        questions.said("a")
+        assertEquals("Ja, löschen", questions.last()?.yes)
+        questions.said(null)
+        assertNull(questions.last())
+        questions.said("a"); open = "[]"
+        assertNull("it is closed", questions.last())
     }
 
     @Test fun aQuestionOfThePhoneWaitsTenMinutes() {
