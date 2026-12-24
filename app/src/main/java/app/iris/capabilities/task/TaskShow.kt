@@ -55,8 +55,8 @@ internal class TaskShow @Inject constructor(@ApplicationContext private val cont
 
     private class Task(val title: String, val due: LocalDate?)
 
-    /** Both sources give open tasks only. */
-    private fun tasks(open: List<Task>) = JSONObject().put("tasks", open.take(MAX_TASKS).json {
+    /** Both sources give open tasks only, in no order that says which are worth keeping: the longest due come first, those for some day last. */
+    private fun tasks(open: List<Task>) = JSONObject().put("tasks", open.sortedWith(compareBy(nullsLast()) { it.due }).take(MAX_TASKS).json {
         JSONObject().put("title", it.title).known("due", it.due?.toString()).put("done", false)
     })
 

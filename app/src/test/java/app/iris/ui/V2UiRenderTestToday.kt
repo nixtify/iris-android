@@ -5,7 +5,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -75,7 +77,7 @@ class V2UiRenderTestToday {
     }
 
     private fun laidOut(text: String): TextLayoutResult = mutableListOf<TextLayoutResult>().also { layouts ->
-        compose.onNodeWithText(text, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        compose.onNode(hasText(text) and SemanticsMatcher("is placed") { it.layoutInfo.isPlaced }, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
     }.single()
 
     @Test @Config(qualifiers = "de-rDE-w360dp-h740dp-xhdpi") fun whatIsWrongIsNotCutOffWithLargeText() {

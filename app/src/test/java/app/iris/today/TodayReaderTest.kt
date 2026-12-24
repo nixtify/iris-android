@@ -49,6 +49,7 @@ class TodayReaderTest {
     private val answers = mutableMapOf<String, suspend () -> HostResult>()
     private val changed = Part.entries.associateWith { MutableSharedFlow<Unit>() }
     private var timers = listOf<DayEntry>()
+    private var phoneFails = false
 
     private fun ok(json: String) = HostResult.Ok(JSONObject(json))
     private fun lessons(vararg rows: String) = ok("""{"days":[{"date":"$wednesday","lessons":[${rows.joinToString()}]}]}""")
@@ -63,8 +64,8 @@ class TodayReaderTest {
         }
         val pace = Pace(30.minutes, { login }) { test.testScheduler.currentTime }
         private val phone = object : DayPhone {
-            override fun own(part: Part) = when (part) { Part.TIMERS -> timers; Part.REMINDERS, Part.ALARM -> emptyList(); else -> null }
-            override fun weather(locale: Locale) = DayWeather(null, null)
+            override fun own(part: Part) = when (part) { Part.TIMERS -> if (phoneFails) error("the database is gone") else timers; Part.REMINDERS, Part.ALARM -> emptyList(); else -> null }
+            override fun weather(locale: Locale) = if (phoneFails) error("no weather") else DayWeather(null, null)
             override fun changes(part: Part): Flow<Unit> = changed.getValue(part)
             override val weatherChanges = MutableSharedFlow<Unit>()
             override val clockChanges = MutableSharedFlow<Unit>()
@@ -132,11 +133,55 @@ class TodayReaderTest {
         val looking = day.look()
         assertEquals(1, schoolAsked())
         advanceTimeBy(29.minutes); day.settle(); assertEquals(1, schoolAsked())
-        advanceTimeBy(2.minutes); day.settle(); assertEquals(2, schoolAsked())
+        advanceTimeBy(1.minutes + 1.seconds); day.settle(); assertEquals(2, schoolAsked())
         looking.cancel(); advanceTimeBy(10.minutes); day.settle()
         day.look().cancel(); assertEquals("back after ten minutes", 2, schoolAsked())
         advanceTimeBy(5.hours); day.settle(); assertEquals("nobody looked", 2, schoolAsked())
         day.look(); assertEquals(3, schoolAsked())
+    }
+
+    @Test fun aSchoolOutOfReachIsAskedAgainAfterTwoMinutes() = stage { day ->
+        answers["school.timetable"] = { HostResult.Failed(Code.FAILED) }
+        val looking = day.look()
+        advanceTimeBy(1.minutes); day.settle(); assertEquals(1, schoolAsked())
+        looking.cancel(); advanceTimeBy(4.minutes); day.settle(); assertEquals("nobody looked", 1, schoolAsked())
+        answers["school.timetable"] = { lessons(lesson("Mathe", "08:00", "09:30")) }
+        day.look()
+        assertEquals("Mathe", (day[Part.LESSONS] as Reading.Known).entries.single().title)
+        advanceTimeBy(29.minutes); day.settle(); assertEquals("and then every half hour again", 2, schoolAsked())
+    }
+
+    @Test fun whatFailsOnThePhoneIsNamedAndTheRestGoesOn() = stage { day ->
+        timers = listOf(DayEntry(Part.TIMERS, "Nudeln", Time.At(at("07:10"))))
+        val looking = day.look()
+        val known = day[Part.TIMERS] as Reading.Known
+        phoneFails = true
+        // an answer in a shape that nobody expects
+        answers["calendar.show"] = { ok("""{"events":[{"date":"kein Tag"}]}""") }
+        changed.getValue(Part.TIMERS).emit(Unit); changed.getValue(Part.EVENTS).emit(Unit); day.settle()
+        assertEquals(Reading.Unreadable(Why.NOT_REACHED, known), day[Part.TIMERS])
+        assertEquals(Reading.Unreadable(Why.NOT_REACHED), day[Part.EVENTS])
+        looking.cancel()
+        val fresh = Stage(this); val seen = mutableListOf<DayNow?>()
+        backgroundScope.launch { fresh.reader.now.collect { seen += it } }
+        fresh.look()
+        assertEquals("the day appears all the same", setOf(Part.TIMERS, Part.EVENTS), seen.last()!!.next.unreadable.keys)
+        phoneFails = false
+        changed.getValue(Part.TIMERS).emit(Unit); fresh.settle()
+        assertEquals("Nudeln", fresh[Part.TIMERS].entries.single().title)
+    }
+
+    @Test fun anOldPlanIsNoFreeDayWhileTheSchoolAnswers() = stage { day ->
+        answers["calendar.show"] = { ok("""{"events":[]}""") }
+        answers["school.timetable"] = { lessons(lesson("Mathe", "08:00", "09:30")) }
+        val seen = mutableListOf<DayNow?>()
+        backgroundScope.launch { day.reader.now.collect { seen += it } }
+        day.look().cancel()
+        advanceTimeBy(48.hours); day.settle()
+        answers["school.timetable"] = { delay(60_000); lessons() }
+        day.look()
+        assertEquals(wednesday.plusDays(2), seen.last()!!.date)
+        assertEquals(false, seen.last()!!.next.free)
     }
 
     @Test fun aRefusedLoginIsNotTriedAgainUntilItIsAnotherOne() = stage { day ->

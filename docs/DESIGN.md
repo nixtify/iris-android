@@ -234,8 +234,8 @@ Titel hat, steht dort der vorläufige aus der ersten Nachricht.
 **Aufgeklappt** (Heute, [Bestand, neu: "Ganzer Tag" mit J4b]): Zeile mit "Iris", Menüs und Einstellungen; darunter die
 Wetterfläche (bewegter Himmel `WeatherSky`, 32 dp); darunter "Als Nächstes" mit höchstens drei Zeilen und "Ganzer
 Tag", das den ganzen Tag in der Vorschau öffnet. Höchstens 50 % der Fensterhöhe, damit der Chat nie verschwindet. Was
-nicht hineinpasst, fällt als Ganzes weg: Zeilen von hinten, dann der Hinweis auf eine Quelle. Passt nicht einmal die
-Wetterfläche, bleibt es bei der Leiste, und sie ist kein Knopf.
+nicht hineinpasst, fällt als Ganzes weg: Zeilen von hinten, dann der Hinweis auf eine Quelle, der vorher noch auf eine
+Zeile gekürzt wird. Passt nicht einmal die Wetterfläche, bleibt es bei der Leiste, und sie ist kein Knopf.
 
 Was als Nächstes kommt (`UpNext`, ohne Android und nur aus Daten, Uhrzeit und Zone):
 
@@ -244,17 +244,18 @@ Was als Nächstes kommt (`UpNext`, ohne Android und nur aus Daten, Uhrzeit und Z
 - Ist heute nichts mit Uhrzeit und keine Aufgabe mehr übrig, folgen der nächste Wecker und von morgen alles bis zum
   ersten, das stattfindet. Ein Termin über den ganzen Tag hält das nicht auf. "Morgen" steht dann dabei.
 - Ausfall, Änderung und Prüfung stehen als Wort im Titel, Ausfall zusätzlich durchgestrichen, nie nur als Farbe.
-- "Heute keine Termine" steht nur, wenn der Kalender gelesen wurde und wirklich nichts ansteht. Eine Quelle, die
+- "Heute keine Termine" steht nur, wenn alles für heute gelesen wurde und auch nichts von gestern noch läuft. Eine Quelle, die
   eingerichtet ist und nicht gelesen werden konnte, steht als eigene Zeile da, mit dem Stand von vorher, wenn es einen gibt.
 - Die Daten kommen aus denselben Fähigkeiten, die auch das Modell fragt (`Lookup`), Teil für Teil: Ein langsamer Server
   hält die anderen nicht auf. Gelesen wird nur, solange Heute zu sehen ist: die Schule höchstens alle 30, ein
-  Aufgabenserver höchstens alle 10 Minuten (`Pace`). Eine abgelehnte Anmeldung versucht Heute nicht noch einmal,
+  Aufgabenserver höchstens alle 10 Minuten (`Pace`), nach einem Netzfehler wieder nach 2. Eine abgelehnte Anmeldung versucht Heute nicht noch einmal,
   bevor eine andere gespeichert ist, denn sonst könnte der Server das Konto sperren.
 
 **Eingeklappt** (Kopfleiste, 64 dp): Wettersymbol, Temperatur, das nächste Ereignis in einer Zeile (abgeschnitten mit
 "…"), rechts die zwei Menüs und Einstellungen. Ein Tipp auf die Zeile klappt auf. Der Name "Iris" steht nur im
 aufgeklappten Kopf [vorläufig 1]. Bleiben für den Titel weniger als 64 dp, fällt zuerst das Symbol weg, dann die
-Temperatur; Uhrzeit und Anfang des Titels bleiben, TalkBack liest immer alles. Ohne Termin steht dort das Wetter, ohne
+Temperatur; Uhrzeit und Anfang des Titels bleiben, TalkBack liest immer alles. Ist eine Quelle nicht
+lesbar, steht am Ende ein Wolkensymbol, das nie wegfällt. Ohne Termin steht dort das Wetter, ohne
 beides "Iris". Die Temperatur ist die von jetzt; fehlt sie, steht dort die Spanne des Tages, nie das Tagesmaximum allein.
 
 **Kopplung an den Scroll.** Eingeklappt wird nur durch Scrollen oder durch Inhalt, nie nach Zeit:

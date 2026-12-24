@@ -35,10 +35,10 @@ import java.util.Locale
 /* How the day is worded in the header. Times become text here and nowhere before. */
 
 /** Whether the bar has anything to say; a free day or a missing forecast is only told in the open header. */
-internal val DayNow.hasLine: Boolean get() = weather?.card != null || next.rows.isNotEmpty()
+internal val DayNow.hasLine: Boolean get() = weather?.card != null || next.rows.isNotEmpty() || next.unreadable.isNotEmpty()
 
 /** Whether there is anything to open the header for. */
-internal val DayNow.saysSomething: Boolean get() = hasLine || weather?.notice != null || next.free || next.unreadable.isNotEmpty()
+internal val DayNow.saysSomething: Boolean get() = hasLine || weather?.notice != null || next.free
 
 /** The day without its year, which nobody looks up here. */
 internal fun DayNow.dateText(): String =
@@ -92,15 +92,21 @@ internal fun DayEntry.title(context: Context): AnnotatedString = buildAnnotatedS
     if (place.isNotBlank() && mark != Mark.CANCELLED) append(" · $place")
 }
 
+private val OnThePhone = setOf(Part.EVENTS, Part.REMINDERS, Part.TIMERS, Part.ALARM)
+
 /** What is wrong with the parts that could not be read, in one line; null when nothing is. */
 internal fun UpNext.trouble(context: Context, today: LocalDate): String? {
     fun name(part: Part) = context.getString(when (part) {
         Part.LESSONS -> R.string.today_part_lessons
         Part.TASKS -> R.string.today_part_tasks
-        else -> R.string.today_part_events
+        Part.EVENTS -> R.string.today_part_events
+        Part.REMINDERS -> R.string.local_reminders
+        Part.TIMERS -> R.string.local_timers
+        Part.ALARM -> R.string.today_alarm
     })
     val (part, reading) = unreadable.entries.firstOrNull() ?: return null
-    if (unreadable.size > 1) return context.getString(R.string.today_not_read, unreadable.keys.joinToString { name(it) })
+    // what lies on the phone is never out of reach
+    if (unreadable.size > 1 || part in OnThePhone) return context.getString(R.string.today_not_read, unreadable.keys.joinToString { name(it) })
     if (reading.why == Reading.Why.NO_ACCESS) return context.getString(R.string.today_no_access, name(part))
     val asOf = reading.last?.asOf?.atZone(ZoneId.systemDefault()) ?: return context.getString(R.string.today_not_reached, name(part))
     // from another day, the hour alone would pass for today's
@@ -112,4 +118,5 @@ internal fun UpNext.trouble(context: Context, today: LocalDate): String? {
 internal fun DayNow.spoken(context: Context): String = listOfNotNull(
     weather?.card?.let { "${it.condition}, ${it.temperature}" },
     next.rows.firstOrNull()?.let { "${it.time(context, date)} ${it.entry.title(context).text}" },
+    next.trouble(context, date),
 ).joinToString(". ").ifEmpty { context.getString(R.string.home_title) }

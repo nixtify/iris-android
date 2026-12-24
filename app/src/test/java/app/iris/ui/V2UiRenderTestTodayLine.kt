@@ -17,6 +17,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
 import app.iris.today.DayNow
+import app.iris.today.Part
+import app.iris.today.Reading
 import app.iris.ui.TodayStage.Companion.day
 import app.iris.ui.today.LeastTitle
 import app.iris.ui.today.TodayLine
@@ -53,6 +55,7 @@ class V2UiRenderTestTodayLine {
             val parts = listOfNotNull(
                 "icon".takeIf { placed(hasTestTag("today-line-icon")) }, "temperature".takeIf { placed(hasText("4°")) },
                 "time".takeIf { time != null && placed(hasText(time)) }, "title".takeIf { placed(hasText(title)) },
+                "sign".takeIf { placed(hasTestTag("today-line-trouble")) },
             )
             if (time != null && "temperature" in parts) {
                 assertTrue("$w dp: room for the title", compose.onNode(hasText(title)).getUnclippedBoundsInRoot().width >= LeastTitle - 1.dp)
@@ -70,4 +73,9 @@ class V2UiRenderTestTodayLine {
 
     @Test fun withoutAnEventItIsAboutTheWeatherAndTheDescriptionGoesFirst() =
         assertEquals(listOf("icon temperature title", "icon temperature"), narrowing(day(rows = emptyList()), 1f, 80, TodayStage.Cloudy.condition, null))
+
+    @Test fun theSignForWhatCouldNotBeReadStaysToTheEnd() = assertEquals(
+        inOrder.map { "$it sign" },
+        narrowing(day(unreadable = mapOf(Part.LESSONS to Reading.Unreadable(Reading.Why.NOT_REACHED))), 1f, 130, "Biologie · Raum B12", "10:45"),
+    )
 }

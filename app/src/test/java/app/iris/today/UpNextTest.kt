@@ -116,6 +116,28 @@ class UpNextTest : StringSpec({
         day().with(Part.EVENTS, Reading.Unreadable(Reading.Why.NO_ACCESS)).at("12:00").run { free shouldBe false; unreadable.keys.toList() shouldBe listOf(Part.EVENTS) }
     }
 
+    "a day is not free while something of it could not be read" {
+        day().with(Part.LESSONS, Reading.Unreadable(Reading.Why.NOT_REACHED)).at("12:00").free shouldBe false
+        day().with(Part.TASKS, Reading.Unreadable(Reading.Why.NO_ACCESS)).at("12:00").free shouldBe false
+    }
+
+    "what began days ago and is almost over still keeps a day from being free" {
+        val trip = DayEntry(Part.EVENTS, "Wochenendfahrt", Time.At(at("14:00", wednesday.minusDays(2)), at("18:00")))
+        for (time in listOf("07:40", "12:00", "17:59", "20:00")) day(trip).at(time).run { titles().shouldBeEmpty(); free shouldBe false }
+        day(trip).at("12:00", thursday).free shouldBe true
+        day(DayEntry(Part.EVENTS, "Bis Mitternacht", Time.At(at("22:00", wednesday.minusDays(1)), at("00:00")))).at("12:00").free shouldBe true
+    }
+
+    "what was read before the weekend says nothing about today" {
+        val old = Reading.Known(listOf(*school), at("07:00"), last = thursday)
+        val friday = thursday.plusDays(1)
+        val today = day().with(Part.LESSONS, old)
+        today.at("12:00", thursday).free shouldBe true
+        today.at("12:00", friday) shouldBe UpNext(emptyList(), free = false, unreadable = emptyMap())
+        // it knows today and not tomorrow, so what tomorrow begins with is not known either
+        day(event("Kino", "20:00", "22:00", friday)).with(Part.LESSONS, old).at("20:00", thursday).titles().shouldBeEmpty()
+    }
+
     "between two changes nothing changes, also on the days the clocks do" {
         for (day in listOf(wednesday, LocalDate.of(2027, 3, 28), LocalDate.of(2027, 10, 31))) {
             val next = day.plusDays(1)

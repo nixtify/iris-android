@@ -13,7 +13,6 @@ import app.iris.skills.ContactsService
 import app.iris.skills.DeviceService
 import app.iris.skills.FavoritesService
 import app.iris.skills.Glance
-import app.iris.skills.OverviewService
 import app.iris.skills.Polite
 import app.iris.skills.SpokenLanguage
 import app.iris.skills.SystemService
@@ -66,7 +65,6 @@ class Assistant internal constructor(
     private val device = DeviceService(context)
     private val system = SystemService(context)
     private val favoritesService = FavoritesService(context)
-    private val overview = OverviewService(context, alarms, weather)
     val contacts = ContactsService(context)
     /** The card of an app that is about to cover the conversation, shown before the answer is there. */
     val progress = MutableStateFlow<ChatCard?>(null)

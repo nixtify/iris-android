@@ -51,12 +51,15 @@ internal enum class Lookup(val part: Part, val action: String) {
         else -> Why.NOT_REACHED
     }
 
+    /** The last day that is asked about: the one after today. */
+    fun last(day: LocalDate): LocalDate = day.plusDays(1)
+
     /** The question about [day] and the one after it. */
     fun args(day: LocalDate, locale: Locale) = HostArgs(JSONObject().put("date", "${day.minusDays(before)}").put("days", before + 2), locale)
 
-    /** What [result] says, and what was known [until] now when it says nothing. */
-    fun reading(result: HostResult, until: Reading, now: Instant, zone: ZoneId): Reading = when (result) {
-        is HostResult.Ok -> Reading.Known(entries(result.data, zone), now)
+    /** What [result] says about [day], and what was known [until] now when it says nothing. */
+    fun reading(result: HostResult, until: Reading, day: LocalDate, now: Instant, zone: ZoneId): Reading = when (result) {
+        is HostResult.Ok -> Reading.Known(entries(result.data, zone), now, last(day))
         is HostResult.Failed -> failed(result.code)?.let { Reading.Unreadable(it, until.known()) } ?: Reading.NotSetUp
     }
 

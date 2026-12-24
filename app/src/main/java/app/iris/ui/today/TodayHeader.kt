@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -65,8 +66,8 @@ private val ButtonInset = 4.dp
  * The day at the top of the chat. It fills the height it is given, and everything in it is a function of that height: at
  * [BarHeight] a line with the weather and what comes next, fully open the name, the weather and the rows of the day.
  *
- * What does not fit into [most] is left out as a whole, what comes next from the last one up, then what could not be read: without a
- * word, a missing timetable looks like a day off. When not even the weather fits, there is nothing to open.
+ * What does not fit into [most] is left out as a whole, what comes next from the last one up. What could not be read is cut short before
+ * it goes too: without a word, a missing timetable looks like a day off. When not even the weather fits, there is nothing to open.
  *
  * @param named the bar says "Iris" instead of the day, because the header is just opening for the first time.
  * @param onToggle null when there is nothing to open right now; the bar is then no button.
@@ -93,6 +94,8 @@ internal fun TodayHeader(
     val name = stringResource(R.string.home_title)
     val spoken = if (open || named || today == null) name else today.spoken(context)
     val toggles = stringResource(if (open) R.string.today_collapse else R.string.today_expand)
+    // A row of one line, in any size of letters.
+    val oneLine = maxOf(48.dp, 16.dp + with(LocalDensity.current) { MaterialTheme.typography.bodyMedium.lineHeight.toDp() })
     // Without a day to show, the bar is as plain as the page and says the name.
     val plain by animateFloatAsState(if (named || today?.hasLine != true) 1f else 0f, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "plain")
     CompositionLocalProvider(LocalContentColor provides colors.onSurface) { Box(modifier.fillMaxSize().drawBehind { drawRect(lerp(colors.surfaceContainer, colors.background, maxOf(plain, openShare()))) }.clipToBounds()) {
@@ -132,7 +135,11 @@ internal fun TodayHeader(
             val line = only(3)?.measure(Constraints.fixed(left, row))
 
             val wide = Constraints.fixedWidth((width - 2 * edge).coerceAtLeast(0))
-            val stack = fit(only(4)?.measure(wide), slots[5].map { it.measure(wide) }, only(6)?.measure(wide), most.roundToPx() - bar - Bottom.roundToPx(), Gap.roundToPx())
+            val room = most.roundToPx() - bar - Bottom.roundToPx()
+            val day = only(4)?.measure(wide)
+            val leftForTrouble = room - (day?.height ?: 0) - Gap.roundToPx()
+            val trouble = only(6)?.takeIf { leftForTrouble >= oneLine.roundToPx() }?.measure(wide.copy(maxHeight = leftForTrouble))
+            val stack = fit(day, slots[5].map { it.measure(wide) }, trouble, room, Gap.roundToPx())
             val openHeight = if (stack.isEmpty()) bar else bar + stack.sumOf { it.height } + (stack.size - 1) * Gap.roundToPx() + Bottom.roundToPx()
             onOpenHeight(openHeight)
 

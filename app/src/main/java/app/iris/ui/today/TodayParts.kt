@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AcUnit
 import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Dehaze
 import androidx.compose.material.icons.outlined.Thunderstorm
 import androidx.compose.material.icons.outlined.WaterDrop
@@ -38,6 +39,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.iris.assistant.WeatherKind
@@ -142,13 +144,15 @@ private fun Beside(modifier: Modifier, gap: Dp, first: @Composable () -> Unit, s
 /**
  * One line for the collapsed header: weather icon, temperature, what comes next. With less than [LeastTitle] left for its
  * title, first the icon goes, then the temperature; the time and the beginning of the title always stay. Without one the
- * line is about the weather, and what does not fit is its description.
+ * line is about the weather, and what does not fit is its description. That something could not be read is a sign at the end that always
+ * stays, and a word where there is nothing else to say.
  */
 @Composable
 internal fun TodayLine(today: DayNow, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val event = today.next.rows.firstOrNull()
     val weather = today.weather?.card
+    val trouble = today.next.trouble(context, today.date)
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     val type = MaterialTheme.typography
     Layout(
@@ -157,10 +161,14 @@ internal fun TodayLine(today: DayNow, modifier: Modifier = Modifier) {
             { if (weather != null) Text(weather.temperature, style = type.titleMedium.tabular, maxLines = 1, softWrap = false) },
             { Text("·", color = soft, style = type.titleSmall) },
             { if (event != null && event.timeInBar) Text(event.time(context, today.date), color = soft, style = type.titleSmall.tabular, maxLines = 1, softWrap = false) },
-            { (event?.entry?.title(context) ?: weather?.condition?.let(::AnnotatedString))?.let { Text(it, color = soft, style = type.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+            { (event?.entry?.title(context) ?: (weather?.condition ?: trouble)?.let(::AnnotatedString))?.let { Text(it, color = soft, style = type.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+            { if (trouble != null) Icon(Icons.Outlined.CloudOff, null, Modifier.size(20.dp).testTag("today-line-trouble"), tint = soft) },
         ),
         modifier,
-    ) { (icons, temperatures, dots, times, titles), constraints ->
+    ) { slots, whole ->
+        val (icons, temperatures, dots, times, titles) = slots
+        val sign = slots[5].firstOrNull()?.measure(Constraints())
+        val constraints = whole.copy(minWidth = 0, maxWidth = (whole.maxWidth - if (sign == null) 0 else sign.width + 8.dp.roundToPx()).coerceAtLeast(0))
         val gap = 8.dp.roundToPx()
         val free = constraints.copy(minWidth = 0, minHeight = 0)
         val icon = icons.firstOrNull()?.measure(free)
@@ -178,10 +186,10 @@ internal fun TodayLine(today: DayNow, modifier: Modifier = Modifier) {
             else -> listOfNotNull(time)
         }
         val room = left(*shown.toTypedArray())
-        val rest = title?.takeIf { room > 0 && (event != null || dot in shown) }?.measure(free.copy(maxWidth = room))
-        layout(constraints.maxWidth, constraints.maxHeight) {
+        val rest = title?.takeIf { room > 0 && (event != null || weather == null || dot in shown) }?.measure(free.copy(maxWidth = room))
+        layout(whole.maxWidth, constraints.maxHeight) {
             var x = 0
-            for (piece in shown + listOfNotNull(rest)) { piece.placeRelative(x, (constraints.maxHeight - piece.height) / 2); x += piece.width + gap }
+            for (piece in shown + listOfNotNull(rest, sign)) { piece.placeRelative(x, (constraints.maxHeight - piece.height) / 2); x += piece.width + gap }
         }
     }
 }

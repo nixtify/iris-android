@@ -25,6 +25,7 @@ import app.iris.ui.TodayStage.Companion.row
 import com.anisync.android.data.AppSettings
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -82,7 +83,7 @@ class V2UiRenderTestTodayNext {
     }
 
     @Test fun whatCouldNotBeReadIsNotSilent() {
-        stage.today = day(rows = emptyList(), free = true, unreadable = unreachable); stage.show()
+        stage.today = day(rows = emptyList(), free = false, unreadable = unreachable); stage.show()
         assertEquals("Stundenplan nicht erreichbar, Stand 07:40", words("today-trouble"))
         both("unreachable")
         for ((parts, said) in listOf(
@@ -90,10 +91,25 @@ class V2UiRenderTestTodayNext {
             mapOf(Part.LESSONS to Reading.Unreadable(Why.NOT_REACHED, Reading.Known(emptyList(), at("21:00", Date.minusDays(1))))) to "Stundenplan nicht erreichbar",
             mapOf(Part.LESSONS to Reading.Unreadable(Why.NO_ACCESS)) to "Stundenplan: Zugang prüfen",
             mapOf(Part.EVENTS to Reading.Unreadable(Why.NOT_REACHED), Part.TASKS to Reading.Unreadable(Why.NO_ACCESS)) to "Nicht lesbar: Kalender, Aufgaben",
+            mapOf(Part.REMINDERS to Reading.Unreadable(Why.NOT_REACHED)) to "Nicht lesbar: Erinnerungen",
         )) {
             stage.change { today = day(unreadable = parts) }
             assertEquals(said, words("today-trouble"))
         }
+    }
+
+    /** On a small phone with large letters it is cut short before it goes; the bar has its sign and says it. */
+    @Test @Config(qualifiers = "de-rDE-w320dp-h640dp-xhdpi") fun whatCouldNotBeReadStaysWithLittleRoom() {
+        stage.fontScale = 1.6f; stage.today = day(rows = emptyList(), free = false, unreadable = unreachable); stage.show()
+        both("large-unreachable")
+        assertTrue(stage.has("today-trouble"))
+        toggle()
+        assertEquals("Bewölkt, ab 14 Uhr Regen, 4°. Stundenplan nicht erreichbar, Stand 07:40", spoken())
+        stage.change { today = day(weather = null, rows = emptyList(), free = false, unreadable = unreachable) }
+        assertEquals("Stundenplan nicht erreichbar, Stand 07:40", spoken())
+        capture("large-unreachable-only-bar")
+        stage.change { today = day(rows = school, unreadable = unreachable) }
+        capture("large-unreachable-school-bar")
     }
 
     @Test fun darkFullDay() { stage.dark = true; stage.talk(1); stage.today = day(rows = school, unreadable = unreachable); stage.show(); both("dark") }

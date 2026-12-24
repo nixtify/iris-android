@@ -8,6 +8,8 @@ import java.time.ZoneId
 /** What is known about the day, part by part. A part nobody has asked for yet is [Reading.Loading]. */
 data class Today(val parts: Map<Part, Reading> = emptyMap()) {
     operator fun get(part: Part): Reading = parts[part] ?: Reading.Loading
+    /** Whether every part has been read as far as [day], or cannot be: the app may have been left open since before that. */
+    fun readFor(day: LocalDate, parts: Collection<Part> = Part.entries) = parts.none { part -> this[part].let { it == Reading.Loading || it is Reading.Known && it.last < day } }
     fun with(part: Part, reading: Reading) = Today(parts + (part to reading))
 }
 
@@ -22,7 +24,8 @@ sealed interface Reading {
     data object Loading : Reading
     /** The user never set it up, so nobody misses it. */
     data object NotSetUp : Reading
-    data class Known(override val entries: List<DayEntry>, val asOf: Instant) : Reading
+    /** @param last the last day it tells about; about a later one it knows nothing. */
+    data class Known(override val entries: List<DayEntry>, val asOf: Instant, val last: LocalDate = LocalDate.MAX) : Reading
     /** It is set up and could not be read; [last] is what it said before, if it did since the app started. */
     data class Unreadable(val why: Why, val last: Known? = null) : Reading {
         override val entries: List<DayEntry> get() = last?.entries.orEmpty()
@@ -52,6 +55,12 @@ sealed interface Time {
 internal fun DayEntry.day(zone: ZoneId): LocalDate = when (time) {
     is Time.At -> time.begin.atZone(zone).toLocalDate()
     is Time.On -> time.day
+}
+
+/** Whether any of it lies in [day], also when it began before. */
+internal fun DayEntry.touches(day: LocalDate, zone: ZoneId): Boolean = when (time) {
+    is Time.At -> day(zone) == day || day(zone) < day && time.end != null && time.end > day.atStartOfDay(zone).toInstant()
+    is Time.On -> day in time.day..time.last
 }
 
 /** From when on an entry with a time is no longer what comes next: a moment once it is there, the rest when it is mostly over. */
