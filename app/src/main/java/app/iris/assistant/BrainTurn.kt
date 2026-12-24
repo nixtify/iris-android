@@ -7,6 +7,7 @@ import app.iris.brain.Understanding
 import app.iris.log.IrisLog
 import java.time.LocalDate
 import java.util.Locale
+import org.stypox.dicio.iris.agent.Situation
 import org.stypox.dicio.iris.dialog.Carry
 import org.stypox.dicio.iris.dialog.Ellipsis
 import org.stypox.dicio.iris.dialog.FrameBuilder
@@ -34,10 +35,10 @@ internal class BrainTurn(
      * Whether [text] only points back at what the phone just answered ("und übermorgen?", "die dritte", "nochmal"). The model does not know
      * that answer, and the core judges a sentence without the conversation, so it would take these for something new.
      */
-    suspend fun refersBack(text: String): Boolean {
+    suspend fun refersBack(text: String, lang: String): Boolean {
         if (!conv.phoneAnswered) return false
         val dialog = conv.dialog
-        val act = BrainRuntime.understand(context, dialog.brainContext(), text)?.act ?: return false
+        val act = BrainRuntime.understand(context, dialog.brainContext().copy(lang = lang), text)?.takeUnless { it.rulesOut }?.act ?: return false
         return act.p >= NET_MIN_CONFIDENCE && when (act.label) {
             "op_revise" -> dialog.lastFrameFresh() != null
             "op_list" -> dialog.brainContext().shown.isNotEmpty()
@@ -52,7 +53,7 @@ internal class BrainTurn(
         val dialog = conv.dialog
         val open = conv.pending; conv.pending = null
         val (exp, slot) = questions.expectation(open)
-        var u = BrainRuntime.understand(context, dialog.brainContext(exp, slot), text)
+        var u = BrainRuntime.understand(context, dialog.brainContext(exp, slot).copy(lang = lang), text)
             ?: return Reply(if (de) "Das Netz konnte nicht geladen werden." else "The network could not be loaded.", ok = false).also { log.route = "error"; log.reason = "net_unavailable"; log.netPath = "net unavailable" }
         // A whole new question while one of ours is open ("Brauche ich heute einen Regenschirm?" after "Für welche Stadt?"):
         // the network, asked without the open question, knows what it is; then the question is dropped.
@@ -65,6 +66,7 @@ internal class BrainTurn(
         val heads = u.heads.filterValues { it.p >= 0.5f && it.label != "none" }.mapValues { it.value.label }
         log.netHeads = (if (exp.isNotEmpty()) "expect=$exp${if (slot.isNotEmpty()) ":$slot" else ""} " else "") + heads.entries.joinToString(" ") { "${it.key}=${it.value}" } + " | ctx: " + dialog.summary(exp, slot)
         log.netPath = "net"
+        if (u.rulesOut) ruledOut(open, u.act.label, text, lang, say)?.let { return it }
         val online = AiConsent.given(context)
         val lastLabel = dialog.lastFrameFresh()?.label
         val act = u.act
@@ -110,6 +112,18 @@ internal class BrainTurn(
         }
     }
 
+    /**
+     * "Nicht die erste", "nicht nach Köln", "nicht nochmal": what is found in [text] is just what is not meant, so nothing is done with it.
+     * The open question is asked again, also when only one option is left; a request of its own starts afresh. Null: the turn goes on.
+     */
+    private suspend fun ruledOut(open: Pending?, act: String, text: String, lang: String, say: Say): Reply? = when {
+        act == "op_deny" -> null
+        open != null && !act.startsWith("op_") && act != "none" -> { log.netPath = "question dropped for a new request"; questions.rerun(text) }
+        open != null -> { log.netPath = "answer rules out"; log.netPlan = act; questions.again(open, lang == "de", say) }
+        act in POINTS_BACK -> { log.netPath = "rules out"; log.netPlan = act; Reply(say(Situation.DIALOG_CANCELLED, emptyMap())) }
+        else -> null
+    }
+
     /** The network is not sure: ask back between two near candidates, say what is missing, or hand over to the online AI (only with consent). */
     private suspend fun unsure(u: Understanding, text: String, lang: String, online: Boolean): Reply {
         val de = lang == "de"
@@ -143,6 +157,8 @@ internal class BrainTurn(
     private companion object {
         /** Below this the network is not sure enough to act: a question back, or the online AI (only with the user's consent). */
         const val NET_MIN_CONFIDENCE = 0.60f
+        /** What does something again, or with something else, because of an earlier turn. */
+        val POINTS_BACK = setOf("op_repeat", "op_revise", "op_pick")
         val OWN_TOPICS = Regex("(?iu)\\b(wecker|timer|erinner\\w*|termin\\w*|kalender|wetter|stundenplan|stunde|hausaufgabe\\w*|raum|anime|folge|lied|song|musik|anruf\\w*|ruf\\w* an|navig\\w*|aufgabe\\w*|liste|notiz|alarm|reminder|weather|timetable|lesson|homework|calendar|appointment|call|navigate|task|note)\\b")
     }
 }
