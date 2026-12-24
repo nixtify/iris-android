@@ -20,9 +20,15 @@ class BrainBridgeTest : StringSpec({
         Understanding.parse("""{"acts":[],"heads":{}}""") shouldBe null
     }
 
+    "what a sentence rules out is read, and an answer without the field rules out nothing" {
+        val pick = """"acts":[{"label":"op_pick","p":0.99}],"heads":{}"""
+        Understanding.parse("""{$pick,"rules_out":true}""")!!.rulesOut shouldBe true
+        Understanding.parse("""{$pick}""")!!.rulesOut shouldBe false
+    }
+
     "the conversation is sent with every field the core reads" {
         val o = JSONObject(BrainContext(last = "school_next_lesson", last2 = "weather", shown = "lesson", titles = listOf("Mathe", "Englisch"), focus = 0,
-            has = listOf("date"), age = 1, expect = "slot", slot = "time").toJson())
+            has = listOf("date"), age = 1, expect = "slot", slot = "time", lang = "de").toJson())
         o.getString("last") shouldBe "school_next_lesson"
         o.getString("last2") shouldBe "weather"
         o.getString("shown") shouldBe "lesson"
@@ -32,6 +38,7 @@ class BrainBridgeTest : StringSpec({
         o.getInt("age") shouldBe 1
         o.getString("expect") shouldBe "slot"
         o.getString("slot") shouldBe "time"
+        o.getString("lang") shouldBe "de"
     }
 
     "an empty conversation has no focus" {

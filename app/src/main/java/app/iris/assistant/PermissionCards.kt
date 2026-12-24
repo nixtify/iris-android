@@ -57,6 +57,8 @@ internal class PermissionCards(private val context: Context) {
         return when {
             kind == null -> null
             result.optString("error") == "denied" && denied -> RingFinding(kind, RingOutcome.NOT_SET, steps = steps)
+            // The core asks whether a timer is noticed and does not know that the steps have a channel of their own: it only says that it failed.
+            steps && result.optString("error") == "failed" && !RingAccess(context).notificationsAllowed(kind, steps = true) -> RingFinding(kind, RingOutcome.NOT_SET, steps = true)
             result.has("will_ring") && !result.optBoolean("will_ring") -> RingFinding(kind, RingOutcome.SILENT, refused = !denied, steps)
             result.optBoolean("may_ring_late") -> RingFinding(kind, RingOutcome.LATE, steps = steps)
             else -> null
