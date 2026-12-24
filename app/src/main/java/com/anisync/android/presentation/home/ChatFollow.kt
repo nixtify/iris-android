@@ -8,6 +8,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
@@ -41,7 +43,10 @@ class ChatFollow {
 }
 
 @Composable
-fun rememberChatFollow(): ChatFollow = remember { ChatFollow() }
+fun rememberChatFollow(): ChatFollow = rememberSaveable(saver = Kept) { ChatFollow() }
+
+/** Whoever reads further up is still there when the phone was turned. */
+private val Kept = Saver<ChatFollow, Boolean>({ it.following }, { ChatFollow().apply { following = it } })
 
 /**
  * Keeps a chat list that is laid out from the bottom (newest line at index 0, `reverseLayout = true`) on its newest line.

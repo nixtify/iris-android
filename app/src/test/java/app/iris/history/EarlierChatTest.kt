@@ -105,6 +105,45 @@ class EarlierChatTest {
         assertEquals("Schule", chat.lines.first().opens?.title)
     }
 
+    /** Opening the history may take longer than the user takes to write. */
+    @Test fun whatIsSaidBeforeTheHistoryIsOpenIsNotEarlier() {
+        val history = InventedHistory.ofThree()
+        val gate = CompletableDeferred<Unit>().also { history.gate = it }
+        val chat = chat(history)
+        val line = Line(0, Speaker.USER, "Guten Morgen")
+        val now = history.talk("now", "Jetzt", Instant.now(), "Guten Morgen")
+        chat.said(line, now, history.places, emptyList())
+        history.gate = null; gate.complete(Unit)
+        assertEquals("another talk begins with it", "Jetzt", line.opens?.title)
+        assertEquals(State.WAITING, chat.state)
+        chat.load()
+        assertEquals("Schule", chat.lines.first().opens?.title)
+    }
+
+    @Test fun aTalkThatGoesOnBeforeTheHistoryIsOpenIsNotCutInTwo() {
+        val history = InventedHistory.ofThree()
+        val gate = CompletableDeferred<Unit>().also { history.gate = it }
+        val chat = chat(history)
+        val line = Line(0, Speaker.USER, "Und danach?")
+        chat.said(line, history.lastTalk, history.next(), emptyList())
+        history.gate = null; gate.complete(Unit)
+        assertNull(line.opens)
+        chat.load()
+        assertEquals("the rest of it is a pull away", "Schule", chat.lines.first().opens?.title)
+    }
+
+    @Test fun aTalkThatWasDeletedMeanwhileIsNotTheEnd() {
+        val history = InventedHistory.ofThree()
+        val chat = chat(history)
+        history.forget("c")
+        chat.load()
+        assertEquals("the one before it comes", 2, chat.lines.size)
+        assertEquals(State.WAITING, chat.state)
+        history.forget("a")
+        chat.load()
+        assertEquals("nothing is left", State.ALL, chat.state)
+    }
+
     @Test fun aReadThatFailsLeavesWhatIsThereAndCanBeTriedAgain() {
         val history = InventedHistory.ofThree()
         val chat = chat(history)

@@ -10,7 +10,9 @@ import kotlinx.coroutines.CompletableDeferred
 class InventedHistory : ChatHistory {
     override var keeps = true
     private val talks = mutableListOf<Pair<PastTalk, List<PastMessage>>>()
-    private var places = 0L
+    var places = 0L
+        private set
+    val lastTalk: PastTalk get() = talks.last().first
     /** The next reads fail. */
     var fails = 0
     /** Reads wait for it. */
@@ -29,6 +31,8 @@ class InventedHistory : ChatHistory {
 
     fun next() = ++places
 
+    fun forget(id: String) { talks.removeAll { it.first.id == id } }
+
     private suspend fun read(what: String) {
         reads += what
         gate?.await()
@@ -42,7 +46,7 @@ class InventedHistory : ChatHistory {
 
     override suspend fun page(id: String, place: Long?, count: Int): PastPage {
         read("$id before $place")
-        val all = talks.first { it.first.id == id }.second.filter { it.place < (place ?: Long.MAX_VALUE) }
+        val all = talks.firstOrNull { it.first.id == id }?.second.orEmpty().filter { it.place < (place ?: Long.MAX_VALUE) }
         return PastPage(all.takeLast(count), all.size > count)
     }
 

@@ -50,6 +50,9 @@ class EarlierChat(private val history: ChatHistory, private val scope: Coroutine
     private var from: Long? = null
     /** The talk of the newest message there is, on screen or not. */
     private var newest: String? = null
+    /** Whether [newest] is known. Until then nobody can say whether something said begins another talk, and it waits in [unjudged]. */
+    private var looked = false
+    private val unjudged = mutableListOf<() -> Unit>()
     private var job: Job? = null
 
     /** Whether the user can ask for more now. */
@@ -60,8 +63,9 @@ class EarlierChat(private val history: ChatHistory, private val scope: Coroutine
         if (!keeps || state != State.NOTHING || job?.isActive == true) return
         job = scope.launch {
             attempt {
-                talk = history.talkBefore(from)
-                if (newest == null) newest = talk?.id
+                // something may be said while the history is being opened, and that is not earlier
+                do { val asked = from; talk = history.talkBefore(asked) } while (asked != from)
+                known(talk)
                 if (talk != null) state = State.WAITING
             }
         }
@@ -81,6 +85,7 @@ class EarlierChat(private val history: ChatHistory, private val scope: Coroutine
         job = null
         loaded.clear()
         talk = null; from = null; newest = null
+        looked = false; unjudged.clear()
         state = State.NOTHING
         look()
     }
@@ -91,6 +96,18 @@ class EarlierChat(private val history: ChatHistory, private val scope: Coroutine
      */
     fun said(line: Line, now: PastTalk, place: Long, above: List<Line>) {
         if (from == null) from = place
+        if (looked) judge(line, now, above) else above.toList().let { then -> unjudged += { judge(line, now, then) } }
+    }
+
+    private fun known(last: PastTalk?) {
+        if (looked) return
+        looked = true
+        newest = last?.id
+        unjudged.forEach { it() }
+        unjudged.clear()
+    }
+
+    private fun judge(line: Line, now: PastTalk, above: List<Line>) {
         if (now.id != newest) {
             line.opens = TalkStart(now.startedAt, now.title ?: line.text)
             above.forEach { it.past = true }
@@ -106,23 +123,26 @@ class EarlierChat(private val history: ChatHistory, private val scope: Coroutine
     }
 
     private suspend fun readOn(asked: Boolean) {
-        val here = talk ?: history.talkBefore(from)
-        if (here == null) { state = if (loaded.isEmpty()) State.NOTHING else State.ALL; return }
-        talk = here
-        val page = history.page(here.id, from, size)
-        val lines = page.messages.map(::lineOf)
-        val first = lines.firstOrNull()
-        if (first != null) {
-            if (!page.earlier) first.opens = TalkStart(here.startedAt, here.title ?: first.text)
-            beforeLines()
-            loaded.addAll(0, lines)
-            from = page.messages.first().place
-            if (asked) brought++
+        var here = talk ?: history.talkBefore(from)
+        known(here)
+        var page = here?.let { history.page(it.id, from, size) }
+        // deleted since it was found: then the one before it
+        while (page != null && page.messages.isEmpty()) {
+            val gone = here?.id
+            here = history.talkBefore(from)?.takeIf { it.id != gone }
+            page = here?.let { history.page(it.id, from, size) }
         }
-        if (page.earlier && first != null) { state = State.GOES_ON; return }
+        talk = here
+        if (here == null || page == null) { state = if (loaded.isEmpty()) State.NOTHING else State.ALL; return }
+        val lines = page.messages.map(::lineOf)
+        if (!page.earlier) lines.first().let { it.opens = TalkStart(here.startedAt, here.title ?: it.text) }
+        beforeLines()
+        loaded.addAll(0, lines)
+        from = page.messages.first().place
+        if (asked) brought++
+        if (page.earlier) { state = State.GOES_ON; return }
         talk = null
-        // Without a message to go on from, the same talk would come again.
-        if (first != null) talk = history.talkBefore(from)
+        talk = history.talkBefore(from)
         state = if (talk == null) State.ALL else State.WAITING
     }
 

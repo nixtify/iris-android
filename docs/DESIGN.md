@@ -223,7 +223,8 @@ Regeln:
 **Trenner** [steht, sichtbar ab J6a2]: `TalkDivider`, 32 dp, Linie in `outlineVariant`, Text `labelMedium` mittig: "Gestern, 18:20 · Schule".
 Er steht über dem ersten Element jedes Gesprächs und nennt Zeit und Titel des Themas. Solange das Thema noch keinen
 Titel hat, steht dort der vorläufige aus der ersten Nachricht. Über dem Gespräch von jetzt steht er nur, wenn darüber noch
-etwas anderes steht. Für TalkBack ist er eine Überschrift. Karten über dem Trenner haben nichts mehr zum Tippen (`LocalCardsLive`).
+etwas anderes steht. Für TalkBack ist er eine Überschrift. Karten über dem Trenner haben nichts mehr zum Tippen
+(`LocalCardsLive`); was unter einer Antwort hilft, die nicht kam ("KI-Einstellungen öffnen"), bleibt.
 
 ## 5. Kopfbereich: Heute und Kopfleiste
 
@@ -621,7 +622,7 @@ erst nach.
   über dem aktuellen mit seinem Trenner, der Kopf klappt ein, die Liste bleibt dort stehen, wo der Finger losließ. Ist der
   Chat dafür zu kurz, gleitet er von dort an seinen neuen Platz.
 - Ab dem vollen Kreis steht "Jetzt loslassen" darunter, damit es nicht nur an der Farbe hängt. Nimmt das System den Finger
-  weg (Anruf, Zurück-Geste), zählt das nicht als Loslassen. Ein Wurf löst nichts aus.
+  weg (Anruf, Zurück-Geste), zählt das nicht als Loslassen. Der Schwung nach dem Loslassen löst nichts aus.
 - In "Reduziert" bleibt der Chat beim Ziehen stehen, nur der Kreis füllt sich.
 - Die Zeile zeigt auch, was sonst gilt: "Frühere Nachrichten werden geladen", "… ließen sich nicht laden" mit "Nochmal
   versuchen", am Ende "Das ist alles".
