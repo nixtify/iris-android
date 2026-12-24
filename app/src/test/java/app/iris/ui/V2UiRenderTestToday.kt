@@ -11,8 +11,10 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import app.iris.skills.WeatherService
@@ -68,6 +70,29 @@ class V2UiRenderTestToday {
         compose.onNodeWithTag("today-day").performClick()
         assertEquals("a tap on the weather asks for the week", 1, stage.weeks)
     }
+
+    private fun laidOut(text: String): TextLayoutResult = mutableListOf<TextLayoutResult>().also { layouts ->
+        compose.onNodeWithText(text, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+    }.single()
+
+    @Test @Config(qualifiers = "de-rDE-w360dp-h740dp-xhdpi") fun theTimeOfTheAlarmIsNotCutOffWithLargeText() {
+        stage.fontScale = 1.6f
+        stage.glance = day(weather = null, events = null)
+        stage.show()
+        assertFalse(laidOut("Nächster Wecker 06:30 Uhr").hasVisualOverflow)
+    }
+
+    private fun theRangeLeavesRoomForTheDate(fontScale: Float) {
+        stage.fontScale = fontScale
+        stage.glance = day(weather = TodayStage.Cloudy.copy(temperature = "-12° / 24°", range = null, temperatureIsRange = true))
+        stage.show()
+        assertOpen()
+        val text = laidOut("Mittwoch, 23. Dezember")
+        val lines = (0 until text.lineCount).map { text.layoutInput.text.substring(text.getLineStart(it), text.getLineEnd(it)) }
+        assertTrue("whole words: $lines", lines.dropLast(1).all { it.endsWith(" ") })
+    }
+    @Test @Config(qualifiers = "de-rDE-w360dp-h740dp-xhdpi") fun theRangeOfADayLeavesRoomForItsDate() = theRangeLeavesRoomForTheDate(1.6f)
+    @Test @Config(qualifiers = "de-rDE-w320dp-h640dp-xhdpi") fun alsoOnANarrowPhone() = theRangeLeavesRoomForTheDate(1.3f)
 
     @Test fun aFreeDayIsSaidAndAMissingForecastExplained() {
         stage.glance = day(weather = null, events = emptyList(), alarm = null).copy(weatherNotice = WeatherService.Notice.STALE)

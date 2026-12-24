@@ -43,6 +43,7 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.toShape
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.Dp
 import com.anisync.android.presentation.components.orion.orionTonal
 import com.anisync.android.presentation.home.cards.entryIcon
@@ -168,7 +169,7 @@ private class EditorFields(page: Editing, lists: List<String>, defaultList: Stri
  * its list, with the existing lists one tap away; a timer takes hours, minutes and seconds. Save stays reachable at the bottom.
  */
 @Composable
-internal fun EntryEditor(page: Editing, title: String, lists: List<String>, topInset: Dp, onBack: () -> Unit, onDelete: (() -> Unit)?, onSave: (LocalEntry) -> Unit, onSaveAll: (List<LocalEntry>) -> Unit) {
+internal fun EntryEditor(page: Editing, title: String, lists: List<String>, topInset: Dp, onBack: () -> Unit, onDelete: (() -> Unit)?, onSave: (LocalEntry) -> Unit, onSaveAll: (List<LocalEntry>) -> Unit, onFooter: (heightPx: Int) -> Unit = {}) {
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
     val zone = remember { ZoneId.systemDefault() }
@@ -249,7 +250,7 @@ internal fun EntryEditor(page: Editing, title: String, lists: List<String>, topI
                 }
             }
         }
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.onSizeChanged { onFooter(it.height) }.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             fields.error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("entry-error")) }
             OrionCtaButton(stringResource(R.string.local_save), onClick = {
                 val result = fields.entries() ?: return@OrionCtaButton
