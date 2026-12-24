@@ -66,6 +66,7 @@ import androidx.compose.material.icons.outlined.Star
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -115,7 +116,7 @@ fun SettingsScreen(
 @Composable
 internal fun SettingsHub(onCategorySelected: (SettingsCategory) -> Unit, onBackClick: () -> Unit, cacheSize: String,
     modifier: Modifier = Modifier, selectedCategory: SettingsCategory? = null) {
-    var searchQuery by remember { mutableStateOf("") }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
     SettingsScreenScaffold(
         title = stringResource(R.string.settings),
         onBackClick = onBackClick,

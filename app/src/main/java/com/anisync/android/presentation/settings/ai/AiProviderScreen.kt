@@ -247,7 +247,7 @@ private fun Organizing(paused: Boolean, open: (AiSheet) -> Unit) {
 @Composable
 private fun RulesDialog(onDone: () -> Unit) {
     val context = LocalContext.current
-    var draft by remember { mutableStateOf(IrisCloudPreferences.aiRules(context)) }
+    var draft by rememberSaveable { mutableStateOf(IrisCloudPreferences.aiRules(context)) }
     IrisDialog(
         title = stringResource(R.string.ai_rules_title),
         confirmLabel = stringResource(R.string.ai_rules_save), cancelLabel = stringResource(android.R.string.cancel), confirmEnabled = true,
