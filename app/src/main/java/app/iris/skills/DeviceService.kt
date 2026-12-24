@@ -4,11 +4,8 @@ import android.app.SearchManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.media.AudioManager
 import android.net.Uri
 import android.os.BatteryManager
-import android.provider.MediaStore
-import android.view.KeyEvent
 import java.util.Locale
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -16,9 +13,8 @@ import org.stypox.dicio.iris.actions.ExtraCommand
 import org.stypox.dicio.iris.actions.ExtraKind
 
 /**
- * Small things the phone can do on request: battery, web search, opening a website, media keys, music
- * and task hand-over. Each reply says only what is true: when Iris hands something to another app and Android gives
- * no receipt, the reply says "handed over", not "done".
+ * Small things the phone can do on request: battery, web search, opening a website and task hand-over. Each reply says only what
+ * is true: when Iris hands something to another app and Android gives no receipt, the reply says "handed over", not "done".
  */
 class DeviceService(private val context: Context) {
     private val tasks = CalDavTasks(context)
@@ -26,11 +22,9 @@ class DeviceService(private val context: Context) {
     suspend fun run(command: ExtraCommand, locale: Locale): String {
         val en = locale.language != "de"
         return when (command.kind) {
-            ExtraKind.BATTERY, ExtraKind.CALCULATE -> error("${command.kind} is a capability (app.iris.capabilities)")
+            ExtraKind.BATTERY, ExtraKind.CALCULATE, ExtraKind.MEDIA, ExtraKind.MUSIC -> error("${command.kind} is a capability (app.iris.capabilities)")
             ExtraKind.SEARCH -> search(command, en)
             ExtraKind.WEBSITE -> website(command.text, en)
-            ExtraKind.MEDIA -> media(command.text, en)
-            ExtraKind.MUSIC -> music(command.text, en)
             ExtraKind.TASK -> task(command.text, en)
             ExtraKind.NOTIFICATIONS -> notifications(command.text, en)
         }
@@ -106,16 +100,6 @@ class DeviceService(private val context: Context) {
         val ok = start(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         return if (ok) (if (en) "Opened $target." else "$target wurde geöffnet.")
         else (if (en) "No app could open $target." else "Keine App konnte $target öffnen.")
-    }
-
-    private fun media(action: String, en: Boolean): String =
-        app.iris.local.DeviceControls(context).media(action, !en).text
-
-    private fun music(query: String, en: Boolean): String {
-        if (query.isBlank()) return media("play", en)
-        val intent = Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH).putExtra(SearchManager.QUERY, query)
-        return if (start(intent)) (if (en) "Asked your music app to play \"$query\". It decides what that finds." else "Deine Musik-App wurde gebeten, \"$query\" abzuspielen. Sie entscheidet, was sie findet.")
-        else (if (en) "No music app answered that request." else "Keine Musik-App hat diese Anfrage angenommen.")
     }
 
     /** Adds the task on the user's CalDAV server if one is set up (and says so only on a real 201); otherwise hands it to Tasks.org. */

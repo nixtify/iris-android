@@ -2,6 +2,7 @@ package app.iris.ui
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
+import app.iris.capabilities.HiltTestApp
 import app.iris.agent.AgentSettings.Mode
 import app.iris.agent.AiMode
 import app.iris.agent.FakeModel
@@ -31,7 +32,7 @@ import org.stypox.dicio.iris.shortcuts.UserActionType
 
 /** A question of the model stays open while the user talks on, until it is answered or dismissed, also when the model is gone. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class)
+@Config(sdk = [35], application = HiltTestApp::class)
 class AgentOpenQuestionTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)

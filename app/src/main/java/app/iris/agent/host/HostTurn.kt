@@ -72,8 +72,9 @@ class HostTurn(context: Context, val lang: String, private val view: TurnView = 
     /** Shows [card] with the answer; null shows nothing. */
     fun show(card: ChatCard?) { card?.let { shown += it; current.get()?.cards?.add(it) } }
 
-    /** Shows [card] at once, because the app it belongs to is about to cover the conversation. After [stop] the next line is already there. */
-    fun showLeaving(card: ChatCard) { left = true; show(card); if (!stopped) view.leaving(card) }
+    /** Another app is about to cover the conversation, so [cards] are shown at once. After [stop] the next line is already there. */
+    fun leave(cards: List<ChatCard>) { left = true; for (card in cards) { show(card); if (!stopped) view.leaving(card) } }
+    fun showLeaving(card: ChatCard) = leave(listOf(card))
 
     /** Another app took the screen for this turn. */
     @Volatile private var left = false
