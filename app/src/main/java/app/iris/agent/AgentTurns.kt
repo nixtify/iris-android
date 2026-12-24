@@ -30,7 +30,7 @@ internal class AgentParts(val core: IrisCore, val http: AgentHttp, val actions: 
  *
  * A turn that is cancelled stops its request to the model and its lookups; an action that changes something and already runs is
  * finished, because half an action is worse than a late answer. The cancelled caller returns when the core let go, and only then the
- * next turn begins.
+ * next turn begins. What the turn still wants to ask by then is closed: nobody has seen it, so no yes can mean it.
  */
 internal class AgentTurns(private val load: () -> AgentParts?) {
     constructor(context: Context) : this({ CoreBridge.agent(context) })
@@ -38,23 +38,11 @@ internal class AgentTurns(private val load: () -> AgentParts?) {
     private val one = Mutex()
     /** The core's calls outlive the caller that started them. */
     private val calls = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    /** Counts the turns: a question is only dropped while its turn is still the last one. */
-    @Volatile private var begun = 0
 
     /** One request (`agent_turn`), or null when the core cannot be loaded. */
     suspend fun turn(request: JSONObject, host: HostTurn): AgentResult? = run(host) { it.agentTurn(request.toString()) }
 
-    /** The user's answer to the action the last turn asked about (`agent_confirm`). */
-    suspend fun confirm(yes: Boolean, host: HostTurn): AgentResult? = run(host) { it.agentConfirm(yes) }
-
-    /** The action the last turn asked about is not wanted any more. Returns at once; a turn that begins before the core heard of it replaces the question anyway. */
-    fun drop() {
-        val asked = begun
-        calls.launch { one.withLock { if (begun == asked) try { load()?.core?.agentCancel() } catch (e: Throwable) { CoreBridge.agentFailed(e) } } }
-    }
-
     private suspend fun run(host: HostTurn, call: (IrisCore) -> String): AgentResult? = one.withLock {
-        begun++
         val parts = withContext(Dispatchers.IO) { load() } ?: return null
         host.end = currentCoroutineContext()[LineEnd]
         parts.actions.turn = host
@@ -64,7 +52,10 @@ internal class AgentTurns(private val load: () -> AgentParts?) {
             running.await()
         } catch (e: CancellationException) {
             parts.http.stop(); host.stop()
-            withContext(NonCancellable) { running.join() }
+            withContext(NonCancellable) {
+                val unseen = running.await() as? AgentResult.Confirm ?: return@withContext
+                calls.launch { runCatching { parts.core.agentCancel(unseen.question.id) }.onFailure(CoreBridge::agentFailed) }.join()
+            }
             throw e
         }
     }

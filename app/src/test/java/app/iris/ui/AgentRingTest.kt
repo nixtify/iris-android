@@ -157,8 +157,8 @@ class AgentRingTest {
         val question = assistant.say("Timer auf fünf Minuten, und lösch die Beispielnotiz")
         assertTrue(question.text, question.text.contains("Beispielnotiz") && assistant.awaitingAnswer)
         assertEquals(setOf(RingFinding(EntryKind.TIMER, RingOutcome.NOT_SET)), ring(question))
-        model.says("Die Notiz ist weg.")
-        assertEquals(null, ring(assistant.say("Ja")))
+        model.decides("yes", "note.remove"); model.says("Die Notiz ist weg.")
+        assertEquals(null, ring(assistant.say("Ja, löschen")))
     }
 
     /** Without the model the core writes the sentence itself; the card is the same. */

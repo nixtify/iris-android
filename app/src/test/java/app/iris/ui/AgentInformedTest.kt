@@ -63,7 +63,7 @@ class AgentInformedTest {
         assertEquals("Soll ich mir merken: „$fact“?", reply.text)
         assertTrue(assistant.awaitingAnswer)
         assertEquals("", kept())
-        model.says("Gut, dann nicht.")
+        model.decides("no"); model.says("Gut, dann nicht.")
         assistant.say("Nein")
         assertEquals("", kept())
     }
@@ -104,7 +104,7 @@ class AgentInformedTest {
         val question = assistant.say("Antworte dem Garagencode mit Ja")
         assertTrue(question.text, sender in question.text)
         assertEquals(true, question.informed)
-        model.says("Gut, dann nicht.")
+        model.decides("no"); model.says("Gut, dann nicht.")
         assertEquals("Gut, dann nicht.", assistant.say("Nein").text)
         remembers("Garagencode ist 0000")
         assertAsked("Garagencode ist 0000", assistant.say("Danke"))

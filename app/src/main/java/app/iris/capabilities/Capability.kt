@@ -32,6 +32,9 @@ internal interface Capability {
 
     suspend fun run(args: HostArgs): HostResult
 
-    /** Whether this call waits for the user's yes although its action does not always need one. */
-    suspend fun asksFirst(args: HostArgs): Boolean = false
+    /**
+     * What this call is about, before it happens. An action that needs the user's yes looks up the real thing here, so that the
+     * question names it, and [run] then touches only what has exactly that name.
+     */
+    suspend fun prepare(args: HostArgs): Prepared = Prepared.Ready()
 }

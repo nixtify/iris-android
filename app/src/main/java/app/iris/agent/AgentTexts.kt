@@ -87,6 +87,12 @@ internal class AgentTexts(private val context: Context, private val lang: String
         }
     }
 
+    /** [question] with the words that count as a yes to it, when not every yes does. They are the core's own, so exactly they work. */
+    fun withYes(question: String, asked: AgentResult.Question): String = when (val yes = asked.yesText) {
+        null -> question
+        else -> say(if (asked.needsNamed) R.string.agent_ask_named else R.string.agent_ask_with_yes, question, yes)
+    }
+
     private fun day(raw: String): String {
         val day = runCatching { LocalDate.parse(raw) }.getOrNull() ?: return raw
         return when (day) {
@@ -142,7 +148,8 @@ internal class AgentTexts(private val context: Context, private val lang: String
     fun truncated(): String = say(R.string.agent_truncated)
     fun onlyTalks(): String = say(R.string.agent_only_talks, service())
     fun declined(): String = say(R.string.agent_confirm_no)
-    fun yesOrNo(question: String): String = say(R.string.agent_ask_again) + " " + question
+    /** The user said yes, and nobody could check it: [why]. */
+    fun notCarriedOut(why: String): String = say(R.string.agent_confirm_unchecked, why)
     /** Told to the model in place of an answer that stays on the phone: only which [action] shows the same, so that it can look for itself. */
     fun answeredOnThePhone(action: String?): String = if (action == null) say(R.string.agent_history_hidden) else say(R.string.agent_history_hidden_action, action)
 }

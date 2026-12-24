@@ -65,7 +65,11 @@
     <string name="agent_ask_memory_remember">Soll ich mir merken: „%1$s“?</string>
     <string name="agent_ask_memory_forget">Soll ich „%1$s“ vergessen?</string>
     <string name="agent_ask_generic">Soll ich das machen?</string>
-    <string name="agent_ask_again">Sag bitte ja oder nein.</string>
+    <!-- a question from above, and the words that count as a yes to it, which come from the core -->
+    <string name="agent_ask_with_yes">%1$s Sag dann „%2$s“.</string>
+    <string name="agent_ask_named">Ein einfaches Ja reicht hier nicht. %1$s Sag dann „%2$s“.</string>
+    <!-- a failure from below, after the user said yes -->
+    <string name="agent_confirm_unchecked">%1$s Ich habe es deshalb noch nicht gemacht, meine Frage ist noch offen.</string>
     <string name="agent_ask_favorite">Soll ich „%1$s“ ausführen?</string>
 
     <string name="agent_confirm_no">Okay, dann mache ich das nicht.</string>

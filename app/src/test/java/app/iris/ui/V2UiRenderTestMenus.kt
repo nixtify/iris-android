@@ -153,10 +153,11 @@ class V2UiRenderTestMenus {
         stage.drag(-300f)
         val before = stage.top("entry-REMINDER-6")
         compose.onNodeWithTag("entry-REMINDER-6").performTouchInput { down(center); moveBy(Offset(-width * .8f, 0f), 300); up() }
-        compose.waitUntil(5_000) { stage.store.get("REMINDER-6") == null }
+        // what is stored comes first, and the page reads it a moment later
+        compose.waitUntil(5_000) { stage.store.get("REMINDER-6") == null && !stage.has("entry-REMINDER-6") }
         assertEquals(BAR, header, .5f)
         compose.onNodeWithText(context.getString(R.string.local_undo)).performClick()
-        compose.waitUntil(5_000) { stage.store.get("REMINDER-6") != null }
+        compose.waitUntil(5_000) { stage.store.get("REMINDER-6") != null && stage.has("entry-REMINDER-6") }
         stage.settle()
         assertEquals(before, stage.top("entry-REMINDER-6"), .5f)
     }
