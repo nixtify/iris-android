@@ -639,7 +639,7 @@ Begriffe; sie bekommt kein eigenes Design.
 | Ansichten in der Vorschau | neu | 2.10 |
 | `DialItem` (Regler mit benannten Stufen) | neu, aus `AiLevelSlider` | 1.13c |
 | Unterseiten der Einstellungen mit Farbe und Symbol | Umbau: `SettingsScreenScaffold` findet das Aussehen heute nur über den Titel der Seite | 1.13c |
-| Snackbar auf Einstellungsseiten ("Rückgängig", "Jetzt verwenden") | neu im Gerüst `SettingsScreenScaffold` | 1.13c |
+| Snackbar auf Einstellungsseiten ("Rückgängig", "Jetzt verwenden") | im Gerüst `SettingsScreenScaffold` (`bar`); Löschen mit "Rückgängig" über `UndoBar` | 1.24, 1.13c |
 
 ## 13. Vorläufig entschieden
 

@@ -55,6 +55,15 @@
     <string name="local_required">Please enter a text.</string>
     <string name="local_deleted">Entry deleted</string>
     <string name="local_undo">Undo</string>
+    <string name="undo_failed">That could not be saved. Is the storage full?</string>
+    <plurals name="undo_deleted">
+        <item quantity="one">Entry deleted</item>
+        <item quantity="other">%1$d entries deleted</item>
+    </plurals>
+    <plurals name="undo_no_place">
+        <item quantity="one">The entry did not come back: something else has its name or phrase by now, or there is no more room.</item>
+        <item quantity="other">%1$d entries did not come back: something else has their name or phrase by now, or there is no more room.</item>
+    </plurals>
     <string name="local_notifications_blocked">Iris may not send notifications. Reminders and timers stay silent until you allow them.</string>
     <string name="local_allow_notifications">Allow</string>
     <string name="local_exact_info">Without permission for exact alarms, Android may deliver reminders a few minutes late.</string>

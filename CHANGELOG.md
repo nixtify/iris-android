@@ -24,6 +24,7 @@
 - **Thinking level per model.** For thinking models: model default, off (fastest, the start setting) or exactly the levels Venice lists for that model (for example low, high, max). Iris reads them from Venice's catalog, so a model that gains levels shows them on the next visit to the settings.
 - **Venice research model of its own,** without E2EE, with its own thinking level.
 - **What you tell Iris to remember stays.** A new fact never takes the place of an old one, a fact that is too long is refused instead of cut, and when the memory is full, Iris says so instead of dropping the oldest fact. On the Memory page your text waits until there is room. Swiping a fact or a favorite away deletes only this one, no longer the next ones too, and not before you let go. Every fact has a delete button.
+- **Deleted by mistake? Undo.** On the Memory and Favorites pages a bar at the bottom brings back what you just deleted, at its old place, also after “Forget everything”.
 
 # Iris 1.3.0
 
