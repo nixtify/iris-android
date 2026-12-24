@@ -34,7 +34,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.iris.skills.Glance
+import app.iris.today.DayNow
 import app.iris.ui.earlier.PullToEarlier
 import app.iris.ui.earlier.pullsEarlier
 import app.iris.ui.header.CollapsibleHeaderLayout
@@ -56,7 +56,7 @@ import kotlinx.coroutines.flow.drop
  */
 @Composable
 fun ChatWithToday(
-    glance: Glance?,
+    day: DayNow?,
     list: LazyListState,
     follow: ChatFollow,
     keyboard: Boolean,
@@ -70,7 +70,7 @@ fun ChatWithToday(
     modifier: Modifier = Modifier,
     content: @Composable (topPadding: Dp) -> Unit,
 ) {
-    val today = rememberToday(glance)
+    val today = day?.takeIf { it.saysSomething }
     val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val bar = statusBar + BarHeight
     val state = rememberTodayState(list, follow, today, keyboard, panel, bottomAtRest, bar, reopen)

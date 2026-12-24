@@ -23,6 +23,7 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import app.iris.assistant.ChatCard
+import app.iris.assistant.WeatherKind
 import app.iris.history.EarlierChat
 import app.iris.history.InventedHistory
 import app.iris.local.EntryKind
@@ -30,6 +31,7 @@ import app.iris.local.LocalEntry
 import app.iris.local.LocalStore
 import app.iris.local.SequenceStep
 import app.iris.local.TimerSequence
+import app.iris.skills.Glance
 import app.iris.ui.TodayStage
 import app.iris.ui.motion.MotionLevel
 import app.iris.ui.preview.PanelStage
@@ -69,7 +71,7 @@ class V2UiRenderTestEarlier {
         earlier = EarlierChat(history, MainScope()).also { it.look() }
         stage.earlier = earlier
         stage.start = 1L
-        stage.glance = TodayStage.day()
+        stage.today = TodayStage.day()
         stage.show()
     }
     private fun capture(name: String) {
@@ -125,7 +127,7 @@ class V2UiRenderTestEarlier {
             "shows" to { MediaListCard(ChatCard.MediaList("Heute", listOf(ChatCard.MediaList.Item("Beispielserie", "Folge 3", null, "https://example.org")))) },
             "timer" to { LocalItemsCard(ChatCard.LocalItems("Timer", listOf(ChatCard.LocalItems.Item(timer.id, "Nudeln", "", timer.dueAt)), kind = "TIMER")) {} },
             "sequence" to { LocalItemsCard(ChatCard.LocalItems("Timer", listOf(ChatCard.LocalItems.Item(sequence.id, "Abendessen", "", sequence.dueAt)), kind = "TIMER")) {} },
-            "day" to { GlanceCard(TodayStage.day(), onWeek = {}) },
+            "day" to { GlanceCard(Glance("Donnerstag, 24. Dezember", ChatCard.Weather("Musterstadt", "Heute", WeatherKind.CLOUD, "Bewölkt", "7°", "4° bis 9°", 20), TodayStage.Events, "06:30 Uhr"), onWeek = {}) },
             "access" to { NotificationAccessCard() },
         )
         var shown by mutableStateOf(0)

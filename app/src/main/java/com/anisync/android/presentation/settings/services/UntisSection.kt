@@ -50,7 +50,6 @@ fun UntisSection(state: ServicesUiState, viewModel: ServicesViewModel) {
     var server by rememberSaveable { mutableStateOf("") }
     var school by rememberSaveable { mutableStateOf("") }
     var user by rememberSaveable { mutableStateOf("") }
-    var password by rememberSaveable { mutableStateOf("") }
     // Server and school come from the chosen school. They are plain text rows until the user asks to type them: a password manager
     // then has no field there to put the user name into.
     var manual by rememberSaveable { mutableStateOf(false) }
@@ -77,9 +76,10 @@ fun UntisSection(state: ServicesUiState, viewModel: ServicesViewModel) {
             title = stringResource(R.string.services_section_school),
             confirmLabel = stringResource(R.string.untis_save),
             cancelLabel = stringResource(android.R.string.cancel),
-            confirmEnabled = !state.untisBusy && server.isNotBlank() && school.isNotBlank() && user.isNotBlank() && password.isNotBlank(),
-            onConfirm = { viewModel.saveUntis(server, school, user, password); password = ""; dialog = false },
-            onDismiss = { dialog = false },
+            confirmEnabled = !state.untisBusy && server.isNotBlank() && school.isNotBlank() && user.isNotBlank() && viewModel.untisPassword.isNotBlank(),
+            onConfirm = { viewModel.saveUntis(server, school, user); dialog = false },
+            onDismiss = { viewModel.untisPassword = ""; dialog = false },
+            secure = true,
         ) {
             val searchOpen = schoolMenu && state.untisSchools.isNotEmpty()
             ExposedDropdownMenuBox(expanded = searchOpen, onExpandedChange = { schoolMenu = it }) {
@@ -144,7 +144,7 @@ fun UntisSection(state: ServicesUiState, viewModel: ServicesViewModel) {
             }
             TextButton(onClick = { manual = !manual }) { Text(stringResource(if (manual) R.string.untis_manual_off else R.string.untis_manual_on)) }
             IrisTextField(user, { user = it }, stringResource(R.string.untis_user), autofillType = androidx.compose.ui.autofill.ContentType.Username)
-            IrisTextField(password, { password = it }, stringResource(R.string.untis_password), secret = true)
+            IrisTextField(viewModel.untisPassword, { viewModel.untisPassword = it }, stringResource(R.string.untis_password), secret = true)
         }
     }
 }

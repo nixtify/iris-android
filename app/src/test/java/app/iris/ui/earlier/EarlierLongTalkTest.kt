@@ -36,7 +36,7 @@ class EarlierLongTalkTest {
         val history = InventedHistory().apply { long("a", 5_000) }
         val earlier = EarlierChat(history, MainScope())
         stage.earlier = earlier
-        stage.glance = TodayStage.day()
+        stage.today = TodayStage.day()
         stage.show()
         val look = ms { earlier.look() }
         assertEquals("the start reads which talk there is and no message", listOf("talk before null"), history.reads)

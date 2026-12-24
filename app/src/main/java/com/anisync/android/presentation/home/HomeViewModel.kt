@@ -191,15 +191,7 @@ class HomeViewModel @Inject constructor(
     /** The conversation leaves the screen for good: a question nobody can see any more must not be answered by the next "ok". */
     override fun onCleared() { start.unwatch(); pauseInteraction(); assistant.cancelOpenQuestion(window) }
 
-    private val _glance = MutableStateFlow<app.iris.skills.Glance?>(null)
-    /** Today at a glance, shown as the big card above the conversation. */
-    val glance: StateFlow<app.iris.skills.Glance?> = _glance
-    fun refreshGlance() { viewModelScope.launch { _glance.value = runCatching { assistant.glance() }.getOrNull() } }
-
-    // A new forecast from Breezy Weather refreshes the visible overview without leaving and re-entering the app.
-    init { viewModelScope.launch { org.stypox.dicio.iris.weather.WeatherStore.changes(appContext).collect { refreshGlance() } } }
-
-    init { viewModelScope.launch { runCatching { voice.warmUp() } }; assistant.warmUpNlu(); refreshGlance() }
+    init { viewModelScope.launch { runCatching { voice.warmUp() } }; assistant.warmUpNlu() }
 
     /** Readings of the last sentence Iris was not sure about; shown as one thought cloud until one is tapped or the next line is sent. */
     var suggestions by mutableStateOf<List<app.iris.assistant.Clarifier.Offer>>(emptyList())

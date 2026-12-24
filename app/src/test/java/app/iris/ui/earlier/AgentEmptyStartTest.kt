@@ -24,6 +24,7 @@ import app.iris.history.ChatHistory
 import app.iris.history.InventedHistory
 import app.iris.history.NoHistory
 import app.iris.ui.ChatStage
+import app.iris.ui.TodayStage
 import app.iris.ui.preview.PanelPhase
 import com.anisync.android.data.AppSettings
 import com.anisync.android.presentation.components.alert.ProvideToastManager
@@ -64,7 +65,7 @@ class AgentEmptyStartTest {
         compose.setContent {
             CompositionLocalProvider(LocalAppSettings provides settings) {
                 AppTheme(darkTheme = false, dynamicColor = false) {
-                    ProvideToastManager(toasts) { Surface { Box(Modifier.fillMaxSize()) { HomeScreen({}, {}, {}, {}, viewModel = stage.chat) } } }
+                    ProvideToastManager(toasts) { Surface { Box(Modifier.fillMaxSize()) { HomeScreen({}, {}, {}, {}, viewModel = stage.chat, today = TodayStage.day()) } } }
                 }
             }
         }

@@ -13,7 +13,6 @@ import app.iris.skills.ContactsService
 import app.iris.skills.DeviceService
 import app.iris.skills.FavoritesService
 import app.iris.skills.Glance
-import app.iris.skills.OverviewService
 import app.iris.skills.Polite
 import app.iris.skills.SpokenLanguage
 import app.iris.skills.TrackerService
@@ -65,7 +64,6 @@ class Assistant internal constructor(
     private val weather = WeatherService(context)
     private val device = DeviceService(context)
     private val favoritesService = FavoritesService(context)
-    private val overview = OverviewService(context, alarms, weather)
     val contacts = ContactsService(context)
     /** The card of an app that is about to cover the conversation, shown before the answer is there. */
     val progress = MutableStateFlow<ChatCard?>(null)
@@ -92,8 +90,6 @@ class Assistant internal constructor(
     private val frames = FrameRunner(context, conv, log, status, ai, phone, answers, lookups, intents, school, anime, day, weather, device)
     private val questions = OpenQuestions(context, conv, log, intents, frames, calendarAnswers, anime, phone, answers, lookups, favorites, organizing, rerun = { respondInternal(it) })
     private val brain = BrainTurn(context, conv, log, ai, frames, questions, ShownAnswers(conv, log))
-
-    suspend fun glance(): Glance = overview.glance(Locale.getDefault().let { if (it.language == "de") Locale.GERMAN else Locale.ENGLISH })
 
     /** True while Iris has asked something back and waits for the answer (so voice mode can reopen the microphone). */
     val awaitingAnswer: Boolean get() = conv.awaitingAnswer || agent.asked() != null
@@ -241,7 +237,7 @@ class Assistant internal constructor(
         // Every request goes to the core's agent, which decides by the user's settings whether the model or the phone answers. Exact things
         // stay out of it: the answer to a question of the phone's own, a tapped reading, a phrase the user made up. So does, where the model
         // is only asked for what the phone does not understand, "und übermorgen?" after an answer of the phone.
-        if (conv.pending == null && conv.selectedOffer == null && (asked || !favorites.knows(text) && !(agent.balanced && !agent.waiting && brain.refersBack(text))))
+        if (conv.pending == null && conv.selectedOffer == null && (asked || !favorites.knows(text) && !(agent.balanced && !agent.waiting && brain.refersBack(text, lang))))
             agent.turn(input, lang)?.let { return it }
 
         // The phone answers. The Rust core's skills first: timers, reminders, lists, notes, alarms, the clock, undo and its own questions.
