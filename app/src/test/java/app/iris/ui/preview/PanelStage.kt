@@ -77,7 +77,7 @@ internal class PanelStage(private val compose: ComposeContentTestRule) {
                         Box(Modifier.padding(top = 64.dp)) { ConversationList(lines, PaddingValues(16.dp, 16.dp, 16.dp, below + 100.dp + inset), {}, {}, Modifier.fillMaxSize()) }
                         Text("Heute", Modifier.fillMaxWidth().height(64.dp).background(colors.background).padding(20.dp), color = colors.onSurface)
                         Column(Modifier.align(Alignment.BottomCenter)) {
-                            PreviewPanelSlot(asked, high - 64.dp - 80.dp - inset, keyboard, { taps += "yes $it" }, { taps += "no $it" }, Modifier.onSizeChanged { panel = it.height }.padding(horizontal = 16.dp).padding(bottom = 8.dp))
+                            PreviewPanelSlot(asked, high - 64.dp - 80.dp - inset, keyboard, { taps += "yes $it" }, { taps += "no $it" }, Modifier.onSizeChanged { panel = it.height }.padding(horizontal = 16.dp))
                             FloatingControls(
                                 style = NavBarStyle.FLOATING, cornerRadius = 28f, bottomInset = inset,
                                 composer = { m -> FloatingComposer(text = "", onTextChange = {}, onSend = {}, style = NavBarStyle.FLOATING, cornerRadius = 28f, modifier = m.testTag("composer")) },

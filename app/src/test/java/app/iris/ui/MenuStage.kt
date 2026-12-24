@@ -61,7 +61,7 @@ class MenuStage(private val compose: ComposeContentTestRule, context: Applicatio
     fun tab(kind: EntryKind) { compose.onNodeWithTag("library-tab-${kind.name}").performClick(); settle() }
 
     /** Enough of each kind to scroll, or only [each]. The first one's id is "KIND-0". */
-    fun fill(vararg kinds: EntryKind = EntryKind.entries.toTypedArray(), each: Int = 14) = store.putAll(kinds.flatMap { kind ->
+    fun fill(vararg kinds: EntryKind = EntryKind.entries.toTypedArray(), each: Int = 14) = clear().also { store.putAll(kinds.flatMap { kind ->
         List(each) { i ->
             val title = Titles.getValue(kind)[i % 7] + if (i < 7) "" else " ${i / 7 + 1}"
             val now = System.currentTimeMillis()
@@ -72,7 +72,7 @@ class MenuStage(private val compose: ComposeContentTestRule, context: Applicatio
                 EntryKind.NOTE -> LocalEntry(id = "$kind-$i", kind = kind, title = title)
             }
         }
-    })
+    }) }
     fun clear() = store.all().forEach { store.delete(it.id) }
 
     fun has(tag: String): Boolean = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().any { it.layoutInfo.isPlaced }
