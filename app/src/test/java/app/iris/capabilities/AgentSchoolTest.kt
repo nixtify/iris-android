@@ -86,7 +86,7 @@ class AgentSchoolTest {
     @Test fun nothingFoundIsNotAFailure() {
         server.lessons()
         server.answers["api/homeworks/lessons"] = """{"data":{"lessons":[],"homeworks":[]}}"""
-        assertEquals("""{"ok":true,"days":[]}""", timetable.said())
+        assertEquals("""{"ok":true,"days":[{"date":"$today","lessons":[]},{"date":"$tomorrow","lessons":[]}]}""", timetable.said("days" to 2))
         assertEquals("""{"ok":true,"changes":[]}""", SchoolCancelled(server.untis, clock).said())
         assertEquals("""{"ok":true,"homework":[]}""", SchoolHomework(server.untis, clock).said())
     }
