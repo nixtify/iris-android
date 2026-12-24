@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Lists of tasks and their items. -->
+    <string name="tasks_open">%1$d offen</string>
+    <string name="tasks_overdue_count">%1$d überfällig</string>
+    <string name="tasks_all_done">Alles erledigt</string>
+    <!-- A list or a section with nothing in it. -->
+    <string name="tasks_empty">Leer</string>
+    <string name="tasks_done">Erledigt</string>
+    <string name="tasks_no_list">Noch keine Liste</string>
+    <string name="tasks_no_list_hint">Leg eine an oder bitte Iris darum.</string>
+    <!-- When something is due: “Tomorrow, 08:00”. Within a sentence the first letter is written small. -->
+    <string name="tasks_today">Heute</string>
+    <string name="tasks_tomorrow">Morgen</string>
+    <string name="tasks_yesterday">Gestern</string>
+    <string name="tasks_day_time">%1$s, %2$s</string>
+    <string name="tasks_overdue_when">Überfällig, %1$s</string>
+    <!-- Patterns of java.time for a day, without and with the year. -->
+    <string name="tasks_date">d. MMMM</string>
+    <string name="tasks_date_year">d. MMMM yyyy</string>
+    <string name="tasks_priority_low">Niedrig</string>
+    <string name="tasks_priority_medium">Mittel</string>
+    <string name="tasks_priority_high">Hoch</string>
+    <!-- How many subtasks are done. -->
+    <string name="tasks_subtasks">%1$d von %2$d</string>
+    <string name="tasks_subtasks_show">Unteraufgaben zeigen</string>
+    <string name="tasks_subtasks_hide">Unteraufgaben verbergen</string>
+    <!-- Parts of the sentence that TalkBack reads for an item: “Vocabulary, overdue since 18 December, priority high, not done”. -->
+    <string name="tasks_said_subtask">Unteraufgabe</string>
+    <string name="tasks_said_due">fällig %1$s</string>
+    <string name="tasks_said_overdue">überfällig seit %1$s</string>
+    <string name="tasks_said_rings">mit Erinnerung</string>
+    <string name="tasks_said_priority">Priorität %1$s</string>
+    <plurals name="tasks_said_tags">
+        <item quantity="one">Schlagwort %1$s</item>
+        <item quantity="other">Schlagworte %1$s</item>
+    </plurals>
+    <string name="tasks_said_subtasks">%1$d von %2$d Unteraufgaben erledigt</string>
+    <string name="tasks_said_done">erledigt</string>
+    <string name="tasks_said_not_done">nicht erledigt</string>
+    <!-- The colours of a list. -->
+    <string name="tasks_color_chosen">Farbe: %1$s</string>
+    <string name="tasks_color_none">Keine</string>
+    <string name="tasks_color_red">Rot</string>
+    <string name="tasks_color_orange">Orange</string>
+    <string name="tasks_color_yellow">Gelb</string>
+    <string name="tasks_color_green">Grün</string>
+    <string name="tasks_color_teal">Türkis</string>
+    <string name="tasks_color_sky">Himmelblau</string>
+    <string name="tasks_color_blue">Blau</string>
+    <string name="tasks_color_purple">Violett</string>
+    <string name="tasks_color_pink">Pink</string>
+</resources>

@@ -215,7 +215,7 @@ fun OrionBento(title: String, desc: String, icon: ImageVector, accent: Color, sh
 object OrionAccent {
     val Blue = Color(0xFF3B82F6); val Purple = Color(0xFFA855F7); val Sky = Color(0xFF38BDF8); val Orange = Color(0xFFF97316)
     val Green = Color(0xFF22C55E); val Pink = Color(0xFFEC4899); val Teal = Color(0xFF14B8A6); val Yellow = Color(0xFFEAB308)
-    val Indigo = Color(0xFF6366F1); val Cyan = Color(0xFF06B6D4)
+    val Indigo = Color(0xFF6366F1); val Cyan = Color(0xFF06B6D4); val Red = Color(0xFFEF4444)
 }
 
 /** Hub section header with an optional trailing action. Orion ui/Settings.kt HubHeader. */
