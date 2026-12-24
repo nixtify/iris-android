@@ -18,36 +18,44 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import app.iris.ui.header.BarAction
 import app.iris.ui.header.PageHeader
 import app.iris.ui.header.PageHeaderHeight
 import app.iris.ui.header.PageTitle
-import app.iris.ui.list.BarAction
 import app.iris.ui.list.Found
 import app.iris.ui.list.MarkedText
 import app.iris.ui.list.Piece
@@ -127,6 +135,8 @@ class V2UiRenderTestLists {
         // what is chosen already keeps its direction
         tap("Name"); assertEquals(Sorting(By.Name, true), sorting)
         tap("Manuell"); assertEquals(Sorting(By.Manual, false), sorting)
+        // the own order has no direction to choose, so one that is stored there goes with the next tap
+        compose.runOnIdle { sorting = Sorting(By.Manual, true) }; tap("Manuell"); assertEquals(Sorting(By.Manual, false), sorting)
         assertTrue(isGone("A bis Z") && isGone("Neueste zuerst"))
     }
 
@@ -167,6 +177,36 @@ class V2UiRenderTestLists {
         search("milch", listOf("eins")); compose.onNodeWithTag("search-field").performTextReplacement(""); settle()
         assertTrue(isGone("1 ausgewählt") && isGone("Einkauf Milch eins"))
         button("Zurück").performClick(); assertEquals(listOf("close"), done)
+    }
+
+    @Test fun comingBackFromAHitFindsThePlaceAgain() {
+        var hitIsOpen by mutableStateOf(false)
+        show {
+            val field = rememberTextFieldState()
+            val pages = rememberSaveableStateHolder()
+            if (hitIsOpen) Text("Ein Treffer")
+            else pages.SaveableStateProvider("search") {
+                SearchPage(field, found, SearchTexts(R.string.search_open, R.plurals.select_count, R.string.day_time), 0.dp, { done += "close" }, { it }) { i, n, hit ->
+                    OrionGroupItem(i, n) { Text(hit, Modifier.padding(16.dp)) }
+                }
+            }
+        }
+        compose.onNodeWithTag("search-field").assertIsFocused()
+        search("milch", List(50) { "Treffer $it" })
+        compose.onNodeWithTag("search-hits").performScrollToNode(hasText("Treffer 40")); settle()
+        compose.runOnIdle { hitIsOpen = true }; settle()
+        compose.runOnIdle { hitIsOpen = false }; settle()
+        compose.onNodeWithText("Treffer 40").assertIsDisplayed()
+        compose.onNodeWithTag("search-field").assertIsNotFocused()
+        // what is new is read from its start
+        search("zucker", List(50) { "Fund $it" }); compose.onNodeWithText("Fund 0").assertIsDisplayed()
+    }
+
+    /** With text in it, TalkBack must read that and not the hint. */
+    @Test fun theHintIsOnlyTheNameOfAnEmptyField() {
+        showSearch()
+        val field = compose.onNodeWithTag("search-field")
+        field.assert(hasContentDescription("Suchen")); field.performTextInput("milch"); field.assert(!hasContentDescription("Suchen"))
     }
 
     @Test @Config(qualifiers = "de-rDE-w320dp-h700dp-xhdpi") fun aSearchWithLargeText() {

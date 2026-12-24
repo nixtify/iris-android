@@ -44,7 +44,6 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import androidx.graphics.shapes.RoundedPolygon
-import app.iris.ui.list.BarAction
 import com.anisync.android.R
 import com.anisync.android.presentation.components.orion.OrionSpinner
 import com.anisync.android.presentation.components.orion.orionTonal

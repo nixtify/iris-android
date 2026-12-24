@@ -10,7 +10,8 @@ import java.util.Locale
 
 /**
  * Days in words as long as those are short, in the language of [context]: "Heute", "Gestern", "Montag", "17. Dezember", and with the
- * year when that is not the one of [today]. [clock] writes the times.
+ * year when that is not the one of [today]. [clock] writes the times. A new day needs
+ * new ones.
  */
 class DayWords(private val context: Context, private val today: LocalDate, private val clock: DateTimeFormatter) {
     /** Where a weekday is clear without a date: "Montag" in a list of notes was the last one, in a list of tasks it is the next. */

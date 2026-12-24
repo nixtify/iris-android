@@ -60,8 +60,8 @@ internal fun <K> SortChoices(options: List<SortOption<K>>, chosen: Sorting<K>, o
         Column(Modifier.selectableGroup()) {
             options.forEach { option ->
                 Row(
-                    // tapping what is chosen already must not turn its direction around
-                    Modifier.fillMaxWidth().heightIn(min = 52.dp).selectable(option.by == chosen.by, role = Role.RadioButton) { if (option.by != chosen.by) onChoose(option.start) }.padding(horizontal = 8.dp),
+                    // tapping what is chosen already must not turn its direction around; the own order has none, so one that is stored there goes
+                    Modifier.fillMaxWidth().heightIn(min = 52.dp).selectable(option.by == chosen.by, role = Role.RadioButton) { if (option.by != chosen.by || option.ways == null && chosen.desc) onChoose(option.start) }.padding(horizontal = 8.dp),
                     Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
                 ) {
                     RadioButton(option.by == chosen.by, onClick = null)

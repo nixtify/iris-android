@@ -33,7 +33,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -59,7 +63,9 @@ class SearchTexts(@param:StringRes val hint: Int, @param:PluralsRes val count: I
 
 /**
  * A search in the place of a whole page: a field instead of the header, below it what there is to say, then the hits. [found] may be
- * the answer to what stood in the field a moment ago; it stays until the next one is there, so nothing flickers while typing.
+ * the answer to what stood in the field a moment ago; it stays until the next one is there, so nothing flickers while typing. The
+ * caller keeps them in order: whoever searches anew drops the search before, and for an empty field [found] is null, or the old hits
+ * would flash up with the next letter.
  * [row] draws a hit from its index, the number of shown hits and the hit itself.
  */
 @Composable
@@ -75,8 +81,9 @@ fun <T> SearchPage(
     row: @Composable (Int, Int, T) -> Unit,
 ) {
     BackHandler(onBack = onClose)
-    // the best hits stand first, so a new answer is read from its start
-    LaunchedEffect(found?.query) { list.scrollToItem(0) }
+    // the best hits stand first, so a new answer is read from its start; whoever comes back from a hit finds the place again
+    var read by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(found?.query) { if (found != null && found.query != read) { list.scrollToItem(0); read = found.query } }
     Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding().padding(top = statusBar)) {
         SearchField(query, stringResource(texts.hint), onClose)
         val asked = query.text.toString()
@@ -109,7 +116,9 @@ private fun SearchSays(asked: String, answer: Found<*>?, texts: SearchTexts) {
 @Composable
 private fun SearchField(query: TextFieldState, hint: String, onClose: () -> Unit) {
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    // only when the search begins: coming back from a hit, the keyboard would cover the others
+    var begun by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) { if (!begun) { focus.requestFocus(); begun = true } }
     val icons = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
     val style = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface)
     Row(
@@ -118,7 +127,7 @@ private fun SearchField(query: TextFieldState, hint: String, onClose: () -> Unit
     ) {
         IconButton(onClose, colors = icons) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.local_back)) }
         BasicTextField(
-            query, Modifier.weight(1f).focusRequester(focus).semantics { contentDescription = hint }.testTag("search-field"), textStyle = style, lineLimits = TextFieldLineLimits.SingleLine,
+            query, Modifier.weight(1f).focusRequester(focus).semantics { if (query.text.isEmpty()) contentDescription = hint }.testTag("search-field"), textStyle = style, lineLimits = TextFieldLineLimits.SingleLine,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
             decorator = { field -> Box(contentAlignment = Alignment.CenterStart) { if (query.text.isEmpty()) Text(hint, color = MaterialTheme.colorScheme.onSurfaceVariant, style = style, maxLines = 1); field() } },
         )
