@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.ContactsContract
 import androidx.test.core.app.ApplicationProvider
+import app.iris.capabilities.HiltTestApp
 import app.iris.skills.FavoritesService
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -32,7 +33,7 @@ import org.stypox.dicio.iris.shortcuts.UserActionType
  * calls and favorites marked "ask first". A similar name changes nothing, and the choice it offers works. Invented names.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class)
+@Config(sdk = [35], application = HiltTestApp::class)
 class AgentConfirmedTargetsTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val actions = HostActions(context)

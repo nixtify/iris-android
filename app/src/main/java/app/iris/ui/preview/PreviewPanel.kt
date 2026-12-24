@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -17,7 +18,9 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.gestures.snapTo
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -29,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
@@ -57,6 +61,8 @@ import kotlinx.coroutines.launch
 internal object PanelMeasures {
     val Strip = 64.dp
     val Corner = 28.dp
+    /** Between the panel and the input bar. */
+    val Gap = 8.dp
     /** Of the chat this much stays visible, two lines. */
     val Chat = 96.dp
     /** Under this width, or from this font scale on, the panel leaves out what is only nice to have. */
@@ -68,28 +74,31 @@ internal object PanelMeasures {
 
 /**
  * The place of the panel between chat and input bar. Shows [asked], fades over to the next question and leaves when there is none.
- * What is on its way out takes no taps. [room]: the height between the top bar and the input bar.
+ * What is on its way out takes no taps. [room]: the height between the top bar and the input bar, of which the slot also takes the gap below.
  */
 @Composable
 internal fun PreviewPanelSlot(asked: PanelQuestion?, room: Dp, keyboard: Boolean, onConfirm: (String) -> Unit, onCancel: (String) -> Unit, modifier: Modifier = Modifier) {
     val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val moves = IrisMotion.level.moves
+    val resize = MaterialTheme.motionScheme.defaultSpatialSpec<androidx.compose.ui.unit.IntSize>()
     val travel = MaterialTheme.motionScheme.defaultSpatialSpec<androidx.compose.ui.unit.IntOffset>()
     AnimatedContent(
-        asked, modifier, contentKey = { it?.question?.id }, label = "preview",
+        // on its lower edge: while the place grows or shrinks, the panel stays above the input bar
+        asked, modifier, contentAlignment = Alignment.BottomCenter, contentKey = { it?.question?.id }, label = "preview",
         transitionSpec = {
             // it comes up from the input bar and goes back there; between two questions nothing travels
             val opens = initialState == null; val closes = targetState == null
             ContentTransform(
                 if (opens && moves) fadeIn(fade) + slideInVertically(travel) { it / 3 } else fadeIn(fade),
                 if (closes && moves) fadeOut(fade) + slideOutVertically(travel) { it / 3 } else fadeOut(fade),
-                sizeTransform = SizeTransform(clip = false),
+                sizeTransform = SizeTransform(clip = false) { _, _ -> if (moves) resize else snap() },
             )
         },
     ) { shown ->
-        if (shown == null) return@AnimatedContent
+        // as wide as the panel, so that the place only ever changes its height
+        if (shown == null) return@AnimatedContent Spacer(Modifier.fillMaxWidth())
         val live = shown.question.id == asked?.question?.id
-        PreviewPanel(shown, room, keyboard, { if (live) onConfirm(shown.question.id) }, { if (live) onCancel(shown.question.id) }, if (live) Modifier else Modifier.clearAndSetSemantics {})
+        PreviewPanel(shown, room - PanelMeasures.Gap, keyboard, { if (live) onConfirm(shown.question.id) }, { if (live) onCancel(shown.question.id) }, Modifier.padding(bottom = PanelMeasures.Gap).then(if (live) Modifier else Modifier.clearAndSetSemantics {}))
     }
 }
 

@@ -1,4 +1,4 @@
-package app.iris.agent.host
+package app.iris.capabilities
 
 import app.iris.assistant.ChatCard.Contacts.Entry
 import app.iris.skills.WatchingItem

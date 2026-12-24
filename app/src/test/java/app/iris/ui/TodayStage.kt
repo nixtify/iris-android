@@ -62,6 +62,7 @@ class TodayStage(private val compose: ComposeContentTestRule, private val settin
     val lines = mutableStateListOf<Line>()
     var glance by mutableStateOf<Glance?>(null)
     var keyboard by mutableStateOf(false)
+    var panel by mutableStateOf(false)
     /** What of the keyboard the list's bottom still has although it is gone: in the app the controls follow it down. */
     var keyboardRest by mutableFloatStateOf(0f)
     /** The list's bottom padding without the keyboard. */
@@ -84,7 +85,7 @@ class TodayStage(private val compose: ComposeContentTestRule, private val settin
                 // The keyboard's place, as the insets would tell it.
                 val below = if (keyboard) 260.dp else keyboardRest.dp
                 ChatWithToday(
-                    glance, list, follow, keyboard, bottom.dp, reopen, onWeek = { weeks++ },
+                    glance, list, follow, keyboard, bottom.dp, panel, reopen, onWeek = { weeks++ },
                     modifier = Modifier.background(page).testTag("screen"),
                     actions = {
                         IconButton({}) { Icon(Icons.Outlined.NotificationsActive, "Erinnerungen") }

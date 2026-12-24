@@ -15,6 +15,7 @@ import app.iris.assistant.Assistant
 import app.iris.assistant.ChatCard
 import app.iris.assistant.StatusKind
 import app.iris.assistant.VoiceOutput
+import app.iris.capabilities.lyrics.LyricsShow
 import app.iris.core.AndroidPhone
 import app.iris.core.CoreBridge
 import app.iris.core.WatchedPhone
@@ -201,7 +202,7 @@ class AgentStopTest {
     }
 
     @Test fun aHangingSearchForLyricsEndsToo() {
-        open(ai = true); val asked = slowInternet()
+        open(ai = true, LyricsShow(context)); val asked = slowInternet()
         model.calls("lyrics_show" to JSONObject().put("song", "Beispiellied")); model.says("Paris.")
         chat.send("Zeig mir den Text von Beispiellied")
         assertTrue(until { asked.count == 0L })
@@ -221,7 +222,7 @@ class AgentStopTest {
         assertTrue(JSONObject(actions.call("memory.recall", "{}")).getBoolean("ok"))
         turn.stop()
         for (action in listOf("memory.recall", "app.open")) assertEquals(action, """{"ok":false,"error":"failed"}""", actions.call(action, "{}"))
-        turn.showLeaving(ChatCard.OpenedApp("Galerie", "example.gallery", null))
+        turn.leave(listOf(ChatCard.OpenedApp("Galerie", "example.gallery", null)))
         assertEquals(emptyList<String>() to emptyList<ChatCard>(), begun.toList() to seen)
     }
 
@@ -278,7 +279,7 @@ class AgentStopTest {
     }
 
     @Test fun offlineAHangingSearchForLyricsEndsToo() {
-        open(ai = false, lookup("calculator.compute", "expression" to "5*7", "result" to "35") { false })
+        open(ai = false, LyricsShow(context), lookup("calculator.compute", "expression" to "5*7", "result" to "35") { false })
         val asked = slowInternet()
         chat.send("Songtext von Beispiellied")
         assertTrue(until { asked.count == 0L })

@@ -1,4 +1,4 @@
-package app.iris.agent.host
+package app.iris.capabilities
 
 import app.iris.assistant.ChatCard
 import app.iris.skills.PhoneNumbers
@@ -31,6 +31,18 @@ internal sealed interface Aim<out T> {
      * after the yes comes with that. Without a question only the exact name counts.
      */
     fun onlyOne(asking: Boolean): Aim<T> = if (asking && this is Offer && found.size == 1) Hit(found.single(), choices.single()) else this
+}
+
+/**
+ * The one thing that a capability asks about ([asking]) or acts on; [refuse] gets the reason when there is none ([none]) or several,
+ * with [cards] of what was found.
+ */
+internal inline fun <T> Aim<T>.hit(
+    asking: Boolean, none: HostResult.Failed = HostResult.Failed(HostResult.Code.NOT_FOUND), cards: (List<T>) -> List<ChatCard> = { emptyList() }, refuse: (HostResult.Failed) -> Nothing,
+): Aim.Hit<T> = when (val one = onlyOne(asking)) {
+    is Aim.Unknown -> refuse(none)
+    is Aim.Offer -> refuse(HostResult.Failed(HostResult.Code.AMBIGUOUS, one.choices, cards = cards(one.found)))
+    is Aim.Hit -> one
 }
 
 /**

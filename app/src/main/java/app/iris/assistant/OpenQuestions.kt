@@ -29,8 +29,8 @@ internal class OpenQuestions(
     private val lookups: OnlineLookups,
     private val favorites: FavoriteAnswers,
     private val organizing: OrganizeAnswers,
-    /** Answers a sentence from the start, as if just said (after the user allowed online lookups). */
-    private val rerun: suspend (String) -> Reply,
+    /** Answers a sentence from the start, as if just said (after the user allowed online lookups, or for a request in place of an answer). */
+    val rerun: suspend (String) -> Reply,
 ) {
     /** What Iris is waiting for, as the network is told: an answer to a question for a value, a yes/no, or one of several offered options. */
     fun expectation(open: Pending?): Pair<String, String> = when (open) {
@@ -58,10 +58,13 @@ internal class OpenQuestions(
             }
             return Reply(conv.fallbackMessage(Fallback.Plan.Fragment, de, online, last), ok = false)
         }
-        return continueDialog(open, op, text, lang, locale, say) ?: run {
-            conv.pending = open
-            Reply(question(open, de, say), ok = false)
-        }
+        return continueDialog(open, op, text, lang, locale, say) ?: again(open, de, say)
+    }
+
+    /** Asks [open] once more and keeps waiting for its answer. */
+    fun again(open: Pending, de: Boolean, say: Say): Reply {
+        conv.pending = open
+        return Reply(question(open, de, say), ok = false)
     }
 
     /** The question again, when the answer did not fit. */

@@ -148,19 +148,20 @@ class AgentHttpTest {
         assertEquals(0u.toUShort(), http.execute(post("https://openrouter.ai/api/v1/x")).status)
     }
 
-    @Test fun stoppingATurnEndsTheRunningRequestAndTheNextOnesUntilANewTurn() {
+    @Test fun stoppingATurnEndsItsRunningRequestAndItsNextOnesOnly() {
         val waiting = CountDownLatch(1); val released = CountDownLatch(1)
         answer = { waiting.countDown(); released.await(5, TimeUnit.SECONDS); throw IOException("Canceled") }
         var status: UShort? = null
-        val turn = thread { status = http.execute(post("https://openrouter.ai/api/v1/x")).status }
+        val sending = AgentHttp.Sending {}
+        fun ask() = http.execute(post("https://openrouter.ai/api/v1/x")).status
+        val turn = thread { http.during(sending) { status = ask() } }
         waiting.await(5, TimeUnit.SECONDS)
-        http.stop(); released.countDown(); turn.join(5000)
+        sending.stop(); released.countDown(); turn.join(5000)
         assertEquals(499u.toUShort(), status)
         answer = { reply(it, 200, "ok") }
-        assertEquals("the stopped turn sends nothing more", 499u.toUShort(), http.execute(post("https://openrouter.ai/api/v1/x")).status)
+        assertEquals("the stopped turn sends nothing more", 499u.toUShort(), http.during(sending) { ask() })
         assertEquals(1, sent.size)
-        http.begin()
-        assertEquals(200u.toUShort(), http.execute(post("https://openrouter.ai/api/v1/x")).status)
+        assertEquals("a tick that waited behind it goes on", 200u.toUShort(), http.during(AgentHttp.Sending {}) { ask() })
     }
 
     @Test fun lumoHasNoAddressForTheAgent() {

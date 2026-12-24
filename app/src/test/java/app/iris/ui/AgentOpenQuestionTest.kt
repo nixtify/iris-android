@@ -47,21 +47,21 @@ class AgentOpenQuestionTest {
         model.connect()
         assistant = Assistant(context)
         model.calls("note_delete" to shelf.named(NOTE))
-        assertEquals(QUESTION, assistant.say("Lösch die Notiz mit dem Fahrradschloss").text)
+        assertEquals(QUESTION, assistant.say("Lösch die Notiz mit dem Fahrradschloss").question)
     }
     @After fun tearDown() = model.disconnect()
 
     private fun notes() = shelf.texts().toList()
     private fun open() = JSONArray(CoreBridge.openConfirmations()).length()
-    private fun agrees() { model.decides("yes", "note.delete"); model.says("Ist gelöscht."); assertEquals("Ist gelöscht.", assistant.say("Ja, Notiz löschen").text); assertTrue(notes().isEmpty()) }
+    private fun agrees() { model.decides("yes", "note.delete"); model.says("Ist gelöscht."); assertEquals("Ist gelöscht.", assistant.say("Ja, Notiz löschen").told); assertTrue(notes().isEmpty()) }
 
     @Test fun anotherRequestLeavesTheQuestionOpen() {
         model.says("Paris.")
-        assertEquals("Paris.", assistant.say("Was ist eigentlich die Hauptstadt von Frankreich?").text)
+        assertEquals("Paris.", assistant.say("Was ist eigentlich die Hauptstadt von Frankreich?").told)
         assertEquals("the question is not what Iris said last", false to 1, assistant.awaitingAnswer to open())
         // so a bare yes is not taken for it
         model.decides("yes")
-        assertTrue(assistant.say("Ja").text.endsWith(QUESTION))
+        assertTrue(QUESTION in assistant.say("Ja").told)
         assertEquals(listOf(NOTE), notes())
         agrees()
     }
@@ -76,7 +76,7 @@ class AgentOpenQuestionTest {
         AiMode.choose(context, Mode.BALANCED)
         FavoritesService(context).save(UserAction("a", "Vereinsseite", listOf("vereinsseite"), UserActionType.OPEN_URL, "https://example.org/", confirm = false))
         model.calls("favorite_run" to JSONObject().put("name", "Vereinsseite")); model.says("Offen.")
-        assertEquals("Offen.", assistant.say("Vereinsseite").text)
+        assertEquals("Offen.", assistant.say("Vereinsseite").told)
         assertEquals("https://example.org/", shadowOf(context).nextStartedActivity.dataString)
         assertFalse(assistant.awaitingAnswer)
         // from now on the phrase is the phone's again
@@ -95,7 +95,7 @@ class AgentOpenQuestionTest {
         assertTrue(assistant.say("Erzähl mir einen Witz").ok)
         model.online(true)
         model.says("Meinst du die Notiz?")
-        assertEquals("Meinst du die Notiz?", assistant.say("Sag das nochmal").text)
+        assertEquals("Meinst du die Notiz?", assistant.say("Sag das nochmal").told)
     }
 
     /** Any sentence may be the answer to a private question, also one the phone gets and does not understand. */
@@ -124,7 +124,7 @@ class AgentOpenQuestionTest {
                 AiMode.choose(context, mode)
                 gone()
                 val reply = assistant.say("Ja")
-                assertTrue(reply.text, reply.text.endsWith("Ich habe es deshalb noch nicht gemacht, meine Frage ist noch offen."))
+                assertTrue(reply.told, reply.told.endsWith("Ich habe es deshalb noch nicht gemacht, meine Frage ist noch offen."))
                 assertTrue("it can be sent again", reply.retry && !reply.ok)
                 assertEquals(listOf(NOTE) to 1, notes() to open())
                 model.online(true)
@@ -136,7 +136,7 @@ class AgentOpenQuestionTest {
 
     @Test fun aNoCountsWithoutTheModel() {
         model.isUnreachable()
-        assertEquals("Okay, dann mache ich das nicht.", assistant.say("Nein").text)
+        assertEquals("Okay, dann mache ich das nicht.", assistant.say("Nein").told)
         assertEquals(0, open())
         assertEquals(listOf(NOTE), notes())
     }
@@ -144,16 +144,16 @@ class AgentOpenQuestionTest {
     /** The model understood the no and was gone before it answered. The phone must not take "nein" for a request. */
     @Test fun aNoCountsWhenTheModelGoesAfterIt() {
         model.decides("no"); model.isUnreachable()
-        assertEquals("Okay, dann mache ich das nicht.", assistant.say("Nein").text)
+        assertEquals("Okay, dann mache ich das nicht.", assistant.say("Nein").told)
         assertEquals(0, open())
     }
 
     /** Iris said that her question is still open, so the next word answers it. */
     @Test fun aNoCountsAfterAYesThatDidNothing() {
         model.online(false)
-        assertTrue(assistant.say("Ja").text.endsWith("meine Frage ist noch offen."))
+        assertTrue(assistant.say("Ja").told.endsWith("meine Frage ist noch offen."))
         assertTrue("the microphone opens for the answer", assistant.awaitingAnswer)
-        assertEquals("Okay, dann mache ich das nicht.", assistant.say("Nein").text)
+        assertEquals("Okay, dann mache ich das nicht.", assistant.say("Nein").told)
         assertEquals(false to 0, assistant.awaitingAnswer to open())
     }
 
@@ -171,7 +171,7 @@ class AgentOpenQuestionTest {
         model.online(false)
         for (words in listOf("Ja, Notiz löschen", "ja notiz löschen", "Ja, bitte Notiz löschen")) {
             val reply = assistant.say(words)
-            assertTrue("$words: ${reply.text}", reply.text.endsWith("Ich habe es deshalb noch nicht gemacht, meine Frage ist noch offen."))
+            assertTrue("$words: ${reply.told}", reply.told.endsWith("Ich habe es deshalb noch nicht gemacht, meine Frage ist noch offen."))
         }
         assertEquals(listOf(NOTE) to 1, notes() to open())
         model.online(true)
@@ -181,7 +181,7 @@ class AgentOpenQuestionTest {
     @Test fun backingOutCountsWithoutTheModel() {
         for (words in listOf("Stopp", "Halt", "Abbrechen", "Ja nee, lass mal")) {
             model.online(false)
-            assertEquals(words, "Okay, dann mache ich das nicht.", assistant.say(words).text)
+            assertEquals(words, "Okay, dann mache ich das nicht.", assistant.say(words).told)
             assertEquals(words, 0, open())
             model.online(true)
             model.calls("note_delete" to shelf.named(NOTE)); assistant.say("Lösch die Notiz mit dem Fahrradschloss")
@@ -197,7 +197,7 @@ class AgentOpenQuestionTest {
             model.says("Paris."); assistant.say("Was ist eigentlich die Hauptstadt von Frankreich?")
             model.decides("no"); model.isUnreachable()
             val reply = assistant.say(no)
-            assertTrue("$no: ${reply.text}", reply.text.startsWith("Okay, dann mache ich das nicht."))
+            assertTrue("$no: ${reply.told}", reply.told.startsWith("Okay, dann mache ich das nicht."))
             assertFalse("without the question it would mean something else", reply.retry)
             assertEquals(no, before to 0, notes() to open())
             model.calls("note_delete" to shelf.named(NOTE)); assistant.say("Lösch die Notiz mit dem Fahrradschloss")
@@ -210,14 +210,14 @@ class AgentOpenQuestionTest {
         model.onRequest = { model.onRequest = {}; throw AssertionError("the core cannot go on") }
         val reply = assistant.say("Wie spät ist es?")
         assertNull("it is a new core", CoreBridge.openConfirmations()?.takeIf { JSONArray(it).length() > 0 })
-        assertTrue(reply.text, reply.ok && ":" in reply.text)
+        assertTrue(reply.told, reply.ok && ":" in reply.told)
     }
 
     /** Something else is a request, which the phone takes when the model is gone; the question stays. */
     @Test fun anotherRequestWithoutTheModelIsThePhones() {
         model.isUnreachable()
         val reply = assistant.say("Wie spät ist es?")
-        assertTrue(reply.text, reply.ok && ":" in reply.text)
+        assertTrue(reply.told, reply.ok && ":" in reply.told)
         assertEquals(1, open())
         agrees()
     }
@@ -226,7 +226,7 @@ class AgentOpenQuestionTest {
     @Test fun aWordWithoutALanguageTakesTheOneOfTheQuestion() {
         Locale.setDefault(Locale.ENGLISH)
         model.decides("yes")
-        assertEquals("Ein einfaches Ja reicht hier nicht. $QUESTION", assistant.say("Ok").text)
+        assertEquals("Ein einfaches Ja reicht hier nicht. $QUESTION Sag dann „Ja, Notiz löschen“.", assistant.say("Ok").told)
     }
 
     /** After the core was lost nothing is open any more, and nobody trips over it. */
@@ -235,12 +235,12 @@ class AgentOpenQuestionTest {
         assertNull(CoreBridge.openConfirmations())
         assertFalse(assistant.awaitingAnswer)
         model.says("Womit?")
-        assertEquals("Womit?", assistant.say("Ja, Notiz löschen").text)
+        assertEquals("Womit?", assistant.say("Ja, Notiz löschen").told)
         assertEquals(listOf(NOTE), notes())
     }
 
     private companion object {
         const val NOTE = "Zahlencode Fahrradschloss"
-        const val QUESTION = "Soll ich die Notiz „$NOTE“ löschen? Sag dann „Ja, Notiz löschen“."
+        const val QUESTION = "Soll ich die Notiz „$NOTE“ löschen?"
     }
 }

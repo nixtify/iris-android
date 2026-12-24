@@ -7,6 +7,7 @@ import app.iris.capabilities.app.InstalledApps
 import app.iris.capabilities.app.chooser
 import app.iris.capabilities.battery.BatteryShow
 import app.iris.capabilities.settings.id
+import app.iris.capabilities.song.SongRecognize
 import app.iris.log.IrisLog
 import app.iris.skills.localized
 import com.anisync.android.R
@@ -120,15 +121,24 @@ internal class DeviceAnswers(
         return openApp(found.single(), locale)
     }
 
-    suspend fun openApp(app: InstalledApp, locale: Locale): Reply {
-        val said = context.localized(locale).resources.getStringArray(R.array.device_app_opening).random().format(app.label)
-        // Said first: the other app takes the screen (and the voice) the moment it opens.
+    /** The apps may have changed since the user chose, and with them the name that means this one. If it is gone, no other one opens. */
+    suspend fun openApp(app: InstalledApp, locale: Locale): Reply =
+        leaveFor(app.label, app.packageName, locale) { apps.again(app)?.let { own.run("app.open", locale, "app" to it.choice) } is HostResult.Ok }
+
+    /** "What song is this?": Iris does not listen itself, an app does, and that one shows the song. */
+    suspend fun song(locale: Locale): Reply {
+        val (label, pkg) = SongRecognize.recogniser(context) ?: return Reply(locale.text(R.string.device_song_no_app), ok = false)
+        return leaveFor(label, pkg, locale) { own.run("song.recognize", locale) is HostResult.Ok }
+    }
+
+    /** Said first: the other app takes the screen (and the voice) the moment it opens. */
+    private suspend fun leaveFor(label: String, pkg: String, locale: Locale, open: suspend () -> Boolean): Reply {
+        val said = context.localized(locale).resources.getStringArray(R.array.device_app_opening).random().format(label)
         announce.tryEmit(said)
         delay(1500)
-        // The apps may have changed since the user chose, and with them the name that means this one. If it is gone, no other one opens.
-        val ok = apps.again(app)?.let { own.run("app.open", locale, "app" to it.choice) } is HostResult.Ok
+        val ok = open()
         IrisLog.d("Assistant", "open app ok=$ok")
-        val say = if (ok) said else locale.text(R.string.device_app_refused, app.label)
-        return Reply(say, ok = ok, card = ChatCard.OpenedApp(app.label, app.packageName, null), quiet = true, spoken = if (ok) "" else say)
+        val say = if (ok) said else locale.text(R.string.device_app_refused, label)
+        return Reply(say, ok = ok, card = ChatCard.OpenedApp(label, pkg, null), quiet = true, spoken = if (ok) "" else say)
     }
 }

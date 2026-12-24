@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.first
  * - It makes room: when a line comes or the newest one grows, the chat no longer fits under the open header, and the reader
  *   follows the newest line. Opened again by hand, it stays until the next new line.
  * - While the keyboard is there, it is the bar, and afterwards what it was before.
+ * - A question in the preview panel closes it: while that is open it is the bar, and it does not open by itself after it.
  *
  * Everything else is the finger's and [CollapsibleHeaderState]'s.
  */
@@ -49,7 +50,7 @@ class TodayState internal constructor(settled: Boolean, byHand: Boolean, openPx:
     internal var touched = false
     /** The list's bottom padding once the keyboard is gone. */
     internal var bottomAtRestPx by mutableIntStateOf(0)
-    /** The keyboard holds the header at the height of its bar. */
+    /** The keyboard or the preview panel holds the header at the height of its bar. */
     internal var held by mutableStateOf(false)
     private var openingItself = false
 
@@ -110,7 +111,7 @@ class TodayState internal constructor(settled: Boolean, byHand: Boolean, openPx:
         if (header.isOpen && !byHand && follow.following && !fitsUnderTheOpenHeader()) header.collapse()
     }
 
-    internal suspend fun keyboard(shown: Boolean) {
+    internal suspend fun hold(shown: Boolean) {
         // Judged before the header comes back, so that it does not open only to close again. What the keyboard still pushes out
         // of sight cannot be judged yet, but it comes back with the last of the keyboard.
         if (!shown && held && header.isOpen) {
@@ -130,7 +131,7 @@ class TodayState internal constructor(settled: Boolean, byHand: Boolean, openPx:
 
 /** @param reopen the one place that says when the header opens again on the way back to older lines. */
 @Composable
-internal fun rememberTodayState(list: LazyListState, follow: ChatFollow, today: Today?, keyboard: Boolean, bottomAtRest: Dp, barHeight: Dp, reopen: HeaderReopen): TodayState {
+internal fun rememberTodayState(list: LazyListState, follow: ChatFollow, today: Today?, keyboard: Boolean, panel: Boolean, bottomAtRest: Dp, barHeight: Dp, reopen: HeaderReopen): TodayState {
     val state = rememberSaveable(saver = TodayState.Saver) { TodayState(false, false, 0) }
     val density = LocalDensity.current
     val barPx = with(density) { barHeight.roundToPx() }
@@ -145,6 +146,9 @@ internal fun rememberTodayState(list: LazyListState, follow: ChatFollow, today: 
     LaunchedEffect(state, state.dayMeasured) { if (state.dayMeasured && !state.decided) state.appear() }
     LaunchedEffect(state, state.header) { state.noticeHands() }
     LaunchedEffect(state, state.header) { state.makeRoom() }
-    LaunchedEffect(state, keyboard) { state.keyboard(keyboard) }
+    LaunchedEffect(state, keyboard, panel) {
+        if (panel) state.header.collapse()
+        state.hold(keyboard || panel)
+    }
     return state
 }

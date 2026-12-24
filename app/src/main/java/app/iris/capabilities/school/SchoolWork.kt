@@ -51,7 +51,10 @@ internal class SchoolMessages @Inject constructor(untis: UntisService) : SchoolL
 
     override suspend fun Desk.ask(args: HostArgs): HostResult {
         val found = client.messages(session).take(MAX_MESSAGES)
-        return found(JSONObject().put("messages", found.json { JSONObject().put("subject", it.subject).put("text", it.preview.take(MAX_TEXT)).put("unread", it.unread) }),
+        return found(JSONObject().put("messages", found.json {
+            JSONObject().put("subject", it.subject).put("text", it.preview.take(MAX_TEXT)).put("unread", it.unread)
+                .said("from", it.sender).said("sent", it.sent?.toLocalDate()?.toString())
+        }),
             untis.messagesCard(found, args.locale))
     }
 

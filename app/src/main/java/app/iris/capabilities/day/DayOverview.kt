@@ -56,15 +56,23 @@ internal class DayOverview @Inject constructor(
         val today = LocalDate.now(clock)
         val day = if (args.flag("tomorrow")) today.plusDays(1) else today
         val parts = listOf(
-            async { asked("lessons", "school.timetable", day, args.locale) { days -> days.getJSONArray("days").objects().find { it.getString("date") == "$day" }?.getJSONArray("lessons") ?: JSONArray() } },
-            async { asked("events", "calendar.show", day, args.locale) { it.getJSONArray("events") } },
-            async { asked("tasks", "task.show", day, args.locale) { it.getJSONArray("tasks") } },
+            async { asked("lessons", "school.timetable", day, args.locale) },
+            async { asked("events", "calendar.show", day, args.locale) },
+            async { asked("tasks", "task.show", day, args.locale) },
         ).awaitAll().filterNotNull()
         val weather = WeatherService(context)
         val card = weather.card(RoutedIntent(IntentKind.WEATHER, DateSlot(day, Period.DAY)), args.locale)
         val data = JSONObject().put("date", "$day"); val missing = JSONObject()
         if (card != null) data.put("weather", card.data(day)) else if (WeatherStore.setUp(context)) missing.put("weather", HostResult.Code.UNAVAILABLE.id)
-        for (part in parts) if (part.data != null) data.put(part.name, part.data) else missing.put(part.name, part.code!!.id)
+        for (part in parts) when {
+            part.answer == null -> missing.put(part.name, part.code!!.id)
+            part.name == "lessons" -> school(part.answer, day, data, missing)
+            else -> {
+                data.put(part.name, part.answer.getJSONArray(part.name))
+                // only a calendar can have more than was read
+                if (part.answer.optBoolean("more")) data.put("more_events", true)
+            }
+        }
         // without the permission the calendar was never set up; it is only worth a word next to something else
         if (data.length() == 1 && missing.keys().asSequence().all { it == "events" && missing.getString(it) == HostResult.Code.DENIED.id })
             return@coroutineScope HostResult.Failed(HostResult.Code.UNAVAILABLE)
@@ -85,13 +93,21 @@ internal class DayOverview @Inject constructor(
         HostResult.Ok(data, if (shown) listOf(ChatCard.Overview(glance)) else emptyList())
     }
 
-    private class Part(val name: String, val data: JSONArray?, val code: HostResult.Code? = null)
+    private class Part(val name: String, val answer: JSONObject?, val code: HostResult.Code? = null)
+
+    /** The lessons of [day] in the timetable's [answer], with the exams beside them, or that those could not be read. */
+    private fun school(answer: JSONObject, day: LocalDate, data: JSONObject, missing: JSONObject) {
+        val lessons = answer.getJSONArray("days").objects().find { it.getString("date") == "$day" }
+        data.put("lessons", lessons?.getJSONArray("lessons") ?: JSONArray())
+        lessons?.optJSONArray("exams")?.let { data.put("exams", it) }
+        answer.optJSONObject("missing")?.optString("exams")?.takeIf { it.isNotEmpty() }?.let { missing.put("exams", it) }
+    }
 
     /** What [action] says about [day]; null when it is not set up. */
-    private suspend fun asked(name: String, action: String, day: LocalDate, locale: Locale, rows: (JSONObject) -> JSONArray): Part? =
+    private suspend fun asked(name: String, action: String, day: LocalDate, locale: Locale): Part? =
         when (val result = withTimeoutOrNull(PART_LIMIT) { capabilities.get().run(action, HostArgs(JSONObject().put("date", "$day"), locale)) }) {
             null -> Part(name, null, HostResult.Code.FAILED)
-            is HostResult.Ok -> Part(name, rows(result.data))
+            is HostResult.Ok -> Part(name, result.data)
             is HostResult.Failed -> if (result.code == HostResult.Code.UNAVAILABLE) null else Part(name, null, result.code)
         }
 
