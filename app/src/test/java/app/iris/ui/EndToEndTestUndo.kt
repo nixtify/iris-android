@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.iris.assistant.Assistant
 import app.iris.capabilities.HiltTestApp
 import app.iris.capabilities.flashlight
+import app.iris.capabilities.install
 import app.iris.core.CoreBridge
 import app.iris.local.EntryKind
 import app.iris.local.LocalStore
@@ -66,6 +67,12 @@ class EndToEndTestUndo {
     @Test fun theTorch() {
         context.flashlight()
         stays("Mach die Taschenlampe an", "am Handy")
+    }
+
+    /** Ends with the turn like a question, but opens an app. */
+    @Test fun theAppThatRecognisesSongs() {
+        context.install("Audile", "example.audile")
+        stays("Erkenne das Lied", "am Handy")
     }
 
     @Test fun aQuestionDoesNotComeBetween() {
