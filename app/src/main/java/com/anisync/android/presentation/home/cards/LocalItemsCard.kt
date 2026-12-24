@@ -72,7 +72,7 @@ fun LocalItemsCard(card: ChatCard.LocalItems, onManage: () -> Unit) {
         modifier = Modifier.clip(RoundedCornerShape(28.dp)).clickable(role = Role.Button, onClickLabel = stringResource(R.string.local_manage), onClick = onManage),
     ) {
         card.items.forEachIndexed { i, item ->
-            if (kind == EntryKind.TIMER) TimerRow(item, named = !item.title.equals(card.title, true))
+            if (item.dueAt != null) TimerRow(item, named = !item.title.equals(card.title, true))
             else CardTile(index = i) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(
@@ -93,10 +93,10 @@ fun LocalItemsCard(card: ChatCard.LocalItems, onManage: () -> Unit) {
 /** A timer on the card: live, with its controls, while it exists; afterwards one honest word about how it ended. */
 @Composable
 private fun TimerRow(item: ChatCard.LocalItems.Item, named: Boolean) {
+    val due = item.dueAt ?: return
     val timer by rememberTimer(item.id)
     val entry = timer.entry
     if (entry != null) { TimerPanel(entry, showTitle = named, modifier = Modifier.padding(end = 4.dp)); return }
-    val due = item.dueAt ?: 0L
     Text(
         // Gone before its time: stopped. Gone after it: it ran out.
         if (!timer.loaded) LocalFormat.clock(((due - System.currentTimeMillis()).coerceAtLeast(0) + 999) / 1000)

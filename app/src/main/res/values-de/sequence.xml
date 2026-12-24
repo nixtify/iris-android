@@ -14,31 +14,4 @@
     <string name="sequence_next">Nächster Schritt</string>
     <string name="sequence_then">Als Nächstes: %1$s</string>
     <string name="sequence_step_over">%1$s: fertig</string>
-    <!-- On the card, the timer page and in the editor. -->
-    <string name="sequence_title">Abfolge</string>
-    <string name="sequence_single">Ein Timer</string>
-    <string name="sequence_name">Name der Abfolge</string>
-    <string name="sequence_ahead">Als Nächstes</string>
-    <string name="sequence_ahead_waits">Als Nächstes, sobald du weitermachst</string>
-    <string name="sequence_step_number">Schritt %1$d</string>
-    <plurals name="sequence_more">
-        <item quantity="one">und %1$d weiterer Schritt</item>
-        <item quantity="other">und %1$d weitere Schritte</item>
-    </plurals>
-    <string name="sequence_add_step">Schritt hinzufügen</string>
-    <string name="sequence_wait">Danach auf mich warten</string>
-    <string name="sequence_rounds">Runden</string>
-    <string name="sequence_rounds_said">Runden: %1$d</string>
-    <string name="sequence_rounds_fewer">Eine Runde weniger</string>
-    <string name="sequence_rounds_more">Eine Runde mehr</string>
-    <string name="sequence_step_up">Nach oben</string>
-    <string name="sequence_step_down">Nach unten</string>
-    <string name="sequence_step_delete">Schritt löschen</string>
-    <string name="sequence_step_menu">%1$s: verschieben oder löschen</string>
-    <string name="sequence_minutes">Min</string>
-    <string name="sequence_seconds">Sek</string>
-    <string name="sequence_step_too_short">Jeder Schritt braucht mindestens 10 Sekunden.</string>
-    <string name="sequence_too_long">Alle Schritte zusammen dürfen höchstens 24 Stunden dauern.</string>
-    <string name="sequence_silent_title">Schrittwechsel ohne Ton</string>
-    <string name="sequence_silent">Der Kanal „Nächster Schritt einer Abfolge“ ist aus oder stumm. Öffne seine Einstellungen und schalte den Ton ein.</string>
 </resources>

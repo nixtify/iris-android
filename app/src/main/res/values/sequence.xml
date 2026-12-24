@@ -14,31 +14,4 @@
     <string name="sequence_next">Next step</string>
     <string name="sequence_then">Next: %1$s</string>
     <string name="sequence_step_over">%1$s: done</string>
-    <!-- On the card, the timer page and in the editor. -->
-    <string name="sequence_title">Sequence</string>
-    <string name="sequence_single">One timer</string>
-    <string name="sequence_name">Name of the sequence</string>
-    <string name="sequence_ahead">Next</string>
-    <string name="sequence_ahead_waits">Next, once you go on</string>
-    <string name="sequence_step_number">Step %1$d</string>
-    <plurals name="sequence_more">
-        <item quantity="one">and %1$d more step</item>
-        <item quantity="other">and %1$d more steps</item>
-    </plurals>
-    <string name="sequence_add_step">Add step</string>
-    <string name="sequence_wait">Then wait for me</string>
-    <string name="sequence_rounds">Rounds</string>
-    <string name="sequence_rounds_said">Rounds: %1$d</string>
-    <string name="sequence_rounds_fewer">One round less</string>
-    <string name="sequence_rounds_more">One round more</string>
-    <string name="sequence_step_up">Move up</string>
-    <string name="sequence_step_down">Move down</string>
-    <string name="sequence_step_delete">Delete step</string>
-    <string name="sequence_step_menu">%1$s: move or delete</string>
-    <string name="sequence_minutes">min</string>
-    <string name="sequence_seconds">sec</string>
-    <string name="sequence_step_too_short">Each step needs at least 10 seconds.</string>
-    <string name="sequence_too_long">All steps together may take 24 hours at most.</string>
-    <string name="sequence_silent_title">No sound between the steps</string>
-    <string name="sequence_silent">The channel “Next step of a sequence” is off or muted. Open its settings and turn the sound on.</string>
 </resources>
