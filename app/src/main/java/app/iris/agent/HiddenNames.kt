@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import org.stypox.dicio.iris.provider.CloudProviderId
 import org.stypox.dicio.iris.provider.IrisCloudPreferences
 import org.stypox.dicio.iris.weather.WeatherStore
 
@@ -16,6 +17,10 @@ import org.stypox.dicio.iris.weather.WeatherStore
  * names it also hides phone numbers, mail addresses and account numbers.
  */
 object HiddenNames {
+    /** Whether the setting is on and [provider]'s model is one the core asks. One that only talks is asked without it and reads clear text. */
+    fun active(context: Context, provider: CloudProviderId = IrisCloudPreferences.provider(context)): Boolean =
+        IrisCloudPreferences.hideNames(context) && AgentSettings.limit(context, provider) == null
+
     /** `privacy` of the core's `agent_turn`; null while the setting is off, and then nothing is hidden. */
     suspend fun forCore(context: Context): JSONObject? {
         if (!IrisCloudPreferences.hideNames(context)) return null

@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -58,7 +59,7 @@ class V2UiRenderTestHideNames {
     private val context get() = ApplicationProvider.getApplicationContext<Application>()
 
     @After fun tearDown() {
-        IrisCloudPreferences.forget(context, "hide-names"); IrisCloudPreferences.setProvider(context, CloudProviderId.OPENROUTER)
+        IrisCloudPreferences.forget(context, "hide-names"); IrisCloudPreferences.setResearch(context, null, ""); IrisCloudPreferences.setProvider(context, CloudProviderId.OPENROUTER)
         shadowOf(context).denyPermissions(Manifest.permission.READ_CONTACTS)
     }
 
@@ -139,8 +140,21 @@ class V2UiRenderTestHideNames {
 
     /** Only where the core puts them in are there placeholders; everywhere else the question must not promise any. */
     @Test fun theQuestionSaysThatNamesAreReplaced() {
+        shadowOf(context).grantPermissions(Manifest.permission.READ_CONTACTS)
         question(CloudProviderId.CUSTOM)
+        text(R.string.ai_consent_research_names).assertDoesNotExist()
         text(R.string.ai_consent_names_hidden).assertExists(); text(R.string.ai_consent_clear_text).assertDoesNotExist()
+    }
+    @Test fun withoutTheContactsItPromisesNoNames() {
+        question(CloudProviderId.CUSTOM)
+        text(R.string.ai_consent_places_hidden).assertExists(); text(R.string.ai_consent_names_hidden).assertDoesNotExist()
+    }
+    /** Also when the research is the same service, which the question then does not name a second time. */
+    @Test fun itSaysThatTheResearchReadsNames() {
+        IrisCloudPreferences.setResearch(context, CloudProviderId.CUSTOM, "")
+        question(CloudProviderId.CUSTOM)
+        File(System.getProperty("iris.screenshotDir"), "hide-names-question.png").outputStream().use { compose.onNodeWithTag("iris-dialog").captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
+        text(R.string.ai_consent_research_names).assertExists()
     }
     @Test fun butNotForAModelThatOnlyTalks() {
         question(CloudProviderId.LUMO)

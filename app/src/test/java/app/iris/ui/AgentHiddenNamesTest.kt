@@ -5,6 +5,7 @@ import android.app.Application
 import android.content.Intent
 import android.provider.ContactsContract
 import androidx.test.core.app.ApplicationProvider
+import app.iris.agent.AgentSettings
 import app.iris.agent.FakeModel
 import app.iris.agent.host.FakeContacts
 import app.iris.assistant.Assistant
@@ -87,6 +88,33 @@ class AgentHiddenNamesTest {
         val started = generateSequence { shadowOf(context).nextStartedActivity }.first { it.action == Intent.ACTION_DIAL || it.action == Intent.ACTION_CALL }
         assertEquals("0151 5550001", started.data?.schemeSpecificPart)
         assertFalse(sent(), "Erika" in sent())
+    }
+
+    /** Tidying up asks the model without the core. While names are replaced it rests, and the core's agent takes "Ordne meine Notizen". */
+    @Test fun tidyingUpSendsNoNames() {
+        IrisCloudPreferences.setHideNames(context, true)
+        model.calls("note_add" to JSONObject().put("text", "Geschenk für [Kontakt 1]")); model.says("Notiert.")
+        assistant.say("Notiere ein Geschenk für Erika Beispiel")
+        assertEquals(listOf("Geschenk für Erika Beispiel"), notes())
+        model.asked.clear()
+        model.says("Da ist nur eine.")
+        assertEquals("Da ist nur eine.", assistant.say("Ordne meine Notizen").text)
+        assertEquals(1, model.asked.size)
+        assertFalse(sent(), "Erika" in sent())
+    }
+
+    /** Where the phone writes the note itself, the model is not asked about it at all. */
+    @Test fun aNewNoteOfThePhoneIsNotTidiedUp() {
+        model.connect(AgentSettings.Mode.BALANCED); assistant = Assistant(context)
+        IrisCloudPreferences.setHideNames(context, true)
+        assistant.say("Notiz: Geschenk für Erika Beispiel")
+        assertEquals(listOf("Geschenk für Erika Beispiel"), notes())
+        assertTrue(sent(), model.asked.isEmpty())
+        // off, it is, as before
+        IrisCloudPreferences.setHideNames(context, false)
+        model.saysAtOnce("[]")
+        assistant.say("Notiz: Kuchen für Erika Beispiel")
+        assertTrue(sent(), "Erika Beispiel" in sent())
     }
 
     /** The settings say so: without the permission Iris knows no names. The rest is still replaced. */
