@@ -19,6 +19,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import app.iris.agent.AgentSettings
 import app.iris.agent.AiConsent
 import app.iris.agent.DefaultModel
 import app.iris.local.RingAccess
@@ -105,6 +106,8 @@ class V2UiRenderTestSetupRun {
         assertEquals(1, stage.finished)
         assertTrue(AppSettings(app).onboardingDone.value); assertNull(AppSettings(app).setupPage)
         assertEquals(CloudProviderId.VENICE, IrisCloudPreferences.provider(app))
+        // what the core gets after a setup that only said yes: Venice, and no thinking (the core has no defaults of its own)
+        AgentSettings.settings(app).let { assertEquals("venice" to "off", it.getJSONObject("model").getJSONObject("provider").getString("kind") to it.getString("thinking")) }
         assertTrue(LumoPreferences.isEnabled(app)); assertTrue(AiConsent.given(app)); assertTrue(IrisCloudPreferences.veniceConsent(app))
         assertEquals(KEY, IrisCloudPreferences.veniceKey(app))
         assertNull("the research AI is a question of its own", IrisCloudPreferences.researchProvider(app))

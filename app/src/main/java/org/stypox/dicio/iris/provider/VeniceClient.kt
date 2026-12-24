@@ -1,5 +1,6 @@
 package org.stypox.dicio.iris.provider
 
+import androidx.annotation.VisibleForTesting
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
 import okhttp3.HttpUrl
@@ -68,7 +69,7 @@ private class VeniceTransport(private val key: String, private val allowed: () -
             }
             if (VeniceOrigins.authenticated(url)) builder.header("Authorization", "Bearer $key")
             if (request.method == "POST") builder.post(request.body.toRequestBody("application/json".toMediaType())) else builder.get()
-            val call = http.newCall(builder.build())
+            val call = (VeniceClient.clientForTests ?: http).newCall(builder.build())
             val remaining = deadline - System.nanoTime()
             if (remaining <= 0) return failed()
             call.timeout().timeout(minOf(remaining, TimeUnit.SECONDS.toNanos(90)), TimeUnit.NANOSECONDS)
@@ -110,6 +111,9 @@ object VeniceClient {
     private val workers = ThreadPoolExecutor(0, 2, 30, TimeUnit.SECONDS, SynchronousQueue()) { r ->
         Thread(r, "iris-venice").apply { isDaemon = true }
     }
+
+    /** Tests answer here in place of Venice. */
+    @VisibleForTesting internal var clientForTests: OkHttpClient? = null
 
     private val active = ConcurrentHashMap.newKeySet<VeniceTransport>()
     fun cancelActive() { active.forEach(VeniceTransport::cancel) }

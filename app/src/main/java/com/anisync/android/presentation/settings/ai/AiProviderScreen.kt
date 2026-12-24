@@ -55,7 +55,7 @@ import org.stypox.dicio.iris.provider.CloudProviderId
 import org.stypox.dicio.iris.provider.IrisCloudPreferences
 
 /** The sheets and dialogs this page can show; one at a time. */
-internal enum class AiSheet { CONSENT, PROVIDER, RESEARCH, RESEARCH_MODEL, OPENROUTER_KEY, OPENROUTER_MODELS, CUSTOM, RULES, VENICE_KEY, VENICE_MODELS, VENICE_REASONING, VENICE_RESEARCH_MODELS, VENICE_RESEARCH_REASONING, LUMO_MODEL, LUMO_RESPONSE }
+internal enum class AiSheet { CONSENT, PROVIDER, RESEARCH, RESEARCH_MODEL, OPENROUTER_KEY, OPENROUTER_MODELS, CUSTOM, RULES, VENICE_KEY, VENICE_MODELS, THINKING, VENICE_RESEARCH_MODELS, VENICE_RESEARCH_REASONING, LUMO_MODEL, LUMO_RESPONSE }
 
 /**
  * The online AI, in the order a person decides it: whether at all, who answers (assistant AI), what it takes on

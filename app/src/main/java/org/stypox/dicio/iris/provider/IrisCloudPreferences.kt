@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.annotation.VisibleForTesting
 import app.iris.agent.AiSettingsMigration
+import app.iris.agent.Thinking
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import okhttp3.HttpUrl
@@ -165,6 +166,7 @@ object IrisCloudPreferences {
     fun setVeniceDefault(context: Context, model: VeniceModel?) {
         if (model != null) rememberVeniceModel(context, model)
         prefs(context).edit().putBoolean("venice-default-listed", model != null).apply()
+        Thinking.settle(context)
     }
     /** Any Venice model id; whether it is E2EE ("e2ee-...") decides the protocol, the catalog decides what is offered. */
     fun validVeniceModel(id: String): Boolean = id.isNotEmpty() && id.length <= 200 && id.all { it.isLetterOrDigit() || it in "._-" }
@@ -172,6 +174,7 @@ object IrisCloudPreferences {
         VeniceClient.cancelActive()
         rememberVeniceModel(context, model)
         prefs(context).edit().putString("venice-model", model.id).apply(); CloudBrain.forgetConversation()
+        Thinking.settle(context)
     }
     /** Keeps what the catalog said about a chosen model (privacy, reasoning levels), so a request needs no catalog call. */
     fun rememberVeniceModel(context: Context, model: VeniceModel) {
@@ -180,6 +183,7 @@ object IrisCloudPreferences {
         prefs(context).edit().putString("venice-privacy-${model.id}", model.privacy.name).putBoolean("venice-thinks-${model.id}", model.reasoning)
             .putString("venice-efforts-${model.id}", efforts.joinToString(","))
             .putString("venice-default-effort-${model.id}", model.defaultEffort.takeIf { it in efforts }.orEmpty()).apply()
+        Thinking.settle(context)
     }
     /** The reasoning levels Venice documents; a model takes the ones its catalog entry lists. */
     val EFFORTS = listOf("none", "minimal", "low", "medium", "high", "xhigh", "max")
@@ -187,19 +191,26 @@ object IrisCloudPreferences {
     fun veniceThinks(context: Context, model: String): Boolean = prefs(context).getBoolean("venice-thinks-$model", false)
     fun veniceEfforts(context: Context, model: String): List<String> = prefs(context).getString("venice-efforts-$model", "").orEmpty().split(',').filter { it in EFFORTS }
     fun veniceDefaultEffort(context: Context, model: String): String = prefs(context).getString("venice-default-effort-$model", "").orEmpty()
-    /** The choices for a model: "" (its own default), "off" for a thinking model, and its levels without "none" (that is "off"). */
-    fun veniceReasoningChoices(context: Context, model: String): List<String> =
-        if (VeniceClient.isE2ee(model) || !veniceThinks(context, model)) emptyList()
-        else listOf("", "off") + veniceEfforts(context, model).filter { it != "none" }
-    /** How much a model without E2EE thinks: "" its default, "off", or one of its levels. Thinking models start with "off": fastest. */
-    fun veniceReasoning(context: Context, model: String): String {
-        val choices = veniceReasoningChoices(context, model)
+    /** Whether a request can say how much [model] thinks: not to an E2EE model, and not to one the catalog knows no thinking of. */
+    fun veniceCanThink(context: Context, model: String): Boolean = !VeniceClient.isE2ee(model) && veniceThinks(context, model)
+
+    /** The assistant's setting and the level it lost, see [Thinking]. */
+    fun thinking(context: Context): String = prefs(context).getString("thinking", null) ?: Thinking.OFF
+    fun lostThinking(context: Context): String = prefs(context).getString("thinking-lost", "").orEmpty()
+    fun setThinking(context: Context, value: String, lost: String) { prefs(context).edit().putString("thinking", value).putString("thinking-lost", lost).apply() }
+
+    /** The choices for a research model of its own: "" (its own default), "off" for a thinking model, and its levels without "none" (that is "off"). */
+    fun researchReasoningChoices(context: Context, model: String): List<String> =
+        if (!veniceCanThink(context, model)) emptyList() else listOf("", "off") + veniceEfforts(context, model).filter { it != "none" }
+    /** How much a research model of its own thinks: "" its default, "off", or one of its levels. Thinking models start with "off": fastest. */
+    fun researchReasoning(context: Context, model: String): String {
+        val choices = researchReasoningChoices(context, model)
         if (choices.isEmpty()) return ""
         val saved = prefs(context).getString("venice-reasoning-$model", "off").orEmpty()
         return if (saved in choices) saved else ""
     }
-    fun setVeniceReasoning(context: Context, model: String, value: String) {
-        require(value in veniceReasoningChoices(context, model))
+    fun setResearchReasoning(context: Context, model: String, value: String) {
+        require(value in researchReasoningChoices(context, model))
         prefs(context).edit().putString("venice-reasoning-$model", value).apply()
     }
     /** How the catalog said a model is handled when it was chosen; models without E2EE send plaintext to Venice. */
