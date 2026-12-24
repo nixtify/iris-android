@@ -3,6 +3,9 @@ package com.anisync.android.presentation.settings.services
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -73,6 +76,13 @@ class ServicesViewModel @Inject constructor(
     private val _state = MutableStateFlow(ServicesUiState())
     val state: StateFlow<ServicesUiState> = _state
 
+    /**
+     * The passwords while they are typed. They live here, in memory only, so they outlive a turn of the phone and never get into
+     * the state Android saves for the page. They are not part of [state] either: nothing that prints it can show them.
+     */
+    var untisPassword by mutableStateOf("")
+    var tasksPassword by mutableStateOf("")
+
     init { _state.value = read() }
 
     private fun granted(p: String) = ContextCompat.checkSelfPermission(context, p) == PackageManager.PERMISSION_GRANTED
@@ -109,7 +119,8 @@ class ServicesViewModel @Inject constructor(
     /** Call when the screen comes back to the foreground: permissions change on system screens. */
     fun refresh() { _state.value = read() }
 
-    fun saveTasks(url: String, user: String, password: String) {
+    fun saveTasks(url: String, user: String) {
+        val password = tasksPassword; tasksPassword = ""
         _state.value = _state.value.copy(tasksBusy = true, tasksResult = null, tasksOk = false)
         viewModelScope.launch {
             try { tasks.save(url, user, password) } catch (_: IllegalArgumentException) {
@@ -150,7 +161,8 @@ class ServicesViewModel @Inject constructor(
         _state.value = _state.value.copy(untisSearching = false)
     }
 
-    fun saveUntis(server: String, school: String, user: String, password: String) {
+    fun saveUntis(server: String, school: String, user: String) {
+        val password = untisPassword; untisPassword = ""
         _state.value = _state.value.copy(untisBusy = true, untisResult = null)
         viewModelScope.launch {
             try {

@@ -5,7 +5,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
+import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -21,12 +24,18 @@ import com.anisync.android.presentation.settings.SettingsHub
 import com.anisync.android.presentation.settings.ai.AiProviderScreen
 import com.anisync.android.presentation.settings.ai.AiProviderViewModel
 import com.anisync.android.presentation.settings.favorites.AppPickerField
+import com.anisync.android.presentation.settings.services.ServicesUiState
+import com.anisync.android.presentation.settings.services.ServicesViewModel
+import com.anisync.android.presentation.settings.services.TasksSection
+import com.anisync.android.presentation.settings.services.UntisSection
 import com.anisync.android.presentation.util.LocalAppSettings
 import com.anisync.android.ui.theme.AppTheme
 import java.io.IOException
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -99,5 +108,35 @@ class V2UiRenderTestTurnedSettings {
     @Test fun theSearchForAnApp() {
         show { AppPickerField(listOf("Karten" to "org.example.maps", "Kalender" to "org.example.calendar"), "", "App suchen", { _, _ -> }) }
         writeAndTurn("App suchen", "Kart")
+    }
+
+    /** What Android would keep for the page: it can lie on the phone longer than the page is open. */
+    private var registry: SaveableStateRegistry? = null
+    private fun signIn(row: String, others: Map<String, String>, section: @Composable (ServicesViewModel) -> Unit): ServicesViewModel {
+        val model = ServicesViewModel(context)
+        show { registry = LocalSaveableStateRegistry.current; section(model) }
+        compose.onNode(hasClickAction() and hasText(row)).performClick(); settle()
+        others.forEach { (label, text) -> field(label).performTextReplacement(text) }
+        field("Passwort").performTextReplacement("geheim-123"); settle()
+        val saved = compose.runOnIdle { registry!!.performSave().toString() }
+        others.values.forEach { assertTrue("$it in $saved", it in saved) }
+        assertFalse("the password in $saved", "geheim-123" in saved)
+        phone.emulateSavedInstanceStateRestore(); settle()
+        (others + ("Passwort" to "••••••••••")).forEach { (label, text) -> assertEquals(text, field(label).fetchSemanticsNode().config[SemanticsProperties.EditableText].text) }
+        return model
+    }
+
+    @Test fun thePasswordForSchoolIsKeptButNotSaved() {
+        val model = signIn("Schule (Untis)", mapOf("Benutzername" to "beispiel")) { UntisSection(ServicesUiState(), it) }
+        assertEquals("geheim-123", model.untisPassword)
+        compose.onNodeWithText("Abbrechen").performClick(); settle()
+        assertEquals("gone with the dialog", "", model.untisPassword)
+    }
+
+    @Test fun thePasswordForTasksIsKeptButNotSaved() {
+        val model = signIn("Aufgaben (CalDAV)", mapOf("Adresse der Aufgabenliste (https://…)" to "https://example.org/dav", "Benutzername" to "beispiel")) { TasksSection(ServicesUiState(), it) }
+        assertEquals("geheim-123", model.tasksPassword)
+        compose.onNodeWithText("Abbrechen").performClick(); settle()
+        assertEquals("gone with the dialog", "", model.tasksPassword)
     }
 }
