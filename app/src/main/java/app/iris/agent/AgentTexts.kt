@@ -27,7 +27,7 @@ internal class AgentTexts(private val context: Context, private val lang: String
             "list.remove" -> value("list")?.let { say(R.string.agent_ask_list_remove_from, named("item"), it) } ?: say(R.string.agent_ask_list_remove, named("item"))
             "list.clear" -> value("list")?.let { say(R.string.agent_ask_list_clear, it) } ?: say(R.string.agent_ask_generic)
             "note.remove" -> say(R.string.agent_ask_note_remove, named("text"))
-            "note.clear" -> say(R.string.agent_ask_note_clear)
+            "note.clear" -> args.optInt("count").takeIf { it > 0 }?.let { strings.resources.getQuantityString(R.plurals.agent_ask_note_clear_count, it, it) } ?: say(R.string.agent_ask_note_clear)
             "calendar.event" -> value("time")?.let { say(R.string.agent_ask_calendar_event_at, named("title"), times.day(named("date")), times.time(it)) }
                 ?: say(R.string.agent_ask_calendar_event, named("title"), times.day(named("date")))
             "notification.reply" -> value("from")?.let { from ->

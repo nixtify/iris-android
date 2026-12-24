@@ -165,12 +165,12 @@ internal class ActionPreviews(private val context: Context) {
             "list.remove" to {
                 head(Icons.Outlined.RemoveCircleOutline, R.string.preview_title_list_remove); subject("item"); field(R.string.preview_field_list, take("list"))
             },
-            "list.clear" to { head(Icons.Outlined.RemoveDone, R.string.preview_title_list_clear); field(R.string.preview_field_list, take("list")) },
+            "list.clear" to { head(Icons.Outlined.RemoveDone, R.string.preview_title_list_clear); field(R.string.preview_field_list, take("list")); field(R.string.preview_field_count, take("count")) },
             "lyrics.show" to { head(Icons.Outlined.Lyrics, R.string.preview_title_lyrics); subject("song") },
             "memory.remember" to { head(Icons.Outlined.Psychology, R.string.preview_title_remember); subject("fact") },
             "memory.forget" to { head(Icons.Outlined.Psychology, R.string.preview_title_forget); subject("fact") },
             "note.remove" to { head(Icons.Outlined.StickyNote2, R.string.preview_title_note_remove); subject("text") },
-            "note.clear" to { head(Icons.Outlined.StickyNote2, R.string.preview_title_note_clear) },
+            "note.clear" to { head(Icons.Outlined.StickyNote2, R.string.preview_title_note_clear); field(R.string.preview_field_count, take("count")) },
             "notification.reply" to { reply() },
             "reminder.delete" to { reminder() },
             "reminder.clear" to { head(Icons.Outlined.NotificationsOff, R.string.preview_title_reminder_clear); field(R.string.preview_field_count, take("count")) },
