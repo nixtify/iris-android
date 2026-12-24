@@ -12,6 +12,7 @@ import org.stypox.dicio.iris.memory.ConversationLog
 import org.stypox.dicio.iris.memory.ConversationLogFormat
 import org.stypox.dicio.iris.memory.MemoryDoc
 import org.stypox.dicio.iris.memory.MemoryStore
+import org.stypox.dicio.iris.memory.Remembered
 
 data class MemoryUiState(
     val facts: List<String> = emptyList(),
@@ -36,7 +37,7 @@ class MemoryViewModel @Inject constructor(
     )
 
     fun refresh() { _state.value = read() }
-    fun add(fact: String) { MemoryStore.add(context, fact); refresh() }
+    fun add(typed: String): Remembered = MemoryStore.add(context, typed).also { refresh() }
     fun remove(fact: String) { MemoryStore.remove(context, fact); refresh() }
     fun clearMemory() { MemoryStore.clear(context); refresh() }
     fun setUseMemory(on: Boolean) { MemoryStore.setUseMemory(context, on); org.stypox.dicio.iris.provider.CloudBrain.memoryChanged(); refresh() }

@@ -1,16 +1,11 @@
 package com.anisync.android.presentation.home
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.background
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.runtime.getValue
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.draw.clip
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,9 +17,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -36,6 +34,8 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import app.iris.ui.ChatMeasures
+import app.iris.ui.motion.IrisMotion
 
 /** Who said a line in the conversation. */
 enum class Speaker { USER, IRIS, SYSTEM }
@@ -51,26 +51,24 @@ fun ChatBubble(
     speaker: Speaker,
     text: String,
     modifier: Modifier = Modifier,
+    /** The first bubble of its group. One further down has a small corner on the speaker's side, where the one above ends. */
+    opensGroup: Boolean = true,
     /** Types the text in quickly, like a streaming reply. The bubble keeps its final size. */
     reveal: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val top by animateDpAsState(
+        if (opensGroup) ChatMeasures.OuterCorner else ChatMeasures.InnerCorner,
+        if (IrisMotion.level.moves) MaterialTheme.motionScheme.fastSpatialSpec() else snap(), label = "corner",
+    )
+    // a spring may overshoot, and there is no corner below nothing
+    val upper = top.coerceAtLeast(0.dp)
+    val mine = RoundedCornerShape(topStart = ChatMeasures.OuterCorner, topEnd = upper, bottomStart = ChatMeasures.OuterCorner, bottomEnd = ChatMeasures.InnerCorner)
+    val hers = RoundedCornerShape(topStart = upper, topEnd = ChatMeasures.OuterCorner, bottomStart = ChatMeasures.InnerCorner, bottomEnd = ChatMeasures.OuterCorner)
     val (container, content, shape, alignment) = when (speaker) {
-        Speaker.USER -> BubbleStyle(
-            scheme.primaryContainer, scheme.onPrimaryContainer,
-            RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 24.dp, bottomEnd = 6.dp),
-            Alignment.End,
-        )
-        Speaker.IRIS -> BubbleStyle(
-            scheme.surfaceContainerHigh, scheme.onSurface,
-            RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 6.dp, bottomEnd = 24.dp),
-            Alignment.Start,
-        )
-        Speaker.SYSTEM -> BubbleStyle(
-            scheme.secondaryContainer.copy(alpha = 0.5f), scheme.onSecondaryContainer,
-            RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 6.dp, bottomEnd = 24.dp),
-            Alignment.Start,
-        )
+        Speaker.USER -> BubbleStyle(scheme.primaryContainer, scheme.onPrimaryContainer, mine, Alignment.End)
+        Speaker.IRIS -> BubbleStyle(scheme.surfaceContainerHigh, scheme.onSurface, hers, Alignment.Start)
+        Speaker.SYSTEM -> BubbleStyle(scheme.secondaryContainer.copy(alpha = 0.5f), scheme.onSecondaryContainer, hers, Alignment.Start)
     }
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -100,28 +98,8 @@ fun ChatBubble(
         // Both sides are bubbles, mirrored: yours ends at the right edge, Iris' starts at the left one. No avatar.
         val user = speaker == Speaker.USER
         Row(Modifier.fillMaxWidth(), horizontalArrangement = if (user) Arrangement.End else Arrangement.Start) {
-            Surface(color = container, contentColor = content, shape = shape, modifier = Modifier.weight(1f, fill = false).padding(start = if (user) 48.dp else 0.dp, end = if (user) 0.dp else 48.dp)) {
+            Surface(color = container, contentColor = content, shape = shape, modifier = Modifier.weight(1f, fill = false).padding(start = if (user) ChatMeasures.FreeBesideBubble else 0.dp, end = if (user) 0.dp else ChatMeasures.FreeBesideBubble).widthIn(max = ChatMeasures.MaxWidth)) {
                 Box(Modifier.padding(horizontal = 18.dp, vertical = 12.dp)) { body() }
-            }
-        }
-    }
-}
-
-/** What Iris is doing while an answer is made: three dots, or the real step in words ("Lumo wird befragt …"). It lives in the reply's own place and turns into the reply. */
-@Composable
-fun WorkingBubble(label: String?, modifier: Modifier = Modifier) {
-    val scheme = MaterialTheme.colorScheme
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
-        Surface(color = scheme.surfaceContainerHigh, contentColor = scheme.onSurfaceVariant, shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 6.dp, bottomEnd = 24.dp), modifier = Modifier.padding(end = 48.dp)) {
-            Row(Modifier.padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "working")
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    repeat(3) { i ->
-                        val a by t.animateFloat(0.25f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(600, delayMillis = i * 150), androidx.compose.animation.core.RepeatMode.Reverse), label = "dot$i")
-                        Box(Modifier.size(7.dp).graphicsLayer { alpha = a }.background(scheme.primary, CircleShape))
-                    }
-                }
-                if (label != null) Text(label, style = MaterialTheme.typography.bodyMedium)
             }
         }
     }

@@ -52,13 +52,16 @@ internal class AgentAnswers(
     /** Where the model's answer to the current line grows. */
     private var text = AgentText()
 
-    private val view = object : TurnView {
-        override fun status(text: String?) { status.value = text }
+    @Volatile private var view = LineView()
+
+    /** All lines share one [status], so a cancelled turn that still finishes an action must not set its word beside the next line. */
+    private inner class LineView : TurnView {
+        override fun status(text: String?) { if (view === this) status.value = text }
         override fun leaving(card: ChatCard) { progress.value = card }
     }
 
     /** A new line of the user begins; the model's answer to it grows in [text]. */
-    fun begin(text: AgentText) { failure = null; notice = null; this.text = text }
+    fun begin(text: AgentText) { failure = null; notice = null; this.text = text; view = LineView() }
 
     /** Whether a request goes to the model only when the phone does not understand it. */
     val balanced: Boolean get() = AgentSettings.mode(context) == AgentSettings.Mode.BALANCED
@@ -91,7 +94,8 @@ internal class AgentAnswers(
             .put("memory", if (online && MemoryStore.useMemory(context)) MemoryDoc.forPrompt(MemoryStore.read(context)) else "")
             .put("history", if (online) history.forModel(settings.getJSONObject("models").toString()) else JSONArray())
         val host = HostTurn(context, lang, view, text)
-        val answered = turns.turn(request, host, sending(lang))
+        status.value = null
+        val answered = turns.turn(request, host)
         status.value = null
         return when (val result = answered) {
             null -> null
@@ -105,8 +109,6 @@ internal class AgentAnswers(
             is AgentResult.Turn -> if (result is AgentResult.Failed && phoneTakesOver(result, lang)) null.also { host.text.working() } else finish(result, host)
         }
     }
-
-    private fun sending(lang: String): () -> Unit { val thinking = AgentTexts(context, lang).thinking(); return { status.value = thinking } }
 
     /** Whether the phone takes the whole request after a failure: a lookup may run twice, anything else would be done twice. */
     private fun phoneTakesOver(result: AgentResult.Failed, lang: String): Boolean {
@@ -136,7 +138,7 @@ internal class AgentAnswers(
         keepPrivate(done)
         // what the phone still lacks for a ring stands below, whatever else is shown
         val shown = shown(done, host)
-        val cards = cards(shown, host).takeLast(MAX_CARDS) + permissions.of(done.actions.drop(told))
+        val cards = cards(shown, host).takeLast(MAX_CARDS) + permissions.of(done.actions.drop(told), host.rings())
         fun reply(text: String, ok: Boolean = true) = Reply(text, ok = ok, card = cards.firstOrNull(), moreCards = cards.drop(1))
         return when (result) {
             is AgentResult.Answer -> {
@@ -204,7 +206,7 @@ internal class AgentAnswers(
         if (yes == null) { turns.drop(); return null }
         if (yes) open.service?.let(lookups::allow)
         val host = HostTurn(context, open.lang, view, text)
-        val result = turns.confirm(yes, host, sending(open.lang))
+        val result = turns.confirm(yes, host)
         if (result is AgentResult.Failed) failure = result.error
         // The phone cannot take over a bare "yes", and it is nothing to send again.
         if (result is AgentResult.Turn && (yes || result !is AgentResult.Failed)) return finish(result, host, open.told).copy(retry = false)

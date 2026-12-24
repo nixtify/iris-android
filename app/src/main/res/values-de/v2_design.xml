@@ -14,7 +14,8 @@
     <string name="settings_beta_badge">V2 Beta</string>
     <string name="library_loading">Wird geladen …</string>
     <plurals name="library_entry_count"><item quantity="one">%d Eintrag</item><item quantity="other">%d Einträge</item></plurals>
-    <plurals name="timer_start_duration"><item quantity="one">Timer für %1$d Minute starten</item><item quantity="other">Timer für %1$d Minuten starten</item></plurals>
+    <plurals name="timer_start_duration"><item quantity="one">Timer mit %1$d Minute starten</item><item quantity="other">Timer mit %1$d Minuten starten</item></plurals>
+    <plurals name="timer_started"><item quantity="one">Timer mit %1$d Minute gestartet</item><item quantity="other">Timer mit %1$d Minuten gestartet</item></plurals>
     <string name="library_notifications">Benachrichtigungen</string>
     <string name="speech_source_external_hint">Ein auf dem Handy installierter Sprachdienst. Welcher, wählst du unten.</string>
     <string name="ai_section_routing">Was die Online-KI übernimmt</string>

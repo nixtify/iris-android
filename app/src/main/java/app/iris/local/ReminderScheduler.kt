@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
+import android.net.Uri
 import app.iris.start.FirstUnlock
 import java.util.concurrent.Executors
 
@@ -43,7 +44,7 @@ class ReminderScheduler(private val context: Context) {
      */
     fun scheduleHeard(entry: LocalEntry): Boolean {
         // a paused timer does not ring anyway
-        if (entry.paused || entry.waits || access.notificationsAllowed(entry.kind)) return schedule(entry)
+        if (entry.paused || entry.waits || access.notificationsAllowed(entry.kind, steps = entry.sequence != null)) return schedule(entry)
         if (entry.kind != EntryKind.TIMER) schedule(entry)
         return false
     }
@@ -75,6 +76,7 @@ class ReminderScheduler(private val context: Context) {
     private fun clear(id: String) { manager.cancel(id, NOTIFICATION); manager.cancel(id, RingNotice.SIGNAL) }
 
     fun replan() = settled { store ->
+        MutedRings(context).look()
         val entries = store.all()
         plan.replace(entries)
         val now = System.currentTimeMillis()
@@ -225,8 +227,23 @@ class ReminderScheduler(private val context: Context) {
     // --- Timer controls: the same four steps for the voice, the card, the list and the notification. Each returns the timer as it now is, or null when it is gone. ---
 
     fun startTimer(seconds: Long, title: String): LocalEntry = synchronized(LocalStore.lock) {
-        LocalEntry(kind = EntryKind.TIMER, title = title, dueAt = System.currentTimeMillis() + seconds * 1000, durationMs = seconds * 1000).also { LocalStore(context).put(it); schedule(it) }
+        newTimer(seconds, title).also { LocalStore(context).put(it); schedule(it) }
     }
+
+    /** Starts a timer only if the user will notice its end, like [scheduleHeard] for the core. Null when they would not; then nothing is left of it. */
+    fun startHeard(seconds: Long, title: String): LocalEntry? = synchronized(LocalStore.lock) {
+        val store = LocalStore(context)
+        val entry = newTimer(seconds, title)
+        if (!notificationsAllowed(EntryKind.TIMER)) return@synchronized null
+        store.put(entry)
+        if (schedule(entry)) return@synchronized entry
+        cancel(entry)
+        store.delete(entry.id)
+        null
+    }
+
+    private fun newTimer(seconds: Long, title: String) =
+        LocalEntry(kind = EntryKind.TIMER, title = title, dueAt = System.currentTimeMillis() + seconds * 1000, durationMs = seconds * 1000)
 
     fun pause(id: String): LocalEntry? = synchronized(LocalStore.lock) {
         val store = LocalStore(context)
@@ -283,15 +300,28 @@ class ReminderScheduler(private val context: Context) {
     /** Timers that have ended and still ring. */
     fun ringing(): List<LocalEntry> = LocalStore(context).all(EntryKind.TIMER).filter { !it.pending }
 
+    /**
+     * Whether a finished timer sounds as an alarm: its notification rings, which ends by itself (one that is only shown stays), and the
+     * user has not made it silent or given it another sound. Android plays the sound of one notification at a time, so several finished
+     * timers are one sound.
+     */
+    internal fun soundsAsAlarm(): Boolean = manager.activeNotifications.any { it.notification.channelId == TIMER_RING && it.notification.timeoutAfter > 0 } &&
+        manager.getNotificationChannel(TIMER_RING)?.let(::soundsAsAlarm) == true
+
     companion object {
         /** The channel as the system holds it (not as this code would create it) against what a timer needs. */
         internal fun ringProblemOf(channel: NotificationChannel): RingProblem? = when {
             channel.importance == NotificationManager.IMPORTANCE_NONE -> null // blocked: reported as "notifications off"
-            channel.sound == null -> RingProblem.SILENT
+            // "Silent" in the settings of Android lowers the importance and keeps the sound; "none" as the sound removes it
+            channel.importance < NotificationManager.IMPORTANCE_DEFAULT || channel.sound == null || channel.sound == Uri.EMPTY -> RingProblem.SILENT
             channel.audioAttributes?.usage != AudioAttributes.USAGE_ALARM -> RingProblem.NOT_ALARM
             channel.importance < NotificationManager.IMPORTANCE_HIGH -> RingProblem.LOW_IMPORTANCE
             else -> null
         }
+
+        /** Whether what comes through [channel] is heard as an alarm; that it does not pop up ([RingProblem.LOW_IMPORTANCE]) makes no difference to the sound. */
+        internal fun soundsAsAlarm(channel: NotificationChannel): Boolean =
+            channel.importance != NotificationManager.IMPORTANCE_NONE && ringProblemOf(channel).let { it == null || it == RingProblem.LOW_IMPORTANCE }
 
         const val ACTION_DUE = "app.iris.REMINDER"
         const val ACTION_DONE = "app.iris.LOCAL_DONE"

@@ -19,7 +19,7 @@ data class LocalEntry(
     val zone: String = ZoneId.systemDefault().id,
     val repeat: String = "",
     val pending: Boolean = true,
-    val atTime: String = dueAt?.let { Instant.ofEpochMilli(it).atZone(ZoneId.of(zone)).toLocalTime().toString() }.orEmpty(),
+    val atTime: String = dueAt?.let { Instant.ofEpochMilli(it).atZone(zoneHere(zone)).toLocalTime().toString() }.orEmpty(),
     /** When the entry was made; a timer's progress is measured from here. 0 for entries from before this was stored. */
     val createdAt: Long = System.currentTimeMillis(),
     /** Timers: more than 0 means paused with this much time left; [dueAt] is then not planned. */
@@ -46,18 +46,12 @@ data class LocalEntry(
     /** The last of these times that is not after [now], null when none has come yet. */
     fun lastDue(now: Long): Long? = times().takeWhile { it <= now }.lastOrNull()
 
-    /**
-     * The time zone it was made in, or the phone's own where the phone does not know that one: the entries move to a new phone, and its
-     * list of zones can be older. One such entry must not keep the others from being planned.
-     */
-    private fun zoneHere(): ZoneId = try { ZoneId.of(zone) } catch (_: DateTimeException) { ZoneId.systemDefault() }
-
     private fun anchor(): LocalTime? = try { LocalTime.parse(atTime) } catch (_: DateTimeException) { null }
 
     fun nextAfter(now: Long): LocalEntry? {
         val days = if (repeat.startsWith("days:")) repeat.removePrefix("days:").split(',').mapNotNull(String::toIntOrNull).filter { it in 1..7 }.toSet() else emptySet()
         if (dueAt == null || (repeat !in setOf("daily", "weekdays", "weekly") && days.isEmpty())) return null
-        var next = Instant.ofEpochMilli(dueAt).atZone(zoneHere())
+        var next = Instant.ofEpochMilli(dueAt).atZone(zoneHere(zone))
         val anchor = anchor() ?: next.toLocalTime()
         val today = Instant.ofEpochMilli(now).atZone(next.zone).toLocalDate()
         if (next.toLocalDate().isBefore(today)) {
@@ -70,3 +64,9 @@ data class LocalEntry(
         return copy(dueAt = next.toInstant().toEpochMilli(), pending = true)
     }
 }
+
+/**
+ * The time zone an entry was made in, or the phone's own where the phone does not know that one: the entries move to a new phone, and its
+ * list of zones can be older. One such entry must not keep the others from being planned.
+ */
+private fun zoneHere(zone: String): ZoneId = try { ZoneId.of(zone) } catch (_: DateTimeException) { ZoneId.systemDefault() }

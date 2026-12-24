@@ -5,26 +5,44 @@
     <!-- behind a contact's name, when only another number of the same name has a label: "Sam (no label)" -->
     <string name="agent_contact_no_label">no label</string>
     <string name="agent_charging">charging</string>
-    <string name="agent_status_weather">Fetching the weather …</string>
-    <string name="agent_status_calendar">Searching the calendar …</string>
-    <string name="agent_status_tasks">Loading tasks …</string>
-    <string name="agent_status_overview">Putting your day together …</string>
-    <string name="agent_status_lyrics">Looking up the lyrics …</string>
-    <string name="agent_status_school">Asking Untis …</string>
-    <string name="agent_status_research">Researching …</string>
-    <string name="agent_status_tracker">Asking the anime tracker …</string>
+    <!-- Beside the ring while Iris works: one short noun, no sentence, no service. -->
+    <string name="step_homework">Homework</string>
+    <string name="step_exams">Exams</string>
+    <string name="step_school_messages">School messages</string>
+    <string name="step_timetable">Timetable</string>
+    <string name="step_weather">Weather</string>
+    <string name="step_day">Day overview</string>
+    <string name="step_calendar">Calendar</string>
+    <string name="step_tasks">Tasks</string>
+    <string name="step_anime">Anime</string>
+    <string name="step_research">Research</string>
+    <string name="step_web">Web search</string>
+    <string name="step_lyrics">Lyrics</string>
+    <string name="step_song">Song recognition</string>
+    <string name="step_route">Route</string>
+    <string name="step_translation">Translation</string>
+    <string name="step_working">Iris is working</string>
+    <string name="step_working_on">Iris is working: %1$s</string>
 
     <string name="agent_today">today</string>
     <string name="agent_tomorrow">tomorrow</string>
     <string name="agent_own_server">Your AI server</string>
-    <string name="agent_status_thinking">%1$s is thinking …</string>
 
-    <string name="agent_ask_alarm_dismiss_at">Shall I switch off the alarm at %1$s?</string>
+    <!-- %1$s is when the alarm rings: "at 7:00 AM", "tomorrow at 7:00 AM" -->
+    <string name="agent_ask_alarm_dismiss">Shall I switch off the alarm %1$s?</string>
+    <string name="agent_ask_alarm_dismiss_next_at">Shall I switch off the next alarm %1$s?</string>
     <string name="agent_ask_alarm_dismiss_next">Shall I switch off the next alarm?</string>
+    <string name="agent_ask_alarm_dismiss_ringing">Shall I switch off the alarm?</string>
+    <string name="agent_ask_alarm_or_next">If something else is ringing right now, it hits the next one: %1$s.</string>
+    <string name="agent_ask_alarm_or_unknown">If something else is ringing right now, it hits the next one in your clock app. I do not know when that rings.</string>
+    <string name="agent_ask_alarm_or_that_time">If something else is ringing right now, it hits the next one at that time.</string>
     <string name="agent_ask_reminder_delete">Shall I delete the reminder “%1$s”?</string>
     <string name="agent_ask_reminder_delete_at">Shall I delete the reminder “%1$s” (%2$s)?</string>
     <!-- a day and a time: "tomorrow at 4:00 PM" -->
     <string name="agent_moment">%1$s at %2$s</string>
+    <!-- a weekday or a date, and a time: "on Friday at 4:00 PM" -->
+    <string name="agent_moment_on">on %1$s at %2$s</string>
+    <string name="agent_at_time">at %1$s</string>
     <plurals name="agent_ask_reminder_clear_count">
         <item quantity="one">Shall I delete your open reminder?</item>
         <item quantity="other">Shall I delete all %1$d open reminders?</item>
@@ -82,4 +100,9 @@
     <string name="agent_hint_lumo">Lumo can only answer, not look things up or do them for you, so Iris does that by herself on the phone. If the AI should do it, choose another provider in Settings, AI assistant. Lumo can stay the research AI there.</string>
     <string name="agent_hint_e2ee">Your model is end-to-end encrypted and can only answer, not look things up or do them for you, so Iris does that by herself on the phone. If the AI should do it, choose a model without “E2EE” in Settings, AI assistant.</string>
     <string name="agent_hint_no_tools">Your model can only answer, not look things up or do them for you, so Iris does that by herself on the phone. If the AI should do it, choose a model that supports tools in Settings, AI assistant.</string>
+
+    <!-- "Remember that …" without the model, when the fact cannot be kept -->
+    <string name="memory_too_long">That is too long to remember. Please say it in at most %1$d characters.</string>
+    <string name="memory_full">My memory is full, so I did not note it. Delete an entry in Settings, Memory, and tell me again.</string>
+    <string name="memory_refused">I could not note that.</string>
 </resources>

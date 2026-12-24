@@ -77,8 +77,7 @@ class AgentHostActionsTest {
         assertTrue("the calls ran one after the other", together)
         assertEquals("Zahnarzt", answers.getValue("calendar.show").getJSONArray("events").getJSONObject(0).getString("title"))
         assertEquals("Zahnarzt", answers.getValue("calendar.next").getJSONObject("event").getString("title"))
-        // the status line stays until the last of them is done
-        assertNull(seen.last()); assertEquals(1, seen.count { it == null })
+        assertEquals(listOf<String?>("Kalender", "Kalender"), seen)
     }
 
     @Test fun appointmentsFollowTheContract() {
@@ -148,6 +147,21 @@ class AgentHostActionsTest {
         listOf("memory.recall", "memory.remember", "memory.forget").forEach { assertEquals(it, "unavailable", call(it, "fact" to "x").getString("error")) }
     }
 
+    @Test fun aFactWithAColonReplacesNothingAndCanBeForgottenAgain() {
+        MemoryStore.add(context, "name: Ada")
+        call("memory.remember", "fact" to "name: Kater der Nachbarin"); call("memory.remember", "fact" to "Zahnarzt ist Dr. Muster")
+        assertEquals(listOf("Ada", "name: Kater der Nachbarin", "Zahnarzt ist Dr. Muster"), call("memory.recall").strings("facts"))
+        assertTrue(call("memory.forget", "fact" to "name: Kater der Nachbarin").getBoolean("ok"))
+        assertEquals(listOf("Ada", "Zahnarzt ist Dr. Muster"), call("memory.recall").strings("facts"))
+    }
+
+    @Test fun aFactThatCannotBeKeptIsAnErrorAndCostsNoOtherOne() {
+        assertEquals("""{"ok":false,"error":"too_long","max":140}""", call("memory.remember", "fact" to "x".repeat(141)).toString())
+        repeat(40) { assertTrue(call("memory.remember", "fact" to "Fakt $it").getBoolean("ok")) }
+        assertEquals("""{"ok":false,"error":"full"}""", call("memory.remember", "fact" to "Einer zu viel").toString())
+        assertEquals(List(40) { "Fakt $it" }, call("memory.recall").strings("facts"))
+    }
+
     @Test fun whatIsNotSetUpSaysSo() {
         assertEquals("unavailable", call("school.timetable").getString("error"))
         assertTrue(call("school.timetable").getString("message").contains("Untis"))
@@ -156,6 +170,7 @@ class AgentHostActionsTest {
         assertEquals("unavailable", call("task.show").getString("error"))
         assertEquals("unavailable", call("research.ask", "question" to "Wie hoch ist der höchste Berg?").getString("error"))
         assertEquals("denied", call("call.start", "contact" to "Oma").getString("error"))
-        assertNull(seen.last())
+        // each step in a word, and none for what the app has no word for
+        assertEquals(listOf("Stundenplan", "Stundenplan", "Anime", "Anime", "Aufgaben", "Recherche", null), seen)
     }
 }

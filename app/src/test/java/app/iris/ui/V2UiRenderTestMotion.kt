@@ -183,7 +183,7 @@ class V2UiRenderTestMotion {
         val cases = MotionLevel.entries.flatMap { level -> listOf(level to false, level to true) }
         show(MotionLevel.FULL) {
             Column { cases.forEach { (level, streamed) -> CompositionLocalProvider(LocalMotionLevel provides level) {
-                val line = remember { Line(1, Speaker.IRIS, if (streamed) "" else ANSWER, fresh = true).apply { if (streamed) grow(AgentText.State(ANSWER, working = false)) } }
+                val line = remember { Line(1, Speaker.IRIS, if (streamed) "" else ANSWER, fresh = true).apply { if (streamed) grow(AgentText.State(ANSWER, working = false), emptyList()) } }
                 Box(Modifier.testTag("$level $streamed")) { ConversationItem(line, help = {}) { } }
             } } }
         }

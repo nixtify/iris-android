@@ -3,14 +3,22 @@
     <!-- Cards under an answer: timers and reminders that will not ring as asked, and the access to the notifications of other apps. -->
     <string name="ring_silent_title">Will not ring</string>
     <string name="ring_late_title">May ring late</string>
+    <string name="ring_soundless_title">No sound</string>
     <string name="ring_solved_title">Allowed</string>
     <string name="ring_timer_not_set">The timer was not set.</string>
     <string name="ring_timer_silent">The timer is running, but it will not ring.</string>
     <string name="ring_reminder_silent">The reminder is saved, but it will not ring.</string>
+    <string name="ring_timer_soundless">The timer is running, but it will end without a sound.</string>
+    <string name="ring_timer_settable_soundless">You can set the timer now, but it will end without a sound.</string>
+    <string name="ring_steps_soundless">The sequence is running, but there is no sound between its steps.</string>
+    <string name="ring_reminder_soundless">The reminder is saved, but it will come without a sound.</string>
     <string name="ring_late">Timers and reminders may come late.</string>
     <string name="ring_reason_notifications">Iris may not show notifications.</string>
     <string name="ring_reason_channel">This kind of notification is switched off for Iris.</string>
+    <string name="ring_reason_soundless">This kind of notification is muted for Iris.</string>
     <string name="ring_reason_battery">Android restricts the battery use of Iris. It may not ring until you open Iris, and after a restart it will not. Under “Battery”, allow use in the background.</string>
+    <!-- Up to Android 12, where nothing is certain about a restart. -->
+    <string name="ring_reason_battery_older">Android restricts the battery use of Iris. It may not ring until you open Iris. Under “Battery”, allow use in the background.</string>
     <string name="ring_reason_exact">Iris may not set exact alarms.</string>
     <string name="ring_reason_refused_timer">Android did not accept the alarm. Please set the timer again.</string>
     <string name="ring_reason_refused_reminder">Android did not accept the alarm. Iris tries again when you next open the app.</string>
