@@ -24,6 +24,7 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CircularWavyProgressIndicator
@@ -51,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.iris.local.LocalEntry
 import app.iris.local.LocalFormat
@@ -119,11 +121,13 @@ fun TimerPanel(entry: LocalEntry, showTitle: Boolean, modifier: Modifier = Modif
                 }
             }
             Column(Modifier.weight(1f)) {
+                val figures = if (ended || entry.waits) MaterialTheme.typography.headlineMediumEmphasized else MaterialTheme.typography.displayMediumEmphasized
                 Text(
                     when { ended -> stringResource(R.string.local_timer_ended); entry.waits -> stringResource(R.string.sequence_waits); else -> LocalFormat.clock((left + 999) / 1000) },
-                    style = (if (ended || entry.waits) MaterialTheme.typography.headlineMediumEmphasized else MaterialTheme.typography.displayMediumEmphasized).copy(fontFeatureSettings = "tnum"),
+                    style = figures.copy(fontFeatureSettings = "tnum"),
                     color = if (entry.paused) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    // from an hour on there are more figures than fit beside the ring on a small phone
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, autoSize = TextAutoSize.StepBased(minFontSize = 16.sp, maxFontSize = figures.fontSize),
                 )
                 if (sequence != null && !ended) StepLine(sequence, entry.waits)
                 val note = listOfNotNull(

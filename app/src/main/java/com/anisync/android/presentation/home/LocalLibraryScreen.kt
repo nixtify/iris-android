@@ -79,6 +79,7 @@ import app.iris.local.RingAccess
 import app.iris.local.RingFinding
 import app.iris.local.RingObstacle
 import app.iris.local.RingOutcome
+import app.iris.ui.library.EditingSaver
 import com.anisync.android.R
 import com.anisync.android.presentation.components.orion.OrionAccent
 import com.anisync.android.presentation.home.cards.ringReason
@@ -262,7 +263,7 @@ fun LocalLibraryScreen(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: (
 
     val section = remember(initialKind) { LibrarySection.forKind(initialKind) }
     var kind by rememberSaveable(initialKind) { mutableStateOf(initialKind) }
-    var editing by remember { mutableStateOf<Editing?>(null) }
+    var editing by rememberSaveable(stateSaver = EditingSaver) { mutableStateOf<Editing?>(null) }
     // The list that was written to last: the next new entry starts there.
     var activeList by rememberSaveable { mutableStateOf("") }
     // How much of the editor's lower edge its save button takes, in pixels.

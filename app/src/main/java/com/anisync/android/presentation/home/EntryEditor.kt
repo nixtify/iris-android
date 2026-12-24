@@ -65,6 +65,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -116,9 +118,22 @@ private class EditorFields(page: Editing, lists: List<String>, defaultList: Stri
     var minutes by mutableStateOf("5")
     var seconds by mutableStateOf("0")
     /** The steps of a sequence. They stay while the user looks at the single timer again. */
-    val sequence = SequenceDraft()
+    var sequence = SequenceDraft()
+        private set
     var inSteps by mutableStateOf(false)
     var error by mutableStateOf<Int?>(null)
+
+    /** What was written, as text. The word about a mistake is not in it: saving finds it again. */
+    fun written(): List<Any> = listOf(title, list, date.toString(), time.toString(), repeat, hours, minutes, seconds, inSteps, ArrayList(sequence.written()))
+
+    /** Takes back what [written] gave. */
+    fun read(from: List<Any>) = apply {
+        val texts = from.filterIsInstance<String>()
+        title = texts[0]; list = texts[1]; date = LocalDate.parse(texts[2]); time = LocalTime.parse(texts[3]); repeat = texts[4]
+        hours = texts[5]; minutes = texts[6]; seconds = texts[7]
+        inSteps = from[8] as Boolean
+        sequence = SequenceDraft.read((from[9] as List<*>).filterIsInstance<String>())
+    }
 
     /** The weekdays (1 = Monday) the reminder comes back on. */
     val days: Set<Int> get() = when {
@@ -185,13 +200,15 @@ internal fun EntryEditor(page: Editing, title: String, lists: List<String>, topI
     val zone = remember { ZoneId.systemDefault() }
     val defaultList = stringResource(R.string.local_default_list)
     val defaultSequence = stringResource(R.string.sequence_title)
-    val fields = remember(page) { EditorFields(page, lists, defaultList, defaultSequence, zone) }
+    fun empty() = EditorFields(page, lists, defaultList, defaultSequence, zone)
+    // What was written outlives a turn of the phone, like the editor itself.
+    val fields = rememberSaveable(page, saver = listSaver<EditorFields, Any>({ it.written() }, { empty().read(it) })) { empty() }
     val kind = fields.kind
     val multiline = kind == EntryKind.NOTE || kind == EntryKind.LIST_ITEM
     val (accent, shape) = heroLook(kind)
     val tone = orionTonal(accent)
-    var pickDate by remember { mutableStateOf(false) }
-    var pickTime by remember { mutableStateOf(false) }
+    var pickDate by rememberSaveable { mutableStateOf(false) }
+    var pickTime by rememberSaveable { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).navigationBarsPadding().imePadding().testTag("entry-editor")) {
         Column(
@@ -291,7 +308,8 @@ internal fun EntryEditor(page: Editing, title: String, lists: List<String>, topI
     }
     if (pickTime) {
         val picker = rememberTimePickerState(fields.time.hour, fields.time.minute, ClockFormat.is24(context, locale))
-        var mode by remember { mutableStateOf(TimePickerDisplayMode.Picker) }
+        var typed by rememberSaveable { mutableStateOf(false) }
+        val mode = if (typed) TimePickerDisplayMode.Input else TimePickerDisplayMode.Picker
         TimePickerDialog(
             onDismissRequest = { pickTime = false },
             confirmButton = {
@@ -301,7 +319,7 @@ internal fun EntryEditor(page: Editing, title: String, lists: List<String>, topI
             title = { TimePickerDialogDefaults.Title(displayMode = mode) },
             modeToggleButton = {
                 TimePickerDialogDefaults.DisplayModeToggle(
-                    onDisplayModeChange = { mode = if (mode == TimePickerDisplayMode.Picker) TimePickerDisplayMode.Input else TimePickerDisplayMode.Picker },
+                    onDisplayModeChange = { typed = !typed },
                     displayMode = mode,
                 )
             },

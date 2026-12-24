@@ -13,12 +13,20 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -26,6 +34,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -77,7 +86,11 @@ class V2UiRenderTestSequence {
         entry("wait", "Backen", TimerSequence(listOf(SequenceStep("Teig gehen lassen", 3_600_000, wait = true), SequenceStep("Backen", 1_500_000))), null),
     ))
     private fun stored(id: String) = stage.store.get(id)
-    private fun until(what: () -> Boolean) { compose.waitUntil(10_000) { compose.mainClock.advanceTimeBy(50); what() }; stage.settle() }
+    private fun waitFor(what: () -> Boolean) = compose.waitUntil(10_000) { compose.mainClock.advanceTimeBy(50); what() }
+    private fun until(what: () -> Boolean) { waitFor(what); stage.settle() }
+
+    /** The page reads the store on another thread, so what it shows comes a little later than what is stored. */
+    private fun shows(tag: String, text: String) = compose.onAllNodes(hasTestTag(tag) and hasText(text)).fetchSemanticsNodes().isNotEmpty()
 
     // --- the page ---
 
@@ -92,10 +105,11 @@ class V2UiRenderTestSequence {
         compose.onNodeWithText("Mittagessen · Schritt 1 von\u00A03").assertExists()
         compose.onNodeWithContentDescription("Als Nächstes, sobald du weitermachst, Soße köcheln, 8 Minuten").assertExists()
         compose.onNodeWithTag("sequence-skip").performClick()
-        until { stored("cook")?.sequence?.at == 1 }
-        compose.onNodeWithTag("sequence-step").assertTextContains("Soße köcheln")
+        until { shows("sequence-step", "Soße köcheln") }
+        assertEquals(1, stored("cook")?.sequence?.at)
         compose.onNodeWithTag("sequence-skip").performClick()
-        until { stored("cook")?.sequence?.at == 2 }
+        until { shows("sequence-step", "ziehen lassen") }
+        assertEquals(2, stored("cook")?.sequence?.at)
         assertTrue("nothing comes after the last step", compose.onAllNodesWithTag("sequence-ahead").fetchSemanticsNodes().isEmpty())
     }
 
@@ -154,10 +168,43 @@ class V2UiRenderTestSequence {
     @Test fun cardDark() = card("dark", dark = true)
     @Test @Config(qualifiers = "de-rDE-w320dp-h1400dp-xhdpi") fun cardLarge() = card("large", font = 1.6f)
 
+    private fun oneCard(entry: LocalEntry) {
+        stage.store.put(entry)
+        val card = EntryCards.card(context, listOf(entry), de = true)
+        compose.setContent { AppTheme(darkTheme = false, dynamicColor = false) { Surface { LocalItemsCard(card, {}) } } }
+        waitFor { compose.onAllNodesWithTag("sequence-step", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+    }
+    private fun reads(text: String) = compose.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    /** When a sequence would be over is a guess: a skipped step ends it sooner, one that waited later. */
+    @Test fun aSequenceThatIsGoneIsNotSaidToHaveRunOut() {
+        // by the guess it was over long ago
+        oneCard(entry("cook", "Mittagessen", cooking, -3_600_000))
+        stage.store.delete("cook")
+        waitFor { reads("Beendet") || reads("Abgelaufen") }
+        assertTrue(reads("Beendet"))
+    }
+
+    @Test fun betweenTwoStepsNothingHasEnded() {
+        oneCard(entry("cook", "Mittagessen", cooking.copy(at = 1), -500))
+        assertFalse(reads("Abgelaufen"))
+    }
+
+    @Test @Config(qualifiers = "de-rDE-w320dp-h640dp-xhdpi") fun anHourFitsBesideTheRing() {
+        stage.store.put(entry("s", "Backen", TimerSequence(listOf(SequenceStep("Gehen lassen", 36_000_000), SequenceStep("Backen", 1_500_000))), 35_999_000)); stage.show(EntryKind.TIMER)
+        val figures = compose.onAllNodes(SemanticsMatcher("figures") { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text.startsWith("9:59:") } == true }, useUnmergedTree = true).fetchSemanticsNodes().single()
+        val laidOut = mutableListOf<TextLayoutResult>(); figures.config[SemanticsActions.GetTextLayoutResult].action!!(laidOut)
+        assertFalse("cut off", laidOut.single().isLineEllipsized(0))
+        capture("page-hours")
+    }
+
     // --- the editor ---
 
     private fun editor() {
         stage.show(EntryKind.TIMER)
+        openEditor()
+    }
+    private fun openEditor() {
         compose.onNodeWithTag("library-add").performClick(); stage.settle()
         compose.onNodeWithTag("timer-sequence").performClick(); stage.settle()
     }
@@ -167,7 +214,7 @@ class V2UiRenderTestSequence {
         compose.onNodeWithText(item).performClick(); compose.waitForIdle()
     }
     private fun names() = generateSequence(0) { it + 1 }.map { compose.onAllNodesWithTag("step-name-$it").fetchSemanticsNodes() }.takeWhile { it.isNotEmpty() }
-        .map { it.single().config[androidx.compose.ui.semantics.SemanticsProperties.EditableText].text }.toList()
+        .map { it.single().config[SemanticsProperties.EditableText].text }.toList()
 
     private fun written() {
         editor()
@@ -197,6 +244,26 @@ class V2UiRenderTestSequence {
         assertEquals(TimerSequence(listOf(SequenceStep("Nudeln kochen", 600_000, wait = true), SequenceStep("ziehen lassen", 180_000)), rounds = 2), entry.sequence)
         assertTrue(entry.dueAt!! - before in 600_000..620_000)
         assertEquals("one alarm, for the step that runs", listOf(entry.dueAt), Phone.alarms(context).filter { Phone.idOf(it) == entry.id }.map { it.triggerAtMs })
+    }
+
+    /** Turning the phone builds the page anew from what was saved. */
+    @Test fun turningThePhoneKeepsWhatIsWritten() {
+        stage.kind = EntryKind.TIMER
+        val phone = StateRestorationTester(compose)
+        phone.setContent { stage.Content() }; stage.settle()
+        openEditor()
+        write("entry-title", "Mittagessen"); write("step-name-0", "Nudeln kochen"); write("step-minutes-0", "10")
+        compose.onNodeWithTag("step-wait-0").performScrollTo().performClick()
+        compose.onNodeWithTag("step-add").performScrollTo().performClick(); stage.settle()
+        write("step-name-2", "ziehen lassen"); write("step-seconds-2", "30")
+        compose.onNodeWithTag("rounds-more").performScrollTo().performClick()
+        repeat(2) { phone.emulateSavedInstanceStateRestore(); stage.settle() }
+        assertEquals(listOf("Nudeln kochen", "", "ziehen lassen"), names())
+        compose.onNodeWithTag("entry-save").performClick()
+        until { stage.store.all(EntryKind.TIMER).isNotEmpty() }
+        val entry = stage.store.all(EntryKind.TIMER).single()
+        assertEquals("Mittagessen", entry.title)
+        assertEquals(TimerSequence(listOf(SequenceStep("Nudeln kochen", 600_000, wait = true), SequenceStep("", 300_000), SequenceStep("ziehen lassen", 330_000)), rounds = 2), entry.sequence)
     }
 
     @Test fun stepsMoveInTheMenuAndUnderTheFinger() {

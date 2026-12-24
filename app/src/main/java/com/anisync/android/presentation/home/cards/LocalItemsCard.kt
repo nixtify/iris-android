@@ -98,9 +98,9 @@ private fun TimerRow(item: ChatCard.LocalItems.Item, named: Boolean) {
     if (entry != null) { TimerPanel(entry, showTitle = named, modifier = Modifier.padding(end = 4.dp)); return }
     val due = item.dueAt ?: 0L
     Text(
-        // Gone before its time: stopped. Gone after it: it ran out.
+        // Gone before its time: stopped. Gone after it: it ran out. When a sequence would be over nobody knows, with steps that wait or are skipped.
         if (!timer.loaded) LocalFormat.clock(((due - System.currentTimeMillis()).coerceAtLeast(0) + 999) / 1000)
-        else stringResource(if (System.currentTimeMillis() < due) R.string.local_timer_stopped else R.string.local_timer_ended),
+        else stringResource(if (item.steps || System.currentTimeMillis() < due) R.string.local_timer_stopped else R.string.local_timer_ended),
         style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = "tnum"),
         fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onSurfaceVariant,

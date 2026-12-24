@@ -32,6 +32,9 @@ internal class SequenceDraft {
     var rounds by mutableIntStateOf(1)
         private set
 
+    /** The rounds, then the four fields of each step, as text: what outlives a turn of the phone. */
+    fun written(): List<String> = listOf(rounds.toString()) + steps.flatMap { listOf(it.name, it.minutes, it.seconds, it.wait.toString()) }
+
     val canAdd: Boolean get() = steps.size < TimerSequence.MAX_STEPS && (steps.size + 1) * rounds <= TimerSequence.MAX_PLAYED
     val canRemove: Boolean get() = steps.size > 2
     val canRepeat: Boolean get() = rounds < TimerSequence.MAX_ROUNDS && steps.size * (rounds + 1) <= TimerSequence.MAX_PLAYED
@@ -62,5 +65,16 @@ internal class SequenceDraft {
         val sequence = TimerSequence(steps.map { SequenceStep(it.name.trim(), it.lengthMs, it.wait) }, rounds)
         val first = sequence.step.durationMs
         return LocalEntry(kind = EntryKind.TIMER, title = title, dueAt = now + first, createdAt = now, durationMs = first, sequence = sequence)
+    }
+
+    companion object {
+        /** The draft that [written] gave. */
+        fun read(from: List<String>) = SequenceDraft().apply {
+            rounds = from.first().toInt()
+            steps.clear()
+            from.drop(1).chunked(4).forEach { (name, minutes, seconds, wait) ->
+                steps += StepDraft(made++, minutes).also { it.name = name; it.seconds = seconds; it.wait = wait.toBoolean() }
+            }
+        }
     }
 }

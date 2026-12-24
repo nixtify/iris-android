@@ -1,0 +1,98 @@
+package app.iris.ui
+
+import android.app.Application
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
+import androidx.test.core.app.ApplicationProvider
+import app.iris.local.EntryKind
+import app.iris.local.LocalEntry
+import java.time.Instant
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The phone is turned while something is written: the page is built anew from what was saved, and nothing is lost. The steps of a sequence are in [V2UiRenderTestSequence]. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = Application::class, qualifiers = "de-rDE-w393dp-h850dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class V2UiRenderTestTurned {
+    @get:Rule val compose = createComposeRule()
+    private val stage by lazy { MenuStage(compose, ApplicationProvider.getApplicationContext()) }
+    private val phone by lazy { StateRestorationTester(compose) }
+    @After fun clear() = stage.clear()
+
+    private fun open(kind: EntryKind, tap: () -> Unit = { compose.onNodeWithTag("library-add").performClick() }) {
+        stage.kind = kind
+        phone.setContent { stage.Content() }; stage.settle()
+        tap(); stage.settle()
+    }
+    private fun turn() { phone.emulateSavedInstanceStateRestore(); stage.settle() }
+    private fun write(tag: String, text: String) { compose.onNodeWithTag(tag).performScrollTo().performTextReplacement(text) }
+    private fun length(tag: String, text: String) { compose.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag(tag))).performScrollTo().performTextReplacement(text) }
+    private fun written(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+    private fun saved(kind: EntryKind, until: (List<LocalEntry>) -> Boolean): List<LocalEntry> {
+        compose.onNodeWithTag("entry-save").performClick()
+        compose.waitUntil(10_000) { compose.mainClock.advanceTimeBy(50); until(stage.store.all(kind)) }
+        return stage.store.all(kind)
+    }
+
+    @Test fun aReminderThatIsChanged() {
+        val at = ZonedDateTime.now().plusDays(3).withHour(9).withMinute(30).withSecond(0).withNano(0)
+        val before = LocalEntry(id = "r", kind = EntryKind.REMINDER, title = "Pflanzen gießen", dueAt = at.toInstant().toEpochMilli())
+        stage.store.put(before)
+        open(EntryKind.REMINDER) { compose.onNodeWithText("Pflanzen gießen").performClick() }
+        write("entry-title", "Blumen gießen")
+        compose.onNodeWithContentDescription("Mittwoch").performScrollTo().performClick()
+        turn()
+        compose.onNodeWithContentDescription("Mittwoch").performScrollTo().assertIsOn()
+        val after = saved(EntryKind.REMINDER) { it.single().title == "Blumen gießen" }.single()
+        assertEquals("the same one, not a second", listOf("r", "days:3", before.createdAt), listOf(after.id, after.repeat, after.createdAt))
+        assertEquals(LocalTime.of(9, 30), Instant.ofEpochMilli(after.dueAt!!).atZone(ZoneId.systemDefault()).toLocalTime())
+    }
+
+    @Test fun aSingleTimer() {
+        open(EntryKind.TIMER)
+        write("entry-title", "Tee"); length("duration-minutes", "7"); length("duration-seconds", "20")
+        turn()
+        val timer = saved(EntryKind.TIMER) { it.isNotEmpty() }.single()
+        assertEquals("Tee" to 440_000L, timer.title to timer.durationMs)
+    }
+
+    @Test fun entriesOfAList() {
+        open(EntryKind.LIST_ITEM)
+        write("entry-list-name", "Baumarkt"); write("entry-title", "Dübel\nSchrauben")
+        turn()
+        assertEquals("Baumarkt", written("entry-list-name"))
+        assertEquals(setOf("Dübel" to "Baumarkt", "Schrauben" to "Baumarkt"), saved(EntryKind.LIST_ITEM) { it.size == 2 }.map { it.title to it.collection }.toSet())
+    }
+
+    @Test fun aNote() {
+        open(EntryKind.NOTE)
+        write("entry-title", "Maße vom Regal\n80 breit, 30 tief")
+        turn()
+        assertEquals("Maße vom Regal\n80 breit, 30 tief", written("entry-title"))
+        compose.onNodeWithContentDescription("Zurück").performClick(); stage.settle()
+        turn()
+        assertTrue("closed stays closed", stage.has("library-add") && stage.store.all().isEmpty())
+    }
+}
