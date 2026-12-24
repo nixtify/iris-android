@@ -15,4 +15,19 @@
     <string name="notes_link_no_app">No app can open this link</string>
     <string name="notes_link_open">Open</string>
     <string name="notes_link_close">Close</string>
+    <!-- The page for one note. Without a title it is named by its first line. -->
+    <string name="note_title">Title (optional)</string>
+    <string name="note_title_too_long">The title can have at most 200 characters.</string>
+    <string name="note_title_unusable">This title has characters in it that do not work.</string>
+    <!-- At the bottom, after “Undo”. Then with the tags that are gone since. -->
+    <string name="note_undone">Undone</string>
+    <string name="note_undone_without">Undone, without: %1$s</string>
+    <string name="note_redo">Redo</string>
+    <string name="note_undo_late">This was changed in the meantime and stays as it is.</string>
+    <!-- Above the notes, when they cannot be changed or opened. -->
+    <string name="notes_read_only">Notes can only be read right now</string>
+    <string name="notes_read_only_why">Iris is moving them to a new place and could not finish. None is lost. It tries again the next time you open this page. Is the storage full?</string>
+    <string name="notes_closed">Notes cannot be opened</string>
+    <string name="notes_closed_why">Iris cannot open the place they are kept in. It has not deleted anything and tries again the next time you open this page.</string>
+    <string name="notes_newer_why">They were written by a newer version of Iris. Update Iris to see them again.</string>
 </resources>

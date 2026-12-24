@@ -48,9 +48,13 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.iris.core.CoreWorkspace.Access
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
 import app.iris.local.LocalFormat
+import app.iris.notes.Note
+import app.iris.notes.NotesTab
+import app.iris.notes.noteRows
 import app.iris.skills.ClockFormat
 import app.iris.ui.library.LibraryGap
 import app.iris.ui.library.QuickTimers
@@ -68,13 +72,16 @@ import com.anisync.android.presentation.home.cards.entryIcon
 
 /** One tab: its entries in segmented groups, a notice on top when something keeps reminders from arriving, or the empty state. [topPadding] is what the header and the tabs cover. */
 @Composable
-internal fun LibraryPage(kind: EntryKind, model: LibraryModel, state: LazyListState, topPadding: Dp, notice: PlanNotice?, onEdit: (LocalEntry) -> Unit) {
+internal fun LibraryPage(kind: EntryKind, model: LibraryModel, notes: NotesTab, state: LazyListState, topPadding: Dp, notice: PlanNotice?, onEdit: (LocalEntry) -> Unit, onNote: (Note) -> Unit) {
     val entries = model.of(kind)
+    val loaded = if (kind == EntryKind.NOTE) notes.access != null else model.loaded
+    // Notes that cannot be read are not no notes.
+    val isEmpty = if (kind == EntryKind.NOTE) notes.notes.isEmpty() && notes.access.let { it == Access.Full || it == Access.ReadOnly } else entries.isEmpty()
     // The rows rise into place on a page that opens at its start; one that is found where it was left is simply there.
     val entrance = remember { state.atStart }
     LazyColumn(
         state = state,
-        modifier = Modifier.fillMaxSize().testTag(if (model.loaded) "library-content-ready" else "library-content-loading"),
+        modifier = Modifier.fillMaxSize().testTag(if (loaded) "library-content-ready" else "library-content-loading"),
         // The bottom keeps the last entry clear of the add button.
         contentPadding = PaddingValues(start = 16.dp, top = topPadding + LibraryGap - ListItemDefaults.SegmentedGap, end = 16.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
@@ -102,7 +109,7 @@ internal fun LibraryPage(kind: EntryKind, model: LibraryModel, state: LazyListSt
                 }
                 group(items.sortedBy { !it.pending }, model, onEdit, entrance)
             }
-            EntryKind.NOTE -> group(entries, model, onEdit, entrance)
+            EntryKind.NOTE -> noteRows(notes, entrance, onNote)
             EntryKind.TIMER -> {
                 item(key = "quick") { QuickTimers(Modifier.animateItem(), onStart = model::startTimer) }
                 items(entries.sortedBy { !it.pending }, key = { it.id }) { entry ->
@@ -113,7 +120,7 @@ internal fun LibraryPage(kind: EntryKind, model: LibraryModel, state: LazyListSt
                 }
             }
         }
-        if (model.loaded && entries.isEmpty()) item(key = "empty") {
+        if (loaded && isEmpty) item(key = "empty") {
             OrionEmptyState(
                 entryIcon(kind),
                 stringResource(when (kind) { EntryKind.REMINDER -> R.string.local_empty_reminders; EntryKind.TIMER -> R.string.local_empty_timers; EntryKind.NOTE -> R.string.local_empty_notes; EntryKind.LIST_ITEM -> R.string.local_empty_lists }),
@@ -131,19 +138,13 @@ private fun LazyListScope.group(entries: List<LocalEntry>, model: LibraryModel, 
     }
 }
 
-/** One reminder, note or list entry. A tap opens the editor, the tick box of a list entry ticks it, a swipe to the left deletes. */
+/** One reminder or list entry. A tap opens the editor, the tick box of a list entry ticks it, a swipe to the left deletes. */
 @Composable
 private fun EntryRow(entry: LocalEntry, shapes: ListItemShapes, model: LibraryModel, onEdit: (LocalEntry) -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val done = !entry.pending
     val delete = OrionSwipeAction(Icons.Outlined.DeleteOutline, stringResource(R.string.local_delete), colors.errorContainer, colors.onErrorContainer, removes = true) { model.delete(entry) }
-    // A note's first line is its title; the rest follows below it.
-    val title = if (entry.kind == EntryKind.NOTE) entry.title.substringBefore('\n') else entry.title
-    val detail = when (entry.kind) {
-        EntryKind.NOTE -> entry.title.substringAfter('\n', "").trim()
-        EntryKind.REMINDER -> reminderDetail(entry)
-        else -> ""
-    }
+    val detail = if (entry.kind == EntryKind.REMINDER) reminderDetail(entry) else ""
     OrionSwipeRow(shapes.shape, modifier, left = delete) {
         SegmentedListItem(
             onClick = { onEdit(entry) },
@@ -161,12 +162,12 @@ private fun EntryRow(entry: LocalEntry, shapes: ListItemShapes, model: LibraryMo
                 else -> null
             },
             supportingContent = if (detail.isEmpty()) null else { {
-                Text(detail, maxLines = if (entry.kind == EntryKind.NOTE) 4 else 2, overflow = TextOverflow.Ellipsis)
+                Text(detail, maxLines = 2, overflow = TextOverflow.Ellipsis)
             } },
         ) {
             Text(
-                title,
-                style = if (entry.kind == EntryKind.NOTE) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
+                entry.title,
+                style = MaterialTheme.typography.bodyLarge,
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
                 color = if (done) colors.onSurfaceVariant else colors.onSurface,
                 textDecoration = if (done && entry.kind == EntryKind.LIST_ITEM) TextDecoration.LineThrough else null,

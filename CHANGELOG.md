@@ -24,6 +24,8 @@
 - **When the online AI fails** and the phone does not step in, the answer names the reason, opens the settings and can send the same words again.
 - **Default model at Venice:** Qwen 4 35B A3B, if Venice's catalog lists it. A model you chose, or an E2EE model you approved, stays.
 - **Your own server:** a switch says whether its model can use tools.
+- **Notes have a title and as much text as you like.** The limit of 200 characters is gone. Your old notes move over when Iris first needs them, and none is lost on the way: if the move is cut short, they stay readable and Iris tries again. A deleted note comes back with "Undo", and "Restore" takes that back too, as long as nothing newer is in the way.
+- **The online AI can work with notes:** find, read, write, change a passage, sort into folders, tag and delete. Before deleting she names the note, or how many notes go with a folder.
 - **Your day stays at the top of the chat and makes room.** Weather, the next three events and the next alarm stand above the conversation. Scrolling, a tap, the keyboard or an answer that needs the room folds them into one line with the weather and the next event; at the start of the chat, or with a tap, they open again.
 - **Reminders, timers, lists and notes start further up.** The large header of these pages is half as high and folds into one line while you scroll; the two tabs stay where they are, and each page keeps its place when you switch.
 - **A quick timer in one tap.** The slider is now a row of lengths from 1 to 60 minutes. A tap starts the timer at once, and "Undo" stops exactly that one. When Iris may not ring, no timer starts and the reason stands there.

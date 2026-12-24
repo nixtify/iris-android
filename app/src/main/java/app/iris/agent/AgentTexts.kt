@@ -1,6 +1,7 @@
 package app.iris.agent
 
 import android.content.Context
+import app.iris.capabilities.objects
 import app.iris.skills.TrackerContract
 import app.iris.skills.localized
 import com.anisync.android.R
@@ -26,8 +27,22 @@ internal class AgentTexts(private val context: Context, private val lang: String
             "reminder.clear" -> args.optInt("count").takeIf { it > 0 }?.let { strings.resources.getQuantityString(R.plurals.agent_ask_reminder_clear_count, it, it) } ?: say(R.string.agent_ask_reminder_clear)
             "list.remove" -> value("list")?.let { say(R.string.agent_ask_list_remove_from, named("item"), it) } ?: say(R.string.agent_ask_list_remove, named("item"))
             "list.clear" -> value("list")?.let { say(R.string.agent_ask_list_clear, it) } ?: say(R.string.agent_ask_generic)
-            "note.remove" -> say(R.string.agent_ask_note_remove, named("text"))
-            "note.clear" -> args.optInt("count").takeIf { it > 0 }?.let { strings.resources.getQuantityString(R.plurals.agent_ask_note_clear_count, it, it) } ?: say(R.string.agent_ask_note_clear)
+            "note.delete" -> listOfNotNull(
+                value("folder")?.let { say(R.string.agent_ask_note_delete_in, named("title"), it) } ?: say(R.string.agent_ask_note_delete, named("title")),
+                // two notes may have the same name; what the name says already is not said again
+                value("text")?.removePrefix(named("title"))?.trim()?.ifEmpty { null }?.let { say(R.string.agent_ask_note_says, if (it.length > NOTE_START) it.take(NOTE_START).trimEnd() + "…" else it) },
+            ).joinToString(" ")
+            "note.delete_folder" -> {
+                val holds = listOf(R.plurals.agent_notes to args.optInt("notes"), R.plurals.agent_folders_inside to args.optInt("folders"))
+                    .filter { it.second > 0 }.map { (id, count) -> strings.resources.getQuantityString(id, count, count) }
+                when (holds.size) {
+                    0 -> say(R.string.agent_ask_folder_delete_empty, named("folder"))
+                    1 -> say(R.string.agent_ask_folder_delete, named("folder"), holds[0])
+                    else -> say(R.string.agent_ask_folder_delete_both, named("folder"), holds[0], holds[1])
+                }
+            }
+            "tag.delete" -> args.optJSONArray("used")?.objects().orEmpty().map { strings.resources.getQuantityString(R.plurals.agent_tag_used, it.optInt("notes"), it.optString("tag"), it.optInt("notes")) }
+                .let { strings.resources.getQuantityString(R.plurals.agent_ask_tag_delete, it.size, it.joinToString()) }
             "calendar.event" -> value("time")?.let { say(R.string.agent_ask_calendar_event_at, named("title"), times.day(named("date")), times.time(it)) }
                 ?: say(R.string.agent_ask_calendar_event, named("title"), times.day(named("date")))
             "notification.reply" -> value("from")?.let { from ->
@@ -126,4 +141,9 @@ internal class AgentTexts(private val context: Context, private val lang: String
     fun notCarriedOut(why: String): String = say(R.string.agent_confirm_unchecked, why)
     /** Told to the model in place of an answer that stays on the phone: only which [action] shows the same, so that it can look for itself. */
     fun answeredOnThePhone(action: String?): String = if (action == null) say(R.string.agent_history_hidden) else say(R.string.agent_history_hidden_action, action)
+
+    private companion object {
+        /** So much of a note's text is enough to know it by, also when it is read out. */
+        const val NOTE_START = 60
+    }
 }

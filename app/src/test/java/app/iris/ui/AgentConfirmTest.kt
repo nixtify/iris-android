@@ -40,14 +40,15 @@ import org.stypox.dicio.iris.memory.MemoryStore
 class AgentConfirmTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)
+    private val shelf = app.iris.notes.NoteFixtures(context)
     private val model = FakeModel(context)
     private lateinit var assistant: Assistant
     private val looked = mutableListOf<HttpUrl>()
 
     @Before fun setUp() {
         Locale.setDefault(Locale.GERMAN)
-        EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }
-        store.put(LocalEntry(kind = EntryKind.NOTE, title = "Zahlencode Fahrradschloss"))
+        EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }; shelf.clear()
+        shelf.add("Zahlencode Fahrradschloss")
         context.getSharedPreferences("iris-online", Context.MODE_PRIVATE).edit().clear().commit()
         OnlineLookup.networkForTests = { looked += it; null }
         model.connect()
@@ -55,20 +56,20 @@ class AgentConfirmTest {
     }
     @After fun tearDown() { OnlineLookup.networkForTests = null; model.disconnect() }
 
-    private fun notes() = store.all(EntryKind.NOTE).map { it.title }
+    private fun notes() = shelf.texts().toList()
     /** The model wants to delete the note. */
     private fun asksToDelete(): Reply {
-        model.calls("note_remove" to JSONObject().put("text", "Zahlencode Fahrradschloss"))
+        model.calls("note_delete" to shelf.named("Zahlencode Fahrradschloss"))
         return assistant.say("Lösch die Notiz mit dem Fahrradschloss")
     }
 
     @Test fun aYesThatNamesTheActionDeletes() {
         val question = asksToDelete()
-        assertEquals("Soll ich die Notiz „Zahlencode Fahrradschloss“ löschen? Sag dann „Ja, löschen“.", question.text)
+        assertEquals("Soll ich die Notiz „Zahlencode Fahrradschloss“ löschen? Sag dann „Ja, Notiz löschen“.", question.text)
         assertTrue(assistant.awaitingAnswer)
         assertEquals("nothing happens before the yes", listOf("Zahlencode Fahrradschloss"), notes())
-        model.decides("yes", "note.remove"); model.says("Ist gelöscht.")
-        assertEquals("Ist gelöscht.", assistant.say("Ja, löschen").text)
+        model.decides("yes", "note.delete"); model.says("Ist gelöscht.")
+        assertEquals("Ist gelöscht.", assistant.say("Ja, Notiz löschen").text)
         assertTrue(notes().isEmpty())
         assertTrue(model.results().single().getBoolean("ok"))
         assertFalse(assistant.awaitingAnswer)
@@ -78,11 +79,11 @@ class AgentConfirmTest {
     @Test fun aPlainYesIsNotEnoughToDelete() {
         asksToDelete()
         model.decides("yes")
-        assertEquals("Ein einfaches Ja reicht hier nicht. Soll ich die Notiz „Zahlencode Fahrradschloss“ löschen? Sag dann „Ja, löschen“.", assistant.say("Ja").text)
+        assertEquals("Ein einfaches Ja reicht hier nicht. Soll ich die Notiz „Zahlencode Fahrradschloss“ löschen? Sag dann „Ja, Notiz löschen“.", assistant.say("Ja").text)
         assertEquals(listOf("Zahlencode Fahrradschloss"), notes())
         assertTrue(assistant.awaitingAnswer)
-        model.decides("yes", "note.remove"); model.says("Ist gelöscht.")
-        assistant.say("Ja, löschen")
+        model.decides("yes", "note.delete"); model.says("Ist gelöscht.")
+        assistant.say("Ja, Notiz löschen")
         assertTrue(notes().isEmpty())
     }
 

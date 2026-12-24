@@ -34,6 +34,7 @@ import org.robolectric.shadows.ShadowLooper
 class AgentTwoWindowsTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)
+    private val shelf = app.iris.notes.NoteFixtures(context)
     private val model = FakeModel(context)
     private lateinit var assistant: Assistant
     private lateinit var chat: Window
@@ -65,19 +66,19 @@ class AgentTwoWindowsTest {
 
     @Before fun setUp() {
         Locale.setDefault(Locale.GERMAN)
-        EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }
-        store.put(LocalEntry(kind = EntryKind.NOTE, title = "Zahlencode Fahrradschloss"))
+        EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }; shelf.clear()
+        shelf.add("Zahlencode Fahrradschloss")
         model.connect()
         assistant = Assistant(context)
         chat = Window(); overlay = Window()
     }
     @After fun tearDown() { chat.close(); overlay.close(); model.disconnect() }
 
-    private fun notes() = store.all(EntryKind.NOTE).map { it.title }
+    private fun notes() = shelf.texts().toList()
 
     private fun Window.isAsked() {
-        model.calls("note_remove" to JSONObject().put("text", "Zahlencode Fahrradschloss"))
-        assertEquals("Soll ich die Notiz „Zahlencode Fahrradschloss“ löschen? Sag dann „Ja, löschen“.", say("Lösch die Notiz mit dem Fahrradschloss"))
+        model.calls("note_delete" to shelf.named("Zahlencode Fahrradschloss"))
+        assertEquals("Soll ich die Notiz „Zahlencode Fahrradschloss“ löschen? Sag dann „Ja, Notiz löschen“.", say("Lösch die Notiz mit dem Fahrradschloss"))
     }
 
     @Test fun closingTheOtherWindowLeavesTheQuestion() {
@@ -85,8 +86,8 @@ class AgentTwoWindowsTest {
         chat.view.pauseInteraction()
         overlay.close()
         assertTrue(assistant.awaitingAnswer)
-        model.decides("yes", "note.remove"); model.says("Ist gelöscht.")
-        assertEquals("Ist gelöscht.", chat.say("Ja, löschen"))
+        model.decides("yes", "note.delete"); model.says("Ist gelöscht.")
+        assertEquals("Ist gelöscht.", chat.say("Ja, Notiz löschen"))
         assertTrue(notes().isEmpty())
     }
 
@@ -98,7 +99,7 @@ class AgentTwoWindowsTest {
         overlay.close()
         assertFalse(assistant.awaitingAnswer)
         model.says("Womit?")
-        assertEquals("Womit?", chat.say("Ja, löschen"))
+        assertEquals("Womit?", chat.say("Ja, Notiz löschen"))
         assertEquals(listOf("Zahlencode Fahrradschloss"), notes())
     }
 
@@ -109,7 +110,7 @@ class AgentTwoWindowsTest {
         chat.micOff()
         assertFalse(assistant.awaitingAnswer)
         model.says("Womit?")
-        assertEquals("Womit?", chat.say("Ja, löschen"))
+        assertEquals("Womit?", chat.say("Ja, Notiz löschen"))
         assertEquals(listOf("Zahlencode Fahrradschloss"), notes())
     }
 
@@ -118,8 +119,8 @@ class AgentTwoWindowsTest {
         chat.isAsked()
         model.says("Paris."); overlay.say("Was ist die Hauptstadt von Frankreich?")
         overlay.close()
-        model.decides("yes", "note.remove"); model.says("Ist gelöscht.")
-        assertEquals("Ist gelöscht.", chat.say("Ja, löschen"))
+        model.decides("yes", "note.delete"); model.says("Ist gelöscht.")
+        assertEquals("Ist gelöscht.", chat.say("Ja, Notiz löschen"))
         assertTrue(notes().isEmpty())
     }
 
