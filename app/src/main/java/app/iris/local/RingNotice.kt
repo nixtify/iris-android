@@ -18,7 +18,8 @@ internal class RingNotice(private val context: Context, private val alarms: Ring
     private val manager get() = context.getSystemService(NotificationManager::class.java)
     private val access = RingAccess(context)
 
-    fun ensureChannels() {
+    /** [steps]: also the one for the steps of a sequence. It stands in the settings of Android only for those who have set a sequence. */
+    fun ensureChannels(steps: Boolean = false) {
         manager.createNotificationChannel(NotificationChannel(ReminderScheduler.REMINDERS, context.getString(R.string.local_reminders), NotificationManager.IMPORTANCE_HIGH))
         manager.createNotificationChannel(NotificationChannel(ReminderScheduler.TIMER_RING, context.getString(R.string.local_channel_timer_ring), NotificationManager.IMPORTANCE_HIGH).apply {
             setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
@@ -28,6 +29,12 @@ internal class RingNotice(private val context: Context, private val alarms: Ring
             setBypassDnd(false)
         })
         manager.createNotificationChannel(NotificationChannel(ReminderScheduler.TIMER_RUNNING, context.getString(R.string.local_channel_timer_running), NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
+        // The first version's timer channel made only a single notification sound.
+        manager.deleteNotificationChannel("iris-timers")
+        if (steps) ensureStepChannel()
+    }
+
+    private fun ensureStepChannel() {
         manager.createNotificationChannel(NotificationChannel(ReminderScheduler.TIMER_STEP, context.getString(R.string.sequence_channel), NotificationManager.IMPORTANCE_HIGH).apply {
             // short, but as loud as an alarm: nobody looks at the phone between two exercises
             setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
@@ -36,8 +43,6 @@ internal class RingNotice(private val context: Context, private val alarms: Ring
             vibrationPattern = longArrayOf(0, 300, 150, 300)
             setBypassDnd(false)
         })
-        // The first version's timer channel made only a single notification sound.
-        manager.deleteNotificationChannel("iris-timers")
     }
 
     /** Rings [entry] for its time [dueAt]. False when Android does not let Iris show it. */
@@ -135,7 +140,7 @@ internal class RingNotice(private val context: Context, private val alarms: Ring
 
     private fun post(id: String, kind: EntryKind, builder: NotificationCompat.Builder, insistent: Boolean, slot: Int = NOTIFICATION): Boolean {
         if (!access.notificationsAllowed(kind)) return false
-        ensureChannels()
+        ensureChannels(steps = slot == SIGNAL)
         val notification = builder.build()
         // A timer keeps ringing until someone reacts, like a clock's.
         if (insistent) notification.flags = notification.flags or Notification.FLAG_INSISTENT

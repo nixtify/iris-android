@@ -62,7 +62,7 @@ class ReminderScheduler(private val context: Context) {
     private fun showRunning(entry: LocalEntry) {
         if (!notificationsAllowed(EntryKind.TIMER)) return
         try {
-            notice.ensureChannels()
+            notice.ensureChannels(steps = entry.sequence != null)
             if (access.channelOpen(TIMER_RUNNING)) running.show(entry)
         } catch (_: RuntimeException) { /* the timer itself is planned; only its countdown is not shown */ }
     }
@@ -84,6 +84,8 @@ class ReminderScheduler(private val context: Context) {
         entries.forEach { entry ->
             when {
                 entry.pending && entry.dueAt != null || entry.waits -> schedule(entry)
+                // a sequence that waited and whose steps cannot be read any more: a timer without a time, which would never ring
+                entry.kind == EntryKind.TIMER && entry.pending && !entry.paused -> { cancel(entry); store.delete(entry.id) }
                 // A timer that has rung and is no longer on screen is over; a delivered reminder stays visible for a month.
                 entry.kind == EntryKind.TIMER && !entry.pending && (entry.id !in shown || (entry.dueAt ?: 0) < now - RingNotice.LONG_OVER_MILLIS - RING_MILLIS) -> store.delete(entry.id)
                 entry.kind == EntryKind.REMINDER && !entry.pending && (entry.dueAt ?: now) < now - 30L * 86_400_000 -> store.delete(entry.id)
@@ -128,8 +130,8 @@ class ReminderScheduler(private val context: Context) {
             val dueAt = maxOf(shown, shownAt?.let { entry?.lastDue(it) } ?: shown)
             when {
                 entry == null -> { manager.cancel(ring.id, NOTIFICATION); null }
-                // only the step that ran could ring while the phone was locked: the sequence goes on from there
-                entry.sequence != null -> { manager.cancel(ring.id, NOTIFICATION); moveOn(store, entry, signal = shownAt != null); null }
+                // Only the step that ran could ring while the phone was locked. The sequence goes on from there, and what came after it is new.
+                entry.sequence != null -> { manager.cancel(ring.id, NOTIFICATION); moveOn(store, entry, rang = shown, stopped = shownAt == null); null }
                 // stopped, or its five minutes are over
                 entry.kind == EntryKind.TIMER && shownAt == null -> { store.delete(entry.id); null }
                 else -> {
@@ -180,13 +182,17 @@ class ReminderScheduler(private val context: Context) {
     /**
      * The time of a sequence has come: it is stored and planned as it stands now, and only then the user hears of it. What breaks off in
      * between costs a sound and never the sequence. However late this is, only the step that runs now is signalled.
+     *
+     * [rang]: the step that was over then has rung before the phone was unlocked, and does not run again when the clock was set back
+     * since. [stopped]: that ringing is over, so the same moment is not signalled a second time.
      */
-    private fun moveOn(store: LocalStore, entry: LocalEntry, signal: Boolean = true): EntryKind? {
-        val now = System.currentTimeMillis()
+    private fun moveOn(store: LocalStore, entry: LocalEntry, rang: Long? = null, stopped: Boolean = false): EntryKind? {
+        val now = maxOf(System.currentTimeMillis(), rang ?: 0)
         val (next, moved, since) = entry.caughtUp(now)
         // the clock was set back since the alarm was planned, or the alarm came a moment early
         if (moved == Moved.NOT) { schedule(entry); return null }
         manager.cancel(entry.id, RingNotice.SIGNAL)
+        val signal = !(stopped && since == rang)
         if (moved == Moved.ENDED) {
             // over, and nobody will hear or has heard of it: as for a single timer nothing of it stays
             if (!signal || !notificationsAllowed(EntryKind.TIMER)) { cancel(entry); store.delete(entry.id); return null }
@@ -209,11 +215,16 @@ class ReminderScheduler(private val context: Context) {
 
     /**
      * "Stop" on a notification without a title, or that one swiped away, when it arrives after the unlocking. A reminder keeps the title
-     * it got meanwhile or gets now: what was pressed was the notification that did not say yet what it is about.
+     * it got meanwhile or gets now: what was pressed was the notification that did not say yet what it is about. Of a sequence only the
+     * step that rang is stopped, as it is before the unlocking: the notification did not say that more steps follow.
      */
     fun stopUnread(id: String) {
-        if (settled { store -> store.get(id)?.kind } != EntryKind.REMINDER) done(id)
+        val sequence = synchronized(LocalStore.lock) { (LocalStore(context).get(id)?.sequence != null).also { if (it) stopNoted(id) } }
+        if (settled { store -> store.get(id)?.kind } != EntryKind.REMINDER && !sequence) done(id)
     }
+
+    /** Takes what rang for [id] before the unlocking off the screen. Once it was taken over, the countdown stands in its place and stays. */
+    private fun stopNoted(id: String) { if (plan.read().any { it.id == id && it.shown != null }) manager.cancel(id, NOTIFICATION) }
 
     /** "In 10 minutes": a new single reminder with the same words, so a repeating one keeps its rhythm. */
     fun snooze(id: String) = settled { store ->

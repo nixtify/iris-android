@@ -73,7 +73,7 @@ class RingSequenceTest {
     }
 
     @Test fun theSignalOfAStepIsAsLoudAsAnAlarm() {
-        RingNotice(context, RingAlarms(context)).ensureChannels()
+        RingNotice(context, RingAlarms(context)).ensureChannels(steps = true)
         assertEquals(AudioAttributes.USAGE_ALARM, manager.getNotificationChannel("iris-timer-step").audioAttributes.usage)
     }
 
