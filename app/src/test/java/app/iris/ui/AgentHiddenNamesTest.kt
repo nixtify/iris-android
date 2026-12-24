@@ -39,7 +39,7 @@ class AgentHiddenNamesTest {
 
     @Before fun setUp() {
         Locale.setDefault(Locale.GERMAN)
-        EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }
+        EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }; shelf.clear()
         ShadowContentResolver.registerProviderInternal(ContactsContract.AUTHORITY, FakeContacts(Triple("Erika Beispiel", "0151 5550001", ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE)))
         shadowOf(context).grantPermissions(Manifest.permission.READ_CONTACTS)
         WeatherStore.prefs(context).edit().putString("default-city", "Beispielheim")
@@ -54,7 +54,8 @@ class AgentHiddenNamesTest {
     }
 
     private fun sent() = model.asked.joinToString { it.toString() }
-    private fun notes() = store.all(EntryKind.NOTE).map { it.title }
+    private val shelf = app.iris.notes.NoteFixtures(context)
+    private fun list() = store.all(EntryKind.LIST_ITEM).map { it.title }
 
     @Test fun offTheModelReadsTheNamesAsTheyAre() {
         assertFalse("off is what a new installation has", IrisCloudPreferences.hideNames(context))
@@ -66,10 +67,10 @@ class AgentHiddenNamesTest {
 
     @Test fun onTheModelReadsPlaceholdersAndTheUserTheNames() {
         IrisCloudPreferences.setHideNames(context, true)
-        model.calls("note_add" to JSONObject().put("text", "Geschenk für [Kontakt 1] in [Ort 1]"))
+        model.calls("note_create" to JSONObject().put("title", "Geschenk für [Kontakt 1]").put("text", "Geschenk für [Kontakt 1] in [Ort 1]"))
         model.says("Notiert: ein Geschenk für [Kontakt 1].")
         assertEquals("Notiert: ein Geschenk für Erika Beispiel.", assistant.say("Notiere ein Geschenk für Erika Beispiel in Musterstadt, Nummer 0151 5550001").text)
-        assertEquals("what is kept has the real names", listOf("Geschenk für Erika Beispiel in Musterstadt"), notes())
+        assertEquals("what is kept has the real names", "Geschenk für Erika Beispiel" to "Geschenk für Erika Beispiel in Musterstadt", shelf.book.all().notes.single().let { it.title to it.text })
         // the conversation goes along with the next request, and the place the user set by hand is one too
         model.says("Schön dort.")
         assistant.say("Wie ist es in Beispielheim?")
@@ -90,30 +91,30 @@ class AgentHiddenNamesTest {
         assertFalse(sent(), "Erika" in sent())
     }
 
-    /** Tidying up asks the model without the core. While names are replaced it rests, and the core's agent takes "Ordne meine Notizen". */
+    /** Tidying up asks the model without the core. While names are replaced it rests, and the core's agent takes "Ordne meine Listen". */
     @Test fun tidyingUpSendsNoNames() {
         IrisCloudPreferences.setHideNames(context, true)
-        model.calls("note_add" to JSONObject().put("text", "Geschenk für [Kontakt 1]")); model.says("Notiert.")
-        assistant.say("Notiere ein Geschenk für Erika Beispiel")
-        assertEquals(listOf("Geschenk für Erika Beispiel"), notes())
+        model.calls("list_add" to JSONObject().put("list", "Einkauf").put("items", org.json.JSONArray(listOf("Geschenk für [Kontakt 1]")))); model.says("Steht drauf.")
+        assistant.say("Setz ein Geschenk für Erika Beispiel auf die Einkaufsliste")
+        assertEquals(listOf("Geschenk für Erika Beispiel"), list())
         model.asked.clear()
         model.says("Da ist nur eine.")
-        assertEquals("Da ist nur eine.", assistant.say("Ordne meine Notizen").text)
+        assertEquals("Da ist nur eine.", assistant.say("Ordne meine Listen").text)
         assertEquals(1, model.asked.size)
         assertFalse(sent(), "Erika" in sent())
     }
 
-    /** Where the phone writes the note itself, the model is not asked about it at all. */
-    @Test fun aNewNoteOfThePhoneIsNotTidiedUp() {
+    /** Where the phone writes the entry itself, the model is not asked about it at all. */
+    @Test fun aNewEntryOfThePhoneIsNotTidiedUp() {
         model.connect(AgentSettings.Mode.BALANCED); assistant = Assistant(context)
         IrisCloudPreferences.setHideNames(context, true)
-        assistant.say("Notiz: Geschenk für Erika Beispiel")
-        assertEquals(listOf("Geschenk für Erika Beispiel"), notes())
+        assistant.say("Setz Geschenk für Erika Beispiel auf die Einkaufsliste")
+        assertEquals(listOf("Geschenk für Erika Beispiel"), list())
         assertTrue(sent(), model.asked.isEmpty())
         // off, it is, as before
         IrisCloudPreferences.setHideNames(context, false)
         model.saysAtOnce("[]")
-        assistant.say("Notiz: Kuchen für Erika Beispiel")
+        assistant.say("Setz Kuchen für Erika Beispiel auf die Einkaufsliste")
         assertTrue(sent(), "Erika Beispiel" in sent())
     }
 

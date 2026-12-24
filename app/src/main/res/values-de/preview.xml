@@ -33,8 +33,14 @@
     <string name="preview_title_reminder_clear">Alle offenen Erinnerungen löschen</string>
     <string name="preview_title_list_remove">Von der Liste nehmen</string>
     <string name="preview_title_list_clear">Liste leeren</string>
-    <string name="preview_title_note_remove">Notiz löschen</string>
-    <string name="preview_title_note_clear">Alle Notizen löschen</string>
+    <string name="preview_title_note_delete">Notiz löschen</string>
+    <string name="preview_title_folder_delete">Ordner löschen</string>
+    <string name="preview_title_tag_delete">Schlagworte entfernen</string>
+    <string name="preview_field_folder">Ordner</string>
+    <string name="preview_field_notes">Notizen</string>
+    <string name="preview_field_folders">Unterordner</string>
+    <string name="preview_field_text">Text</string>
+    <string name="preview_notes_stay">Die Notizen bleiben.</string>
     <string name="preview_title_remember">Ins Gedächtnis aufnehmen</string>
     <string name="preview_title_forget">Aus dem Gedächtnis löschen</string>
     <string name="preview_title_favorite">Favorit ausführen</string>
