@@ -17,6 +17,8 @@ class InventedHistory : ChatHistory {
     var fails = 0
     /** Reads wait for it. */
     var gate: CompletableDeferred<Unit>? = null
+    /** What a page has is settled, but it arrives only after this. */
+    var late: CompletableDeferred<Unit>? = null
     /** What was asked for, in this order. */
     val reads = mutableListOf<String>()
 
@@ -56,6 +58,7 @@ class InventedHistory : ChatHistory {
     override suspend fun page(id: String, place: Long?, count: Int): PastPage {
         read("$id before $place")
         val all = kept.firstOrNull { it.first.id == id }?.second.orEmpty().filter { it.place < (place ?: Long.MAX_VALUE) }
+        late?.await()
         return PastPage(all.takeLast(count), all.size > count)
     }
 

@@ -109,7 +109,6 @@ class EarlierChat(private val history: ChatHistory, private val scope: Coroutine
 
     /** Something is different in the history: what was deleted leaves the chat too, and a talk has the topic and title it has now. */
     fun refresh() {
-        if (loaded.isEmpty()) return
         scope.launch {
             // a page that is being read may still have it
             job?.join()
@@ -125,6 +124,8 @@ class EarlierChat(private val history: ChatHistory, private val scope: Coroutine
         if (now != null) { said.firstOrNull { it.opens != null }?.let { it.opens = TalkStart(now.startedAt, now.title ?: it.text, now.topic) }; return }
         loaded.removeAll(said)
         said.forEach { talkOf -= it.id }
+        // it was read only in part, and the next one comes when the user asks for it
+        if (state == State.GOES_ON && talk?.id == id) { talk = null; state = more }
         if (loaded.isEmpty() && state == State.ALL) state = State.NOTHING
     }
 

@@ -100,6 +100,26 @@ class EarlierChatTest {
         assertEquals(listOf("Hallo", "Hallo"), chat.texts); assertEquals(State.ALL, chat.state)
     }
 
+    @Test fun whatIsDeletedWhileItsFirstPageIsReadDoesNotStay() {
+        val history = InventedHistory.ofThree()
+        val chat = chat(history)
+        val slow = CompletableDeferred<Unit>()
+        history.late = slow
+        chat.load(); history.forget { it.id == "c" }; chat.refresh()
+        history.late = null; slow.complete(Unit)
+        assertTrue(chat.lines.isEmpty())
+        assertEquals(State.WAITING, chat.state)
+    }
+
+    @Test fun whenALongTalkIsDeletedHalfReadTheNextOneWaitsForTheUser() {
+        val history = InventedHistory().apply { talk("a", "Davor", InventedHistory.yesterday(8, 0), "Hallo", "Hallo"); long("b", 90) }
+        val chat = chat(history)
+        chat.load(); assertEquals(State.GOES_ON, chat.state)
+        history.forget { it.id == "b" }; chat.refresh()
+        assertEquals(State.WAITING, chat.state)
+        chat.load(); assertEquals(listOf("Hallo", "Hallo"), chat.texts)
+    }
+
     @Test fun whatIsOnScreenDoesNotComeAgain() {
         // The app was ended and opened again ten minutes later: the talk goes on, but the chat began empty.
         val history = InventedHistory().apply { talk("a", "Schule", Instant.now().minusSeconds(700), "Vorhin eins", "Vorhin zwei") }
