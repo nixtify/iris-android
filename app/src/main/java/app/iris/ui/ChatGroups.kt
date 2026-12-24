@@ -30,7 +30,7 @@ data class LineInGroup(
 )
 
 /** Whether the line has a text of its own to show; a notice is one too. */
-val Line.written: Boolean get() = text.isNotBlank()
+val Line.written: Boolean get() = text.isNotBlank() || taken != null
 /** Whether the ring stands in the line. */
 val Line.atWork: Boolean get() = working && (!written || busy)
 /** Whether somebody says something in the line. A notice is not said by anybody. */
@@ -46,7 +46,8 @@ fun groupAt(lines: List<Line>, index: Int): LineInGroup {
     return groupLines(lines.subList(from, index + 1)).last()
 }
 
-private fun sameSide(one: Line, other: Line) = (one.speaker == Speaker.USER) == (other.speaker == Speaker.USER)
+/** Which topic goes on is said by nobody and belongs to neither side. */
+private fun sameSide(one: Line, other: Line) = (one.speaker == Speaker.USER) == (other.speaker == Speaker.USER) && one.taken == null && other.taken == null
 
 /**
  * Puts the [lines], oldest first, into groups: what one side says or shows in a row belongs together. Everything within one line is of

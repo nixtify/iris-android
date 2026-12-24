@@ -7,8 +7,8 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import java.time.Instant
 
-/** One sitting with Iris, as the history keeps it. [title]: of its topic, null until that has one. */
-data class PastTalk(val id: String, val startedAt: Instant, val title: String? = null)
+/** One sitting with Iris, as the history keeps it. [title]: of its [topic], null until that has one. */
+data class PastTalk(val id: String, val startedAt: Instant, val title: String? = null, val topic: String? = null)
 
 /**
  * A message as the chat shows it again. [place] is its place in everything that was ever said: later ones have a higher one, and the
@@ -31,6 +31,9 @@ interface ChatHistory {
     /** The last talk with a message before [place], or the last of all; null when there is none. */
     suspend fun talkBefore(place: Long?): PastTalk?
 
+    /** The talk [id] as it is now, with the title it has now; null when it was deleted. */
+    suspend fun talk(id: String): PastTalk?
+
     /** The last [count] messages of the talk [id] before [place], or its last ones. */
     suspend fun page(id: String, place: Long?, count: Int): PastPage
 }
@@ -39,6 +42,7 @@ interface ChatHistory {
 object NoHistory : ChatHistory {
     override val keeps get() = false
     override suspend fun talkBefore(place: Long?): PastTalk? = null
+    override suspend fun talk(id: String): PastTalk? = null
     override suspend fun page(id: String, place: Long?, count: Int) = PastPage(emptyList(), earlier = false)
 }
 
@@ -46,4 +50,5 @@ object NoHistory : ChatHistory {
 @InstallIn(SingletonComponent::class)
 object HistoryBindings {
     @Provides fun history(): ChatHistory = NoHistory
+    @Provides fun topics(): Topics = NoTopics
 }

@@ -71,6 +71,55 @@ class EarlierChatTest {
         assertEquals("the talk before it has to be asked for", State.WAITING, chat.state)
     }
 
+    @Test fun whatIsDeletedLeavesTheChatAndATitleIsRenewed() {
+        val history = InventedHistory.ofThree()
+        val chat = chat(history)
+        chat.load(); chat.load()
+        history.file("b", "trip", "Ausflug"); history.forget { it.id == "c" }
+        chat.refresh()
+        assertEquals(listOf("Ausflug"), chat.lines.map { it.opens?.title }.filterNotNull())
+        assertEquals("one can go on with it now", "trip", chat.lines.first().opens?.topic)
+        assertEquals(2, chat.lines.size)
+        chat.load()
+        assertEquals("the talk before it is still to be had", listOf("Einkauf", "Ausflug"), chat.lines.mapNotNull { it.opens?.title })
+        history.forget { true }; chat.refresh()
+        assertTrue(chat.lines.isEmpty()); assertEquals("not \"That is everything\" above nothing", State.NOTHING, chat.state)
+    }
+
+    @Test fun aTalkThatIsDeletedWhileItIsReadGoesTooAndTheOneBeforeComes() {
+        val history = InventedHistory().apply { talk("a", "Davor", InventedHistory.yesterday(8, 0), "Hallo", "Hallo"); long("b", 90) }
+        val chat = chat(history)
+        chat.load()
+        val gate = CompletableDeferred<Unit>().also { history.gate = it }
+        chat.load(); chat.refresh()
+        history.gate = null; gate.complete(Unit)
+        assertEquals(80, chat.lines.size)
+        history.forget { it.id == "b" }; chat.refresh()
+        assertTrue(chat.lines.isEmpty())
+        chat.load()
+        assertEquals(listOf("Hallo", "Hallo"), chat.texts); assertEquals(State.ALL, chat.state)
+    }
+
+    @Test fun whatIsDeletedWhileItsFirstPageIsReadDoesNotStay() {
+        val history = InventedHistory.ofThree()
+        val chat = chat(history)
+        val slow = CompletableDeferred<Unit>()
+        history.late = slow
+        chat.load(); history.forget { it.id == "c" }; chat.refresh()
+        history.late = null; slow.complete(Unit)
+        assertTrue(chat.lines.isEmpty())
+        assertEquals(State.WAITING, chat.state)
+    }
+
+    @Test fun whenALongTalkIsDeletedHalfReadTheNextOneWaitsForTheUser() {
+        val history = InventedHistory().apply { talk("a", "Davor", InventedHistory.yesterday(8, 0), "Hallo", "Hallo"); long("b", 90) }
+        val chat = chat(history)
+        chat.load(); assertEquals(State.GOES_ON, chat.state)
+        history.forget { it.id == "b" }; chat.refresh()
+        assertEquals(State.WAITING, chat.state)
+        chat.load(); assertEquals(listOf("Hallo", "Hallo"), chat.texts)
+    }
+
     @Test fun whatIsOnScreenDoesNotComeAgain() {
         // The app was ended and opened again ten minutes later: the talk goes on, but the chat began empty.
         val history = InventedHistory().apply { talk("a", "Schule", Instant.now().minusSeconds(700), "Vorhin eins", "Vorhin zwei") }
@@ -125,7 +174,7 @@ class EarlierChatTest {
         val gate = CompletableDeferred<Unit>().also { history.gate = it }
         val chat = chat(history)
         val line = Line(0, Speaker.USER, "Und danach?")
-        chat.said(line, history.lastTalk, history.next(), emptyList())
+        chat.said(line, history.talks.last(), history.next(), emptyList())
         history.gate = null; gate.complete(Unit)
         assertNull(line.opens)
         chat.load()
@@ -135,11 +184,11 @@ class EarlierChatTest {
     @Test fun aTalkThatWasDeletedMeanwhileIsNotTheEnd() {
         val history = InventedHistory.ofThree()
         val chat = chat(history)
-        history.forget("c")
+        history.forget { it.id == "c" }
         chat.load()
         assertEquals("the one before it comes", 2, chat.lines.size)
         assertEquals(State.WAITING, chat.state)
-        history.forget("a")
+        history.forget { it.id == "a" }
         chat.load()
         assertEquals("nothing is left", State.ALL, chat.state)
     }

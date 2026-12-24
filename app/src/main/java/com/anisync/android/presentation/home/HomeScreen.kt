@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Checklist
+import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.ui.zIndex
 import androidx.compose.material3.MaterialTheme
@@ -73,6 +74,7 @@ fun HomeScreen(
     onOpenAiSettings: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel(),
+    onOpenTopics: () -> Unit = {},
     today: app.iris.today.DayNow? = app.iris.ui.today.followToday(),
 ) {
     PauseAssistantWhenHidden(viewModel)
@@ -119,6 +121,8 @@ fun HomeScreen(
     // Never both: an answer that is a choice comes first, and the question is there again after it.
     val preview = asked.takeUnless { showIdeas }
     LaunchedEffect(viewModel) { viewModel.start.watch() }
+    val topicFailed = stringResource(R.string.topics_action_failed)
+    LaunchedEffect(viewModel) { viewModel.topicFailed.collect { toasts.showToast(ToastType.ERROR, message = topicFailed) } }
     val asStrip = preview != null && preview.question.id == viewModel.start.asStrip
     // Already in the app: a library link navigates, a link to the conversation has nothing left to do.
     LaunchedEffect(viewModel.appLink) {
@@ -141,6 +145,7 @@ fun HomeScreen(
     val chatFollow = rememberChatFollow()
     val pull = rememberPullToEarlier(viewModel.earlier, listState, chatFollow)
     val scope = rememberCoroutineScope()
+    LaunchedEffect(viewModel) { viewModel.topicAsked.collect { launch { chatFollow.jumpToLatest(listState) } } }
 
     // The bar's bottom inset (navigation bar or, with the keyboard, the keyboard), spring-animated.
     val navInset = androidx.compose.foundation.layout.WindowInsets.Companion.navigationBars
@@ -214,6 +219,7 @@ fun HomeScreen(
         onWeek = { viewModel.send(weekAsk) },
         modifier = modifier.background(MaterialTheme.colorScheme.background),
         actions = {
+            if (viewModel.keepsTopics) IconButton(onClick = onOpenTopics) { Icon(Icons.Outlined.Forum, stringResource(R.string.topics)) }
             IconButton(onClick = { viewModel.openLibrary(app.iris.local.EntryKind.REMINDER) }) {
                 Icon(Icons.Outlined.NotificationsActive, stringResource(R.string.library_plans))
             }
@@ -238,6 +244,7 @@ fun HomeScreen(
                 follow = chatFollow,
                 earlier = viewModel.earlier,
                 pull = pull,
+                onGoOn = viewModel::goOnWith,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
                     top = topContentPadding + 8.dp,

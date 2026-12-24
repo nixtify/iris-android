@@ -4,24 +4,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -34,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import app.iris.skills.ClockFormat
 import app.iris.ui.ChatMeasures
 import app.iris.ui.LineInGroup
+import app.iris.ui.NoticeLine
 import app.iris.ui.atWork
 import app.iris.ui.motion.IrisMotion
 import app.iris.ui.speaks
@@ -58,7 +48,7 @@ fun ConversationItem(line: Line, modifier: Modifier = Modifier, group: LineInGro
         // what is said in one line is read in one go, and what Iris is doing with it
         if (line.written || line.atWork || line.said.isNotEmpty()) Column(Modifier.readInOneGo(line, said), verticalArrangement = Arrangement.spacedBy(ChatMeasures.WithinGroup)) {
             line.said.forEachIndexed { i, text -> ChatBubble(speaker = line.speaker, text = text, opensGroup = i == 0 && !group.continuesBubbles) }
-            if (line.written && line.notice) NoticeLine(line.text)
+            if (line.written && line.notice) NoticeLine(line)
             else if (line.written) ChatBubble(
                 speaker = line.speaker,
                 text = line.text,
@@ -90,17 +80,6 @@ private fun saidBy(line: Line): String {
 private fun Modifier.readInOneGo(line: Line, said: String): Modifier = semantics(mergeDescendants = true) {
     if (line.speaks) contentDescription = said
     if (line.speaker == Speaker.IRIS && !line.working && !line.past) liveRegion = LiveRegionMode.Polite
-}
-
-/** A notice as docs/DESIGN.md has it: one line on its own surface, not a bubble, because nobody said it. */
-@Composable
-private fun NoticeLine(text: String) {
-    Surface(Modifier.widthIn(max = ChatMeasures.MaxWidth), color = MaterialTheme.colorScheme.surfaceContainer, contentColor = MaterialTheme.colorScheme.onSurfaceVariant, shape = RoundedCornerShape(16.dp)) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            Icon(Icons.Outlined.CloudOff, null, Modifier.size(20.dp))
-            Text(text, style = MaterialTheme.typography.bodyMedium)
-        }
-    }
 }
 
 /** Under an answer that says why the online AI did not answer: the setting that helps, and the same words once more. */
