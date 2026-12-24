@@ -18,7 +18,7 @@ class ContactsService(private val context: Context) {
 
     private data class Row(val contactId: Long, val name: String, val number: String, val type: Int, val label: String?, val photo: String?)
 
-    /** The display names of all contacts (empty without permission). Used only on the phone, to keep them out of what the online AI is sent. */
+    /** The display names of all contacts (empty without permission). They go to the core alone, which hides them from the online AI ([app.iris.agent.HiddenNames]). */
     fun names(): List<String> {
         if (!permitted) return emptyList()
         val out = linkedSetOf<String>()

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shared by the lists of notes and of tasks: days in words, sorting, searching, selecting. -->
+    <string name="day_today">Heute</string>
+    <string name="day_tomorrow">Morgen</string>
+    <string name="day_yesterday">Gestern</string>
+    <!-- A day and a time: “Today, 14:20”. -->
+    <string name="day_time">%1$s, %2$s</string>
+    <!-- Patterns of java.time for a day, without and with the year. -->
+    <string name="day_date">d. MMMM</string>
+    <string name="day_date_year">d. MMMM yyyy</string>
+    <string name="sort_title">Sortieren</string>
+    <string name="sort_manual">Manuell</string>
+    <string name="sort_created">Erstellt</string>
+    <string name="sort_newest">Neueste zuerst</string>
+    <string name="sort_oldest">Älteste zuerst</string>
+    <string name="sort_a_to_z">A bis Z</string>
+    <string name="sort_z_to_a">Z bis A</string>
+    <string name="sort_drag">Verschieben</string>
+    <string name="sort_up">Nach oben</string>
+    <string name="sort_down">Nach unten</string>
+    <string name="search_open">Suchen</string>
+    <string name="search_nothing">Nichts gefunden für „%1$s“.</string>
+    <string name="search_short">Wörter unter drei Zeichen werden nur in Titeln gesucht.</string>
+    <!-- Follows search_short when nothing was found and there is a longer word too. -->
+    <string name="search_short_without">Versuch es ohne sie.</string>
+    <string name="select_start">Auswählen</string>
+    <string name="select_end">Auswahl beenden</string>
+    <string name="select_on">ausgewählt</string>
+    <string name="select_off">nicht ausgewählt</string>
+    <plurals name="select_count"><item quantity="one">%1$d ausgewählt</item><item quantity="other">%1$d ausgewählt</item></plurals>
+</resources>

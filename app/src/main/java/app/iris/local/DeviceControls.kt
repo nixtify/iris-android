@@ -14,8 +14,6 @@ import app.iris.skills.IrisNotificationListener
 
 /** The phone's own settings, for the core's device skill and the media commands. Missing special access opens the Android screen that grants it. */
 class DeviceControls(private val context: Context) {
-    data class Result(val text: String, val ok: Boolean = true, val undo: (() -> Unit)? = null)
-    private fun text(de: Boolean, german: String, english: String) = if (de) german else english
     /** What a change to the phone did, for the core: [percent] afterwards, [undo] to take it back; or why it did not happen. */
     sealed interface Change {
         data class Done(val percent: Int? = null, val undo: (() -> Unit)? = null) : Change
@@ -95,25 +93,26 @@ class DeviceControls(private val context: Context) {
             .sortedByDescending { it.playbackState?.state == PlaybackState.STATE_PLAYING }.firstOrNull()
     } catch (_: SecurityException) { null }
 
-    fun media(action: String, de: Boolean): Result {
-        val session = activeSession()
-        if (action == "info") {
-            if (session == null) return Result(text(de, "Kein aktiver Player erreichbar. Aktiviere bei Bedarf den Benachrichtigungszugriff für Iris unter Fähigkeiten.", "No active player is accessible. Enable Notification access for Iris in Skills if needed."), false)
-            val meta = session.metadata
-            val title = meta?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: return Result(text(de, "Der Player meldet keinen Titel.", "The player reports no title."), false)
-            val artist = meta.getString(MediaMetadata.METADATA_KEY_ARTIST).orEmpty()
-            return Result(listOf(title, artist).filter { it.isNotBlank() }.joinToString(" — "))
+    /**
+     * Sends "play", "pause", "next" or "previous" to the active player, or as a media key to whoever listens. No player says whether it
+     * did it. False for any other command.
+     */
+    fun media(command: String): Boolean {
+        val session = activeSession(); val player = session?.transportControls
+        fun can(action: Long) = ((session?.playbackState?.actions ?: 0L) and action) != 0L
+        val (key, direct) = when (command) {
+            "play" -> KeyEvent.KEYCODE_MEDIA_PLAY to player?.takeIf { can(PlaybackState.ACTION_PLAY) }?.let { it::play }
+            "pause" -> KeyEvent.KEYCODE_MEDIA_PAUSE to player?.takeIf { can(PlaybackState.ACTION_PAUSE) }?.let { it::pause }
+            "next" -> KeyEvent.KEYCODE_MEDIA_NEXT to player?.takeIf { can(PlaybackState.ACTION_SKIP_TO_NEXT) }?.let { it::skipToNext }
+            "previous" -> KeyEvent.KEYCODE_MEDIA_PREVIOUS to player?.takeIf { can(PlaybackState.ACTION_SKIP_TO_PREVIOUS) }?.let { it::skipToPrevious }
+            else -> return false
         }
-        val supported = when (action) { "play" -> PlaybackState.ACTION_PLAY; "pause" -> PlaybackState.ACTION_PAUSE; "next" -> PlaybackState.ACTION_SKIP_TO_NEXT; "previous" -> PlaybackState.ACTION_SKIP_TO_PREVIOUS; else -> 0L }
-        if (session != null && supported != 0L && ((session.playbackState?.actions ?: 0L) and supported) != 0L) {
-            when (action) { "play" -> session.transportControls.play(); "pause" -> session.transportControls.pause(); "next" -> session.transportControls.skipToNext(); "previous" -> session.transportControls.skipToPrevious() }
-            return Result(text(de, "Befehl an den aktiven Player gesendet.", "Command sent to the active player."))
-        }
-        val key = when (action) { "play" -> KeyEvent.KEYCODE_MEDIA_PLAY; "pause" -> KeyEvent.KEYCODE_MEDIA_PAUSE; "next" -> KeyEvent.KEYCODE_MEDIA_NEXT; "previous" -> KeyEvent.KEYCODE_MEDIA_PREVIOUS; else -> return Result(text(de, "Unbekannter Medienbefehl.", "Unknown media command."), false) }
+        if (direct != null) { direct(); return true }
         val audio = context.getSystemService(AudioManager::class.java)
         audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, key)); audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, key))
-        return Result(text(de, "Medienbefehl gesendet. Der Player bestätigt die Ausführung nicht.", "Media command sent. The player does not confirm execution."))
+        return true
     }
+
     private fun policyAllowed() = context.getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted
     private fun policyNeeded(): Change {
         open(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))

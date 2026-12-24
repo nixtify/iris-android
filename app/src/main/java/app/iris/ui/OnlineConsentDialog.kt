@@ -14,6 +14,8 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import app.iris.agent.AgentSettings
 import app.iris.agent.AiConsent
 import app.iris.agent.AiMode
+import app.iris.agent.HiddenNames
+import app.iris.skills.ContactsService
 import com.anisync.android.R
 import com.anisync.android.presentation.settings.components.IrisDialog
 import org.stypox.dicio.iris.lumo.LumoPreferences
@@ -32,6 +34,7 @@ fun OnlineConsentDialog(provider: CloudProviderId, onAllow: () -> Unit, onRefuse
     val name = serviceName(provider)
     // a model that can act takes over as much as the mode says, so the question names it
     val acts = use == AiConsent.Use.ASSISTANT && AgentSettings.limit(context, provider) == null
+    val hides = use == AiConsent.Use.ASSISTANT && HiddenNames.active(context, provider)
     var mode by rememberSaveable { mutableStateOf(AiMode.chosen(context)) }
     val research = IrisCloudPreferences.researchProvider(context).takeIf { use == AiConsent.Use.ASSISTANT && it != provider }
     IrisDialog(
@@ -45,8 +48,14 @@ fun OnlineConsentDialog(provider: CloudProviderId, onAllow: () -> Unit, onRefuse
             provider == CloudProviderId.LUMO -> R.string.ai_consent_what_lumo
             else -> R.string.ai_consent_what
         }, name))
-        Paragraph(stringResource(R.string.ai_consent_clear_text))
+        Paragraph(stringResource(when {
+            !hides -> R.string.ai_consent_clear_text
+            ContactsService(context).permitted -> R.string.ai_consent_names_hidden
+            else -> R.string.ai_consent_places_hidden
+        }))
         if (research != null) Paragraph(stringResource(R.string.ai_consent_research, serviceName(research)))
+        // it is asked without the core, also when it is the same service
+        if (hides && IrisCloudPreferences.researchProvider(context) != null) Paragraph(stringResource(R.string.ai_consent_research_names))
         if (CloudProviderId.OPENROUTER in listOf(provider, research)) Paragraph(stringResource(R.string.ai_consent_passes_openrouter))
         if (billed) Paragraph(stringResource(R.string.setup_ai_billed, name))
         if (acts) AiModeInQuestion(mode) { mode = it }
@@ -76,7 +85,7 @@ private fun Paragraph(text: String) = Text(text, style = MaterialTheme.typograph
 
 /** The service as the question names it; a server of the user's own by its address. */
 @Composable
-private fun serviceName(provider: CloudProviderId): String = when (provider) {
+internal fun serviceName(provider: CloudProviderId): String = when (provider) {
     CloudProviderId.OPENROUTER -> stringResource(R.string.ai_provider_openrouter)
     CloudProviderId.LUMO -> stringResource(R.string.ai_provider_lumo)
     CloudProviderId.VENICE -> stringResource(R.string.ai_provider_venice)

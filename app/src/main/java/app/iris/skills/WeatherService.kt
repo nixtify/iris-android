@@ -169,7 +169,8 @@ class WeatherService(private val context: Context) {
         val points = rows.map { h ->
             val c = h.kelvin!! - 273.15
             val v = Math.round(if (fahrenheit) c * 1.8 + 32 else c).toInt()
-            ChatCard.WeatherHourly.Point(((h.timestamp - rows.first().timestamp) / 3600).toInt(), Instant.ofEpochSecond(h.timestamp).atZone(zone).format(clock), v, "$v°", kindOf(h.condition), h.rain)
+            val at = Instant.ofEpochSecond(h.timestamp).atZone(zone).toLocalDateTime()
+            ChatCard.WeatherHourly.Point(((h.timestamp - rows.first().timestamp) / 3600).toInt(), at.format(clock), v, "$v°", kindOf(h.condition), h.rain, at)
         }
         val spanHours = ((rows.last().timestamp - rows.first().timestamp) / 3600).toInt() + 1
         return ChatCard.WeatherHourly(place.name, points, (spanHours - rows.size).coerceAtLeast(0), if (fahrenheit) "°F" else "°C")

@@ -12,9 +12,22 @@ data class UntisExam(val date: LocalDate, val start: LocalTime?, val end: LocalT
 
 /**
  * Tolerant parsers for WebUntis answers (field names from community documentation of the JSON-RPC and REST interfaces;
- * Untis publishes no official student specification). Anything unreadable is skipped, never invented.
+ * Untis publishes no official student specification). An entry nobody can read is skipped, never invented. An answer nobody
+ * can read is a failure ([UntisFailure.FAILED]): it does not say that there is nothing.
  */
 object UntisParse {
+    private fun unreadable(): Nothing = throw UntisException(UntisFailure.FAILED)
+    /** Every answer is a JSON object; a login page or an error page is not. */
+    fun root(text: String): JSONObject = try { JSONObject(text) } catch (_: Exception) { unreadable() }
+
+    /** The entries of an answer. Without its list, or with a list of which nothing is [understood], the answer cannot be read. */
+    private fun entries(list: JSONArray?, understood: (JSONObject) -> Boolean): List<JSONObject> {
+        if (list == null) unreadable()
+        val entries = (0 until list.length()).mapNotNull(list::optJSONObject).filter(understood)
+        if (entries.isEmpty() && list.length() > 0) unreadable()
+        return entries
+    }
+
     fun date(v: Any?): LocalDate? {
         val n = when (v) { is Number -> v.toInt(); is String -> v.replace("-", "").toIntOrNull(); else -> null } ?: return null
         return try { LocalDate.of(n / 10000, n / 100 % 100, n % 100) } catch (_: Exception) { null }
@@ -34,10 +47,10 @@ object UntisParse {
     }
     private fun changed(arr: JSONArray?): Boolean = (0 until (arr?.length() ?: 0)).any { i -> arr?.optJSONObject(i)?.let { it.has("orgid") || it.has("orgname") } == true }
 
-    fun timetable(result: JSONArray): List<UntisLesson> {
+    /** Answer of `getTimetable`: {"result":[...]}. */
+    fun timetable(root: JSONObject): List<UntisLesson> {
         val out = ArrayList<UntisLesson>()
-        for (i in 0 until result.length()) {
-            val o = result.optJSONObject(i) ?: continue
+        for (o in entries(root.optJSONArray("result")) { date(it.opt("date")) != null && time(it.opt("startTime")) != null && time(it.opt("endTime")) != null }) {
             val date = date(o.opt("date")) ?: continue; val start = time(o.opt("startTime")) ?: continue; val end = time(o.opt("endTime")) ?: continue
             val code = o.optString("code")
             // WebUntis marks an exam lesson with lstype "ex", or only by its text ("SII Klausur M-LK").
@@ -59,10 +72,8 @@ object UntisParse {
         val data = root.optJSONObject("data") ?: root
         val subjects = HashMap<Long, String>()
         data.optJSONArray("lessons")?.let { l -> for (i in 0 until l.length()) l.optJSONObject(i)?.let { o -> subjects[o.optLong("id")] = o.optString("subject").ifBlank { o.optString("name") } } }
-        val arr = data.optJSONArray("homeworks") ?: return emptyList()
         val out = ArrayList<UntisHomework>()
-        for (i in 0 until arr.length()) {
-            val o = arr.optJSONObject(i) ?: continue
+        for (o in entries(data.optJSONArray("homeworks")) { it.has("text") || it.has("remark") }) {
             val text = (o.optString("text").ifBlank { o.optString("remark") }).trim()
             if (text.isEmpty()) continue
             out += UntisHomework(subjects[o.optLong("lessonId")].orEmpty(), date(o.opt("dueDate")), text.take(400), o.optBoolean("completed"))
@@ -75,11 +86,10 @@ object UntisParse {
 
     fun exams(root: JSONObject): List<UntisExam> {
         val data = root.optJSONObject("data") ?: root
-        val arr = data.optJSONArray("exams") ?: return emptyList()
+        fun day(o: JSONObject) = date(o.opt("examDate")) ?: date(o.opt("date"))
         val out = ArrayList<UntisExam>()
-        for (i in 0 until arr.length()) {
-            val o = arr.optJSONObject(i) ?: continue
-            val date = date(o.opt("examDate")) ?: date(o.opt("date")) ?: continue
+        for (o in entries(data.optJSONArray("exams")) { day(it) != null }) {
+            val date = day(o) ?: continue
             out += UntisExam(date, time(o.opt("startTime")), time(o.opt("endTime")), label(o.opt("subject")), o.optString("name").ifBlank { o.optString("text") }.trim().take(120), nameList(o.opt("rooms")))
         }
         return out.sortedWith(compareBy({ it.date }, { it.start ?: LocalTime.MIN }))
@@ -104,13 +114,11 @@ object UntisParse {
         return decoded.filter { !it.isISOControl() || it == '\n' || it == '\t' }.replace(Regex("\\s+"), " ").trim()
     }
 
-    /** Inbox answer: {"incomingMessages":[{"subject","sender":{"displayName"},"sentDateTime","contentPreview","isRead"}]}; unknown shapes give an empty list. */
-    fun messages(raw: String): List<UntisMessage> {
-        val root = try { JSONObject(raw) } catch (_: Exception) { return emptyList() }
-        val arr = root.optJSONArray("incomingMessages") ?: root.optJSONArray("messages") ?: root.optJSONObject("data")?.optJSONArray("messages") ?: return emptyList()
+    /** Inbox answer: {"incomingMessages":[{"subject","sender":{"displayName"},"sentDateTime","contentPreview","isRead"}]}. */
+    fun messages(root: JSONObject): List<UntisMessage> {
+        val list = root.optJSONArray("incomingMessages") ?: root.optJSONArray("messages") ?: root.optJSONObject("data")?.optJSONArray("messages")
         val out = ArrayList<UntisMessage>()
-        for (i in 0 until arr.length()) {
-            val o = arr.optJSONObject(i) ?: continue
+        for (o in entries(list) { it.has("subject") }) {
             val subject = plain(o.optString("subject")).take(160).ifBlank { continue }
             val sender = plain(o.optJSONObject("sender")?.optString("displayName") ?: o.optString("sender")).take(80)
             val sent = o.optString("sentDateTime").takeIf { it.length >= 16 }?.let { try { java.time.LocalDateTime.parse(it.take(19)) } catch (_: Exception) { null } }

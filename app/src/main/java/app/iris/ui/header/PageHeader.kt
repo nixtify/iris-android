@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -60,22 +61,23 @@ object PageHeaderHeight {
 
 private val Edge = 16.dp
 private val Inset = 4.dp
-private val Row = 48.dp
+private val ButtonRow = 48.dp
 /** Free below the open header's text. */
 private val Bottom = 8.dp
 /** Between the row of the back button and [Bottom], for the name and the line below it. */
-private val TextRoom = PageHeaderHeight.Open - Inset - Row - Bottom
+private val TextRoom = PageHeaderHeight.Open - Inset - ButtonRow - Bottom
 /** Where the name starts in the bar: right of the back button. */
-private val BarText = Inset + Row + 4.dp
+private val BarText = Inset + ButtonRow + 4.dp
 /** Of its font size, with room for the descenders. */
 private const val TITLE_LINE = 1.3f
 
 /**
  * The header of a page inside a [CollapsibleHeaderLayout], between the two heights of [PageHeaderHeight]. The back button stays
  * where it is; the name travels from below it to its right, the rest goes. Text that is too large for the room gets smaller.
+ * [actions] stand at the other end of the back button's row and stay there too.
  */
 @Composable
-fun PageHeader(title: PageTitle, collapseFraction: Float, statusBar: Dp, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun PageHeader(title: PageTitle, collapseFraction: Float, statusBar: Dp, onBack: () -> Unit, modifier: Modifier = Modifier, actions: List<BarAction> = emptyList()) {
     val page = MaterialTheme.colorScheme.background
     val motion = MaterialTheme.motionScheme
     val tint by animateColorAsState(orionTonal(title.accent).first, motion.defaultEffectsSpec(), label = "page-tint")
@@ -85,15 +87,18 @@ fun PageHeader(title: PageTitle, collapseFraction: Float, statusBar: Dp, onBack:
             // The old name goes faster than the new one comes: they stand in the same place.
             // Without a size transform: the height is the header's, and a second animation of it would pull the name out of place.
             transitionSpec = { (fadeIn(motion.slowEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec())) using null },
-        ) { TitleAndShape(it, collapseFraction, statusBar) }
+        ) { TitleAndShape(it, collapseFraction, statusBar, ButtonRow * actions.size) }
         IconButton(onClick = onBack, Modifier.padding(start = Inset, top = statusBar + Inset).testTag("page-back")) {
             Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.local_back), tint = MaterialTheme.colorScheme.onSurface)
+        }
+        Row(Modifier.align(Alignment.TopEnd).padding(end = Inset, top = statusBar + Inset)) {
+            actions.forEach { action -> IconButton(action.run, enabled = action.enabled) { Icon(action.icon, stringResource(action.label), tint = MaterialTheme.colorScheme.onSurface) } }
         }
     }
 }
 
 @Composable
-private fun TitleAndShape(title: PageTitle, collapsed: Float, statusBar: Dp) {
+private fun TitleAndShape(title: PageTitle, collapsed: Float, statusBar: Dp, actions: Dp) {
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
     val hue = orionTonal(title.accent).second
@@ -114,8 +119,8 @@ private fun TitleAndShape(title: PageTitle, collapsed: Float, statusBar: Dp) {
             },
             { Text(title.summary, Modifier.testTag("page-summary"), style = type.bodyMedium, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             {
-                Box(Modifier.size(Row), contentAlignment = Alignment.Center) {
-                    OrionSpinner(title.shape, hue.copy(.16f), Row, periodMs = 18_000)
+                Box(Modifier.size(ButtonRow), contentAlignment = Alignment.Center) {
+                    OrionSpinner(title.shape, hue.copy(.16f), ButtonRow, periodMs = 18_000)
                     Icon(title.icon, null, Modifier.size(24.dp), tint = hue)
                 }
             },
@@ -124,8 +129,8 @@ private fun TitleAndShape(title: PageTitle, collapsed: Float, statusBar: Dp) {
     ) { (names, summaries, shapes), constraints ->
         val width = constraints.maxWidth
         val edge = Edge.roundToPx()
-        val firstRow = (statusBar + Inset + Row / 2).toPx()
-        val belowRow = (statusBar + Inset + Row).roundToPx()
+        val firstRow = (statusBar + Inset + ButtonRow / 2).toPx()
+        val belowRow = (statusBar + Inset + ButtonRow).roundToPx()
         val room = TextRoom.roundToPx()
 
         val shape = shapes.first().measure(Constraints())
@@ -133,8 +138,10 @@ private fun TitleAndShape(title: PageTitle, collapsed: Float, statusBar: Dp) {
         val summary = summaries.first().measure(Constraints(maxWidth = wide, maxHeight = room / 2))
         val name = names.first().measure(Constraints(maxWidth = wide, maxHeight = room - summary.height))
 
-        // The name is laid out once, for the open header, and only ever shrinks on its way to the bar.
-        val barScale = (type.titleLarge.fontSize.toPx() * TITLE_LINE / name.height).coerceAtMost(1f)
+        // The name is laid out once, for the open header, and only ever shrinks on its way to the bar: to the size of a title there,
+        // and further when it is too long to stand between the back button and the actions.
+        val barRoom = width - (BarText + actions + (if (actions == 0.dp) Edge else Inset)).toPx()
+        val barScale = minOf(1f, type.titleLarge.fontSize.toPx() * TITLE_LINE / name.height, barRoom / name.width.coerceAtLeast(1))
         val scale = lerp(1f, barScale, collapsed)
         val openTop = belowRow + (room - name.height - summary.height) / 2f
         val middle = lerp(openTop + name.height / 2f, firstRow, collapsed)
@@ -147,7 +154,7 @@ private fun TitleAndShape(title: PageTitle, collapsed: Float, statusBar: Dp) {
             val summaryAlpha = 1f - ramp(collapsed, 0f, .4f)
             if (summaryAlpha > 0f) summary.placeRelativeWithLayer(left.roundToInt(), (middle + name.height * scale / 2f).roundToInt()) { alpha = summaryAlpha }
             val shapeAlpha = 1f - ramp(collapsed, .1f, .7f)
-            if (shapeAlpha > 0f) shape.placeRelativeWithLayer(width - edge - shape.width, constraints.maxHeight - (Bottom + Row + 2.dp).roundToPx()) {
+            if (shapeAlpha > 0f) shape.placeRelativeWithLayer(width - edge - shape.width, constraints.maxHeight - (Bottom + ButtonRow + 2.dp).roundToPx()) {
                 alpha = shapeAlpha; scaleX = lerp(.6f, 1f, shapeAlpha); scaleY = scaleX
             }
         }

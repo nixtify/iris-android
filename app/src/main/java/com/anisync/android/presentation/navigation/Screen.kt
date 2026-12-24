@@ -47,6 +47,14 @@ object SettingsAiProvider
 @Serializable
 object SettingsServices
 
+/** Personality: who speaks, how, and with which form of address. */
+@Serializable
+object SettingsPersona
+
+/** What of the character goes to the model. */
+@Serializable
+object SettingsPersonaText
+
 /** Memory: remembered facts and the optional conversation log. */
 @Serializable
 object SettingsMemory

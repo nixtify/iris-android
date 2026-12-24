@@ -1,0 +1,136 @@
+package app.iris.ui.list
+
+import androidx.activity.compose.BackHandler
+import androidx.annotation.PluralsRes
+import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.anisync.android.R
+
+/** What a search for [query] found: the [first] of [total] hits, at most 50. */
+data class Found<T>(val query: String, val first: List<T>, val total: Int)
+
+/** The words of a search that depend on what is searched. [first] gets the number of shown and of all hits. */
+class SearchTexts(@param:StringRes val hint: Int, @param:PluralsRes val count: Int, @param:StringRes val first: Int)
+
+/**
+ * A search in the place of a whole page: a field instead of the header, below it what there is to say, then the hits. [found] may be
+ * the answer to what stood in the field a moment ago; it stays until the next one is there, so nothing flickers while typing. The
+ * caller keeps them in order: whoever searches anew drops the search before, and for an empty field [found] is null, or the old hits
+ * would flash up with the next letter.
+ * [row] draws a hit from its index, the number of shown hits and the hit itself.
+ */
+@Composable
+fun <T> SearchPage(
+    query: TextFieldState,
+    found: Found<T>?,
+    texts: SearchTexts,
+    statusBar: Dp,
+    onClose: () -> Unit,
+    key: (T) -> Any,
+    modifier: Modifier = Modifier,
+    list: LazyListState = rememberLazyListState(),
+    row: @Composable (Int, Int, T) -> Unit,
+) {
+    BackHandler(onBack = onClose)
+    // the best hits stand first, so a new answer is read from its start; whoever comes back from a hit finds the place again
+    var read by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(found?.query) { if (found != null && found.query != read) { list.scrollToItem(0); read = found.query } }
+    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding().padding(top = statusBar)) {
+        SearchField(query, stringResource(texts.hint), onClose)
+        val asked = query.text.toString()
+        val answer = found.takeIf { asked.isNotBlank() }
+        LazyColumn(Modifier.fillMaxSize().testTag("search-hits"), list, PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+            item(key = "says") { SearchSays(asked, answer, texts) }
+            if (answer != null) itemsIndexed(answer.first, { _, hit -> key(hit) }) { i, hit -> row(i, answer.first.size, hit) }
+        }
+    }
+}
+
+/** How many hits there are, that there are none, and that short words are only looked for in titles. */
+@Composable
+private fun SearchSays(asked: String, answer: Found<*>?, texts: SearchTexts) {
+    val words = SearchWords.of(asked)
+    val nothing = answer?.total == 0
+    Column(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }.testTag("search-says")) {
+        if (nothing) Text(stringResource(R.string.search_nothing, answer.query.trim()), Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyLarge)
+        if (words.short) Text(
+            stringResource(R.string.search_short) + if (nothing && words.long) " " + stringResource(R.string.search_short_without) else "",
+            Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
+        )
+        if (answer != null && !nothing) Text(
+            if (answer.total > answer.first.size) stringResource(texts.first, answer.first.size, answer.total) else pluralStringResource(texts.count, answer.total, answer.total),
+            Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall,
+        )
+    }
+}
+
+@Composable
+private fun SearchField(query: TextFieldState, hint: String, onClose: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    // only when the search begins: coming back from a hit, the keyboard would cover the others
+    var begun by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) { if (!begun) { focus.requestFocus(); begun = true } }
+    val icons = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
+    val style = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface)
+    Row(
+        Modifier.fillMaxWidth().padding(16.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(28.dp)).heightIn(min = 56.dp).padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClose, colors = icons) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.local_back)) }
+        BasicTextField(
+            query, Modifier.weight(1f).focusRequester(focus).semantics { if (query.text.isEmpty()) contentDescription = hint }.testTag("search-field"), textStyle = style, lineLimits = TextFieldLineLimits.SingleLine,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            decorator = { field -> Box(contentAlignment = Alignment.CenterStart) { if (query.text.isEmpty()) Text(hint, color = MaterialTheme.colorScheme.onSurfaceVariant, style = style, maxLines = 1); field() } },
+        )
+        if (query.text.isNotEmpty()) IconButton({ query.clearText() }, colors = icons) { Icon(Icons.Outlined.Close, stringResource(R.string.clear_search)) }
+    }
+}
