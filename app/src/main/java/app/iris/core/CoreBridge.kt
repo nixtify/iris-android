@@ -10,7 +10,6 @@ import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
 import app.iris.local.RingFinding
 import app.iris.log.IrisLog
-import app.iris.skills.UntisService
 import okhttp3.OkHttpClient
 import org.json.JSONObject
 import uniffi.iris_ffi.InternalException
@@ -67,16 +66,15 @@ object CoreBridge {
     /** What time the core is told; ten minutes make an open question lapse. */
     @VisibleForTesting internal var clockForTests: (() -> Long)? = null
 
-    /** Tests put the model's server and the school's here before the core is loaded. */
+    /** Tests put the model's server here before the core is loaded. */
     @VisibleForTesting internal var modelClientForTests: OkHttpClient? = null
-    @VisibleForTesting internal var untisForTests: UntisService? = null
 
     /** The one core of the app, made on first use and told where the trained network is. */
     private fun engine(context: Context): IrisCore = parts(context).core
 
     private fun parts(context: Context): AgentParts = parts ?: run {
         val app = context.applicationContext
-        val actions = untisForTests?.let { HostActions(app, it) } ?: HostActions(app)
+        val actions = HostActions(app)
         val http = modelClientForTests?.let { AgentHttp(app, it) } ?: AgentHttp(app)
         val core = IrisCore(WatchedPhone(AndroidPhone(app, actions, rings)) { actions.turn })
         core.setHttp(http)

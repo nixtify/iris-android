@@ -26,6 +26,9 @@ internal fun JSONObject.known(name: String, value: Any?): JSONObject = put(name,
 
 internal fun <T> Iterable<T>.json(row: (T) -> JSONObject) = JSONArray(map(row))
 
+/** The rows of a list, as [json] made them. */
+internal fun JSONArray.objects(): List<JSONObject> = List(length()) { getJSONObject(it) }
+
 /** A clock time as the contract writes it: `HH:MM`. */
 internal fun LocalTime.hhmm(): String = truncatedTo(ChronoUnit.MINUTES).toString()
 

@@ -393,6 +393,7 @@ dependencies {
     implementation(libs.coil.network.okhttp)
     implementation(libs.materialkolor)
     implementation(libs.jsoup)
+    implementation(libs.jetbrains.markdown)
     implementation(libs.kotlinx.coroutines.android)
     // The Iris Brain runs on ONNX Runtime: the core loads libonnxruntime.so from this AAR (checked by verify<Variant>NativeLibraries).
     // Speech recognition and voice output are NOT part of this app: the system's or another app's services, chosen in Settings.

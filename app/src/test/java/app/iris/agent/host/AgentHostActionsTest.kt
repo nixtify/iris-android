@@ -85,7 +85,7 @@ class AgentHostActionsTest {
         FakeCalendar({}, FakeCalendar.Event("Ausflug", utc, utc + 86_400_000, allDay = true), FakeCalendar.event("", today, 23, 24)).install(context)
         val events = call("calendar.show").getJSONArray("events")
         assertEquals("""{"date":"$today","all_day":true,"start":null,"end":null,"title":"Ausflug"}""", events.getJSONObject(0).toString())
-        assertEquals("""{"date":"$today","all_day":false,"start":"23:00","end":"00:00","title":"Ohne Titel"}""", events.getJSONObject(1).toString())
+        assertEquals("""{"date":"$today","all_day":false,"start":"23:00","end":"00:00","title":"Ohne Titel","end_date":"${today.plusDays(1)}"}""", events.getJSONObject(1).toString())
         assertTrue(actions.turn.cards().single() is ChatCard.Agenda)
     }
 

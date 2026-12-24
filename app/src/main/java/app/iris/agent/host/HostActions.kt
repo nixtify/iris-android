@@ -7,7 +7,6 @@ import app.iris.capabilities.HostArgs
 import app.iris.capabilities.HostResult
 import app.iris.capabilities.Prepared
 import app.iris.log.IrisLog
-import app.iris.skills.UntisService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
@@ -23,14 +22,13 @@ internal typealias HostPreparation = suspend HostTurn.(HostArgs) -> Prepared
  * the phone returns" in the core's docs/AI_INTEGRATION.md) and the app shows its usual card with the answer. An action that needs
  * the user's yes was confirmed before it gets here.
  *
- * An action belongs to a capability ([Capabilities]); [forwarded] holds the ones that have not moved there yet (0.4a to c).
+ * An action belongs to a capability ([Capabilities]); [forwarded] holds the ones that have not moved there yet (0.4b and c).
  *
  * Lookups arrive from several threads at once: a call takes the current [turn] once at its start, and what the areas share is
  * either immutable or made for concurrent use.
  */
 internal class HostActions(
     context: Context,
-    untis: UntisService = UntisService(context.applicationContext),
     capabilities: Lazy<Capabilities> = lazy { Capabilities.of(context) },
 ) {
     private val capabilities by capabilities
@@ -38,8 +36,7 @@ internal class HostActions(
     private val knowledge = KnowledgeActions(context.applicationContext)
     private val anime = AnimeActions(context.applicationContext)
     private val forwardedActions: Map<String, HostAction> = buildMap {
-        for (area in listOf(launch.actions, knowledge.actions, DeviceActions(context.applicationContext).actions, DayActions(context.applicationContext).actions,
-            SchoolActions(untis).actions, anime.actions)) putAll(area)
+        for (area in listOf(launch.actions, knowledge.actions, DeviceActions(context.applicationContext).actions, WeatherActions(context.applicationContext).actions, anime.actions)) putAll(area)
     }
     private val preparations: Map<String, HostPreparation> = launch.preparations + knowledge.preparations + anime.preparations
     private val fallback = context.applicationContext
@@ -75,8 +72,7 @@ internal class HostActions(
             val json = JSONObject(args)
             val given = HostArgs(json, turn.locale, consent)
             val run = forwardedActions[action]
-            val word = if (run != null) Steps.of(action) else capabilities.status(action)
-            runBlocking { turn.during(action, json.toString(), word) { if (run != null) turn.run(given) else turn.carryOut(action, given) } }
+            runBlocking { turn.during(action, json.toString(), Steps.of(action)) { if (run != null) turn.run(given) else turn.carryOut(action, given) } }
         } catch (_: CancellationException) {
             // the turn is over; an exception must not reach the core, and nobody reads this answer
             failure("failed")

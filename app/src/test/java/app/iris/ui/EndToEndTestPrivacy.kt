@@ -5,6 +5,7 @@ import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import app.iris.agent.FakeModel
 import app.iris.agent.host.FakeCalendar
+import app.iris.capabilities.HiltTestApp
 import app.iris.agent.host.FakeSchool
 import app.iris.assistant.Assistant
 import app.iris.assistant.Privacy
@@ -28,7 +29,7 @@ import org.stypox.dicio.iris.memory.SharedTurns
 
 /** What a turn leaves behind: the log on the phone, which may be exported, and the recent turns an online AI may see. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class)
+@Config(sdk = [35], application = HiltTestApp::class)
 class EndToEndTestPrivacy {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val school = FakeSchool(context)

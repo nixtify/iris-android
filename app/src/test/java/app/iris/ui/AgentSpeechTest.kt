@@ -13,6 +13,7 @@ import app.iris.agent.FakeModel
 import app.iris.agent.host.FakeCalendar
 import app.iris.assistant.Assistant
 import app.iris.assistant.VoiceOutput
+import app.iris.capabilities.HiltTestApp
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
 import app.iris.local.LocalStore
@@ -44,7 +45,7 @@ import org.robolectric.shadows.ShadowSpeechRecognizer
 
 /** The answer is read aloud while the model writes it: only sentences that stand, one after the other, and what was heard stays in the chat. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class, shadows = [FakeVoice::class])
+@Config(sdk = [35], application = HiltTestApp::class, shadows = [FakeVoice::class])
 class AgentSpeechTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)

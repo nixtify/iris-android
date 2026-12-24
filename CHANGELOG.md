@@ -31,6 +31,10 @@
 - **Venice research model of its own,** without E2EE, with its own thinking level.
 - **What you tell Iris to remember stays.** A new fact never takes the place of an old one, a fact that is too long is refused instead of cut, and when the memory is full, Iris says so instead of dropping the oldest fact. On the Memory page your text waits until there is room. Swiping a fact or a favorite away deletes only this one, no longer the next ones too, and not before you let go. Every fact has a delete button.
 - **Deleted by mistake? Undo.** On the Memory and Favorites pages a bar at the bottom brings back what you just deleted, at its old place, also after “Forget everything”.
+- **What is on today, also without the weather.** The overview of a day answers as soon as weather, school, calendar or tasks are set up, and it now has your lessons and tasks too. A part that could not be read is named instead of left out, so "nothing on" really means that.
+- **Appointments over several days** say when they end: a trip from Friday to Sunday no longer reads as if it ended on Friday.
+- **Stop means stop.** Ending a line while Iris asks the school server closes that connection too, and she still logs out there.
+- **A backslash in a task's title** arrives as it was typed, and a long title is no longer cut in the middle of a sign.
 
 # Iris 1.3.0
 

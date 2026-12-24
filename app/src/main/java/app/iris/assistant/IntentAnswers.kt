@@ -2,7 +2,6 @@ package app.iris.assistant
 
 import android.content.Context
 import app.iris.log.IrisLog
-import app.iris.skills.CalendarService
 import app.iris.skills.ClockFormat
 import app.iris.skills.WeatherService
 import java.time.LocalDate
@@ -27,7 +26,7 @@ internal class IntentAnswers(
     private val context: Context,
     private val alarms: AlarmActions,
     private val weather: WeatherService,
-    private val calendar: CalendarService,
+    private val day: DayAnswers,
     private val calendarAnswers: CalendarAnswers,
     private val conv: Conversation,
     private val log: TurnLog,
@@ -87,7 +86,7 @@ internal class IntentAnswers(
                 }
                 else Reply(weather.answer(intent, locale))
             }
-            IntentKind.CALENDAR_QUERY -> calendarAnswers.agendaReply(calendar.agenda(intent, locale), focus = -1)
+            IntentKind.CALENDAR_QUERY -> day.agenda(intent, locale)
             IntentKind.CALENDAR_CREATE -> calendarAnswers.advance(CalendarDraft.parse(raw, LocalDate.now()), locale, say)
         }
     }
