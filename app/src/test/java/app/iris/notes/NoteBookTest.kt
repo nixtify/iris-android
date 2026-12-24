@@ -66,6 +66,31 @@ class NoteBookTest {
         assertEquals("Zelt, Kocher", one().text)
     }
 
+    @Test fun theSameChangedElsewhereIsAskedAboutFirst() {
+        book.save(null, "", "Einkauf\nBrot")
+        val open = one()
+        book.save(open, "", "Einkauf\nBrot\nMilch")
+        val answer = book.save(open, "", "Einkauf\nBrot\nEier")
+        assertEquals("Einkauf\nBrot\nMilch", (answer as Answer.Changed).now.text)
+        assertEquals("nothing happened yet", "Einkauf\nBrot\nMilch", one().text)
+        assertTrue("the same on both sides is no question", book.save(open, "", "Einkauf\nBrot\nMilch") is Answer.Done)
+        assertTrue("nothing written is no question", book.save(open, "", open.text) is Answer.Done)
+        assertEquals("Einkauf\nBrot\nMilch", one().text)
+
+        book.save(open, "", "Einkauf\nBrot\nEier", Clash.KeepBoth)
+        assertEquals(setOf("Einkauf\nBrot\nMilch", "Einkauf\nBrot\nEier"), book.all().notes.map { it.text }.toSet())
+        book.save(open, "", "Einkauf\nBrot\nEier, Reis", Clash.Replace)
+        assertEquals("Einkauf\nBrot\nEier, Reis", book.all().notes.single { it.id == open.id }.text)
+    }
+
+    @Test fun aTitleGivenElsewhereStaysWhenOnlyTheTextWasWritten() {
+        book.save(null, "", "Zelt")
+        val open = one()
+        book.save(open, "Packliste", "Zelt")
+        assertTrue(book.save(open, "", "Zelt, Kocher") is Answer.Done)
+        assertEquals("Packliste" to "Zelt, Kocher", one().title to one().text)
+    }
+
     @Test fun whatWasWrittenIntoADeletedNoteIsKept() {
         book.save(null, "", "Zelt")
         val open = one()

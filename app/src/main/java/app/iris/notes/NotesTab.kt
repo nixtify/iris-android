@@ -44,7 +44,7 @@ import kotlinx.coroutines.withContext
 
 /** The notes as the tab shows them, and what can be done to them there. Read once and again whenever the store says that it changed. */
 @Stable
-internal class NotesTab(private val book: NoteBook, private val scope: CoroutineScope, private val snackbar: SnackbarHostState, private val text: (id: Int, args: Array<Any>) -> String) {
+internal class NotesTab(val book: NoteBook, private val scope: CoroutineScope, private val snackbar: SnackbarHostState, private val text: (id: Int, args: Array<Any>) -> String) {
     var notes by mutableStateOf<List<Note>>(emptyList())
         private set
     /** Null until they were read for the first time. */
@@ -62,20 +62,6 @@ internal class NotesTab(private val book: NoteBook, private val scope: Coroutine
         withContext(Dispatchers.Main.immediate) {
             if (shown != null) notes = shown.notes
             access = shown?.access ?: Access.Closed
-        }
-    }
-
-    /** [done] when it is stored, [refused] with the reason when it cannot be. */
-    fun save(before: Note?, title: String, body: String, refused: (Int) -> Unit, done: () -> Unit) {
-        scope.launch {
-            when (val answer = change { book.save(before, title, body) } ?: return@launch) {
-                is Answer.Done -> done()
-                is Answer.Refused -> refused(when (answer.why) {
-                    Refusal.TitleTooLong -> R.string.note_title_too_long
-                    Refusal.TitleUnusable -> R.string.note_title_unusable
-                    Refusal.Gone -> R.string.local_storage_error
-                })
-            }
         }
     }
 

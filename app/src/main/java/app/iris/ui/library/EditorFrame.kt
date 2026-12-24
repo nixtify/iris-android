@@ -55,12 +55,13 @@ import com.anisync.android.presentation.home.heroLook
  * then the [fields]. Save stays reachable at the bottom, with [error] above it.
  *
  * @param onSave null when nothing can be saved; the button is not there then.
+ * @param isSaving it is being stored, and that takes a while.
  * @param onFooter told how high the lower edge with the button is, in pixels.
  */
 @Composable
 internal fun EditorFrame(
     kind: EntryKind, title: String, topInset: Dp, onBack: () -> Unit, onDelete: (() -> Unit)?, onSave: (() -> Unit)?, error: String?,
-    onFooter: (heightPx: Int) -> Unit, fields: @Composable ColumnScope.() -> Unit,
+    onFooter: (heightPx: Int) -> Unit, isSaving: Boolean = false, fields: @Composable ColumnScope.() -> Unit,
 ) {
     val (accent, shape) = heroLook(kind)
     val tone = orionTonal(accent)
@@ -82,7 +83,7 @@ internal fun EditorFrame(
         }
         Column(Modifier.onSizeChanged { onFooter(it.height) }.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (error != null) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("entry-error"))
-            if (onSave != null) OrionCtaButton(stringResource(R.string.local_save), onClick = onSave, icon = Icons.Outlined.Check, modifier = Modifier.testTag("entry-save"))
+            if (onSave != null) OrionCtaButton(stringResource(R.string.local_save), onClick = onSave, icon = Icons.Outlined.Check, loading = isSaving, modifier = Modifier.testTag("entry-save"))
         }
     }
 }

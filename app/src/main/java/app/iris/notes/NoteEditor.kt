@@ -1,9 +1,12 @@
 package app.iris.notes
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -17,31 +20,75 @@ import app.iris.ui.library.EditorFrame
 import app.iris.ui.library.LongText
 import app.iris.ui.library.SoftField
 import com.anisync.android.R
+import com.anisync.android.presentation.home.Editing
+import kotlinx.coroutines.delay
 
 private val written = LongText("note-written")
 
-/** The page for a note: [note] null for a new one. Without a title of its own the note is named by its first line, and the field for it stays empty. */
+/**
+ * The page for a note, a new one when [page] has none. Without a title of its own the note is named by its first line, and the field for it stays empty.
+ *
+ * @param isOpen false while the page leaves: a tap then does nothing any more.
+ * @param onClose closes this page, and no other one that was opened since.
+ */
 @Composable
-internal fun NoteEditor(note: Note?, tab: NotesTab, topInset: Dp, onBack: () -> Unit, onFooter: (heightPx: Int) -> Unit) {
+internal fun NoteEditor(page: Editing, isOpen: Boolean, tab: NotesTab, saves: NoteSaves, topInset: Dp, onClose: () -> Unit, onFooter: (heightPx: Int) -> Unit) {
+    val note = page.note
+    val firstTitle = note?.takeUnless { it.untitled }?.title.orEmpty()
     // What was written outlives a turn of the phone, like the page itself.
-    var title by rememberSaveable(note) { mutableStateOf(note?.takeUnless { it.untitled }?.title.orEmpty()) }
+    var title by rememberSaveable(note) { mutableStateOf(firstTitle) }
     var text by rememberSaveable(note, stateSaver = written.saver) { mutableStateOf(note?.text.orEmpty()) }
-    var error by remember(note) { mutableStateOf<Int?>(null) }
+    var isEmpty by remember(note) { mutableStateOf(false) }
+    var isLeaving by rememberSaveable { mutableStateOf(false) }
     // The note may lose the right to be changed, or get it, while it is open.
     val writable = tab.access == Access.Full
+    val saving = saves.of(page.key)
+    // What is on the page is stored as it stood when "Save" was tapped, and until the answer is there the page stays: it could be a no.
+    val isLocked = !isOpen || saves.isOver(page.key)
+    val isSlow by produceState(false, saving) { value = false; if (saving == Saving.Running) { delay(SLOW); value = true } }
+    LaunchedEffect(saving) { if (saving == Saving.Done) onClose() }
+
+    fun changed() { isEmpty = false; saves.forget(page.key) }
+    fun save(clash: Clash = Clash.Ask) {
+        if (isLocked) return
+        if (title.isBlank() && text.isBlank()) { isEmpty = true; return }
+        val (named, body) = title to text
+        saves.start(page.key) { tab.book.save(note, named, body, clash) }
+    }
+    fun back() {
+        if (isLocked) return
+        val isWritten = if (note == null) title.isNotBlank() || text.isNotBlank() else title != firstTitle || text != note.text
+        if (isWritten) isLeaving = true else onClose()
+    }
+    BackHandler(isOpen, ::back)
+
     EditorFrame(
-        EntryKind.NOTE, stringResource(if (note != null) R.string.local_edit else R.string.local_new_note), topInset, onBack,
-        onDelete = note?.takeIf { writable }?.let { { onBack(); tab.delete(it) } },
-        onSave = {
-            if (title.isBlank() && text.isBlank()) error = R.string.local_required
-            else tab.save(note, title, text, refused = { error = it }, done = onBack)
-        }.takeIf { writable },
-        error = error?.let { stringResource(it) }, onFooter,
+        EntryKind.NOTE, stringResource(if (note != null) R.string.local_edit else R.string.local_new_note), topInset, ::back,
+        onDelete = note?.takeIf { writable }?.let { { if (!isLocked) { onClose(); tab.delete(it) } } },
+        onSave = { save() }.takeIf { writable },
+        error = when {
+            isEmpty -> stringResource(R.string.local_required)
+            saving is Saving.Refused -> stringResource(saving.why.sentence())
+            saving == Saving.Failed -> stringResource(R.string.local_storage_error)
+            else -> null
+        },
+        onFooter, isSaving = isSlow,
     ) {
-        SoftField(title, { title = it; error = null }, stringResource(R.string.note_title), singleLine = true, Modifier.testTag("note-title"))
+        SoftField(title, { if (!isLocked) { title = it; changed() } }, stringResource(R.string.note_title), singleLine = true, Modifier.testTag("note-title"))
         SoftField(
-            text, { text = it; error = null }, stringResource(R.string.local_title_note), singleLine = false, Modifier.testTag("entry-title"),
+            text, { if (!isLocked) { text = it; changed() } }, stringResource(R.string.local_title_note), singleLine = false, Modifier.testTag("entry-title"),
             minLines = 4, maxLines = 12, textStyle = MaterialTheme.typography.bodyLarge,
         )
     }
+    if (isOpen && isLeaving) LeaveQuestion(onStay = { isLeaving = false }, onDrop = { isLeaving = false; onClose() }, onSave = { isLeaving = false; save() }.takeIf { writable })
+    if (isOpen && saving is Saving.Changed) ChangedQuestion(saving.now, onStay = { saves.forget(page.key) }) { save(it) }
 }
+
+private fun Refusal.sentence(): Int = when (this) {
+    Refusal.TitleTooLong -> R.string.note_title_too_long
+    Refusal.TitleUnusable -> R.string.note_title_unusable
+    Refusal.Gone -> R.string.local_storage_error
+}
+
+/** In milliseconds: only what takes longer than this is worth a sign that it runs. */
+private const val SLOW = 300L

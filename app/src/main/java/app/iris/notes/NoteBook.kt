@@ -28,24 +28,38 @@ internal class NoteBook(private val context: Context) {
         return Shown((kept + now.old.filter { it.id !in ids }.map(::old)).sortedByDescending { it.modified }, now.access)
     }
 
-    /** Stores what was written into [before], or a new note when that is null. A blank [title] is made of the text. */
-    fun save(before: Note?, title: String, text: String): Answer {
+    /**
+     * Stores what was written into [before], or a new note when that is null. A blank [title] is made of the text. Where the same was changed
+     * elsewhere since [before] was read, for example by Iris, [clash] says what becomes of it.
+     */
+    fun save(before: Note?, title: String, text: String, clash: Clash = Clash.Ask): Answer {
         val named = title.trim().ifEmpty { Note.titleOf(text) }
         if (before == null) return create(named, text)
-        val change = JSONObject().put("do", "note.update").put("id", before.id)
-        // only what is different: the rest may have been changed elsewhere in the meantime
-        if (text != before.text) change.put("body", text)
-        if (named != before.title && !(title.isBlank() && text == before.text && before.untitled)) change.put("title", named)
-        if (change.length() == 2) return Answer.Done(null)
         // somebody deleted it while it was open: what was written is not lost for that
-        return apply(change).takeUnless { it == Answer.Refused(Refusal.Gone) } ?: create(named, text)
+        val row = row(before.id) ?: return create(named, text)
+        val now = note(row)
+        // only what is different: the rest may have been changed elsewhere in the meantime
+        val body = text.takeIf { it != before.text }
+        // a title that is made of the text gives way to one that somebody has given since
+        val isMade = title.isBlank() && before.untitled
+        val name = named.takeIf { it != before.title && !(isMade && (body == null || now.title != before.title)) }
+        if (body == null && name == null) return Answer.Done(null)
+        val clashes = body != null && now.text != before.text && now.text != body || name != null && now.title != before.title && now.title != name
+        if (clashes && clash == Clash.Ask) return Answer.Changed(now)
+        if (clashes && clash == Clash.KeepBoth) return create(named, text, row.opt("folder_id"))
+        return apply(JSONObject().put("do", "note.update").put("id", before.id).putOpt("body", body).putOpt("title", name))
     }
 
-    /** It lies next to the notes that nobody gave a place, once there are any. */
-    private fun create(title: String, text: String): Answer {
-        val inbox = ask { workspace().query("""{"get":"about"}""") }.opt("inbox") ?: JSONObject.NULL
-        return apply(JSONObject().put("do", "note.create").put("folder_id", inbox).put("title", title).put("body", text))
+    private fun row(id: String): JSONObject? {
+        val answer = JSONObject(call { workspace().query(JSONObject().put("get", "note").put("id", id).toString()) })
+        return if (answer.getBoolean("ok")) answer.getJSONObject("note") else if (answer.getString("error") == "not_found") null else throw NotesFailed(answer.getString("error"))
     }
+
+    private fun create(title: String, text: String, folder: Any? = inbox()): Answer =
+        apply(JSONObject().put("do", "note.create").put("folder_id", folder ?: JSONObject.NULL).put("title", title).put("body", text))
+
+    /** Where the notes lie that nobody gave a place, once there are any. */
+    private fun inbox(): Any? = ask { workspace().query("""{"get":"about"}""") }.opt("inbox")
 
     fun delete(id: String): Answer = apply(JSONObject().put("do", "note.delete").put("id", id))
 
