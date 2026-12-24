@@ -26,6 +26,8 @@ is private, you must provide the source to recipients on request.
 | **iris-core** https://github.com/madebycli/iris-core | The Rust core: understanding, dialogue, timers, reminders, lists, notes, alarms, clock (`libiris_ffi.so`) | GPL-3.0-or-later (same author as Iris) | git submodule `core/` |
 | JNA 5.17.0 https://github.com/java-native-access/jna | Loads the Rust core from Kotlin (used by the UniFFI bindings) | Apache-2.0 (dual-licensed Apache-2.0 / LGPL-2.1+; used under Apache-2.0) | Gradle dependency |
 | UniFFI https://github.com/mozilla/uniffi-rs | Generates the Kotlin bindings of the Rust core and its runtime glue | MPL-2.0 | Rust crates in `libiris_ffi.so`, generated code |
+| SQLite 3.46.0 https://sqlite.org | The file of the notes and lists that the core keeps (`workspace.db`); built from source into the core, independent of the SQLite of Android | public domain | `libiris_ffi.so` |
+| Rust crates around it: rusqlite, libsqlite3-sys, unicode-normalization, uuid | Access to SQLite, comparing names, ids | MIT; (MIT OR Apache-2.0) AND Unicode-3.0 (unicode-normalization); Apache-2.0 OR MIT (uuid) | `libiris_ffi.so` |
 | Rust crates of the core: serde, serde_json, regex (+ regex-automata, regex-syntax, aho-corasick, memchr), jiff, toml, once_cell, log and their dependencies | Data formats, patterns, time zones | MIT OR Apache-2.0, Unlicense OR MIT (aho-corasick, memchr, jiff), MIT, Unicode-3.0 (unicode-ident); the exact list is `core/Cargo.lock` | `libiris_ffi.so` |
 | similar 3.3.0 (Armin Ronacher and contributors) https://github.com/mitsuhiko/similar | Compares two versions of a text (drafts, notes), with bstr (MIT OR Apache-2.0) | Apache-2.0 | crate `iris-store` of the core; not linked into `libiris_ffi.so` yet |
 
