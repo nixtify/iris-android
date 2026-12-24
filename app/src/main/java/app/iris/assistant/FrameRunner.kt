@@ -5,7 +5,6 @@ import app.iris.agent.AiConsent
 import app.iris.skills.DeviceService
 import app.iris.skills.LyricsCommands
 import app.iris.skills.OnlineService
-import app.iris.skills.SystemService
 import app.iris.skills.TasksChoice
 import app.iris.skills.TasksOrg
 import app.iris.skills.TranslationCommands
@@ -20,7 +19,6 @@ import org.stypox.dicio.iris.actions.ExtraCommand
 import org.stypox.dicio.iris.actions.ExtraKind
 import org.stypox.dicio.iris.actions.SearchProvider
 import org.stypox.dicio.iris.actions.SearchRoute
-import org.stypox.dicio.iris.agent.PersonaDefaults
 import org.stypox.dicio.iris.agent.Situation
 import org.stypox.dicio.iris.chat.ChatKind
 import org.stypox.dicio.iris.device.SystemCommands
@@ -56,7 +54,6 @@ internal class FrameRunner(
     private val day: DayAnswers,
     private val weather: WeatherService,
     private val device: DeviceService,
-    private val system: SystemService,
 ) {
     /** Runs a function: asks for the one missing detail if there is one, otherwise executes and remembers. */
     suspend fun runStep(frame: Frame, text: String, lang: String, locale: Locale, say: Say): Reply? {
@@ -124,14 +121,11 @@ internal class FrameRunner(
                     is SearchRoute.OnlineAi -> ai.askProvider(route.query, lang, research = true)
                     is SearchRoute.Browser -> { log.netPath = "browser search"; Reply(device.run(ExtraCommand(ExtraKind.SEARCH, route.query, route.provider), locale)) }
                 } }
-            "music_pause" -> phone.extraReply(ExtraKind.MEDIA, "pause", locale)
-            "music_next" -> phone.extraReply(ExtraKind.MEDIA, "next", locale)
-            "music_previous" -> phone.extraReply(ExtraKind.MEDIA, "previous", locale)
-            "music_play" -> SlotReader.musicQuery(text)?.let { q -> phone.extraReply(ExtraKind.MUSIC, q, locale) }
-                ?: phone.extraReply(ExtraKind.MEDIA, "play", locale)
+            "music_play", "music_pause", "music_next", "music_previous" -> { log.skill = "music"
+                answers.music(label.removePrefix("music_"), if (label == "music_play") SlotReader.musicQuery(text) else null, locale) }
             "open_app" -> { log.skill = "open_app"; answers.openApp(frame.slots["app"].orEmpty(), locale).also { r -> if (r.ok) conv.dialog.remember(Entity("app", frame.slots["app"].orEmpty())) } }
             "call" -> { log.skill = "call"; phone.callRequest(frame.slots["person"].orEmpty(), de) }
-            "navigation" -> { log.skill = "navigation"; phone.navigateReply(frame.slots["dest"].orEmpty(), de) }
+            "navigation" -> { log.skill = "navigation"; answers.navigation(frame.slots["dest"].orEmpty(), locale) }
             "song_recognize" -> { log.skill = "song"; phone.songReply(lang) }
             "lyrics" -> { log.skill = "lyrics"
                 val song = frame.slots["song"]?.takeIf { it.isNotBlank() }?.let { LyricsCommands.parse(it, lang) ?: LyricsCommands.parse("lyrics $it", lang) ?: it } ?: conv.dialog.recent("song")?.title
@@ -141,7 +135,7 @@ internal class FrameRunner(
                 val req = TranslationCommands.parse(text, lang)
                 if (req == null) Reply(if (de) "Was soll ich übersetzen, und in welche Sprache?" else "What should I translate, and into which language?", ok = false)
                 else if (!lookups.allowed(OnlineService.TRANSLATION)) lookups.askOnline(text, de, OnlineService.TRANSLATION) else lookups.translationReply(req, de) }
-            "system_settings" -> { log.skill = "system"; SystemCommands.parse(text, lang)?.let { Reply(system.run(it, locale)) }
+            "system_settings" -> { log.skill = "system"; SystemCommands.parse(text, lang)?.let { answers.setting(it, lang, locale) }
                 ?: Reply(if (de) "Welche Einstellung meinst du?" else "Which setting do you mean?", ok = false) }
             // Iris' own lists come first. The Tasks app is only used when the user switched it on in the settings and names it ("in Tasks", "Tasks-App").
             "tasks_list" -> if (!namesTasksApp(text)) conv.notUnderstood(lang) else { log.skill = "tasks"; day.tasks(text, locale) }
@@ -168,8 +162,7 @@ internal class FrameRunner(
                 Reply(if (facts.isEmpty()) say(Situation.MEMORY_EMPTY, emptyMap()) else say(Situation.MEMORY_RECALL, mapOf("facts" to facts.joinToString("; ")))) }
             "joke" -> { log.skill = "joke"
                 val asked = Regex("(?iu)\\b(?:in|auf)\\s+(\\p{L}+)\\s*$").find(text.trim().trimEnd('.', '!', '?'))?.groupValues?.get(1)?.let { TranslationCommands.languageCode(it) }
-                val l = asked?.takeIf { it == "de" || it == "en" } ?: lang
-                PersonaDefaults.pack(l).render(Situation.SMALLTALK_JOKE, emptyMap())?.let { Reply(it) } }
+                answers.joke(if (asked == "de" || asked == "en") Locale.forLanguageTag(asked) else locale) }
             in SMALLTALK -> {
                 log.skill = "smalltalk"
                 // a real conversation goes to the online AI (with the memory); set phrases keep Iris's own answer

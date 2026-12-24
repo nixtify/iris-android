@@ -82,7 +82,7 @@ class UntisClient(private val http: OkHttpClient = OkHttpClient.Builder().connec
         val (code, text) = execute(request)
         if (code == 403 || code == 404) throw UntisException(UntisFailure.BLOCKED)
         if (code !in 200..299) throw UntisException(UntisFailure.FAILED)
-        val json = try { JSONObject(text) } catch (_: Exception) { throw UntisException(UntisFailure.FAILED) }
+        val json = UntisParse.root(text)
         json.optJSONObject("error")?.let { e -> throw UntisException(if (e.optInt("code") == -32601) UntisFailure.BLOCKED else UntisFailure.LOGIN) }
         val r = json.optJSONObject("result") ?: throw UntisException(UntisFailure.FAILED)
         if (r.has("code")) throw UntisException(UntisFailure.LOGIN)
@@ -101,12 +101,12 @@ class UntisClient(private val http: OkHttpClient = OkHttpClient.Builder().connec
                 .header("Cookie", cookie(s)).post(rpcBody("getTimetable", timetableParams(id, type, from, to)).toRequestBody("application/json".toMediaType())).build()
             val (code, text) = execute(request)
             if (code !in 200..299) throw UntisException(UntisFailure.FAILED)
-            return try { JSONObject(text) } catch (_: Exception) { throw UntisException(UntisFailure.FAILED) }
+            return UntisParse.root(text)
         }
         var json = fetch(s.personId, if (s.personType > 0) s.personType else 5)
         if (json.has("error") && s.klasseId > 0) json = fetch(s.klasseId, 1) // some schools only allow the class timetable
         if (json.has("error")) throw UntisException(UntisFailure.NO_RIGHT)
-        return UntisParse.timetable(json.optJSONArray("result") ?: JSONArray())
+        return UntisParse.timetable(json)
     }
 
     private suspend fun rest(s: Session, path: String, query: Map<String, String>): JSONObject {
@@ -114,7 +114,7 @@ class UntisClient(private val http: OkHttpClient = OkHttpClient.Builder().connec
         val (code, text) = execute(Request.Builder().url(b.build()).header("Cookie", cookie(s)).header("Accept", "application/json").build())
         if (code == 401 || code == 403) throw UntisException(UntisFailure.NO_RIGHT)
         if (code !in 200..299) throw UntisException(UntisFailure.FAILED)
-        return try { JSONObject(text) } catch (_: Exception) { throw UntisException(UntisFailure.FAILED) }
+        return UntisParse.root(text)
     }
     suspend fun homework(s: Session, from: LocalDate, to: LocalDate) = UntisParse.homework(rest(s, "api/homeworks/lessons", mapOf("startDate" to from.format(ISO), "endDate" to to.format(ISO))))
     suspend fun exams(s: Session, from: LocalDate, to: LocalDate) = UntisParse.exams(rest(s, "api/exams", mapOf("startDate" to from.format(ISO), "endDate" to to.format(ISO), "klasseId" to (-1).toString(), "withGrades" to "false")))
@@ -131,7 +131,7 @@ class UntisClient(private val http: OkHttpClient = OkHttpClient.Builder().connec
             .header("Authorization", "Bearer " + token.trim().trim('"')).header("Accept", "application/json").build())
         if (code == 401 || code == 403 || code == 404) throw UntisException(UntisFailure.NO_RIGHT)
         if (code !in 200..299) throw UntisException(UntisFailure.FAILED)
-        return UntisParse.messages(text)
+        return UntisParse.messages(UntisParse.root(text))
     }
 
     /** Public school search of Untis (the same one the Untis apps use). Sends only the typed search text. */

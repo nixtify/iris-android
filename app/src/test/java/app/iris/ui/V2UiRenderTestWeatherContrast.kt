@@ -43,6 +43,7 @@ import com.anisync.android.presentation.home.cards.WeatherCard
 import com.anisync.android.presentation.home.cards.WeatherHourlyCard
 import com.anisync.android.presentation.home.cards.WeatherWeekCard
 import com.anisync.android.ui.theme.AppTheme
+import java.time.LocalDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -67,7 +68,7 @@ class V2UiRenderTestWeatherContrast {
 
     private val weather get() = ChatCard.Weather("Musterstadt an der Langen Aue", "Heute", kind, "Leicht bewölkt, ab 14 Uhr Regen", "-12°", "-12° bis -4°", 100)
     private val days get() = List(7) { ChatCard.WeatherWeek.Day("Donnerstag", kind, "-12°", "-14°", 100, it == 0) }
-    private val hours get() = List(8) { ChatCard.WeatherHourly.Point(it, "${10 + it}:00", it % 4, "${it % 4}°", kind, 10) }
+    private val hours get() = List(8) { ChatCard.WeatherHourly.Point(it, "${10 + it}:00", it % 4, "${it % 4}°", kind, 10, LocalDateTime.of(2026, 11, 18, 10 + it, 0)) }
     /** Everything that puts text on a sky, with as much of it as there can be. */
     private val cards = mapOf<String, Pair<SunPlace, @Composable () -> Unit>>(
         "Today" to (SunPlace.CORNER to { TodayDay(TodayStage.day(weather, emptyList()), true, {}) }),

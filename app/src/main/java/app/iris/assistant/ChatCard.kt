@@ -1,5 +1,6 @@
 package app.iris.assistant
 
+import java.time.LocalDateTime
 
 /**
  * What an answer can show besides its sentence. Cards carry only data (never UI), so the assistant stays free of screens
@@ -45,7 +46,7 @@ sealed interface ChatCard {
      * counts the hours inside the covered span that it did not send (the chart shows a break there, never a guess).
      */
     data class WeatherHourly(val city: String, val points: List<Point>, val missingHours: Int, val unit: String = "°C") : ChatCard {
-        data class Point(val hourOffset: Int, val hour: String, val temperature: Int, val temperatureText: String, val kind: WeatherKind, val rain: Int?)
+        data class Point(val hourOffset: Int, val hour: String, val temperature: Int, val temperatureText: String, val kind: WeatherKind, val rain: Int?, /** With its day: the hours can go past midnight. */ val at: LocalDateTime)
         /** The same values in words, for screen readers. */
         val dominantKind: WeatherKind get() = WeatherKind.dominant(points.map { it.kind }) ?: WeatherKind.CLOUD
         fun description(): String = points.joinToString("; ") { "${it.hour}: ${it.temperatureText}" + (it.rain?.let { r -> ", $r %" } ?: "") }

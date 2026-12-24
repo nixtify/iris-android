@@ -1,6 +1,9 @@
 package app.iris.capabilities
 
+import android.app.SearchManager
+import android.net.wifi.WifiManager
 import android.os.BatteryManager
+import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
 import app.iris.assistant.Assistant
 import app.iris.assistant.ChatCard
@@ -27,7 +30,7 @@ import org.robolectric.annotation.Config
 import org.stypox.dicio.iris.agent.PersonaDefaults
 import org.stypox.dicio.iris.agent.Situation
 
-/** The same four things without the model: a spoken sentence, the real network, and the answer the phone gives itself. */
+/** The same things without the model: a spoken sentence, the real network, and the answer the phone gives itself. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = HiltTestApp::class)
 class AgentDeviceAnswersTest {
@@ -47,18 +50,20 @@ class AgentDeviceAnswersTest {
         assertEquals(title, (reply.card as ChatCard.Status?)?.title)
     }
 
-    /** The network of today reads every question about the battery as one about how long it lasts. */
+    /** How long it lasts is only a guess, so it is told to whoever asks for it and to nobody else. */
     @Test fun theBattery() {
-        val unknown = "Wie lange der Akku noch hält, sagt Android mir gerade nicht."
         context.battery(80, BatteryManager.BATTERY_STATUS_DISCHARGING)
-        check("Der Akku steht bei 80 Prozent. $unknown", false, "80 %", assistant.say("Akkustand"))
+        check("Der Akku steht bei 80 Prozent. Wie lange der Akku noch hält, sagt Android mir gerade nicht.", false, "80 %", assistant.say("Wie lange hält der Akku noch?"))
         context.drain(hours = 3.5)
-        check("Der Akku steht bei 80 Prozent. Beim jetzigen Verbrauch sind das etwa 3 Std. 30 Min. Das ist nur eine grobe Schätzung und ändert sich, je nachdem was du machst.",
-            false, "80 %", assistant.say("Wie lange hält der Akku noch?"))
-        context.battery(45, BatteryManager.BATTERY_STATUS_CHARGING)
-        check("Der Akku steht bei 45 Prozent und lädt. $unknown", false, "45 %", assistant.say("Akkustand"))
+        check("Der Akku steht bei 80 Prozent.", true, "80 %", assistant.say("Akkustand"))
+        for (how in listOf("Wie lange hält der Akku noch?", "Reicht der Akku noch bis heute Abend?"))
+            check("Der Akku steht bei 80 Prozent. Beim jetzigen Verbrauch sind das etwa 3 Std. 30 Min. Das ist nur eine grobe Schätzung und ändert sich, je nachdem was du machst.",
+                false, "80 %", assistant.say(how))
+        context.battery(45, BatteryManager.BATTERY_STATUS_CHARGING); context.charge(minutes = 80)
+        check("Der Akku steht bei 45 Prozent und lädt.", true, "45 %", assistant.say("Akkustand"))
         phone(Locale.ENGLISH)
-        check("The battery is at 45 percent and charging. Android does not tell me right now how long the battery will last.", false, "45 %", assistant.say("What is my battery level?"))
+        check("The battery is at 45 percent and charging.", true, "45 %", assistant.say("What is my battery level?"))
+        check("The battery is at 45 percent and charging. Fully charged in about 1 h 20 min.", false, "45 %", assistant.say("How long until my phone is charged?"))
     }
 
     @Test fun theFlashlight() {
@@ -114,5 +119,40 @@ class AgentDeviceAnswersTest {
         val reply = runBlocking { answers.battery(howLong = false, Locale.GERMAN) }
         check("Der Akku steht bei 80 Prozent.", true, "80 %", reply)
         assertEquals(reply.text, reply.spoken)
+    }
+
+    @Test fun musicIsSentAndNotCalledPlaying() {
+        val sent = "Medienbefehl gesendet. Der Player bestätigt die Ausführung nicht."
+        for (command in listOf("Musik pausieren", "Nächstes Lied")) assertEquals(assistant.lastLogNote(), sent, assistant.say(command).text)
+        assertNull(shadowOf(context).nextStartedActivity)
+        assertEquals("Deine Musik-App wurde gebeten, \"Beispielband\" abzuspielen. Sie entscheidet, was sie findet.", assistant.say("Spiele Beispielband").text)
+        assertEquals("Beispielband", shadowOf(context).nextStartedActivity.getStringExtra(SearchManager.QUERY))
+    }
+
+    @Test fun aPlaceIsShownOnTheMapOrThereIsNoMap() {
+        val open = assistant.say("Navigiere mich zum Hauptbahnhof")
+        assertTrue(open.text, open.text in listOf("Ich suche Hauptbahnhof in deiner Karten-App.", "Okay, Hauptbahnhof wird auf der Karte geöffnet."))
+        assertEquals("geo:0,0?q=Hauptbahnhof", shadowOf(context).nextStartedActivity.dataString)
+        shadowOf(context).checkActivities(true)
+        val none = assistant.say("Navigiere mich zum Hauptbahnhof")
+        assertEquals("Ich habe keine Karten-App gefunden.", none.text)
+        assertEquals(false, none.ok)
+    }
+
+    /** Where Android tells the state it is told, otherwise the page opens; that something was switched is never said. */
+    @Test fun aSystemSettingIsToldOrItsPageOpens() {
+        @Suppress("DEPRECATION") context.getSystemService(WifiManager::class.java).isWifiEnabled = true
+        assertEquals("WLAN ist an.", assistant.say("Ist WLAN an?").text)
+        assertNull(shadowOf(context).nextStartedActivity)
+        val bluetooth = assistant.say("Öffne die Bluetooth-Einstellungen")
+        assertTrue(bluetooth.text, bluetooth.text in PersonaDefaults.pack("de").responses.getValue(Situation.SYSTEM_PANEL).map { it.replace("{setting}", "Bluetooth") })
+        assertEquals(Settings.ACTION_BLUETOOTH_SETTINGS, shadowOf(context).nextStartedActivity.action)
+    }
+
+    @Test fun aJokeCanBeAskedForInTheOtherLanguage() {
+        for ((sentence, lang) in listOf("Erzähl mir einen Witz" to "de", "Erzähl mir einen Witz auf Englisch" to "en")) {
+            val joke = assistant.say(sentence).text
+            assertTrue(joke, joke in PersonaDefaults.pack(lang).responses.getValue(Situation.SMALLTALK_JOKE))
+        }
     }
 }
