@@ -1,13 +1,13 @@
 package app.iris.ui
 
 import android.Manifest
-import android.app.Application
 import android.content.Intent
 import android.provider.ContactsContract
 import androidx.test.core.app.ApplicationProvider
 import app.iris.agent.FakeModel
 import app.iris.agent.host.FakeContacts
 import app.iris.assistant.Assistant
+import app.iris.capabilities.HiltTestApp
 import java.util.Locale
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -25,9 +25,9 @@ import org.robolectric.shadows.ShadowContentResolver
  * answer, which takes it for "die erste"; the core says that something is ruled out. Nobody and nothing here is real.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class)
+@Config(sdk = [35], application = HiltTestApp::class)
 class AnswerRulesOutTest {
-    private val context = ApplicationProvider.getApplicationContext<Application>()
+    private val context = ApplicationProvider.getApplicationContext<HiltTestApp>()
     private val model = FakeModel(context)
 
     @Before fun setUp() {
@@ -101,8 +101,8 @@ class AnswerRulesOutTest {
         for ((before, first) in listOf("Navigiere nach Köln" to "Köln", "Ruf Ben an" to "030 3")) {
             for (no in listOf("Nicht nach Bonn", "Bitte nicht nach Bonn", "Und bitte nicht nach Bonn", "Ruf Anna nicht an", "Öffne nicht die Kamera")) {
                 val assistant = Assistant(context)
-                assistant.say(before)
-                assertTrue(first, opened().single().endsWith(first))
+                val done = assistant.say(before)
+                assertTrue("$first: ${done.text} (${assistant.lastLogNote()})", opened().single().endsWith(first))
                 val reply = assistant.say(no).text
                 assertEquals("$before, $no: $reply", emptyList<String>(), opened())
             }
@@ -111,6 +111,26 @@ class AnswerRulesOutTest {
         assistant.say("Navigiere nach Köln"); opened()
         assistant.say("Und nach Bonn")
         assertTrue(opened().single().endsWith("Bonn"))
+    }
+
+    /** The core leaves these unmarked, because the "yes" could be all that is meant. */
+    @Test fun aYesWithANotIsNoChoice() {
+        for (no in listOf("Ja, aber nicht Arbeit", "Ja, aber nicht Mobil", "Ja, aber nicht die erste", "Ja, nur nicht Arbeit", "Ja, aber nicht Garage")) {
+            val (_, reply, opened) = answered("Ruf Anna an", no)
+            assertEquals(no, emptyList<String>() to true, opened to reply.startsWith("Welche meinst du?"))
+        }
+    }
+
+    /** When the network is not sure either, what is ruled out is not offered: a "yes" or a tap would do it. */
+    @Test fun anUnsureRequestRuledOutIsNotOffered() {
+        for (no in listOf("Fahr nicht hin", "Bitte nicht den Kalender", "Lass das mit der Karte nicht", "Bonn nicht", "Nicht Anna und Bonn")) {
+            val assistant = Assistant(context)
+            val reply = assistant.say(no)
+            assertEquals("$no: ${reply.text}, ${assistant.lastLogNote()}", emptyList<Any>() to true, reply.suggestions to reply.text.isNotBlank())
+            assistant.say("Ja")
+            assertEquals(no, emptyList<String>(), opened())
+        }
+        assertEquals("Navigation starten", Assistant(context).say("Fahr mal hin").suggestions.firstOrNull()?.display)
     }
 
     /** The "not" of a fact is a part of it, also in a whole request. */

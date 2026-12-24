@@ -25,10 +25,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -46,6 +42,7 @@ import app.iris.ui.header.CollapsibleHeaderLayout
 import app.iris.ui.header.CollapsibleHeaderState
 import app.iris.ui.header.PageHeader
 import app.iris.ui.header.PageTitle
+import app.iris.ui.header.headerStrip
 import com.anisync.android.R
 import com.anisync.android.presentation.home.cards.entryIcon
 import com.anisync.android.presentation.home.heroLook
@@ -94,16 +91,10 @@ internal fun LibraryFrame(
 /** The tabs as one connected group of toggle buttons: equal widths, one line each, nothing that changes size. */
 @Composable
 private fun KindTabs(kinds: List<EntryKind>, selected: EntryKind, onSelect: (EntryKind) -> Unit) {
-    val ground = MaterialTheme.colorScheme.background
     // Large type on a narrow phone: the label needs the room the icon would take.
     val roomy = LocalConfiguration.current.screenWidthDp >= 360 * LocalDensity.current.fontScale
     Row(
-        Modifier.fillMaxWidth().drawBehind {
-            drawRect(ground)
-            // Entries fade out before they go under the tabs. At the start of a page this lies in the gap.
-            val fade = LibraryGap.toPx()
-            drawRect(Brush.verticalGradient(listOf(ground, ground.copy(alpha = 0f)), size.height, size.height + fade), Offset(0f, size.height), Size(size.width, fade))
-        }.padding(horizontal = 16.dp).testTag("library-tabs"),
+        Modifier.fillMaxWidth().headerStrip(LibraryGap).padding(horizontal = 16.dp).testTag("library-tabs"),
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
     ) {
         kinds.forEachIndexed { index, kind ->

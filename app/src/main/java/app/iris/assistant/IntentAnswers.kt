@@ -1,9 +1,12 @@
 package app.iris.assistant
 
 import android.content.Context
+import app.iris.capabilities.HostResult
 import app.iris.log.IrisLog
 import app.iris.skills.ClockFormat
 import app.iris.skills.WeatherService
+import app.iris.skills.localized
+import com.anisync.android.R
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -31,6 +34,8 @@ internal class IntentAnswers(
     private val conv: Conversation,
     private val log: TurnLog,
 ) {
+    private val own = OwnActions(context)
+
     suspend fun handle(intent: RoutedIntent, raw: String, lang: String, locale: Locale, say: Say): Reply {
         log.skill = intent.kind.name.lowercase()
         IrisLog.d("Assistant", "route ${intent.kind} clarification=${intent.clarification}")
@@ -74,9 +79,9 @@ internal class IntentAnswers(
             IntentKind.TIMER_SET, IntentKind.TIMER_QUERY, IntentKind.TIMER_CANCEL -> conv.notUnderstood(lang)
             IntentKind.WEATHER -> {
                 // "Hour by hour": the chart of the next hours the weather app really sent.
-                if (intent.date?.period == Period.NEXT_HOURS || wantsHourly(raw)) weather.hourly(locale)?.let { hourly ->
-                    val said = (if (locale.language == "de") "Der Verlauf der nächsten Stunden in ${hourly.city}." else "The next hours in ${hourly.city}.")
-                    return Reply(said, card = hourly, spoken = said, quiet = true)
+                if (intent.date?.period == Period.NEXT_HOURS || wantsHourly(raw)) (own.run("weather.hourly", locale) as? HostResult.Ok)?.let { hours ->
+                    val said = context.localized(locale).getString(R.string.device_weather_hours, hours.data.getString("place"))
+                    return Reply(said, card = hours.cards.single(), spoken = said, quiet = true)
                 }
                 val card = weather.card(intent, locale)
                 if (card != null) {

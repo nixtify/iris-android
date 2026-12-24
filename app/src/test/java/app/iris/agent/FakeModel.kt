@@ -60,7 +60,7 @@ internal class FakeModel(private val context: Context) {
         CoreBridge.reset()
         AiConsent.withdraw(context)
         LumoPreferences.setEnabled(context, false)
-        AiMode.choose(context, AgentSettings.Mode.ONLY_AI); IrisCloudPreferences.setCustomTools(context, true)
+        AiMode.choose(context, AgentSettings.Mode.ONLY_AI); IrisCloudPreferences.setCustomTools(context, true); IrisCloudPreferences.forget(context, "hide-names")
         IrisCloudPreferences.setProvider(context, CloudProviderId.OPENROUTER)
         context.getSharedPreferences("iris-hints", Context.MODE_PRIVATE).edit().clear().commit()
     }

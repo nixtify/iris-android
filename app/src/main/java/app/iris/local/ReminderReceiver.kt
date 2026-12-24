@@ -25,6 +25,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     ReminderScheduler.ACTION_SNOOZE -> step = { snooze(id) }
                     ReminderScheduler.ACTION_PAUSE -> step = { pause(id) }
                     ReminderScheduler.ACTION_RESUME -> step = { resume(id) }
+                    ReminderScheduler.ACTION_SKIP -> step = { skip(id) }
                     ReminderScheduler.ACTION_ADD -> step = { extend(id, 60_000) }
                     ReminderScheduler.ACTION_RESTART -> step = { restart(id) }
                     else -> return

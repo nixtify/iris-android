@@ -82,7 +82,7 @@ internal class BrainTurn(
             if (prev != null) return ai.askResearch(originalInput, lang, previous = prev).also { log.reason = "follow_up_research" }
             return ai.askProvider(originalInput, lang).also { log.route = if (log.route == "ai_failed") log.route else "ai"; log.reason = "follow_up" }
         }
-        if (open == null && !act.label.startsWith("op_") && (act.p < NET_MIN_CONFIDENCE || act.label == "none" || Clarifier.ambiguous(ranking))) {
+        if (open == null && !u.rulesOut && !act.label.startsWith("op_") && (act.p < NET_MIN_CONFIDENCE || act.label == "none" || Clarifier.ambiguous(ranking))) {
             val candidates = Clarifier.offers(ranking, originalInput, de, heads)
             if (conv.cloudsEnabled() && candidates.isNotEmpty()) return conv.offer(candidates, Reply("", ok = false))
         }
@@ -132,7 +132,8 @@ internal class BrainTurn(
     /** The network is not sure: ask back between two near candidates, say what is missing, or hand over to the online AI (only with consent). */
     private suspend fun unsure(u: Understanding, text: String, lang: String, online: Boolean): Reply {
         val de = lang == "de"
-        val top = u.acts.filter { !it.label.startsWith("op_") }.map { Prediction(it.label, it.p) }
+        // what the sentence rules out is no reading to offer: a "yes" or a tap would do just that
+        val top = if (u.rulesOut) emptyList() else u.acts.filter { !it.label.startsWith("op_") }.map { Prediction(it.label, it.p) }
         val last = conv.dialog.lastFrameFresh()?.label
         val plan = Fallback.plan(top, text, last)
         val readings = Clarifier.offers(top, text, de, u.heads.filterValues { it.p >= .5f && it.label != "none" }.mapValues { it.value.label })
