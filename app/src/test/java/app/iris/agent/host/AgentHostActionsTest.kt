@@ -20,7 +20,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -63,8 +62,8 @@ class AgentHostActionsTest {
         assertEquals("""{"ok":false,"error":"unavailable"}""", actions.call("teapot.brew", "{}"))
         assertEquals("failed", call("app.open").getString("error"))
         for (action in listOf("app.open", "favorite.run")) assertEquals("failed", JSONObject(actions.call(action, "not json")).getString("error"))
-        assertFalse(actions.asksFirst("teapot.brew", "{}"))
-        assertTrue("in doubt the user is asked", actions.asksFirst("favorite.run", "not json"))
+        assertEquals("""{"ok":false,"error":"unavailable"}""", actions.prepare("teapot.brew", "{}"))
+        assertEquals("in doubt nothing happens", """{"ok":false,"error":"failed"}""", actions.prepare("favorite.run", "not json"))
     }
 
     @Test fun twoLookupsAtTheSameTimeBothAnswer() {
@@ -111,8 +110,8 @@ class AgentHostActionsTest {
         val favorites = FavoritesService(context)
         favorites.save(UserAction("a", "Vereinsseite", listOf("vereinsseite"), UserActionType.OPEN_URL, "https://example.org/", confirm = true))
         favorites.save(UserAction("b", "Kantine", listOf("kantine"), UserActionType.OPEN_URL, "https://example.com/", confirm = false))
-        assertTrue(actions.asksFirst("favorite.run", """{"name":"Vereinsseite"}"""))
-        assertFalse(actions.asksFirst("favorite.run", """{"name":"Kantine"}"""))
+        assertEquals("""{"ask":true,"args":{"name":"Vereinsseite"}}""", actions.prepare("favorite.run", """{"name":"Vereinsseite"}"""))
+        assertEquals("""{"ask":false}""", actions.prepare("favorite.run", """{"name":"Kantine"}"""))
         assertEquals("""{"name":"Kantine","kind":"link"}""", call("favorite.list").getJSONArray("favorites").let { a -> List(a.length()) { a[it].toString() } }.single { "Kantine" in it })
         assertEquals("Kantine", call("favorite.run", "name" to "Kantine").getString("name"))
         assertEquals("https://example.com/", shadowOf(context).nextStartedActivity.dataString)
@@ -126,11 +125,12 @@ class AgentHostActionsTest {
             else """{"response":{"sections":[{"hits":[{"result":{"id":7,"title":"Beispiellied","primary_artist":{"name":"Die Muster"}}}]}]}}"""
         }
         OnlineConsent.set(context, OnlineService.TRANSLATION, true)
-        assertTrue(actions.asksFirst("lyrics.show", """{"song":"Beispiellied"}"""))
-        assertEquals("denied", call("lyrics.show", "song" to "Beispiellied").getString("error"))
-        assertTrue("$hosts", hosts.isEmpty())
+        assertEquals("""{"ask":true,"consent":"genius.com"}""", actions.prepare("lyrics.show", """{"song":"Beispiellied"}"""))
+        assertEquals("without the yes", "denied", call("lyrics.show", "song" to "Beispiellied").getString("error"))
+        assertEquals("a yes to another service", "denied", JSONObject(actions.call("lyrics.show", """{"song":"Beispiellied"}""", "lingva.ml")).getString("error"))
+        assertTrue("$hosts", hosts.isEmpty() && !OnlineConsent.allowed(context, OnlineService.LYRICS))
         OnlineConsent.set(context, OnlineService.LYRICS, true)
-        assertFalse(actions.asksFirst("lyrics.show", """{"song":"Beispiellied"}"""))
+        assertEquals("""{"ask":false}""", actions.prepare("lyrics.show", """{"song":"Beispiellied"}"""))
         assertEquals("""{"ok":true,"found":true,"title":"Beispiellied","artist":"Die Muster"}""", call("lyrics.show", "song" to "Beispiellied").toString())
         assertEquals(setOf("genius.com"), hosts.toSet())
         assertEquals("Erste Zeile\nZweite Zeile", (actions.turn.cards().single() as ChatCard.Lyrics).text)

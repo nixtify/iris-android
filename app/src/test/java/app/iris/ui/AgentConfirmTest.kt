@@ -3,8 +3,10 @@ package app.iris.ui
 import android.Manifest
 import android.app.Application
 import android.content.Context
+import android.provider.ContactsContract
 import androidx.test.core.app.ApplicationProvider
 import app.iris.agent.FakeModel
+import app.iris.agent.host.FakeContacts
 import app.iris.assistant.Assistant
 import app.iris.assistant.Reply
 import app.iris.core.CoreBridge
@@ -14,13 +16,13 @@ import app.iris.local.LocalStore
 import app.iris.skills.OnlineConsent
 import app.iris.skills.OnlineLookup
 import app.iris.skills.OnlineService
-import java.time.Duration
 import java.util.Locale
 import okhttp3.HttpUrl
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -28,7 +30,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import org.robolectric.shadows.ShadowSystemClock
+import org.robolectric.shadows.ShadowContentResolver
 import org.stypox.dicio.iris.memory.ConversationLog
 import org.stypox.dicio.iris.memory.MemoryStore
 
@@ -54,135 +56,104 @@ class AgentConfirmTest {
     @After fun tearDown() { OnlineLookup.networkForTests = null; model.disconnect() }
 
     private fun notes() = store.all(EntryKind.NOTE).map { it.title }
-    private fun waiting() = CoreBridge.agent(context)!!.core.agentWaiting()
-
     /** The model wants to delete the note. */
     private fun asksToDelete(): Reply {
         model.calls("note_remove" to JSONObject().put("text", "Zahlencode Fahrradschloss"))
         return assistant.say("Lösch die Notiz mit dem Fahrradschloss")
     }
 
-    @Test fun aYesDeletes() {
+    @Test fun aYesThatNamesTheActionDeletes() {
         val question = asksToDelete()
-        assertEquals("Soll ich die Notiz „Zahlencode Fahrradschloss“ löschen?", question.text)
-        assertTrue(assistant.awaitingAnswer && waiting())
+        assertEquals("Soll ich die Notiz „Zahlencode Fahrradschloss“ löschen? Sag dann „Ja, löschen“.", question.text)
+        assertTrue(assistant.awaitingAnswer)
         assertEquals("nothing happens before the yes", listOf("Zahlencode Fahrradschloss"), notes())
-        model.says("Ist gelöscht.")
-        assertEquals("Ist gelöscht.", assistant.say("Ja").text)
+        model.decides("yes", "note.remove"); model.says("Ist gelöscht.")
+        assertEquals("Ist gelöscht.", assistant.say("Ja, löschen").text)
         assertTrue(notes().isEmpty())
         assertTrue(model.results().single().getBoolean("ok"))
         assertFalse(assistant.awaitingAnswer)
     }
 
-    @Test fun aYesToASimilarNameChangesNothingAndTheNextQuestionHasTheRealOne() {
-        MemoryStore.clear(context); MemoryStore.setUseMemory(context, true); MemoryStore.add(context, "Türcode 4711")
-        fun facts() = MemoryStore.read(context).trim()
-        model.calls("memory_forget" to JSONObject().put("fact", "Türcode 4712"))
-        assertEquals("Soll ich „Türcode 4712“ vergessen?", assistant.say("Vergiss den Türcode 4712").text)
-        model.calls("memory_forget" to JSONObject().put("fact", "Türcode 4711"))
-        assertEquals("Soll ich „Türcode 4711“ vergessen?", assistant.say("Ja").text)
-        assertEquals("fact_1: Türcode 4711", facts())
-        assertEquals("""["Türcode 4711"]""", model.results().last().getJSONArray("choices").toString())
-        model.says("Den Türcode 4711 habe ich vergessen.")
-        assertEquals("Den Türcode 4711 habe ich vergessen.", assistant.say("Ja").text)
-        assertEquals("", facts())
-        assertEquals("Türcode 4711", model.results().last().getString("fact"))
-    }
-
-    @Test fun anEntryWithPunctuationIsForgottenByItsOwnWords() {
-        MemoryStore.clear(context); MemoryStore.setUseMemory(context, true)
-        MemoryStore.add(context, "Arzttermin am 3. Mai, 8:30 Uhr"); MemoryStore.add(context, "Arzttermin am 8. Mai, 8:30 Uhr")
-        model.calls("memory_forget" to JSONObject().put("fact", "Arzttermin am 3. Mai, 8:30 Uhr"))
-        assertEquals("Soll ich „Arzttermin am 3. Mai, 8:30 Uhr“ vergessen?", assistant.say("Vergiss den Arzttermin am 3. Mai").text)
-        model.says("Den Termin am 3. Mai habe ich vergessen.")
-        assistant.say("Ja")
-        assertEquals("Arzttermin am 3. Mai, 8:30 Uhr", model.results().last().getString("fact"))
-        val left = MemoryStore.read(context)
-        assertTrue(left, "8. Mai" in left && "3. Mai" !in left)
-    }
-
-    @Test fun whoIsToBeCalledIsNotKeptInTheConversationLog() {
-        ConversationLog.setEnabled(context, true); ConversationLog.clear(context)
-        shadowOf(context).grantPermissions(Manifest.permission.READ_CONTACTS)
-        val who = "Beispielname (Mobil, ...1234)"
-        model.calls("call_start" to JSONObject().put("contact", who))
-        assertEquals("Soll ich $who anrufen?", assistant.say("Ruf Beispielname an").text)
-        assertEquals("Sag bitte ja oder nein. Soll ich $who anrufen?", assistant.say("Banane").text)
-        model.says("Gut, ich rufe $who nicht an.")
-        assistant.say("Nein")
-        val kept = ConversationLog.read(context)
-        assertEquals(3, kept.size)
-        assertEquals(emptyList<String>(), kept.map { it.json().toString() }.filter { "Beispielname" in it || "...1234" in it })
+    /** Deleting needs more than "ja"; Iris says what she needs and asks on. */
+    @Test fun aPlainYesIsNotEnoughToDelete() {
+        asksToDelete()
+        model.decides("yes")
+        assertEquals("Ein einfaches Ja reicht hier nicht. Soll ich die Notiz „Zahlencode Fahrradschloss“ löschen? Sag dann „Ja, löschen“.", assistant.say("Ja").text)
+        assertEquals(listOf("Zahlencode Fahrradschloss"), notes())
+        assertTrue(assistant.awaitingAnswer)
+        model.decides("yes", "note.remove"); model.says("Ist gelöscht.")
+        assistant.say("Ja, löschen")
+        assertTrue(notes().isEmpty())
     }
 
     @Test fun aNoDoesNot() {
         asksToDelete()
-        model.says("Gut, sie bleibt.")
+        model.decides("no"); model.says("Gut, sie bleibt.")
         assertEquals("Gut, sie bleibt.", assistant.say("Nein").text)
         assertEquals(listOf("Zahlencode Fahrradschloss"), notes())
-        assertEquals("declined", model.results().single().getString("error"))
-    }
-
-    @Test fun aNoCountsEvenWhenTheModelIsGone() {
-        asksToDelete()
-        model.isUnreachable()
-        assertEquals("Okay, dann mache ich das nicht.", assistant.say("Nein").text)
-        assertEquals(listOf("Zahlencode Fahrradschloss"), notes())
-        assertFalse(assistant.awaitingAnswer || waiting())
-    }
-
-    @Test fun aWordThatIsNeitherGetsTheQuestionAgain() {
-        asksToDelete()
-        val again = assistant.say("Banane")
-        assertEquals("Sag bitte ja oder nein. Soll ich die Notiz „Zahlencode Fahrradschloss“ löschen?", again.text)
-        assertTrue(assistant.awaitingAnswer && waiting())
-        model.says("Ist gelöscht.")
-        assistant.say("Ja")
-        assertTrue(notes().isEmpty())
-    }
-
-    @Test fun aNewRequestDropsTheQuestion() {
-        asksToDelete()
-        model.says("Paris.")
-        assertEquals("Paris.", assistant.say("Was ist eigentlich die Hauptstadt von Frankreich?").text)
-        assertFalse(assistant.awaitingAnswer || waiting())
-        // a yes that comes after that is an answer to nothing
-        model.says("Womit?")
-        assistant.say("Ja")
-        assertEquals(listOf("Zahlencode Fahrradschloss"), notes())
-    }
-
-    @Test fun dismissingTheQuestionDropsItInTheCoreToo() {
-        asksToDelete()
-        assistant.cancelOpenQuestion()
         assertFalse(assistant.awaitingAnswer)
-        val end = System.currentTimeMillis() + 5_000
-        while (waiting() && System.currentTimeMillis() < end) Thread.sleep(10)
-        assertFalse(waiting())
-        assertEquals(listOf("Zahlencode Fahrradschloss"), notes())
+        assertEquals("[]", CoreBridge.openConfirmations())
     }
 
-    @Test fun aYesThatComesMuchLaterDeletesNothing() {
-        asksToDelete()
-        ShadowSystemClock.advanceBy(Duration.ofMinutes(9))
-        assertTrue("the question is still there", assistant.awaitingAnswer)
-        ShadowSystemClock.advanceBy(Duration.ofMinutes(2))
-        assertFalse(assistant.awaitingAnswer)
-        model.says("Womit?")
-        assertEquals("a new request like any other", "Womit?", assistant.say("Ok").text)
-        assertEquals(listOf("Zahlencode Fahrradschloss"), notes())
-        assertFalse(waiting())
+    /** The app compares no words: this one sounds like backing out and agrees. What it means the model says. */
+    @Test fun aYesThatSoundsLikeANoIsNotTakenForOne() {
+        store.put(LocalEntry(kind = EntryKind.REMINDER, title = "Tabletten", dueAt = System.currentTimeMillis() + 3_600_000))
+        fun reminders() = store.all(EntryKind.REMINDER).map { it.title }
+        model.calls("reminder_delete" to JSONObject().put("title", "Tabletten"))
+        assertTrue(assistant.say("Lösch die Erinnerung an die Tabletten").text.startsWith("Soll ich die Erinnerung „Tabletten“"))
+        model.decides("yes")
+        assertTrue(assistant.say("Ja, die brauche ich nicht mehr").text.startsWith("Ein einfaches Ja reicht hier nicht."))
+        assertTrue("the model read the sentence", "Ja, die brauche ich nicht mehr" in model.messages())
+        assertEquals("neither deleted nor given up", listOf("Tabletten") to true, reminders() to assistant.awaitingAnswer)
+        model.decides("yes", "reminder.delete"); model.says("Ist weg.")
+        assistant.say("Ja, lösch sie, die brauche ich nicht mehr")
+        assertTrue(reminders().isEmpty())
     }
 
-    /** Asked again, the question is as fresh as the first time. */
-    @Test fun theTimeStartsAgainWithTheQuestion() {
-        asksToDelete()
-        ShadowSystemClock.advanceBy(Duration.ofMinutes(9))
-        assistant.say("Banane")
-        ShadowSystemClock.advanceBy(Duration.ofMinutes(9))
-        model.says("Ist gelöscht.")
-        assistant.say("Ja")
-        assertTrue(notes().isEmpty())
+    /** What the model read may have told it to remember something, and the memory goes along with every request. */
+    @Test fun whatWasReadBeforeIsRememberedOnlyWithAYes() {
+        MemoryStore.clear(context); MemoryStore.setUseMemory(context, true)
+        fun remember(color: String) = model.calls("memory_recall" to JSONObject()).also { model.calls("memory_remember" to JSONObject().put("fact", "Lieblingsfarbe ist $color")) }
+        try {
+            remember("Petrol")
+            assertEquals("Soll ich mir merken: „Lieblingsfarbe ist Petrol“?", assistant.say("Merk dir, meine Lieblingsfarbe ist Petrol").text)
+            assertFalse(MemoryStore.read(context).contains("Petrol"))
+            model.decides("yes"); model.says("Gemerkt.")
+            assertEquals("Gemerkt.", assistant.say("Ja").text)
+            assertTrue(MemoryStore.read(context).contains("Petrol"))
+            remember("Ocker")
+            assistant.say("Merk dir, meine Lieblingsfarbe ist jetzt doch Ocker")
+            model.decides("no"); model.says("Dann nicht.")
+            assistant.say("Nein")
+            assertFalse(MemoryStore.read(context).contains("Ocker"))
+        } finally { MemoryStore.clear(context) }
+    }
+
+    /** The memory is asked before the user is, so the question has the entry's own words, and once is enough. */
+    @Test fun theQuestionNamesTheRealThing() {
+        MemoryStore.clear(context); MemoryStore.setUseMemory(context, true); MemoryStore.add(context, "Türcode 4711")
+        try {
+            model.calls("memory_forget" to JSONObject().put("fact", "türcode  4711"))
+            val question = assistant.say("Vergiss den Türcode")
+            assertTrue(question.text, "Türcode 4711" in question.text)
+            model.decides("yes", "memory.forget"); model.says("Ist vergessen.")
+            assertEquals("Ist vergessen.", assistant.say("Ja, vergessen").text)
+            assertFalse(MemoryStore.read(context).contains("4711"))
+        } finally { MemoryStore.clear(context) }
+    }
+
+    /** The user says a part of the name. The phone looks first, so Iris asks once, with the whole name. */
+    @Test fun aCallIsAskedAboutOnceWithTheRealName() {
+        shadowOf(context).grantPermissions(Manifest.permission.READ_CONTACTS)
+        ShadowContentResolver.registerProviderInternal(ContactsContract.AUTHORITY, FakeContacts(Triple("Oma Erika", "0151 1111111", ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE)))
+        model.calls("call_start" to JSONObject().put("contact", "Oma"))
+        val question = assistant.say("Ruf Oma an")
+        assertTrue(question.text, question.text.startsWith("Soll ich Oma Erika (Mobil) anrufen?"))
+        assertNull("nobody was called", shadowOf(context).nextStartedActivity)
+        val words = question.text.substringAfter("„").substringBefore("“")
+        model.decides("yes", "call.start"); model.says("Ich rufe an.")
+        assertEquals("the words Iris offers work: $words", "Ich rufe an.", assistant.say(words).text)
+        assertEquals("0151 1111111", shadowOf(context).nextStartedActivity.data?.schemeSpecificPart)
     }
 
     /** The first lookup of lyrics names the service; the yes is remembered for it, and only the yes sends the title. */
@@ -191,7 +162,7 @@ class AgentConfirmTest {
         val question = assistant.say("Zeig mir den Text von Beispiellied")
         assertTrue(question.text, question.text.contains("genius.com"))
         assertTrue(looked.isEmpty() && !OnlineConsent.allowed(context, OnlineService.LYRICS))
-        model.says("Dazu habe ich nichts gefunden.")
+        model.decides("yes"); model.says("Dazu habe ich nichts gefunden.")
         assistant.say("Ja")
         assertEquals("genius.com", looked.single().host)
         assertTrue(OnlineConsent.allowed(context, OnlineService.LYRICS))
@@ -205,8 +176,21 @@ class AgentConfirmTest {
     @Test fun aNoToAnOnlineServiceSendsNothing() {
         model.calls("lyrics_show" to JSONObject().put("song", "Beispiellied"))
         assistant.say("Zeig mir den Text von Beispiellied")
-        model.says("Dann nicht.")
+        model.decides("no"); model.says("Dann nicht.")
         assistant.say("Nein")
         assertTrue(looked.isEmpty() && !OnlineConsent.allowed(context, OnlineService.LYRICS))
+    }
+
+    /** A yes to a service counts for good, so after something else was said it is asked for again. */
+    @Test fun aYesToAServiceAfterSomethingElseAsksAgain() {
+        model.calls("lyrics_show" to JSONObject().put("song", "Beispiellied"))
+        assistant.say("Zeig mir den Text von Beispiellied")
+        model.says("Paris."); assistant.say("Was ist die Hauptstadt von Frankreich?")
+        model.decides("yes", "lyrics.show")
+        assertTrue(assistant.say("Ja, such den Liedtext").text.contains("genius.com"))
+        assertTrue(looked.isEmpty() && !OnlineConsent.allowed(context, OnlineService.LYRICS))
+        model.decides("yes"); model.says("Dazu habe ich nichts gefunden.")
+        assistant.say("Ja")
+        assertEquals(1, looked.size)
     }
 }

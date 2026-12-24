@@ -9,9 +9,9 @@ internal class ExampleCapability(
     override val limit: Duration = 20.seconds,
     override val status: Int? = null,
     override val endsWithTurn: Boolean = false,
-    private val asks: suspend () -> Boolean = { false },
+    private val looks: suspend () -> Prepared = { Prepared.Ready() },
     private val work: suspend (HostArgs) -> HostResult = { HostResult.Ok() },
 ) : Capability {
     override suspend fun run(args: HostArgs) = work(args)
-    override suspend fun asksFirst(args: HostArgs) = asks()
+    override suspend fun prepare(args: HostArgs) = looks()
 }

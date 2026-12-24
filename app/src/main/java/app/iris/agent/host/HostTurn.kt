@@ -17,6 +17,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asContextElement
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 
 /** What the user sees while the phone works on a turn. Called from any thread. */
 interface TurnView {
@@ -46,12 +47,16 @@ class HostTurn(context: Context, val lang: String, private val view: TurnView = 
     private class Call(val id: String, val args: String) { val cards = ConcurrentLinkedQueue<ChatCard>() }
     private val calls = ConcurrentLinkedQueue<Call>()
     private val current = ThreadLocal<Call?>()
+    private val lookedAt = ConcurrentLinkedQueue<AgentResult.Action>()
     private val job = SupervisorJob()
 
     /** Something was done or looked up on the phone in this turn: its request must not be carried out from the beginning again. */
     @Volatile var acted = false
     /** At least one of these things worked. While only [acted] is set, nobody knows whether anything came of it. */
     @Volatile var succeeded = false
+
+    /** The core read the user's entries or notifications in this turn: the answer may name what is in them. */
+    @Volatile var sawOwnData = false
 
     private val rings = ConcurrentHashMap<String, EntryKind>()
 
@@ -85,6 +90,10 @@ class HostTurn(context: Context, val lang: String, private val view: TurnView = 
     /** The cards [action] showed, or null when the phone did not carry it out in this turn. */
     internal fun cardsOf(action: AgentResult.Action): List<ChatCard>? =
         calls.filter { it.id == action.id && it.args == action.args.toString() }.takeIf { it.isNotEmpty() }?.flatMap { it.cards }
+
+    /** The phone looked up what the action [id] is about; whether it is carried out is still open. */
+    internal fun preparing(id: String, args: JSONObject) { lookedAt += AgentResult.Action(id, args) }
+    internal fun prepared(): List<AgentResult.Action> = lookedAt.toList()
 
     /** The user ended the turn: nothing begins any more. */
     val stopped: Boolean get() = !job.isActive

@@ -144,7 +144,7 @@ internal class LibraryModel(
     var loaded by mutableStateOf(false)
         private set
 
-    /** Raised when a delete failed, so a row that already slid away is composed afresh and comes back. */
+    /** Raised when a delete failed or was taken back, so a row that already slid away is composed afresh and comes back. */
     var generation by mutableIntStateOf(0)
         private set
 
@@ -196,6 +196,8 @@ internal class LibraryModel(
         snackbar.currentSnackbarData?.dismiss()
         if (snackbar.showSnackbar(messages.deleted, messages.undo, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
             withContext(Dispatchers.IO) { store.put(entry); if (entry.pending && entry.dueAt != null) scheduler.schedule(entry) }
+            // when the page had not read the delete yet, nothing in its list changed, and only the row knows that it slid away
+            generation++
         }
     }
 

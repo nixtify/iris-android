@@ -11,9 +11,9 @@ import org.json.JSONObject
 
 /**
  * The arguments of a call as the core checked them (types and ranges hold; an optional one may be missing or null), and the language
- * the user spoke, which need not be the phone's.
+ * the user spoke, which need not be the phone's. [consent]: the online service (its host) the user agreed to with exactly this call.
  */
-internal class HostArgs(private val json: JSONObject, val locale: Locale) {
+internal class HostArgs(private val json: JSONObject, val locale: Locale, val consent: String? = null) {
     fun text(name: String): String? = json.optString(name).trim().takeIf { it.isNotEmpty() && !json.isNull(name) }
     fun required(name: String): String = requireNotNull(text(name)) { name }
     fun int(name: String, default: Int): Int = if (json.isNull(name)) default else json.getInt(name)
