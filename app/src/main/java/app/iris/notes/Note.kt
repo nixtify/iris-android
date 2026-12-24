@@ -43,9 +43,17 @@ sealed interface Answer {
 
 /** Why a change was refused. Nothing was changed then. */
 sealed interface Refusal {
+    /** Another folder in the same place is called [name]. */
+    data class NameTaken(val name: String) : Refusal
+    /** The name of a folder or a tag. */
+    data class NameTooLong(val name: String, val max: Int) : Refusal
+    /** It has characters in it that no name may have, or none that can be seen. */
+    data class NameUnusable(val name: String) : Refusal
     data object TitleTooLong : Refusal
     /** It has characters in it that no title may have, or none that can be seen. */
     data object TitleUnusable : Refusal
+    /** A folder would lie in itself. */
+    data object InItself : Refusal
     /** What was to be changed is not there any more. */
     data object Gone : Refusal
 }

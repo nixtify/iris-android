@@ -48,13 +48,9 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.iris.core.CoreWorkspace.Access
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
 import app.iris.local.LocalFormat
-import app.iris.notes.Note
-import app.iris.notes.NotesTab
-import app.iris.notes.noteRows
 import app.iris.skills.ClockFormat
 import app.iris.ui.library.LibraryGap
 import app.iris.ui.library.QuickTimers
@@ -72,16 +68,13 @@ import com.anisync.android.presentation.home.cards.entryIcon
 
 /** One tab: its entries in segmented groups, a notice on top when something keeps reminders from arriving, or the empty state. [topPadding] is what the header and the tabs cover. */
 @Composable
-internal fun LibraryPage(kind: EntryKind, model: LibraryModel, notes: NotesTab, state: LazyListState, topPadding: Dp, notice: PlanNotice?, onEdit: (LocalEntry) -> Unit, onNote: (Note) -> Unit) {
+internal fun LibraryPage(kind: EntryKind, model: LibraryModel, state: LazyListState, topPadding: Dp, notice: PlanNotice?, onEdit: (LocalEntry) -> Unit) {
     val entries = model.of(kind)
-    val loaded = if (kind == EntryKind.NOTE) notes.access != null else model.loaded
-    // Notes that cannot be read are not no notes.
-    val isEmpty = if (kind == EntryKind.NOTE) notes.notes.isEmpty() && notes.access.let { it == Access.Full || it == Access.ReadOnly } else entries.isEmpty()
     // The rows rise into place on a page that opens at its start; one that is found where it was left is simply there.
     val entrance = remember { state.atStart }
     LazyColumn(
         state = state,
-        modifier = Modifier.fillMaxSize().testTag(if (loaded) "library-content-ready" else "library-content-loading"),
+        modifier = Modifier.fillMaxSize().testTag(if (model.loaded) "library-content-ready" else "library-content-loading"),
         // The bottom keeps the last entry clear of the add button.
         contentPadding = PaddingValues(start = 16.dp, top = topPadding + LibraryGap - ListItemDefaults.SegmentedGap, end = 16.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
@@ -109,7 +102,8 @@ internal fun LibraryPage(kind: EntryKind, model: LibraryModel, notes: NotesTab, 
                 }
                 group(items.sortedBy { !it.pending }, model, onEdit, entrance)
             }
-            EntryKind.NOTE -> noteRows(notes, entrance, onNote)
+            // a page of its own, NotesList
+            EntryKind.NOTE -> Unit
             EntryKind.TIMER -> {
                 item(key = "quick") { QuickTimers(Modifier.animateItem(), onStart = model::startTimer) }
                 items(entries.sortedBy { !it.pending }, key = { it.id }) { entry ->
@@ -120,7 +114,7 @@ internal fun LibraryPage(kind: EntryKind, model: LibraryModel, notes: NotesTab, 
                 }
             }
         }
-        if (loaded && isEmpty) item(key = "empty") {
+        if (model.loaded && entries.isEmpty()) item(key = "empty") {
             OrionEmptyState(
                 entryIcon(kind),
                 stringResource(when (kind) { EntryKind.REMINDER -> R.string.local_empty_reminders; EntryKind.TIMER -> R.string.local_empty_timers; EntryKind.NOTE -> R.string.local_empty_notes; EntryKind.LIST_ITEM -> R.string.local_empty_lists }),

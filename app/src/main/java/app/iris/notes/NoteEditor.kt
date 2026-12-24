@@ -1,5 +1,12 @@
 package app.iris.notes
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalIconToggleButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -16,26 +23,50 @@ import app.iris.ui.library.EditorFrame
 import app.iris.ui.library.SoftField
 import com.anisync.android.R
 
-/** The page for a note: [note] null for a new one. Without a title of its own the note is named by its first line, and the field for it stays empty. */
+/** Why the note was not stored. */
+private sealed interface Trouble {
+    data object Empty : Trouble
+    /** The store could not do it. */
+    data object Failed : Trouble
+    data class Refused(val why: Refusal) : Trouble
+}
+
+/** The page for [note], or for a new one in [folder] when that is null. Without a title of its own the note is named by its first line, and the field for it stays empty. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun NoteEditor(note: Note?, tab: NotesTab, topInset: Dp, onBack: () -> Unit, onFooter: (heightPx: Int) -> Unit) {
+internal fun NoteEditor(note: Note?, folder: String?, browser: NotesBrowser, topInset: Dp, onBack: () -> Unit, onFooter: (heightPx: Int) -> Unit) {
+    val changes = browser.changes
     var title by remember(note) { mutableStateOf(note?.takeUnless { it.untitled }?.title.orEmpty()) }
     var text by remember(note) { mutableStateOf(note?.text.orEmpty()) }
-    var error by remember(note) { mutableStateOf<Int?>(null) }
+    var pinned by remember(note) { mutableStateOf(note?.pinned == true) }
+    var trouble by remember(note) { mutableStateOf<Trouble?>(null) }
     // The note may lose the right to be changed, or get it, while it is open.
-    val writable = tab.access == Access.Full
+    val writable = browser.folder?.access == Access.Full
     EditorFrame(
         EntryKind.NOTE, stringResource(if (note != null) R.string.local_edit else R.string.local_new_note), topInset, onBack,
-        onDelete = note?.takeIf { writable }?.let { { onBack(); tab.delete(it) } },
+        onDelete = note?.takeIf { writable }?.let { { onBack(); changes.delete(it) } },
         onSave = {
-            if (title.isBlank() && text.isBlank()) error = R.string.local_required
-            else tab.save(note, title, text, refused = { error = it }, done = onBack)
+            if (title.isBlank() && text.isBlank()) trouble = Trouble.Empty
+            else changes.save(note, folder, title, text, refused = { why -> trouble = why?.let(Trouble::Refused) ?: Trouble.Failed }, done = onBack)
+            Unit
         }.takeIf { writable },
-        error = error?.let { stringResource(it) }, onFooter,
+        error = when (val why = trouble) {
+            null -> null
+            Trouble.Empty -> stringResource(R.string.local_required)
+            Trouble.Failed -> stringResource(R.string.local_storage_error)
+            is Trouble.Refused -> why.why.sentence()
+        },
+        onFooter,
+        actions = {
+            // counts at once, whatever becomes of what is being written
+            if (note != null && writable) FilledTonalIconToggleButton(pinned, { changes.pin(note.id, it) { pinned = it } }, IconButtonDefaults.toggleableShapes(), Modifier.testTag("note-pin")) {
+                Icon(if (pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin, stringResource(R.string.notes_pin))
+            }
+        },
     ) {
-        SoftField(title, { title = it; error = null }, stringResource(R.string.note_title), singleLine = true, Modifier.testTag("note-title"))
+        SoftField(title, { title = it; trouble = null }, stringResource(R.string.note_title), singleLine = true, Modifier.testTag("note-title"))
         SoftField(
-            text, { text = it; error = null }, stringResource(R.string.local_title_note), singleLine = false, Modifier.testTag("entry-title"),
+            text, { text = it; trouble = null }, stringResource(R.string.local_title_note), singleLine = false, Modifier.testTag("entry-title"),
             minLines = 4, maxLines = 12, textStyle = MaterialTheme.typography.bodyLarge,
         )
     }

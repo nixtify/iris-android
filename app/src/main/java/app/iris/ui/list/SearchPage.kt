@@ -55,8 +55,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.anisync.android.R
 
-/** What a search for [query] found: the [first] of [total] hits, at most 50. */
-data class Found<T>(val query: String, val first: List<T>, val total: Int)
+/** What a search for [query] found: the [first] of [total] hits, at most 50. [leftOut] are short words that nothing has besides the others: the hits were found without them. */
+data class Found<T>(val query: String, val first: List<T>, val total: Int, val leftOut: List<String> = emptyList())
 
 /** The words of a search that depend on what is searched. [first] gets the number of shown and of all hits. */
 class SearchTexts(@param:StringRes val hint: Int, @param:PluralsRes val count: Int, @param:StringRes val first: Int)
@@ -95,15 +95,15 @@ fun <T> SearchPage(
     }
 }
 
-/** How many hits there are, that there are none, and that short words are only looked for in titles. */
+/** How many hits there are, that there are none, and what was not looked for: short words by themselves in texts, or those the store left out. */
 @Composable
 private fun SearchSays(asked: String, answer: Found<*>?, texts: SearchTexts) {
-    val words = SearchWords.of(asked)
     val nothing = answer?.total == 0
     Column(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }.testTag("search-says")) {
         if (nothing) Text(stringResource(R.string.search_nothing, answer.query.trim()), Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyLarge)
-        if (words.short) Text(
-            stringResource(R.string.search_short) + if (nothing && words.long) " " + stringResource(R.string.search_short_without) else "",
+        val without = answer?.leftOut.orEmpty().distinctBy { it.lowercase() }
+        if (without.isNotEmpty() || SearchWords.areAllShort(asked)) Text(
+            if (without.isEmpty()) stringResource(R.string.search_short) else stringResource(R.string.search_without, enumerated(without.map { stringResource(R.string.search_quoted, it) })),
             Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
         )
         if (answer != null && !nothing) Text(
@@ -112,6 +112,9 @@ private fun SearchSays(asked: String, answer: Found<*>?, texts: SearchTexts) {
         )
     }
 }
+
+@Composable
+private fun enumerated(words: List<String>) = if (words.size < 2) words.first() else stringResource(R.string.search_and, words.dropLast(1).joinToString(), words.last())
 
 @Composable
 private fun SearchField(query: TextFieldState, hint: String, onClose: () -> Unit) {

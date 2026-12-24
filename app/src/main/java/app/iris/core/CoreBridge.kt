@@ -167,8 +167,8 @@ object CoreBridge {
     @Synchronized
     internal fun reset() { parts = null; hasWorkspace = false; CoreWorkspace.forget() }
 
-    /** The core's answer, or null when it is not available or did not claim the sentence. */
-    fun ask(context: Context, text: String, lang: String): CoreReply? = run(context) { it.process(text, lang) }
+    /** The core's answer, or null when it is not available or did not claim the sentence. "Rückgängig" reaches back to [beganAt] at most, where the conversation began. */
+    fun ask(context: Context, text: String, lang: String, beganAt: Long? = null): CoreReply? = run(context) { beganAt?.let(it::conversationBegan); it.process(text, lang) }
 
     @Synchronized
     private fun run(context: Context, call: (IrisCore) -> String): CoreReply? {
