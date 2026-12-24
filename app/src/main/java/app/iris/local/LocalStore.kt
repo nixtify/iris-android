@@ -4,6 +4,8 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import androidx.annotation.VisibleForTesting
+import app.iris.log.IrisLog
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** A separate, versioned SQLite store; no destructive fallback or changes to other Iris databases. */
@@ -34,10 +36,18 @@ class LocalStore(context: Context) {
                     createdAt = c.getLong(c.getColumnIndexOrThrow("created_at")),
                     remainingMs = c.getLong(c.getColumnIndexOrThrow("remaining_ms")),
                     durationMs = c.getLong(c.getColumnIndexOrThrow("duration_ms")),
+                    sequence = sequence(c.getString(c.getColumnIndexOrThrow("sequence"))),
                 ))
             }
         }
     }
+
+    /** The stored steps. What cannot be read leaves a plain timer of the step that ran, and the other entries with it. */
+    private fun sequence(stored: String): TimerSequence? {
+        if (stored.isEmpty()) return null
+        return TimerSequence.of(stored).also { if (it == null) IrisLog.w("Reminder", "the steps of a timer are unreadable, it goes on as a plain one") }
+    }
+
     fun put(entry: LocalEntry) = synchronized(lock) {
         write(entry)
         if (entry.kind in RINGING) mirror()
@@ -49,6 +59,7 @@ class LocalStore(context: Context) {
             put("id", entry.id); put("kind", entry.kind.name); put("title", entry.title)
             put("collection_name", entry.collection); put("due_at", entry.dueAt)
             put("anchor_time", entry.atTime); put("zone", entry.zone); put("repeat_rule", entry.repeat); put("pending", if (entry.pending) 1 else 0); put("created_at", entry.createdAt); put("remaining_ms", entry.remainingMs); put("duration_ms", entry.durationMs)
+            put("sequence", entry.sequence?.json()?.toString().orEmpty())
         }
         val writable = db.writableDatabase
         if (writable.update("entries", v, "id=?", arrayOf(entry.id)) == 0) writable.insertOrThrow("entries", null, v)
@@ -69,9 +80,9 @@ class LocalStore(context: Context) {
     /** The copy for the time between a restart and the first unlocking follows every change, whoever makes it. */
     private fun mirror() = plan.mirror(all().filter { it.rings })
 
-    private class Database(context: Context) : SQLiteOpenHelper(context, "iris-local.db", null, 3) {
+    private class Database(context: Context) : SQLiteOpenHelper(context, "iris-local.db", null, 4) {
         override fun onCreate(db: SQLiteDatabase) {
-            db.execSQL("CREATE TABLE entries(id TEXT PRIMARY KEY NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL, collection_name TEXT NOT NULL, due_at INTEGER, zone TEXT NOT NULL, repeat_rule TEXT NOT NULL, pending INTEGER NOT NULL, anchor_time TEXT NOT NULL, created_at INTEGER NOT NULL DEFAULT 0, remaining_ms INTEGER NOT NULL DEFAULT 0, duration_ms INTEGER NOT NULL DEFAULT 0)")
+            db.execSQL("CREATE TABLE entries(id TEXT PRIMARY KEY NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL, collection_name TEXT NOT NULL, due_at INTEGER, zone TEXT NOT NULL, repeat_rule TEXT NOT NULL, pending INTEGER NOT NULL, anchor_time TEXT NOT NULL, created_at INTEGER NOT NULL DEFAULT 0, remaining_ms INTEGER NOT NULL DEFAULT 0, duration_ms INTEGER NOT NULL DEFAULT 0, sequence TEXT NOT NULL DEFAULT '')")
             db.execSQL("CREATE INDEX entries_due ON entries(pending, due_at)")
         }
         override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -82,6 +93,8 @@ class LocalStore(context: Context) {
                 db.execSQL("ALTER TABLE entries ADD COLUMN remaining_ms INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE entries ADD COLUMN duration_ms INTEGER NOT NULL DEFAULT 0")
             }
+            // Version 4 lets several timers run one after the other as one entry.
+            if (oldVersion < 4) db.execSQL("ALTER TABLE entries ADD COLUMN sequence TEXT NOT NULL DEFAULT ''")
         }
     }
     companion object {
@@ -89,6 +102,8 @@ class LocalStore(context: Context) {
         private val RINGING = setOf(EntryKind.REMINDER, EntryKind.TIMER)
         val changes = MutableStateFlow(0L)
         @Volatile private var database: Database? = null
+        /** The next use opens the file again, as a new version of the app does. */
+        @VisibleForTesting internal fun closeForTests() = synchronized(lock) { database?.close(); database = null }
         private fun helper(context: Context): Database = synchronized(lock) { database ?: Database(context).also { database = it } }
     }
 }

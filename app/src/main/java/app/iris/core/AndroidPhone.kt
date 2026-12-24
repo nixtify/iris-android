@@ -86,7 +86,7 @@ internal class AndroidPhone(private val context: Context, private val actions: H
         "schedule" to { true }, "device" to { true }, "media" to { true }, "apps" to { true }, "lookups" to { true },
         // the core has these names, but no action of it needs them from this app
         "http" to { false }, "location" to { false },
-        // steps that run one after the other (2.11): the scheduler does not move them on yet
+        // steps that run one after the other (2.11): they ring, but nothing on the screen shows or changes them yet
         "timer_sequence" to { false },
     )
 

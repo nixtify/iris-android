@@ -10,6 +10,7 @@
     <string name="ring_reminder_silent">The reminder is saved, but it will not ring.</string>
     <string name="ring_timer_soundless">The timer is running, but it will end without a sound.</string>
     <string name="ring_timer_settable_soundless">You can set the timer now, but it will end without a sound.</string>
+    <string name="ring_steps_soundless">The sequence is running, but there is no sound between its steps.</string>
     <string name="ring_reminder_soundless">The reminder is saved, but it will come without a sound.</string>
     <string name="ring_late">Timers and reminders may come late.</string>
     <string name="ring_reason_notifications">Iris may not show notifications.</string>

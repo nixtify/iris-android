@@ -9,6 +9,7 @@
     <string name="ring_reminder_silent">Die Erinnerung ist gespeichert, klingelt aber nicht.</string>
     <string name="ring_timer_soundless">Der Timer läuft, klingelt aber ohne Ton.</string>
     <string name="ring_timer_settable_soundless">Du kannst den Timer jetzt stellen, er klingelt aber ohne Ton.</string>
+    <string name="ring_steps_soundless">Die Abfolge läuft, zwischen den Schritten ist aber kein Ton.</string>
     <string name="ring_reminder_soundless">Die Erinnerung ist gespeichert, kommt aber ohne Ton.</string>
     <string name="ring_late">Timer und Erinnerungen können zu spät kommen.</string>
     <string name="ring_reason_notifications">Iris darf keine Benachrichtigungen zeigen.</string>

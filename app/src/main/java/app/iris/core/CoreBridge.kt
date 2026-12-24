@@ -8,6 +8,7 @@ import app.iris.agent.host.HostActions
 import app.iris.brain.BrainRuntime
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
+import app.iris.local.TimerSequence
 import app.iris.local.RingFinding
 import app.iris.log.IrisLog
 import okhttp3.OkHttpClient
@@ -183,10 +184,12 @@ object CoreBridge {
         collection = o.optString("collection"), dueAt = if (o.isNull("due_at")) null else o.getLong("due_at"),
         zone = o.optString("zone").ifBlank { ZoneId.systemDefault().id }, repeat = o.optString("repeat"), pending = o.optBoolean("pending", true),
         createdAt = o.optLong("created_at"), remainingMs = o.optLong("remaining_ms"), durationMs = o.optLong("duration_ms"),
+        sequence = o.optJSONObject("sequence")?.let(TimerSequence::of),
     )
 
     internal fun json(e: LocalEntry): JSONObject = JSONObject()
         .put("id", e.id).put("kind", e.kind.name).put("title", e.title).put("collection", e.collection)
         .put("due_at", e.dueAt ?: JSONObject.NULL).put("zone", e.zone).put("repeat", e.repeat).put("pending", e.pending)
         .put("created_at", e.createdAt).put("remaining_ms", e.remainingMs).put("duration_ms", e.durationMs)
+        .apply { e.sequence?.let { put("sequence", it.json()) } }
 }
