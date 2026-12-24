@@ -121,7 +121,8 @@ class CalDavTasks(private val context: Context) {
             override fun onFailure(call: Call, e: IOException) { if (c.isActive) c.resume(TaskResult.Failed(TaskFailure.NETWORK)) }
             override fun onResponse(call: Call, response: Response) {
                 val r = response.use { res -> handle(res.code, res.body?.string().orEmpty().take(1_000_000)) }
-                login.heard(refused = r is TaskResult.Failed && r.failure == TaskFailure.LOGIN, version)
+                // a server that has a fault of its own says nothing about the login
+                if (response.code < 500) login.heard(refused = r is TaskResult.Failed && r.failure == TaskFailure.LOGIN, version)
                 if (c.isActive) c.resume(r)
             }
         })
