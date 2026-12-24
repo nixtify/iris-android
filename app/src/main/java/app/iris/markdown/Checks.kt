@@ -3,7 +3,8 @@ package app.iris.markdown
 import androidx.compose.ui.text.TextRange
 
 object Checks {
-    private val Box = Regex("""^(?:[ \t]{0,3}>[ \t]?)*(?:[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+)+\[([ xX])]""")
+    /** Lists and quotes may stand in each other, in any order. */
+    private val Box = Regex("""^(?:[ \t]*(?:>|(?:[-*+]|\d{1,9}[.)])(?=[ \t])))*[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+\[([ xX])]""")
 
     /**
      * Ticks the box in line [line] of [text], or takes the tick away: one character changes. [content] is the line the person saw. `null`

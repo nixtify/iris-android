@@ -34,8 +34,14 @@ internal object WordFormat {
         }
         val pieces = pieces(text, selection)
         if (pieces.isEmpty()) return Change(selection.min, selection.min, "", selection)
-        val on = pieces.map { p -> spans.firstOrNull { it.start <= p.min && p.max <= it.end } ?: typedAround(text, p, sign) }
+        val on = pieces.map { p -> p.withoutSigns(text).let { words -> spans.firstOrNull { it.start <= words.min && words.max <= it.end } } ?: typedAround(text, p, sign) }
         return if (on.all { it != null }) without(text, on.filterNotNull().distinct(), selection) else with(text, pieces.filterIndexed { i, _ -> on[i] == null }, spans, sign, selection)
+    }
+
+    /** `***so***` is bold, although a sign that only makes it italic may stand outside of the bold part. */
+    private fun TextRange.withoutSigns(text: String): TextRange {
+        val words = (min until max).filter { text[it] != '*' && text[it] != '_' }
+        return if (words.isEmpty()) this else TextRange(words.first(), words.last() + 1)
     }
 
     /** The signs stand there, although they do not count at this place (`**"so"**a`): taken away, not doubled. */
@@ -72,17 +78,23 @@ internal object WordFormat {
         edited(text, selection, spans.flatMap { listOf(Edit(it.start, it.width, ""), Edit(it.end - it.width, it.width, "")) })
 
     private fun with(text: String, pieces: List<TextRange>, spans: List<Span>, sign: String, selection: TextRange): Change {
-        val edits = pieces.flatMap { piece ->
-            // bold words among or next to them become part of the whole
+        // Bold words among or next to them become part of the whole. Pieces that such words join are one, and so are those joined by
+        // italic words: signs that cross each other would not count.
+        val across = readMarkdown(text).marks.filter { it.kind == Mark.Kind.Bold || it.kind == Mark.Kind.Italic }
+        val wholes = mutableListOf<TextRange>()
+        for (piece in pieces) {
             val within = spans.filter { it.start <= piece.max && it.end >= piece.min }
             val start = minOf(piece.min, within.minOfOrNull { it.start } ?: piece.min)
             val end = maxOf(piece.max, within.maxOfOrNull { it.end } ?: piece.max)
-            listOf(Edit(start, 0, sign)) + within.flatMap { listOf(Edit(it.start, it.width, ""), Edit(it.end - it.width, it.width, "")) } + Edit(end, 0, sign)
+            val last = wholes.lastOrNull()
+            if (last != null && (start <= last.max || across.any { it.start < last.max && it.end > start })) wholes[wholes.lastIndex] = TextRange(minOf(start, last.min), maxOf(end, last.max))
+            else wholes += TextRange(start, end)
         }
-        return edited(text, selection, edits)
+        val inside = spans.filter { span -> wholes.any { it.min <= span.start && span.end <= it.max } }
+        return edited(text, selection, wholes.flatMap { listOf(Edit(it.min, 0, sign), Edit(it.max, 0, sign)) } + inside.flatMap { listOf(Edit(it.start, it.width, ""), Edit(it.end - it.width, it.width, "")) })
     }
 
-    private class Edit(val at: Int, val length: Int, val new: String)
+    private data class Edit(val at: Int, val length: Int, val new: String)
 
     private fun edited(text: String, selection: TextRange, edits: List<Edit>): Change {
         var new = text

@@ -83,6 +83,8 @@ internal class Part(val start: Int, val end: Int, typed: String, cursor: Int, ma
                 val up = start > 0 && end - before <= SOME
                 if (down && (!up || end - place <= place - start)) end = after else if (up) start = before else break
             }
+            // The line breaks before the next block stay with it: what is typed at the end of the field must not run into it.
+            if (end < text.length) while (end > start && text[end - 1] in "\r\n") end--
             return start until end
         }
     }

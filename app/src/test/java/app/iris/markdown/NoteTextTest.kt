@@ -8,7 +8,10 @@ import io.kotest.matchers.ints.shouldBeLessThan
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Runnable
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlin.coroutines.CoroutineContext
 
@@ -71,15 +74,31 @@ class NoteTextTest : StringSpec({
             for (place in listOf(0, 3, 50_001, text.length - 1, text.length)) {
                 val range = Part.around(read, place)
                 withClue("${text.take(12)} at $place: $range") {
-                    (place in range.first..range.last + 1) shouldBe true
+                    (place in range.first..range.last + 1 || place > range.last && text.substring(range.last + 1, place).isBlank()) shouldBe true
                     (range.last - range.first) shouldBeLessThan 12_000
                     (range.first == 0 || text[range.first - 1] == '\n') shouldBe true
-                    (range.last == text.lastIndex || text[range.last] == '\n') shouldBe true
+                    // the line breaks before the next block are not in the field
+                    (range.last == text.lastIndex || text[range.last] != '\n' && text[range.last + 1] == '\n') shouldBe true
                 }
             }
         }
         Part.around(readMarkdown("kurz"), 2) shouldBe (0 until 4)
         Part.around(readMarkdown(""), 0) shouldBe (0 until 0)
+    }
+    "what is typed at the end of a part does not run into what follows" {
+        val chapters = long(40) { "## Kapitel $it\r\n\r\n" + "Wort ".repeat(60).trim() + "\r\n\r\n" }
+        for (text in listOf(long(40) { "- [ ] Punkt $it\n" }, chapters)) {
+            val note = note(text)
+            note.write(20_000)
+            val part = note.part!!
+            part.field.edit { append("neu") }
+            note.latest() shouldBe text.replaceRange(part.end, part.end, "neu")
+            note.finish()
+            note.read!!.rows.size shouldBe readMarkdown(text).rows.size
+        }
+        // tapped on the empty line between two blocks
+        val between = chapters.indexOf("\r\n\r\n", 20_000) + 3
+        note(chapters).apply { write(between); part!!.cursor() shouldBeLessThan part!!.typed.length + 1 }
     }
     "marks follow what is typed until it has been read again" {
         val marks = readMarkdown("a **b** c").marks
@@ -105,6 +124,29 @@ class NoteTextTest : StringSpec({
         note.text shouldBe "- [x] eins\nzwei drei"
         note.read!!.text shouldBe note.text
         meanwhile shouldBe null
+    }
+    "a stale tick does not end the writing that began while the note was read again" {
+        val waiting = ArrayDeque<Runnable>()
+        val reader = object : CoroutineDispatcher() { override fun dispatch(context: CoroutineContext, block: Runnable) { waiting += block } }
+        val ui = CoroutineScope(Dispatchers.Unconfined)
+        fun all() { while (waiting.isNotEmpty()) waiting.removeFirst().run() }
+        val note = NoteText(reader = reader)
+        ui.launch { note.load("- [ ] eins") }; all()
+        ui.launch { note.tick(Marker.Check(false, 0, "- [ ] anders")) }
+        ui.launch { note.write() }
+        // the one that began last is through first
+        waiting.removeLast().run()
+        note.part!!.field.edit { append(" und mehr") }
+        all()
+        note.isWriting shouldBe true
+        note.latest() shouldBe "- [ ] eins und mehr"
+        ui.cancel()
+    }
+    "a box ticks however lists and quotes stand in each other" {
+        for (text in listOf("- > - [ ] a", "> - > 1. [ ] a", ">- [ ] a", "- - [ ] a")) {
+            val note = note(text)
+            withClue(text) { note.tick(note.checks().single()); note.text shouldBe text.replace("[ ]", "[x]") }
+        }
     }
     "undo takes back a button and what was written" {
         val note = note("eins")

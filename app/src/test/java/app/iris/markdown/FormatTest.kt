@@ -40,6 +40,14 @@ class FormatTest : StringSpec({
         "- [ ] **⟦eins**\n- [x] **zwei**\n\n**drei⟧**".bold() shouldBe "- [ ] ⟦eins\n- [x] zwei\n\ndrei⟧"
         "⟦# Kopf⟧".bold() shouldBe "⟦# **Kopf⟧**"
     }
+    "bold words that go over a line break lose nothing" {
+        "⟦Milch **und\nBrot** kaufen⟧".bold() shouldBe "**⟦Milch und\nBrot kaufen⟧**"
+        "**⟦Milch und\nBrot kaufen⟧**".bold() shouldBe "⟦Milch und\nBrot kaufen⟧"
+        "⟦Milch *und\nBrot* kaufen⟧".italic() shouldBe "*⟦Milch und\nBrot kaufen⟧*"
+        "⟦**a\nb** c⟧\nd".bold() shouldBe "**⟦a\nb c⟧**\nd"
+        "⟦eins **zwei\ndrei** vier **fünf\nsechs** sieben\nacht⟧".bold() shouldBe "**⟦eins zwei\ndrei vier fünf\nsechs sieben**\n**acht⟧**"
+        "- a ⟦**b\n  c** d\n- e⟧".bold() shouldBe "- a **⟦b\n  c d**\n- **e⟧**"
+    }
     "bold without a selection: for what comes, for the word, and off again" {
         "Am | früh".bold() shouldBe "Am **|** früh"
         "Am **|** früh".bold() shouldBe "Am | früh"
@@ -72,6 +80,7 @@ class FormatTest : StringSpec({
     "each kind of list, on and off, over all lines" {
         "⟦eins\nzwei⟧\ndrei".check() shouldBe "⟦- [ ] eins\n- [ ] zwei⟧\ndrei"
         "⟦- [ ] eins\n- [x] zwei⟧\ndrei".check() shouldBe "⟦eins\nzwei⟧\ndrei"
+        "⟦- [x] fertig\n- offen\nText⟧".check() shouldBe "⟦- [x] fertig\n- [ ] offen\n- [ ] Text⟧"
         "- [x] ei|ns".bullet() shouldBe "- ei|ns"
         "* ei|ns".check() shouldBe "* [ ] ei|ns"
         "⟦eins\n\n- zwei\n## drei⟧".number() shouldBe "⟦1. eins\n\n2. zwei\n3. drei⟧"

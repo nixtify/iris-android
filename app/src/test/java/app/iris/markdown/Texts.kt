@@ -19,4 +19,20 @@ internal class Texts(seed: Int) {
             if (random.nextInt(4) > 0) append(breaks.random(random))
         }
     }
+
+    private val plain = listOf("Milch", "Brot", "Äpfel", "Öl", "fünf")
+
+    /** Words, some of them bold or italic, also over a line break. */
+    fun plainWords(): String = buildString {
+        repeat(1 + random.nextInt(5)) {
+            val sign = listOf("", "", "**", "*", "***").random(random)
+            append(sign).append(List(1 + random.nextInt(4)) { plain.random(random) }.reduce { a, b -> a + listOf(" ", " ", "\n").random(random) + b }).append(sign)
+            append(listOf(" ", " ", "\n", "\n\n").random(random))
+        }
+    }.trim()
+
+    /** Like [plainWords], with lists, quotes and signs that are left open. */
+    fun words(): String = buildString {
+        repeat(1 + random.nextInt(4)) { append(listOf("", "- ", "- [x] ", "> ", "1. ", "**", "# ").random(random)).append(plainWords()).append(listOf("\n", "\n\n", " ").random(random)) }
+    }
 }

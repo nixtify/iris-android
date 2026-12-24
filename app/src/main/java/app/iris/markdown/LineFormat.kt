@@ -36,7 +36,7 @@ internal object LineFormat {
         return rewrite(text, lines, touched, selection) { line, _ -> LineHead(line.head.quote, "", if (level == 0) "" else "#".repeat(level) + " ", "") }
     }
 
-    /** Makes list items of [kind], or ordinary lines when all of them are that already. */
+    /** Makes list items of [kind], or ordinary lines when all of them are that already. A box that is there keeps its tick. */
     fun list(text: String, selection: TextRange, kind: LineHead.Kind): Change {
         val lines = lines(text)
         val touched = touched(lines, selection)
@@ -44,7 +44,7 @@ internal object LineFormat {
         val off = meant.all { lines[it].head.kind == kind }
         val changed = rewrite(text, lines, touched, selection) { line, column ->
             val sign = when { off -> ""; kind == LineHead.Kind.Number -> "1. "; line.head.inList && line.head.number == null -> line.head.sign; else -> "- " }
-            LineHead(line.head.quote, "", sign, if (off || kind != LineHead.Kind.Check) "" else "[ ] ").let { if (off || !line.head.inList) it else it.indentedTo(column) }
+            LineHead(line.head.quote, "", sign, if (off || kind != LineHead.Kind.Check) "" else line.head.box.ifEmpty { "[ ] " }).let { if (off || !line.head.inList) it else it.indentedTo(column) }
         }
         if (!off) return changed
         // Without an empty line between them, a line below an item belongs to that item.

@@ -42,6 +42,15 @@ class NoteText(text: String = "", private val reader: CoroutineDispatcher = Disp
         part = null
     }
 
+    /** Reads [settled] once more. Writing that began meanwhile goes on: it has read the note itself. */
+    private suspend fun reread() {
+        while (part == null) {
+            val now = settled
+            val new = readAside(now)
+            if (part == null && settled == now) { read = new; return }
+        }
+    }
+
     private suspend fun readAside(text: String) = withContext(reader) { readMarkdown(text) { ensureActive() } }
 
     /** Begins to write at [place], a position in [text]; at the end without one. */
@@ -49,8 +58,8 @@ class NoteText(text: String = "", private val reader: CoroutineDispatcher = Disp
         while (true) {
             finish()
             val note = read ?: readAside(settled).also { read = it }
-            val at = place.coerceIn(0, note.text.length)
-            val range = Part.around(note, at)
+            val range = Part.around(note, place.coerceIn(0, note.text.length))
+            val at = place.coerceIn(range.first, range.last + 1)
             val typed = note.text.substring(range.first, range.last + 1)
             val marks = readAside(typed.replace("\r\n", "\n"))
             // a tick, or a second tap, while it was read
@@ -78,7 +87,7 @@ class NoteText(text: String = "", private val reader: CoroutineDispatcher = Disp
     /** Ticks the box at [check], outside of what is being written. When the line is another one by now, the note is read anew instead. */
     internal suspend fun tick(check: Marker.Check) {
         val before = settled
-        val change = Checks.toggle(before, check.line, check.content) ?: return if (part == null) load(before) else Unit
+        val change = Checks.toggle(before, check.line, check.content) ?: return reread()
         settled = change.applyTo(before)
         val start = lineStart(before, change.start)
         val line = check.content.replaceRange(change.start - start, change.end - start, change.text)
@@ -90,7 +99,7 @@ class NoteText(text: String = "", private val reader: CoroutineDispatcher = Disp
 
     /** Keeps what is shown in step with what is written, as long as it is collected. */
     internal suspend fun follow() {
-        if (read == null) load(settled)
+        if (read == null) reread()
         snapshotFlow { part?.let { it to it.field.text.toString() } }.collectLatest { now ->
             val (part, written) = now ?: return@collectLatest
             part.takeOver()

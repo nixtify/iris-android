@@ -4,6 +4,7 @@ import androidx.compose.ui.text.TextRange
 import app.iris.ui.markdown.FormatTool
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.collections.shouldBeIn
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.Dispatchers
 
@@ -73,11 +74,24 @@ class NoteTextRandomTest : StringSpec({
             }
         }
     }
+    "all that was selected is bold or italic afterwards, also when it was in part, over any lines" {
+        val texts = Texts(seed = 13)
+        repeat(6_000) {
+            val text = texts.plainWords()
+            for ((tool, kind) in listOf(FormatTool.Bold to Mark.Kind.Bold, FormatTool.Italic to Mark.Kind.Italic)) {
+                val new = tool.change(text, TextRange(0, text.length))!!.applyTo(text)
+                fun marked(t: String) = readMarkdown(t).marks.filter { it.kind == kind }.let { marks -> t.indices.filter { t[it].isLetter() }.map { at -> marks.any { at in it.start until it.end } } }
+                val before = marked(text)
+                // two bold words next to each other may first become one
+                withClue("$tool on\n$text\ngives\n$new") { marked(new).distinct() shouldBeIn if (false in before) listOf(listOf(true)) else listOf(listOf(true), listOf(false)) }
+            }
+        }
+    }
     "every button does something sensible anywhere: nothing written is lost" {
         val texts = Texts(seed = 3)
         fun words(s: String) = s.filter { it.isLetter() || it.isSurrogate() }
         repeat(6_000) {
-            val text = texts.next().plain().replace('\r', '\n')
+            val text = (if (it % 2 == 0) texts.next() else texts.words()).plain().replace('\r', '\n')
             val a = texts.random.nextInt(text.length + 1); val b = texts.random.nextInt(text.length + 1)
             for (tool in FormatTool.entries) {
                 val change = tool.change(text, TextRange(a, b)) ?: continue
@@ -88,6 +102,8 @@ class NoteTextRandomTest : StringSpec({
                     (change.selection.min >= 0 && change.selection.max <= new.length) shouldBe true
                 }
             }
+            // a tick that is there stays, unless its box goes
+            LineFormat.list(text, TextRange(a, b), LineHead.Kind.Check).applyTo(text).let { new -> if (new.count { c -> c == '[' } >= text.count { c -> c == '[' }) withClue("$text\ngives\n$new") { Regex("\\[[xX]]").findAll(new).count() shouldBe Regex("\\[[xX]]").findAll(text).count() } }
             LineFormat.enter(text, a)?.let { words(it.applyTo(text)).filter { c -> c != 'x' && c != 'X' } shouldBe words(text).filter { c -> c != 'x' && c != 'X' } }
         }
     }
