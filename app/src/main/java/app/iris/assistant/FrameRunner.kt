@@ -2,21 +2,16 @@ package app.iris.assistant
 
 import android.content.Context
 import app.iris.agent.AiConsent
-import app.iris.skills.CalendarService
 import app.iris.skills.DeviceService
 import app.iris.skills.LyricsCommands
 import app.iris.skills.OnlineService
-import app.iris.skills.OverviewService
 import app.iris.skills.SystemService
-import app.iris.skills.TaskCommands
-import app.iris.skills.TaskReadRequest
 import app.iris.skills.TasksChoice
 import app.iris.skills.TasksOrg
 import app.iris.skills.TranslationCommands
 import app.iris.skills.WeatherService
 import app.iris.skills.localized
 import com.anisync.android.R
-import java.time.LocalDate
 import java.util.Locale
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -28,7 +23,6 @@ import org.stypox.dicio.iris.actions.SearchRoute
 import org.stypox.dicio.iris.agent.PersonaDefaults
 import org.stypox.dicio.iris.agent.Situation
 import org.stypox.dicio.iris.chat.ChatKind
-import org.stypox.dicio.iris.chat.OverviewRequest
 import org.stypox.dicio.iris.device.SystemCommands
 import org.stypox.dicio.iris.dialog.Entity
 import org.stypox.dicio.iris.dialog.Frame
@@ -59,10 +53,8 @@ internal class FrameRunner(
     private val intents: IntentAnswers,
     private val school: SchoolAnswers,
     private val anime: AnimeAnswers,
-    private val calendarAnswers: CalendarAnswers,
-    private val calendar: CalendarService,
+    private val day: DayAnswers,
     private val weather: WeatherService,
-    private val overview: OverviewService,
     private val device: DeviceService,
     private val system: SystemService,
 ) {
@@ -107,7 +99,7 @@ internal class FrameRunner(
         // "My next appointment": only the next one, not the whole day.
         if (label == "calendar_query" && frame.heads["fut"] == "next") {
             log.skill = "calendar"
-            return calendarAnswers.agendaReply(calendar.nextAppointment(locale), focus = 0)
+            return day.nextAppointment(locale)
         }
         // Several days of weather (week overview, next rainy / sunny day, rainy / sunny days): the network said so with the head "wx".
         if (label == "weather" && frame.heads["wx"] != null) frame.routed?.let { r0 ->
@@ -122,13 +114,7 @@ internal class FrameRunner(
         frame.routed?.let { return intents.handle(it, text, lang, locale, say) }
         frame.untis?.let { return school.answer(frame, it, text, de, locale) }
         return when (label) {
-            "day_overview" -> { log.skill = "overview"
-                val request = OverviewRequest(SlotReader.wantsTomorrow(text))
-                val spoken = overview.speak(request, locale)
-                // The same panel as on the start screen, for the day asked about; the full text is what is read aloud.
-                val glance = runCatching { overview.glance(locale, request.day(LocalDate.now())) }.getOrNull()
-                if (glance != null && (glance.weather != null || glance.events != null || glance.nextAlarm != null || glance.weatherNotice != null)) Reply(spoken, card = ChatCard.Overview(glance), spoken = spoken, quiet = true)
-                else Reply(spoken) }
+            "day_overview" -> { log.skill = "overview"; day.overview(SlotReader.wantsTomorrow(text), locale) }
             "battery" -> answers.battery(howLong = frame.heads["attr"] == "length", locale)
             "calculator" -> answers.calculation(NetCommands.clean(text), locale)
             // Browser search and the online AI are separate choices; SearchRoute holds the precedence (named provider, then consented AI, then the saved browser engine).
@@ -158,14 +144,7 @@ internal class FrameRunner(
             "system_settings" -> { log.skill = "system"; SystemCommands.parse(text, lang)?.let { Reply(system.run(it, locale)) }
                 ?: Reply(if (de) "Welche Einstellung meinst du?" else "Which setting do you mean?", ok = false) }
             // Iris' own lists come first. The Tasks app is only used when the user switched it on in the settings and names it ("in Tasks", "Tasks-App").
-            "tasks_list" -> if (!namesTasksApp(text)) conv.notUnderstood(lang) else { log.skill = "tasks"
-                val localTasks = TasksOrg(context)
-                if (!TasksChoice.enabled(context)) localTasks.say(R.string.tasks_org_switched_off, locale)
-                else if (TaskCommands.editsExisting(text)) localTasks.say(R.string.tasks_org_edit_unsupported, locale)
-                else {
-                    val request = TaskCommands.read(text) ?: TaskReadRequest(null)
-                    if (localTasks.installed || request.invalidDate || request.day != null) localTasks.answer(request, locale) else Reply(device.openTasks(!de))
-                } }
+            "tasks_list" -> if (!namesTasksApp(text)) conv.notUnderstood(lang) else { log.skill = "tasks"; day.tasks(text, locale) }
             "tasks_create" -> { log.skill = "tasks"
                 if (!namesTasksApp(text)) conv.notUnderstood(lang)
                 else if (!TasksChoice.enabled(context)) TasksOrg(context).say(R.string.tasks_org_switched_off, locale)
