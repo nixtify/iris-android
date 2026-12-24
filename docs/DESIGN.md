@@ -316,7 +316,7 @@ Panel, unten die Eingabeleiste. Die Höhen hängen an `AnchoredDraggableState`.
 
 | Zustand | Höhe | Wann |
 |---|---|---|
-| Streifen | 64 dp, bei großer Schrift so hoch wie sein Text: Symbol, Titel, darunter der wichtigste Wert (ab 2.2 die Zähler +2 −1 ~1 ↕2 →1), ✕ und ✓ | offene Tastatur; leerer Start mit offener Bestätigung (Abschnitt 10); auf Wunsch per Ziehen |
+| Streifen | 64 dp, bei großer Schrift so hoch wie sein Text: Symbol, Titel, darunter der wichtigste Wert (ab 2.2 die Zähler +2 −1 ~1 ↕2 →1), ✕ und ✓. Was man vor dem Ja wissen muss (welcher Dienst etwas bekommt, was es sonst treffen kann), steht ungekürzt in voller Breite darunter | offene Tastatur; leerer Start mit offener Bestätigung (Abschnitt 10); auf Wunsch per Ziehen |
 | Teilhöhe | nach Inhalt, höchstens 55 % des Platzes zwischen Kopfleiste und Eingabeleiste | Standard beim Öffnen |
 | Groß | bis 96 dp unter die Kopfleiste (zwei Chat-Zeilen bleiben sichtbar) | per Ziehen oder TalkBack-Aktion |
 
@@ -345,6 +345,10 @@ ab 2.2 der Diff.
 **Bestätigen per Haken oder per Satz** (Verhalten: Paket 0.5a, ADR 0009). Beides geht immer; der Haken ist nie Pflicht.
 Ein Satz bei offener Vorschau wird eine normale Person-Blase und geht an den Core. Was er bedeutet, entscheidet das
 Modell unter den Regeln des Core, nie ein Textvergleich in Kotlin. Das Panel zeigt nur das Ergebnis:
+
+Der Haken einer neuen Frage nimmt in der ersten halben Sekunde keine Berührung an, das ✕ schon: Ein Tipp, der noch der
+Frage davor oder dem Chat galt, darf nichts bestätigen, das niemand gelesen hat. TalkBack und Tastatur warten nicht. Aus
+demselben Grund meint ein "Ja", das noch auf seine Antwort wartet, nie eine Frage, die erst danach kam.
 
 | Ergebnis | Panel | Chat |
 |---|---|---|
@@ -392,8 +396,8 @@ Sprech-Symbol (20 dp, `primary`, Text `bodyMedium`), die den gültigen Satz zeig
   weg.
 
 Eine Löschung steht außerdem von Anfang an in der Unterzeile des Panels, nicht nur in der Liste.
-Wo es keine Unterzeile gibt (Streifen, kompaktes Panel), steht der Löschzähler "−1" fett in `error`, und TalkBack liest
-"löscht 1 Notiz".
+Wo es keine Unterzeile gibt (Streifen, kompaktes Panel), sagt es bei einer einzelnen Aktion der Titel ("Notiz löschen").
+Beim Entwurf steht dort der Löschzähler "−1" fett in `error`, und TalkBack liest "löscht 1 Notiz" [neu: 2.2].
 Die Sätze im Chat kommen vom Modell; feste Texte gibt es nur auf Knöpfen, in Unterzeilen und in Hinweisen.
 
 Wie lange eine Vorschau offen bleibt, bestimmt der Core; das Panel rechnet keine eigene Frist. Eine einzelne Aktion
