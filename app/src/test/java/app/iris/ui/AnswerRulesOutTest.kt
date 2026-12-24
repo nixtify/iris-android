@@ -58,7 +58,17 @@ class AnswerRulesOutTest {
             // two numbers, one ruled out: the other one is not called by itself either
             assertEquals(no, emptyList<String>() to true, opened to reply.startsWith("Welche meinst du?"))
         }
-        for ((yes, number) in listOf("die erste" to "0151 1", "Arbeit" to "030 2", "Nein, die zweite" to "030 2")) assertEquals(yes, listOf(number), answered("Ruf Anna an", yes).third)
+        for ((yes, number) in listOf("die erste" to "0151 1", "Arbeit" to "030 2")) assertEquals(yes, listOf(number), answered("Ruf Anna an", yes).third)
+    }
+
+    /** With a "no" in it, the one it leaves is asked about first. */
+    @Test fun aNoWithAChoiceIsAskedAbout() {
+        val assistant = Assistant(context)
+        assistant.say("Ruf Anna an")
+        assertEquals("Soll ich Anna Beispiel (Arbeit) anrufen?", assistant.say("Nein, die zweite").text)
+        assertEquals(emptyList<String>(), opened())
+        assistant.say("Ja")
+        assertEquals(listOf("030 2"), opened())
     }
 
     @Test fun theQuestionStaysOpen() {
