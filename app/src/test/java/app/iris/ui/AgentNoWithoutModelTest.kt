@@ -47,7 +47,7 @@ class AgentNoWithoutModelTest {
         model.connect()
         assistant = Assistant(context)
         model.calls("list_remove" to JSONObject().put("item", "Milch"))
-        assertTrue(assistant.say("Lösch die Milch von der Einkaufsliste").text.startsWith("Soll ich „Milch“"))
+        assertTrue(assistant.say("Lösch die Milch von der Einkaufsliste").told.startsWith("Soll ich „Milch“"))
         if (older) { model.says("Paris."); assistant.say("Was ist die Hauptstadt von Frankreich?") }
     }
 
@@ -56,7 +56,7 @@ class AgentNoWithoutModelTest {
         for (no in NOES) for (older in listOf(false, true)) for ((i, goes) in gone.withIndex()) {
             asks(older); goes()
             val reply = assistant.say(no)
-            assertEquals("$no, older=$older, gone=$i: ${reply.text}", setOf("Milch", "Brot"), left())
+            assertEquals("$no, older=$older, gone=$i: ${reply.told}", setOf("Milch", "Brot"), left())
         }
     }
 
@@ -65,7 +65,7 @@ class AgentNoWithoutModelTest {
         for (older in listOf(false, true)) {
             asks(older); model.online(false)
             val reply = assistant.say("Nein, stell lieber einen Timer auf fünf Minuten")
-            assertTrue(reply.text, reply.ok)
+            assertTrue(reply.told, reply.ok)
             assertEquals(1, store.all(EntryKind.TIMER).size)
             assertEquals(setOf("Milch", "Brot"), left())
         }

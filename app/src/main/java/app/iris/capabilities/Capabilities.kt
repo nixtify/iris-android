@@ -45,8 +45,8 @@ internal class Capabilities @Inject constructor(all: Set<@JvmSuppressWildcards C
 
     /** In doubt nothing happens: when the capability cannot say what the call is about, nobody is asked and nothing is carried out. Looking changes nothing, so it always ends with the turn. */
     suspend fun prepare(action: String, args: HostArgs): Prepared {
-        val capability = byAction[action] ?: return Prepared.Refused(HostResult.Failed(HostResult.Code.UNAVAILABLE).json())
-        return guarded(capability, Prepared.Refused(HostResult.Failed(HostResult.Code.FAILED).json())) { capability.prepare(args) }
+        val capability = byAction[action] ?: return Prepared.Refused(HostResult.Failed(HostResult.Code.UNAVAILABLE))
+        return guarded(capability, Prepared.Refused(HostResult.Failed(HostResult.Code.FAILED))) { capability.prepare(args) }
     }
 
     /** What [work] gives, or [otherwise] when it throws or takes too long. Whoever is cancelled stays cancelled. */

@@ -13,6 +13,7 @@ fun PauseAssistantWhenHidden(viewModel: HomeViewModel) {
     DisposableEffect(owner, viewModel) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_PAUSE) viewModel.pauseInteraction(covered = true)
+            if (event == Lifecycle.Event.ON_RESUME) viewModel.lookAgain()
         }
         owner.lifecycle.addObserver(observer)
         onDispose { owner.lifecycle.removeObserver(observer); viewModel.pauseInteraction(covered = true) }
