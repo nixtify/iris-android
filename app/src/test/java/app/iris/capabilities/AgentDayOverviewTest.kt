@@ -104,6 +104,10 @@ class AgentDayOverviewTest {
         assertEquals(at(today, 15) to at(today.plusDays(2), 16), of(dentist.replace("}", ""","end_date":"${today.plusDays(2)}"}""")).let { it.begin to it.end })
     }
 
+    @Test fun aCalendarWithMoreThanWasReadSaysSo() {
+        assertEquals("""{"ok":true,"date":"$today","events":[$dentist],"more_events":true,"alarm":null}""", overview(calendar = ok("""{"events":[$dentist],"more":true}""")).ask().json().toString())
+    }
+
     @Test fun tomorrowIsAskedOfEveryPart() {
         alarm(today.plusDays(1).atTime(6, 30))
         val result = overview(ok("""{"days":[]}"""), ok("""{"events":[]}""")).ask("tomorrow" to true)
@@ -120,6 +124,19 @@ class AgentDayOverviewTest {
         data.remove("missing")
         assertEquals("an alarm behind a timer of Iris is not \"no alarm\"", """{"ok":true,"date":"$today","tasks":[],"hidden_by_timer":true}""", data.toString())
         assertEquals("Übersicht für ${day()}. Es ist keine Aufgabe fällig. Nicht verfügbar: Schule, Kalender, Wecker, Wetter.", answer().text)
+    }
+
+    /** An exam nobody can see in the lessons, and exams that could not be read, are said with and without the model. */
+    @Test fun examsBesideTheLessonsAreNotLost() {
+        val trip = """{"start":"08:00","end":"13:00","subject":"Ausflug","room":"","teacher":"","state":"irregular","replaces":[{"subject":"Deutsch","state":"cancelled"},{"subject":"Kunst","state":"regular"}]}"""
+        val exam = """"exams":[{"subject":"Mathematik","kind":"Klausur 1","room":""}]"""
+        fun school(more: String, missing: String = "") = overview(ok("""{"days":[{"date":"$today","lessons":[$trip]$more}]$missing}"""))
+        assertEquals("""{"ok":true,"date":"$today","lessons":[$trip],$exam,"alarm":null}""", school(",$exam").ask().json().toString())
+        assertEquals("Übersicht für ${day()}. Schule von 08:00 Uhr bis 13:00 Uhr: Ausflug. Es entfällt: Deutsch. Klausur ohne Uhrzeit: Mathematik. Android meldet keinen nächsten Wecker.", answer().text)
+        assertEquals("""{"exams":"failed"}""", school("", ""","missing":{"exams":"failed"}""").ask().json().getJSONObject("missing").toString())
+        assertTrue(answer().text, answer().text.endsWith("Nicht verfügbar: Klausuren."))
+        school("", ""","missing":{"exams":"denied"}""")
+        assertTrue("a school that never shares them is not worth a word every day", "Klausuren" !in answer().text)
     }
 
     @Test fun withoutAnyPartThereIsNoOverview() {

@@ -6,7 +6,8 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 enum class LessonState { REGULAR, CANCELLED, CHANGED, IRREGULAR, EXAM }
-data class UntisLesson(val date: LocalDate, val start: LocalTime, val end: LocalTime, val subject: String, val room: String, val teacher: String, val klasse: String, val state: LessonState, val info: String)
+/** [short]: the subject's short name, when it has a longer one in [subject]. */
+data class UntisLesson(val date: LocalDate, val start: LocalTime, val end: LocalTime, val subject: String, val room: String, val teacher: String, val klasse: String, val state: LessonState, val info: String, val short: String = "")
 data class UntisHomework(val subject: String, val dueDate: LocalDate?, val text: String, val completed: Boolean)
 data class UntisExam(val date: LocalDate, val start: LocalTime?, val end: LocalTime?, val subject: String, val name: String, val rooms: String)
 
@@ -63,7 +64,8 @@ object UntisParse {
                 else -> LessonState.REGULAR
             }
             val info = listOf(o.optString("substText"), o.optString("lstext"), o.optString("info")).map { it.trim() }.filter { it.isNotEmpty() }.distinct().joinToString(" · ").take(160)
-            out += UntisLesson(date, start, end, names(o.optJSONArray("su"), true).ifBlank { names(o.optJSONArray("su")) }, names(o.optJSONArray("ro")), names(o.optJSONArray("te")), names(o.optJSONArray("kl")), state, info)
+            val short = names(o.optJSONArray("su")); val subject = names(o.optJSONArray("su"), true).ifBlank { short }
+            out += UntisLesson(date, start, end, subject, names(o.optJSONArray("ro")), names(o.optJSONArray("te")), names(o.optJSONArray("kl")), state, info, short.takeIf { it != subject }.orEmpty())
         }
         return out.sortedWith(compareBy({ it.date }, { it.start }))
     }
