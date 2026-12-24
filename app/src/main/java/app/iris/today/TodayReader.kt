@@ -77,7 +77,7 @@ internal class TodayReader(
             if (wait == null) { put(lookup.part) { Reading.Unreadable(Reading.Why.NO_ACCESS, it.known()) }; return }
             delay(wait)
             pace.asks()
-            work.launch { ask(lookup); if ((_today.value[lookup.part] as? Reading.Unreadable)?.why == Reading.Why.NOT_REACHED) pace.missed() }.join()
+            work.launch { ask(lookup); pace.heard((_today.value[lookup.part] as? Reading.Unreadable)?.why != Reading.Why.NOT_REACHED) }.join()
         }
     }
 

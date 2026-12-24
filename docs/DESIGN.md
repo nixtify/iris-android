@@ -248,7 +248,7 @@ Was als Nächstes kommt (`UpNext`, ohne Android und nur aus Daten, Uhrzeit und Z
   eingerichtet ist und nicht gelesen werden konnte, steht als eigene Zeile da, mit dem Stand von vorher, wenn es einen gibt.
 - Die Daten kommen aus denselben Fähigkeiten, die auch das Modell fragt (`Lookup`), Teil für Teil: Ein langsamer Server
   hält die anderen nicht auf. Gelesen wird nur, solange Heute zu sehen ist: die Schule höchstens alle 30, ein
-  Aufgabenserver höchstens alle 10 Minuten (`Pace`), nach einem Netzfehler wieder nach 2. Eine abgelehnte Anmeldung versucht Heute nicht noch einmal,
+  Aufgabenserver höchstens alle 10 Minuten (`Pace`), ohne Antwort wieder nach 2 und dann jedes Mal nach doppelt so vielen. Eine abgelehnte Anmeldung versucht Heute nicht noch einmal,
   bevor eine andere gespeichert ist, denn sonst könnte der Server das Konto sperren.
 
 **Eingeklappt** (Kopfleiste, 64 dp): Wettersymbol, Temperatur, das nächste Ereignis in einer Zeile (abgeschnitten mit

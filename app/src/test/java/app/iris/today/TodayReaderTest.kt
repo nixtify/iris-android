@@ -151,6 +151,21 @@ class TodayReaderTest {
         advanceTimeBy(29.minutes); day.settle(); assertEquals("and then every half hour again", 2, schoolAsked())
     }
 
+    /** Every question is a login. A school that lets nobody read must not get one every two minutes. */
+    @Test fun aSchoolThatNeverAnswersIsAskedLessAndLess() = stage { day ->
+        answers["school.timetable"] = { HostResult.Failed(Code.FAILED) }
+        day.look()
+        val times = mutableListOf(0)
+        for (minute in 1..120) { advanceTimeBy(1.minutes); day.settle(); if (schoolAsked() > times.size) times += minute }
+        assertEquals("after 2, 4, 8, 16 and then 30 minutes", listOf(0, 2, 6, 14, 30, 60, 90, 120), times)
+        answers["school.timetable"] = { lessons() }
+        advanceTimeBy(30.minutes); day.settle()
+        answers["school.timetable"] = { HostResult.Failed(Code.FAILED) }
+        advanceTimeBy(30.minutes); day.settle(); val before = schoolAsked()
+        advanceTimeBy(2.minutes + 1.seconds); day.settle()
+        assertEquals("an answer begins anew", before + 1, schoolAsked())
+    }
+
     @Test fun whatFailsOnThePhoneIsNamedAndTheRestGoesOn() = stage { day ->
         timers = listOf(DayEntry(Part.TIMERS, "Nudeln", Time.At(at("07:10"))))
         val looking = day.look()
