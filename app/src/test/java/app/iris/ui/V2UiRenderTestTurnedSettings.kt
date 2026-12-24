@@ -1,6 +1,7 @@
 package app.iris.ui
 
 import android.app.Application
+import android.view.WindowManager
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -43,6 +44,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
 import org.stypox.dicio.iris.lumo.LumoPreferences
 import org.stypox.dicio.iris.provider.CloudProviderId
 import org.stypox.dicio.iris.provider.IrisCloudPreferences
@@ -57,7 +59,7 @@ class V2UiRenderTestTurnedSettings {
     private val phone by lazy { StateRestorationTester(compose) }
 
     /** The page asks about a saved key when it opens. Here nobody answers, and nothing leaves the test. */
-    @Before fun setUp() { KeyCheck.clientForTests = OkHttpClient.Builder().addInterceptor { throw IOException("no route") }.build() }
+    @Before fun setUp() { IrisCloudPreferences.setAiRules(context, ""); KeyCheck.clientForTests = OkHttpClient.Builder().addInterceptor { throw IOException("no route") }.build() }
     @After fun tearDown() { KeyCheck.clientForTests = null }
 
     private fun settle() { compose.waitForIdle(); compose.mainClock.advanceTimeBy(2000); compose.waitForIdle() }
@@ -116,6 +118,7 @@ class V2UiRenderTestTurnedSettings {
         val model = ServicesViewModel(context)
         show { registry = LocalSaveableStateRegistry.current; section(model) }
         compose.onNode(hasClickAction() and hasText(row)).performClick(); settle()
+        assertTrue("in no screenshot", ShadowDialog.getLatestDialog().window!!.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
         others.forEach { (label, text) -> field(label).performTextReplacement(text) }
         field("Passwort").performTextReplacement("geheim-123"); settle()
         val saved = compose.runOnIdle { registry!!.performSave().toString() }
