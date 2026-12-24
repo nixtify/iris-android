@@ -20,7 +20,8 @@ Suche und "⋮" stehen in der Leiste.
 ## Eine Liste
 
 - **Kopf** in der Farbe der Liste, mit offenen und überfälligen Einträgen. Suche, Sortierung und "⋮" (umbenennen, Farbe, neuer
-  Abschnitt, auswählen, löschen) sind Symbole in der Leiste. Das Sortierfenster ist dasselbe wie bei den Notizen.
+  Abschnitt, auswählen, löschen) sind Symbole in der Leiste. Das Sortierfenster hat denselben Aufbau
+  wie bei den Notizen, die Auswahl steht unter "Sortieren".
 - **Aufbau:** Einträge ohne Abschnitt, dann jeder Abschnitt mit Name und offenen Einträgen, ganz unten "Erledigt",
   eingeklappt. Eine Abschnittszeile ist 48 dp hoch und klappt als Ganzes. Ein leerer Abschnitt bleibt sichtbar.
 - **Es gibt keine eigene Einkaufsansicht.** Der Einkauf ist dieselbe Liste, in der Menge und Vermerk gesetzt sind und die
@@ -32,7 +33,8 @@ Suche und "⋮" stehen in der Leiste.
 - **Menge und Einheit** stehen vor dem Titel in derselben Schrift: "2 kg Mehl". So liest man es auf einem Zettel.
 - **Zweite Zeile** (`bodySmall`) in fester Reihenfolge: Vermerk, Fälligkeit, Priorität, Schlagworte. Sie bricht um statt
   abzuschneiden. Hat der Eintrag eine Erinnerung (ab 2.6), ersetzt die Glocke das Kalender-Symbol.
-- **Fälligkeit** in Worten, solange sie kurz sind ("Heute", "Morgen, 08:00", Wochentag bis sechs Tage), sonst als Datum.
+- **Fälligkeit** in Worten, solange sie kurz sind ("Heute", "Morgen, 08:00", Wochentag bis sechs Tage), sonst als Datum, in
+  einem anderen Jahr mit Jahreszahl.
 - **Überfällig** heißt es auch: eigenes Symbol, das Wort "Überfällig" und `error`.
 - **Priorität** hat Zeichen, Wort und Farbe: doppelter Pfeil hoch, "Hoch" (Orange); Pfeil hoch, "Mittel" (Gelb); Pfeil
   runter, "Niedrig" (Blau). Die Farbe trägt nur das Zeichen. Rot bleibt Überfälligem vorbehalten, sonst sähen zwei
@@ -41,7 +43,10 @@ Suche und "⋮" stehen in der Leiste.
   lassen sie sich abhaken [vorläufig 13]. Erledigte bleiben bei ihrer Aufgabe und wandern nicht nach unten. Der
   Core erlaubt Unteraufgaben von Unteraufgaben: Die Zahl zählt alle darunter, eingerückt wird höchstens zweimal (je 32 dp),
   damit auf 320 dp Platz für den Titel bleibt.
-- **Tippflächen:** Der Haken hat 48 × 48 dp, der Rest der Zeile öffnet die Einzelheiten. Wischen nach links löscht (`OrionSwipeRow`) [Bestand].
+- **Tippflächen:** Der Haken hat 48 × 48 dp, der Rest der Zeile öffnet die Einzelheiten.
+- **Wischen nach links** löscht sofort (`OrionSwipeRow`) [Bestand], ohne Frage, denn "Rückgängig" holt alles zurück.
+  Unteraufgaben gehen mit, und die Snackbar sagt es: "Referat über Gezeiten und 3 Unteraufgaben gelöscht". Der Core verlangt das ausdrücklich
+  (`with_subtasks`). Dasselbe gilt für Löschen in der Auswahl und in den Einzelheiten.
 - **TalkBack** liest eine Zeile als einen Satz: "Vokabeln Unit 4, überfällig seit 18. Dezember, Priorität hoch, nicht
   erledigt". Aktionen: Verschieben nach …, Löschen, Unteraufgaben zeigen.
 
@@ -60,6 +65,19 @@ Eine Snackbar mit "Rückgängig" fasst zusammen ("3 erledigt").
   Einträge rücken nach oben, und das Fenster sagt es vorher.
 - Ist der Name einer Liste oder eines Abschnitts vergeben, steht das als Satz am Feld.
 - Leer: `OrionEmptyState`, in der Übersicht "Noch keine Liste", in einer Liste "Hier ist noch nichts" über dem Feld.
+
+### Sortieren
+
+| Wonach | Zuerst | Umgekehrt |
+|---|---|---|
+| Manuell | keine Richtung | |
+| Fällig | "Früheste zuerst" | "Späteste zuerst" |
+| Priorität | "Wichtigste zuerst" | "Unwichtigste zuerst" |
+| Titel | "A bis Z" | "Z bis A" |
+| Erstellt | "Neueste zuerst" | "Älteste zuerst" |
+
+Die mittlere Spalte gilt, wenn man neu wählt. Einträge ohne Fälligkeit oder Priorität stehen in beiden Richtungen am Ende, so
+sortiert der Core. Die Wahl gilt für diese Liste, in jedem Abschnitt und bei Unteraufgaben. Die Abschnitte behalten ihre Reihenfolge.
 
 ### Hinzufügen
 

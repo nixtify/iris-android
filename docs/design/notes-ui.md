@@ -22,12 +22,18 @@ verweist auf die Tabelle in Abschnitt 13. Die Bilder sind Compose-Renderings aus
   Notizen" bei null), Pfeil. Der Kopf zählt genauso.
 - **Notizzeile:** Titel (`titleMedium`, höchstens zwei Zeilen), erste Textzeile ohne Markdown-Zeichen (eine Zeile), dann
   Datum und Schlagworte. Das Datum ist das, nach dem sortiert wird: bei "Erstellt" das der Anlage, sonst das der Änderung.
+- **Datum in Worten:** heute mit Uhrzeit ("Heute, 14:20"), dann "Gestern", davor bis sechs Tage zurück der Wochentag
+  ("Montag"), sonst Tag und Monat ("17. Dezember"), in einem anderen Jahr mit Jahreszahl. Tage zählen nach dem Kalender der
+  Person, nicht nach 24 Stunden.
+- **Wischen nach links** löscht eine Notiz sofort, wie heute (`OrionSwipeRow`) [Bestand], mit "Rückgängig" in der Snackbar.
+  Bei einem Ordner auch, nur fragt ein voller vorher, mit der Anzahl; bis zur Antwort steht seine Zeile wieder da.
 - **Anlegen:** Der Knopf "Neue Notiz" legt im offenen Ordner an und öffnet gleich das Bearbeiten.
 - **Leerer Ordner:** `OrionEmptyState` mit "Hier ist noch nichts" und dem Knopf.
 
 **Sortieren** öffnet unten ein Fenster: wonach, darunter die Richtung in Worten, die zur Wahl passen ("Neueste zuerst" /
 "Älteste zuerst", "A bis Z" / "Z bis A"). Bei "Manuell" fehlt die Richtung. Eine Wahl wirkt sofort und gilt für diesen
-Ordner. Griffe zum Ziehen erscheinen nur bei "Manuell"; TalkBack hat dort "Nach oben" und "Nach unten".
+Ordner. Ganz oben im Baum gibt es keinen Ordner, der sie speichern könnte: Dort merkt sie sich die App, anfangs "Geändert, neueste
+zuerst". Wer neu wählt, beginnt bei Name mit "A bis Z", bei Erstellt und Geändert mit "Neueste zuerst". Griffe zum Ziehen erscheinen nur bei "Manuell"; TalkBack hat dort "Nach oben" und "Nach unten".
 
 | Suche | Auswahl | 320 dp, 160 % Schrift |
 |---|---|---|
