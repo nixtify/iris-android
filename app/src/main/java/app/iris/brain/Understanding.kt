@@ -2,8 +2,10 @@ package app.iris.brain
 
 import org.json.JSONObject
 
-/** The network's answer for one sentence: the act (a function or a context operation) and every head, each with its confidence. */
-/** [rulesOut]: the sentence names what is not meant ("nicht die erste"). The core says so, the network does not hear it. */
+/**
+ * The network's answer for one sentence: the act (a function or a context operation) and every head, each with its confidence.
+ * [rulesOut]: the sentence names what is not meant ("nicht die erste"). The core says so, the network does not hear it.
+ */
 class Understanding(val acts: List<Scored>, val heads: Map<String, Scored>, val rulesOut: Boolean = false) {
     data class Scored(val label: String, val p: Float)
     val act: Scored get() = acts.first()
