@@ -255,7 +255,7 @@ fun OrionPageHero(icon: ImageVector, title: String, desc: String, accent: Color,
                 OrionSpinner(shape, fg.copy(.16f), 72.dp, periodMs = 18_000)
                 Icon(icon, null, Modifier.size(34.dp), tint = fg)
             }
-            Text(title, Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp), style = MaterialTheme.typography.displaySmallEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp), style = MaterialTheme.typography.displaySmallEmphasized, maxLines = 3, overflow = TextOverflow.Ellipsis)
             if (desc.isNotEmpty()) Text(desc, Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp), style = MaterialTheme.typography.bodyLarge, color = cs.onSurfaceVariant)
         }
     }

@@ -1,22 +1,16 @@
 package app.iris.ui.persona
 
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.iris.ui.serviceName
 import com.anisync.android.R
-import com.anisync.android.presentation.settings.SettingsBlock
 import com.anisync.android.presentation.settings.SettingsGroup
 import com.anisync.android.presentation.settings.SettingsScreenScaffold
 import com.anisync.android.presentation.settings.settingsLook
@@ -34,23 +28,16 @@ fun PersonaTextScreen(onBackClick: () -> Unit, modifier: Modifier = Modifier, vi
         if (state != null) {
             SelectionContainer {
                 SettingsGroup {
-                    Part(state.persona.name, state.persona.text)
+                    PartItem(state.persona.name, state.persona.text)
                     state.persona.dials.forEach { dial ->
                         val step = dial.steps[state.step(dial)]
                         // a step without a text sends nothing
-                        if (step.text.isNotEmpty()) Part(stringResource(R.string.persona_text_step, dial.label, step.label), step.text)
+                        if (step.text.isNotEmpty()) PartItem(stringResource(R.string.persona_text_step, dial.label, step.label), step.text)
                     }
-                    Part(stringResource(R.string.persona_section_address), state.personas.addresses.getValue(state.address))
+                    PartItem(stringResource(R.string.persona_section_address), state.personas.addresses.getValue(state.address))
                 }
             }
             SmallPrint(stringResource(R.string.persona_text_rules, state.persona.tokensMax))
         }
     }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun Part(title: String, text: String) = SettingsBlock(contentPadding = PaddingValues(16.dp)) {
-    Text(title, style = MaterialTheme.typography.titleSmallEmphasized, color = MaterialTheme.colorScheme.primary)
-    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
 }

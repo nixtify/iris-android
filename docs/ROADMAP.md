@@ -83,7 +83,7 @@ hier ein.
 | Rückgängig im Gespräch (2.1d1, Teil 1) | nimmt alles zurück, was die letzte Bitte geändert hat, mit und ohne Modell, auch was nach einem Ja geschah. Was keinen Rückweg hat, wird genannt, und nichts Älteres geht an seiner Stelle. Hat der Nutzer einen Eintrag seitdem geändert, bleibt alles, wie es ist |
 | Wiederholungen ohne Modell (1.25) | "jeden Tag außer Sonntag" lässt den Sonntag aus, "jeden Montag" und "montags" wiederholen sich. Ein Rhythmus, den Iris nicht stellen kann, stellt nichts und wird genannt |
 | Fremder Text und das Gedächtnis (1.18) | "Merk dir …" läuft ohne Rückfrage. Hat Iris in diesem Gespräch schon etwas nachgesehen oder hat das Handy geantwortet, fragt sie vor dem Merken, auch noch Züge später (Core #43, #48, #51, App 1.18b). Fällt das Modell nach einem Nachsehen aus, übernimmt das Handy; nur nach einer Änderung nicht. Was Iris sich merken soll, ersetzt, kürzt und verdrängt nichts mehr: Zu langes (über 140 Zeichen) und ein volles Gedächtnis (40 Einträge) meldet sie, ebenso die Gedächtnis-Seite (1.18c). Ob ein echtes Modell einem Satz aus einer Nachricht folgt, ist nicht gemessen |
-| Persönlichkeit (1.13) | Charakter-Pakete im Core (Iris und Tilvar), jedes mit eigenen Reglern in benannten Stufen. Einstellungen › Persönlichkeit baut sich aus dem Paket: Charakter, Regler (darunter der Eigenwille), Anrede, Text ansehen, Zurücksetzen. Die Wahl geht mit jeder Frage an das Modell und wirkt ab der nächsten Nachricht. Modelle, die nur reden, lesen den Charakter nicht; die Seite sagt das. Offline spricht weiter `PersonaPack.kt` mit festen Sätzen. Es fehlen Import (1.21) und Haltung (C4). Wie deutlich ein echtes Modell die Stufen trifft und die Seite auf einem Gerät sind noch nicht geprüft |
+| Persönlichkeit (1.13) | Charakter-Pakete im Core (Iris und Tilvar), jedes mit eigenen Reglern in benannten Stufen. Einstellungen › Persönlichkeit baut sich aus dem Paket: Charakter, Regler (darunter der Eigenwille), Anrede, Text ansehen, Zurücksetzen. Dazu eigene Charaktere als eine Textdatei oder aus der Zwischenablage (1.21): Die Vorschau zeigt vorher jedes Wort in jeder Sprache, beim Ersetzen mit dem alten Text daneben; Fehler stehen als Liste da, mit Regler und Stufe. Ein importierter Charakter ändert nur Worte. Rechte, Bestätigungen und Werkzeuge bleiben, und solange er spricht, fragt Iris immer nach, bevor sie sich etwas merkt. Die Wahl geht mit jeder Frage an das Modell und wirkt ab der nächsten Nachricht. Modelle, die nur reden, lesen den Charakter nicht; die Seite sagt das. Offline spricht weiter `PersonaPack.kt` mit festen Sätzen. Es fehlen Export und Haltung (C4). Wie deutlich ein echtes Modell die Stufen trifft und die Seite auf einem Gerät sind noch nicht geprüft |
 | Modellwahl | vier Tiers (Blitz, Standard, Max, Privat) mit je einem Modell; Venice-Denkstufe pro Modell einstellbar (aus oder eine Stufe aus dem Katalog) |
 | Recherche | Tool `research.ask`, führt die App aus (bisher Lumo) |
 | Tasks.org | nur lesen über die alte Schnittstelle, anlegen über Teilen-Intent |
@@ -209,8 +209,8 @@ Ein Zug ist kein Paar aus Frage und Antwort mehr, sondern ein Strom von Ereignis
   - Dazu das Beziehungsgedächtnis (gemeinsame Geschichte, Running Gags) als Gedächtnis-Datei. Stimmung als
     optionales Feld an `say` für den späteren Avatar, nicht als Text in der Antwort.
 - C5. `PersonaPack.kt` mit den festen Sätzen bleibt nur für die Offline-Antworten des Brain.
-- C6. Einstellungen › Persönlichkeit: Paket wählen, Regler, Anrede, Text ansehen, Zurücksetzen (1.13). Es fehlen: Text ändern,
-  Haltung, Pakete als Datei importieren (1.21) und exportieren.
+- C6. Einstellungen › Persönlichkeit: Paket wählen, Regler, Anrede, Text ansehen, Zurücksetzen (1.13), Pakete als Datei
+  importieren, ersetzen und löschen (1.21). Es fehlen: Text ändern, Haltung, Pakete exportieren.
 
 ### D. Arbeitsbereich: Notizen, Listen, Erinnerungen, Timer (Core-Daten, Android-UI)
 

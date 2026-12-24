@@ -41,4 +41,101 @@
     <string name="persona_lost_dial">The slider “%1$s” no longer exists.</string>
     <string name="persona_lost_character">“%1$s” no longer exists. %2$s speaks now.</string>
     <string name="persona_unavailable">The characters cannot be loaded on this device.</string>
+    <string name="persona_is_imported">Imported</string>
+    <string name="persona_no_dials_imported">No sliders · imported</string>
+    <plurals name="persona_dials_imported">
+        <item quantity="one">%d slider · imported</item>
+        <item quantity="other">%d sliders · imported</item>
+    </plurals>
+    <plurals name="persona_dial_count">
+        <item quantity="one">%d slider</item>
+        <item quantity="other">%d sliders</item>
+    </plurals>
+    <plurals name="persona_faults">
+        <item quantity="one">%d mistake</item>
+        <item quantity="other">%d mistakes</item>
+    </plurals>
+    <!-- Import (package 1.21) -->
+    <string name="persona_import">Import</string>
+    <string name="persona_import_desc">Choose a file or paste a text</string>
+    <string name="persona_import_count">%1$d of %2$d imported</string>
+    <string name="persona_template">Copy template</string>
+    <string name="persona_template_desc">To fill in, also by an AI</string>
+    <string name="persona_template_copied">Template copied</string>
+    <string name="persona_import_title">Import a character</string>
+    <string name="persona_import_file">Choose a file</string>
+    <string name="persona_import_file_desc">A text file ending in .iris-persona.toml</string>
+    <string name="persona_import_paste">Paste from the clipboard</string>
+    <string name="persona_import_paste_desc">The whole text of the file</string>
+    <string name="persona_import_empty">There is no text in the clipboard.</string>
+    <string name="persona_import_no_text">This file is not a text file.</string>
+    <string name="persona_import_unreadable">The file could not be opened.</string>
+    <string name="persona_import_not_kept">The character could not be saved. Is there enough storage left?</string>
+    <string name="persona_import_take_title">Add %1$s?</string>
+    <string name="persona_import_replace_title">Replace %1$s?</string>
+    <!-- %1$s: persona_dial_count -->
+    <string name="persona_import_size">%1$s, at most %2$d tokens per question</string>
+    <!-- %1$s: the service, as in ai_consent_what -->
+    <string name="persona_import_warning">This text goes to %1$s with every question. Only add text you have read. It can influence how Iris answers.</string>
+    <!-- %1$s: the name of a language -->
+    <string name="persona_import_text_in">The whole text · %1$s</string>
+    <string name="persona_import_default">%1$s · default</string>
+    <string name="persona_import_no_addition">Adds nothing to the text.</string>
+    <string name="persona_import_menu">Only in the menu: %1$s</string>
+    <string name="persona_import_menu_example">Only in the menu: %1$s Example: %2$s</string>
+    <string name="persona_import_may_decline">On this step the character may turn down a joke, a story or a role play.</string>
+    <string name="persona_import_back_to_default">%1$s goes back to its default, because its steps have changed.</string>
+    <string name="persona_import_rules">Fixed rules that hold for every character follow. Sending and deleting always need your yes. With an imported character, so does everything Iris is to remember.</string>
+    <string name="persona_import_cancel">Cancel</string>
+    <string name="persona_import_take">Add</string>
+    <string name="persona_import_replace">Replace</string>
+    <string name="persona_import_full">Delete a character first to make room.</string>
+    <string name="persona_import_taken">%1$s was added</string>
+    <string name="persona_import_replaced">%1$s was replaced</string>
+    <string name="persona_import_use">Use now</string>
+    <string name="persona_change_new">New</string>
+    <string name="persona_change_changed">Changed</string>
+    <string name="persona_change_removed">Removed</string>
+    <string name="persona_change_before">Before: %1$s</string>
+    <string name="persona_delete">Delete</string>
+    <string name="persona_delete_title">Delete %1$s?</string>
+    <string name="persona_delete_speaks">%1$s speaks again after that.</string>
+    <string name="persona_delete_desc">The text and the position of the sliders are lost.</string>
+    <string name="persona_broken">Cannot be loaded</string>
+    <string name="persona_broken_speaks">%1$s cannot be loaded. Until then, %2$s speaks.</string>
+    <string name="persona_broken_why">View</string>
+    <string name="persona_broken_title">%1$s cannot be loaded</string>
+    <string name="persona_faults_title">Not finished yet</string>
+    <string name="persona_faults_copy">Copy</string>
+    <string name="persona_faults_copy_desc">To hand to whoever wrote the text, also an AI</string>
+    <!-- The mistakes: where, then what. What stands in quotation marks is written like this in the file. -->
+    <string name="persona_fault_at_file">The file</string>
+    <string name="persona_fault_at_line">Line %1$d</string>
+    <string name="persona_fault_at_dial">Slider “%1$s”</string>
+    <string name="persona_fault_at_step">Slider “%1$s”, step %2$d</string>
+    <string name="persona_fault_syntax">This line cannot be read. The reader says: %1$s</string>
+    <string name="persona_fault_missing">“%1$s” is missing.</string>
+    <string name="persona_fault_empty">“%1$s” is empty.</string>
+    <string name="persona_fault_unknown">“%1$s” does not belong here. Perhaps it is misspelt.</string>
+    <string name="persona_fault_kind">“%1$s” must be %2$s.</string>
+    <string name="persona_fault_address">“%1$s” must be \"informal\" or \"formal\".</string>
+    <string name="persona_fault_language">“%1$s” is no language code such as \"de\" or \"en\".</string>
+    <string name="persona_fault_unlisted">“%1$s” is in a language that “languages” does not list.</string>
+    <string name="persona_fault_id">“%1$s” has characters that are not allowed there. For the character, a to z, 0 to 9 and - are, for a slider a to z and _.</string>
+    <string name="persona_fault_twice">“%1$s” is there twice.</string>
+    <string name="persona_fault_too_long">“%1$s” has %2$d characters, at most %3$d are allowed.</string>
+    <string name="persona_fault_range">“%1$s” is %2$d, allowed are %3$d to %4$d.</string>
+    <string name="persona_fault_lines">“%1$s” has to stay on one line.</string>
+    <string name="persona_fault_hidden">“%1$s” has a character that nobody can see (%2$s).</string>
+    <string name="persona_fault_gap">“%1$s” has too many blank lines or spaces one after the other.</string>
+    <string name="persona_fault_budget">“%1$s” is too long: with the longest step of each slider about %2$d tokens, at most %3$d are allowed.</string>
+    <string name="persona_fault_taken">A character that comes with Iris has this “id”. Choose another one.</string>
+    <string name="persona_fault_too_big">The text is too large. At most %1$d KB are allowed.</string>
+    <string name="persona_fault_too_many">At most %1$d characters can be imported.</string>
+    <string name="persona_fault_other">Something is wrong with “%1$s” (%2$s).</string>
+    <string name="persona_kind_text">a text in quotation marks</string>
+    <string name="persona_kind_number">a whole number from 0</string>
+    <string name="persona_kind_switch">true or false</string>
+    <string name="persona_kind_list">a list</string>
+    <string name="persona_kind_table">a table</string>
 </resources>

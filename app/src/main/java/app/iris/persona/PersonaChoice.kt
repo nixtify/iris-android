@@ -28,16 +28,23 @@ object PersonaChoice {
 
     private fun prefs(context: Context): SharedPreferences = context.applicationContext.getSharedPreferences("iris-persona", Context.MODE_PRIVATE)
 
-    /** `persona` of the core's `agent_turn`; empty as long as nobody chose anything. */
+    /**
+     * `persona` of the core's `agent_turn`; empty as long as nobody chose anything. The core knows an imported character once it was given
+     * the files, so this loads it: not for the main thread. While it does not take the chosen one, the standard character speaks as it is set.
+     */
     fun request(context: Context): JSONObject {
-        val chosen = chosen(context) ?: return JSONObject()
-        val setting = setting(context, chosen.id)
-        return JSONObject().put("id", chosen.id)
+        val chosen = chosen(context)?.id ?: return JSONObject()
+        val id = if (ImportedPersonas.ready(context).any { it.stored.id == chosen }) Personas.load(context, "").standard.id else chosen
+        val setting = setting(context, id)
+        return JSONObject().put("id", id)
             .apply { setting.address?.let { put("address", it.id) } }
             .put("dials", JSONObject(setting.dials.mapValues { it.value.step }))
     }
 
-    /** The character that speaks. [settle] comes first, so that a chosen one is still there. */
+    /** The chosen character while the core does not take it; the standard one speaks until it does again. */
+    fun broken(context: Context, personas: Personas): BrokenPersona? = chosen(context)?.let { chosen -> personas.broken.firstOrNull { it.stored.id == chosen.id } }
+
+    /** The character that speaks. [settle] comes first, so that a chosen one is still there, or [broken]. */
     fun speaker(context: Context, personas: Personas): Persona = personas.get(chosen(context)?.id) ?: personas.standard
 
     /** [persona] speaks from the next request on. */
@@ -55,18 +62,45 @@ object PersonaChoice {
             setting.dials.filter { (id, at) -> persona.dials.none { it.id == id && it.default == at.step } },
         )
         choose(context, persona)
-        prefs(context).edit().apply { if (own == PersonaSetting()) remove(SETTING + persona.id) else putString(SETTING + persona.id, write(own).toString()) }.apply()
+        keep(context, persona.id, own)
     }
+
+    private fun keep(context: Context, id: String, own: PersonaSetting) =
+        prefs(context).edit().apply { if (own == PersonaSetting()) remove(SETTING + id) else putString(SETTING + id, write(own).toString()) }.apply()
+
+    /**
+     * The imported character [now] took the place of [before], null when nobody knows any more what that was. A dial stays where it stands
+     * if it has as many steps as before; otherwise the number of a step says nothing about what the user meant.
+     */
+    @Synchronized
+    fun replaced(context: Context, before: Persona?, now: Persona) {
+        val setting = setting(context, now.id)
+        val kept = setting.dials.filterKeys { it !in turnedBack(setting, before, now) }
+        if (kept != setting.dials) keep(context, now.id, setting.copy(dials = kept))
+    }
+
+    /** The dials in [setting] that [replaced] puts back on their default, by id. */
+    fun turnedBack(setting: PersonaSetting, before: Persona?, now: Persona): Set<String> = setting.dials.keys.filterTo(mutableSetOf()) { id ->
+        fun steps(of: Persona?) = of?.dials?.firstOrNull { it.id == id }?.steps?.size
+        steps(now) == null || steps(now) != steps(before)
+    }
+
+    /** The user deleted the imported character [id]: its settings go with it, and if it spoke, the standard one does now. */
+    @Synchronized
+    fun forget(context: Context, id: String) =
+        prefs(context).edit().remove(SETTING + id).apply { if (chosen(context)?.id == id) remove(CHOSEN) }.apply()
 
     /**
      * Drops what the user had chosen and [personas] no longer have, and remembers it for the notice on the page ([lost]). Without this the
      * core would leave the same thing out of every request, and the page would show a position that does not count. The standard character
      * that takes over is chosen when it has settings of its own: they show on the page, so they have to be in the [request] too.
+     * A chosen character that is [broken] is still there and stays chosen.
      */
     @Synchronized
     fun settle(context: Context, personas: Personas) {
         val gone = mutableListOf<PersonaLoss>()
-        chosen(context)?.takeIf { personas.get(it.id) == null }?.let {
+        val broken = broken(context, personas)
+        chosen(context)?.takeIf { broken == null && personas.get(it.id) == null }?.let {
             gone += PersonaLoss(PersonaLoss.What.CHARACTER, it.name)
             prefs(context).edit().remove(CHOSEN).apply()
         }
@@ -82,7 +116,8 @@ object PersonaChoice {
             false
         }
         if (gone.isEmpty()) return
-        if (setting != PersonaSetting()) set(context, persona, setting.copy(dials = kept))
+        if (broken != null) keep(context, persona.id, setting.copy(dials = kept))
+        else if (setting != PersonaSetting()) set(context, persona, setting.copy(dials = kept))
         val all = (lost(context) + gone).distinct()
         prefs(context).edit().putString(LOST, JSONArray(all.map { JSONObject().put("what", it.what.name).put("name", it.name) }).toString()).apply()
     }

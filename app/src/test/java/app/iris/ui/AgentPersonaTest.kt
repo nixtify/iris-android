@@ -31,7 +31,7 @@ class AgentPersonaTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val model = FakeModel(context)
     private lateinit var assistant: Assistant
-    private val personas by lazy { Personas.load("de") }
+    private val personas by lazy { Personas.load(context, "de") }
 
     @Before fun setUp() { Locale.setDefault(Locale.GERMAN); model.connect(); assistant = Assistant(context) }
     @After fun tearDown() { model.disconnect(); context.getSharedPreferences("iris-persona", Context.MODE_PRIVATE).edit().clear().commit() }

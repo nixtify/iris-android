@@ -41,4 +41,101 @@
     <string name="persona_lost_dial">Den Regler „%1$s“ gibt es nicht mehr.</string>
     <string name="persona_lost_character">„%1$s“ gibt es nicht mehr. Jetzt spricht %2$s.</string>
     <string name="persona_unavailable">Die Charaktere lassen sich auf diesem Gerät nicht laden.</string>
+    <string name="persona_is_imported">Importiert</string>
+    <string name="persona_no_dials_imported">Keine Regler · importiert</string>
+    <plurals name="persona_dials_imported">
+        <item quantity="one">%d Regler · importiert</item>
+        <item quantity="other">%d Regler · importiert</item>
+    </plurals>
+    <plurals name="persona_dial_count">
+        <item quantity="one">%d Regler</item>
+        <item quantity="other">%d Regler</item>
+    </plurals>
+    <plurals name="persona_faults">
+        <item quantity="one">%d Fehler</item>
+        <item quantity="other">%d Fehler</item>
+    </plurals>
+    <!-- Import (package 1.21) -->
+    <string name="persona_import">Importieren</string>
+    <string name="persona_import_desc">Datei wählen oder einfügen</string>
+    <string name="persona_import_count">%1$d von %2$d importiert</string>
+    <string name="persona_template">Vorlage kopieren</string>
+    <string name="persona_template_desc">Zum Ausfüllen, auch von einer KI</string>
+    <string name="persona_template_copied">Vorlage kopiert</string>
+    <string name="persona_import_title">Charakter importieren</string>
+    <string name="persona_import_file">Datei wählen</string>
+    <string name="persona_import_file_desc">Eine Textdatei mit der Endung .iris-persona.toml</string>
+    <string name="persona_import_paste">Aus der Zwischenablage einfügen</string>
+    <string name="persona_import_paste_desc">Den ganzen Text der Datei</string>
+    <string name="persona_import_empty">In der Zwischenablage ist kein Text.</string>
+    <string name="persona_import_no_text">Diese Datei ist keine Textdatei.</string>
+    <string name="persona_import_unreadable">Die Datei ließ sich nicht öffnen.</string>
+    <string name="persona_import_not_kept">Der Charakter ließ sich nicht speichern. Ist noch genug Speicher frei?</string>
+    <string name="persona_import_take_title">%1$s übernehmen?</string>
+    <string name="persona_import_replace_title">%1$s ersetzen?</string>
+    <!-- %1$s: persona_dial_count -->
+    <string name="persona_import_size">%1$s, höchstens %2$d Token je Frage</string>
+    <!-- %1$s: the service, as in ai_consent_what -->
+    <string name="persona_import_warning">Dieser Text geht bei jeder Frage an %1$s. Übernimm nur Text, den du gelesen hast. Er kann beeinflussen, wie Iris antwortet.</string>
+    <!-- %1$s: the name of a language -->
+    <string name="persona_import_text_in">Der ganze Text · %1$s</string>
+    <string name="persona_import_default">%1$s · Standard</string>
+    <string name="persona_import_no_addition">Fügt dem Text nichts hinzu.</string>
+    <string name="persona_import_menu">Nur im Menü: %1$s</string>
+    <string name="persona_import_menu_example">Nur im Menü: %1$s Beispiel: %2$s</string>
+    <string name="persona_import_may_decline">Auf dieser Stufe darf der Charakter einen Witz, eine Geschichte oder ein Rollenspiel ablehnen.</string>
+    <string name="persona_import_back_to_default">%1$s geht auf Standard zurück, weil sich die Stufen geändert haben.</string>
+    <string name="persona_import_rules">Danach folgen feste Regeln, die für jeden Charakter gelten. Senden und Löschen brauchen immer dein Ja. Bei einem importierten Charakter gilt das auch für alles, was Iris sich merken soll.</string>
+    <string name="persona_import_cancel">Abbrechen</string>
+    <string name="persona_import_take">Übernehmen</string>
+    <string name="persona_import_replace">Ersetzen</string>
+    <string name="persona_import_full">Lösch zuerst einen Charakter, um Platz zu schaffen.</string>
+    <string name="persona_import_taken">%1$s ist übernommen</string>
+    <string name="persona_import_replaced">%1$s ist ersetzt</string>
+    <string name="persona_import_use">Jetzt verwenden</string>
+    <string name="persona_change_new">Neu</string>
+    <string name="persona_change_changed">Geändert</string>
+    <string name="persona_change_removed">Entfernt</string>
+    <string name="persona_change_before">Vorher: %1$s</string>
+    <string name="persona_delete">Löschen</string>
+    <string name="persona_delete_title">%1$s löschen?</string>
+    <string name="persona_delete_speaks">Danach spricht wieder %1$s.</string>
+    <string name="persona_delete_desc">Der Text und die Stellung der Regler gehen verloren.</string>
+    <string name="persona_broken">Lässt sich nicht laden</string>
+    <string name="persona_broken_speaks">%1$s lässt sich nicht laden. Bis dahin spricht %2$s.</string>
+    <string name="persona_broken_why">Ansehen</string>
+    <string name="persona_broken_title">%1$s lässt sich nicht laden</string>
+    <string name="persona_faults_title">Noch nicht fertig</string>
+    <string name="persona_faults_copy">Kopieren</string>
+    <string name="persona_faults_copy_desc">Zum Weitergeben an den, der den Text geschrieben hat, auch an eine KI</string>
+    <!-- The mistakes: where, then what. What stands in quotation marks is written like this in the file. -->
+    <string name="persona_fault_at_file">Die Datei</string>
+    <string name="persona_fault_at_line">Zeile %1$d</string>
+    <string name="persona_fault_at_dial">Regler „%1$s“</string>
+    <string name="persona_fault_at_step">Regler „%1$s“, Stufe %2$d</string>
+    <string name="persona_fault_syntax">Diese Zeile lässt sich nicht lesen. Die Meldung dazu: %1$s</string>
+    <string name="persona_fault_missing">„%1$s“ fehlt.</string>
+    <string name="persona_fault_empty">„%1$s“ ist leer.</string>
+    <string name="persona_fault_unknown">„%1$s“ gehört hier nicht hin. Vielleicht ist es ein Tippfehler.</string>
+    <string name="persona_fault_kind">„%1$s“ muss %2$s sein.</string>
+    <string name="persona_fault_address">„%1$s“ muss \"informal\" (Du) oder \"formal\" (Sie) sein.</string>
+    <string name="persona_fault_language">„%1$s“ ist kein Sprachkürzel wie \"de\" oder \"en\".</string>
+    <string name="persona_fault_unlisted">„%1$s“ steht in einer Sprache, die in „languages“ fehlt.</string>
+    <string name="persona_fault_id">„%1$s“ hat Zeichen, die dort nicht gehen. Erlaubt sind beim Charakter a bis z, 0 bis 9 und -, bei einem Regler a bis z und _.</string>
+    <string name="persona_fault_twice">„%1$s“ kommt doppelt vor.</string>
+    <string name="persona_fault_too_long">„%1$s“ hat %2$d Zeichen, erlaubt sind höchstens %3$d.</string>
+    <string name="persona_fault_range">„%1$s“ ist %2$d, erlaubt sind %3$d bis %4$d.</string>
+    <string name="persona_fault_lines">„%1$s“ muss in einer Zeile stehen.</string>
+    <string name="persona_fault_hidden">„%1$s“ enthält ein Zeichen, das man nicht sieht (%2$s).</string>
+    <string name="persona_fault_gap">„%1$s“ hat zu viele leere Zeilen oder Leerzeichen hintereinander.</string>
+    <string name="persona_fault_budget">„%1$s“ ist zu lang: mit der längsten Stufe jedes Reglers etwa %2$d Token, erlaubt sind höchstens %3$d.</string>
+    <string name="persona_fault_taken">Diese „id“ gehört einem mitgelieferten Charakter. Nimm eine andere.</string>
+    <string name="persona_fault_too_big">Der Text ist zu groß. Erlaubt sind höchstens %1$d KB.</string>
+    <string name="persona_fault_too_many">Es lassen sich höchstens %1$d Charaktere importieren.</string>
+    <string name="persona_fault_other">Mit „%1$s“ stimmt etwas nicht (%2$s).</string>
+    <string name="persona_kind_text">ein Text in Anführungszeichen</string>
+    <string name="persona_kind_number">eine ganze Zahl ab 0</string>
+    <string name="persona_kind_switch">true oder false</string>
+    <string name="persona_kind_list">eine Liste</string>
+    <string name="persona_kind_table">eine Tabelle</string>
 </resources>

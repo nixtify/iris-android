@@ -1,16 +1,14 @@
 package app.iris.ui.persona
 
+import android.content.ClipData
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.core.updateTransition
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.CloudOff
@@ -20,26 +18,24 @@ import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.UnfoldMore
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Text
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -47,6 +43,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.iris.agent.NoModel
 import app.iris.persona.Address
+import app.iris.persona.BrokenPersona
 import app.iris.persona.Persona
 import app.iris.persona.PersonaLoss
 import com.anisync.android.R
@@ -55,7 +52,6 @@ import com.anisync.android.presentation.settings.SettingsGroup
 import com.anisync.android.presentation.settings.SettingsItem
 import com.anisync.android.presentation.settings.SettingsScreenScaffold
 import com.anisync.android.presentation.settings.SettingsSectionLabel
-import com.anisync.android.presentation.settings.components.SettingsPickerSheet
 import kotlinx.coroutines.launch
 
 /**
@@ -63,8 +59,12 @@ import kotlinx.coroutines.launch
  * so another character shows other sliders without new code.
  */
 @Composable
-fun PersonaScreen(onBackClick: () -> Unit, onOpenAi: () -> Unit, onOpenText: () -> Unit, modifier: Modifier = Modifier, viewModel: PersonaViewModel = hiltViewModel()) {
+fun PersonaScreen(
+    onBackClick: () -> Unit, onOpenAi: () -> Unit, onOpenText: () -> Unit, modifier: Modifier = Modifier,
+    viewModel: PersonaViewModel = hiltViewModel(), importer: PersonaImportViewModel = hiltViewModel(),
+) {
     val page by viewModel.state.collectAsStateWithLifecycle()
+    val import by importer.state.collectAsStateWithLifecycle()
     // the way to the AI settings and back changes whether a character is heard
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onAction(PersonaAction.Refresh) }
     val bar = remember { SnackbarHostState() }
@@ -72,7 +72,15 @@ fun PersonaScreen(onBackClick: () -> Unit, onOpenAi: () -> Unit, onOpenText: () 
     var choosing by rememberSaveable { mutableStateOf(false) }
     /** Whatever the user does next, "Undo" would now take that back as well. */
     fun act(action: PersonaAction) { bar.currentSnackbarData?.dismiss(); viewModel.onAction(action) }
+    val copy = rememberCopy()
+    fun copied(text: String, said: String) { copy(text); scope.launch { bar.showSnackbar(said) } }
+    ImportSaid(import, page as? PersonaUiState, bar, viewModel::onAction, importer::onAction)
 
+    when (val shown = import) {
+        is PersonaImport.Preview -> return PersonaPreviewScreen(shown, { importer.onAction(PersonaImportAction.Take) }, { importer.onAction(PersonaImportAction.Close) }, modifier)
+        is PersonaImport.Faulty -> return PersonaFaultsScreen(shown, copy, { importer.onAction(PersonaImportAction.Close) }, modifier)
+        PersonaImport.None, is PersonaImport.Failed, is PersonaImport.Taken -> {}
+    }
     SettingsScreenScaffold(stringResource(R.string.persona_title), onBackClick, modifier, bar = bar) {
         when (val state = page) {
             PersonaPage.Loading -> {}
@@ -80,10 +88,10 @@ fun PersonaScreen(onBackClick: () -> Unit, onOpenAi: () -> Unit, onOpenText: () 
             is PersonaUiState -> {
                 val done = stringResource(R.string.persona_reset_done, state.persona.name)
                 val undo = stringResource(R.string.local_undo)
-                Notices(state, onOpenAi) { act(PersonaAction.LossSeen) }
+                Notices(state, onOpenAi, { act(PersonaAction.LossSeen) }, { importer.onAction(PersonaImportAction.Explain(it)) })
                 SettingsSectionLabel(stringResource(R.string.persona_section_character))
                 SettingsGroup {
-                    SettingsItem(state.persona.name, { choosing = true }, subtitle = stringResource(R.string.persona_built_in), leadingContent = { Initial(state.persona) },
+                    SettingsItem(state.persona.name, { choosing = true }, subtitle = stringResource(if (state.persona.imported) R.string.persona_is_imported else R.string.persona_built_in), leadingContent = { Initial(state.persona.name) },
                         trailingContent = { Icon(Icons.Outlined.UnfoldMore, stringResource(R.string.persona_switch), tint = MaterialTheme.colorScheme.onSurfaceVariant) })
                 }
                 Settings(state, ::act)
@@ -101,19 +109,52 @@ fun PersonaScreen(onBackClick: () -> Unit, onOpenAi: () -> Unit, onOpenText: () 
                         })
                 }
                 SmallPrint(stringResource(R.string.persona_when))
-                if (choosing) SettingsPickerSheet(
-                    title = stringResource(R.string.persona_choose), items = state.personas.all, selected = state.persona,
-                    itemLabel = { it.name }, itemSubtitle = { size(it) }, itemLeading = { Initial(it) },
-                    onSelect = { choosing = false; act(PersonaAction.Choose(it)) }, onDismiss = { choosing = false },
+                val template = LocalResources.current
+                val said = stringResource(R.string.persona_template_copied)
+                if (choosing) PersonaPicker(
+                    state, onChoose = { choosing = false; act(PersonaAction.Choose(it)) }, onDelete = { act(PersonaAction.Delete(it)) },
+                    onImport = { choosing = false; importer.onAction(it) },
+                    onCopyTemplate = { choosing = false; copied(template.openRawResource(R.raw.persona_template).bufferedReader().use { it.readText() }, said) },
+                    onDismiss = { choosing = false },
                 )
             }
         }
     }
 }
 
+/** What came of an import, once the user is back on the page. A character that was taken does not speak by itself. */
+@Composable
+private fun ImportSaid(import: PersonaImport, page: PersonaUiState?, bar: SnackbarHostState, onPage: (PersonaAction) -> Unit, onImport: (PersonaImportAction) -> Unit) {
+    val scope = rememberCoroutineScope()
+    val said = when (import) {
+        is PersonaImport.Failed -> stringResource(import.why)
+        is PersonaImport.Taken -> stringResource(if (import.replaced) R.string.persona_import_replaced else R.string.persona_import_taken, import.name)
+        else -> return
+    }
+    val use = stringResource(R.string.persona_import_use)
+    LaunchedEffect(import) {
+        val taken = import as? PersonaImport.Taken
+        val speaks = taken != null && (page?.persona?.id == taken.id || page?.broken?.stored?.id == taken.id)
+        if (taken != null) onPage(PersonaAction.Reload)
+        scope.launch {
+            val answer = bar.showSnackbar(said, use.takeIf { taken != null && !speaks }, duration = SnackbarDuration.Long)
+            if (taken != null && answer == SnackbarResult.ActionPerformed) onPage(PersonaAction.Use(taken.id))
+        }
+        onImport(PersonaImportAction.Close)
+    }
+}
+
+/** Puts a text into the clipboard. */
+@Composable
+private fun rememberCopy(): (String) -> Unit {
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    return { text -> scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(text.take(20), text))) } }
+}
+
 /** What the user should know before the first slider: that nobody hears it now, or that an update took something away. */
 @Composable
-private fun Notices(state: PersonaUiState, onOpenAi: () -> Unit, onSeen: () -> Unit) {
+private fun Notices(state: PersonaUiState, onOpenAi: () -> Unit, onSeen: () -> Unit, onExplain: (BrokenPersona) -> Unit) {
     val silent = when (state.noModel) {
         null -> null
         NoModel.OFF -> R.string.persona_ai_off
@@ -121,6 +162,9 @@ private fun Notices(state: PersonaUiState, onOpenAi: () -> Unit, onSeen: () -> U
         NoModel.LUMO, NoModel.E2EE, NoModel.NO_TOOLS -> R.string.persona_ai_talks_only
     }
     if (silent != null) PersonaNotice(Icons.Outlined.CloudOff, stringResource(silent), stringResource(R.string.persona_ai_open), onOpenAi)
+    state.broken?.let { broken ->
+        PersonaNotice(Icons.Outlined.Info, stringResource(R.string.persona_broken_speaks, broken.stored.name, state.persona.name), stringResource(R.string.persona_broken_why)) { onExplain(broken) }
+    }
     if (state.lost.isNotEmpty()) PersonaNotice(Icons.Outlined.Info, state.lost.map { lossText(it, state.persona) }.joinToString("\n"), stringResource(android.R.string.ok), onSeen)
 }
 
@@ -151,19 +195,7 @@ private fun Settings(state: PersonaUiState, act: (PersonaAction) -> Unit) =
     }
 
 @Composable
-private fun addressName(address: Address): String = stringResource(when (address) { Address.INFORMAL -> R.string.persona_informal; Address.FORMAL -> R.string.persona_formal })
-
-/** The first letter of the name in a shape; pictures of a character are not shown. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun Initial(persona: Persona) = Box(
-    Modifier.size(40.dp).background(MaterialTheme.colorScheme.primaryContainer, MaterialShapes.Cookie9Sided.toShape()).clearAndSetSemantics {},
-    contentAlignment = Alignment.Center,
-) { Text(persona.name.take(1), style = MaterialTheme.typography.titleMediumEmphasized, color = MaterialTheme.colorScheme.onPrimaryContainer) }
-
-@Composable
-private fun size(persona: Persona): String =
-    if (persona.dials.isEmpty()) stringResource(R.string.persona_no_dials) else pluralStringResource(R.plurals.persona_dials, persona.dials.size, persona.dials.size)
+internal fun addressName(address: Address): String = stringResource(when (address) { Address.INFORMAL -> R.string.persona_informal; Address.FORMAL -> R.string.persona_formal })
 
 /** What "Reset" would change: up to two things by name, more as a number, null when nothing would. */
 @Composable
