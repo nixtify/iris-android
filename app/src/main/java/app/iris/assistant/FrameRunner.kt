@@ -54,6 +54,7 @@ internal class FrameRunner(
     private val day: DayAnswers,
     private val weather: WeatherService,
     private val device: DeviceService,
+    private val own: OwnActions,
 ) {
     /** Runs a function: asks for the one missing detail if there is one, otherwise executes and remembers. */
     suspend fun runStep(frame: Frame, text: String, lang: String, locale: Locale, say: Say): Reply? {
@@ -119,7 +120,8 @@ internal class FrameRunner(
                 val saved = SearchProvider.find(context.getSharedPreferences("iris-search", Context.MODE_PRIVATE).getString("engine", null))
                 when (val route = SearchRoute.decide(text, lang, frame.slots["query"], AiConsent.given(context), saved)) {
                     is SearchRoute.OnlineAi -> ai.askProvider(route.query, lang, research = true)
-                    is SearchRoute.Browser -> { log.netPath = "browser search"; Reply(device.run(ExtraCommand(ExtraKind.SEARCH, route.query, route.provider), locale)) }
+                    is SearchRoute.Browser -> { log.netPath = "browser search"
+                        Reply(own.reported("search.web", "query" to route.query) { device.run(ExtraCommand(ExtraKind.SEARCH, route.query, route.provider), locale) }) }
                 } }
             "music_play", "music_pause", "music_next", "music_previous" -> { log.skill = "music"
                 answers.music(label.removePrefix("music_"), if (label == "music_play") SlotReader.musicQuery(text) else null, locale) }
@@ -142,11 +144,11 @@ internal class FrameRunner(
             "tasks_create" -> { log.skill = "tasks"
                 if (!namesTasksApp(text)) conv.notUnderstood(lang)
                 else if (!TasksChoice.enabled(context)) TasksOrg(context).say(R.string.tasks_org_switched_off, locale)
-                else Reply(device.run(ExtraCommand(ExtraKind.TASK, frame.slots["title"].orEmpty()), locale)) }
+                else frame.slots["title"].orEmpty().let { title -> Reply(own.reported("task.create", "title" to title) { device.run(ExtraCommand(ExtraKind.TASK, title), locale) }) } }
             "memory_remember" -> { log.skill = "memory"
                 val fact = frame.slots["fact"]
                 if (fact.isNullOrBlank()) Reply(if (de) "Was soll ich mir merken?" else "What should I remember?", ok = false)
-                else when (MemoryStore.remember(context, fact)) {
+                else when (own.reported("memory.remember", "fact" to fact, nothing = { it !is Remembered.Kept }) { MemoryStore.remember(context, fact) }) {
                     is Remembered.Kept -> Reply(say(Situation.MEMORY_SAVED, mapOf("fact" to fact)))
                     Remembered.TooLong -> Reply(context.localized(locale).getString(R.string.memory_too_long, MemoryDoc.MAX_BULLET), ok = false)
                     Remembered.Full -> Reply(context.localized(locale).getString(R.string.memory_full), ok = false)

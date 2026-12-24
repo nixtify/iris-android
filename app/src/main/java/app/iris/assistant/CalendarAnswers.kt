@@ -23,7 +23,7 @@ import org.stypox.dicio.iris.nlu.TimeExtractor
  * A new appointment in conversation,
  * built over several turns (date, time, title, which calendar), saved only after the user's yes and verified afterwards.
  */
-internal class CalendarAnswers(private val calendar: CalendarService, private val conv: Conversation) {
+internal class CalendarAnswers(private val calendar: CalendarService, private val conv: Conversation, private val own: OwnActions) {
 
     /** The next step of a new appointment: ask for what is missing, the calendar, or the confirmation. */
     suspend fun advance(draft: CalendarDraft, locale: Locale, say: Say): Reply {
@@ -93,7 +93,8 @@ internal class CalendarAnswers(private val calendar: CalendarService, private va
         if (ZoneId.systemDefault() != c.zone || !c.start.isAfter(Instant.now())) return Reply(
             if (en) "The start time changed or has passed. Please ask again." else "Die Startzeit hat sich geändert oder ist vergangen. Bitte frage noch einmal.", ok = false,
         )
-        val saved = calendar.create(c.draft, c.calendar, c.start)
+        // not verified is not the same as not written
+        val saved = own.reported("calendar.event", "title" to c.draft.title!!) { calendar.create(c.draft, c.calendar, c.start) }
         IrisLog.d("Assistant", "calendar create verified=$saved")
         val date = c.draft.date!!.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale))
         return if (saved) Reply(say(Situation.CALENDAR_CREATED, mapOf("title" to c.draft.title!!, "date" to date, "time" to c.draft.time.toString(), "calendar" to c.calendar.name)))

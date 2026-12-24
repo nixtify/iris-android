@@ -46,7 +46,8 @@ An action with `exec = "host"` in one of the core's modules (`core/modules/<modu
    An action that asks first, or touches one thing by its name, also implements `prepare`: it looks up what is meant before the question and
    changes nothing. `Prepared.Ready` carries the real name into the question and the call, whether a yes is needed (`ask`), and the online
    service the yes would also allow (`consent`); `Prepared.Refused` gives the error back without asking.
-3. An action with `risk = "read"` sets `endsWithTurn = true`: it ends at once when the user ends the turn, everything else is finished first. Catch
+3. An action with `risk = "read"` sets `endsWithTurn = true`: it ends at once when the user ends the turn, everything else is finished first. What is not
+   `read` counts for "undo" (`acts`). Catch
    no `CancellationException` (a bare `catch (e: Exception)` does), or it goes on.
 4. Keep nothing between two calls; lookups run at the same time. `ambiguous` names its `choices`, and a call with exactly one of them hits.
    Threads, the time limit and exceptions are handled in `Capabilities`.

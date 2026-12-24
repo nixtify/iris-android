@@ -291,8 +291,8 @@ class FeatureStormTest {
         foreign.forEach { u -> case("foreign: $u") { val r = say(u); val any = EntryKind.entries.any { store.all(it).isNotEmpty() }
             // A few of these are ours by design (Wecker/Termine are the device's or the calendar's); what must not happen is that a list, note, reminder or timer is made or changed.
             check("“$u” makes nothing of ours", !any) { "made ${EntryKind.entries.map { k -> store.all(k).map { it.title } }} reply=${r?.text}" }
-            // the clock app takes no date: for tomorrow at a time that is still to come today, a reminder is offered instead
-            val offered = u == "Wecker für morgen 18.30 Uhr" && "Soll ich dich stattdessen" in r?.text.orEmpty()
+            // the clock app takes no date: whether Iris offers a reminder instead of this alarm depends on the time of day
+            val offered = u == "Wecker für morgen 18.30 Uhr" && r != null && "Soll ich dich stattdessen" in r.text
             check("“$u” leaves no question open", !waiting() || r == null || offered) { "open: ${r?.text}" } } }
     }
 
