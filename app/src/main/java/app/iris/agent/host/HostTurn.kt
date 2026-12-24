@@ -4,7 +4,6 @@ import android.content.Context
 import app.iris.agent.AgentResult
 import app.iris.agent.AgentText
 import app.iris.assistant.ChatCard
-import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
 import app.iris.skills.localized
 import java.util.Locale
@@ -58,14 +57,14 @@ class HostTurn(context: Context, val lang: String, private val view: TurnView = 
     /** The core read the user's entries or notifications in this turn: the answer may name what is in them. */
     @Volatile var sawOwnData = false
 
-    private val rings = ConcurrentHashMap<String, EntryKind>()
+    private val rings = ConcurrentHashMap<String, LocalEntry>()
 
     /** [entry] was planned in this turn and will be noticed. A paused timer has no time to ring at. */
-    internal fun planned(entry: LocalEntry) { if (entry.paused) rings.remove(entry.id) else rings[entry.id] = entry.kind }
+    internal fun planned(entry: LocalEntry) { if (entry.paused) rings.remove(entry.id) else rings[entry.id] = entry }
     internal fun dropped(id: String) { rings.remove(id) }
 
     /** What rings because of this turn. */
-    internal fun rings(): Set<EntryKind> = rings.values.toSet()
+    internal fun rings(): List<LocalEntry> = rings.values.toList()
 
     /** The text resource in the language of the turn, which need not be the phone's. */
     fun string(id: Int, vararg args: Any): String = strings.getString(id, *args)

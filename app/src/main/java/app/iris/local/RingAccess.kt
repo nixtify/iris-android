@@ -19,9 +19,10 @@ import com.anisync.android.R
 enum class RingOutcome { LATE, SOUNDLESS, SILENT, NOT_SET }
 
 /**
- * A timer or reminder that will not ring as asked. [refused]: not for want of a permission, Android did not take the alarm.
+ * A timer or reminder that will not ring as asked. [refused]: not for want of a permission, Android did not take the alarm. [steps]: a
+ * sequence of timers, which also has to be heard between its steps.
  */
-data class RingFinding(val kind: EntryKind, val outcome: RingOutcome, val refused: Boolean = false)
+data class RingFinding(val kind: EntryKind, val outcome: RingOutcome, val refused: Boolean = false, val steps: Boolean = false)
 
 /** What the user has to change so that Iris is heard, and heard on time. */
 enum class RingObstacle {
@@ -44,13 +45,15 @@ class RingAccess(private val context: Context) {
     fun canAsk(): Boolean = Build.VERSION.SDK_INT >= 33 &&
         ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
 
-    /** Whether the user would notice an entry of [kind]; null: of either kind. */
-    fun notificationsAllowed(kind: EntryKind? = null): Boolean = appAllowed() && channels(kind).all(::channelOpen)
+    /** Whether the user would notice an entry of [kind]; null: of either kind. [steps]: also the steps of a sequence of timers. */
+    fun notificationsAllowed(kind: EntryKind? = null, steps: Boolean = false): Boolean = appAllowed() && channels(kind, steps).all(::channelOpen)
 
     /** The user muted what an entry of [kind] rings with: it is shown, without a sound. Nothing is said of a volume at zero or of Do Not Disturb. */
-    fun soundless(kind: EntryKind): Boolean = channels(kind).any(::muted)
+    fun soundless(kind: EntryKind, steps: Boolean = false): Boolean = mutedChannels(kind, steps).isNotEmpty()
 
-    private fun muted(id: String) = manager.getNotificationChannel(id)?.let(ReminderScheduler::ringProblemOf) == ReminderScheduler.RingProblem.SILENT
+    internal fun mutedChannels(kind: EntryKind, steps: Boolean): List<String> = channels(kind, steps).filter(::muted)
+
+    internal fun muted(id: String) = manager.getNotificationChannel(id)?.let(ReminderScheduler::ringProblemOf) == ReminderScheduler.RingProblem.SILENT
 
     fun exactAllowed(): Boolean = Build.VERSION.SDK_INT < 31 || context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
 
@@ -74,11 +77,11 @@ class RingAccess(private val context: Context) {
 
     /** What still stands in the way of [findings] now; null when nothing does any more. */
     fun obstacle(findings: Collection<RingFinding>): RingObstacle? {
-        val soundless = findings.any { soundless(it.kind) }
+        val soundless = findings.any { soundless(it.kind, it.steps) }
         return when {
             findings.isEmpty() -> null
             !appAllowed() -> RingObstacle.NOTIFICATIONS
-            findings.any { !notificationsAllowed(it.kind) } -> RingObstacle.CHANNEL
+            findings.any { !notificationsAllowed(it.kind, it.steps) } -> RingObstacle.CHANNEL
             // Android did not take the alarm: no setting changes that
             findings.all { it.refused } -> null
             // whoever is only told that it may be late knows that it is muted
@@ -91,11 +94,11 @@ class RingAccess(private val context: Context) {
         }
     }
 
-    /** The system page where [obstacle] is removed for entries of [kinds]. */
-    fun settings(obstacle: RingObstacle, kinds: Set<EntryKind>): Intent = when (obstacle) {
+    /** The system page where [obstacle] is removed for entries of [kinds]; [steps] as in [RingFinding]. */
+    fun settings(obstacle: RingObstacle, kinds: Set<EntryKind>, steps: Boolean = false): Intent = when (obstacle) {
         // one closed channel: straight to it; with both closed the page of the app lists them
-        RingObstacle.CHANNEL -> kinds.flatMap(::channels).filterNot(::channelOpen).singleOrNull()?.let(::channelSettings) ?: appNotifications()
-        RingObstacle.SOUND -> kinds.flatMap(::channels).filter(::muted).singleOrNull()?.let(::channelSettings) ?: appNotifications()
+        RingObstacle.CHANNEL -> kinds.flatMap { channels(it, steps) }.filterNot(::channelOpen).singleOrNull()?.let(::channelSettings) ?: appNotifications()
+        RingObstacle.SOUND -> kinds.flatMap { mutedChannels(it, steps) }.singleOrNull()?.let(::channelSettings) ?: appNotifications()
         RingObstacle.NOTIFICATIONS -> appNotifications()
         // Android has no public page for one app's battery use; it is one tap away from the app's page
         RingObstacle.BATTERY -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, iris())
@@ -109,9 +112,9 @@ class RingAccess(private val context: Context) {
     private fun appNotifications() = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
     private fun iris(): Uri = Uri.parse("package:${context.packageName}")
 
-    private fun channels(kind: EntryKind?): List<String> = when (kind) {
+    private fun channels(kind: EntryKind?, steps: Boolean = false): List<String> = when (kind) {
         EntryKind.REMINDER -> listOf(ReminderScheduler.REMINDERS)
-        EntryKind.TIMER -> listOf(ReminderScheduler.TIMER_RING)
+        EntryKind.TIMER -> listOfNotNull(ReminderScheduler.TIMER_RING, ReminderScheduler.TIMER_STEP.takeIf { steps })
         else -> listOf(ReminderScheduler.REMINDERS, ReminderScheduler.TIMER_RING)
     }
 }

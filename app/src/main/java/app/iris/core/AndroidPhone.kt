@@ -18,6 +18,7 @@ import app.iris.local.LocalStore
 import app.iris.local.PhoneAlarms
 import app.iris.local.ReminderScheduler
 import app.iris.local.RingAccess
+import app.iris.capabilities.day.DayOverview
 import app.iris.skills.CalDavTasks
 import app.iris.skills.CalendarService
 import app.iris.skills.FavoritesService
@@ -69,9 +70,10 @@ internal class AndroidPhone(private val context: Context, private val actions: H
         "contacts" to { granted(Manifest.permission.READ_CONTACTS) },
         "flashlight" to { context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_FLASH) },
         "maps" to { Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=x")).resolveActivity(context.packageManager) != null },
-        "weather" to { WeatherStore.enabled(context) && WeatherStore.places(context).isNotEmpty() },
+        "weather" to { WeatherStore.setUp(context) },
         "notifications" to { IrisNotificationListener.current() != null },
         "school" to { UntisPrefs.configured(context) },
+        "day" to { DayOverview.setUp(context) },
         "tracker" to { TrackerService(context).available },
         "research" to { CloudBrain.researchEnabled(context) },
         "memory" to { MemoryStore.useMemory(context) },
@@ -84,7 +86,7 @@ internal class AndroidPhone(private val context: Context, private val actions: H
         "schedule" to { true }, "device" to { true }, "media" to { true }, "apps" to { true }, "lookups" to { true },
         // the core has these names, but no action of it needs them from this app
         "http" to { false }, "location" to { false },
-        // steps that run one after the other (2.11): the scheduler does not move them on yet
+        // steps that run one after the other (2.11): they ring, but nothing on the screen shows or changes them yet
         "timer_sequence" to { false },
     )
 
@@ -143,7 +145,10 @@ internal class AndroidPhone(private val context: Context, private val actions: H
                 .putIntegerArrayListExtra(AlarmClock.EXTRA_DAYS, ArrayList(days.map { it % 7 + 1 }))
             return if (start(clock.aim(intent))) false else null
         }
-        val result = runBlocking { alarms.set(a.getInt("hour"), a.getInt("minute")) }
+        // The clock app takes no date and rings the next time the clock shows this time. On any other day than the core
+        // meant, no alarm is better than a wrong one: AlarmActions refuses it.
+        val date = if (a.has("at_ms")) Instant.ofEpochMilli(a.getLong("at_ms")).atZone(ZoneId.systemDefault()).toLocalDate() else null
+        val result = runBlocking { alarms.set(a.getInt("hour"), a.getInt("minute"), date) }
         // AlarmActions says "sent to the clock app, unconfirmed" with status text; only a confirmed alarm is reported as such.
         return if (!result.ok) null else result.status?.contains("next alarm", ignoreCase = true) == true || result.status?.contains("nächste", ignoreCase = true) == true
     }

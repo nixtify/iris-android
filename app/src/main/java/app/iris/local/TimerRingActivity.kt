@@ -52,13 +52,23 @@ class TimerRingActivity : ComponentActivity() {
         setContent {
             AppTheme(darkTheme = true, dynamicColor = false) {
                 RingScreen(
-                    title = { LocalStore(this).get(id)?.title },
+                    timer = { LocalStore(this).get(id)?.let(::page) },
+                    onGoOn = { scheduler.resume(id); finish() },
                     onStop = { scheduler.done(id); finish() },
                     onMore = { title -> scheduler.startTimer(MORE_SECONDS, title); scheduler.done(id); finish() },
                     onGone = { finish() },
                 )
             }
         }
+    }
+
+    /** What the page says of [entry]; null when there is nothing to stop any more, for a sequence also once it has gone on. */
+    private fun page(entry: LocalEntry): RingPage? = when {
+        entry.sequence == null -> RingPage(getString(R.string.local_timer_finished), entry.title)
+        entry.waits -> RingPage(getString(R.string.sequence_step_over, SequenceText.step(this, entry.sequence)),
+            entry.sequence.next?.name.orEmpty().let { if (it.isBlank()) entry.title else getString(R.string.sequence_then, it) }, waits = true)
+        entry.pending -> null
+        else -> RingPage(getString(R.string.local_timer_finished), entry.title)
     }
 
     companion object {
@@ -68,11 +78,14 @@ class TimerRingActivity : ComponentActivity() {
     }
 }
 
+/** [waits]: a sequence goes on from here, instead of ten more minutes. */
+internal data class RingPage(val headline: String, val name: String, val waits: Boolean = false)
+
 @Composable
-private fun RingScreen(title: () -> String?, onStop: () -> Unit, onMore: (String) -> Unit, onGone: () -> Unit) {
-    var name by remember { mutableStateOf(title().orEmpty()) }
+internal fun RingScreen(timer: () -> RingPage?, onGoOn: () -> Unit, onStop: () -> Unit, onMore: (String) -> Unit, onGone: () -> Unit) {
+    var page by remember { mutableStateOf(timer() ?: RingPage("", "")) }
     // Stopped from the notification or elsewhere: the entry is gone and this page goes with it.
-    LaunchedEffect(Unit) { while (true) { delay(1000); val t = title(); if (t == null) { onGone(); break } else name = t } }
+    LaunchedEffect(Unit) { while (true) { delay(1000); val now = timer(); if (now == null) { onGone(); break } else page = now } }
     var drag by remember { mutableStateOf(0f) }
     Column(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
@@ -86,11 +99,11 @@ private fun RingScreen(title: () -> String?, onStop: () -> Unit, onMore: (String
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(stringResource(R.string.local_timer_finished), fontSize = 40.sp, color = MaterialTheme.colorScheme.onBackground, textAlign = TextAlign.Center)
-        if (name.isNotBlank()) Text(name, fontSize = 22.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp))
+        Text(page.headline, fontSize = 40.sp, color = MaterialTheme.colorScheme.onBackground, textAlign = TextAlign.Center)
+        if (page.name.isNotBlank()) Text(page.name, fontSize = 22.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp))
         Row(Modifier.fillMaxWidth().padding(top = 48.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            FilledTonalButton(onClick = { onMore(name) }, modifier = Modifier.weight(1f).padding(vertical = 4.dp)) {
-                Text(stringResource(R.string.local_ring_more), fontSize = 20.sp, modifier = Modifier.padding(vertical = 10.dp))
+            FilledTonalButton(onClick = { if (page.waits) onGoOn() else onMore(page.name) }, modifier = Modifier.weight(1f).padding(vertical = 4.dp)) {
+                Text(stringResource(if (page.waits) R.string.local_timer_resume else R.string.local_ring_more), fontSize = 20.sp, modifier = Modifier.padding(vertical = 10.dp))
             }
             Button(onClick = onStop, modifier = Modifier.weight(1f).padding(vertical = 4.dp)) {
                 Text(stringResource(R.string.local_timer_stop), fontSize = 20.sp, modifier = Modifier.padding(vertical = 10.dp))

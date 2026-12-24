@@ -27,6 +27,7 @@ is private, you must provide the source to recipients on request.
 | JNA 5.17.0 https://github.com/java-native-access/jna | Loads the Rust core from Kotlin (used by the UniFFI bindings) | Apache-2.0 (dual-licensed Apache-2.0 / LGPL-2.1+; used under Apache-2.0) | Gradle dependency |
 | UniFFI https://github.com/mozilla/uniffi-rs | Generates the Kotlin bindings of the Rust core and its runtime glue | MPL-2.0 | Rust crates in `libiris_ffi.so`, generated code |
 | Rust crates of the core: serde, serde_json, regex (+ regex-automata, regex-syntax, aho-corasick, memchr), jiff, toml, once_cell, log and their dependencies | Data formats, patterns, time zones | MIT OR Apache-2.0, Unlicense OR MIT (aho-corasick, memchr, jiff), MIT, Unicode-3.0 (unicode-ident); the exact list is `core/Cargo.lock` | `libiris_ffi.so` |
+| similar 3.3.0 (Armin Ronacher and contributors) https://github.com/mitsuhiko/similar | Compares two versions of a text (drafts, notes), with bstr (MIT OR Apache-2.0) | Apache-2.0 | crate `iris-store` of the core; not linked into `libiris_ffi.so` yet |
 
 Tasks.org provider integration follows the public interface used by [Kvaesitso](https://github.com/MM2-0/Kvaesitso), GPL-3.0; reference commit `c4805f3f18d5bcf071c5287f81466efd79169b20`. Iris uses its own adapter, not the launcher UI. See `docs/TASKS_ORG.md`.
 
@@ -46,7 +47,7 @@ retain their own licenses and attribution requirements.
 
 ## Libraries (Apache-2.0 unless noted)
 AndroidX (Compose, Material 3 and adaptive, Navigation, Lifecycle, WebKit, Security Crypto, Biometric), Kotlin and kotlinx
-(serialization, collections-immutable), Dagger/Hilt, Coil, OkHttp, exp4j, MaterialKolor, Reorderable, KSP, jsoup (MIT),
+(serialization, collections-immutable), Dagger/Hilt, Coil, OkHttp, exp4j, MaterialKolor, Reorderable, KSP, jsoup (MIT), JetBrains Markdown,
 ONNX Runtime (MIT), Material icons (Apache-2.0). LeakCanary is a debug-only dependency and is not part of release builds.
 The complete list with versions is in the app under **Settings, About, Open source licenses**.
 

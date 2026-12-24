@@ -8,9 +8,9 @@ import app.iris.agent.host.HostActions
 import app.iris.brain.BrainRuntime
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
+import app.iris.local.TimerSequence
 import app.iris.local.RingFinding
 import app.iris.log.IrisLog
-import app.iris.skills.UntisService
 import okhttp3.OkHttpClient
 import org.json.JSONObject
 import uniffi.iris_ffi.InternalException
@@ -66,16 +66,15 @@ object CoreBridge {
     @VisibleForTesting
     var eventWriterForTests: ((JSONObject) -> String?)? = null
 
-    /** Tests put the model's server and the school's here before the core is loaded. */
+    /** Tests put the model's server here before the core is loaded. */
     @VisibleForTesting internal var modelClientForTests: OkHttpClient? = null
-    @VisibleForTesting internal var untisForTests: UntisService? = null
 
     /** The one core of the app, made on first use and told where the trained network is. */
     private fun engine(context: Context): IrisCore = parts(context).core
 
     private fun parts(context: Context): AgentParts = parts ?: run {
         val app = context.applicationContext
-        val actions = untisForTests?.let { HostActions(app, it) } ?: HostActions(app)
+        val actions = HostActions(app)
         val http = modelClientForTests?.let { AgentHttp(app, it) } ?: AgentHttp(app)
         val core = IrisCore(WatchedPhone(AndroidPhone(app, actions, rings)) { actions.turn })
         core.setHttp(http)
@@ -184,10 +183,12 @@ object CoreBridge {
         collection = o.optString("collection"), dueAt = if (o.isNull("due_at")) null else o.getLong("due_at"),
         zone = o.optString("zone").ifBlank { ZoneId.systemDefault().id }, repeat = o.optString("repeat"), pending = o.optBoolean("pending", true),
         createdAt = o.optLong("created_at"), remainingMs = o.optLong("remaining_ms"), durationMs = o.optLong("duration_ms"),
+        sequence = o.optJSONObject("sequence")?.let(TimerSequence::of),
     )
 
     internal fun json(e: LocalEntry): JSONObject = JSONObject()
         .put("id", e.id).put("kind", e.kind.name).put("title", e.title).put("collection", e.collection)
         .put("due_at", e.dueAt ?: JSONObject.NULL).put("zone", e.zone).put("repeat", e.repeat).put("pending", e.pending)
         .put("created_at", e.createdAt).put("remaining_ms", e.remainingMs).put("duration_ms", e.durationMs)
+        .apply { e.sequence?.let { put("sequence", it.json()) } }
 }

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the phone itself says about a day when it answers without the language model: appointments, tasks, the overview. -->
+<resources>
+    <plurals name="calendar_days"><item quantity="one">%1$s und den folgenden Tag</item><item quantity="other">%1$s und die folgenden %2$d Tage</item></plurals>
+    <string name="calendar_empty">In deinen eingeblendeten Kalendern sind keine Termine gemeldet. Das ist keine Zusicherung, dass du Zeit hast.</string>
+    <string name="calendar_all_day">%1$s (ganztägig)</string>
+    <string name="calendar_more">. Weitere Termine stehen in deinem Kalender.</string>
+    <string name="calendar_next">Dein nächster Termin: %1$s, %2$s, %3$s.</string>
+    <string name="calendar_next_all_day">Dein nächster Termin: %1$s, %2$s, ganztägig.</string>
+    <string name="calendar_next_none">Ich finde in den nächsten %1$d Tagen keinen Termin.</string>
+    <string name="calendar_not_allowed">Dafür brauche ich Zugriff auf den Kalender. Erlaube ihn unter Einstellungen, Fähigkeiten.</string>
+    <string name="calendar_none">Es ist kein lesbarer, eingeblendeter Kalender vorhanden.</string>
+    <string name="calendar_unreadable">Die Kalenderdaten konnten nicht gelesen werden. Bitte Zugriff und Kalenderanbieter prüfen.</string>
+
+    <string name="day_events">Termine: %1$s.</string>
+    <string name="day_event_at">%1$s um %2$s</string>
+    <string name="day_no_events">In deinen eingeblendeten Kalendern sind keine Termine gemeldet. Das ist keine Zusicherung freier Zeit.</string>
+    <string name="day_lessons">Schule von %1$s bis %2$s: %3$s.</string>
+    <string name="day_lessons_cancelled">Es entfällt: %1$s.</string>
+    <string name="day_no_lessons">Es findet kein Unterricht statt.</string>
+    <string name="day_tasks">Fällig: %1$s.</string>
+    <string name="day_no_tasks">Es ist keine Aufgabe fällig.</string>
+    <string name="day_more">und %1$d weitere</string>
+    <string name="day_alarm">Nächster Wecker: %1$s, %2$s.</string>
+    <string name="day_no_alarm">Android meldet keinen nächsten Wecker.</string>
+    <string name="day_missing">Nicht verfügbar: %1$s.</string>
+    <string name="day_part_lessons">Schule</string>
+    <string name="day_part_events">Kalender</string>
+    <string name="day_part_tasks">Aufgaben</string>
+    <string name="day_part_alarm">Wecker</string>
+    <string name="day_part_weather">Wetter</string>
+    <string name="day_not_set_up">Dafür brauche ich deinen Kalender, das Wetter, deine Schule oder deine Aufgaben. Richte etwas davon unter Einstellungen, Fähigkeiten ein.</string>
+    <string name="day_failed">Ich konnte deinen Tag gerade nicht zusammenstellen.</string>
+
+    <string name="task_server_none">Es ist kein Aufgabenserver eingerichtet. Richte einen unter Einstellungen, Fähigkeiten ein.</string>
+    <string name="task_server_login">Der Aufgabenserver hat die Anmeldung abgelehnt.</string>
+    <string name="task_server_network">Ich habe den Aufgabenserver nicht erreicht.</string>
+    <string name="task_server_refused">Der Aufgabenserver hat das abgelehnt. Ist die Adresse eine Aufgabenliste?</string>
+    <string name="task_server_response">Der Aufgabenserver hat in einer Form geantwortet, die ich nicht nutzen kann.</string>
+</resources>
