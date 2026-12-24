@@ -96,12 +96,13 @@ internal fun SoftField(
     value: String, onChange: (String) -> Unit, hint: String, singleLine: Boolean, modifier: Modifier = Modifier,
     minLines: Int = 1, maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
     textStyle: TextStyle = MaterialTheme.typography.titleLarge,
-    keyboard: KeyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+    keyboard: KeyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), suffix: String? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     TextField(
         value = value, onValueChange = onChange,
         placeholder = { Text(hint, style = textStyle, color = colors.onSurfaceVariant.copy(alpha = .6f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(), textAlign = textStyle.textAlign) },
+        suffix = suffix?.let { { Text(it, style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant, maxLines = 1) } },
         textStyle = textStyle, singleLine = singleLine, minLines = minLines, maxLines = maxLines, keyboardOptions = keyboard,
         shape = MaterialTheme.shapes.extraLarge,
         colors = TextFieldDefaults.colors(
