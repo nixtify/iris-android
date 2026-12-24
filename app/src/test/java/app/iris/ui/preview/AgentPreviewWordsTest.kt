@@ -61,6 +61,9 @@ class AgentPreviewWordsTest {
         check("Liste leeren", delete, "Liste: Einkauf", told = told("list.clear", "list" to "Einkauf", risk = "delete"))
         check("Notiz löschen", delete, "Fahrradschloss 12", told = told("note.remove", "text" to "Fahrradschloss 12", risk = "delete"))
         check("Alle Notizen löschen", delete, told = told("note.clear", risk = "delete"))
+        // how much goes, once the core counts it
+        check("Liste leeren", delete, "Liste: Einkauf", "Anzahl: 4", told = told("list.clear", "list" to "Einkauf", "count" to 4, risk = "delete"))
+        check("Alle Notizen löschen", delete, "Anzahl: 12", told = told("note.clear", "count" to 12, risk = "delete"))
         check("Aus dem Gedächtnis löschen", delete, "Mag keinen Koriander", told = told("memory.forget", "fact" to "Mag keinen Koriander", risk = "delete"))
     }
 
