@@ -1,5 +1,6 @@
 package app.iris.capabilities
 
+import app.iris.assistant.ChatCard
 import app.iris.skills.OnlineService
 import org.json.JSONObject
 
@@ -18,7 +19,9 @@ internal sealed interface Prepared {
     }
 
     /** There is nothing to ask about: the model reads [answer] as the result of its call. */
-    class Refused(private val answer: JSONObject) : Prepared {
+    class Refused(private val answer: JSONObject, val cards: List<ChatCard> = emptyList()) : Prepared {
+        constructor(why: HostResult.Failed) : this(why.json(), why.cards)
+
         override fun json(): JSONObject = answer
     }
 

@@ -9,6 +9,7 @@ import app.iris.agent.AgentSettings
 import app.iris.agent.FakeModel
 import app.iris.agent.host.FakeContacts
 import app.iris.assistant.Assistant
+import app.iris.capabilities.HiltTestApp
 import app.iris.local.EntryKind
 import app.iris.local.LocalStore
 import java.util.Locale
@@ -30,7 +31,7 @@ import org.stypox.dicio.iris.weather.WeatherStore
 
 /** "Replace names and places", off and on, from the sentence to what the model is sent and what comes back. Invented people and places. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class)
+@Config(sdk = [35], application = HiltTestApp::class)
 class AgentHiddenNamesTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)
