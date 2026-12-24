@@ -25,7 +25,12 @@ import org.json.JSONObject
  * agreed to: [get], the one place that sends, looks that up itself for every request.
  */
 object OnlineLookup {
-    data class Lyrics(val title: String, val artist: String, val text: String, val cover: String? = null)
+    /** What came of looking for lyrics. That there are none is an answer; that nobody answered is not. */
+    sealed interface LyricsSearch {
+        data class Found(val title: String, val artist: String, val text: String, val cover: String? = null) : LyricsSearch
+        data object None : LyricsSearch
+        data object Unreachable : LyricsSearch
+    }
 
     private val http by lazy { OkHttpClient.Builder().callTimeout(20, TimeUnit.SECONDS).build() }
 
@@ -60,17 +65,17 @@ object OnlineLookup {
         })
     }
 
-    suspend fun lyrics(context: Context, song: String): Lyrics? = withContext(Dispatchers.IO) {
+    suspend fun lyrics(context: Context, song: String): LyricsSearch = withContext(Dispatchers.IO) {
         try {
-            val search = JSONObject(get(context, OnlineService.LYRICS) { addPathSegments("api/search/songs").addQueryParameter("q", song).addQueryParameter("count", "1") } ?: return@withContext null)
+            val search = JSONObject(get(context, OnlineService.LYRICS) { addPathSegments("api/search/songs").addQueryParameter("q", song).addQueryParameter("count", "1") } ?: return@withContext LyricsSearch.Unreachable)
             val hits = search.getJSONObject("response").getJSONArray("sections").getJSONObject(0).getJSONArray("hits")
-            if (hits.length() == 0) return@withContext null
+            if (hits.length() == 0) return@withContext LyricsSearch.None
             val result = hits.getJSONObject(0).getJSONObject("result")
-            val embed = get(context, OnlineService.LYRICS) { addPathSegments("songs/${result.getInt("id")}/embed.js") } ?: return@withContext null
-            val text = parseEmbed(embed) ?: return@withContext null
-            Lyrics(result.getString("title"), result.getJSONObject("primary_artist").getString("name"), text, result.optString("song_art_image_url").takeIf { it.startsWith("https://") })
+            val embed = get(context, OnlineService.LYRICS) { addPathSegments("songs/${result.getInt("id")}/embed.js") } ?: return@withContext LyricsSearch.Unreachable
+            val text = parseEmbed(embed) ?: return@withContext LyricsSearch.None
+            LyricsSearch.Found(result.getString("title"), result.getJSONObject("primary_artist").getString("name"), text, result.optString("song_art_image_url").takeIf { it.startsWith("https://") })
         } catch (e: CancellationException) { throw e
-        } catch (e: Exception) { IrisLog.w("Online", "lyrics failed: ${e.javaClass.simpleName}"); null }
+        } catch (e: Exception) { IrisLog.w("Online", "lyrics failed: ${e.javaClass.simpleName}"); LyricsSearch.Unreachable }
     }
 
     /** The lyrics inside genius' embed.js (a JS string holding JSON holding HTML), or null. */
