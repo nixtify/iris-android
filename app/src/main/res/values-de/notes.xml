@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Buttons above the keyboard while a note is written; read out by TalkBack. -->
+    <string name="notes_format_heading">Überschrift</string>
+    <string name="notes_format_bold">Fett</string>
+    <string name="notes_format_italic">Kursiv</string>
+    <string name="notes_format_check">Haken</string>
+    <string name="notes_format_bullet">Aufzählung</string>
+    <string name="notes_format_number">Nummern</string>
+    <string name="notes_format_indent">Einrücken</string>
+    <!-- After a tap on a link in a note. The address stands below. -->
+    <string name="notes_link_ask">Diese Adresse öffnen?</string>
+    <string name="notes_link_differs">Der Link führt woanders hin, als sein Text sagt, oder verbirgt sein Ziel.</string>
+    <string name="notes_link_refused">Solche Links öffnet Iris nicht</string>
+    <string name="notes_link_no_app">Keine App kann diesen Link öffnen</string>
+    <string name="notes_link_open">Öffnen</string>
+    <string name="notes_link_close">Schließen</string>
+</resources>

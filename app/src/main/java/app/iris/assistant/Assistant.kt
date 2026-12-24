@@ -16,7 +16,6 @@ import app.iris.skills.Glance
 import app.iris.skills.OverviewService
 import app.iris.skills.Polite
 import app.iris.skills.SpokenLanguage
-import app.iris.skills.SystemService
 import app.iris.skills.TrackerService
 import app.iris.skills.UntisService
 import app.iris.skills.WeatherService
@@ -64,7 +63,6 @@ class Assistant internal constructor(
     private val alarms = AlarmActions(context)
     private val weather = WeatherService(context)
     private val device = DeviceService(context)
-    private val system = SystemService(context)
     private val favoritesService = FavoritesService(context)
     private val overview = OverviewService(context, alarms, weather)
     val contacts = ContactsService(context)
@@ -78,7 +76,7 @@ class Assistant internal constructor(
     private val log = TurnLog(context)
     private val conv = Conversation(appSettings)
     private val answers = DeviceAnswers(context, conv, log, announce)
-    private val phone = PhoneActions(context, conv, log, answers, favoritesService, device, contacts)
+    private val phone = PhoneActions(context, conv, log, answers, favoritesService, contacts)
     private val lookups = OnlineLookups(context, conv)
     private val agent = AgentAnswers(context, conv, log, lookups, status, progress)
     private val ai = OnlineAi(context, log, status, agent)
@@ -90,7 +88,7 @@ class Assistant internal constructor(
     private val anime = AnimeAnswers(TrackerService(context), conv, log)
     /** The online AI tidies up reminders, tasks, notes and lists (titles, lists); the core checks every proposal. */
     private val organizing = OrganizeAnswers(context, EntryOrganizer(context), conv, log, ai)
-    private val frames = FrameRunner(context, conv, log, status, ai, phone, answers, lookups, intents, school, anime, day, weather, device, system)
+    private val frames = FrameRunner(context, conv, log, status, ai, phone, answers, lookups, intents, school, anime, day, weather, device)
     private val questions = OpenQuestions(context, conv, log, intents, frames, calendarAnswers, anime, phone, answers, lookups, favorites, organizing, rerun = { respondInternal(it) })
     private val brain = BrainTurn(context, conv, log, ai, frames, questions, ShownAnswers(conv, log))
 

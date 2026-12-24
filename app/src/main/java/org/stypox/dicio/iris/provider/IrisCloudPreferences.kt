@@ -93,6 +93,10 @@ object IrisCloudPreferences {
     fun mode(context: Context): String = prefs(context).getString("ai-mode", "").orEmpty()
     fun setMode(context: Context, id: String) { prefs(context).edit().putString("ai-mode", id).apply() }
 
+    /** Names, places and numbers go to the online AI as placeholders ([app.iris.agent.HiddenNames]). Off by default. */
+    fun hideNames(context: Context): Boolean = prefs(context).getBoolean("hide-names", false)
+    fun setHideNames(context: Context, value: Boolean) { prefs(context).edit().putBoolean("hide-names", value).apply() }
+
     /** Knowledge and web questions go to the online AI at once instead of being asked back first. Needs the consent above. On by default. */
     fun knowledgeToAi(context: Context): Boolean = prefs(context).getBoolean("knowledge-to-ai", true)
     fun setKnowledgeToAi(context: Context, value: Boolean) { prefs(context).edit().putBoolean("knowledge-to-ai", value).apply() }

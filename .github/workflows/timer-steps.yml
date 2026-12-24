@@ -1,0 +1,102 @@
+name: Timer steps in idle
+
+# How late the steps of a timer sequence signal on a locked phone that Android put into idle. Started by hand only
+# (Actions › Timer steps in idle › Run workflow): it takes about an hour, and an emulator does not replace a real phone.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: timer-steps-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  measure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      CMAKE_BUILD_PARALLEL_LEVEL: '2'
+      ANDROID_AVD_HOME: /home/runner/avd
+    steps:
+      # Without KVM the emulator is far too slow to measure anything: stop before building.
+      - name: KVM
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -e /dev/kvm || { echo "This runner has no /dev/kvm."; exit 1; }
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sleep 2
+          ls -l /dev/kvm
+          test -w /dev/kvm
+      - name: Free disk space
+        shell: bash
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /usr/local/share/powershell \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/chromium /usr/local/julia* /opt/microsoft || true
+          sudo docker image prune --all --force >/dev/null 2>&1 || true
+          df -h /
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+      - name: Install SDK, native toolchains and emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          if command -v android >/dev/null; then
+            android sdk install platforms/android-37.0
+          else
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37'
+          fi
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;26.3.11579264' 'cmake;3.22.1' 'platform-tools' 'emulator' \
+            'system-images;android-35;google_apis;x86_64' 'system-images;android-30;google_apis;x86_64' > /dev/null
+          printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+      - name: Rust toolchain for the core
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add x86_64-linux-android
+          cargo install cargo-ndk --locked --version '^4'
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+      - name: Debug APK for the emulator
+        shell: bash
+        run: |
+          ./gradlew :app:assembleStableDebug -Piris.abis=x86_64 --console=plain --no-daemon --stacktrace \
+            -Dorg.gradle.internal.repository.max.tentatives=7 \
+            --max-workers=2 -Dorg.gradle.jvmargs=-Xmx4g -Pkotlin.compiler.execution.strategy=in-process
+      # Android 11 plans every timer like an alarm clock, newer versions only the short steps (RingAlarms).
+      - name: Measure
+        shell: bash
+        run: |
+          set -uo pipefail
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          mkdir -p "$ANDROID_AVD_HOME"
+          apk=$(find app/build/outputs/apk -name '*x86_64*.apk' | head -1)
+          test -n "$apk" || { echo "No APK for x86_64:"; find app/build/outputs/apk; exit 1; }
+          failed=0
+          for api in 35 30; do
+            echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name "api$api" \
+              --package "system-images;android-$api;google_apis;x86_64" --device pixel_5
+            "$ANDROID_HOME/emulator/emulator" -avd "api$api" -no-window -no-audio -no-boot-anim -no-snapshot \
+              -gpu swiftshader_indirect -memory 4096 -cores 3 -partition-size 6000 > "emulator-$api.log" 2>&1 &
+            emulator=$!
+            adb wait-for-device
+            timeout 600 adb shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done' || { tail -30 "emulator-$api.log"; exit 1; }
+            sleep 30
+            adb install -g "$apk"
+            python3 scripts/measure-timer-steps.py app.iris | tee -a "$GITHUB_STEP_SUMMARY" || failed=1
+            adb emu kill || true
+            wait "$emulator" || true
+          done
+          exit "$failed"

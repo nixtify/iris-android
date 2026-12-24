@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Several timers one after the other as one: "Pasta: boil · Step 1 of 2". -->
+<resources>
+    <!-- A notification channel. -->
+    <string name="sequence_channel">Next step of a sequence</string>
+    <!-- Name of the sequence, then where it is. -->
+    <string name="sequence_at">%1$s · %2$s</string>
+    <!-- Name of the sequence, name of the step, then where it is. -->
+    <string name="sequence_at_named">%1$s: %2$s · %3$s</string>
+    <string name="sequence_step">Step %1$d of %2$d</string>
+    <string name="sequence_round">Round %1$d of %2$d</string>
+    <!-- In place of the time: the next step begins when the user says so. -->
+    <string name="sequence_waits">Waiting</string>
+    <string name="sequence_next">Next step</string>
+    <string name="sequence_then">Next: %1$s</string>
+    <string name="sequence_step_over">%1$s: done</string>
+</resources>

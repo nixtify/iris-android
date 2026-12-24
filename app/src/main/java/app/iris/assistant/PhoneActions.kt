@@ -4,16 +4,13 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import app.iris.skills.ContactsService
-import app.iris.skills.DeviceService
 import app.iris.skills.FavoritesService
 import java.util.Locale
-import org.stypox.dicio.iris.actions.ExtraCommand
-import org.stypox.dicio.iris.actions.ExtraKind
 import org.stypox.dicio.iris.dialog.Choice
 import org.stypox.dicio.iris.dialog.Entity
 
 /**
- * What Iris does on the phone itself: call a contact, navigate, recognise a song, media commands. Each says only what Android reported, and asks back when the choice is not clear (which app, which number).
+ * What Iris does on the phone itself: call a contact, recognise a song. Each says only what Android reported, and asks back when the choice is not clear (which app, which number).
  */
 internal class PhoneActions(
     private val context: Context,
@@ -21,7 +18,6 @@ internal class PhoneActions(
     private val log: TurnLog,
     private val answers: DeviceAnswers,
     private val favorites: FavoritesService,
-    private val device: DeviceService,
     private val contacts: ContactsService,
 ) {
     fun launch(pkg: String?, url: String?): Boolean = when {
@@ -42,21 +38,6 @@ internal class PhoneActions(
             else "Iris does not recognise songs itself. I use the app Audile for that, but it is not installed on this phone.", ok = false,
         )
         return answers.openApp("Audile", if (de) Locale.GERMAN else Locale.ENGLISH)
-    }
-
-    fun navigateReply(dest: String, de: Boolean): Reply {
-        return try {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(dest))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            Reply(listOf(if (de) "Ich suche $dest in deiner Karten-App." else "Looking up $dest in your maps app.", if (de) "Okay, $dest wird auf der Karte geöffnet." else "Okay, opening $dest on the map.").random())
-        } catch (e: Exception) {
-            Reply(if (de) "Ich habe keine Karten-App gefunden." else "I could not find a maps app.", ok = false)
-        }
-    }
-
-    /** A command for the player (media keys, a search for music). */
-    suspend fun extraReply(kind: ExtraKind, text: String, locale: Locale): Reply {
-        log.skill = kind.name.lowercase()
-        return Reply(device.run(ExtraCommand(kind, text), locale))
     }
 
     suspend fun callRequest(who: String, de: Boolean): Reply {
