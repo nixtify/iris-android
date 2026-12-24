@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.core.app.NotificationManagerCompat
 import app.iris.agent.AgentResult
 import app.iris.local.EntryKind
+import app.iris.local.LocalEntry
 import app.iris.local.MutedRings
 import app.iris.local.RingAccess
 import app.iris.local.RingFinding
@@ -19,11 +20,11 @@ internal class PermissionCards(private val context: Context) {
     private val muted = MutedRings(context)
 
     /**
-     * For what the model did in a turn, and [rings], the kinds of entries it planned: at most one card about ringing and one about the
+     * For what the model did in a turn, and [rings], the entries it planned: at most one card about ringing and one about the
      * notifications of other apps. That a kind is muted only the phone knows; the model is not told, for the timer does run.
      */
-    fun of(actions: List<AgentResult.Action>, rings: Set<EntryKind>): List<ChatCard> = listOfNotNull(
-        ring(actions.flatMap(::findings) + rings.filter(muted::untold).map { RingFinding(it, RingOutcome.SOUNDLESS) }),
+    fun of(actions: List<AgentResult.Action>, rings: List<LocalEntry>): List<ChatCard> = listOfNotNull(
+        ring(actions.flatMap(::findings) + rings.map { RingFinding(it.kind, RingOutcome.SOUNDLESS, steps = it.sequence != null) }.filter { muted.untold(it.kind, it.steps) }),
         ChatCard.NotificationAccess.takeIf { actions.any { readsNotifications(it.result) } && context.packageName !in NotificationManagerCompat.getEnabledListenerPackages(context) },
     )
 
@@ -32,10 +33,9 @@ internal class PermissionCards(private val context: Context) {
         // what comes late or without a sound is not worth a word beside something that does not come at all
         val told = findings.filter { it.outcome > RingOutcome.SOUNDLESS }.ifEmpty { findings.filter { it.outcome == RingOutcome.SOUNDLESS } }.ifEmpty { findings }.toSet()
         if (told.any(RingFinding::refused)) return ChatCard.Ring(told)
-        val kinds = told.map { it.kind }
         return when (RingAccess(context).obstacle(told)) {
             null -> null
-            RingObstacle.SOUND -> if (kinds.any(muted::untold)) ChatCard.Ring(told).also { muted.told(kinds) } else null
+            RingObstacle.SOUND -> if (told.any { muted.untold(it.kind, it.steps) }) ChatCard.Ring(told).also { muted.told(told) } else null
             else -> ChatCard.Ring(told)
         }
     }
@@ -46,19 +46,19 @@ internal class PermissionCards(private val context: Context) {
             action.id == "entry.undo" -> result.optJSONArray("undone")?.let { undone ->
                 (0 until undone.length()).mapNotNull { i -> undone.optJSONObject(i)?.let { finding(kind(it.optString("kind")), it) } }
             }.orEmpty()
-            else -> listOfNotNull(finding(kind(action.id.substringBefore('.')), result))
+            else -> listOfNotNull(finding(kind(action.id.substringBefore('.')), result, steps = action.id == "timer.sequence"))
         }
     }
 
     private fun kind(name: String): EntryKind? = when (name) { "timer" -> EntryKind.TIMER; "reminder" -> EntryKind.REMINDER; else -> null }
 
-    private fun finding(kind: EntryKind?, result: JSONObject): RingFinding? {
+    private fun finding(kind: EntryKind?, result: JSONObject, steps: Boolean = false): RingFinding? {
         val denied = result.optString("permission") == OWN_NOTIFICATIONS
         return when {
             kind == null -> null
-            result.optString("error") == "denied" && denied -> RingFinding(kind, RingOutcome.NOT_SET)
-            result.has("will_ring") && !result.optBoolean("will_ring") -> RingFinding(kind, RingOutcome.SILENT, refused = !denied)
-            result.optBoolean("may_ring_late") -> RingFinding(kind, RingOutcome.LATE)
+            result.optString("error") == "denied" && denied -> RingFinding(kind, RingOutcome.NOT_SET, steps = steps)
+            result.has("will_ring") && !result.optBoolean("will_ring") -> RingFinding(kind, RingOutcome.SILENT, refused = !denied, steps)
+            result.optBoolean("may_ring_late") -> RingFinding(kind, RingOutcome.LATE, steps = steps)
             else -> null
         }
     }
