@@ -60,7 +60,8 @@ object PersonaChoice {
 
     /**
      * Drops what the user had chosen and [personas] no longer have, and remembers it for the notice on the page ([lost]). Without this the
-     * core would leave the same thing out of every request, and the page would show a position that does not count.
+     * core would leave the same thing out of every request, and the page would show a position that does not count. The standard character
+     * that takes over is chosen when it has settings of its own: they show on the page, so they have to be in the [request] too.
      */
     @Synchronized
     fun settle(context: Context, personas: Personas) {
@@ -81,7 +82,7 @@ object PersonaChoice {
             false
         }
         if (gone.isEmpty()) return
-        if (kept.size < setting.dials.size) set(context, persona, setting.copy(dials = kept))
+        if (setting != PersonaSetting()) set(context, persona, setting.copy(dials = kept))
         val all = (lost(context) + gone).distinct()
         prefs(context).edit().putString(LOST, JSONArray(all.map { JSONObject().put("what", it.what.name).put("name", it.name) }).toString()).apply()
     }

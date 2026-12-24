@@ -61,17 +61,23 @@ sealed interface PersonaAction {
 
 /** Backs the personality page and the page with the character's text. */
 @HiltViewModel
-class PersonaViewModel internal constructor(private val context: Context, private val load: () -> Personas) : ViewModel() {
-    @Inject constructor(@ApplicationContext context: Context) : this(context, { Personas.load(Locale.getDefault().language) })
+class PersonaViewModel internal constructor(private val context: Context, private val load: (language: String) -> Personas) : ViewModel() {
+    @Inject constructor(@ApplicationContext context: Context) : this(context, Personas::load)
 
     private val _state = MutableStateFlow<PersonaPage>(PersonaPage.Loading)
     val state: StateFlow<PersonaPage> = _state
 
-    init {
+    /** What the characters' words were loaded in. */
+    private var language = ""
+
+    init { open() }
+
+    private fun open() {
+        language = Locale.getDefault().language
         viewModelScope.launch {
             _state.value = withContext(Dispatchers.IO) {
                 try {
-                    load().let { PersonaChoice.settle(context, it); read(it) }
+                    load(language).let { PersonaChoice.settle(context, it); read(it) }
                 } catch (e: LinkageError) {
                     // a missing native library never takes the app down (CoreBridge); the page says so instead
                     IrisLog.w("Persona", "rust core unavailable: ${e.javaClass.simpleName}")
@@ -90,7 +96,8 @@ class PersonaViewModel internal constructor(private val context: Context, privat
             PersonaAction.Reset -> keep(now) { PersonaSetting() }
             is PersonaAction.Restore -> keep(now) { action.setting }
             PersonaAction.LossSeen -> PersonaChoice.lossSeen(context)
-            PersonaAction.Refresh -> {}
+            // the system language can change while the page is open, and the words of the sliders come from the core
+            PersonaAction.Refresh -> if (language != Locale.getDefault().language) return open()
         }
         _state.value = read(now.personas)
     }

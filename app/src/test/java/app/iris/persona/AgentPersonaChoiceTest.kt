@@ -83,6 +83,22 @@ class AgentPersonaChoiceTest {
         assertEquals(listOf(PersonaLoss(What.CHARACTER, "Mara"), PersonaLoss(What.DIAL, "Wärme")), PersonaChoice.lost(context))
         assertEquals(mapOf("speed" to Position(0, "Tempo")), PersonaChoice.setting(context, "juno").dials)
         assertEquals("juno", PersonaChoice.speaker(context, ExamplePersonas.of(juno)).id)
+        assertSent("""{"id":"juno","dials":{"speed":0}}""")
+    }
+
+    /** What the page shows for the standard character is what the model gets, also when nothing of its own is lost. */
+    @Test fun theStandardThatTakesOverIsSentAsThePageShowsIt() {
+        for ((address, dials) in listOf(Address.FORMAL to mapOf("speed" to 2), Address.FORMAL to emptyMap(), null to mapOf("speed" to 2))) {
+            set(both, "juno", address, *dials.toList().toTypedArray())
+            PersonaChoice.choose(context, both.named("mara"))
+            PersonaChoice.settle(context, ExamplePersonas.of(juno))
+            val page = PersonaChoice.setting(context, PersonaChoice.speaker(context, ExamplePersonas.of(juno)).id)
+            assertEquals(address, page.address)
+            assertEquals(dials, page.dials.mapValues { it.value.step })
+            val sent = PersonaChoice.request(context)
+            assertEquals(address?.id.orEmpty(), sent.optString("address"))
+            assertEquals(JSONObject(dials).toString(), sent.getJSONObject("dials").toString())
+        }
     }
 
     /** Nobody is chosen then, so the next request asks for nothing the core lacks, and the notice does not come back. */

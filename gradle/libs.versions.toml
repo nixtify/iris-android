@@ -23,6 +23,7 @@ serialization = "1.11.0"
 leakcanary = "2.14"
 materialkolor = "6.0.0"
 jsoup = "1.23.2"
+markdown = "0.7.18"
 runtime = "1.12.1"
 appcompat = "1.8.0"
 reorderable = "3.1.0"
@@ -73,6 +74,7 @@ leakcanary = { group = "com.squareup.leakcanary", name = "leakcanary-android", v
 androidx-compose-runtime = { group = "androidx.compose.runtime", name = "runtime", version.ref = "runtime" }
 materialkolor = { group = "com.materialkolor", name = "material-kolor-material3", version.ref = "materialkolor" }
 jsoup = { group = "org.jsoup", name = "jsoup", version.ref = "jsoup" }
+jetbrains-markdown = { group = "org.jetbrains", name = "markdown", version.ref = "markdown" }
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
 reorderable = { module = "sh.calvin.reorderable:reorderable", version.ref = "reorderable" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }

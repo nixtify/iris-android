@@ -43,6 +43,7 @@ import app.iris.persona.PersonaChoice
 import app.iris.persona.PersonaSetting
 import app.iris.persona.PersonaSetting.Position
 import app.iris.persona.Personas
+import app.iris.ui.persona.PersonaAction
 import app.iris.ui.persona.PersonaScreen
 import app.iris.ui.persona.PersonaTextScreen
 import app.iris.ui.persona.PersonaViewModel
@@ -268,6 +269,17 @@ class V2UiRenderTestPersona {
         compose.onNodeWithText(context.getString(android.R.string.ok)).performClick(); settle()
         compose.onNodeWithText(said).assertDoesNotExist()
         assertEquals(emptyList<Any>(), PersonaChoice.lost(context))
+    }
+
+    /** The words come from the core, so the page has to ask it again when it comes back in another language. */
+    @Test fun theSlidersFollowTheSystemLanguage() {
+        val page = PersonaViewModel(context, Personas::load)
+        fun shown() = (page.state.value as? app.iris.ui.persona.PersonaUiState)?.persona?.dials?.map { it.label }
+        for (language in listOf(Locale.GERMAN, Locale.ENGLISH)) {
+            Locale.setDefault(language); page.onAction(PersonaAction.Refresh)
+            val expected = shipped().standard.dials.map { it.label }
+            compose.waitUntil(20_000) { ShadowLooper.idleMainLooper(20, TimeUnit.MILLISECONDS); shown() == expected }
+        }
     }
 
     /** With the online AI off nobody reads the character; the page says so and leads to the switch, and the sliders still work. */
