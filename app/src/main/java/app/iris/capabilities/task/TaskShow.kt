@@ -55,17 +55,18 @@ internal class TaskShow @Inject constructor(@ApplicationContext private val cont
 
     private class Task(val title: String, val due: LocalDate?)
 
-    /** Both sources give open tasks only. */
-    private fun tasks(open: List<Task>) = JSONObject().put("tasks", open.take(MAX_TASKS).json {
+    /** Both sources give open tasks only, in no order that says which are worth keeping: the longest due come first, those for some day last. */
+    private fun tasks(open: List<Task>) = JSONObject().put("tasks", open.sortedWith(compareBy(nullsLast()) { it.due }).take(MAX_TASKS).json {
         JSONObject().put("title", it.title).known("due", it.due?.toString()).put("done", false)
     })
 
     companion object {
         const val MAX_TASKS = 30
 
-        private fun fromApp(context: Context, app: TasksOrg) = TasksChoice.enabled(context) && app.installed
+        /** Whether the app is read and no server is asked. */
+        fun fromApp(context: Context, app: TasksOrg = TasksOrg(context)) = TasksChoice.enabled(context) && app.installed
 
         /** Whether there is a place to read tasks from; a permission may still be missing. */
-        fun setUp(context: Context): Boolean = fromApp(context, TasksOrg(context)) || CalDavTasks(context).configured
+        fun setUp(context: Context): Boolean = fromApp(context) || CalDavTasks(context).configured
     }
 }
