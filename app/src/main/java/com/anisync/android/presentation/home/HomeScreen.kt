@@ -109,13 +109,6 @@ fun HomeScreen(
     val glance by viewModel.glance.collectAsStateWithLifecycle()
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { viewModel.refreshGlance(); viewModel.replanLocalEntries() }
     val draft = viewModel.draft
-    val greeting = remember {
-        val lang = if (java.util.Locale.getDefault().language == "de") "de" else "en"
-        org.stypox.dicio.iris.agent.PersonaDefaults.pack(lang)
-            .render(org.stypox.dicio.iris.agent.Situation.SMALLTALK_GREETING, emptyMap())
-            ?: if (lang == "de") "Hallo, ich bin Iris." else "Hello, I am Iris."
-    }
-    LaunchedEffect(Unit) { viewModel.ensureWelcome(greeting) }
     val cloudsEnabled by settings.clarificationClouds.collectAsStateWithLifecycle()
     val suggestions = if (cloudsEnabled) viewModel.suggestions else emptyList()
     val showIdeas = suggestions.isNotEmpty()

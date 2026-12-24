@@ -32,6 +32,8 @@ import androidx.navigation.compose.composable
 import app.iris.ui.persona.PersonaScreen
 import app.iris.ui.persona.PersonaTextScreen
 import com.anisync.android.presentation.home.HomeScreen
+import com.anisync.android.presentation.onboarding.OnboardingScreen
+import com.anisync.android.presentation.onboarding.OnboardingTarget
 import com.anisync.android.presentation.settings.AboutScreen
 import com.anisync.android.presentation.settings.AcknowledgmentsScreen
 import com.anisync.android.presentation.settings.speech.SpeechRecognitionScreen
@@ -129,24 +131,22 @@ fun IrisNavHost(
                 enterTransition = { sharedAxisZEnter() },
                 exitTransition = { sharedAxisZExit() },
             ) {
-                com.anisync.android.presentation.onboarding.OnboardingScreen(
+                OnboardingScreen(
                     onOpen = { target ->
-                        when (target) {
-                            com.anisync.android.presentation.onboarding.OnboardingTarget.SPEECH_MODELS -> navController.navigate(SettingsSpeechModels)
-                            com.anisync.android.presentation.onboarding.OnboardingTarget.VOICE_ENGINES -> navController.navigate(SettingsVoiceEngines)
-                            com.anisync.android.presentation.onboarding.OnboardingTarget.AI -> navController.navigate(SettingsAiProvider)
-                            com.anisync.android.presentation.onboarding.OnboardingTarget.LUMO_SIGN_IN -> navController.navigate(LumoSignIn)
-                        }
+                        navController.navigate(
+                            when (target) {
+                                OnboardingTarget.AI -> SettingsAiProvider
+                                OnboardingTarget.LUMO_SIGN_IN -> LumoSignIn
+                                OnboardingTarget.SPEECH -> SettingsSpeechRecognition
+                                OnboardingTarget.VOICE -> SettingsVoiceOutput
+                                OnboardingTarget.SERVICES -> SettingsServices
+                            }
+                        )
                     },
-                    onFinished = { target ->
-                        navController.navigate(Home) { popUpTo<Onboarding> { inclusive = true } }
-                        when (target) {
-                            com.anisync.android.presentation.onboarding.OnboardingTarget.SPEECH_MODELS -> navController.navigate(SettingsSpeechModels)
-                            com.anisync.android.presentation.onboarding.OnboardingTarget.VOICE_ENGINES -> navController.navigate(SettingsVoiceEngines)
-                            com.anisync.android.presentation.onboarding.OnboardingTarget.AI -> navController.navigate(SettingsAiProvider)
-                            com.anisync.android.presentation.onboarding.OnboardingTarget.LUMO_SIGN_IN -> navController.navigate(LumoSignIn)
-                            null -> Unit
-                        }
+                    // opened from the settings it goes back there, at the first start on to the conversation
+                    onFinished = {
+                        if (navController.previousBackStackEntry != null) navController.popBackStack()
+                        else navController.navigate(Home) { popUpTo<Onboarding> { inclusive = true } }
                     },
                 )
             }
@@ -296,7 +296,8 @@ fun IrisNavHost(
                 com.anisync.android.presentation.components.orion.OrionSharedScreen(this@SharedTransitionLayout, this) {
                 GeneralScreen(
                     onBackClick = { navController.popBackStack() },
-                    onNavigateToLanguage = { navController.navigate(SettingsLanguage) }
+                    onNavigateToLanguage = { navController.navigate(SettingsLanguage) },
+                    onOpenSetup = { navController.navigate(Onboarding) },
                 )
                 }
             }

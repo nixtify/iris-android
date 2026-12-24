@@ -10,7 +10,8 @@ die Orion-Bausteine (`docs/ORION_UI.md`), Farben nur aus dem Theme. Was neu ist,
 Menüs werden flacher, Vorschauen öffnen sich im Chat statt darüber.
 
 **Einzelne Seiten** haben eine eigene Datei, damit diese hier lesbar bleibt: [Persönlichkeit](design/persona.md) (1.13c,
-1.21). Offene Fragen aller Dateien stehen gesammelt in Abschnitt 13.
+1.21), [Notizen](design/notes-ui.md) (2.3) und [Aufgaben](design/tasks-ui.md) (2.5).
+Offene Fragen aller Dateien stehen gesammelt in Abschnitt 13.
 
 **Zuständigkeit:** Diese Datei sagt, wie etwas aussieht und sich anfühlt. Was der Core speichert, entscheidet und
 meldet, steht in den ADRs (vor allem core `docs/adr/0009`) und in `docs/ROADMAP.md`; bei Widerspruch gelten die.
@@ -83,6 +84,8 @@ Präfix der Spalte "Schlüssel".
 | Eingabeleiste | Input bar | `home_` (Bestand) | Textfeld und Mikrofon unten. |
 | Erinnerungen & Timer, Listen & Notizen | Reminders & timers, Lists & notes | `library_` (Bestand) | Die zwei Menüs. Mit Paket 2.4 heißt das zweite "Aufgaben & Notizen" [vorläufig 4]. |
 | Persönlichkeit | Personality | `persona_` | Die Einstellungsseite für Charakter, Regler und Anrede. Der Charakter ist, wer spricht; ein Regler hat benannte Stufen. |
+| Notiz, Ordner, Schlagwort | Note, Folder, Tag | `notes_` | Eine Notiz hat Titel und Text und liegt in einem Ordner. Schlagworte teilen sich Notizen und Aufgaben. |
+| Liste, Abschnitt, Eintrag, Unteraufgabe | List, Section, Item, Subtask | `tasks_` | "Aufgaben" heißt der Reiter; in einer Liste stehen Einträge, denn "15 Brötchen" ist keine Aufgabe. |
 
 Verboten in der UI: "Session", "Prompt", "Tool", "Briefing", "Glance", "Canvas", "Persona". Das sind Wörter für Entwickler.
 
@@ -94,10 +97,10 @@ umgebaut wird.
 
 | Wert | Verwendung | Quelle |
 |---|---|---|
-| 16 dp | Bildschirmrand links und rechts, Abstand zwischen Gruppen im Chat | `FloatingEdge`, Liste in `HomeScreen.kt` |
+| 16 dp | Bildschirmrand links und rechts, Abstand zwischen Gruppen im Chat | `FloatingEdge`, Liste in `HomeScreen.kt`, `ChatMeasures` |
 | 12 dp | Innenabstand von Leisten und neuen Karten, Abstand Eingabeleiste–Mikrofon | `FloatingControls` |
 | 8 dp | Abstand zwischen Abschnitten in einer Karte, zwischen Chips | `OrionCard` |
-| 4 dp | Abstand innerhalb einer Gruppe im Chat [neu: J1] | |
+| 4 dp | Abstand innerhalb einer Gruppe im Chat | `ChatMeasures` in `ChatGroups.kt` |
 | 2 dp | Fuge zwischen segmentierten Zeilen | `OrionGroupItem` |
 
 **Ecken** (Theme: `AppShapes`, `ExpressiveShapes`):
@@ -110,7 +113,7 @@ umgebaut wird.
 | 20 / 4 dp | Segmentierte Listen: außen 20, innen 4 (`OrionGroupItem`) |
 | 14 dp | Kacheln in Karten und Zeilen in Heute (`CardTile`, `TodayRow`) |
 | 8 dp | Chips, Marken wie "Fällt aus", Diff-Zähler |
-| 6 dp | Innere Blasen-Ecke auf der Seite des Sprechers |
+| 6 dp | Blasen-Ecke auf der Seite des Sprechers: unten immer, oben ab der zweiten Blase einer Gruppe |
 
 **Höhen:**
 
@@ -145,12 +148,20 @@ das in hell und dunkel ein lesbares Paar ergibt. Jede neue Fläche wird in hell,
 Kein Avatar, kein Name über der Blase.
 
 **Breite.** Eine Blase lässt auf der Gegenseite 48 dp frei [Bestand]. Auf 320 dp sind das 320 − 2 × 16 − 48 = 240 dp
-Blasenbreite. Auf breiten Fenstern höchstens 560 dp [neu: J1], damit Zeilen lesbar bleiben.
+Blasenbreite. Auf breiten Fenstern sind Blasen und Karten höchstens 560 dp breit, je auf ihrer Seite, damit Zeilen
+lesbar bleiben [Bestand, `ChatMeasures`].
 
-**Gruppen** [neu: J1]. Aufeinanderfolgende Elemente desselben Sprechers bilden eine Gruppe: 4 dp Abstand innen,
-16 dp zwischen Gruppen. Auf der Seite des Sprechers sind die inneren Ecken 6 dp, die äußeren 24 dp; so hat nur die
-letzte Blase der Gruppe den "Schwanz" unten. Das ist derselbe Rhythmus wie `OrionGroupItem` (außen groß, innen
-klein). Uhrzeiten stehen nicht an jeder Blase, sondern im Trenner und in der Beschreibung für TalkBack.
+**Gruppen** [Bestand, `groupLines`]. Aufeinanderfolgende Elemente derselben Seite bilden eine Gruppe: 4 dp Abstand innen,
+16 dp zwischen Gruppen. Elemente sind Blasen, Karten, die Arbeitszeile und Hinweise; was die App selbst sagt, steht auf
+der Seite von Iris. Auf der Seite des Sprechers ist die Ecke unten immer 6 dp. Oben ist sie bei der ersten Blase der
+Gruppe 24 dp und bei jeder weiteren 6 dp. Die andere Seite bleibt überall 24 dp. Eine Blase allein, zwei und drei in
+einer Gruppe:
+
+<img src="design/sketches/chat-groups.png" width="300" alt="Gruppen aus einer, zwei und drei Blasen">
+
+Rückt eine Blase in der Gruppe nach, wechselt ihre Ecke mit der Feder des Themes, ohne Bewegung (Abschnitt 8) sofort.
+Uhrzeiten stehen nicht an den Blasen, sondern im Trenner. TalkBack liest eine Zeile in einem Zug: "Du, 14:05", dann den
+Text. Bei einer Antwort, die nur aus Karten besteht, steht "Iris, 14:05" vor der ersten Karte.
 
 **Karten** gehören zur Iris-Gruppe: 4 dp unter der Blase, linksbündig, volle Breite des Inhalts (sie brauchen den
 Platz auf 320 dp) [vorläufig 2]. Rahmen ist `OrionCard` [Bestand]; eine Karte, die etwas öffnen kann, öffnet es in der
@@ -540,7 +551,7 @@ nicht die Animation.
   bleibt aber in der Eingabeleiste, wenn die Person gerade tippt.
 - Gestreamter Text wird nicht Wort für Wort angesagt: Die Blase ist erst nach dem Ende des Zugs eine Live-Region.
 - Jedes UI-Paket hat einen Render-Test mit deutschem Text auf 320 dp Breite und 160 % Schrift (Muster:
-  `setupHeaderDoesNotWrapOrCollideAtLargeGermanFontScale` in `V2UiRenderTest.kt`), in hell und dunkel.
+  `V2UiRenderTestSetupPicturesLarge`), in hell und dunkel.
 
 ## 10. Leerer Start und ältere Nachrichten
 
@@ -550,10 +561,9 @@ nicht die Animation.
 | ![](design/sketches/start-dark.png) | ![](design/sketches/pull-dark.png) | ![](design/sketches/briefing-dark.png) |
 
 **Start** [neu: J6b]. Nach dem Öffnen zeigt der Bildschirm Heute aufgeklappt und einen leeren Chat. Kein fester
-Begrüßungssatz: In "Nur KI" hat Iris keine festen Sätze, die heutige Begrüßungszeile (`HomeViewModel.ensureWelcome`)
-gehört dann weg. Gibt es frühere Nachrichten, steht unter Heute eine leise Zeile mit Symbol: "Frühere Nachrichten:
-nach unten ziehen" (`labelMedium`, `onSurfaceVariant`); sie ist zugleich der Knopf für TalkBack. Wann "nach dem
-Öffnen" ist, siehe [vorläufig 3].
+Begrüßungssatz [Bestand seit J5]: In "Nur KI" hat Iris keine festen Sätze. Gibt es frühere Nachrichten, steht unter
+Heute eine leise Zeile mit Symbol: "Frühere Nachrichten: nach unten ziehen" (`labelMedium`, `onSurfaceVariant`); sie ist
+zugleich der Knopf für TalkBack. Wann "nach dem Öffnen" ist, siehe [vorläufig 3].
 
 **Offenes bleibt sichtbar** (Roadmap J, entschieden am 21.12.2026). Ein leerer Start versteckt keine Arbeit, die noch
 auf die Person wartet: Eine offene Bestätigung oder ein laufender Auftrag steht als Streifen (Abschnitt 6) über der
@@ -608,13 +618,16 @@ Werkzeuge des Modells. Ein leerer Tag zeigt nur das Wetter und die Zeile "Heute 
 (`glance_no_events` [Bestand]).
 
 **Einrichtung** (J5) nutzt die bestehenden Bausteine (`StepScaffold`, `WelcomeStep`, `OrionCtaButton`) und dieselben
-Begriffe; sie bekommt kein eigenes Design.
+Begriffe; sie bekommt kein eigenes Design. Fünf Seiten: Willkommen, Online-KI, Sprache, Zuverlässig klingeln, Fertig.
+Zwei gleichwertige Wege ("Weiter", "Ohne Online-KI") stehen als zwei gleich große Knöpfe nebeneinander, bei großer Schrift
+übereinander. "Fertig" ordnet in zwei benannte Gruppen, was geht und was aus oder offen ist, ohne es nur an einer Farbe
+oder einem Symbol festzumachen.
 
 ## 12. Bausteine im Überblick
 
 | Baustein | Stand | Paket |
 |---|---|---|
-| `ChatBubble`, `WorkLine`, `OrionMessageEntrance`, `ChatFollow` | Bestand, Gruppen-Ecken neu | J1 |
+| `ChatBubble`, `WorkLine`, `OrionMessageEntrance`, `ChatFollow`, `groupLines` | Bestand | J1 |
 | `CollapsingTopBarScaffold` (Nested Scroll, Einrasten) | Bestand, auf `CollapsibleHeaderLayout` umgestellt | J2 |
 | `ChatWithToday`, `TodayHeader` (aufgeklappt, Leiste) | Hülle Bestand, Inhalt neu | J4 |
 | `IrisMotion` (drei Stufen) | neu | J2 |
@@ -631,7 +644,10 @@ Begriffe; sie bekommt kein eigenes Design.
 | Ansichten in der Vorschau | neu | 2.10 |
 | `DialItem` (Regler mit benannten Stufen) | Bestand | 1.13c |
 | Unterseiten der Einstellungen mit Farbe und Symbol | Bestand: `SettingsScreenScaffold` mit `partOf`; ohne findet es das Aussehen über den Titel der Seite | 1.13c |
-| Snackbar auf Einstellungsseiten ("Rückgängig", "Jetzt verwenden") | Bestand im Gerüst `SettingsScreenScaffold` (`bar`); "Jetzt verwenden" kommt mit 1.21 | 1.13c |
+| Snackbar auf Einstellungsseiten ("Rückgängig", "Jetzt verwenden") | im Gerüst `SettingsScreenScaffold` (`bar`); Löschen mit "Rückgängig" über `UndoBar`; "Jetzt verwenden" kommt mit 1.21 | 1.24, 1.13c |
+| `FormatBar` (Leiste über der Tastatur) | neu | 2.3b |
+| `TaskRow` (Eintrag, zeigt nur Gesetztes) | neu | 2.5a |
+| Sortierfenster (Notizen und Aufgaben) | neu | 2.3a |
 
 ## 13. Vorläufig entschieden
 
@@ -653,3 +669,7 @@ derselben Nummer im Text.
 | 9 | Wo steht die Persönlichkeit? | Als eigene Kachel in den Einstellungen, damit man sie findet. | Als Abschnitt auf der Seite KI-Assistent. | 1.13c |
 | 10 | Wie heißt die App, wenn ein anderer Charakter spricht? | Weiter Iris, auch im Kopf und beim Aktivierungswort. Der Name des Charakters steht nur auf der Seite Persönlichkeit. | Der Name des Charakters steht auch oben im Chat. | 1.13c |
 | 11 | Zeigt jeder Regler einen Beispielsatz? | Ja, einen kurzen je Stufe, fest im Charakter hinterlegt (`example`), also ohne Kosten. Er geht nie ans Modell. | Nur die Beschreibung. | 1.13a, 1.13c |
+| 12 | Wie beginnt man, eine Notiz zu bearbeiten? | Tipp in den Text, der Cursor steht gleich dort, oder Tipp auf den Stift. | Nur der Stift; dann öffnet ein versehentlicher Tipp nie die Tastatur. | 2.3b |
+| 13 | Zeigt die Liste Unteraufgaben sofort? | Nein, eingeklappt mit "1 von 3". Ein Tipp darauf zeigt sie zum Abhaken. | Immer offen; lange Listen werden dann schnell unübersichtlich. | 2.5a |
+| 14 | Wohin geht ein erledigter Eintrag? | Nach zwei Sekunden nach unten zu "Erledigt", eingeklappt. | Er bleibt durchgestrichen an seinem Platz, bis man aufräumt. | 2.5a |
+| 15 | Kann man Aufgaben durchsuchen? | Ja, in allen Listen auf einmal, wie bei den Notizen, auch Erledigtes. | Keine Suche; man fragt Iris. | 2.5a |

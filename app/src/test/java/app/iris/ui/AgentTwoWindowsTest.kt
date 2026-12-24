@@ -77,7 +77,7 @@ class AgentTwoWindowsTest {
 
     private fun Window.isAsked() {
         model.calls("note_remove" to JSONObject().put("text", "Zahlencode Fahrradschloss"))
-        assertEquals("Soll ich die Notiz „Zahlencode Fahrradschloss“ löschen?", say("Lösch die Notiz mit dem Fahrradschloss"))
+        assertEquals("Soll ich die Notiz „Zahlencode Fahrradschloss“ löschen? Sag dann „Ja, löschen“.", say("Lösch die Notiz mit dem Fahrradschloss"))
     }
 
     @Test fun closingTheOtherWindowLeavesTheQuestion() {
@@ -85,8 +85,8 @@ class AgentTwoWindowsTest {
         chat.view.pauseInteraction()
         overlay.close()
         assertTrue(assistant.awaitingAnswer)
-        model.says("Ist gelöscht.")
-        assertEquals("Ist gelöscht.", chat.say("Ja"))
+        model.decides("yes", "note.remove"); model.says("Ist gelöscht.")
+        assertEquals("Ist gelöscht.", chat.say("Ja, löschen"))
         assertTrue(notes().isEmpty())
     }
 
@@ -98,7 +98,7 @@ class AgentTwoWindowsTest {
         overlay.close()
         assertFalse(assistant.awaitingAnswer)
         model.says("Womit?")
-        assertEquals("Womit?", chat.say("Ja"))
+        assertEquals("Womit?", chat.say("Ja, löschen"))
         assertEquals(listOf("Zahlencode Fahrradschloss"), notes())
     }
 
@@ -109,11 +109,21 @@ class AgentTwoWindowsTest {
         chat.micOff()
         assertFalse(assistant.awaitingAnswer)
         model.says("Womit?")
-        assertEquals("Womit?", chat.say("Ja"))
+        assertEquals("Womit?", chat.say("Ja, löschen"))
         assertEquals(listOf("Zahlencode Fahrradschloss"), notes())
     }
 
-    /** What was last said in the other window settled the question there; closing the first one must not take the new one along. */
+    /** Talking about something else in the other window leaves the question, and closing that one does too. */
+    @Test fun anotherRequestInTheOtherWindowLeavesTheQuestion() {
+        chat.isAsked()
+        model.says("Paris."); overlay.say("Was ist die Hauptstadt von Frankreich?")
+        overlay.close()
+        model.decides("yes", "note.remove"); model.says("Ist gelöscht.")
+        assertEquals("Ist gelöscht.", chat.say("Ja, löschen"))
+        assertTrue(notes().isEmpty())
+    }
+
+    /** Asked in the other window, a new question takes the place of the first; closing the first window must not take the new one along. */
     @Test fun theQuestionMovesToTheWindowThatWentOn() {
         chat.isAsked()
         overlay.isAsked()

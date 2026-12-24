@@ -27,6 +27,8 @@ class Line(
     card: app.iris.assistant.ChatCard? = null,
     /** Not an answer but why the next line comes from the phone: small, without a bubble. */
     val notice: Boolean = false,
+    /** When it was said; for an answer, when it was asked for. Only a screen reader names it. */
+    val at: java.time.Instant = java.time.Instant.now(),
 ) {
     var text by mutableStateOf(text)
     var card by mutableStateOf(card)
@@ -296,13 +298,6 @@ class HomeViewModel @Inject constructor(
     val lines = mutableStateListOf<Line>()
     var draft by mutableStateOf("")
     private var nextId = 0L
-    private var welcomed = false
-
-    fun ensureWelcome(text: String) {
-        if (welcomed) return
-        welcomed = true
-        lines += Line(nextId++, Speaker.SYSTEM, text, fresh = true)
-    }
 
     /** The user pressed send: show the line, let the assistant answer, then speak the answer if a voice is set up. */
     fun send(text: String) {
@@ -368,7 +363,7 @@ class HomeViewModel @Inject constructor(
             // An instant local answer still shows the ring for a moment, so it reads like a conversation.
             if (!reply.quiet && !written.begun) try {
                 kotlinx.coroutines.delay((MIN_THINKING_MS - (android.os.SystemClock.elapsedRealtime() - askedAt)).coerceAtLeast(0L))
-            } catch (e: CancellationException) { giveUp(thinking, aloud.heardSoFar()); throw e }
+            } catch (e: CancellationException) { assistant.unseen(reply); giveUp(thinking, aloud.heardSoFar()); throw e }
             // What is read goes on from what was already said of the answer.
             val said = aloud.end(reply.spoken ?: reply.text, Line.shownOf(reply), reply.spokenLanguage)
             // Why the phone answers stands above its answer, below what was heard of the model's.

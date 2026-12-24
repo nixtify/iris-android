@@ -485,79 +485,10 @@ class V2UiRenderTest {
         } finally { entries.forEach { store.delete(it.id) } }
     }
 
-    @Test fun welcomeRecognizerChoicesPersistAndTheTestStaysExplicit() {
-        val choice = app.iris.voice.SpeechChoice
-        val service = app.iris.voice.SpeechService("example.recognizer/.Service", "Externer Sprachdienst", "example.recognizer")
-        var state by mutableStateOf(com.anisync.android.presentation.onboarding.OnboardingUiState(recognizers = listOf(service)))
-        var permissionCalls = 0
-        var tests = 0
-        compose.setContent { Theme {
-            com.anisync.android.presentation.onboarding.StepScaffold(1, context.getString(R.string.onb_listen_title), context.getString(R.string.onb_listen_body), {}, {}, context.getString(R.string.onboarding_continue), {}) {
-                com.anisync.android.presentation.onboarding.RecognizerSetup(state,
-                    { id -> choice.setRecognizer(context, id); state = state.copy(recognizerId = choice.recognizer(context)) },
-                    { tests++ }, { permissionCalls++ })
-            }
-        } }
-        // only the phone's own services: no recogniser of Iris's own is offered any more
-        compose.onNodeWithTag("setup-choice-1").assertExists()
-        compose.onAllNodesWithTag("setup-choice-2").assertCountEquals(0)
-        compose.onNodeWithText(service.label).performScrollTo().performClick()
-        compose.runOnIdle { assertEquals(service.id, choice.recognizer(context)); assertEquals(0, tests) }
-        compose.onNodeWithText(context.getString(R.string.setup_test)).performScrollTo().assertIsNotEnabled()
-        compose.onNodeWithText(context.getString(R.string.onb_perm_mic)).performScrollTo().performClick()
-        compose.runOnIdle { assertEquals(1, permissionCalls); state = state.copy(micGranted = true, listenAvailable = true) }
-        compose.onNodeWithText(context.getString(R.string.setup_test)).performScrollTo().performClick()
-        compose.runOnIdle { assertEquals(1, tests) }
-        compose.onNodeWithText(context.getString(R.string.speech_services_default)).performScrollTo().performClick()
-        compose.runOnIdle { assertNull(choice.recognizer(context)) }
-    }
     @Test fun aRecogniserChoiceOfTheFormerBuiltInEngineMeansThePhonesDefault() {
         context.getSharedPreferences("iris-speech", android.content.Context.MODE_PRIVATE).edit().putString("recognizer", "iris:internal").commit()
         assertNull(app.iris.voice.SpeechChoice.recognizer(context))
         assertEquals(context.getString(R.string.speech_services_default), app.iris.voice.SpeechChoice.recognizerName(context))
-    }
-    @Test fun welcomeSpeakerUsesTheChosenEngineAndDoesNotTestUntilTapped() {
-        val choice = app.iris.voice.SpeechChoice
-        val service = app.iris.voice.SpeechService("example.tts", "Beispielstimme", "example.tts")
-        var state by mutableStateOf(com.anisync.android.presentation.onboarding.OnboardingUiState(engines = listOf(service), speakAvailable = true))
-        var tests = 0
-        var settings = 0
-        compose.setContent { Theme {
-            com.anisync.android.presentation.onboarding.StepScaffold(2, context.getString(R.string.onb_speak_title), context.getString(R.string.onb_speak_body), {}, {}, context.getString(R.string.onboarding_continue), {}) {
-                com.anisync.android.presentation.onboarding.SpeakerSetup(state, { id -> choice.setEngine(context, id); state = state.copy(engineId = choice.engine(context)) }, { settings++ }, { tests++ })
-            }
-        } }
-        compose.onNodeWithText(service.label).performClick()
-        compose.runOnIdle { assertEquals(service.id, choice.engine(context)); assertEquals(0, tests) }
-        compose.onNodeWithText(context.getString(R.string.setup_test)).performScrollTo().performClick()
-        compose.runOnIdle { assertEquals(1, tests) }
-        compose.onNodeWithText(context.getString(R.string.voice_open_system)).performScrollTo().performClick()
-        compose.runOnIdle { assertEquals(1, settings) }
-        compose.onNodeWithText(context.getString(R.string.speech_services_default)).performScrollTo().performClick()
-        compose.runOnIdle { assertNull(choice.engine(context)); state = state.copy(speakCheck = com.anisync.android.presentation.onboarding.SetupCheck.RUNNING) }
-        compose.onNodeWithText(context.getString(R.string.setup_test)).performScrollTo().assertIsNotEnabled()
-        capture("orion-setup-speaker")
-        compose.runOnIdle { state = state.copy(engines = emptyList(), speakAvailable = false, speakCheck = com.anisync.android.presentation.onboarding.SetupCheck.IDLE) }
-        compose.onNodeWithText(context.getString(R.string.speech_services_none)).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText(context.getString(R.string.setup_test)).performScrollTo().assertIsNotEnabled()
-    }
-    @Config(qualifiers = "de-rDE-w320dp-h740dp-xhdpi")
-    @Test fun setupPermissionRowsKeepTheActionSeparateWithLongGermanText() {
-        var calls = 0
-        var granted by mutableStateOf(false)
-        compose.setContent { Theme {
-            val density = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(density.density, 1.6f)) {
-                Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(16.dp).testTag("permission-preview")) {
-                    com.anisync.android.presentation.onboarding.PermissionCard(Icons.Outlined.Mic,
-                        context.getString(R.string.onb_perm_mic), context.getString(R.string.onb_perm_mic_desc), granted) { calls++; granted = true }
-                }
-            }
-        } }
-        capture("orion-permission-large", compose.onNodeWithTag("permission-preview"))
-        compose.onNodeWithText(context.getString(R.string.onb_perm_mic)).performClick()
-        compose.runOnIdle { assertEquals(1, calls) }
-        compose.onNodeWithContentDescription(context.getString(R.string.onb_perm_granted)).assertExists()
     }
     @Test fun librarySwipeDeletesPersistedDataAndExposesAnAccessibleAction() {
         val store = app.iris.local.LocalStore(context)
@@ -577,56 +508,20 @@ class V2UiRenderTest {
             compose.onNodeWithText(context.getString(R.string.local_undo)).assertExists()
         } finally { store.delete(entry.id) }
     }
-    @Test fun renderOrionSetupAndCompactChatCards() {
-        var page by mutableIntStateOf(0)
-        val service = app.iris.voice.SpeechService("example.recognizer/.Service", "Externer Sprachdienst (example.recognizer)", "example.recognizer")
+    @Test fun renderCompactChatCards() {
         compose.setContent { Theme {
-            when (page) {
-                0 -> com.anisync.android.presentation.onboarding.StepScaffold(1, context.getString(R.string.onb_listen_title), context.getString(R.string.onb_listen_body), {}, {}, context.getString(R.string.onboarding_continue), {}) {
-                    com.anisync.android.presentation.onboarding.RecognizerSetup(
-                        com.anisync.android.presentation.onboarding.OnboardingUiState(recognizers = listOf(service), recognizerId = service.id), {}, {}, {})
-                }
-                else -> Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    com.anisync.android.presentation.home.ChatBubble(com.anisync.android.presentation.home.Speaker.USER, "Was steht heute an?")
-                    com.anisync.android.presentation.home.ChatBubble(com.anisync.android.presentation.home.Speaker.IRIS, "Hier sind deine Termine und die nächsten Unterrichtsstunden.")
-                    com.anisync.android.presentation.home.cards.AgendaCard(app.iris.assistant.ChatCard.Agenda("Heute", listOf(
-                        app.iris.assistant.ChatCard.Agenda.Entry("Besprechung mit dem Projektteam", "09:00–09:30", false),
-                        app.iris.assistant.ChatCard.Agenda.Entry("Unterlagen für den Elternabend abholen", "16:00", false))))
-                    com.anisync.android.presentation.home.cards.TimetableCard(app.iris.assistant.ChatCard.Timetable(listOf(app.iris.assistant.ChatCard.Timetable.Day("Nächste Stunden", listOf(
-                        app.iris.assistant.ChatCard.Timetable.Row.Lesson("10:00", "10:45", "Naturwissenschaftlicher Unterricht", "B.203", app.iris.assistant.LessonMark.CHANGED, "Vertretung", durationMinutes = 45),
-                        app.iris.assistant.ChatCard.Timetable.Row.Lesson("10:50", "11:35", "Mathematik", "A.102", app.iris.assistant.LessonMark.REGULAR, null, durationMinutes = 45))))))
-                }
+            Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                com.anisync.android.presentation.home.ChatBubble(com.anisync.android.presentation.home.Speaker.USER, "Was steht heute an?")
+                com.anisync.android.presentation.home.ChatBubble(com.anisync.android.presentation.home.Speaker.IRIS, "Hier sind deine Termine und die nächsten Unterrichtsstunden.")
+                com.anisync.android.presentation.home.cards.AgendaCard(app.iris.assistant.ChatCard.Agenda("Heute", listOf(
+                    app.iris.assistant.ChatCard.Agenda.Entry("Besprechung mit dem Projektteam", "09:00–09:30", false),
+                    app.iris.assistant.ChatCard.Agenda.Entry("Unterlagen für den Elternabend abholen", "16:00", false))))
+                com.anisync.android.presentation.home.cards.TimetableCard(app.iris.assistant.ChatCard.Timetable(listOf(app.iris.assistant.ChatCard.Timetable.Day("Nächste Stunden", listOf(
+                    app.iris.assistant.ChatCard.Timetable.Row.Lesson("10:00", "10:45", "Naturwissenschaftlicher Unterricht", "B.203", app.iris.assistant.LessonMark.CHANGED, "Vertretung", durationMinutes = 45),
+                    app.iris.assistant.ChatCard.Timetable.Row.Lesson("10:50", "11:35", "Mathematik", "A.102", app.iris.assistant.LessonMark.REGULAR, null, durationMinutes = 45))))))
             }
         } }
-        capture("orion-setup-recognizer")
-        compose.runOnIdle { page = 1 }
         capture("orion-chat-school")
-    }
-    @Config(qualifiers = "de-rDE-w320dp-h740dp-xhdpi")
-    @Test fun setupHeaderDoesNotWrapOrCollideAtLargeGermanFontScale() {
-        compose.setContent { Theme {
-            val density = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(density.density, 1.6f)) {
-                com.anisync.android.presentation.onboarding.StepScaffold(1, context.getString(R.string.onb_listen_title), context.getString(R.string.onb_listen_body), {}, {}, context.getString(R.string.onboarding_continue), {}) { Text("Externer Sprachdienst") }
-            }
-        } }
-        capture("orion-setup-header-large")
-        val count = compose.onNodeWithTag("onboarding-step-count")
-        val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
-        count.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layouts) }
-        assertEquals(1, layouts.single().lineCount)
-        assertFalse("Counter bounds=${layouts.single().size}, paragraph=${layouts.single().multiParagraph.width}x${layouts.single().multiParagraph.height}", layouts.single().hasVisualOverflow)
-        val skip = compose.onNodeWithContentDescription(context.getString(R.string.onboarding_skip))
-        assertFalse(count.fetchSemanticsNode().boundsInRoot.overlaps(skip.fetchSemanticsNode().boundsInRoot))
-        capture("orion-setup-header-large")
-    }
-    @Test fun setupSummaryDoesNotMarkAnUntestedProviderAsTested() {
-        compose.setContent { Theme {
-            com.anisync.android.presentation.onboarding.DoneStep(true, true, true, onFinish = {})
-        } }
-        compose.onAllNodesWithText(context.getString(R.string.setup_selected_unchecked)).assertCountEquals(2)
-        compose.onNodeWithText(context.getString(R.string.setup_test_ok)).assertDoesNotExist()
-        capture("orion-setup-summary")
     }
 
     @Test fun recordOrionMorphAndMessageEntrance() {

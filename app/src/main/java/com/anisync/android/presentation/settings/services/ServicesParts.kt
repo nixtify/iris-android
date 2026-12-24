@@ -1,6 +1,5 @@
 package com.anisync.android.presentation.settings.services
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.LocationCity
@@ -15,10 +14,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.iris.skills.OnlineConsent
 import app.iris.skills.OnlineService
 import com.anisync.android.R
@@ -26,11 +21,10 @@ import com.anisync.android.presentation.settings.SettingsGroup
 import com.anisync.android.presentation.settings.SettingsItem
 import com.anisync.android.presentation.settings.SettingsSectionLabel
 import com.anisync.android.presentation.settings.SwitchSettingsItem
-import androidx.compose.ui.unit.dp
 import java.text.DateFormat
 import java.util.Date
 
-/** Weather from Breezy Weather: the switch, what was received, and the default place. Used by the Services page and by setup. */
+/** Weather from Breezy Weather: the switch, what was received, and the default place. */
 @Composable
 fun WeatherSection(state: ServicesUiState, viewModel: ServicesViewModel) {
     var cityDialog by rememberSaveable { mutableStateOf(false) }
@@ -77,7 +71,7 @@ fun WeatherSection(state: ServicesUiState, viewModel: ServicesViewModel) {
     }
 }
 
-/** One switch per online lookup service, each naming its service (lyrics, translation). Used by the Services page and by setup. */
+/** One switch per online lookup service, each naming its service (lyrics, translation). */
 @Composable
 fun OnlineLookupsItem() {
     OnlineServiceSwitch(OnlineService.LYRICS, Icons.Outlined.MusicNote, R.string.services_lookup_lyrics, R.string.services_lookup_lyrics_desc)
@@ -95,18 +89,4 @@ private fun OnlineServiceSwitch(service: OnlineService, icon: ImageVector, title
         checked = allowed,
         onCheckedChange = { allowed = it; OnlineConsent.set(context, service, it) },
     )
-}
-
-/** The Services that setup offers: tasks, weather, school and song lookups, with the same rows as Settings, Services. */
-@Composable
-fun ServicesCompact(viewModel: ServicesViewModel = hiltViewModel()) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
-    Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-        TasksSection(state, viewModel)
-        WeatherSection(state, viewModel)
-        UntisSection(state, viewModel)
-        SettingsSectionLabel(stringResource(R.string.services_section_songs))
-        SettingsGroup { OnlineLookupsItem() }
-    }
 }

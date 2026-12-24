@@ -8,18 +8,31 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import org.json.JSONException
+import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/** Direct HTTPS calls from the phone to OpenRouter. No Iris server, no proxy, no logging of keys or content. */
-class OpenRouterClient(private val http: OkHttpClient = OkHttpClient.Builder().callTimeout(60, TimeUnit.SECONDS).build()) {
-    suspend fun models(apiKey: String?): List<OpenRouterModel> {
-        val request = Request.Builder().url(OpenRouterProtocol.MODELS_ENDPOINT).apply { if (apiKey != null) header("Authorization", "Bearer $apiKey") }.build()
+/** Direct HTTPS calls from the phone to OpenRouter or a server of the user's own. No Iris server, no proxy, no logging of keys or content. */
+class OpenRouterClient(client: OkHttpClient = OkHttpClient.Builder().callTimeout(60, TimeUnit.SECONDS).build()) {
+    // the user agreed to one address: neither the key nor a question goes on to where it points
+    private val http = client.newBuilder().followRedirects(false).followSslRedirects(false).build()
+
+    suspend fun models(apiKey: String?): List<OpenRouterModel> = OpenRouterCatalog.parse(list(apiKey, OpenRouterProtocol.MODELS_ENDPOINT))
+
+    /** How many models any compatible server lists at [endpoint]; 0 when it answers with something else. */
+    suspend fun modelCount(apiKey: String?, endpoint: String): Int {
+        val body = list(apiKey, endpoint)
+        return try { JSONObject(body).optJSONArray("data")?.length() ?: 0 } catch (_: JSONException) { 0 }
+    }
+
+    private suspend fun list(apiKey: String?, endpoint: String): String {
+        val request = Request.Builder().url(endpoint).apply { if (apiKey != null) header("Authorization", "Bearer $apiKey") }.build()
         val (code, body) = execute(request)
         if (code !in 200..299) throw CloudException(OpenRouterProtocol.failureFor(code))
-        return OpenRouterCatalog.parse(body)
+        return body
     }
 
     suspend fun complete(apiKey: String?, body: String, endpoint: String = OpenRouterProtocol.ENDPOINT): String {

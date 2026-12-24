@@ -27,6 +27,8 @@ data class Reply(
     val retry: Boolean = false,
     /** [text] is the model's (or its question), and may repeat what was looked up: as the core said it. Null for everything else, which the core takes for a yes. */
     val informed: Boolean? = null,
+    /** The question of the model (its id) that is open and that this reply ends with. */
+    val asks: String? = null,
 ) {
     /** This reply with [extra] below its other cards. */
     internal fun withCard(extra: ChatCard?): Reply = when {

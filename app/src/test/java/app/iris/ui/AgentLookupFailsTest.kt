@@ -136,7 +136,7 @@ class AgentLookupFailsTest {
         // the change waits for a yes and is refused by the calendar: it was begun, but nothing is known to be done
         CoreBridge.eventWriterForTests = { null }
         shadowOf(context).grantPermissions(Manifest.permission.WRITE_CALENDAR)
-        model.calls("timer_show" to JSONObject(), "calendar_event" to args("title" to "Zahnarzt", "date" to "$tomorrow", "time" to "15:00")); model.fails(429)
+        model.calls("timer_show" to JSONObject(), "calendar_event" to args("title" to "Zahnarzt", "date" to "$tomorrow", "time" to "15:00")); model.decides("yes"); model.fails(429)
         assistant.say("Läuft ein Timer? Und trag morgen um 15 Uhr den Zahnarzt ein")
         assertTrue(assistant.awaitingAnswer)
         val refused = assistant.say("Ja")
