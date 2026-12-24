@@ -69,6 +69,9 @@ internal class AgentAnswers(
     /** A new line of the user begins; the model's answer to it grows in [text]. */
     fun begin(text: AgentText) { failure = null; notice = null; this.text = text; view = LineView(); history.line() }
 
+    /** When this conversation began. */
+    val beganAt: Long get() = history.beganAt
+
     /** Whether a request goes to the model only when the phone does not understand it. */
     val balanced: Boolean get() = AgentSettings.mode(context) == AgentSettings.Mode.BALANCED
 

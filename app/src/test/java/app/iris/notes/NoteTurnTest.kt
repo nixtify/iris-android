@@ -2,6 +2,7 @@ package app.iris.notes
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
+import app.iris.core.CoreBridge
 import app.iris.agent.FakeModel
 import app.iris.assistant.Assistant
 import app.iris.assistant.Reply
@@ -75,6 +76,14 @@ class NoteTurnTest {
     }
 
     /** Notes are the business of the model's own tools; reminders and lists are still tidied by the app. */
+    @Test fun thePhoneAloneTakesNothingBackOfTheOneBeforeEither() {
+        fun phone(text: String, beganAt: Long) = CoreBridge.ask(context, text, "de", beganAt)!!
+        val now = System.currentTimeMillis()
+        assertTrue(phone("Notiere Milch kaufen", now - 1_000).ok)
+        phone("rückgängig", now + 60_000); assertEquals(setOf("Milch kaufen"), notes.texts())
+        phone("rückgängig", now - 1_000); assertEquals(emptySet<String>(), notes.texts())
+    }
+
     @Test fun tidyingUpLeavesTheNotesAlone() {
         notes.old("a", "zettel"); notes.store.put(LocalEntry(kind = EntryKind.LIST_ITEM, title = "milch"))
         val organizer = app.iris.assistant.EntryOrganizer(context)
