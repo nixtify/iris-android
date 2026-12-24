@@ -80,7 +80,7 @@ class V2UiRenderTestNotesTab {
         tap("Schule"); until { shown("Hier ist noch nichts") }
         compose.onNodeWithTag("library-add").performClick(); until { stage.has("entry-save") }
         compose.onNodeWithTag("entry-title").performTextInput("Termine")
-        compose.onNodeWithTag("entry-save").performClick(); until { shown("Termine") }
+        compose.onNodeWithTag("entry-save").performClick(); until { stage.has("library-content-ready") && !stage.has("entry-save") && shown("Termine") }
         assertEquals("still in the folder", "Schule", compose.onNodeWithTag("page-title").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].single().text)
         open("Termine")
         compose.onNodeWithTag("note-title").performTextInput("Klasse 10")

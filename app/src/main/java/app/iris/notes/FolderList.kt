@@ -116,7 +116,7 @@ private fun Swiped(line: Line, i: Int, n: Int, enabled: Boolean, label: String, 
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(if (i == 0) 20.dp else 4.dp, if (i == 0) 20.dp else 4.dp, if (i == n - 1) 20.dp else 4.dp, if (i == n - 1) 20.dp else 4.dp)
     val full = line is FolderLine && line.notes > 0
-    OrionSwipeRow(shape, place, left = OrionSwipeAction(Icons.Outlined.Delete, label, colors.errorContainer, colors.onErrorContainer, removes = !full, onDelete), content = row)
+    OrionSwipeRow(shape, place, left = OrionSwipeAction(Icons.Outlined.Delete, label, colors.errorContainer, colors.onErrorContainer, removes = !full, onDelete), speaks = false, content = row)
 }
 
 /** The line with key [from] in the place of the one with key [to], when both are in one group. */

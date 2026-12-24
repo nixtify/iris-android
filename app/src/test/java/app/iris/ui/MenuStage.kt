@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import app.iris.core.CoreBridge
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
 import app.iris.local.LocalStore
@@ -45,7 +46,11 @@ class MenuStage(private val compose: ComposeContentTestRule, context: Applicatio
     var left = 0
 
     /** Nothing is in the way of a ring, so the pages start without a notice. */
-    init { Phone.allowNotifications(context); Phone.exactAlarms(true) }
+    init {
+        Phone.allowNotifications(context); Phone.exactAlarms(true)
+        // another test may have left the workspace of its own files open
+        CoreBridge.reset()
+    }
 
     @Composable fun Content() {
         CompositionLocalProvider(LocalAppSettings provides settings, LocalMotionLevel provides level, LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
