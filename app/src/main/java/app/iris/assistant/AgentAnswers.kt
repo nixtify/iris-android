@@ -135,7 +135,6 @@ internal class AgentAnswers(
                 if (result.offline) notice = Notice(AgentTexts(context, lang).offline(), phone = true)
                 null
             }
-            // what the model wrote before it failed stays until the phone's answer is there
             is AgentResult.Turn -> {
                 if (result is AgentResult.Failed) {
                     failure = result.error
@@ -147,7 +146,7 @@ internal class AgentAnswers(
                         (answered ?: asked)?.let { withoutTheModel(it, input, result.error) }?.let { return it }
                         if (answered != null && !broken) return declinedOnly(AgentTexts(context, answered.lang), result.error)
                     }
-                    if (answered == null && phoneTakesOver(result, host)) return null.also { host.text.working() }
+                    if (answered == null && phoneTakesOver(result, host)) return null
                 }
                 finish(result, host)
             }
@@ -229,18 +228,17 @@ internal class AgentAnswers(
         return when (result) {
             is AgentResult.Answer -> {
                 log.route = "ai"
-                reply(PlainText.of(result.text) + if (result.truncated) " " + texts.truncated() else "").copy(informed = result.informed)
+                reply(PlainText.of(result.text) + if (result.truncated) " " + texts.truncated() else "").copy(informed = result.informed, expectsReply = result.expectsReply)
             }
             is AgentResult.Confirm -> {
                 val asked = result.question
                 log.route = "ai"; log.netPath += " asks before ${asked.action}"
                 log.holds += Privacy.ofAction(asked.action)
                 val service = OnlineService.entries.firstOrNull { it.host == asked.consent }
-                // what the model wrote before it asked stays. The question itself is the app's, from the checked arguments: the panel shows it
-                val before = PlainText.of(host.text.state.value.text)
                 // after a tick the user may have said something new already. The question is closed then, but what the tick did is told
-                if (!questions.ask(AgentQuestions.Asked(asked, host.lang, conv.window))) reply(before.ifBlank { named.joinToString(" ") }).copy(informed = result.informed)
-                else reply(before).copy(question = texts.withYes(service?.let { lookups.question(it, host.locale) } ?: texts.question(asked.action, asked.args), asked), informed = result.informed, asks = asked.id)
+                if (!questions.ask(AgentQuestions.Asked(asked, host.lang, conv.window))) reply(named.joinToString(" ")).copy(informed = result.informed)
+                // what the model wrote before it asked stands already. The question is the app's, from the checked arguments: the panel shows it
+                else reply("").copy(question = texts.withYes(service?.let { lookups.question(it, host.locale) } ?: texts.question(asked.action, asked.args), asked), informed = result.informed, asks = asked.id)
             }
             is AgentResult.Failed -> {
                 log.route = "ai_failed"; log.netPath += " failed: ${result.error}"
@@ -305,6 +303,9 @@ internal class AgentAnswers(
         val said = words(Polite.clean(input))
         return words(yes) == said.take(1) + words(Polite.clean(said.drop(1).joinToString(" ")))
     }
+
+    /** What the model said to the line before its answer. */
+    fun interims(): List<String> = text.state.value.interims.map { PlainText.of(it.text) }
 
     /** Whether a question of the model is open. As long as one is, every line goes to the core: only there is known what may count as an answer. */
     val waiting: Boolean get() = questions.waiting

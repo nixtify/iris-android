@@ -36,28 +36,24 @@ class Line(
     /** The answer has been growing in [text] since the model began to write it: it does not type itself in once more. */
     var streamed by mutableStateOf(false)
         private set
-    /** While [working] with some [text] there: something is being done again (an action, the next request), shown below the text. */
-    var busy by mutableStateOf(true)
-        private set
 
-    /** Earlier texts of this answer, as far as they were read aloud: what was heard stays, each in a bubble of its own above [text]. */
+    /** What Iris said before the answer, and what was heard of a text that broke off: each stays in a bubble of its own above [text]. */
     var said by mutableStateOf<List<String>>(emptyList())
         private set
 
-    /** Which of the model's texts it shows, counted from 1; 0 before the first. */
-    var part = 0
+    /** Which of the model's texts came last; 0 before the first. */
+    var textId = 0
         private set
 
-    /** Shows what the model has written up to now, below what was [said] of its earlier texts. */
+    /** Shows what the model has written up to now, below what it [said] before. */
     fun grow(written: app.iris.agent.AgentText.State, said: List<String>) {
-        streamed = true
-        part = written.part
+        if (written.text.isNotEmpty()) streamed = true
+        textId = written.id
         this.said = said
         text = app.iris.agent.PlainText.soFar(written.text)
-        busy = written.working
     }
 
-    /** The line becomes the answer, below what was [said] of texts it replaces. [sendAgain]: the user's words, when they got none. */
+    /** The line becomes the answer, below what was [said] before it. [sendAgain]: the user's words, when they got none. */
     fun finish(reply: app.iris.assistant.Reply, said: List<String>, sendAgain: String?) {
         status = null; working = false
         this.said = said
@@ -66,7 +62,7 @@ class Line(
         remedy = reply.remedy; unanswered = sendAgain
     }
 
-    /** There will be no answer; only what was heard of it is left, and a card already on screen. */
+    /** There will be no answer; only what was [said] before it is left, and a card already on screen. */
     fun breakOff(said: List<String>) { status = null; working = false; text = ""; remedy = null; unanswered = null; this.said = said }
 
     companion object {

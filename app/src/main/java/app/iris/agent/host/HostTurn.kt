@@ -1,6 +1,7 @@
 package app.iris.agent.host
 
 import android.content.Context
+import app.iris.agent.AgentEvent
 import app.iris.agent.AgentResult
 import app.iris.agent.AgentText
 import app.iris.assistant.ChatCard
@@ -9,6 +10,7 @@ import app.iris.skills.localized
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +40,8 @@ interface TurnView {
  * The model's lookups can run at the same time, so everything here may be used from several threads.
  */
 class HostTurn(context: Context, val lang: String, private val view: TurnView = TurnView.NONE, val text: AgentText = AgentText()) {
+    /** The core names the turn so in everything it reports of it. */
+    val id = "t${ids.incrementAndGet()}"
     val german: Boolean = lang == "de"
     val locale: Locale = if (german) Locale.GERMAN else Locale.ENGLISH
     private val strings = context.localized(locale)
@@ -97,12 +101,33 @@ class HostTurn(context: Context, val lang: String, private val view: TurnView = 
     /** The user ended the turn: nothing begins any more. */
     val stopped: Boolean get() = !job.isActive
 
-    /** The model's text so far. After [stop] nobody waits for it any more. With a new text the last step is over, and its word goes. */
-    fun write(text: String) {
-        if (stopped) return
-        val part = this.text.state.value.part
-        this.text.write(text)
-        if (this.text.state.value.part != part) view.status(null)
+    /** The last event that was heard. */
+    private var seq = 0
+    /** The words of the steps that run, in the order they began. */
+    private val steps = LinkedHashMap<Int, String?>()
+
+    /**
+     * What the core reports of this turn. After [stop] nobody waits for it any more. The word of a step stays while the model reads what
+     * came of it, until the next step or text begins. Of several at once the last one counts.
+     */
+    @Synchronized internal fun hear(event: AgentEvent) {
+        if (stopped || event.turn != id || event.seq <= seq) return
+        seq = event.seq
+        when (event) {
+            is AgentEvent.Say -> {
+                val open = text.state.value.id
+                when (event.state) {
+                    AgentEvent.State.OPEN -> text.write(event.id, event.text)
+                    AgentEvent.State.INTERIM -> text.stands(event.id, event.text)
+                    // one that nobody saw being written comes with the result of the turn, in one piece
+                    AgentEvent.State.ANSWER -> if (event.id == open) text.write(event.id, event.text)
+                    AgentEvent.State.DROPPED -> text.drop()
+                }
+                if (event.id != open) view.status(null)
+            }
+            is AgentEvent.Step -> if (event.running) { steps[event.id] = event.word; view.status(event.word) }
+                else { steps.remove(event.id); if (steps.isNotEmpty()) view.status(steps.values.last()) }
+        }
     }
 
     /** The user ended the turn: what runs in [stoppable] is cancelled, everything else is finished. */
@@ -121,11 +146,11 @@ class HostTurn(context: Context, val lang: String, private val view: TurnView = 
     /** For a long lookup of an action without a capability: it fails with a CancellationException as soon as the user ends the turn. */
     internal suspend fun <T> untilStopped(lookup: suspend () -> T): T = CoroutineScope(job + Dispatchers.IO).async { lookup() }.await()
 
-    /** Runs the action [id]. Its [word] (a text resource) stays while the model reads the result, until the next step or the next text. */
-    internal suspend fun <T> during(id: String, args: String, word: Int?, action: suspend () -> T): T {
+    /** Runs the action [id]; the cards it shows are its own. */
+    internal suspend fun <T> during(id: String, args: String, action: suspend () -> T): T {
         val call = Call(id, args).also { calls += it }
-        view.status(word?.let { string(it) })
-        text.working()
         return withContext(current.asContextElement(call)) { action() }
     }
+
+    private companion object { val ids = AtomicLong() }
 }

@@ -97,8 +97,8 @@ internal class AndroidPhone(private val context: Context, private val actions: H
     override fun call(action: String, args: String, consent: String?): String = actions.call(action, args, consent)
     override fun prepare(action: String, args: String): String = actions.prepare(action, args)
 
-    /** The answer while it is being written, on the thread that runs the turn. The finished one comes with the turn's result. */
-    override fun agentText(text: String) = actions.turn.write(text)
+    /** What the model says and which action runs, one event at a time, while the turn waits. What the turn comes to is its result. */
+    override fun agentEvent(event: String) = actions.hear(event)
 
     private fun granted(permission: String) = context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 

@@ -1,12 +1,13 @@
 package app.iris.agent.host
 
 import android.content.Context
-import app.iris.assistant.Steps
+import app.iris.agent.AgentEvent
 import app.iris.capabilities.Capabilities
 import app.iris.capabilities.HostArgs
 import app.iris.capabilities.HostResult
 import app.iris.capabilities.Prepared
 import app.iris.log.IrisLog
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
@@ -51,9 +52,15 @@ internal class HostActions(
      * [host] takes over with the first thing the core wants on this thread. Lookups come from other threads, but never before that.
      */
     fun <T> during(host: HostTurn, call: () -> T): T {
-        ahead.set(host)
-        try { return call() } finally { ahead.remove() }
+        ahead.set(host); underway[host.id] = host
+        try { return call() } finally { ahead.remove(); underway.remove(host.id) }
     }
+
+    /** The turns the core is busy with: one runs, and ticks wait behind it. */
+    private val underway = ConcurrentHashMap<String, HostTurn>()
+
+    /** An event of the core's (JSON), for the turn it names. That may be over: then nobody hears it. */
+    fun hear(event: String) { AgentEvent.parse(JSONObject(event))?.let { underway[it.turn]?.hear(it) } }
 
     /** The ids of the actions that have no capability yet. */
     val forwarded: Set<String> get() = forwardedActions.keys
@@ -69,7 +76,7 @@ internal class HostActions(
             val json = JSONObject(args)
             val given = HostArgs(json, turn.locale, consent)
             val run = forwardedActions[action]
-            runBlocking { turn.during(action, json.toString(), Steps.of(action)) { if (run != null) turn.run(given) else turn.carryOut(action, given) } }
+            runBlocking { turn.during(action, json.toString()) { if (run != null) turn.run(given) else turn.carryOut(action, given) } }
         } catch (_: CancellationException) {
             // the turn is over; an exception must not reach the core, and nobody reads this answer
             failure("failed")

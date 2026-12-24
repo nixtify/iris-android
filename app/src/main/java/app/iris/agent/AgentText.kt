@@ -5,36 +5,43 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 
 /**
- * The model's answer to one line of the user's while the model writes it. Every line has its own, so what a cancelled turn still
- * delivers cannot reach the next answer. Only the newest state is kept: writing never waits for the screen, which takes what is there
- * when it draws. The text goes nowhere else, neither into the log nor into the conversation the model gets.
+ * What the model says to one line of the user's while the turn runs: sentences that stand while the work goes on, and the text it is
+ * writing. Every line has its own, so what a cancelled turn still delivers cannot reach the next answer. Only the newest state is kept:
+ * writing never waits for the screen, which takes what is there when it draws. None of it goes into the conversation the model gets, and
+ * only what stands goes into the log, under the rules for the answer. [clock] is in milliseconds.
  */
-class AgentText {
-    /**
-     * [text] is all of the current part so far, as the model wrote it. The model starts a new [part] when it writes on after an action;
-     * the new part replaces the old one. [working]: something is being done since the last piece (a request, an action), and [text]
-     * stays only until the next part begins.
-     */
-    data class State(val text: String = "", val part: Int = 0, val working: Boolean = true) {
-        /** Whether this only adds to [before]; otherwise it replaces what [before] said. */
-        fun continues(before: State): Boolean = part == before.part && text.startsWith(before.text)
+class AgentText(private val clock: () -> Long = { System.nanoTime() / 1_000_000 }) {
+    /** A sentence before the answer ("I'll have a look."). It stays. [joins]: it came right after the one before and stands in the same bubble. */
+    data class Interim(val id: Int, val text: String, val joins: Boolean = false)
+
+    /** [text] is all of what the model is writing, the text [id], as it wrote it. Empty while something is being done. */
+    data class State(val interims: List<Interim> = emptyList(), val id: Int = 0, val text: String = "") {
+        /** The model said something for this line, whether or not it is still shown. */
+        val begun: Boolean get() = id > 0
     }
 
     private val now = MutableStateFlow(State())
     val state: StateFlow<State> = now
+    val begun: Boolean get() = now.value.begun
 
-    /** The model wrote something for this line, whether or not it is still shown. */
-    val begun: Boolean get() = now.value.part > 0
+    private var lastStood: Long? = null
 
-    /** The whole text of the current part so far (`Phone::agent_text`). Returns at once. */
-    fun write(text: String) = now.update {
-        when {
-            !it.working -> it.copy(text = text)
-            text.isBlank() -> it
-            else -> State(text, it.part + 1, working = false)
-        }
+    /** The whole text [id] so far. */
+    fun write(id: Int, text: String) = now.update { it.copy(id = id, text = text) }
+
+    /** The text [id] stands as [text], and the work goes on. */
+    fun stands(id: Int, text: String) {
+        val at = clock()
+        val joins = lastStood?.let { at - it < SAME_BUBBLE_MS } ?: false
+        lastStood = at
+        now.update { State(it.interims + Interim(id, text, joins), id) }
     }
 
-    /** A request goes out or an action begins: what the model writes next is a new part. */
-    fun working() = now.update { it.copy(working = true) }
+    /** What was being written broke off. */
+    fun drop() = now.update { it.copy(text = "") }
+
+    private companion object {
+        /** A sentence that comes sooner after the last one goes on in its bubble (docs/DESIGN.md, section 4). */
+        const val SAME_BUBBLE_MS = 2_000L
+    }
 }

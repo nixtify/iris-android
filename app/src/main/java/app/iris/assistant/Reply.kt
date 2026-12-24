@@ -18,8 +18,8 @@ data class Reply(
     /** Further cards below [card], when the question was about several things. */
     val moreCards: List<ChatCard> = emptyList(),
     /**
-     * What Iris asks before an action, from the arguments the core checked. The preview panel shows it, so it is not in [text], which is
-     * what the model wrote before it and may be empty. Whoever talks with Iris hears it after [text].
+     * What Iris asks before an action, from the arguments the core checked. The preview panel shows it, so it is not in [text]. Whoever
+     * talks with Iris hears it after [text].
      */
     val question: String? = null,
     /** Why the phone answered and not the model: a line of its own above the answer. [spoken] has it only when it is to be heard. */
@@ -32,6 +32,8 @@ data class Reply(
     val informed: Boolean? = null,
     /** The question of the model (its id) that is open and that this reply ends with. */
     val asks: String? = null,
+    /** [text] ends by asking the user something, so whoever talks with Iris can answer at once. That opens the microphone and nothing else. */
+    val expectsReply: Boolean = false,
 ) {
     /** The answer in words, wherever only one text is kept: [text], or the [question] when it is all there was. */
     val told: String get() = text.ifBlank { question.orEmpty() }
