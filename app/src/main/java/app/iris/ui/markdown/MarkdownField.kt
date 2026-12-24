@@ -60,11 +60,13 @@ internal fun MarkdownField(part: Part, looks: MarkdownLooks, focus: FocusRequest
             field.place(edge, 0)
             val lines = layout?.invoke() ?: return@layout
             val length = lines.layoutInput.text.length
+            val half = looks.text.fontSize.toPx() * HalfCapital
             boxes.fastForEachIndexed { i, (mark, _) ->
                 if (mark.end > length || i + 1 > measurables.lastIndex) return@fastForEachIndexed
                 val line = lines.getLineForOffset(mark.start)
-                val top = lines.getLineTop(line).toInt()
-                val height = (lines.getLineBottom(line) - top).toInt().coerceAtLeast(1)
+                val height = (lines.getLineBottom(line) - lines.getLineTop(line)).toInt().coerceAtLeast(1)
+                // in the middle of the capitals: below a larger first line the words do not stand in the middle of their lines
+                val top = (lines.getLineBaseline(line) - half - height / 2f).toInt()
                 val start = lines.getHorizontalPosition(mark.start, true).toInt()
                 val sign = lines.getHorizontalPosition(mark.end, true).toInt() - start
                 // from the edge before the sign to its end
@@ -73,6 +75,9 @@ internal fun MarkdownField(part: Part, looks: MarkdownLooks, focus: FocusRequest
         }
     }
 }
+
+/** Half the height of a capital, as a share of the font size. */
+private const val HalfCapital = .35f
 
 private fun String.lineOf(at: Int): String {
     val start = lastIndexOf('\n', at - 1) + 1

@@ -16,6 +16,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.em
 import app.iris.markdown.Look
 import app.iris.markdown.Mark
 import app.iris.markdown.Mark.Kind
@@ -28,6 +29,8 @@ internal class MarkdownLooks(val text: TextStyle, private val headings: List<Tex
     fun heading(level: Int) = headings[(level - 1).coerceIn(0, headings.lastIndex)]
 
     private val codeSpan = SpanStyle(fontFamily = FontFamily.Monospace, background = codeSurface)
+    // every character is equally wide, so words stand in line behind ticked and open boxes
+    private val boxSpan = SpanStyle(color = Color.Transparent, fontFamily = FontFamily.Monospace, fontSize = .62.em)
     private val linkSpan = SpanStyle(color = link, textDecoration = TextDecoration.Underline)
     val done = SpanStyle(color = quiet, textDecoration = TextDecoration.LineThrough)
     val quote = SpanStyle(color = quiet)
@@ -66,7 +69,7 @@ internal class MarkdownLooks(val text: TextStyle, private val headings: List<Tex
                 Kind.Quote -> quote
                 Kind.Done -> done
                 Kind.Sign -> SpanStyle(color = sign, fontWeight = FontWeight.Normal, fontStyle = FontStyle.Normal, textDecoration = TextDecoration.None)
-                is Kind.Box -> SpanStyle(color = Color.Transparent)
+                is Kind.Box -> boxSpan
                 Kind.Number -> null
             }
             style?.let { addStyle(it, start, end) }
@@ -80,7 +83,7 @@ internal fun rememberMarkdownLooks(): MarkdownLooks {
     val colors = MaterialTheme.colorScheme
     return remember(type, colors) {
         MarkdownLooks(
-            text = type.bodyLarge.copy(color = colors.onSurface), headings = listOf(type.titleLarge, type.titleMedium, type.titleSmall).map { it.copy(color = colors.onSurface) },
+            text = type.bodyLarge.copy(color = colors.onSurface), headings = listOf(type.headlineSmall, type.titleLarge, type.titleMedium).map { it.copy(color = colors.onSurface) },
             code = type.bodyMedium.copy(fontFamily = FontFamily.Monospace, color = colors.onSurface), codeSurface = colors.surfaceContainerHigh,
             sign = colors.outline, quiet = colors.onSurfaceVariant, link = colors.primary,
         )

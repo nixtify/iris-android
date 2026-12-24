@@ -24,7 +24,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.pointerInput
@@ -60,7 +59,7 @@ internal fun MarkdownRow(row: MarkdownBlock, above: MarkdownBlock?, looks: Markd
             // the gap above belongs to the quote when it goes on
             repeat(row.quotes) { i ->
                 val from = if (above != null && above.quotes > i) -gap(row, above).toPx() else 0f
-                drawRoundRect(bar, Offset((PageEdge + QuoteStep * i).toPx(), from), Size(3.dp.toPx(), size.height - from), CornerRadius(1.5.dp.toPx()))
+                drawRect(bar, Offset((PageEdge + QuoteStep * i).toPx(), from), Size(3.dp.toPx(), size.height - from))
             }
         }.padding(start = (if (check != null) 0.dp else PageEdge) + QuoteStep * row.quotes + Step * (if (row.marker != null) row.indent - 1 else row.indent))
             .then(if (check != null) Modifier.heightIn(min = 48.dp) else Modifier),

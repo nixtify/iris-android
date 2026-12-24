@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import app.iris.markdown.NoteText
+import app.iris.markdown.Part
 import app.iris.markdown.Row
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -46,7 +47,12 @@ class NoteTextState internal constructor(val note: NoteText, internal val list: 
     suspend fun write(place: Int = Int.MAX_VALUE) {
         layout = null
         note.write(place)
+        // the field is only laid out when it is on the screen
+        note.part?.let { list.requestScrollToItem(partItem(it)) }
     }
+
+    /** The header comes first, then the blocks before the field. */
+    internal fun partItem(part: Part) = note.rowsBefore(part.start).size + 1
 
     /** Shows the text rendered again, with the words around the cursor where they were. */
     suspend fun finish() {
@@ -89,7 +95,7 @@ fun NoteTextView(state: NoteTextState, modifier: Modifier = Modifier, header: @C
         if (part == null) return@LaunchedEffect
         val layout = snapshotFlow { state.layout }.filterNotNull().first()
         val cursor = layout.getCursorRect(part.field.selection.max.coerceAtMost(layout.layoutInput.text.length))
-        state.list.scrollToItem(note.rowsBefore(part.start).size + 1, (cursor.center.y - state.touched).toInt())
+        state.list.scrollToItem(state.partItem(part), (cursor.center.y - state.touched).toInt())
         placed = true
         focus.requestFocus()
     }

@@ -94,9 +94,8 @@ class MarkdownReaderTest : StringSpec({
     }
     "endless nesting is text and does not take long" {
         listOf(">".repeat(100_000), "- ".repeat(50_000), "1. ".repeat(30_000), "[".repeat(100_000), "**a ".repeat(25_000), "*".repeat(100_000), "[a](".repeat(25_000), "`".repeat(99_999), "> ".repeat(39) + "a\n").forEach {
-            val from = System.nanoTime()
-            readMarkdown(it)
-            println("READ ${it.take(4)} ${(System.nanoTime() - from) / 1_000_000} ms")
+            // far above what it takes (under 0.2 s), so that only a reader that hangs fails here
+            withTimeout(10_000) { runInterruptible(Dispatchers.Default) { readMarkdown(it) } }.rows.last().end shouldBeLessThanOrEqual it.length
         }
     }
 })
