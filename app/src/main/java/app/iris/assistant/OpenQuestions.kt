@@ -42,7 +42,7 @@ internal class OpenQuestions(
         is Pending.Fill -> "slot" to when (open.slot) { "dest" -> "place"; "query", "text" -> "text"; "song", "fact" -> "title"; else -> open.slot }
         is Pending.Draft -> "slot" to when { open.draft.date == null -> "date"; open.draft.time == null -> "time"; else -> "title" }
         is Pending.Choose, is Pending.Choose2, is Pending.CallChoose, is Pending.AppChoose -> "choice" to ""
-        is Pending.ConfirmAction, is Pending.Confirm, is Pending.RunAction, is Pending.Online, is Pending.Organize, is Pending.AgentConfirm -> "confirm" to ""
+        is Pending.ConfirmAction, is Pending.Confirm, is Pending.RunAction, is Pending.Online, is Pending.Organize -> "confirm" to ""
     }
 
     /** Yes / no / the answer / the pick for the question Iris asked. With nothing open: an option offered earlier may still be on the table. */
@@ -116,8 +116,6 @@ internal class OpenQuestions(
             is Pending.Confirm -> if (yes) calendarAnswers.save(open, locale, say) else if (no) cancelled() else null
             is Pending.Organize -> if (yes) organizing.confirmed(open, de)
                 else if (no) Reply(if (de) "Okay, ich lasse es so, wie es ist." else "Okay, I leave it as it is.") else null
-            // answered before the network gets the sentence (AgentAnswers)
-            is Pending.AgentConfirm -> null
         }
     }
 }

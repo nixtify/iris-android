@@ -21,9 +21,6 @@ internal class Conversation(private val appSettings: AppSettings) {
         get() = asked?.takeIf { SystemClock.elapsedRealtime() - askedAt < QUESTION_MS }
         set(value) { asked = value; askedAt = SystemClock.elapsedRealtime() }
 
-    /** Forgets a question that was open for too long and returns it. */
-    fun lapsed(): Pending? = asked?.takeIf { pending == null }?.also { asked = null }
-
     /** The window the last line was said in. What Iris asks back belongs to it: the other window neither shows the question nor ends it. */
     var window: Any? = null
 

@@ -55,6 +55,14 @@ object CoreBridge {
     @Synchronized
     fun cancelQuestion(): Boolean = try { core?.cancelQuestion() ?: false } catch (e: Throwable) { unavailable(e); false }
 
+    /** What the model asked and the user has not answered (`agent_open`, a JSON list), or null without a core. Never waits for a turn. */
+    @Synchronized
+    fun openConfirmations(): String? = try { core?.agentOpen() } catch (e: Throwable) { unavailable(e); null }
+
+    /** The user dismissed the confirmation [id]. It counts at once, also while a turn runs. */
+    @Synchronized
+    fun cancelConfirmation(id: String) { try { core?.agentCancel(id) } catch (e: Throwable) { unavailable(e) } }
+
     /** Tests write calendar events here instead of to a device calendar. */
     @VisibleForTesting
     var eventWriterForTests: ((JSONObject) -> String?)? = null

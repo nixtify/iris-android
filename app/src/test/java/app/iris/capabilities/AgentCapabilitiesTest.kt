@@ -55,13 +55,13 @@ class AgentCapabilitiesTest {
     @Test fun whatNobodyCanDoIsUnavailable() = runBlocking {
         val none = Capabilities(emptySet())
         assertEquals("""{"ok":false,"error":"unavailable"}""", none.answer("tea.brew"))
-        assertFalse("it is not carried out, so there is nothing to ask", none.asksFirst("tea.brew", args()))
+        assertEquals("nobody is asked about it", """{"ok":false,"error":"unavailable"}""", none.prepare("tea.brew", args()).json().toString())
     }
 
     @Test fun anExceptionIsAFailureAndTheLogSaysNothingPrivate() = runBlocking {
-        val broken = Capabilities(setOf(ExampleCapability("tea.brew", asks = { error("Oma") }) { throw IllegalStateException("Oma mag " + it.required("kind")) }))
+        val broken = Capabilities(setOf(ExampleCapability("tea.brew", looks = { error("Oma") }) { throw IllegalStateException("Oma mag " + it.required("kind")) }))
         assertEquals("""{"ok":false,"error":"failed"}""", broken.answer("tea.brew", "kind" to "Kamille"))
-        assertTrue("in doubt the user is asked", broken.asksFirst("tea.brew", args()))
+        assertEquals("in doubt nothing happens", """{"ok":false,"error":"failed"}""", broken.prepare("tea.brew", args()).json().toString())
         val log = ShadowLog.getLogs().filter { it.tag == "Iris.Capability" }
         assertEquals(2, log.size)
         assertTrue("$log", log.all { "tea.brew" in it.msg && "IllegalStateException" in it.msg && "Oma" !in it.msg && "Kamille" !in it.msg && it.throwable == null })
@@ -116,11 +116,11 @@ class AgentCapabilitiesTest {
         assertEquals(0, begun.get())
     }
 
-    /** Asking changes nothing, also where the action does. */
-    @Test fun askingFirstEndsWithItsCaller() = runBlocking {
+    /** Looking changes nothing, also where the action does. */
+    @Test fun lookingEndsWithItsCaller() = runBlocking {
         val started = CompletableDeferred<Unit>(); val never = CountDownLatch(1)
-        val capabilities = Capabilities(setOf(ExampleCapability("tea.brew", 60.seconds, asks = { started.complete(Unit); never.await(); false })))
-        val caller = launch { capabilities.asksFirst("tea.brew", args()) }
+        val capabilities = Capabilities(setOf(ExampleCapability("tea.brew", 60.seconds, looks = { started.complete(Unit); never.await(); Prepared.Ready() })))
+        val caller = launch { capabilities.prepare("tea.brew", args()) }
         started.await()
         try { withTimeout(10.seconds) { caller.cancelAndJoin() } } finally { never.countDown() }
     }

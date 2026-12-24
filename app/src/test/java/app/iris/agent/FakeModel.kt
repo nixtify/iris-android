@@ -85,10 +85,21 @@ internal class FakeModel(private val context: Context) {
 
     /** The model calls one tool or several in the same round. */
     fun calls(vararg tools: Pair<String, JSONObject>) = then { chain ->
-        val calls = tools.mapIndexed { i, (name, args) ->
-            JSONObject().put("index", i).put("id", "call_${asked.size}_$i").put("type", "function").put("function", JSONObject().put("name", name).put("arguments", args.toString()))
-        }
-        stream(chain, JSONObject().put("tool_calls", JSONArray(calls)), "tool_calls")
+        stream(chain, call(*tools), "tool_calls")
+    }
+
+    private fun call(vararg tools: Pair<String, JSONObject>) = JSONObject().put("tool_calls", JSONArray(tools.mapIndexed { i, (name, args) ->
+        JSONObject().put("index", i).put("id", "call_${asked.size}_$i").put("type", "function").put("function", JSONObject().put("name", name).put("arguments", args.toString()))
+    }))
+
+    /**
+     * The model takes the user's words for an answer to the question it asked last: "yes", "no" or "change". [named]: the action (the
+     * core's id) it says they name. The question's id it can only have from what it was sent.
+     */
+    fun decides(decision: String, named: String? = null) = then { chain ->
+        val open = JSONArray(CoreBridge.openConfirmations()).let { all -> all.getJSONObject(all.length() - 1) }.getString("id")
+        check(open in messages()) { "the model was not told of the question" }
+        stream(chain, call("confirm_decide" to JSONObject().put("id", open).put("decision", decision).putOpt("named", named)), "tool_calls")
     }
 
     /** The model says [text] in one piece, as [CloudBrain] asks for it. */
