@@ -639,13 +639,15 @@ erst nach.
 
 In jedem Fall steht danach ein Hinweis im Chat: "Weiter bei: Matheklausur" mit "Rückgängig". So ist immer sichtbar,
 welchen Kontext Iris gerade hat. "Rückgängig" hat nur der letzte Hinweis, und nur solange das Gespräch läuft. Ist neben
-dem Text zu wenig Platz (weniger als 360 dp, mal Schriftgröße), steht der Knopf darunter.
+dem Text zu wenig Platz (weniger als 360 dp, mal Schriftgröße), steht der Knopf darunter. Nach dem eigenen Tipp rollt
+der Chat zum Hinweis; greift das Modell ein Thema auf, bleibt stehen, wer weiter oben liest.
 
 **Themenliste** [steht, sichtbar ab J6a3], erreichbar über das Symbol im Kopf:
 
 - Jede Zeile zeigt Titel und letztes Datum, angepinnte zuerst, dann die zuletzt benutzten. Die Suche geht nur über Titel.
 - Das Menü einer Zeile hat Umbenennen, Anpinnen und Löschen. Die Rückfrage vor dem Löschen sagt, was verschwindet: wie
-  viele Gespräche, von wann bis wann, und was Iris davon zusammengefasst hat. Und sie sagt, was bleibt.
+  viele Gespräche, von wann bis wann, und was Iris davon zusammengefasst hat. Und sie sagt, was bleibt. Ältere
+  Nachrichten daraus, die schon wieder im Chat stehen, verschwinden dort mit; ein neuer Titel steht auch im Trenner.
 - Darunter stehen unter "Ohne Thema" Gespräche, die zu keinem gehören, mit ihren ersten Worten. Sie lassen sich in ein
   Thema oder ein neues verschieben, oder löschen.
 - Ein Tipp öffnet zum Lesen, am neuesten Ende; Älteres kommt beim Scrollen von selbst. Lesen schickt nichts ans Modell,

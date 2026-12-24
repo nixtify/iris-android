@@ -6,6 +6,7 @@ import com.anisync.android.presentation.home.Speaker
 import com.anisync.android.presentation.home.TopicTaken
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -22,10 +23,19 @@ class TopicTaking(private val topics: Topics, private val scope: CoroutineScope,
     private val problems = Channel<Unit>(Channel.CONFLATED)
     /** Something the user wanted did not work. */
     val failed: Flow<Unit> = problems.receiveAsFlow()
+    private val answers = Channel<Unit>(Channel.CONFLATED)
+    /** The user took a topic up and wants to see the notice, which stands below everything else. Nobody is sent there when Iris did it. */
+    val asked: Flow<Unit> = answers.receiveAsFlow()
+    private var going: Job? = null
 
     init { scope.launch { topics.goesOn.collect(::show) } }
 
-    fun goOn(topic: String) = attempt { topics.goOn(topic) }
+    /** A second tap does nothing more, and neither does one on the topic that goes on already. */
+    fun goOn(topic: String) {
+        if (going?.isActive == true) return
+        if (topics.goesOn.value?.topic == topic) { answers.trySend(Unit); return }
+        going = attempt { topics.goOn(topic) }
+    }
 
     private fun show(now: GoesOn?) {
         val said = shown
@@ -40,6 +50,7 @@ class TopicTaking(private val topics: Topics, private val scope: CoroutineScope,
         line.takeBack = { giveBack(line) }
         shown = line
         lines += line
+        if (now.byUser) answers.trySend(Unit)
     }
 
     private fun giveBack(line: Line) {
@@ -54,9 +65,8 @@ class TopicTaking(private val topics: Topics, private val scope: CoroutineScope,
         }
     }
 
-    private fun attempt(what: suspend () -> Unit) {
+    private fun attempt(what: suspend () -> Unit) =
         scope.launch { try { what() } catch (e: CancellationException) { throw e } catch (e: Exception) { report(e) } }
-    }
 
     private fun report(e: Exception) { IrisLog.w("History", "topic: ${e.javaClass.simpleName}"); problems.trySend(Unit) }
 }

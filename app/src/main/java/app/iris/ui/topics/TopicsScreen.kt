@@ -46,6 +46,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -87,6 +88,8 @@ internal fun TopicsPages(model: TopicsModel, onBack: () -> Unit, onChat: () -> U
     val failed = stringResource(R.string.topics_action_failed)
     LaunchedEffect(model.failed) { if (model.failed) { model.failed = false; bar.showSnackbar(failed) } }
     val moves = IrisMotion.level.moves
+    // the list is where it was, and a search still open, after something was read
+    val kept = rememberSaveableStateHolder()
     val slide = MaterialTheme.motionScheme.slowSpatialSpec<IntOffset>()
     val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("topics")) {
@@ -97,7 +100,7 @@ internal fun TopicsPages(model: TopicsModel, onBack: () -> Unit, onChat: () -> U
                 if (!moves) fadeIn(fade) togetherWith fadeOut(fade)
                 else (slideInHorizontally(slide) { side * it / 4 } + fadeIn(fade)) togetherWith (slideOutHorizontally(slide) { -side * it / 4 } + fadeOut(fade))
             },
-        ) { opened -> if (opened == null) TopicList(model, onBack) else ReadingPage(opened, model, onChat) }
+        ) { opened -> if (opened == null) kept.SaveableStateProvider("list") { TopicList(model, onBack) } else ReadingPage(opened, model, onChat) }
         SnackbarHost(bar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
     }
     TopicAsks(model)

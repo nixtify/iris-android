@@ -59,6 +59,8 @@ class InventedHistory : ChatHistory {
         return PastPage(all.takeLast(count), all.size > count)
     }
 
+    override suspend fun talk(id: String): PastTalk? { read("talk $id"); return talks.firstOrNull { it.id == id } }
+
     companion object {
         fun yesterday(hour: Int, minute: Int): Instant = LocalDate.now().minusDays(1).atTime(hour, minute).atZone(ZoneId.systemDefault()).toInstant()
 

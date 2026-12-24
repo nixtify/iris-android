@@ -145,6 +145,7 @@ fun HomeScreen(
     val chatFollow = rememberChatFollow()
     val pull = rememberPullToEarlier(viewModel.earlier, listState, chatFollow)
     val scope = rememberCoroutineScope()
+    LaunchedEffect(viewModel) { viewModel.topicAsked.collect { launch { chatFollow.jumpToLatest(listState) } } }
 
     // The bar's bottom inset (navigation bar or, with the keyboard, the keyboard), spring-animated.
     val navInset = androidx.compose.foundation.layout.WindowInsets.Companion.navigationBars

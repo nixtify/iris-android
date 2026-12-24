@@ -52,11 +52,11 @@ class InventedTopics(val history: InventedHistory = InventedHistory()) : Topics 
         goesOn.value = goesOn.value?.let { if (it.topic == topic) it.copy(title = title) else it }
     }
     override suspend fun pin(topic: String, pinned: Boolean) { call("pin $topic $pinned"); topics[topic] = topics.getValue(topic).copy(pinned = pinned) }
-    override suspend fun create(title: String): String { call("create $title"); return "new${++ids}".also { topic(it, title) } }
     override suspend fun file(talk: String, topic: String) { call("file $talk $topic"); history.file(talk, topic, topics.getValue(topic).title) }
+    override suspend fun fileInNew(talk: String, title: String) { call("file $talk in new $title"); topic("new${++ids}", title, talk) }
     override suspend fun delete(topic: String) { call("delete $topic"); topics.remove(topic); history.forget { it.topic == topic }; if (goesOn.value?.topic == topic) goesOn.value = null }
     override suspend fun deleteTalk(talk: String) { call("delete talk $talk"); history.forget { it.id == talk } }
-    override suspend fun goOn(topic: String) { call("go on $topic"); goesOn.value = GoesOn("time${++ids}", topic, topics.getValue(topic).title) }
+    override suspend fun goOn(topic: String) { call("go on $topic"); goesOn.value = GoesOn("time${++ids}", topic, topics.getValue(topic).title, byUser = true) }
     override suspend fun takeBack() { call("take back"); goesOn.value = null }
 
     companion object {

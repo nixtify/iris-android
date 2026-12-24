@@ -4,6 +4,7 @@ import android.app.Application
 import app.iris.history.EarlierChat.State
 import app.iris.history.InventedTopics
 import app.iris.history.Reading
+import app.iris.history.Topics
 import app.iris.ui.topics.TopicsModel.Ask
 import app.iris.ui.topics.TopicsModel.Phase
 import kotlinx.coroutines.CompletableDeferred
@@ -72,8 +73,32 @@ class TopicsModelTest {
         model.askNewTopic(model.loose.first())
         model.name("Tokio")
         assertTrue(model.loose.isEmpty())
-        assertEquals(listOf("file loose2 trip", "create Tokio", "file loose1 new1"), topics.done)
+        assertEquals(listOf("file loose2 trip", "file loose1 in new Tokio"), topics.done)
         assertNull(model.ask)
+    }
+
+    @Test fun whenMovingToANewTopicFailsEverythingIsAsItWas() {
+        model.askNewTopic(model.loose.first())
+        topics.fails = 1
+        model.name("Tokio")
+        assertTrue(model.failed)
+        model.load()
+        assertEquals(listOf("shop", "math", "trip", "read"), ids)
+        assertEquals(2, model.loose.size)
+    }
+
+    @Test fun aDeletedRowIsNeverThereAgain() {
+        var list = CompletableDeferred(Unit)
+        val slow = object : Topics by topics { override suspend fun all() = topics.all().also { list.await() } }
+        val model = TopicsModel(slow, TestScope(UnconfinedTestDispatcher()))
+        model.askDelete(model.topic("trip")!!)
+        list = CompletableDeferred()
+        // read before it is deleted, and there only after that
+        model.load(); model.delete()
+        assertEquals(listOf("delete trip"), topics.done)
+        assertNull("not while the list is read again", model.topic("trip"))
+        list.complete(Unit)
+        assertNull(model.topic("trip"))
     }
 
     @Test fun aTalkWithoutATopicCanBeDeleted() {
@@ -104,6 +129,23 @@ class TopicsModelTest {
         assertEquals("the page stays when it did not work", 1, left)
         assertTrue(model.failed)
         assertEquals("math", topics.goesOn.value?.topic)
+    }
+
+    @Test fun twoTapsTakeTheTopicUpOnce() {
+        var left = 0
+        model.phase; val gate = CompletableDeferred<Unit>().also { topics.gate = it }
+        model.goOn("math") { left++ }; model.goOn("math") { left++ }
+        topics.gate = null; gate.complete(Unit)
+        // the page is on its way out and can still be tapped
+        model.goOn("math") { left++ }
+        assertEquals(listOf("go on math"), topics.done)
+        assertEquals("a topic that goes on already leads to the chat too", 2, left)
+    }
+
+    @Test fun aTitleEndsWithAWholeCharacter() {
+        assertEquals("x".repeat(80), TopicsModel.shortened("x".repeat(90)))
+        assertEquals("x".repeat(79), TopicsModel.shortened("x".repeat(79) + "🎈"))
+        assertEquals("x".repeat(78) + "🎈", TopicsModel.shortened("x".repeat(78) + "🎈"))
     }
 
     @Test fun whatIsReadClosesWhenItIsGoneOrMoved() {

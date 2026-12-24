@@ -37,6 +37,8 @@ class EarlierChat(private val history: ChatHistory, private val scope: Coroutine
     private val loaded = mutableStateListOf<Line>()
     /** The oldest first. */
     val lines: List<Line> get() = loaded
+    /** Which talk each of [loaded] is from. */
+    private val talkOf = mutableMapOf<Long, String>()
     var state by mutableStateOf(State.NOTHING)
         private set
     /** Where it stands when there is another talk. */
@@ -89,7 +91,7 @@ class EarlierChat(private val history: ChatHistory, private val scope: Coroutine
     fun clear() {
         job?.cancel()
         job = null
-        loaded.clear()
+        loaded.clear(); talkOf.clear()
         talk = null; from = null; newest = null
         looked = false; unjudged.clear()
         state = State.NOTHING
@@ -103,6 +105,27 @@ class EarlierChat(private val history: ChatHistory, private val scope: Coroutine
     fun said(line: Line, now: PastTalk, place: Long, above: List<Line>) {
         if (from == null) from = place
         if (looked) judge(line, now, above) else above.toList().let { then -> unjudged += { judge(line, now, then) } }
+    }
+
+    /** Something is different in the history: what was deleted leaves the chat too, and a talk has the topic and title it has now. */
+    fun refresh() {
+        if (loaded.isEmpty()) return
+        scope.launch {
+            // a page that is being read may still have it
+            job?.join()
+            // what cannot be read now stays as it is
+            try { talkOf.values.toSet().forEach { id -> renew(id, history.talk(id)) } } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                IrisLog.w("History", "refresh failed: ${e.javaClass.simpleName}")
+            }
+        }
+    }
+
+    private fun renew(id: String, now: PastTalk?) {
+        val said = loaded.filter { talkOf[it.id] == id }
+        if (now != null) { said.firstOrNull { it.opens != null }?.let { it.opens = TalkStart(now.startedAt, now.title ?: it.text, now.topic) }; return }
+        loaded.removeAll(said)
+        said.forEach { talkOf -= it.id }
+        if (loaded.isEmpty() && state == State.ALL) state = State.NOTHING
     }
 
     private fun known(last: PastTalk?) {
@@ -144,6 +167,7 @@ class EarlierChat(private val history: ChatHistory, private val scope: Coroutine
         if (!page.earlier) lines.first().let { it.opens = TalkStart(here.startedAt, here.title ?: it.text, here.topic) }
         beforeLines()
         loaded.addAll(0, lines)
+        lines.forEach { talkOf[it.id] = here.id }
         from = page.messages.first().place
         if (asked) brought++
         if (page.earlier) { state = State.GOES_ON; return }

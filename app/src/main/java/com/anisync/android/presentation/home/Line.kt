@@ -26,7 +26,7 @@ class Line(
     /** The line is the first of this talk. */
     var opens by mutableStateOf<TalkStart?>(null)
     var text by mutableStateOf(text)
-    /** A [notice] of its own kind; [text] is then the title. */
+    /** A [notice] of its own kind, whose words are made from this; [text] is then empty. */
     var taken by mutableStateOf<TopicTaken?>(null)
     /** Takes back what the notice says, as long as that is possible. */
     var takeBack by mutableStateOf<(() -> Unit)?>(null)

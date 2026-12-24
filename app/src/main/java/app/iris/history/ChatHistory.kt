@@ -31,6 +31,9 @@ interface ChatHistory {
     /** The last talk with a message before [place], or the last of all; null when there is none. */
     suspend fun talkBefore(place: Long?): PastTalk?
 
+    /** The talk [id] as it is now, with the title it has now; null when it was deleted. */
+    suspend fun talk(id: String): PastTalk?
+
     /** The last [count] messages of the talk [id] before [place], or its last ones. */
     suspend fun page(id: String, place: Long?, count: Int): PastPage
 }
@@ -39,6 +42,7 @@ interface ChatHistory {
 object NoHistory : ChatHistory {
     override val keeps get() = false
     override suspend fun talkBefore(place: Long?): PastTalk? = null
+    override suspend fun talk(id: String): PastTalk? = null
     override suspend fun page(id: String, place: Long?, count: Int) = PastPage(emptyList(), earlier = false)
 }
 

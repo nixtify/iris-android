@@ -45,7 +45,6 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.iris.history.PastTalk
-import app.iris.history.Topics
 import app.iris.ui.list.SheetTitle
 import com.anisync.android.R
 import com.anisync.android.presentation.components.AppAlertDialog
@@ -87,7 +86,7 @@ private fun TitleDialog(ask: TopicsModel.Ask.Title, model: TopicsModel) {
         confirmEnabled = TopicsModel.cleaned(title) != null, onConfirm = { model.name(title) }, onDismiss = model::dismiss,
     ) {
         IrisTextField(
-            title, { title = it.take(Topics.LONGEST_TITLE) }, stringResource(R.string.topic_title_hint), Modifier.focusRequester(focus).testTag("topic-title"),
+            title, { title = TopicsModel.shortened(it) }, stringResource(R.string.topic_title_hint), Modifier.focusRequester(focus).testTag("topic-title"),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
         )
     }

@@ -49,9 +49,12 @@ internal class TopicsModel(private val topics: Topics, private val scope: Corout
     /** Being deleted, which can take seconds. */
     val going: Set<String> get() = leaving
     private val leaving = mutableStateSetOf<String>()
+    /** Deleted. A list that was read just before may still name them. */
+    private val gone = mutableSetOf<String>()
     /** Something the user wanted did not work, until it was said. */
     var failed by mutableStateOf(false)
     private var reading: Job? = null
+    private var takingUp: Job? = null
 
     init {
         load()
@@ -62,8 +65,8 @@ internal class TopicsModel(private val topics: Topics, private val scope: Corout
         reading?.cancel()
         reading = scope.launch {
             try {
-                val all = topics.all()
-                loose = topics.loose()
+                val all = topics.all().filterNot { it.id in gone }
+                loose = topics.loose().filterNot { it.id in gone }
                 this@TopicsModel.all = all
                 phase = Phase.READY
                 closeWhatIsGone()
@@ -106,7 +109,7 @@ internal class TopicsModel(private val topics: Topics, private val scope: Corout
         change {
             val known = asked.topic?.id
             if (known != null) topics.rename(known, clean)
-            else if (asked.filing != null) topics.file(asked.filing, topics.create(clean))
+            else if (asked.filing != null) topics.fileInNew(asked.filing, clean)
         }
     }
 
@@ -125,28 +128,36 @@ internal class TopicsModel(private val topics: Topics, private val scope: Corout
 
     private fun go(id: String, what: suspend () -> Unit) {
         if (!leaving.add(id)) return
-        change { try { what() } finally { leaving.remove(id) } }
+        change {
+            try { what(); gone += id } finally { leaving.remove(id) }
+            all = all.filterNot { it.id in gone }
+            loose = loose.filterNot { it.id in gone }
+        }
     }
 
-    /** Goes on with [topic], and [then] back to the chat, which says so. */
-    fun goOn(topic: String, then: () -> Unit) = attempt { topics.goOn(topic); then() }
+    /** Goes on with [topic], unless it does already, and [then] back to the chat, which says so. */
+    fun goOn(topic: String, then: () -> Unit) {
+        if (takingUp?.isActive == true) return
+        takingUp = attempt {
+            if (topics.goesOn.value?.topic != topic) topics.goOn(topic)
+            then()
+        }
+    }
 
     private fun change(what: suspend () -> Unit) = attempt { what(); load() }
 
-    private fun attempt(what: suspend () -> Unit) {
-        scope.launch {
-            try { what() } catch (e: CancellationException) { throw e } catch (e: Exception) { note(e); failed = true }
-        }
+    private fun attempt(what: suspend () -> Unit) = scope.launch {
+        try { what() } catch (e: CancellationException) { throw e } catch (e: Exception) { note(e); failed = true }
     }
 
     /** What the user reads may be deleted, or have got a topic. */
     private fun closeWhatIsGone() {
-        val gone = when (val what = opened?.what) {
+        val closes = when (val what = opened?.what) {
             null -> false
             is Reading.OfTopic -> all.none { it.id == what.id }
             is Reading.OfTalk -> loose.none { it.id == what.id }
         }
-        if (gone) opened = null
+        if (closes) opened = null
     }
 
     private fun note(e: Exception) = IrisLog.w("History", "topics: ${e.javaClass.simpleName}")
@@ -154,6 +165,10 @@ internal class TopicsModel(private val topics: Topics, private val scope: Corout
     companion object {
         /** A title in one line, as the core takes it; null when nothing is left of it. */
         fun cleaned(title: String): String? = title.trim().replace(Whitespace, " ").takeIf { it.isNotEmpty() && it.length <= Topics.LONGEST_TITLE }
+
+        /** What was typed as far as a title may go, without half a character at its end. */
+        fun shortened(title: String): String = title.take(Topics.LONGEST_TITLE).let { if (it.length < title.length && it.last().isHighSurrogate()) it.dropLast(1) else it }
+
         private val Whitespace = Regex("\\s+")
     }
 }

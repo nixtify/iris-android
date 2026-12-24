@@ -19,6 +19,7 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -191,7 +192,18 @@ class V2UiRenderTestTopics {
         compose.onNodeWithTag("search-field").performTextReplacement("tokio"); settle()
         tap(compose.onNodeWithTag("row-loose1")); assertEquals(1, count("reading"))
         tap(compose.onNodeWithTag("page-back"))
-        assertEquals("the hits are still there", 1, count("row-loose1"))
+        assertEquals("the hits are still there", 1, count("row-loose1")); assertEquals("and nothing else", 0, count("row-trip"))
+        assertEquals(1, count("search-field")); assertTrue(shows("tokio"))
+    }
+
+    @Test fun theListIsWhereItWasAfterReading() {
+        topics = InventedTopics(InventedHistory().apply { repeat(40) { long("t$it", 4) } }).apply { repeat(40) { topic("n$it", "Thema $it", "t$it") } }
+        show(); compose.onNodeWithTag("topic-list").performScrollToIndex(30); settle()
+        val row = "row-${model.all[30].id}"
+        fun top() = compose.onNodeWithTag(row).getUnclippedBoundsInRoot().top
+        val before = top()
+        tap(compose.onNodeWithTag(row)); tap(compose.onNodeWithTag("page-back"))
+        assertEquals(before, top())
     }
 
     /** What a screen reader stops at, from top to bottom. */

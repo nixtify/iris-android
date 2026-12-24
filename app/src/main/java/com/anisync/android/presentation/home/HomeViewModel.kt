@@ -260,6 +260,9 @@ class HomeViewModel @Inject constructor(
     /** A topic was taken up, or could not be, or could not be given back. */
     private val taking = app.iris.history.TopicTaking(topics, viewModelScope, lines) { nextId++ }
     val topicFailed: kotlinx.coroutines.flow.Flow<Unit> get() = taking.failed
+    /** The user wants to see that a topic goes on, wherever in the chat they are. */
+    val topicAsked: kotlinx.coroutines.flow.Flow<Unit> get() = taking.asked
+    init { viewModelScope.launch { topics.changes.collect { earlier.refresh() } } }
     fun goOnWith(topic: String) = taking.goOn(topic)
 
     /** The user pressed send: show the line, let the assistant answer, then speak the answer if a voice is set up. */

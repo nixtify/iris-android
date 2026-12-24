@@ -12,9 +12,12 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -24,7 +27,11 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
+import app.iris.history.GoesOn
+import app.iris.history.InventedHistory
 import app.iris.history.InventedTopics
 import app.iris.history.NoTopics
 import app.iris.history.Topics
@@ -36,6 +43,7 @@ import com.anisync.android.presentation.home.HomeScreen
 import com.anisync.android.presentation.util.LocalAppSettings
 import com.anisync.android.ui.theme.AppTheme
 import java.io.File
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -111,6 +119,54 @@ class AgentTopicsTest {
         repeat(2) { compose.runOnUiThread { stage.chat.earlier.load() }; settle() }
         compose.runOnUiThread { stage.chat.goOnWith("math") }; settle()
         capture("large-bar")
+    }
+
+    /** One long talk of a topic, brought back, and the reader at its divider. */
+    private fun readerAtTheTop(): InventedTopics {
+        val topics = InventedTopics(InventedHistory().apply { long("a", 36) }).apply { topic("long", "Lange Runde", "a") }
+        show(topics)
+        compose.runOnUiThread { stage.chat.earlier.load() }; settle()
+        fun divider() = compose.onAllNodesWithTag("talk").fetchSemanticsNodes().firstOrNull()?.boundsInRoot?.top ?: 0f
+        var pulls = 0
+        while (divider() < 200f && pulls++ < 40) {
+            compose.onNode(hasScrollToIndexAction()).performTouchInput { down(Offset(centerX, height * .4f)); repeat(10) { moveBy(Offset(0f, 40f)) }; advanceEventTime(300); up() }
+            settle()
+        }
+        assertTrue("the divider is on screen", divider() >= 200f)
+        return topics
+    }
+
+    @Test fun whoReadsAtTheTopSeesThatTheTopicGoesOn() {
+        val topics = readerAtTheTop()
+        repeat(2) {
+            compose.onAllNodesWithTag("talk").onFirst().performClick(); settle()
+            compose.onNodeWithText("Hier weitermachen").performClick(); settle()
+            compose.onNodeWithText("Weiter bei: Lange Runde").assertIsDisplayed()
+            compose.onNode(hasScrollToIndexAction()).performScrollToIndex(36); settle()
+        }
+        assertEquals("it goes on already", listOf("go on long"), topics.done)
+    }
+
+    @Test fun whoReadsStaysThereWhenIrisTakesATopicUp() {
+        val topics = readerAtTheTop()
+        topics.goesOn.value = GoesOn("x", "long", "Lange Runde"); settle()
+        assertEquals(1, stage.chat.lines.size)
+        compose.onAllNodesWithTag("talk").onFirst().assertIsDisplayed()
+    }
+
+    @Test fun goingOnFromThePageOfTheTopicsLeadsToTheNoticeToo() {
+        val topics = readerAtTheTop()
+        runBlocking { topics.goOn("long") }; settle()
+        compose.onNodeWithText("Weiter bei: Lange Runde").assertIsDisplayed()
+    }
+
+    @Test fun whatWasDeletedIsNotInTheChatAnyMore() {
+        val topics = InventedTopics(InventedHistory().apply { long("a", 36) }).apply { topic("long", "Lange Runde", "a") }
+        show(topics)
+        compose.runOnUiThread { stage.chat.earlier.load() }; settle()
+        assertTrue(shows("Nachricht 36 von 36"))
+        runBlocking { topics.delete("long") }; topics.changes.tryEmit(Unit); settle()
+        assertFalse(shows("Nachricht 36 von 36"))
     }
 
     @Test fun withoutTopicsNothingLeadsToThem() {

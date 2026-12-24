@@ -12,8 +12,8 @@ data class Topic(val id: String, val title: String?, val lastAt: Instant, val pi
 /** A talk that belongs to no topic. The user knows it by its first [words]. */
 data class LooseTalk(val id: String, val words: String, val lastAt: Instant)
 
-/** The topic whose talks Iris knows about now, because the user or she herself took it up. Each time it is taken up has its own [id]. */
-data class GoesOn(val id: String, val topic: String, val title: String?)
+/** The topic whose talks Iris knows about now, because the user ([byUser]) or she herself took it up. Each time it is taken up has its own [id]. */
+data class GoesOn(val id: String, val topic: String, val title: String?, val byUser: Boolean = false)
 
 /** What to read again. */
 sealed interface Reading {
@@ -44,10 +44,10 @@ interface Topics {
     /** The user gives the title, and from now on nobody else changes it. */
     suspend fun rename(topic: String, title: String)
     suspend fun pin(topic: String, pinned: Boolean)
-    /** A topic without talks. Returns its id. */
-    suspend fun create(title: String): String
     /** Moves a talk to a topic. */
     suspend fun file(talk: String, topic: String)
+    /** Moves a talk to a new topic with this [title]. When it fails there is no new topic either. */
+    suspend fun fileInNew(talk: String, title: String)
     /** Deletes the topic with all its talks and what was summed up of them. */
     suspend fun delete(topic: String)
     suspend fun deleteTalk(talk: String)
@@ -72,8 +72,8 @@ object NoTopics : Topics {
     override fun read(what: Reading): ChatHistory = NoHistory
     override suspend fun rename(topic: String, title: String) = Unit
     override suspend fun pin(topic: String, pinned: Boolean) = Unit
-    override suspend fun create(title: String) = ""
     override suspend fun file(talk: String, topic: String) = Unit
+    override suspend fun fileInNew(talk: String, title: String) = Unit
     override suspend fun delete(topic: String) = Unit
     override suspend fun deleteTalk(talk: String) = Unit
     override val goesOn = MutableStateFlow<GoesOn?>(null)
