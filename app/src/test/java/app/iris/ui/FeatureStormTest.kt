@@ -187,7 +187,13 @@ class FeatureStormTest {
             "timer length question" to { say("Erstelle einen Timer") },
             "note question" to { say("Neue Notiz") },
             "delete confirmation" to { fill("Milch"); say("Lösche die Einkaufsliste") })
-        flows.forEach { (flow, start) -> cancels.forEach { word ->
+        // asked which list, "Egal" means any of them: an answer, and no cancel
+        val anyList = "list name question" to "Egal"
+        case("${anyList.first} / ${anyList.second}") {
+            say("Setze Hund auf die Liste"); say(anyList.second)
+            check("“Egal” takes a list", !waiting() && store.all(EntryKind.LIST_ITEM).map { it.title } == listOf("Hund")) { "${store.all(EntryKind.LIST_ITEM).map { it.title }}" }
+        }
+        flows.forEach { (flow, start) -> cancels.filterNot { flow to it == anyList }.forEach { word ->
             case("$flow / $word") {
                 start(); val before = store.all(EntryKind.LIST_ITEM).size + notes.texts().size + store.all(EntryKind.REMINDER).size + store.all(EntryKind.TIMER).size
                 say(word)
