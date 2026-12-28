@@ -108,7 +108,7 @@ class AgentDeviceCapabilitiesTest {
 
     @Test @Config(shadows = [LockedCamera::class]) fun aFlashlightThatAndroidRefusesIsNotReportedAsOn() {
         context.flashlight()
-        assertEquals("""{"ok":false,"error":"failed"}""", call("flashlight.set", "on" to true))
+        assertEquals("""{"ok":false,"error":"unavailable"}""", call("flashlight.set", "on" to true))
         assertTrue(cards().isEmpty())
     }
 
@@ -181,7 +181,7 @@ class AgentDeviceCapabilitiesTest {
         context.install("Kamera", "example.camera")
         val refusing = object : ContextWrapper(context) { override fun startActivity(intent: Intent): Unit = throw SecurityException("not now") }
         val result = runBlocking { AppOpen(refusing, InstalledApps(context)).run(HostArgs(JSONObject().put("app", "Kamera"), Locale.GERMAN)) }
-        assertEquals("""{"ok":false,"error":"failed"}""", result.json().toString())
+        assertEquals("""{"ok":false,"error":"unavailable"}""", result.json().toString())
         assertTrue(result.cards.isEmpty())
     }
 }

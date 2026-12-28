@@ -1,5 +1,7 @@
 package app.iris.capabilities
 
+import android.content.ContextWrapper
+import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import app.iris.assistant.Assistant
 import app.iris.assistant.ChatCard
@@ -63,7 +65,7 @@ class AgentLaunchTest {
         assertEquals("https://example.org/a", started().dataString)
         assertFails(HostResult.Code.NOT_FOUND, FavoriteRun(context).ask("name" to "Xylophon"))
         shadowOf(context).checkActivities(true)
-        assertFails(HostResult.Code.FAILED, FavoriteRun(context).ask("name" to "Kantine"))
+        assertFails(HostResult.Code.UNAVAILABLE, FavoriteRun(context).ask("name" to "Kantine"))
     }
 
     @Test fun onlyTheFavoriteThatAsksFirstAsks() {
@@ -87,6 +89,12 @@ class AgentLaunchTest {
         assertTrue(result.leaves)
         assertEquals(listOf(ChatCard.OpenedApp("Audile", "example.audile", null)), result.cards)
         assertEquals("example.audile", started().component?.packageName)
+    }
+
+    @Test fun anAppAndroidDoesNotStartDidNotListen() {
+        context.install("Audile", "example.audile")
+        val refusing = object : ContextWrapper(context) { override fun startActivity(intent: Intent): Unit = throw SecurityException("not now") }
+        assertFails(HostResult.Code.UNAVAILABLE, SongRecognize(refusing).ask())
     }
 
     @Test fun withoutTheModelTheSameAppListens() {
