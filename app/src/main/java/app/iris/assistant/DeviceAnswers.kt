@@ -9,6 +9,7 @@ import app.iris.capabilities.battery.BatteryShow
 import app.iris.capabilities.settings.id
 import app.iris.capabilities.song.SongRecognize
 import app.iris.log.IrisLog
+import app.iris.skills.SystemService
 import app.iris.skills.localized
 import com.anisync.android.R
 import java.util.Locale
@@ -39,8 +40,9 @@ internal class DeviceAnswers(
 
     suspend fun flashlight(on: Boolean, lang: String, locale: Locale): Reply {
         val result = own.run("flashlight.set", locale, "on" to on)
+        // the code does not tell a phone without a flashlight from one where Android refused
         if (result is HostResult.Failed)
-            return Reply(locale.text(if (result.code == HostResult.Code.UNAVAILABLE) R.string.device_flashlight_none else R.string.device_flashlight_refused), ok = false)
+            return Reply(locale.text(if (SystemService(context).hasFlashlight()) R.string.device_flashlight_refused else R.string.device_flashlight_none), ok = false)
         val said = PersonaDefaults.pack(lang).render(if (on) Situation.FLASHLIGHT_ON else Situation.FLASHLIGHT_OFF, emptyMap()).orEmpty()
         return Reply(said, card = (result.cards.single() as ChatCard.Status).copy(title = said), spoken = said, quiet = true)
     }
