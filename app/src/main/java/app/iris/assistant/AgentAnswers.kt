@@ -50,6 +50,8 @@ internal class AgentAnswers(
     private val kept = KeptHistory.of(context)
     /** The place of the current line in the kept conversation, until its answer is written there; null when it is not kept. */
     private var said: Long? = null
+    /** The words kept there: of a tapped offer they are not what the user sent with this turn. */
+    private var line = ""
     /** Who the model's answer to the current line came from. */
     private var answeredBy: JSONObject? = null
     private val permissions = PermissionCards(context)
@@ -82,14 +84,17 @@ internal class AgentAnswers(
     /** A new line of the user begins; the model's answer to it grows in [text]. */
     fun begin(text: AgentText) { failure = null; notice = null; this.text = text; view = LineView() }
 
-    /** The line [input] is about to be handled. [hidden]: the chat does not show it, such as what a tick stands for. */
-    suspend fun heard(input: String, hidden: Boolean = false) {
-        said = null; answeredBy = null
-        if (input.isBlank()) return
+    /**
+     * The line [input] is about to be handled. [hidden]: the chat does not show it, such as what a tick stands for. Returns what was
+     * kept of it, null when nothing was.
+     */
+    suspend fun heard(input: String, hidden: Boolean = false): KeptHistory.Kept? {
+        said = null; answeredBy = null; line = input.trim()
+        if (line.isEmpty()) return null
         val mode = AgentSettings.mode(context)
         val provider = if (mode == AgentSettings.Mode.LOCAL || AgentSettings.noModel(context) != null) null
             else AgentSettings.settings(context, mode).optJSONObject("model")?.optJSONObject("provider")
-        said = kept.asked(input.trim(), provider, hidden)
+        return kept.asked(line, provider, hidden).also { said = it?.place }
     }
 
     /** Whether a request goes to the model only when the phone does not understand it. */
@@ -352,7 +357,7 @@ internal class AgentAnswers(
     fun unseen(reply: Reply) { reply.asks?.let(questions::cancel) }
 
     /** Keeps the finished line, for the chat to show again and for the model's next turn. */
-    fun remember(input: String, reply: Reply) {
+    fun remember(reply: Reply) {
         questions.said(reply.asks)
         val place = said ?: return
         said = null
@@ -360,7 +365,7 @@ internal class AgentAnswers(
         if (reply.told.isBlank()) return
         val byModel = log.skill == "agent"
         // of a line the phone answered, the model gets to know nothing when the question itself names something personal
-        val local = AgentSettings.noModel(context) != null || !byModel && Privacy.question(log.skills, input, log.places) != input
+        val local = AgentSettings.noModel(context) != null || !byModel && Privacy.question(log.skills, line, log.places) != line
         kept.answered(place, KeptHistory.Answer(
             reply.told, byModel, action = if (byModel) null else PhoneLookup.action(log), informed = reply.informed.takeIf { byModel },
             local = local, marks = if (byModel) log.skills else emptyList(), failed = !reply.ok, provider = answeredBy.takeIf { byModel },

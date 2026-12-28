@@ -2,6 +2,7 @@ package app.iris.history
 
 import android.content.Context
 import app.iris.log.IrisLog
+import com.anisync.android.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -18,7 +19,7 @@ import java.time.Instant
  * backup. What is said is written here line by line, the chat reads it again, and the model reads it from there. When the file cannot
  * be opened nothing is kept, and Iris goes on without it.
  */
-class KeptHistory private constructor(private val directory: File) : ChatHistory {
+class KeptHistory private constructor(private val directory: File, private val context: Context) : ChatHistory {
     /** One line as it is kept: what its answer holds, and who may read it. */
     class Answer(
         val text: String, val byModel: Boolean, val action: String? = null, val informed: Boolean? = null,
@@ -31,8 +32,11 @@ class KeptHistory private constructor(private val directory: File) : ChatHistory
         val provider: JSONObject? = null,
     )
 
+    /** A message of the user as it was kept: its place, and the talk it went into; null when that cannot be read. */
+    class Kept(val place: Long, val talk: PastTalk?)
+
     private var opened: History? = null
-    private var broken = false
+    @Volatile private var broken = false
     /** One thing after the other, so that an answer is written before the next question is, and both before the chat reads. */
     private val inOrder = Dispatchers.IO.limitedParallelism(1)
     private val writing = CoroutineScope(SupervisorJob() + inOrder)
@@ -51,15 +55,19 @@ class KeptHistory private constructor(private val directory: File) : ChatHistory
         return opened
     }
 
-    override val keeps: Boolean @Synchronized get() = !broken
+    /** Read by the screen while it draws: it must not wait for [store] opening the file. */
+    override val keeps: Boolean get() = !broken
 
     /**
      * What the user said, before anything is done with it. [provider]: who it may be sent to, as in the settings of a turn, null when it
-     * stays on the phone. [hidden]: the chat does not show it. Returns the message's place, null when it is not kept.
+     * stays on the phone. [hidden]: the chat does not show it. Returns what was kept, null when nothing was.
      */
-    suspend fun asked(text: String, provider: JSONObject?, hidden: Boolean = false): Long? = withContext(inOrder) {
+    suspend fun asked(text: String, provider: JSONObject?, hidden: Boolean = false): Kept? = withContext(inOrder) {
         val request = JSONObject().put("do", "asked").put("text", text).put("provider", provider ?: JSONObject.NULL).put("hidden", hidden)
-        apply(request)?.getLong("place")
+        val done = apply(request) ?: return@withContext null
+        // in the same turn of [inOrder], so that nothing reads the chat between the writing and the caller learning of it
+        val talk = try { talk(done.getString("talk")) } catch (e: Exception) { null.also { report("read", e.javaClass.simpleName) } }
+        Kept(done.getLong("place"), talk)
     }
 
     /** What Iris answered to the message at [place]. Written behind the caller's back: the line that was just shown cannot be called back. */
@@ -83,10 +91,12 @@ class KeptHistory private constructor(private val directory: File) : ChatHistory
         val page = query(JSONObject().put("get", "page").put("talk", id).put("before", place ?: JSONObject.NULL).put("count", count))
         val messages = page.getJSONArray("messages")
         return PastPage(
-            (0 until messages.length()).map(messages::getJSONObject)
-                // an answer whose words were not kept, such as notifications read out, has nothing to show
-                .filter { it.getString("text").isNotBlank() }
-                .map { PastMessage(it.getLong("place"), it.getBoolean("by_user"), it.getString("text"), Instant.ofEpochMilli(it.getLong("at"))) },
+            (0 until messages.length()).map(messages::getJSONObject).mapNotNull { message ->
+                val byUser = message.getBoolean("by_user")
+                // the words of others are not kept: an answer that was made of them says so instead
+                val text = message.getString("text").ifBlank { if (!byUser && message.optString("omitted") == "private") context.getString(R.string.history_not_kept) else "" }
+                if (text.isBlank()) null else PastMessage(message.getLong("place"), byUser, text, Instant.ofEpochMilli(message.getLong("at")))
+            },
             page.getBoolean("earlier"),
         )
     }
@@ -126,7 +136,7 @@ class KeptHistory private constructor(private val directory: File) : ChatHistory
         @Synchronized
         fun of(context: Context): KeptHistory {
             val directory = File(context.applicationContext.filesDir, "history")
-            return one?.takeIf { it.directory == directory } ?: KeptHistory(directory).also { one = it }
+            return one?.takeIf { it.directory == directory } ?: KeptHistory(directory, context.applicationContext).also { one = it }
         }
     }
 }

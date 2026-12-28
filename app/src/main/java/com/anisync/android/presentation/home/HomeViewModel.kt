@@ -289,6 +289,8 @@ class HomeViewModel @Inject constructor(
         endAnswer()
         lines.forEach { it.unanswered = null }
         if (selectedToken == null && !repeated) add(Speaker.USER, clean, fresh = true)
+        // the line these words stand in; a tapped offer has none of its own
+        val spoken = if (selectedToken == null) lines.lastOrNull { it.speaker == Speaker.USER } else null
         val thinking = Line(nextId++, Speaker.IRIS, "", fresh = true).also { it.working = true }
         lines += thinking
         val askedAt = android.os.SystemClock.elapsedRealtime()
@@ -310,7 +312,8 @@ class HomeViewModel @Inject constructor(
             }
             val announcer = launch { assistant.announce.collect(aloud::announce) }
             val reply = try {
-                if (selectedToken == null) assistant.respond(clean, window, written) else assistant.chooseSuggestion(selectedToken, window, written)
+                if (selectedToken == null) assistant.respond(clean, window, written) { kept(it, spoken) }
+                else assistant.chooseSuggestion(selectedToken, window, written) { kept(it, null) }
             } catch (e: CancellationException) {
                 giveUp(thinking, aloud.heardSoFar()); throw e
             } catch (e: Exception) { failed(e) }
@@ -324,6 +327,13 @@ class HomeViewModel @Inject constructor(
             reading.join()
         }
         return answerJob!!
+    }
+
+    /** Tells [earlier] where the lines of now begin in the kept conversation, and whether [line] opens a new talk. */
+    private fun kept(kept: app.iris.history.KeptHistory.Kept, line: Line?) {
+        val talk = kept.talk
+        if (line == null || talk == null) earlier.kept(kept.place)
+        else earlier.said(line, talk, kept.place, lines.takeWhile { it !== line })
     }
 
     /** [line] shows what the model has written so far, one state per frame. */
@@ -393,7 +403,7 @@ class HomeViewModel @Inject constructor(
             // until the action is carried out, the panel says that it will be
             val ring = launch { tick.done.await(); appear(); assistant.status.collect { line.status = it.takeIf { doings == then } } }
             val writer = launch { aloud.shown.collect { if (it.now.begun) { appear(); grow(line, it) } } }
-            val reply = try { assistant.respond(tick, window) } catch (e: CancellationException) { throw e } catch (e: Exception) { failed(e) }
+            val reply = try { assistant.respond(tick, window) { kept(it, null) } } catch (e: CancellationException) { throw e } catch (e: Exception) { failed(e) }
             ring.cancel(); writer.cancel()
             if (reply == null) { lines.remove(line); reading.cancel(); return@launch }
             appear()

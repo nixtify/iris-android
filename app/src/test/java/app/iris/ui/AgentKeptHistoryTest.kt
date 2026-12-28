@@ -1,12 +1,23 @@
 package app.iris.ui
 
 import android.app.Application
+import android.app.Notification
+import android.app.PendingIntent
+import android.app.RemoteInput
+import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import app.iris.agent.FakeModel
 import app.iris.assistant.Assistant
 import app.iris.capabilities.HiltTestApp
 import app.iris.core.CoreBridge
 import app.iris.history.KeptHistory
+import app.iris.skills.IrisNotificationListener
+import com.anisync.android.R
+import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import java.util.Locale
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -17,7 +28,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** What is kept of the conversation: what the chat reads again, and what of it the model is told. All texts are invented. */
@@ -74,5 +87,63 @@ class AgentKeptHistoryTest {
         model.says("Weiß ich nicht.")
         assistant.say("Was war das?")
         assertFalse(model.messages(), "Zebra" in model.messages())
+    }
+
+    /** What others wrote is read out and not written down, also when it is asked for once more. */
+    @Test fun wordsOfOthersThatWereReadOutAreNotKept() {
+        val listener = Robolectric.setupService(IrisNotificationListener::class.java).apply { onListenerConnected() }
+        try {
+            val answer = PendingIntent.getBroadcast(context, 1, Intent("org.example.REPLY"), PendingIntent.FLAG_MUTABLE)
+            @Suppress("DEPRECATION")
+            val message = Notification.Builder(context, "chat").setContentTitle("Samira Muster").setContentText("Der Code ist Zwetschgenkuchen.")
+                .addAction(Notification.Action.Builder(0, "Antworten", answer).addRemoteInput(RemoteInput.Builder("text").build()).build()).build()
+            shadowOf(listener).addActiveNotification("org.example.chat", 1, message)
+
+            model.isUnreachable()
+            assertTrue("Zwetschgenkuchen" in assistant.say("Lies mir meine Nachrichten vor").told)
+            assertFalse(shown().toString(), written("Zwetschgenkuchen"))
+            model.isUnreachable()
+            assertTrue("Zwetschgenkuchen" in assistant.say("Sag das nochmal").told)
+            assertFalse(shown().toString(), written("Zwetschgenkuchen"))
+            val note = context.getString(R.string.history_not_kept)
+            assertEquals(shown().toString(), listOf(false to note, false to note), shown().filterNot { it.first })
+        } finally {
+            listener.onListenerDisconnected()
+        }
+    }
+
+    /** Whether [word] stands anywhere in the files of the history. */
+    private fun written(word: String): Boolean {
+        shown() // what is still to be written goes first
+        val bytes = String(word.toByteArray(), Charsets.ISO_8859_1)
+        return File(context.filesDir, "history").walk().filter { it.isFile }.any { bytes in String(it.readBytes(), Charsets.ISO_8859_1) }
+    }
+
+    /** A tapped offer is kept with the sentence it stands for, and that sentence decides who may read it. */
+    @Test fun aTappedOfferIsAsPrivateAsItsSentence() {
+        model.isUnreachable()
+        val offered = assistant.say("Jacke in Musterhausen").suggestions
+        assertTrue("$offered", offered.isNotEmpty())
+        assistant.answering { chooseSuggestion(offered.first().token) }
+        model.says("Gern.")
+        assistant.say("Danke")
+        assertTrue(shown().toString(), shown().any { (byUser, text) -> byUser && "Musterhausen" in text })
+        assertFalse(model.messages(), "Musterhausen" in model.messages())
+    }
+
+    /** The screen asks this while it draws, also while the file is being opened. */
+    @Test fun whetherAnythingIsKeptIsKnownWithoutWaiting() {
+        val history = history()
+        val held = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val holder = thread { synchronized(history) { held.countDown(); release.await() } }
+        try {
+            assertTrue(held.await(5, TimeUnit.SECONDS))
+            val keeps = FutureTask { history.keeps }.also { thread(block = it::run) }
+            assertTrue(keeps.get(5, TimeUnit.SECONDS))
+        } finally {
+            release.countDown()
+            holder.join()
+        }
     }
 }
