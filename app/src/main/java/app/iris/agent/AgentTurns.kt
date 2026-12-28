@@ -6,6 +6,7 @@ import app.iris.agent.host.HostTurn
 import app.iris.agent.host.LineEnd
 import app.iris.brain.BrainRuntime
 import app.iris.core.CoreBridge
+import app.iris.core.wellFormed
 import app.iris.log.IrisLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -66,7 +67,7 @@ internal class AgentTurns(private val opened: (List<AgentResult.Question>?) -> U
         while (true) (synchronized(ticks) { ticks.firstOrNull().also { if (it == null) entering = enters } } ?: break).result.join()
         try {
             first()
-            await(start(host) { enters.complete(Unit); it.agentTurn(request.put("turn", host.id).toString()) }, host::stop)
+            await(start(host) { enters.complete(Unit); it.agentTurn(request.put("turn", host.id).toString().wellFormed()) }, host::stop)
         } finally { synchronized(ticks) { entering = null }; enters.complete(Unit) }
     }
 

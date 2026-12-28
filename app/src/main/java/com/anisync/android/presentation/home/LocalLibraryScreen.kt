@@ -192,7 +192,13 @@ internal class LibraryModel(
         }
     }
 
-    fun save(entry: LocalEntry, previous: LocalEntry?, done: () -> Unit) = change {
+    /** The editor pages whose entries are on their way into the store or in it: a second tap on their save button stores nothing. */
+    private val sent = HashSet<String>()
+
+    private fun once(page: Editing, work: suspend () -> Unit) { if (sent.add(page.key)) change(onFailure = { sent.remove(page.key) }, work) }
+
+    fun save(page: Editing, entry: LocalEntry, done: () -> Unit) = once(page) {
+        val previous = page.entry
         val scheduled = withContext(Dispatchers.IO) {
             previous?.let(scheduler::cancel)
             store.put(entry)
@@ -202,7 +208,7 @@ internal class LibraryModel(
         if (!scheduled) snackbar.showSnackbar(messages.scheduleFailed)
     }
 
-    fun saveAll(batch: List<LocalEntry>, done: () -> Unit) = change {
+    fun saveAll(page: Editing, batch: List<LocalEntry>, done: () -> Unit) = once(page) {
         withContext(Dispatchers.IO) { store.putAll(batch) }
         done()
     }
@@ -343,8 +349,8 @@ fun LocalLibraryScreen(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: (
                 lists = model.lists, topInset = statusBar,
                 onBack = { editing = null },
                 onDelete = page.entry?.let { entry -> { editing = null; model.delete(entry) } },
-                onSave = { entry -> model.save(entry, page.entry) { if (entry.kind == EntryKind.LIST_ITEM) activeList = entry.collection; editing = null } },
-                onSaveAll = { batch -> model.saveAll(batch) { activeList = batch.first().collection; editing = null } },
+                onSave = { entry -> model.save(page, entry) { if (entry.kind == EntryKind.LIST_ITEM) activeList = entry.collection; editing = null } },
+                onSaveAll = { batch -> model.saveAll(page, batch) { activeList = batch.first().collection; editing = null } },
                 onFooter = { saveArea = it },
             )
             else Box(Modifier.fillMaxSize()) {

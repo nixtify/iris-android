@@ -36,6 +36,8 @@
 - **Your own server:** a switch says whether its model can use tools.
 - **Notes have a title and as much text as you like.** The limit of 200 characters is gone. Your old notes move over when Iris first needs them, and none is lost on the way: if the move is cut short, they stay readable and Iris tries again. A deleted note comes back with "Undo", and "Restore" takes that back too, as long as nothing newer is in the way.
 - **Folders, tags and a search for your notes.** Folders can lie in folders; a path above the list leads back. Sort by name, by date or by hand, pin a note to the top, or select several to move, tag or delete them at once. The search looks through all folders and marks what it found. Whatever you do there can be taken back. Notes from before the update lie together in one folder.
+- **A double tap on "Save" makes one reminder, timer or list entry,** not two.
+- **Half an emoji no longer makes Iris fail.** Text that was cut in the middle of one, typed or already in a list, is read with "�" in its place.
 - **No text of a note is lost on the way out.** Leave a note with something in it that is not saved, and Iris asks first. If she changed the same note while you had it open, saving shows you how it is now and lets you keep both or overwrite it. Two quick taps on "Save" make one note.
 - **The online AI can work with notes:** find, read, write, change a passage, sort into folders, tag and delete. Before deleting she names the note, or how many notes go with a folder.
 - **Times the way they are said, also without the online AI.** "Um 7 30" is half past seven, "1 Stunde 30" is ninety minutes, and "every day at 7 and at 7 pm" sets a reminder for each. A sentence that only mentions a timer, an alarm or a list entry no longer changes it.
