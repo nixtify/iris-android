@@ -10,6 +10,7 @@ import kotlin.coroutines.CoroutineContext
  */
 class LineEnd : AbstractCoroutineContextElement(LineEnd) {
     private var byUser = false
+    private val waiting = mutableListOf<() -> Unit>()
 
     /** The chat went out of sight, and the user has not ended the line since. */
     @Volatile var onlyCovered = false
@@ -17,7 +18,10 @@ class LineEnd : AbstractCoroutineContextElement(LineEnd) {
 
     @Synchronized fun covered() { onlyCovered = !byUser }
     /** Counts more than [covered], before it and after. */
-    @Synchronized fun byUser() { byUser = true; onlyCovered = false }
+    fun byUser() { synchronized(this) { byUser = true; onlyCovered = false; waiting.toList().also { waiting.clear() } }.forEach { it() } }
+
+    /** [act] runs when the user ends the line, at once if they have. */
+    internal fun whenByUser(act: () -> Unit) { if (synchronized(this) { if (!byUser) waiting += act; byUser }) act() }
 
     companion object Key : CoroutineContext.Key<LineEnd>
 }

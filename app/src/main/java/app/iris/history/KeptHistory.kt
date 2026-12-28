@@ -75,9 +75,15 @@ class KeptHistory private constructor(private val directory: File, private val c
         Kept(done.getLong("place"), talk)
     }
 
-    /** What Iris answered to the message at [place]. Written behind the caller's back: the line that was just shown cannot be called back. */
-    fun answered(place: Long, answer: Answer) {
+    /**
+     * What Iris answered to the message at [place], and what the user [said] into the work on it; [answer] is null when nothing was said
+     * or shown. Written behind the caller's back: the line that was just shown cannot be called back.
+     */
+    fun answered(place: Long, answer: Answer?, said: List<String> = emptyList()) {
         writing.launch {
+            // before the answer, as it was said; a model reads it between the question and that
+            said.forEach { apply(JSONObject().put("do", "asked").put("text", it).put("into", place)) }
+            if (answer == null) return@launch
             val request = JSONObject().put("do", "answered").put("to", place).put("text", answer.text).put("by", if (answer.byModel) "model" else "phone")
                 .putOpt("action", answer.action).putOpt("informed", answer.informed).putOpt("provider", answer.provider)
                 .put("local", answer.local).put("failed", answer.failed).put("marks", JSONArray(answer.marks))

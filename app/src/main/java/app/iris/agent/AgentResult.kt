@@ -18,12 +18,18 @@ sealed interface AgentResult {
     data class Local(val offline: Boolean, override val reason: String, override val leftOut: List<String> = emptyList()) : AgentResult
 
     /** What the model's turn did, whichever way it ended. */
-    sealed interface Turn : AgentResult { val done: Done }
+    sealed interface Turn : AgentResult {
+        val done: Done
+        /** What the user said into the turn and nobody answered. */
+        val unheard: List<String>
+    }
     /** [expectsReply]: it ends by asking the user something. [informed]: the text may repeat what was looked up, and so words of others. Null: the core did not say. It goes back to the core with the text ([app.iris.assistant.Reply.informed]). */
-    data class Answer(val text: String, val truncated: Boolean, override val done: Done, override val reason: String, val informed: Boolean? = null, override val leftOut: List<String> = emptyList(), val expectsReply: Boolean = false) : Turn
+    data class Answer(val text: String, val truncated: Boolean, override val done: Done, override val reason: String, val informed: Boolean? = null, override val leftOut: List<String> = emptyList(), val expectsReply: Boolean = false, override val unheard: List<String> = emptyList()) : Turn
     /** The model wants to do something, and the user must say yes first. [informed] is the question's own, because its arguments may name what was looked up. */
-    data class Confirm(val question: Question, override val done: Done, override val reason: String, val informed: Boolean? = null, override val leftOut: List<String> = emptyList()) : Turn
-    data class Failed(val error: String, val fallback: Fallback, override val done: Done, override val reason: String, override val leftOut: List<String> = emptyList()) : Turn
+    data class Confirm(val question: Question, override val done: Done, override val reason: String, val informed: Boolean? = null, override val leftOut: List<String> = emptyList(), override val unheard: List<String> = emptyList()) : Turn
+    /** The user stopped the work. [text]: how far it got, in the model's words; null when nothing was changed or the model did not get to say it. */
+    data class Stopped(val text: String?, override val done: Done, override val reason: String, val informed: Boolean? = null, override val leftOut: List<String> = emptyList(), override val unheard: List<String> = emptyList()) : Turn
+    data class Failed(val error: String, val fallback: Fallback, override val done: Done, override val reason: String, override val leftOut: List<String> = emptyList(), override val unheard: List<String> = emptyList()) : Turn
 
     /**
      * What the user is asked: whether to run [action] with [args], which the core checked and will use as they are. The core keeps it
@@ -82,7 +88,8 @@ sealed interface AgentResult {
 
         fun parse(json: JSONObject): AgentResult {
             val reason = json.optString("reason")
-            val leftOut = json.optJSONArray("guidance_left_out")?.let { ids -> List(ids.length(), ids::getString) }.orEmpty()
+            fun texts(name: String) = json.optJSONArray(name)?.let { all -> List(all.length(), all::getString) }.orEmpty()
+            val leftOut = texts("guidance_left_out")
             val done = Done(
                 json.optJSONArray("done").rows { Action(it.optString("id"), it.optJSONObject("args") ?: JSONObject(), it.optJSONObject("result") ?: JSONObject(), it.optString("risk")) },
                 json.optJSONArray("replies").rows { CoreBridge.reply(it) },
@@ -94,11 +101,12 @@ sealed interface AgentResult {
             val informed = json.opt("informed") as? Boolean
             return when (json.optString("kind")) {
                 "local" -> Local(json.optBoolean("offline"), reason, leftOut)
-                "answer" -> Answer(json.optString("text"), json.optBoolean("truncated"), done, reason, informed, leftOut, json.optBoolean("expects_reply"))
-                "confirm" -> Confirm(question(json), done, reason, informed, leftOut)
+                "answer" -> Answer(json.optString("text"), json.optBoolean("truncated"), done, reason, informed, leftOut, json.optBoolean("expects_reply"), texts("unheard"))
+                "confirm" -> Confirm(question(json), done, reason, informed, leftOut, texts("unheard"))
+                "stopped" -> Stopped(json.optString("text").ifBlank { null }, done, reason, informed, leftOut, texts("unheard"))
                 else -> Failed(json.optString("error").ifBlank { "protocol" }, when (json.optString("fallback")) {
                     "local" -> Fallback.LOCAL; "local_with_notice" -> Fallback.LOCAL_WITH_NOTICE; else -> Fallback.ERROR
-                }, done, reason, leftOut)
+                }, done, reason, leftOut, texts("unheard"))
             }
         }
 

@@ -64,7 +64,13 @@ object IrisCloudPreferences {
     fun setAiOrganizeConfirm(context: Context, value: Boolean) { prefs(context).edit().putBoolean("ai-organize-confirm", value).apply() }
     /** The user's own rules for lists, given to the AI as they are ("Döner → Essen"). */
     fun aiRules(context: Context): String = prefs(context).getString("ai-rules", "").orEmpty()
-    fun setAiRules(context: Context, value: String) { prefs(context).edit().putString("ai-rules", value.take(600)).apply() }
+    fun setAiRules(context: Context, value: String) { prefs(context).edit().putString("ai-rules", value.take(600)).putBoolean("ai-rules-every-request", true).apply() }
+    /**
+     * The rules as a request may carry them. Earlier versions sent them only while tidying up was on, so rules written then
+     * do not leave the phone with tidying off until the user saves them again, under the words that say where they go.
+     */
+    fun aiRulesToSend(context: Context): String =
+        if (aiOrganize(context) || prefs(context).getBoolean("ai-rules-every-request", false)) aiRules(context) else ""
 
     /**
      * A second, stronger AI only for knowledge questions ("Wer war der 17. Präsident der USA?"). It gets the bare question with

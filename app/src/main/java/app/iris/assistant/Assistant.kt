@@ -42,6 +42,7 @@ import org.stypox.dicio.iris.memory.SharedTurns
 import org.stypox.dicio.iris.memory.TurnRoute
 import org.stypox.dicio.iris.nlu.Fallback
 import org.stypox.dicio.iris.provider.IrisCloudPreferences
+import uniffi.iris_ffi.Interjection
 
 /**
  * The assistant: turns one line of text into one reply. The core's agent decides who answers, the language model the user set up or
@@ -131,6 +132,18 @@ class Assistant internal constructor(
     /** Iris begins a text: what she carried out or closed before it is no question any more. Returns at once. */
     fun dropClosed() = agent.dropClosed()
 
+    /**
+     * The user says [words] while Iris works on the line whose answer grows in [text]: they still count in it. [Interjection.REFUSED] when
+     * the model has just finished, and null when it does not work on that line: then they are a request of their own.
+     */
+    internal suspend fun interject(text: AgentText, words: String, stops: () -> Unit): Interjection? = agent.interject(text, words, stops)
+
+    /**
+     * The user stops the work on the line whose answer grows in [text]. Its reply comes as soon as the action that runs is done, and says
+     * how far Iris got. False: the model does not have the line, so whoever waits for it is cancelled.
+     */
+    internal suspend fun stop(text: AgentText): Boolean = agent.stop(text)
+
     /** The user dismissed the question [id]: it is closed at once, also while Iris is still answering something else. */
     fun cancel(id: String) = agent.cancel(id)
 
@@ -144,7 +157,7 @@ class Assistant internal constructor(
     internal suspend fun respond(tick: AgentAnswers.Tick, window: Any? = null, onKept: (KeptHistory.Kept) -> Unit = {}): Reply? = try {
         one.withLock {
             conv.window = window
-            log.reset(); agent.begin(tick); agent.heard(agent.ticked(tick), hidden = true)?.let(onKept)
+            log.reset(); agent.begin(tick); agent.writeDown(agent.ticked(tick), hidden = true)?.let(onKept)
             try { agent.respond(tick)?.let { stillWanted(it); finished(agent.ticked(tick), it) } } finally { progress.value = null }
         }
     } catch (e: CancellationException) { agent.leave(tick); throw e }
@@ -162,7 +175,8 @@ class Assistant internal constructor(
 
     private suspend fun respondTurn(input: String, pickedToken: String?, window: Any?, text: AgentText, onKept: (KeptHistory.Kept) -> Unit): Reply {
         status.value = null
-        return one.withLock { answer(input, pickedToken, window, text, onKept) }
+        if (pickedToken == null) agent.expect(text)
+        return try { one.withLock { answer(input, pickedToken, window, text, onKept) } } finally { agent.expectNoMore(text) }
     }
 
     private suspend fun answer(input: String, pickedToken: String?, window: Any?, text: AgentText, onKept: (KeptHistory.Kept) -> Unit): Reply {
@@ -171,7 +185,7 @@ class Assistant internal constructor(
         log.reset(); agent.begin(text); expectsReply = false
         if (awaitingAnswer || agent.waiting) log.holds += Privacy.DIALOG
         // a tapped offer stands for the line it was made to
-        agent.heard(if (pickedToken == null) input else conv.offers.firstOrNull { it.token == pickedToken }?.text.orEmpty())?.let(onKept)
+        agent.writeDown(if (pickedToken == null) input else conv.offers.firstOrNull { it.token == pickedToken }?.text.orEmpty())?.let(onKept)
         val answered = try {
             (if (pickedToken != null) {
                 val chosen = conv.offers.firstOrNull { it.token == pickedToken }
@@ -208,7 +222,7 @@ class Assistant internal constructor(
         val lang = Locale.getDefault().language
         // Personal answers (school, places, calendar, ...) reach neither the on-device log nor the online AI's recent-turns context.
         val netInfo = log.netNote()
-        val loggedInput = Privacy.question(log.skills, input, log.places)
+        val loggedInput = Privacy.question(log.skills, agent.said(input), log.places)
         val loggedReply = Privacy.answer(log.skills, reply.told)
         conv.lastSkills = log.skills
         conv.lastAction = PhoneLookup.action(log).orEmpty()
@@ -246,13 +260,16 @@ class Assistant internal constructor(
         val asked = agent.asked() != null
 
         // "Ordne meine Erinnerungen / Aufgaben / Listen": the online AI proposes, Iris shows it and changes nothing before a yes.
-        if (conv.pending == null && !asked && organizing.enabled()) organizing.asked(text)?.let { what -> return organizing.organizeAll(what, text, lang) }
+        if (conv.pending == null && !asked && organizing.enabled()) organizing.asked(text)?.let { what -> agent.thePhonesTurn(); return organizing.organizeAll(what, text, lang) }
 
         // Every request goes to the core's agent, which decides by the user's settings whether the model or the phone answers. Exact things
         // stay out of it: the answer to a question of the phone's own, a tapped reading, a phrase the user made up. So does, where the model
         // is only asked for what the phone does not understand, "und übermorgen?" after an answer of the phone.
         if (conv.pending == null && conv.selectedOffer == null && (asked || !favorites.knows(text) && !(agent.balanced && !agent.waiting && brain.refersBack(text, lang))))
             agent.turn(input, lang)?.let { return it }
+
+        // words said from here on are not for the model: it gets them only if the phone hands the line over to it
+        agent.thePhonesTurn()
 
         // The phone answers. The Rust core's skills first: timers, reminders, lists, notes, alarms, the clock, undo and its own questions.
         // What it does not claim goes to the services below (weather, calendar, school, calls, the online AI, ...).
