@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import app.iris.today.DayNow
 import app.iris.ui.header.CollapsibleHeaderState
 import app.iris.ui.header.HeaderReopen
 import app.iris.ui.header.rememberCollapsibleHeaderState
@@ -31,6 +32,7 @@ import kotlinx.coroutines.flow.first
  * - It makes room: when a line comes or the newest one grows, the chat no longer fits under the open header, and the reader
  *   follows the newest line. Opened again by hand, it stays until the next new line.
  * - While the keyboard is there, it is the bar, and afterwards what it was before.
+ * - When the chat starts empty again after a pause, it opens.
  * - A question in the preview panel closes it: while that is open it is the bar, and it does not open by itself after it.
  *
  * Everything else is the finger's and [CollapsibleHeaderState]'s.
@@ -89,6 +91,14 @@ class TodayState internal constructor(settled: Boolean, byHand: Boolean, openPx:
         }
     }
 
+    /** The chat starts empty, with the day open, whatever the header was before. A hand that comes first is not disturbed. */
+    internal suspend fun startAgain() {
+        touched = false
+        snapshotFlow { dayMeasured && decided && !held }.first { it }
+        if (!touched && !header.isOpen) { openingItself = true; header.expand() }
+        byHand = false
+    }
+
     internal suspend fun noticeHands() {
         var open = header.isOpen
         snapshotFlow { header.isOpen }.collect { now ->
@@ -131,7 +141,7 @@ class TodayState internal constructor(settled: Boolean, byHand: Boolean, openPx:
 
 /** @param reopen the one place that says when the header opens again on the way back to older lines. */
 @Composable
-internal fun rememberTodayState(list: LazyListState, follow: ChatFollow, today: Today?, keyboard: Boolean, panel: Boolean, bottomAtRest: Dp, barHeight: Dp, reopen: HeaderReopen): TodayState {
+internal fun rememberTodayState(list: LazyListState, follow: ChatFollow, today: DayNow?, keyboard: Boolean, panel: Boolean, bottomAtRest: Dp, barHeight: Dp, reopen: HeaderReopen): TodayState {
     val state = rememberSaveable(saver = TodayState.Saver) { TodayState(false, false, 0) }
     val density = LocalDensity.current
     val barPx = with(density) { barHeight.roundToPx() }

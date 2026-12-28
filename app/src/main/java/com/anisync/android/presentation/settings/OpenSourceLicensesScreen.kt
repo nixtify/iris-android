@@ -27,6 +27,8 @@ private data class OpenSourceLibrary(
 // Keep versions in sync with gradle/libs.versions.toml when bumping dependencies.
 private val libraries = listOf(
     OpenSourceLibrary(name = "ONNX Runtime", version = "1.28.0", license = "MIT License", url = "https://onnxruntime.ai"),
+    OpenSourceLibrary(name = "SQLite", version = "3.46.0", license = "Public domain", url = "https://sqlite.org"), // built into the core
+    OpenSourceLibrary(name = "rusqlite", version = "0.32.1", license = "MIT License", url = "https://github.com/rusqlite/rusqlite"),
     OpenSourceLibrary(name = "exp4j", version = "0.4.8", license = "Apache License 2.0", url = "https://github.com/fasseg/exp4j"),
     OpenSourceLibrary(name = "AndroidX Biometric", version = "", license = "Apache License 2.0", url = "https://developer.android.com/jetpack/androidx/releases/biometric"),
     OpenSourceLibrary(name = "AndroidX WebKit", version = "1.14.0", license = "Apache License 2.0", url = "https://developer.android.com/jetpack/androidx/releases/webkit"),

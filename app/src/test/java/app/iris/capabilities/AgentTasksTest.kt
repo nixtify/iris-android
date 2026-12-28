@@ -68,11 +68,17 @@ class AgentTasksTest {
     @Test fun theServersTasksComeWithTheirDayAndCanBeNarrowedToIt() {
         body = todo("Müll", today.plusDays(1)) + todo("Lesen") + todo("Putzen", today.plusDays(3))
         val rubbish = """{"title":"Müll","due":"${today.plusDays(1)}","done":false}"""; val cleaning = """{"title":"Putzen","due":"${today.plusDays(3)}","done":false}"""
-        assertEquals("""{"ok":true,"tasks":[$rubbish,{"title":"Lesen","due":null,"done":false},$cleaning]}""", show.said())
+        assertEquals("""{"ok":true,"tasks":[$rubbish,$cleaning,{"title":"Lesen","due":null,"done":false}]}""", show.said())
         assertEquals("""{"ok":true,"tasks":[$rubbish]}""", show.said("date" to "${today.plusDays(1)}"))
         assertEquals("""{"ok":true,"tasks":[$rubbish,$cleaning]}""", show.said("date" to "$today", "days" to 7))
         assertEquals("""{"ok":true,"tasks":[]}""", show.said("date" to "$today"))
         assertEquals("tapping a card opens the Tasks app, which does not have these", emptyList<ChatCard>(), show.ask().cards)
+    }
+
+    @Test fun ofMoreThanFitTheLongestDueAreKept() {
+        body = todo("Irgendwann") + (1..35).joinToString("") { todo("Aufgabe $it", today.plusDays(it.toLong())) } + todo("Heute", today) + todo("Gestern", today.minusDays(1))
+        val shown = show.ask().json().getJSONArray("tasks").objects().map { it.getString("title") }
+        assertEquals(listOf("Gestern", "Heute") + (1..28).map { "Aufgabe $it" }, shown)
     }
 
     @Test fun aServerThatDoesNotAnswerNeverReadsAsNothingToDo() {

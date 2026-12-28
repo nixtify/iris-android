@@ -220,9 +220,11 @@ Regeln:
 - Markdown in Blasen (fett, kursiv, Listen) rendert derselbe Baustein wie der Notiz-Editor aus 2.3; bis dahin bleibt
   es bei Klartext: Das Modell soll kein Markdown schreiben, und `PlainText` entfernt Reste.
 
-**Trenner** [neu: J6b]: 32 dp, Linie in `outlineVariant`, Text `labelMedium` mittig: "Gestern, 18:20 · Schule".
+**Trenner** [steht, sichtbar ab J6a2]: `TalkDivider`, 32 dp, Linie in `outlineVariant`, Text `labelMedium` mittig: "Gestern, 18:20 · Schule".
 Er steht über dem ersten Element jedes Gesprächs und nennt Zeit und Titel des Themas. Solange das Thema noch keinen
-Titel hat, steht dort der vorläufige aus der ersten Nachricht.
+Titel hat, steht dort der vorläufige aus der ersten Nachricht. Über dem Gespräch von jetzt steht er nur, wenn darüber noch
+etwas anderes steht. Für TalkBack ist er eine Überschrift. Karten über dem Trenner haben nichts mehr zum Tippen
+(`LocalCardsLive`); was unter einer Antwort hilft, die nicht kam ("KI-Einstellungen öffnen"), bleibt.
 
 ## 5. Kopfbereich: Heute und Kopfleiste
 
@@ -231,18 +233,33 @@ Titel hat, steht dort der vorläufige aus der ersten Nachricht.
 | ![](design/sketches/header-expanded-light.png) | ![](design/sketches/header-collapsed-light.png) |
 | ![](design/sketches/header-expanded-dark.png) | ![](design/sketches/header-collapsed-dark.png) |
 
-**Aufgeklappt** (Heute, [Hülle Bestand, neu: J4 Inhalt]): Zeile mit "Iris", Menüs und Einstellungen; darunter die
-Wetterfläche (bewegter Himmel `WeatherSky`, 32 dp) [Bestand]; darunter "Als
-Nächstes" mit höchstens drei Zeilen (Stunde, Termin, fällige Aufgabe, laufender Timer, nächster Wecker, je nachdem,
-was zuerst kommt; so steht abends der Wecker für morgen da) und "Ganzer Tag", das den ganzen Tag in der Vorschau
-öffnet. Höchstens 50 % der Fensterhöhe, damit der Chat nie verschwindet. Bis J4 stehen dort höchstens drei Termine von
-heute und der nächste Wecker. Was nicht in die halbe Höhe passt, fällt als Ganzes weg: Termine von hinten, dann der
-Wecker. Passt nicht einmal die Wetterfläche, bleibt es bei der Leiste, und sie ist kein Knopf.
+**Aufgeklappt** (Heute, [Bestand, neu: "Ganzer Tag" mit J4b]): Zeile mit "Iris", Menüs und Einstellungen; darunter die
+Wetterfläche (bewegter Himmel `WeatherSky`, 32 dp); darunter "Als Nächstes" mit höchstens drei Zeilen und "Ganzer
+Tag", das den ganzen Tag in der Vorschau öffnet. Höchstens 50 % der Fensterhöhe, damit der Chat nie verschwindet. Was
+nicht hineinpasst, fällt als Ganzes weg: Zeilen von hinten, dann der Hinweis auf eine Quelle, der vorher noch auf eine
+Zeile gekürzt wird. Passt nicht einmal die Wetterfläche, bleibt es bei der Leiste, und sie ist kein Knopf.
+
+Was als Nächstes kommt (`UpNext`, ohne Android und nur aus Daten, Uhrzeit und Zone):
+
+- Zuerst, was läuft und noch nicht zu 80 % vorbei ist (eine Prüfung bis zu ihrem Ende), dann, was als Nächstes beginnt,
+  dann Termine über den ganzen Tag, dann fällige und überfällige Aufgaben. Hausaufgaben kommen mit J4b dazu.
+- Ist heute nichts mit Uhrzeit und keine Aufgabe mehr übrig, folgen der nächste Wecker und von morgen alles bis zum
+  ersten, das stattfindet. Ein Termin über den ganzen Tag hält das nicht auf. "Morgen" steht dann dabei.
+- Ausfall, Änderung und Prüfung stehen als Wort im Titel, Ausfall zusätzlich durchgestrichen, nie nur als Farbe.
+- "Heute keine Termine" steht nur, wenn alles für heute gelesen wurde und auch nichts von gestern noch läuft. Eine Quelle, die
+  eingerichtet ist und nicht gelesen werden konnte, steht als eigene Zeile da, mit dem Stand von vorher, wenn es einen gibt.
+- Die Daten kommen aus denselben Fähigkeiten, die auch das Modell fragt (`Lookup`), Teil für Teil: Ein langsamer Server
+  hält die anderen nicht auf. Gelesen wird nur, solange Heute zu sehen ist: die Schule höchstens alle 30, ein
+  Aufgabenserver höchstens alle 10 Minuten (`Pace`), ohne Antwort wieder nach 2 und dann jedes Mal nach doppelt so vielen. Eine abgelehnte Anmeldung versucht Heute nicht noch einmal,
+  bevor eine andere gespeichert ist, denn sonst könnte der Server das Konto sperren.
+
+Links neben den Menüs steht das Symbol für die Themen (`Forum`) [steht, sichtbar ab J6a3].
 
 **Eingeklappt** (Kopfleiste, 64 dp): Wettersymbol, Temperatur, das nächste Ereignis in einer Zeile (abgeschnitten mit
 "…"), rechts die zwei Menüs und Einstellungen. Ein Tipp auf die Zeile klappt auf. Der Name "Iris" steht nur im
 aufgeklappten Kopf [vorläufig 1]. Bleiben für den Titel weniger als 64 dp, fällt zuerst das Symbol weg, dann die
-Temperatur; Uhrzeit und Anfang des Titels bleiben, TalkBack liest immer alles. Ohne Termin steht dort das Wetter, ohne
+Temperatur; Uhrzeit und Anfang des Titels bleiben, TalkBack liest immer alles. Ist eine Quelle nicht
+lesbar, steht am Ende ein Wolkensymbol, das nie wegfällt. Ohne Termin steht dort das Wetter, ohne
 beides "Iris". Die Temperatur ist die von jetzt; fehlt sie, steht dort die Spanne des Tages, nie das Tagesmaximum allein.
 
 **Kopplung an den Scroll.** Eingeklappt wird nur durch Scrollen oder durch Inhalt, nie nach Zeit:
@@ -573,7 +590,7 @@ nicht die Animation.
 
 - Jede Geste hat eine TalkBack-Aktion mit demselben Ergebnis:
   - Zieh-Geste für ältere Nachrichten → Aktion "Frühere Nachrichten zeigen" an der Liste und ein sichtbarer Knopf am
-    oberen Ende der Liste [neu: J6b].
+    oberen Ende der Liste [steht, sichtbar ab J6a2].
   - Wischen in Listen → `customActions` wie in `OrionSwipeRow` [Bestand].
   - Panel ziehen → Aktionen "Größer", "Kleiner"; ✓ und ✕ sind normale Knöpfe.
   - Kopf ein- und ausklappen → die Kopfleiste ist ein Knopf mit `onClickLabel` "Heute aufklappen", offen "Heute einklappen" [Bestand].
@@ -591,10 +608,12 @@ nicht die Animation.
 | ![](design/sketches/start-light.png) | ![](design/sketches/pull-light.png) | ![](design/sketches/briefing-light.png) |
 | ![](design/sketches/start-dark.png) | ![](design/sketches/pull-dark.png) | ![](design/sketches/briefing-dark.png) |
 
-**Start** [neu: J6b]. Nach dem Öffnen zeigt der Bildschirm Heute aufgeklappt und einen leeren Chat. Kein fester
+**Start** [steht, sichtbar ab J6a2]. Nach dem Öffnen zeigt der Bildschirm Heute aufgeklappt und einen leeren Chat. Kein fester
 Begrüßungssatz [Bestand seit J5]: In "Nur KI" hat Iris keine festen Sätze. Gibt es frühere Nachrichten, steht unter
 Heute eine leise Zeile mit Symbol: "Frühere Nachrichten: nach unten ziehen" (`labelMedium`, `onSurfaceVariant`); sie ist
-zugleich der Knopf für TalkBack. Wann "nach dem Öffnen" ist, siehe [vorläufig 3].
+zugleich der Knopf für TalkBack. Wann "nach dem Öffnen" ist, siehe [vorläufig 3]. Die Pause zählt nur, solange kein
+Fenster von Iris zu sehen ist (`ChatPause`): Wer lange liest und kurz in eine andere App wechselt, findet alles wieder. Ein
+nicht abgeschickter Text bleibt stehen. Ohne Verlauf wird nie geleert, denn dann gäbe es keinen Weg zurück.
 
 **Offenes bleibt sichtbar** (Roadmap J, entschieden am 21.12.2026). Ein leerer Start versteckt keine Arbeit, die noch
 auf die Person wartet: Eine offene Bestätigung oder ein laufender Auftrag steht als Streifen (Abschnitt 6) über der
@@ -607,7 +626,7 @@ erst nach.
 |---|---|
 | ![](design/sketches/start-open-light.png) | ![](design/sketches/start-open-dark.png) |
 
-**Zieh-Geste.** Am oberen Ende der Liste, Kopf ganz offen, weiter nach unten ziehen:
+**Zieh-Geste** [steht, sichtbar ab J6a2]. Am oberen Ende der Liste, Kopf ganz offen, weiter nach unten ziehen:
 
 - Widerstand: Der Inhalt folgt mit `y = D · (1 − e^(−x / D))`, D = 120 dp. Er kommt also nie weiter als 120 dp, egal
   wie weit der Finger zieht; bei x = 120 dp Fingerweg sind es rund 76 dp.
@@ -615,22 +634,42 @@ erst nach.
   ein Haptik-Tick (`HapticFeedbackType.GestureThresholdActivate` über `rememberHapticFeedback()`, das die
   Haptik-Einstellung beachtet), der Kreis wird `primary`.
 - Loslassen vor der Schwelle: federt zurück (`defaultSpatialSpec`). Nach der Schwelle: das vorige Gespräch erscheint
-  über dem aktuellen mit seinem Trenner, der Kopf klappt ein, die Liste bleibt dort stehen, wo der Finger losließ.
+  über dem aktuellen mit seinem Trenner, der Kopf klappt ein, die Liste bleibt dort stehen, wo der Finger losließ. Ist der
+  Chat dafür zu kurz, gleitet er von dort an seinen neuen Platz. Wer etwas sagt, während noch geladen wird, bleibt bei
+  der neuesten Zeile.
+- Ab dem vollen Kreis steht "Jetzt loslassen" darunter, damit es nicht nur an der Farbe hängt. Nimmt das System den Finger
+  weg (Anruf, Zurück-Geste), zählt das nicht als Loslassen. Der Schwung nach dem Loslassen löst nichts aus.
+- In "Reduziert" bleibt der Chat beim Ziehen stehen, nur der Kreis füllt sich.
+- Die Zeile zeigt auch, was sonst gilt: "Frühere Nachrichten werden geladen", "… ließen sich nicht laden" mit "Nochmal
+  versuchen", am Ende "Das ist alles".
 - Ein langes Gespräch kommt seitenweise nach (`history.page`), beim Weiterscrollen von selbst. Die Geste braucht es nur
   für das jeweils nächstältere Gespräch.
 
-**Themen fortsetzen** [neu: J6b, Daten J6a]. Drei Wege, ein Ergebnis:
+**Themen fortsetzen** [steht, sichtbar ab J6a3]. Drei Wege, ein Ergebnis:
 
-- Ein Tipp auf einen Trenner bietet "Hier weitermachen".
-- Die Themenliste, erreichbar über die Kopfleiste, zeigt Titel und letztes Datum; Themen lassen sich dort umbenennen.
+- Ein Tipp auf den Trenner eines älteren Gesprächs mit Thema bietet "Hier weitermachen".
+- Ein geöffnetes Thema hat unten den Knopf "Hier weitermachen".
 - Das Modell greift ein Thema selbst auf.
 
 In jedem Fall steht danach ein Hinweis im Chat: "Weiter bei: Matheklausur" mit "Rückgängig". So ist immer sichtbar,
-welchen Kontext Iris gerade hat.
+welchen Kontext Iris gerade hat. "Rückgängig" hat nur der letzte Hinweis, und nur solange das Gespräch läuft. Ist neben
+dem Text zu wenig Platz (weniger als 360 dp, mal Schriftgröße), steht der Knopf darunter. Nach dem eigenen Tipp rollt
+der Chat zum Hinweis; greift das Modell ein Thema auf, bleibt stehen, wer weiter oben liest.
+
+**Themenliste** [steht, sichtbar ab J6a3], erreichbar über das Symbol im Kopf:
+
+- Jede Zeile zeigt Titel und letztes Datum, angepinnte zuerst, dann die zuletzt benutzten. Die Suche geht nur über Titel.
+- Das Menü einer Zeile hat Umbenennen, Anpinnen und Löschen. Die Rückfrage vor dem Löschen sagt, was verschwindet: wie
+  viele Gespräche, von wann bis wann, und was Iris davon zusammengefasst hat. Und sie sagt, was bleibt. Ältere
+  Nachrichten daraus, die schon wieder im Chat stehen, verschwinden dort mit; ein neuer Titel steht auch im Trenner.
+- Darunter stehen unter "Ohne Thema" Gespräche, die zu keinem gehören, mit ihren ersten Worten. Sie lassen sich in ein
+  Thema oder ein neues verschieben, oder löschen.
+- Ein Tipp öffnet zum Lesen, am neuesten Ende; Älteres kommt beim Scrollen von selbst. Lesen schickt nichts ans Modell,
+  erst "Hier weitermachen" tut das.
 
 ## 11. Heute, ganzer Tag
 
-Der ganze Tag ist Heute in voller Länge, geöffnet in der Vorschau [neu: J4]. Das Bild oben rechts zeigt den Inhalt
+Der ganze Tag ist Heute in voller Länge, geöffnet in der Vorschau [neu: J4b]. Das Bild oben rechts zeigt den Inhalt
 ohne Panel-Rahmen und nur mit einem Teil der Abschnitte (Als Nächstes, Fällig, Läuft). Abschnitte in fester
 Reihenfolge, jeder fehlt, wenn er leer ist oder die Quelle nicht lesbar ist; ein Abschnitt wird nie mit Platzhaltern
 gefüllt (wie `GlanceCard` heute):
@@ -660,7 +699,8 @@ oder einem Symbol festzumachen.
 |---|---|---|
 | `ChatBubble`, `WorkLine`, `OrionMessageEntrance`, `ChatFollow`, `groupLines` | Bestand | J1 |
 | `CollapsingTopBarScaffold` (Nested Scroll, Einrasten) | Bestand, auf `CollapsibleHeaderLayout` umgestellt | J2 |
-| `ChatWithToday`, `TodayHeader` (aufgeklappt, Leiste) | Hülle Bestand, Inhalt neu | J4 |
+| `ChatWithToday`, `TodayHeader` (aufgeklappt, Leiste) | Bestand | J4 |
+| `TodayReader`, `UpNext`, `Lookup` (`app.iris.today`): was der Tag bringt, ohne UI | Bestand | J4 |
 | `IrisMotion` (drei Stufen) | neu | J2 |
 | Kompakte Menüseiten (`PageHeader`, Tabs im `belowHeader`, `QuickTimers`) | Bestand | J3 |
 | `SequenceAhead`, `SequenceEditor` (Timer-Abfolgen) | Bestand | 2.11 |
@@ -669,16 +709,17 @@ oder einem Symbol festzumachen.
 | Streaming in der Iris-Blase, gesprochener Teil bleibt stehen | Umbau `ChatBubble` | 0.6, 0.6b |
 | Zwischensätze, Schritte des Core in der Arbeitszeile | neu | 1.9 |
 | Stopp-Knopf in der Eingabeleiste, Hinweis "Gestoppt" | neu | 1.10 |
-| Hinweis-Zeile mit Rückgängig | neu | das erste Paket, das sie braucht (2.2, J6b oder Roadmap E2) |
+| Hinweis-Zeile mit Rückgängig (`NoticeLine` in `app.iris.ui`) | steht, sichtbar ab J6a3 | J6b2, danach 2.2 und Roadmap E2 |
 | `DiffList` (Zeichen, Farbe, Wort, Bewegung) | neu | 2.2 |
 | Markdown-Renderer (Blasen und Editor) | `NoteTextView` in `app.iris.ui.markdown`, Leser `app.iris.markdown`; noch auf keiner Seite | 2.3b |
-| `TopicDivider`, Zieh-Geste, Themenliste | neu | J6b |
+| `TalkDivider`, `EarlierRow`, `PullToEarlier` (`app.iris.ui.earlier`) | stehen, sichtbar ab J6a2 | J6b1 |
+| Themenliste und Leseseite (`app.iris.ui.topics`) | stehen, sichtbar ab J6a3 | J6b2 |
 | Ansichten in der Vorschau | neu | 2.10 |
 | `DialItem` (Regler mit benannten Stufen) | Bestand | 1.13c |
 | Unterseiten der Einstellungen mit Farbe und Symbol | Bestand: `SettingsScreenScaffold` mit `partOf`; ohne findet es das Aussehen über den Titel der Seite | 1.13c |
 | Snackbar auf Einstellungsseiten ("Rückgängig", "Jetzt verwenden") | im Gerüst `SettingsScreenScaffold` (`bar`); Löschen mit "Rückgängig" über `UndoBar`; "Jetzt verwenden" über die Snackbar der Seite Persönlichkeit | 1.24, 1.13c, 1.21 |
 | `FormatBar` (Leiste über der Tastatur) | steht, Teil von `NoteTextView` | 2.3b |
-| `TaskRow` (Eintrag, zeigt nur Gesetztes) | neu | 2.5a |
+| `TaskRow`, `taskLines`, `taskOverview`, `TaskColorChoice`, `TaskSort` (`app.iris.tasks`) | stehen, noch auf keiner Seite | 2.5a |
 | `SortSheet`, `SearchPage`, `SelectionBar`, `DayWords` (`app.iris.ui.list`, für Notizen und Aufgaben) | stehen, noch auf keiner Seite | 2.3a |
 | `PageHeader` mit Knöpfen in der Leiste (`actions`), `headerStrip` unter Reitern und Pfad | steht | 2.3a |
 

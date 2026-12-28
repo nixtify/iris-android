@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Checklist
+import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.ui.zIndex
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +44,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.iris.ui.earlier.rememberPullToEarlier
 import app.iris.ui.header.HeaderReopen
 import app.iris.ui.motion.IrisMotion
 import app.iris.ui.preview.PreviewPanelSlot
@@ -72,6 +74,8 @@ fun HomeScreen(
     onOpenAiSettings: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel(),
+    onOpenTopics: () -> Unit = {},
+    today: app.iris.today.DayNow? = app.iris.ui.today.followToday(),
 ) {
     PauseAssistantWhenHidden(viewModel)
     app.iris.ui.OnlineConsentRenewal()
@@ -108,8 +112,7 @@ fun HomeScreen(
 
     val heard by viewModel.heard.collectAsStateWithLifecycle()
     val voiceSession by viewModel.voiceSession.collectAsStateWithLifecycle()
-    val glance by viewModel.glance.collectAsStateWithLifecycle()
-    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { viewModel.refreshGlance(); viewModel.replanLocalEntries() }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { viewModel.replanLocalEntries() }
     val draft = viewModel.draft
     val cloudsEnabled by settings.clarificationClouds.collectAsStateWithLifecycle()
     val suggestions = if (cloudsEnabled) viewModel.suggestions else emptyList()
@@ -117,6 +120,10 @@ fun HomeScreen(
     val asked by viewModel.preview.collectAsStateWithLifecycle()
     // Never both: an answer that is a choice comes first, and the question is there again after it.
     val preview = asked.takeUnless { showIdeas }
+    LaunchedEffect(viewModel) { viewModel.start.watch() }
+    val topicFailed = stringResource(R.string.topics_action_failed)
+    LaunchedEffect(viewModel) { viewModel.topicFailed.collect { toasts.showToast(ToastType.ERROR, message = topicFailed) } }
+    val asStrip = preview != null && preview.question.id == viewModel.start.asStrip
     // Already in the app: a library link navigates, a link to the conversation has nothing left to do.
     LaunchedEffect(viewModel.appLink) {
         val link = viewModel.appLink ?: return@LaunchedEffect
@@ -136,7 +143,9 @@ fun HomeScreen(
     val listState = rememberLazyListState()
     // Whether the reader follows the newest line, shared by the list and the jump-to-latest button.
     val chatFollow = rememberChatFollow()
+    val pull = rememberPullToEarlier(viewModel.earlier, listState, chatFollow)
     val scope = rememberCoroutineScope()
+    LaunchedEffect(viewModel) { viewModel.topicAsked.collect { launch { chatFollow.jumpToLatest(listState) } } }
 
     // The bar's bottom inset (navigation bar or, with the keyboard, the keyboard), spring-animated.
     val navInset = androidx.compose.foundation.layout.WindowInsets.Companion.navigationBars
@@ -198,16 +207,19 @@ fun HomeScreen(
 
     val weekAsk = stringResource(R.string.glance_week_query)
     ChatWithToday(
-        glance = glance,
+        day = today,
         list = listState,
         follow = chatFollow,
         keyboard = imeVisible,
         bottomAtRest = with(density) { controlsAtRestPx.toDp() } + aboveBarDp + 24.dp,
-        panel = preview != null,
+        panel = preview != null && !asStrip,
         reopen = HeaderReopen.AtOldest,
+        pull = pull,
+        start = viewModel.start.mark.takeIf { viewModel.earlier.keeps },
         onWeek = { viewModel.send(weekAsk) },
         modifier = modifier.background(MaterialTheme.colorScheme.background),
         actions = {
+            if (viewModel.keepsTopics) IconButton(onClick = onOpenTopics) { Icon(Icons.Outlined.Forum, stringResource(R.string.topics)) }
             IconButton(onClick = { viewModel.openLibrary(app.iris.local.EntryKind.REMINDER) }) {
                 Icon(Icons.Outlined.NotificationsActive, stringResource(R.string.library_plans))
             }
@@ -230,6 +242,9 @@ fun HomeScreen(
                 help = { WhatHelps(it, viewModel) },
                 state = listState,
                 follow = chatFollow,
+                earlier = viewModel.earlier,
+                pull = pull,
+                onGoOn = viewModel::goOnWith,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
                     top = topContentPadding + 8.dp,
@@ -276,7 +291,7 @@ fun HomeScreen(
                 val bar = androidx.compose.foundation.layout.WindowInsets.Companion.statusBars.asPaddingValues().calculateTopPadding() + app.iris.ui.today.BarHeight
                 PreviewPanelSlot(
                     preview, room = with(density) { androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height.toDp() } - bar - controlsDp, keyboard = imeVisible,
-                    onConfirm = { haptic.performHapticFeedback(HapticFeedbackType.Confirm); viewModel.confirmQuestion(it) }, onCancel = viewModel::cancelQuestion,
+                    onConfirm = { haptic.performHapticFeedback(HapticFeedbackType.Confirm); viewModel.confirmQuestion(it) }, onCancel = viewModel::cancelQuestion, closed = asStrip, onOpen = viewModel.start::openQuestion,
                     modifier = Modifier.onSizeChanged { panelPx = it.height }.padding(horizontal = FloatingEdge),
                 )
 

@@ -35,6 +35,8 @@ class HomeViewModel @Inject constructor(
     private val voice: app.iris.assistant.VoiceOutput,
     @dagger.hilt.android.qualifiers.ApplicationContext private val appContext: android.content.Context,
     private val settings: com.anisync.android.data.AppSettings,
+    history: app.iris.history.ChatHistory = app.iris.history.NoHistory,
+    private val topics: app.iris.history.Topics = app.iris.history.NoTopics,
 ) : ViewModel() {
     private val focus = app.iris.voice.ListenFocus(appContext)
     /** Tells the assistant, which the chat and the assistant window share, which of them speaks. */
@@ -188,17 +190,9 @@ class HomeViewModel @Inject constructor(
     }
 
     /** The conversation leaves the screen for good: a question nobody can see any more must not be answered by the next "ok". */
-    override fun onCleared() { pauseInteraction(); assistant.cancelOpenQuestion(window) }
+    override fun onCleared() { start.unwatch(); pauseInteraction(); assistant.cancelOpenQuestion(window) }
 
-    private val _glance = MutableStateFlow<app.iris.skills.Glance?>(null)
-    /** Today at a glance, shown as the big card above the conversation. */
-    val glance: StateFlow<app.iris.skills.Glance?> = _glance
-    fun refreshGlance() { viewModelScope.launch { _glance.value = runCatching { assistant.glance() }.getOrNull() } }
-
-    // A new forecast from Breezy Weather refreshes the visible overview without leaving and re-entering the app.
-    init { viewModelScope.launch { org.stypox.dicio.iris.weather.WeatherStore.changes(appContext).collect { refreshGlance() } } }
-
-    init { viewModelScope.launch { runCatching { voice.warmUp() } }; assistant.warmUpNlu(); refreshGlance() }
+    init { viewModelScope.launch { runCatching { voice.warmUp() } }; assistant.warmUpNlu() }
 
     /** Readings of the last sentence Iris was not sure about; shown as one thought cloud until one is tapped or the next line is sent. */
     var suggestions by mutableStateOf<List<app.iris.assistant.Clarifier.Offer>>(emptyList())
@@ -247,6 +241,21 @@ class HomeViewModel @Inject constructor(
     val lines = mutableStateListOf<Line>()
     var draft by mutableStateOf("")
     private var nextId = 0L
+
+    /** What was said before [lines], as far as the user asked for it. */
+    val earlier = app.iris.history.EarlierChat(history, viewModelScope)
+    /** After a pause the chat is empty again. Only a question that is still open stays, and the unsent draft. */
+    val start = app.iris.history.ChatStart(earlier) { lines.clear(); dismissSuggestions(); preview.value?.question?.id }
+
+    /** Whether there is anything to show on the page of the topics. */
+    val keepsTopics: Boolean get() = topics.keeps
+    /** A topic was taken up, or could not be, or could not be given back. */
+    private val taking = app.iris.history.TopicTaking(topics, viewModelScope, lines) { nextId++ }
+    val topicFailed: kotlinx.coroutines.flow.Flow<Unit> get() = taking.failed
+    /** The user wants to see that a topic goes on, wherever in the chat they are. */
+    val topicAsked: kotlinx.coroutines.flow.Flow<Unit> get() = taking.asked
+    init { viewModelScope.launch { topics.changes.collect { earlier.refresh() } } }
+    fun goOnWith(topic: String) = taking.goOn(topic)
 
     /** The user pressed send: show the line, let the assistant answer, then speak the answer if a voice is set up. */
     fun send(text: String) {

@@ -8,6 +8,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
@@ -41,7 +43,10 @@ class ChatFollow {
 }
 
 @Composable
-fun rememberChatFollow(): ChatFollow = remember { ChatFollow() }
+fun rememberChatFollow(): ChatFollow = rememberSaveable(saver = Kept) { ChatFollow() }
+
+/** Whoever reads further up is still there when the phone was turned. */
+private val Kept = Saver<ChatFollow, Boolean>({ it.following }, { ChatFollow().apply { following = it } })
 
 /**
  * Keeps a chat list that is laid out from the bottom (newest line at index 0, `reverseLayout = true`) on its newest line.
@@ -73,10 +78,13 @@ fun Modifier.followNewest(
         }
     }
     var sentBefore by remember { mutableIntStateOf(sent) }
+    var opened by remember { mutableStateOf(false) }
     LaunchedEffect(count, sent) {
         if (sent > sentBefore) follow.following = true
         sentBefore = sent
-        if (follow.following) state.animateScrollToItem(0)
+        // it opens at the newest line. Rolling there would aim at where that line stood before the older ones came
+        if (follow.following && opened) state.animateScrollToItem(0)
+        opened = true
     }
     // Sizes change without a new line: a card opens or is replaced, a reply grows, the controls above the end get taller.
     // Whatever moved the list off its newest line, a follower goes back to it.

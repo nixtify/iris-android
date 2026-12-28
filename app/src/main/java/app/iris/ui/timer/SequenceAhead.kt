@@ -30,6 +30,7 @@ import app.iris.local.LocalFormat
 import app.iris.local.TimerSequence
 import com.anisync.android.R
 import com.anisync.android.presentation.home.cards.CardTile
+import com.anisync.android.presentation.home.cards.LocalCardsLive
 
 /** How many of the steps ahead are named; the others are counted. */
 private const val NAMED = 3
@@ -46,9 +47,10 @@ fun SequenceAhead(sequence: TimerSequence, waiting: Boolean, onSkip: () -> Unit,
     CardTile(modifier.testTag("sequence-ahead")) {
         Column(Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)) {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val skips = !waiting && LocalCardsLive.current
                 val label = stringResource(if (sequence.step.wait && !waiting) R.string.sequence_ahead_waits else R.string.sequence_ahead)
-                Ahead(sequence, ahead.first(), label, Modifier.weight(1f).padding(end = if (waiting) 8.dp else 0.dp))
-                if (!waiting) FilledTonalIconButton(onClick = onSkip, shapes = IconButtonDefaults.shapes(), modifier = Modifier.testTag("sequence-skip")) {
+                Ahead(sequence, ahead.first(), label, Modifier.weight(1f).padding(end = if (skips) 0.dp else 8.dp))
+                if (skips) FilledTonalIconButton(onClick = onSkip, shapes = IconButtonDefaults.shapes(), modifier = Modifier.testTag("sequence-skip")) {
                     Icon(Icons.Outlined.SkipNext, stringResource(R.string.sequence_next))
                 }
             }

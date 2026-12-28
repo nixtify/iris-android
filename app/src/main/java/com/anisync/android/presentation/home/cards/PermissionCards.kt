@@ -111,7 +111,7 @@ private fun AllowCard(title: String, lines: List<String>, button: String?, solve
                 Text(lines.joinToString(" "), style = MaterialTheme.typography.bodyLarge.copy(hyphens = Hyphens.Auto))
             }
         }
-        if (button != null) FilledTonalButton(onClick, shapes = ButtonDefaults.shapes()) { Text(button) }
+        if (button != null && LocalCardsLive.current) FilledTonalButton(onClick, shapes = ButtonDefaults.shapes()) { Text(button) }
     }
 }
 

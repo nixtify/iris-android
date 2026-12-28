@@ -25,9 +25,11 @@
     <string name="venice_note_private">Ohne E2EE: Venice bekommt deine Fragen als Text über TLS und speichert laut eigener Aussage keine Prompts. Eine Laufzeit-Freigabe ist nicht nötig.</string>
     <string name="venice_note_anonymized">Ohne E2EE: Venice reicht deine Fragen ohne deine Identität an den Modellanbieter weiter, der sie lesen und speichern kann.</string>
     <string name="venice_note_anonymized_off">Anonymisierte Modelle sind ausgeschaltet. Schalte sie unten ein oder wähle ein anderes Modell; bis dahin sendet Iris nichts.</string>
-    <string name="venice_reasoning">Nachdenken</string>
-    <string name="venice_research_reasoning">Nachdenken des Recherche-Modells</string>
-    <string name="venice_reasoning_detail">Wie lange das Modell vor der Antwort nachdenkt. Aus ist am schnellsten; welche Stufen dieses Modell kann, steht im Venice-Katalog.</string>
+    <string name="ai_thinking">Denken</string>
+    <string name="ai_thinking_auto">Automatisch · nur bei schweren Anfragen</string>
+    <string name="ai_thinking_on">An</string>
+    <string name="ai_thinking_lost">Die Stufe „%1$s“ hat das gewählte Modell nicht. Denken ist deshalb aus; hier kannst du neu wählen.</string>
+    <string name="venice_research_reasoning">Denken des Recherche-Modells</string>
     <string name="venice_reasoning_default">Modell-Standard</string>
     <string name="venice_reasoning_default_level">Modell-Standard (%1$s)</string>
     <string name="venice_reasoning_off">Aus · am schnellsten</string>

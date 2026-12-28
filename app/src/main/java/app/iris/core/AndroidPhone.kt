@@ -86,6 +86,8 @@ internal class AndroidPhone(private val context: Context, private val actions: H
         "schedule" to { true }, "device" to { true }, "media" to { true }, "apps" to { true }, "lookups" to { true }, "timer_sequence" to { true },
         // the core has these names, but no action of it needs them from this app
         "http" to { false }, "location" to { false },
+        // the core answers this one itself, as soon as it has been given a workspace (IrisCore.setWorkspace)
+        "workspace" to { false },
     )
 
     /** A name this version of the app does not know: nothing is promised for it. */

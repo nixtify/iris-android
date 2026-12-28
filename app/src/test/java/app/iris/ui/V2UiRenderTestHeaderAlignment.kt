@@ -27,7 +27,7 @@ class V2UiRenderTestHeaderAlignment {
     private fun centre(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot().run { (top + bottom).value / 2 }
 
     private fun check() {
-        stage.talk(1); stage.glance = day()
+        stage.talk(1); stage.today = day()
         stage.show()
         assertEquals("the name", centre("settings"), centre("today-name"), .5f)
         compose.onNodeWithTag("today-toggle").performClick(); stage.settle()

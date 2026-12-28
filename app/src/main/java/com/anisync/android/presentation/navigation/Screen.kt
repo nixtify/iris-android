@@ -87,5 +87,9 @@ object SettingsAcknowledgments
 @Serializable
 object SettingsLinks
 
+/** What one talked about with Iris. */
+@Serializable
+object TopicPages
+
 @Serializable
 data class LocalLibrary(val kind: String)
