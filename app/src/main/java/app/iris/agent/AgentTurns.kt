@@ -66,7 +66,7 @@ internal class AgentTurns(private val opened: (List<AgentResult.Question>?) -> U
         while (true) (synchronized(ticks) { ticks.firstOrNull().also { if (it == null) entering = enters } } ?: break).result.join()
         try {
             first()
-            await(start(host) { enters.complete(Unit); it.agentTurn(request.toString()) }, host::stop)
+            await(start(host) { enters.complete(Unit); it.agentTurn(request.put("turn", host.id).toString()) }, host::stop)
         } finally { synchronized(ticks) { entering = null }; enters.complete(Unit) }
     }
 
@@ -76,7 +76,7 @@ internal class AgentTurns(private val opened: (List<AgentResult.Question>?) -> U
      * is there, before anyone waits for it.
      */
     fun confirm(id: String, host: HostTurn, done: () -> Unit, over: (AgentResult) -> Unit): Running = synchronized(ticks) {
-        start(host, done, over, after = entering) { it.agentConfirm(id, true) }.also { tick ->
+        start(host, done, over, after = entering) { it.agentConfirm(id, true, host.id) }.also { tick ->
             ticks += tick
             tick.result.invokeOnCompletion { synchronized(ticks) { ticks -= tick } }
         }
@@ -91,7 +91,7 @@ internal class AgentTurns(private val opened: (List<AgentResult.Question>?) -> U
     /** [asks]: the turn asks the model now. [after]: it goes to the core once this is complete. */
     private fun start(host: HostTurn, asks: () -> Unit = {}, over: (AgentResult) -> Unit = {}, after: Deferred<Unit>? = null, call: (IrisCore) -> String): Running {
         lateinit var parts: AgentParts
-        val running = Running(AgentHttp.Sending { parts.actions.turn = host; host.text.working(); asks() })
+        val running = Running(AgentHttp.Sending { parts.actions.turn = host; asks() })
         running.result = calls.async {
             parts = load() ?: return@async null
             running.core = parts.core

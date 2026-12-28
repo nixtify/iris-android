@@ -140,21 +140,18 @@ class AgentCapabilitiesTest {
         assertFalse(Looper.getMainLooper().thread in threads)
     }
 
-    /** As the core calls it: what the user reads meanwhile, which cards the turn shows, and in the language of the turn. */
-    @Test fun theTurnShowsTheWordOfTheStepAndTheCardsAfterwards() {
-        val seen = Collections.synchronizedList(mutableListOf<String?>())
+    /** As the core calls it: which cards the turn shows, and in the language of the turn. The word beside the ring is the core's. */
+    @Test fun theTurnShowsTheCardsInItsLanguage() {
         val context = ApplicationProvider.getApplicationContext<Application>()
-        val actions = HostActions(context, capabilities = lazy { Capabilities(setOf(ExampleCapability("weather.brew") {
-            HostResult.Ok(JSONObject().put("seen", seen.size).put("lang", it.locale.language), listOf(card("Kamille")))
+        val actions = HostActions(context, capabilities = lazy { Capabilities(setOf(ExampleCapability("tea.brew") {
+            HostResult.Ok(JSONObject().put("lang", it.locale.language), listOf(card("Kamille")))
         }, ExampleCapability("tea.pour") { HostResult.Failed(HostResult.Code.DENIED, cards = listOf(card("Erlauben"))) })) })
         actions.turn = HostTurn(context, "en", object : TurnView {
-            override fun status(text: String?) { seen += text }
+            override fun status(text: String?) = error("the core has not named a step")
             override fun leaving(card: ChatCard) = error("nothing takes the screen")
         })
-        assertEquals("""{"ok":true,"seen":1,"lang":"en"}""", actions.call("weather.brew", "{}"))
-        assertEquals("it stays while the model reads the result", listOf<String?>("Weather"), seen.toList())
+        assertEquals("""{"ok":true,"lang":"en"}""", actions.call("tea.brew", "{}"))
         assertEquals("""{"ok":false,"error":"denied"}""", actions.call("tea.pour", "{}"))
-        assertEquals("a step without a word shows none", listOf("Weather", null), seen.toList())
         assertEquals("a failure can bring a card too", listOf(card("Kamille"), card("Erlauben")), actions.turn.cards())
     }
 

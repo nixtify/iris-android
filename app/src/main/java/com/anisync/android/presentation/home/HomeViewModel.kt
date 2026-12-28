@@ -169,7 +169,7 @@ class HomeViewModel @Inject constructor(
                 finalText?.let { text ->
                     // Send by itself and wait for the whole answer (and its spoken form) before deciding what next.
                     answer(text, fromVoice = true).join()
-                    again = assistant.awaitingAnswer && suggestions.isEmpty()
+                    again = assistant.listensOn && suggestions.isEmpty()
                 }
             }
         } finally {
@@ -204,7 +204,7 @@ class HomeViewModel @Inject constructor(
         val picked = answer(offer.text, offer.token, resumeVoice)
         if (resumeVoice) listenJob = viewModelScope.launch {
             picked.join()
-            if (assistant.awaitingAnswer && suggestions.isEmpty()) voiceErrorHandler?.let { runVoice(it) }
+            if (assistant.listensOn && suggestions.isEmpty()) voiceErrorHandler?.let { runVoice(it) }
         }
     }
     init { viewModelScope.launch { settings.clarificationClouds.collect { if (!it) dismissSuggestions() } } }
@@ -306,7 +306,7 @@ class HomeViewModel @Inject constructor(
             // A cancelled answer goes at once; the core may still finish an action before the turn itself returns.
             val turn = coroutineContext.job
             val writer = launch {
-                try { aloud.shown.collect { if (it.now.part > 0) grow(thinking, it) } } finally { if (turn.isCancelled) giveUp(thinking, aloud.heardSoFar()) }
+                try { aloud.shown.collect { if (it.now.begun) grow(thinking, it) } } finally { if (turn.isCancelled) giveUp(thinking, aloud.heardSoFar()) }
             }
             val announcer = launch { assistant.announce.collect(aloud::announce) }
             val reply = try {
@@ -328,7 +328,7 @@ class HomeViewModel @Inject constructor(
 
     /** [line] shows what the model has written so far, one state per frame. */
     private suspend fun grow(line: Line, shown: app.iris.assistant.LiveReading.Shown) {
-        if (line.part != shown.now.part) assistant.dropClosed()
+        if (line.textId != shown.now.id) assistant.dropClosed()
         line.grow(shown.now, shown.said)
         awaitFrame()
     }
@@ -392,14 +392,14 @@ class HomeViewModel @Inject constructor(
             val reading = launch { aloud.run() }
             // until the action is carried out, the panel says that it will be
             val ring = launch { tick.done.await(); appear(); assistant.status.collect { line.status = it.takeIf { doings == then } } }
-            val writer = launch { aloud.shown.collect { if (it.now.part > 0) { appear(); grow(line, it) } } }
+            val writer = launch { aloud.shown.collect { if (it.now.begun) { appear(); grow(line, it) } } }
             val reply = try { assistant.respond(tick, window) } catch (e: CancellationException) { throw e } catch (e: Exception) { failed(e) }
             ring.cancel(); writer.cancel()
             if (reply == null) { lines.remove(line); reading.cancel(); return@launch }
             appear()
             settle(line, reply, written, aloud, talks, sendAgain = null)
             reading.join()
-            if (talks && doings == then && assistant.awaitingAnswer) voiceErrorHandler?.let { problem -> listenJob = viewModelScope.launch { runVoice(problem) } }
+            if (talks && doings == then && assistant.listensOn) voiceErrorHandler?.let { problem -> listenJob = viewModelScope.launch { runVoice(problem) } }
         }
     }
 

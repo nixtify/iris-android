@@ -124,7 +124,7 @@ class AgentPanelTest {
         quiet()
         assertTrue(shown(), NOTE in shown())
         assertFalse(shown(), "Einkaufszettel" in shown() || "08:00" in shown())
-        assertEquals("what it wrote stays in the chat as it is", "Ich lösche gleich die Notiz „Einkaufszettel“ von 08:00 Uhr.", texts.last())
+        assertEquals("what it wrote stays in the chat as it is", listOf("Ich lösche gleich die Notiz „Einkaufszettel“ von 08:00 Uhr."), chat.lines.last().said)
     }
 
     /** A service is asked for in the panel too, which says where the title goes. */

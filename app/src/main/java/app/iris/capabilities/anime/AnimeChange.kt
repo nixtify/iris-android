@@ -81,5 +81,8 @@ internal class AnimeStatus @Inject constructor(tracker: TrackerService) : ShowCh
 internal class AnimeRefresh @Inject constructor(tracker: TrackerService) : AnimeChange(tracker) {
     override val action = "anime.refresh"
 
+    /** Nobody is asked about what the tracker refuses anyway. */
+    override suspend fun prepare(args: HostArgs): Prepared = tracker.refreshBlocker()?.let { Prepared.Refused(refused(it, args)) } ?: Prepared.Ready()
+
     override suspend fun run(args: HostArgs): HostResult = tracker.perform(Action.Refresh)?.let { refused(it, args) } ?: HostResult.Ok()
 }

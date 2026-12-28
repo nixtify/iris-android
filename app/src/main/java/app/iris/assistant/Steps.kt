@@ -3,13 +3,13 @@ package app.iris.assistant
 import com.anisync.android.R
 
 /**
- * The word beside the ring while Iris works ("Homework"): what is being looked at, never a sentence and never a service's name
- * (docs/DESIGN.md, section 4). Only steps the app knows are named: the actions of the model, and the functions of the Brain.
+ * The word beside the ring while the phone works on its own ("Homework"): what is being looked at, never a sentence and never a service's
+ * name (docs/DESIGN.md, section 4). Only steps the app knows are named. For the model's steps the core has the word (`[steps]` in its
+ * modules), and here is the same one.
  */
 object Steps {
-    /** The word for an action of the model ("school.homework") or a function of the Brain ("school_homework"); null shows the ring alone. */
-    fun of(action: String): Int? {
-        val name = action.replace('.', '_')
+    /** The word for a function of the Brain ("school_homework"); null shows the ring alone. */
+    fun of(name: String): Int? {
         return when {
             name == "school_homework" -> R.string.step_homework
             name == "school_exams" -> R.string.step_exams

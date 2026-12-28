@@ -1,41 +1,33 @@
 package app.iris.agent
 
+import app.iris.agent.AgentText.Interim
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 
 class AgentTextTest : StringSpec({
-    "a longer state continues the one before" {
+    "a text grows and then stands, and the next one follows below it" {
         val text = AgentText()
         text.begun shouldBe false
-        text.write("Morgen")
-        val before = text.state.value
-        before shouldBe AgentText.State("Morgen", part = 1, working = false)
-        text.write("Morgen ist der Zahnarzt.")
-        text.state.value.continues(before) shouldBe true
+        text.write(1, "Ich sehe")
+        text.write(1, "Ich sehe nach.")
+        text.state.value shouldBe AgentText.State(id = 1, text = "Ich sehe nach.")
+        text.stands(1, "Ich sehe nach.")
+        text.state.value shouldBe AgentText.State(listOf(Interim(1, "Ich sehe nach.")), id = 1)
+        text.write(3, "Um 15 Uhr")
+        text.state.value shouldBe AgentText.State(listOf(Interim(1, "Ich sehe nach.")), id = 3, text = "Um 15 Uhr")
     }
-    "what comes after an action is a new part, even when it begins with the same words" {
-        val text = AgentText()
-        text.write("Ja")
-        val before = text.state.value
-        text.working()
-        text.state.value shouldBe AgentText.State("Ja", part = 1, working = true)
-        text.write("Ja, morgen um 15 Uhr.")
-        text.state.value.part shouldBe 2
-        text.state.value.continues(before) shouldBe false
+    "a sentence less than two seconds after the last one goes on in its bubble" {
+        var now = 0L
+        val text = AgentText { now }
+        for ((id, at) in listOf(1 to 0L, 2 to 1_999L, 3 to 3_998L, 4 to 5_998L, 5 to 9_000L)) { now = at; text.stands(id, "Satz $id.") }
+        text.state.value.interims.map { it.joins } shouldBe listOf(false, true, true, false, false)
     }
-    "the model takes something back within a part" {
+    "what broke off goes, what stood stays" {
         val text = AgentText()
-        text.write("Hm, <thi")
-        val before = text.state.value
-        text.write("Hm,")
-        text.state.value.part shouldBe 1
-        text.state.value.continues(before) shouldBe false
-    }
-    "a part begins with something to see" {
-        val text = AgentText()
-        text.write("Ich sehe nach.")
-        text.working()
-        text.write("\n")
-        text.state.value shouldBe AgentText.State("Ich sehe nach.", part = 1, working = true)
+        text.stands(1, "Ich sehe nach.")
+        text.write(2, "Thom")
+        text.drop()
+        text.state.value shouldBe AgentText.State(listOf(Interim(1, "Ich sehe nach.")), id = 2)
+        text.begun shouldBe true
     }
 })
