@@ -68,6 +68,8 @@ class MemoryViewModel @Inject constructor(
         // what the other ways to the online AI still remember of the talk goes too
         CloudBrain.forgetConversation()
         SharedTurns.clear()
+        // the log quotes what was said too
+        clearLog()
         viewModelScope.launch { val done = KeptHistory.of(context).deleteAll(); _state.value = _state.value.copy(historyDeleted = done) }
     }
     fun clearLog() { ConversationLog.clear(context); refresh() }

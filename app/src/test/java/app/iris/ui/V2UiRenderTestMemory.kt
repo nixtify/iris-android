@@ -54,6 +54,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.stypox.dicio.iris.memory.MemoryDoc
+import org.stypox.dicio.iris.memory.ConversationLog
+import org.stypox.dicio.iris.memory.ConversationLogFormat
 import org.stypox.dicio.iris.memory.MemoryStore
 import java.io.File
 
@@ -120,6 +122,9 @@ class V2UiRenderTestMemory {
     @Test fun allConversationsAreDeletedAfterAYes() {
         val history = KeptHistory.of(context)
         runBlocking { history.asked("Wie spät ist es?", null) }
+        ConversationLog.setEnabled(context, true)
+        ConversationLog.append(context, ConversationLogFormat.entry(0, "de", "local", "", "core", "Wie spät ist es?", "Kurz nach acht.", ""))
+        assertEquals(1, ConversationLog.read(context).size)
         open()
         compose.onNodeWithText("Alle Gespräche löschen").performScrollTo(); settle()
         picture("memory-history")
@@ -129,6 +134,7 @@ class V2UiRenderTestMemory {
         compose.onNode(hasText("Alle Gespräche löschen") and hasClickAction() and hasAnyAncestor(hasTestTag("iris-dialog"))).performClick()
         compose.waitUntil(5000) { compose.onAllNodesWithText("Alle Gespräche wurden gelöscht.").fetchSemanticsNodes().isNotEmpty() }
         assertNull(runBlocking { history.talkBefore(null) })
+        assertEquals("the log quotes what was said", 0, ConversationLog.read(context).size)
     }
 
     @Test fun aButtonDeletesWithoutSwiping() {
