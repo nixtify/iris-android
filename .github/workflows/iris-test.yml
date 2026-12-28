@@ -163,10 +163,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          iris_tag="iris-preview-${IRIS_COMMIT:0:8}"
           title="Iris preview ${IRIS_COMMIT:0:8}"
           if [ "$SIGNED_WITH" = release ]; then
             signature='It is signed with the same key as the Iris releases: it updates an installed release or preview.'
           else
+            # a tag of its own, or the same commit could not be published again once the release key is back
+            iris_tag+='-debug'
             title+=' (debug key)'
             signature='**It is signed with a temporary debug key, not with the Iris release key.** Android does not install it over an Iris that is already there, and no later preview or release can update it. To change between them, uninstall Iris first. That deletes what Iris has stored on the phone, such as notes, lists and reminders.'
           fi
@@ -178,7 +181,6 @@ jobs:
 
           Iris is free software under the GPL-3.0. The complete source of this build is this repository at the tagged commit (see NOTICE.md for the projects Iris builds on).
           TEXT
-          iris_tag="iris-preview-${IRIS_COMMIT:0:8}"
           if ! gh release view "$iris_tag" --repo "$IRIS_REPOSITORY" >/dev/null 2>&1; then
             gh release create "$iris_tag" --repo "$IRIS_REPOSITORY" --target "$IRIS_COMMIT" --prerelease \
               --title "$title" --notes-file dist/NOTES.md \
