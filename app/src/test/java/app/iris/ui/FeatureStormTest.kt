@@ -193,7 +193,9 @@ class FeatureStormTest {
                 val after = store.all(EntryKind.LIST_ITEM).size + store.all(EntryKind.NOTE).size + store.all(EntryKind.REMINDER).size + store.all(EntryKind.TIMER).size
                 val stray = store.all(EntryKind.LIST_ITEM).any { it.title.equals(word, true) } || store.all(EntryKind.NOTE).any { it.title.equals(word, true) } || store.all(EntryKind.REMINDER).any { it.title.equals(word, true) }
                 check("“$word” closes the question of “$flow”", !waiting()) { "still open" }
-                check("“$word” saves nothing in “$flow”", after <= before && !stray) { "before $before after $after stray=$stray" }
+                // to "which list?", "egal" means: you pick
+                if (flow == "list name question" && word == "Egal") check("“$word” leaves the list to Iris", open("Einkauf") == listOf("Hund")) { "${store.collections()} ${titles(EntryKind.LIST_ITEM)}" }
+                else check("“$word” saves nothing in “$flow”", after <= before && !stray) { "before $before after $after stray=$stray" }
             }
         } }
     }

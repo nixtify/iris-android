@@ -7,6 +7,7 @@ import app.iris.agent.host.LineEnd
 import app.iris.brain.BrainRuntime
 import app.iris.core.CoreBridge
 import app.iris.log.IrisLog
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -16,11 +17,13 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import uniffi.iris_ffi.Interjection
 import uniffi.iris_ffi.IrisCore
 
 /** The core with the app's sides of a turn: who carries its requests, who runs its actions. */
@@ -45,6 +48,8 @@ internal class AgentTurns(private val opened: (List<AgentResult.Question>?) -> U
     private val one = Mutex()
     /** The ticks the core is not done with. Its monitor also guards [entering]. */
     private val ticks = mutableSetOf<Running>()
+    /** The turns the core has, or is about to get. */
+    private val underway = ConcurrentHashMap<HostTurn, Running>()
     /** A request is about to go to the core, which a tick must not get ahead of: it goes as soon as this completes. */
     private var entering: CompletableDeferred<Unit>? = null
     /** The core's calls outlive the caller that started them. */
@@ -85,6 +90,44 @@ internal class AgentTurns(private val opened: (List<AgentResult.Question>?) -> U
     /** What came of a tick. When the caller is cancelled the action is carried out all the same, only the model is not asked further. */
     suspend fun await(tick: Running): AgentResult? = await(tick) {}
 
+    /**
+     * The user says [text] while the turn of [host] runs. Suspends while the call is still on its way into the core, or too much is waiting
+     * there already. [Interjection.REFUSED]: the turn is over, and nobody has heard it. Null: the core is not to get the turn yet, or had it.
+     */
+    suspend fun interject(host: HostTurn, text: String): Interjection? {
+        val running = underway[host] ?: return null
+        while (running.result.isActive) {
+            running.core?.let { core ->
+                // first, because the turn may be over right after the core has it
+                host.interjections += text
+                val said = try { core.agentInterject(host.id, text) } catch (e: Throwable) { CoreBridge.agentFailed(e); Interjection.REFUSED }
+                if (said == Interjection.STOPS) halt(running, host)
+                if (said != Interjection.REFUSED) return said
+                host.interjections.removeAt(host.interjections.lastIndex)
+            }
+            delay(AGAIN_MS)
+        }
+        return Interjection.REFUSED
+    }
+
+    /**
+     * The user stops the work of [host]: an action that changes something is finished, nothing begins after it, and Iris says how far she
+     * got. A second time she does not say that either. False: the core does not have the turn yet, so whoever waits for it is cancelled.
+     */
+    suspend fun stop(host: HostTurn): Boolean {
+        val running = underway[host] ?: return false
+        val core = running.core ?: return false
+        // the call may be on its way into the core at this moment: then it is known there a little later
+        while (running.result.isActive) {
+            if (runCatching { core.agentStop(host.id) }.getOrDefault(false)) { halt(running, host); break }
+            delay(AGAIN_MS)
+        }
+        return true
+    }
+
+    /** What the core cannot end itself: lookups on the phone, and a request that has brought nothing yet. */
+    private fun halt(running: Running, host: HostTurn) { host.halt(); running.sending.breakOff() }
+
     /** Nobody waits for what comes of the [tick] any more. The action is carried out, but the model is not asked, and what it asks is closed. */
     fun leave(tick: Running) { tick.sending.stop(); calls.launch { closeUnseen(tick) } }
 
@@ -95,9 +138,12 @@ internal class AgentTurns(private val opened: (List<AgentResult.Question>?) -> U
         running.result = calls.async {
             parts = load() ?: return@async null
             running.core = parts.core
+            host.endInCore = { runCatching { parts.core.agentStop(host.id) } }
             after?.await()
             parts.actions.during(host) { parts.http.during(running.sending) { carriedOut(parts, host, over, call) } }
         }
+        underway[host] = running
+        running.result.invokeOnCompletion { underway -= host }
         return running
     }
 
@@ -134,5 +180,6 @@ internal class AgentTurns(private val opened: (List<AgentResult.Question>?) -> U
     companion object {
         /** The error of a turn that ended because the core failed, not the model. */
         const val CORE_FAILED = "core_failed"
+        private const val AGAIN_MS = 10L
     }
 }

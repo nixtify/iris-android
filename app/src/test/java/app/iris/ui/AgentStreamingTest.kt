@@ -62,6 +62,8 @@ class AgentStreamingTest {
     private fun shows(text: String) = until("shows \"$text\"") { line.text == text }
     private fun answered(text: String) = until("answers \"$text\"") { line.text == text && !line.working }
     private fun answers() = chat.lines.count { it.speaker == Speaker.IRIS }
+    /** The user ends the work and asks anew. Sent without that, the words would belong to the work ([AgentSpeakIntoTest]). */
+    private fun endAndSend(text: String) { chat.pauseInteraction(); chat.send(text) }
 
     @Test fun theLineGrowsAndEndsAsTheAnswer() {
         val pen = model.writes()
@@ -138,7 +140,7 @@ class AgentStreamingTest {
         third.write("Milch steht drauf."); third.done(); answered("Milch steht drauf.")
     }
 
-    /** Of five days asked for at once the core runs four side by side. They end when the user asks something else, and the fifth does not begin. */
+    /** Of five days asked for at once the core runs four side by side. They end when the user ends the turn, and the fifth does not begin. */
     @Test fun aCancelledTurnDoesNotSetItsWordBesideTheNextQuestion() {
         val reading = CountDownLatch(4); val goOn = CountDownLatch(1)
         FakeCalendar({ reading.countDown(); goOn.await(20, TimeUnit.SECONDS) }, FakeCalendar.event("Zahnarzt", tomorrow, 15, 16)).install(context)
@@ -146,7 +148,7 @@ class AgentStreamingTest {
         val pen = model.writes()
         chat.send("Was habe ich in den nächsten Tagen vor?")
         until("reads four days") { reading.count == 0L && line.status == "Kalender" }
-        chat.send("Was ist die Hauptstadt von Frankreich?")
+        endAndSend("Was ist die Hauptstadt von Frankreich?")
         ShadowLooper.idleMainLooper()
         assertEquals(null, line.status)
         val seen = mutableSetOf<String?>()
@@ -161,7 +163,7 @@ class AgentStreamingTest {
         val old = model.writes(); val new = model.writes()
         chat.send("Erzähl mir eine lange Geschichte über Vulkane")
         old.write("Es war einmal"); shows("Es war einmal")
-        chat.send("Was ist die Hauptstadt von Frankreich?")
+        endAndSend("Was ist die Hauptstadt von Frankreich?")
         ShadowLooper.idleMainLooper()
         val seen = mutableSetOf<String>()
         old.write("Es war einmal ein Vulkan")

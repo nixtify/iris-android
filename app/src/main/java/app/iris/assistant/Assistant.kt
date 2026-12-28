@@ -41,6 +41,7 @@ import org.stypox.dicio.iris.memory.SharedTurns
 import org.stypox.dicio.iris.memory.TurnRoute
 import org.stypox.dicio.iris.nlu.Fallback
 import org.stypox.dicio.iris.provider.IrisCloudPreferences
+import uniffi.iris_ffi.Interjection
 
 /**
  * The assistant: turns one line of text into one reply. The core's agent decides who answers, the language model the user set up or
@@ -128,6 +129,18 @@ class Assistant internal constructor(
     /** Iris begins a text: what she carried out or closed before it is no question any more. Returns at once. */
     fun dropClosed() = agent.dropClosed()
 
+    /**
+     * The user says [words] while Iris works on the line whose answer grows in [text]: they still count in it. [Interjection.REFUSED] when
+     * the model has just finished, and null when it does not work on that line: then they are a request of their own.
+     */
+    internal suspend fun interject(text: AgentText, words: String): Interjection? = agent.interject(text, words)
+
+    /**
+     * The user stops the work on the line whose answer grows in [text]. Its reply comes as soon as the action that runs is done, and says
+     * how far Iris got. False: the model does not have the line, so whoever waits for it is cancelled.
+     */
+    internal suspend fun stop(text: AgentText): Boolean = agent.stop(text)
+
     /** The user dismissed the question [id]: it is closed at once, also while Iris is still answering something else. */
     fun cancel(id: String) = agent.cancel(id)
 
@@ -159,7 +172,8 @@ class Assistant internal constructor(
 
     private suspend fun respondTurn(input: String, pickedToken: String?, window: Any?, text: AgentText): Reply {
         status.value = null
-        return one.withLock { answer(input, pickedToken, window, text) }
+        if (pickedToken == null) agent.expect(text)
+        return try { one.withLock { answer(input, pickedToken, window, text) } } finally { agent.expectNoMore(text) }
     }
 
     private suspend fun answer(input: String, pickedToken: String?, window: Any?, text: AgentText): Reply {
@@ -203,7 +217,7 @@ class Assistant internal constructor(
         val lang = Locale.getDefault().language
         // Personal answers (school, places, calendar, ...) reach neither the on-device log nor the online AI's recent-turns context.
         val netInfo = log.netNote()
-        val loggedInput = Privacy.question(log.skills, input, log.places)
+        val loggedInput = Privacy.question(log.skills, agent.said(input), log.places)
         val loggedReply = Privacy.answer(log.skills, reply.told)
         conv.lastSkills = log.skills
         conv.phoneAnswered = log.route == "local"

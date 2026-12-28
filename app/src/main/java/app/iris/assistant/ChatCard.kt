@@ -16,6 +16,15 @@ sealed interface ChatCard {
     /** Timers and reminders that will not ring as asked: what became of them, and the way to the setting that is in the way. */
     data class Ring(val findings: Set<app.iris.local.RingFinding>) : ChatCard
 
+    /**
+     * The user stopped the work, and Iris did not get to say how far she was: the app shows what was [done] and what may have been
+     * ([maybe]), in words of its own. It is a notice, not a bubble, because nobody says it. [more]: the line for what has no room.
+     */
+    data class Stopped(val title: String, val done: List<String> = emptyList(), val maybe: List<String> = emptyList(), val more: String? = null) : ChatCard {
+        /** All of it in one sentence, for the conversation the model and the log keep. */
+        val told: String get() = "($title" + (done + maybe + listOfNotNull(more)).joinToString(", ").let { if (it.isEmpty()) "" else " $it" } + ")"
+    }
+
     /** Iris may not read the notifications of other apps, which the last request needed. */
     data object NotificationAccess : ChatCard
 

@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Die Arbeit anhalten: der Knopf, und was steht, wenn Iris nicht mehr selbst sagt, wie weit sie kam (docs/DESIGN.md, Abschnitt 4). -->
+<resources>
+    <string name="home_stop">Iris stoppen</string>
+
+    <string name="stopped_nothing">Gestoppt, nichts geändert</string>
+    <string name="stopped_done">Gestoppt. Schon erledigt:</string>
+    <string name="stopped_only_maybe">Gestoppt. Vielleicht noch erledigt:</string>
+    <!-- %1$s is one of the done_ words -->
+    <string name="stopped_maybe">vielleicht: %1$s</string>
+    <!-- %1$d is more than 0 -->
+    <string name="stopped_more">und %1$d weitere</string>
+
+    <string name="done_alarm_set">Wecker gestellt</string>
+    <string name="done_alarm_dismiss">Wecker ausgeschaltet</string>
+    <string name="done_anime_progress">Folge eingetragen</string>
+    <string name="done_anime_status">Anime-Status geändert</string>
+    <string name="done_anime_refresh">Tracker aktualisiert</string>
+    <string name="done_app_open">App geöffnet</string>
+    <string name="done_calendar_event">Termin eingetragen</string>
+    <string name="done_call_start">Anruf gestartet</string>
+    <string name="done_device_volume">Lautstärke geändert</string>
+    <string name="done_device_brightness">Helligkeit geändert</string>
+    <string name="done_device_sound_mode">Klingelmodus geändert</string>
+    <string name="done_device_dnd">„Bitte nicht stören“ geändert</string>
+    <string name="done_entry_undo">Rückgängig gemacht</string>
+    <string name="done_favorite_run">Favorit ausgeführt</string>
+    <string name="done_flashlight_set">Taschenlampe geschaltet</string>
+    <string name="done_list_add">Zur Liste hinzugefügt</string>
+    <string name="done_list_check">Auf der Liste abgehakt</string>
+    <string name="done_list_remove">Von der Liste gelöscht</string>
+    <string name="done_list_move">In eine andere Liste verschoben</string>
+    <string name="done_list_rename">Listeneintrag geändert</string>
+    <string name="done_list_clear">Liste geleert</string>
+    <string name="done_memory_remember">Gemerkt</string>
+    <string name="done_memory_forget">Aus dem Gedächtnis gelöscht</string>
+    <string name="done_music_control">Musik gesteuert</string>
+    <string name="done_navigation_start">Navigation gestartet</string>
+    <string name="done_note_add">Notiz angelegt</string>
+    <string name="done_note_remove">Notiz gelöscht</string>
+    <string name="done_note_edit">Notiz geändert</string>
+    <string name="done_note_clear">Alle Notizen gelöscht</string>
+    <string name="done_notification_reply">Antwort gesendet</string>
+    <string name="done_reminder_create">Erinnerung angelegt</string>
+    <string name="done_reminder_delete">Erinnerung gelöscht</string>
+    <string name="done_reminder_move">Erinnerung verschoben</string>
+    <string name="done_reminder_rename">Erinnerung umbenannt</string>
+    <string name="done_reminder_clear">Alle offenen Erinnerungen gelöscht</string>
+    <string name="done_search_web">Websuche geöffnet</string>
+    <string name="done_settings_open">Einstellungen geöffnet</string>
+    <string name="done_song_recognize">Nach einem Lied gehört</string>
+    <string name="done_stopwatch_start">Stoppuhr gestartet</string>
+    <string name="done_stopwatch_stop">Stoppuhr angehalten</string>
+    <string name="done_stopwatch_reset">Stoppuhr zurückgesetzt</string>
+    <string name="done_task_create">Aufgabe angelegt</string>
+    <string name="done_timer_set">Timer gestellt</string>
+    <string name="done_timer_cancel">Timer gelöscht</string>
+    <string name="done_timer_change">Timer geändert</string>
+    <string name="done_other">Eine Aktion ausgeführt</string>
+</resources>
