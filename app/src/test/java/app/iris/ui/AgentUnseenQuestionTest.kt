@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Application
 import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ApplicationProvider
+import app.iris.history.KeptHistory
 import app.iris.agent.FakeModel
 import app.iris.agent.host.FakeCalendar
 import app.iris.assistant.Assistant
@@ -28,6 +29,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
@@ -172,6 +174,19 @@ class AgentUnseenQuestionTest {
         val line = CoroutineScope(Dispatchers.Default).launch { assistant.respond("Schau, ob morgen um drei frei ist, und trag den Friseur ein") }
         until("the calendar is read") { reading.count == 0L }
         line.cancel(); goOn.countDown()
+        until("the line is over") { line.isCompleted }
+        assertEquals(0, open())
+    }
+
+    /** The conversations are deleted while the line still runs: what it then asks is closed, because a yes would send them once more. */
+    @Test fun nothingAsksAfterTheConversationsWereDeleted() {
+        val reading = CountDownLatch(1); val goOn = CountDownLatch(1)
+        FakeCalendar({ reading.countDown(); goOn.await(20, TimeUnit.SECONDS) }, FakeCalendar.event("Zahnarzt", tomorrow, 9, 10)).install(context)
+        wantsTheEvent()
+        val line = CoroutineScope(Dispatchers.Default).launch { assistant.respond("Schau, ob morgen um drei frei ist, und trag den Friseur ein") }
+        until("the calendar is read") { reading.count == 0L }
+        assertTrue(runBlocking { KeptHistory.of(context).deleteAll() })
+        goOn.countDown()
         until("the line is over") { line.isCompleted }
         assertEquals(0, open())
     }

@@ -6,6 +6,7 @@ import com.anisync.android.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -17,7 +18,7 @@ import java.time.Instant
 /**
  * The conversations, kept by the core in a file among the app's own (`history.db`): they go along to a new phone, never into a cloud
  * backup. What is said is written here line by line, the chat reads it again, and the model reads it from there. When the file cannot
- * be opened nothing is kept, and Iris goes on without it.
+ * be opened nothing is written: the talk stays in memory until the app ends, and the chat has nothing earlier to show.
  */
 class KeptHistory private constructor(private val directory: File, private val context: Context) : ChatHistory {
     /** One line as it is kept: what its answer holds, and who may read it. */
@@ -37,19 +38,23 @@ class KeptHistory private constructor(private val directory: File, private val c
 
     private var opened: History? = null
     @Volatile private var broken = false
+    /** How often the user deleted the conversations, so that a line that ran meanwhile knows that it is about something gone. */
+    @Volatile var deletions = 0
+        private set
     /** One thing after the other, so that an answer is written before the next question is, and both before the chat reads. */
     private val inOrder = Dispatchers.IO.limitedParallelism(1)
     private val writing = CoroutineScope(SupervisorJob() + inOrder)
 
     @Synchronized
     fun store(): History? {
-        if (opened == null && !broken) {
-            try {
-                opened = History.open(directory.path)
+        if (opened == null) {
+            opened = try {
+                History.open(directory.path).also { broken = false }
             } catch (e: Throwable) {
-                // a newer file, a full disk or no core: not tried again while the app runs
+                // a newer or damaged file, a full disk or no core: not tried again while the app runs
                 broken = true
                 report("open", e.javaClass.simpleName)
+                try { History.inMemory() } catch (e: Throwable) { null.also { report("memory", e.javaClass.simpleName) } }
             }
         }
         return opened
@@ -66,7 +71,7 @@ class KeptHistory private constructor(private val directory: File, private val c
         val request = JSONObject().put("do", "asked").put("text", text).put("provider", provider ?: JSONObject.NULL).put("hidden", hidden)
         val done = apply(request) ?: return@withContext null
         // in the same turn of [inOrder], so that nothing reads the chat between the writing and the caller learning of it
-        val talk = try { talk(done.getString("talk")) } catch (e: Exception) { null.also { report("read", e.javaClass.simpleName) } }
+        val talk = if (broken) null else try { talk(done.getString("talk")) } catch (e: Exception) { null.also { report("read", e.javaClass.simpleName) } }
         Kept(done.getLong("place"), talk)
     }
 
@@ -80,8 +85,19 @@ class KeptHistory private constructor(private val directory: File, private val c
         }
     }
 
-    /** Deletes every conversation; false when that did not work. */
-    suspend fun deleteAll(): Boolean = withContext(inOrder) { apply(JSONObject().put("do", "delete_all")) != null }
+    /** Deletes every conversation; false when that did not work. It goes through also when the caller is gone meanwhile. */
+    suspend fun deleteAll(): Boolean {
+        deletions++
+        return writing.async { apply(JSONObject().put("do", "delete_all")) != null && !broken || discard() }.await()
+    }
+
+    /** The file cannot be opened or not be emptied: it goes with what is beside it, and the next line begins a new one. */
+    @Synchronized
+    private fun discard(): Boolean {
+        opened = null
+        broken = false
+        return directory.deleteRecursively()
+    }
 
     override suspend fun talkBefore(place: Long?): PastTalk? = talkIn(JSONObject().put("get", "talk_before").put("place", place ?: JSONObject.NULL))
 

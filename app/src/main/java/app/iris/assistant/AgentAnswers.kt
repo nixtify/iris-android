@@ -53,6 +53,8 @@ internal class AgentAnswers(
     private var said: Long? = null
     /** The words kept there: of a tapped offer they are not what the user sent with this turn. */
     private var line = ""
+    /** [KeptHistory.deletions] when the current line came in. */
+    private var era = 0
     /** Who the model's answer to the current line came from. */
     private var answeredBy: JSONObject? = null
     private val permissions = PermissionCards(context)
@@ -93,7 +95,7 @@ internal class AgentAnswers(
      * kept of it, null when nothing was.
      */
     suspend fun heard(input: String, hidden: Boolean = false): KeptHistory.Kept? {
-        said = null; answeredBy = null; line = input.trim()
+        said = null; answeredBy = null; line = input.trim(); era = kept.deletions
         if (line.isEmpty()) return null
         val mode = AgentSettings.mode(context)
         val provider = if (mode == AgentSettings.Mode.LOCAL || AgentSettings.noModel(context) != null) null
@@ -364,6 +366,8 @@ internal class AgentAnswers(
     /** Keeps the finished line, for the chat to show again and for the model's next turn. */
     fun remember(reply: Reply) {
         questions.said(reply.asks)
+        // the user deleted the conversations while this line ran: a yes to what it asks would send them once more
+        if (kept.deletions != era) reply.asks?.let(questions::cancel)
         clock.answered()
         val place = said ?: return
         said = null

@@ -107,6 +107,21 @@ class AgentKeptHistoryTest {
             assertFalse(shown().toString(), written("Zwetschgenkuchen"))
             val note = context.getString(R.string.history_not_kept)
             assertEquals(shown().toString(), listOf(false to note, false to note), shown().filterNot { it.first })
+
+            // two requests in one sentence: the core names only the last part
+            for (both in listOf(
+                "Lies mir meine Nachrichten vor und stell einen Timer auf 5 Minuten",
+                "Lies meine Nachrichten vor und setz Milch auf die Einkaufsliste",
+                "Lies mir meine Nachrichten vor und wie spät ist es",
+                "Wie spät ist es und lies mir meine Nachrichten vor",
+            )) {
+                model.isUnreachable()
+                assertTrue(both, "Zwetschgenkuchen" in assistant.say(both).told)
+                assertFalse("$both: ${shown()}", written("Zwetschgenkuchen"))
+                model.isUnreachable()
+                assistant.say("Sag das nochmal")
+                assertFalse("$both, repeated: ${shown()}", written("Zwetschgenkuchen"))
+            }
         } finally {
             listener.onListenerDisconnected()
         }
@@ -145,5 +160,24 @@ class AgentKeptHistoryTest {
             release.countDown()
             holder.join()
         }
+    }
+
+    /** A damaged file: the talk goes on in memory, and deleting throws the file away. */
+    @Test fun aFileThatCannotBeOpenedKeepsTheTalkInMemoryAndCanBeDeleted() {
+        val file = File(context.filesDir, "history/history.db").apply { parentFile!!.mkdirs(); writeText("Zebra, keine Datenbank. ".repeat(200)) }
+        model.says("Acht.")
+        assistant.say("Merk dir die Zahl acht")
+        model.says("Acht.")
+        assistant.say("Welche Zahl war es?")
+        assertTrue(model.messages(), "Merk dir die Zahl acht" in model.messages())
+        assertFalse(history().keeps)
+
+        assertTrue(runBlocking { history().deleteAll() })
+        assertFalse(file.exists() && "Zebra" in file.readText())
+        assertTrue(history().keeps)
+        model.says("Gern.")
+        assistant.say("Neuer Anfang")
+        assertEquals(listOf(true to "Neuer Anfang", false to "Gern."), shown())
+        assertFalse(model.messages(), "Zahl acht" in model.messages())
     }
 }

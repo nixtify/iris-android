@@ -23,6 +23,8 @@ import org.stypox.dicio.iris.memory.ConversationLogFormat
 import org.stypox.dicio.iris.memory.MemoryDoc
 import org.stypox.dicio.iris.memory.MemoryStore
 import org.stypox.dicio.iris.memory.Remembered
+import org.stypox.dicio.iris.memory.SharedTurns
+import org.stypox.dicio.iris.provider.CloudBrain
 
 data class MemoryUiState(
     val facts: List<String> = emptyList(),
@@ -58,11 +60,14 @@ class MemoryViewModel @Inject constructor(
     /** Brings back what was deleted last. */
     fun undo() { val after = _state.value.undo.taken { MemoryStore.putBack(context, it) }; _state.value = read().copy(undo = after) }
     fun undoIsOver() { _state.value = _state.value.copy(undo = null) }
-    fun setUseMemory(on: Boolean) { MemoryStore.setUseMemory(context, on); org.stypox.dicio.iris.provider.CloudBrain.memoryChanged(); refresh() }
+    fun setUseMemory(on: Boolean) { MemoryStore.setUseMemory(context, on); CloudBrain.memoryChanged(); refresh() }
     fun setLogEnabled(on: Boolean) { ConversationLog.setEnabled(context, on); refresh() }
     fun deleteHistory() {
         // a yes to a question that is still open would send what was said before once more
         CoreBridge.openConfirmations()?.let { open -> AgentResult.questions(JSONArray(open)).forEach { CoreBridge.cancelConfirmation(it.id) } }
+        // what the other ways to the online AI still remember of the talk goes too
+        CloudBrain.forgetConversation()
+        SharedTurns.clear()
         viewModelScope.launch { val done = KeptHistory.of(context).deleteAll(); _state.value = _state.value.copy(historyDeleted = done) }
     }
     fun clearLog() { ConversationLog.clear(context); refresh() }
