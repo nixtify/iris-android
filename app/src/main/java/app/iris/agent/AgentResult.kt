@@ -64,10 +64,13 @@ sealed interface AgentResult {
     }
 
     /**
-     * The [actions] tried so far, and what the core's own skills said to them (with their entries). [personaFellBack]: a part of the
-     * user's choice of a character no longer exists, and its default took the place.
+     * The [actions] tried so far, and what the core's own skills said to them (with their entries). [unknownLevel]: the level set for thinking
+     * that the model does not have; it did not think. [personaFellBack]: a part of the user's choice of a character no longer exists, and its
+     * default took the place.
      */
-    data class Done(val actions: List<Action> = emptyList(), val replies: List<CoreReply> = emptyList(), val personaFellBack: Boolean = false)
+    data class Done(
+        val actions: List<Action> = emptyList(), val replies: List<CoreReply> = emptyList(), val unknownLevel: String? = null, val personaFellBack: Boolean = false,
+    )
 
     companion object {
         /** Everything that waits for the user after this result, oldest first; null when the core did not get to say it. */
@@ -82,6 +85,7 @@ sealed interface AgentResult {
             val done = Done(
                 json.optJSONArray("done").rows { Action(it.optString("id"), it.optJSONObject("args") ?: JSONObject(), it.optJSONObject("result") ?: JSONObject(), it.optString("risk")) },
                 json.optJSONArray("replies").rows { CoreBridge.reply(it) },
+                json.optString("unknown_level").ifBlank { null },
                 personaFellBack = json.has("persona_fallback"),
             )
             val informed = json.opt("informed") as? Boolean
