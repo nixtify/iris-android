@@ -129,7 +129,7 @@ internal class AgentTurns(private val opened: (List<AgentResult.Question>?) -> U
     } catch (e: Throwable) {
         CoreBridge.agentFailed(e)
         opened(null)
-        AgentResult.Failed(CORE_FAILED, if (host.acted) AgentResult.Fallback.ERROR else AgentResult.Fallback.LOCAL, AgentResult.Done(), CORE_FAILED)
+        AgentResult.Failed(CORE_FAILED, if (host.acted || host.stored) AgentResult.Fallback.ERROR else AgentResult.Fallback.LOCAL, AgentResult.Done(), CORE_FAILED)
     }
 
     companion object {

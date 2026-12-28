@@ -41,7 +41,7 @@ object CoreBridge {
     @Volatile private var parts: AgentParts? = null
     private val core: IrisCore? get() = parts?.core
     private var broken = false
-    /** The core was given the notes ([CoreWorkspace]); until then it offers no action that needs them. */
+    /** The core was given the notes and the lists ([CoreWorkspace]); until then it offers no action that needs them. */
     private var hasWorkspace = false
     private val rings = RingNotes()
 
@@ -91,7 +91,7 @@ object CoreBridge {
     private fun engine(context: Context): IrisCore = parts(context).core
 
     private fun parts(context: Context): AgentParts = (parts ?: load(context)).also {
-        if (!hasWorkspace) CoreWorkspace.ready(context)?.let { notes -> it.core.setWorkspace(notes); hasWorkspace = true }
+        if (!hasWorkspace) CoreWorkspace.whole(context)?.let { file -> it.core.setWorkspace(file); hasWorkspace = true }
     }
 
     private fun load(context: Context): AgentParts {

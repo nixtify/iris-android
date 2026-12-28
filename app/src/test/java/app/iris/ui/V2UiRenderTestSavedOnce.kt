@@ -17,7 +17,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** A double tap on "Speichern" stores a reminder, a timer or a list entry once. */
+/** A double tap on "Speichern" stores a reminder or a timer once. List entries have a page and a guard of their own. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class, qualifiers = "de-rDE-w360dp-h800dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -28,7 +28,6 @@ class V2UiRenderTestSavedOnce {
 
     @Test fun aReminder() = tappedTwice(EntryKind.REMINDER, "Blumen gießen")
     @Test fun aTimer() = tappedTwice(EntryKind.TIMER, "Nudeln")
-    @Test fun aListEntry() = tappedTwice(EntryKind.LIST_ITEM, "Milch")
 
     private fun tappedTwice(kind: EntryKind, title: String) {
         stage.clear(); stage.show(kind)

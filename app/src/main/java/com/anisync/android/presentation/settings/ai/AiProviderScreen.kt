@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.automirrored.outlined.Rule
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.AutoAwesome
@@ -227,19 +226,16 @@ private fun Organizing(paused: Boolean, open: (AiSheet) -> Unit) {
     val context = LocalContext.current
     var organize by remember { mutableStateOf(IrisCloudPreferences.aiOrganize(context)) }
     var confirm by remember { mutableStateOf(IrisCloudPreferences.aiOrganizeConfirm(context)) }
-    var newLists by remember { mutableStateOf(IrisCloudPreferences.aiNewLists(context)) }
     SettingsSectionLabel(stringResource(R.string.ai_section_organize))
     SettingsGroup {
         SwitchSettingsItem(icon = Icons.Outlined.AutoFixHigh, title = stringResource(R.string.ai_organize_title), subtitle = stringResource(R.string.ai_organize_desc),
             checked = organize, enabled = !paused, onCheckedChange = { organize = it; IrisCloudPreferences.setAiOrganize(context, it) })
-        // the rest only matters while tidying up is on
+        // only matters while tidying up is on
         SwitchSettingsItem(icon = Icons.Outlined.Checklist, title = stringResource(R.string.ai_organize_confirm_title), subtitle = stringResource(R.string.ai_organize_confirm_desc),
             checked = confirm, enabled = organize && !paused, onCheckedChange = { confirm = it; IrisCloudPreferences.setAiOrganizeConfirm(context, it) })
-        SwitchSettingsItem(icon = Icons.AutoMirrored.Outlined.PlaylistAdd, title = stringResource(R.string.ai_new_lists_title), subtitle = stringResource(R.string.ai_new_lists_desc),
-            checked = newLists, enabled = organize && !paused, onCheckedChange = { newLists = it; IrisCloudPreferences.setAiNewLists(context, it) })
         val rules = IrisCloudPreferences.aiRules(context)
         SettingsItem(icon = Icons.AutoMirrored.Outlined.Rule, title = stringResource(R.string.ai_rules_title), subtitle = rules.ifBlank { stringResource(R.string.ai_rules_desc) },
-            enabled = organize && !paused, onClick = { open(AiSheet.RULES) })
+            onClick = { open(AiSheet.RULES) })
     }
     if (paused && organize) Note(stringResource(R.string.ai_organize_paused))
 }

@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import app.iris.assistant.ChatCard
 import app.iris.capabilities.HiltTestApp
+import app.iris.lists.ListFixtures
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
 import app.iris.local.LocalStore
@@ -29,6 +30,7 @@ class FeatureStormTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)
     private val notes = app.iris.notes.NoteFixtures(context)
+    private val listed = ListFixtures(context)
     @Before fun allow() = allowNotifications(context)
 
     private val failures = mutableListOf<String>()
@@ -57,12 +59,12 @@ class FeatureStormTest {
         return key(a) == key(b)
     }
     private fun titles(kind: EntryKind, list: String? = null) = store.all(kind).filter { list == null || sameList(it.collection, list) }.map { it.title }.sorted()
-    private fun open(list: String) = store.all(EntryKind.LIST_ITEM).filter { it.pending && sameList(it.collection, list) }.map { it.title }.sorted()
+    private fun open(list: String) = listed.items().filter { (name, item) -> !item.done && sameList(name, list) }.map { it.second.title }.sorted()
     private fun cardTitles(r: app.iris.assistant.Reply?) = (r?.card as? ChatCard.LocalItems)?.items?.map { it.title }.orEmpty().sorted()
     private fun check(what: String, ok: Boolean, detail: () -> String = { "" }) { checks++; if (!ok) failures += "[$round] $what ${detail()}" }
     private fun case(name: String, setup: () -> Any? = {}, body: () -> Unit) { reset(); setup(); try { body() } catch (e: Exception) { failures += "[$round] $name crashed: ${e.javaClass.simpleName} ${e.message}" } }
     private fun listWith(vararg items: String, list: String = "Einkauf") { items.forEach { say("Füge $it zur $list-liste hinzu".replace("Einkauf-liste", "Einkaufsliste")) } }
-    private fun fill(vararg items: String, list: String = "Einkauf") { store.putAll(items.map { LocalEntry(kind = EntryKind.LIST_ITEM, title = it, collection = list) }) }
+    private fun fill(vararg items: String, list: String = "Einkauf") = listed.fill(*items, list = list)
     private fun dueMinutes(e: LocalEntry): Pair<Int, Int> = Instant.ofEpochMilli(e.dueAt!!).atZone(ZoneId.systemDefault()).let { it.hour to it.minute }
 
     @Test fun eightRounds() {
@@ -79,14 +81,14 @@ class FeatureStormTest {
             "füge milch zu meiner einkaufs liste hinzu", "Füge Milch zu meiner Einkaufsliste hin zu", "Bitte füge Milch zur Einkaufsliste hinzu", "Ich möchte gerne Milch auf die Einkaufsliste setzen",
             "Füge Milch zu meiner Liste Einkauf hinzu", "Ähm, füge Milch zur Einkaufsliste hinzu", "Füge Milch zur Einkaufsliste hinzu, danke", "Könntest du bitte Milch auf meine Einkaufsliste setzen",
             "Setze Milch auf die Einkaufsliste bitte", "Tu Milch auf die Einkaufsliste", "Nimm Milch auf die Einkaufsliste auf", "Setze Milch auf die Einkaufsliste.")
-        adds.forEach { u -> case(u) { say(u); check("“$u” puts Milch on Einkauf", open("Einkauf") == listOf("Milch")) { "got ${titles(EntryKind.LIST_ITEM)}" } } }
+        adds.forEach { u -> case(u) { say(u); check("“$u” puts Milch on Einkauf", open("Einkauf") == listOf("Milch")) { "got ${listed.titles().sorted()}" } } }
         case("two items") { say("Setze Brot und Eier auf die Einkaufsliste"); check("two items", open("Einkauf") == listOf("Brot", "Eier")) { "${open("Einkauf")}" } }
         case("three items") { say("Füge Äpfel, Birnen und Bananen zur Einkaufsliste hinzu"); check("three", open("Einkauf") == listOf("Äpfel", "Bananen", "Birnen").sorted()) { "${open("Einkauf")}" } }
         case("quantity") { say("Füge 16 Brötchen zur Einkaufsliste hinzu"); check("quantity", open("Einkauf") == listOf("16 Brötchen")) { "${open("Einkauf")}" } }
-        case("Spiele 1") { say("Füge Zelda zur Spieleliste hinzu"); check("list is called Spiele", open("Spiele") == listOf("Zelda")) { "${store.collections()}" } }
-        case("Spiele 2") { say("Setze Zelda auf die Liste Spiele"); check("list is called Spiele", open("Spiele") == listOf("Zelda")) { "${store.collections()}" } }
-        case("own name") { say("Füge Hose zur Liste Kleidung hinzu"); check("list Kleidung", open("Kleidung") == listOf("Hose")) { "${store.collections()}" } }
-        case("no duplicate lists", { fill("Brot") }) { say("Füge Milch zur Einkaufsliste hinzu"); check("one list only", store.collections().size == 1) { "${store.collections()}" } }
+        case("Spiele 1") { say("Füge Zelda zur Spieleliste hinzu"); check("list is called Spiele", open("Spiele") == listOf("Zelda")) { "${listed.names()}" } }
+        case("Spiele 2") { say("Setze Zelda auf die Liste Spiele"); check("list is called Spiele", open("Spiele") == listOf("Zelda")) { "${listed.names()}" } }
+        case("own name") { say("Füge Hose zur Liste Kleidung hinzu"); check("list Kleidung", open("Kleidung") == listOf("Hose")) { "${listed.names()}" } }
+        case("no duplicate lists", { fill("Brot") }) { say("Füge Milch zur Einkaufsliste hinzu"); check("one list only", listed.names().size == 1) { "${listed.names()}" } }
     }
 
     private fun round2() { round = "R2 read lists"
@@ -133,21 +135,21 @@ class FeatureStormTest {
     private fun round4() { round = "R4 delete and tick off"
         val setup = { fill("Milch", "Brot", "Eier") }
         listOf("Lösche Milch von der Einkaufsliste", "Entferne Milch aus der Einkaufsliste", "Streiche Milch von der Liste Einkauf", "Milch von der Einkaufsliste löschen", "Lösche Milch").forEach { u ->
-            case(u, setup) { say(u); check("“$u” removes only Milch", titles(EntryKind.LIST_ITEM) == listOf("Brot", "Eier")) { "got ${titles(EntryKind.LIST_ITEM)}" } }
+            case(u, setup) { say(u); check("“$u” removes only Milch", listed.titles().sorted() == listOf("Brot", "Eier")) { "got ${listed.titles().sorted()}" } }
         }
         listOf("Hake Milch ab", "Hacke Milch ab", "Hake Milch auf der Einkaufsliste ab", "Hake Milch von der Liste Einkauf ab", "Milch abhaken", "Hake bitte Milch ab", "Ich habe die Milch gekauft, hake sie ab", "Ich habe Milch gekauft").forEach { u ->
             case(u, setup) { say(u); check("“$u” ticks Milch", open("Einkauf") == listOf("Brot", "Eier")) { "open ${open("Einkauf")}" } }
         }
         listOf("Hake alles ab", "Hake alle Einträge auf der Einkaufsliste ab", "Hake die Einkaufsliste ab", "Hake alles auf der Liste Einkauf ab", "Hake, bitte, alles auf der Liste Einkauf ab", "Alles abhaken",
             "Hake alle Einträge von heute ab").forEach { u ->
-            case(u, setup) { say(u); check("“$u” ticks everything", open("Einkauf").isEmpty() && titles(EntryKind.LIST_ITEM).size == 3) { "open ${open("Einkauf")}" } }
+            case(u, setup) { say(u); check("“$u” ticks everything", open("Einkauf").isEmpty() && listed.titles().sorted().size == 3) { "open ${open("Einkauf")}" } }
         }
         listOf("Lösche alle Einträge in der Liste Einkauf", "Lösche alles auf der Einkaufsliste", "Lösche die Einkaufsliste", "Leere die Einkaufsliste", "Bitte lösche alle Einträge in der Liste Einkauf", "Alles von der Einkaufsliste löschen",
             "Lösche alle Einträge von heute", "Lösche alles auf die Liste Einkauf").forEach { u ->
-            case("$u / yes", setup) { val a = say(u); check("“$u” asks before emptying", titles(EntryKind.LIST_ITEM).size == 3 && a?.text?.isNotBlank() == true) { "${a?.text}" }; say("Ja"); check("“$u” then empties", titles(EntryKind.LIST_ITEM).isEmpty()) { "left ${titles(EntryKind.LIST_ITEM)}" } }
-            case("$u / no", setup) { say(u); say("Nein"); check("“$u” then “no” keeps all", titles(EntryKind.LIST_ITEM).size == 3) { "left ${titles(EntryKind.LIST_ITEM)}" } }
+            case("$u / yes", setup) { val a = say(u); check("“$u” asks before emptying", listed.titles().sorted().size == 3 && a?.text?.isNotBlank() == true) { "${a?.text}" }; say("Ja"); check("“$u” then empties", listed.titles().sorted().isEmpty()) { "left ${listed.titles().sorted()}" } }
+            case("$u / no", setup) { say(u); say("Nein"); check("“$u” then “no” keeps all", listed.titles().sorted().size == 3) { "left ${listed.titles().sorted()}" } }
         }
-        case("homework is the school's") { val r = say("Ich habe meine Hausaufgaben für heute schon erledigt, hake sie ab"); check("says it cannot tick the school's homework", r?.text?.contains("abhaken") == true && titles(EntryKind.LIST_ITEM).isEmpty()) { "${r?.text}" } }
+        case("homework is the school's") { val r = say("Ich habe meine Hausaufgaben für heute schon erledigt, hake sie ab"); check("says it cannot tick the school's homework", r?.text?.contains("abhaken") == true && listed.titles().sorted().isEmpty()) { "${r?.text}" } }
         case("own homework entry", { fill("Hausaufgaben Mathe", list = "Schule") }) { say("Hake Hausaufgaben Mathe ab"); check("ticks own entry", open("Schule").isEmpty()) { "${open("Schule")}" } }
         case("today overview", { say("Erinnere mich in 30 Minuten an die Wäsche"); fill("Milch") }) { val r = say("Was muss ich heute tun?"); check("overview names the reminder and the open entry", (r?.text?.contains("Wäsche") == true || java.time.LocalTime.now().isAfter(java.time.LocalTime.of(23, 25))) && r?.text?.contains("offen") == true) { "${r?.text}" } }
     }
@@ -162,7 +164,7 @@ class FeatureStormTest {
         }
         case("read notes") { say("Notiere Milch kaufen"); val r = say("Zeig meine Notizen"); check("shows the note", cardTitles(r) == listOf("Milch kaufen")) { "${cardTitles(r)}" } }
         case("delete note") { say("Notiere Milch kaufen"); say("Lösche die Notiz Milch"); say("Ja"); check("note deleted", notes.texts().toList().isEmpty()) { "${notes.texts().toList()}" } }
-        case("note is not a list item") { say("Füge Milch zu meinen Notizen hinzu"); check("no list entry", titles(EntryKind.LIST_ITEM).isEmpty()) }
+        case("note is not a list item") { say("Füge Milch zu meinen Notizen hinzu"); check("no list entry", listed.titles().sorted().isEmpty()) }
     }
 
     private fun round6() { round = "R6 timers"
@@ -191,14 +193,14 @@ class FeatureStormTest {
         val anyList = "list name question" to "Egal"
         case("${anyList.first} / ${anyList.second}") {
             say("Setze Hund auf die Liste"); say(anyList.second)
-            check("“Egal” takes a list", !waiting() && store.all(EntryKind.LIST_ITEM).map { it.title } == listOf("Hund")) { "${store.all(EntryKind.LIST_ITEM).map { it.title }}" }
+            check("“Egal” takes a list", !waiting() && listed.titles() == listOf("Hund")) { "${listed.titles()}" }
         }
         flows.forEach { (flow, start) -> cancels.filterNot { flow to it == anyList }.forEach { word ->
             case("$flow / $word") {
-                start(); val before = store.all(EntryKind.LIST_ITEM).size + notes.texts().size + store.all(EntryKind.REMINDER).size + store.all(EntryKind.TIMER).size
+                start(); val before = listed.titles().size + notes.texts().size + store.all(EntryKind.REMINDER).size + store.all(EntryKind.TIMER).size
                 say(word)
-                val after = store.all(EntryKind.LIST_ITEM).size + notes.texts().size + store.all(EntryKind.REMINDER).size + store.all(EntryKind.TIMER).size
-                val stray = store.all(EntryKind.LIST_ITEM).any { it.title.equals(word, true) } || notes.texts().any { it.equals(word, true) } || store.all(EntryKind.REMINDER).any { it.title.equals(word, true) }
+                val after = listed.titles().size + notes.texts().size + store.all(EntryKind.REMINDER).size + store.all(EntryKind.TIMER).size
+                val stray = listed.titles().any { it.equals(word, true) } || notes.texts().any { it.equals(word, true) } || store.all(EntryKind.REMINDER).any { it.title.equals(word, true) }
                 check("“$word” closes the question of “$flow”", !waiting()) { "still open" }
                 check("“$word” saves nothing in “$flow”", after <= before && !stray) { "before $before after $after stray=$stray" }
             }
@@ -209,13 +211,13 @@ class FeatureStormTest {
         case("context carries") {
             listOf("Füge Milch zur Einkaufsliste hinzu", "und noch Brot", "dazu Eier").forEach { say(it) }; val r = say("Was steht auf der Liste?")
             check("three entries read", cardTitles(r) == listOf("Brot", "Eier", "Milch")) { "${cardTitles(r)}" }
-            say("Hake Brot ab"); say("Lösche Eier"); check("tick and delete", open("Einkauf") == listOf("Milch") && titles(EntryKind.LIST_ITEM) == listOf("Brot", "Milch")) { "${titles(EntryKind.LIST_ITEM)} / ${open("Einkauf")}" }
-            say("Lösche alles auf der Liste Einkauf"); say("Ja"); check("then emptied", titles(EntryKind.LIST_ITEM).isEmpty())
+            say("Hake Brot ab"); say("Lösche Eier"); check("tick and delete", open("Einkauf") == listOf("Milch") && listed.titles().sorted() == listOf("Brot", "Milch")) { "${listed.titles().sorted()} / ${open("Einkauf")}" }
+            say("Lösche alles auf der Liste Einkauf"); say("Ja"); check("then emptied", listed.titles().sorted().isEmpty())
         }
-        case("one list is the default") { fill("Milch"); say("Setze Katze auf die Liste"); check("goes to the only list", open("Einkauf") == listOf("Katze", "Milch")) { "${open("Einkauf")} ${store.collections()}" } }
+        case("one list is the default") { fill("Milch"); say("Setze Katze auf die Liste"); check("goes to the only list", open("Einkauf") == listOf("Katze", "Milch")) { "${open("Einkauf")} ${listed.names()}" } }
         case("no list: asks, then fills") {
             val a = say("Setze Hund auf die Liste"); check("asks which list", a?.text?.contains("Liste") == true) { "${a?.text}" }
-            say("Einkaufsliste"); check("Hund on Einkauf", open("Einkauf") == listOf("Hund")) { "${store.collections()} ${titles(EntryKind.LIST_ITEM)}" }
+            say("Einkaufsliste"); check("Hund on Einkauf", open("Einkauf") == listOf("Hund")) { "${listed.names()} ${listed.titles().sorted()}" }
         }
         case("guided list: many answers") {
             say("Erstelle einen neuen Eintrag"); say("Spiele"); say("Zelda"); say("Und noch Mario auf die Liste"); say("ja"); say("Tetris und Pong"); say("Das war's")
@@ -226,17 +228,17 @@ class FeatureStormTest {
             say("Timer für 5 Minuten"); say("Notiere Milch kaufen"); say("Erinnere mich in 10 Minuten an die Wäsche"); say("Füge Brot zur Einkaufsliste hinzu")
             check("all four made", store.all(EntryKind.TIMER).size == 1 && notes.texts().toList() == listOf("Milch kaufen") && titles(EntryKind.REMINDER) == listOf("Wäsche") && open("Einkauf") == listOf("Brot")) { "t=${store.all(EntryKind.TIMER).size} n=${notes.texts().toList()} r=${titles(EntryKind.REMINDER)} l=${open("Einkauf")}" }
         }
-        case("undo an add") { say("Füge Milch zur Einkaufsliste hinzu"); say("Rückgängig"); check("undone", titles(EntryKind.LIST_ITEM).isEmpty()) { "${titles(EntryKind.LIST_ITEM)}" } }
+        case("undo an add") { say("Füge Milch zur Einkaufsliste hinzu"); say("Rückgängig"); check("undone", listed.titles().sorted().isEmpty()) { "${listed.titles().sorted()}" } }
     }
 
     private fun round9() { round = "R9 adding, other words"
         listOf("Schreib bitte Milch auf die Einkaufsliste", "Milch auf die Einkaufsliste", "Setze auf die Einkaufsliste Milch", "Füge der Einkaufsliste Milch hinzu", "Fuege Milch zur Einkaufsliste hinzu",
             "Tu mal Milch auf die Einkaufsliste", "Füg Milch zu Einkaufsliste hinzu", "Zur Einkaufsliste hinzufügen Milch", "Milch Einkaufsliste hinzufügen", "Setzt Milch auf die Einkaufsliste",
             "Setze Milch auf die Einkaufs Liste", "Setze Milch auf meine Einkaufsliste bitte", "Hey Iris, setze Milch auf die Einkaufsliste", "Okay setze Milch auf die Einkaufsliste", "Also füge Milch zur Einkaufsliste hinzu").forEach { u ->
-            case(u) { say(u); check("“$u” puts Milch on Einkauf", open("Einkauf") == listOf("Milch")) { "got ${titles(EntryKind.LIST_ITEM)} ${store.collections()}" } }
+            case(u) { say(u); check("“$u” puts Milch on Einkauf", open("Einkauf") == listOf("Milch")) { "got ${listed.titles().sorted()} ${listed.names()}" } }
         }
         case("three items again") { say("Setze Käse, Wurst und Schinken auf die Einkaufsliste"); check("three", open("Einkauf") == listOf("Käse", "Schinken", "Wurst")) { "${open("Einkauf")}" } }
-        case("other list, other words") { say("Setze Zelda auf die Spieleliste"); say("Füge Hose zur Kleidungsliste hinzu"); check("two lists", open("Spiele") == listOf("Zelda") && open("Kleidung") == listOf("Hose")) { "${store.collections()}" } }
+        case("other list, other words") { say("Setze Zelda auf die Spieleliste"); say("Füge Hose zur Kleidungsliste hinzu"); check("two lists", open("Spiele") == listOf("Zelda") && open("Kleidung") == listOf("Hose")) { "${listed.names()}" } }
     }
 
     private fun round10() { round = "R10 reading, other words"
@@ -279,11 +281,11 @@ class FeatureStormTest {
         case("timer with a name") { say("Timer für Nudeln 10 Minuten"); val t = store.all(EntryKind.TIMER).singleOrNull(); check("Nudeln 600", t?.title == "Nudeln" && t.durationMs == 600_000L) { "${store.all(EntryKind.TIMER).map { it.title to it.durationMs }}" } }
         val items = { fill("Milch", "Brot") }
         listOf("Hake die Milch ab", "Milch ist erledigt", "Milch habe ich gekauft", "Die Milch ist gekauft", "Hake Milch ab bitte").forEach { u -> case(u, items) { say(u); check("“$u” ticks Milch", open("Einkauf") == listOf("Brot")) { "open ${open("Einkauf")}" } } }
-        listOf("Streich Milch", "Nimm Milch von der Einkaufsliste", "Lösche die Milch von der Einkaufsliste", "Entferne die Milch", "Lösche Milch bitte").forEach { u -> case(u, items) { say(u); check("“$u” removes Milch", titles(EntryKind.LIST_ITEM) == listOf("Brot")) { "got ${titles(EntryKind.LIST_ITEM)}" } } }
+        listOf("Streich Milch", "Nimm Milch von der Einkaufsliste", "Lösche die Milch von der Einkaufsliste", "Entferne die Milch", "Lösche Milch bitte").forEach { u -> case(u, items) { say(u); check("“$u” removes Milch", listed.titles().sorted() == listOf("Brot")) { "got ${listed.titles().sorted()}" } } }
         case("everything from the list", items) { say("Alles von der Einkaufsliste abhaken"); check("all ticked", open("Einkauf").isEmpty()) { "${open("Einkauf")}" } }
         listOf("Brich ab", "Lass das", "Nee doch nicht", "Stopp vergiss es", "Okay stopp", "Abbrechen bitte", "Lass mal", "Vergiss das").forEach { u ->
             case("$u in a reminder") { say("Erstelle eine Erinnerung"); say(u); check("“$u” ends it", !waiting() && store.all(EntryKind.REMINDER).isEmpty()) { "open=${waiting()}" } }
-            case("$u in a list") { say("Setze Hund auf die Liste"); say(u); check("“$u” ends the list question", !waiting() && store.all(EntryKind.LIST_ITEM).isEmpty()) { "open=${waiting()} ${titles(EntryKind.LIST_ITEM)}" } }
+            case("$u in a list") { say("Setze Hund auf die Liste"); say(u); check("“$u” ends the list question", !waiting() && listed.titles().isEmpty()) { "open=${waiting()} ${listed.titles().sorted()}" } }
         }
     }
 
@@ -333,8 +335,8 @@ class FeatureStormTest {
                     }
                     log += u; say(u)
                 }
-                val bad = (store.all(EntryKind.LIST_ITEM) + store.all(EntryKind.REMINDER)).map { it.title }.plus(notes.texts()).filter(junk::containsMatchIn)
-                made += EntryKind.entries.sumOf { store.all(it).size } + notes.texts().size
+                val bad = (store.all(EntryKind.REMINDER).map { it.title } + listed.titles() + notes.texts()).filter(junk::containsMatchIn)
+                made += EntryKind.entries.sumOf { store.all(it).size } + listed.items().size + notes.texts().size
                 check("random #$run keeps junk out of the entries", bad.isEmpty()) { "junk=$bad after ${log.takeLast(6)}" }
             }
         }

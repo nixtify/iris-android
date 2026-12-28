@@ -57,11 +57,18 @@ class AgentPreviewWordsTest {
             told = told("reminder.delete", "title" to "Müll", "id" to "r1", "at" to "${tomorrow}T16:00", "repeat" to "daily", risk = "delete"))
         check("Erinnerung löschen", delete, "Sport", "Wiederholt sich: Montag, Freitag", told = told("reminder.delete", "title" to "Sport", "days" to JSONArray(listOf("monday", "friday")), risk = "delete"))
         check("Alle offenen Erinnerungen löschen", delete, "Anzahl: 3", told = told("reminder.clear", "count" to 3, risk = "delete"))
-        check("Von der Liste nehmen", delete, "Milch", "Liste: Einkauf", told = told("list.remove", "item" to "Milch", "list" to "Einkauf", risk = "delete"))
-        check("Liste leeren", delete, "Liste: Einkauf", told = told("list.clear", "list" to "Einkauf", risk = "delete"))
-        // how much goes, once the core counts it
-        check("Liste leeren", delete, "Liste: Einkauf", "Anzahl: 4", told = told("list.clear", "list" to "Einkauf", "count" to 4, risk = "delete"))
         check("Aus dem Gedächtnis löschen", delete, "Mag keinen Koriander", told = told("memory.forget", "fact" to "Mag keinen Koriander", risk = "delete"))
+    }
+
+    @Test fun whatGetsDeletedOnTheLists() {
+        val delete = "Noch nicht gelöscht"
+        check("Liste löschen", delete, "Umzug", "Einträge: 13", "Abschnitte: 2", told = told("list.delete", "list" to "Umzug", "count" to 13, "sections" to 2, risk = "delete"))
+        check("Abschnitt löschen", delete, "Rewe", "Liste: Einkauf", "(Die Einträge bleiben auf der Liste.)", told = told("list.delete_section", "list" to "Einkauf", "section" to "Rewe", "items_stay" to 2, risk = "delete"))
+        check("Von der Liste löschen", delete, "Milch", "Brot", told = told("list.delete_items", "ids" to JSONArray(listOf("a1b2c3d4", "b1b2c3d4")), "count" to 2, "items" to JSONArray(listOf("Milch", "Brot")), risk = "delete"))
+        // what lies below it goes too, and the number says so
+        check("Von der Liste löschen", delete, "Zelten", "Anzahl: 4", told = told("list.delete_items", "ids" to JSONArray(listOf("a1b2c3d4")), "count" to 4, "items" to JSONArray(listOf("Zelten")), risk = "delete"))
+        check("Von der Liste löschen", delete, "Milch", "Weitere: 12", "Liste: Einkauf", "Abschnitt: Rewe", "Nur erledigte: ja", "Anzahl: 13",
+            told = told("list.delete_items", "list" to "Einkauf", "section" to "Rewe", "only_done" to true, "count" to 13, "items" to JSONArray(listOf("Milch")), "more" to 12, risk = "delete"))
     }
 
     @Test fun whatGetsDeletedAmongTheNotes() {
@@ -71,8 +78,8 @@ class AgentPreviewWordsTest {
         check("Notiz löschen", delete, "Milch", told = told("note.delete", "id" to "a1b2c3d4", "title" to "Milch", "text" to "Milch", risk = "delete"))
         check("Ordner löschen", delete, "Schule", "Notizen: 12", "Unterordner: 2", told = told("note.delete_folder", "folder" to "Schule", "notes" to 12, "folders" to 2, risk = "delete"))
         check("Ordner leeren", delete, "Eingang", "Notizen: 3", "(Der Ordner selbst bleibt.)", told = told("note.delete_folder", "folder" to "Eingang", "notes" to 3, "stays" to true, risk = "delete"))
-        check("Schlagworte entfernen", delete, "„alt“ (1 Notiz)", "„Eikauf“ (3 Notizen)", "(Die Notizen bleiben.)", told = told("tag.delete", "tags" to JSONArray(listOf("ALT", "eikauf")),
-            "used" to JSONArray(listOf(JSONObject().put("tag", "alt").put("notes", 1), JSONObject().put("tag", "Eikauf").put("notes", 3))), risk = "delete"))
+        check("Schlagworte entfernen", delete, "„alt“ (1 Notiz)", "„Eikauf“ (3 Notizen, 1 Listeneintrag)", "(Notizen und Listeneinträge bleiben.)", told = told("tag.delete", "tags" to JSONArray(listOf("ALT", "eikauf")),
+            "used" to JSONArray(listOf(JSONObject().put("tag", "alt").put("notes", 1), JSONObject().put("tag", "Eikauf").put("notes", 3).put("items", 1))), risk = "delete"))
     }
 
     @Test fun whatGetsDone() {
@@ -103,7 +110,7 @@ class AgentPreviewWordsTest {
     @Test fun whatTheAppDoesNotKnowIsShownWithItsName() {
         check("Aktion ausführen", "Noch nicht gelöscht", "Aktion: files.shred", "path: /tmp/a", "all files: ja", "times: 3, 4",
             told = told("files.shred", "path" to "/tmp/a", "all_files" to true, "times" to JSONArray(listOf(3, 4)), risk = "delete"))
-        check("Liste leeren", "Noch nicht gelöscht", "Liste: Einkauf", "archive: ja", told = told("list.clear", "list" to "Einkauf", "archive" to true, risk = "delete"))
+        check("Liste löschen", "Noch nicht gelöscht", "Einkauf", "archive: ja", told = told("list.delete", "list" to "Einkauf", "archive" to true, risk = "delete"))
     }
 
     /** What cannot be read is shown as it came, rather than not at all. */

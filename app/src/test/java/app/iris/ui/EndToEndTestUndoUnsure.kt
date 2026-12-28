@@ -15,6 +15,7 @@ import app.iris.agent.host.ReadOnlyProvider
 import app.iris.assistant.Assistant
 import app.iris.capabilities.HiltTestApp
 import app.iris.core.CoreBridge
+import app.iris.lists.ListFixtures
 import app.iris.local.EntryKind
 import app.iris.local.LocalStore
 import java.util.Locale
@@ -44,6 +45,7 @@ import org.robolectric.shadows.ShadowContentResolver
 class EndToEndTestUndoUnsure {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)
+    private val lists = ListFixtures(context)
     private val before = Locale.getDefault()
     private lateinit var assistant: Assistant
 
@@ -61,11 +63,11 @@ class EndToEndTestUndoUnsure {
 
     @After fun end() { clear(); Locale.setDefault(before) }
 
-    private fun clear() = EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }
+    private fun clear() { lists.clear(); EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } } }
 
     private fun undo() = assistant.say("Rückgängig")
 
-    private fun list() = store.all(EntryKind.LIST_ITEM).map { it.title }
+    private fun list() = lists.titles()
 
     private fun milkStays(changed: Int = 1) {
         assertEquals(changes.toString(), changed, changes.size)

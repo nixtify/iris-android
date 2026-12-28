@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import app.iris.agent.FakeModel
 import app.iris.assistant.Assistant
+import app.iris.lists.ListFixtures
+import app.iris.lists.OpenedItem
 import app.iris.local.EntryKind
 import app.iris.local.LocalStore
 import app.iris.local.Phone.allowNotifications
@@ -25,29 +27,31 @@ import org.robolectric.annotation.Config
 class UndoRequestTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)
+    private val lists = ListFixtures(context)
     private val model = FakeModel(context)
     private lateinit var assistant: Assistant
 
     @Before fun setUp() {
         Locale.setDefault(Locale.GERMAN); allowNotifications(context)
-        EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }
+        EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }; lists.clear()
         model.connect()
         assistant = Assistant(context)
-        model.calls("list_add" to JSONObject().put("list", "Einkauf").put("items", JSONArray(listOf("Tee", "Honig"))), "timer_set" to JSONObject().put("seconds", 300))
+        model.calls("list_add" to ListFixtures.added("Einkauf", "Tee", "Honig"), "timer_set" to JSONObject().put("seconds", 300))
         model.says("Beides ist erledigt.")
         assistant.say("Tee und Honig auf die Liste Einkauf, und ein Timer auf fünf Minuten")
         assertEquals(setOf("Tee", "Honig") to 1, items() to timers())
     }
     @After fun tearDown() = model.disconnect()
 
-    private fun items() = store.all(EntryKind.LIST_ITEM).map { it.title }.toSet()
+    private fun items() = lists.titles().toSet()
     private fun timers() = store.all(EntryKind.TIMER).size
 
     @Test fun allOfItGoesWithTheModel() {
         model.calls("entry_undo" to JSONObject()); model.says("Zurückgenommen.")
         assistant.say("Mach das rückgängig")
         assertEquals(emptySet<String>() to 0, items() to timers())
-        assertEquals("${model.results()}", 3, model.results().last().getJSONArray("undone").length())
+        // the timer, both entries and the list that was made for them
+        assertEquals("${model.results()}", 4, model.results().last().getJSONArray("undone").length())
     }
 
     @Test fun allOfItGoesWithoutTheModel() {
@@ -58,7 +62,7 @@ class UndoRequestTest {
 
     /** What the user changed on a page is theirs: then nothing goes, and Iris says why. */
     @Test fun whatTheUserChangedSinceStays() {
-        store.put(store.all(EntryKind.LIST_ITEM).first { it.title == "Tee" }.copy(title = "Grüner Tee"))
+        lists.book.save(OpenedItem(lists.item("Tee").id, "Tee", "Einkauf"), "Grüner Tee", "Einkauf")
         model.online(false)
         val reply = assistant.say("Rückgängig")
         assertTrue(reply.text, "seitdem geändert" in reply.text)

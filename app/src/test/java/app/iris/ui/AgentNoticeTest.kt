@@ -11,6 +11,7 @@ import app.iris.agent.TestKeystore
 import app.iris.assistant.Assistant
 import app.iris.assistant.Remedy
 import app.iris.assistant.Reply
+import app.iris.lists.ListFixtures
 import app.iris.local.EntryKind
 import app.iris.local.LocalStore
 import java.util.Locale
@@ -33,12 +34,13 @@ import org.stypox.dicio.iris.provider.IrisCloudPreferences
 class AgentNoticeTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)
+    private val lists = ListFixtures(context)
     private val model = FakeModel(context)
     private lateinit var assistant: Assistant
 
     @Before fun setUp() {
         Locale.setDefault(Locale.GERMAN)
-        EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }
+        EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }; lists.clear()
         // as on a new install: nobody chose a mode
         model.connect()
         IrisCloudPreferences.forget(context, "ai-mode")
@@ -46,7 +48,7 @@ class AgentNoticeTest {
     }
     @After fun tearDown() = model.disconnect()
 
-    private fun list() = store.all(EntryKind.LIST_ITEM).map { it.title }
+    private fun list() = lists.titles()
     private val offline = "Kein Internet. Diese Antwort kommt vom Handy."
     private val unreachable = "Dein KI-Server ist gerade nicht erreichbar. Diese Antwort kommt vom Handy."
 

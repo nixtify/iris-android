@@ -2,6 +2,7 @@ package app.iris.core
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import app.iris.lists.ListFixtures
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
 import app.iris.local.LocalStore
@@ -25,23 +26,27 @@ class HalfCharactersTest {
     private val store = LocalStore(context)
     private val cut = "🥛".take(1)
 
+    private val lists = ListFixtures(context)
+
     @Before @After fun clear() {
         EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }
+        lists.clear()
         CoreBridge.reset()
     }
 
+    /** Reminders are the phone's: the core reads them through [WellFormedPhone]. */
     @Test fun anEntryThatHoldsHalfOfOneIsStillRead() {
-        store.put(LocalEntry(kind = EntryKind.LIST_ITEM, title = "Hafermilch$cut", collection = "Einkauf"))
-        assertTrue(store.all(EntryKind.LIST_ITEM).single().title.last().isSurrogate())
-        val answer = CoreBridge.ask(context, "Was steht auf der Einkaufsliste?", "de")
+        store.put(LocalEntry(kind = EntryKind.REMINDER, title = "Blumen gießen$cut", dueAt = System.currentTimeMillis() + 3_600_000))
+        assertTrue(store.all(EntryKind.REMINDER).single().title.last().isSurrogate())
+        val answer = CoreBridge.ask(context, "Welche Erinnerungen habe ich?", "de")
         assertNotNull("the core answers", answer)
-        assertTrue(answer!!.text, "Hafermilch" in answer.text)
+        assertTrue(answer!!.text, "Blumen gießen" in answer.text)
     }
 
     @Test fun aSentenceThatHoldsHalfOfOneIsStillUnderstood() {
         val answer = CoreBridge.ask(context, "Setz Brot$cut auf die Einkaufsliste", "de")
         assertNotNull("the core answers", answer)
-        assertTrue(store.all(EntryKind.LIST_ITEM).single().title.startsWith("Brot"))
+        assertTrue("${lists.titles()}", lists.titles().single().startsWith("Brot"))
     }
 
     /** A method of the phone that returns text and is only handed on would bring the fault back. */

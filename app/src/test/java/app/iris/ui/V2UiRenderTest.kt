@@ -73,14 +73,6 @@ class V2UiRenderTest {
         File(dir, "$name.png").outputStream().use { node.captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    @Test fun listBatchRollsBackWhenAnItemIsInvalid() {
-        val store = app.iris.local.LocalStore(context)
-        val first = app.iris.local.LocalEntry(kind = EntryKind.LIST_ITEM, title = "Milk", collection = "Shopping")
-        val invalid = app.iris.local.LocalEntry(kind = EntryKind.LIST_ITEM, title = "", collection = "Shopping")
-        try { store.putAll(listOf(first, invalid)); fail("Invalid item must fail the batch") }
-        catch (_: IllegalArgumentException) { assertNull(store.get(first.id)) }
-        finally { store.delete(first.id); store.delete(invalid.id) }
-    }
     @Test fun draggingAfterALongPressSelectsTheTimerShortcut() {
         var choice: com.anisync.android.presentation.home.MicShortcut? = null
         compose.setContent { Theme { Box(Modifier.fillMaxSize()) {
@@ -271,7 +263,7 @@ class V2UiRenderTest {
         }
     }
     @Test fun multipleEntriesSaveTogetherAndTheNextEntryKeepsItsList() {
-        val store = app.iris.local.LocalStore(context)
+        val lists = app.iris.lists.ListFixtures(context).apply { clear() }
         val name = "Reisetest"
         try {
             compose.setContent { Theme { LocalLibraryScreen(EntryKind.LIST_ITEM, {}) } }
@@ -280,10 +272,10 @@ class V2UiRenderTest {
             compose.onNodeWithTag("entry-list-name").performTextInput(name)
             compose.onNodeWithTag("entry-title").performTextInput("Wasser\nBrot")
             compose.onNodeWithTag("entry-save").performClick()
-            compose.waitUntil(5000) { store.all(EntryKind.LIST_ITEM).count { it.collection.equals(name, true) } == 2 }
+            compose.waitUntil(5000) { lists.items().map { (list, item) -> list to item.title } == listOf(name to "Wasser", name to "Brot") }
             compose.onNodeWithTag("library-add").performClick()
             compose.onNodeWithTag("entry-list-name").assertTextContains(name, substring = true, ignoreCase = true)
-        } finally { store.all(EntryKind.LIST_ITEM).filter { it.collection.equals(name, true) }.forEach { store.delete(it.id) } }
+        } finally { lists.clear() }
     }
     @Test fun cloudSelectsTheOriginalCandidateWithoutAHintHeading() {
         var picked: Clarifier.Offer? = null
@@ -471,16 +463,16 @@ class V2UiRenderTest {
         val store = app.iris.local.LocalStore(context)
         val entries = listOf(
             app.iris.local.LocalEntry(kind = EntryKind.REMINDER, title = "Unterlagen für das Gespräch mit der Schule zusammenstellen", dueAt = System.currentTimeMillis() + 86400000, repeat = "days:1,3,5"),
-            app.iris.local.LocalEntry(kind = EntryKind.LIST_ITEM, title = "Hafermilch und Vollkornbrot vom Wochenmarkt", collection = "Einkauf für das Wochenende"),
             app.iris.local.LocalEntry(kind = EntryKind.TIMER, title = "Pause zwischen zwei Unterrichtsstunden", dueAt = System.currentTimeMillis() + 345000, durationMs = 600000),
         )
         var kind by mutableStateOf(EntryKind.REMINDER)
         var dark by mutableStateOf(false)
         try {
-            store.putAll(entries)
+            entries.forEach(store::put)
+            app.iris.lists.ListFixtures(context).fill("Hafermilch und Vollkornbrot vom Wochenmarkt", list = "Einkauf für das Wochenende")
             notes.add("Ideen für den nächsten Ausflug\nAm See entlang, danach gemeinsam essen. Tickets rechtzeitig buchen und die Wettervorhersage prüfen.")
             compose.setContent { Theme(dark = dark) { key(kind) { LocalLibraryScreen(kind, {}) } } }
-            for (page in entries.map { it.kind } + EntryKind.NOTE) {
+            for (page in entries.map { it.kind } + EntryKind.LIST_ITEM + EntryKind.NOTE) {
                 compose.runOnIdle { kind = page }
                 compose.waitForIdle()
                 capture("filled-${page.name.lowercase()}", compose.onNodeWithTag("library-window"))

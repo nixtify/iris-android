@@ -49,7 +49,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -73,6 +72,12 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.iris.core.CoreWorkspace
+import app.iris.core.CoreWorkspace.Access
+import app.iris.lists.ItemEditor
+import app.iris.lists.ListBook
+import app.iris.lists.ListsModel
+import app.iris.lists.ListsPage
+import app.iris.lists.OpenedItem
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
 import app.iris.local.LocalStore
@@ -105,7 +110,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** The two libraries, each with its two tabs. Grouping is presentation only; the entries share one store. */
+/** The two libraries, each with its two tabs. */
 enum class LibrarySection(val kinds: List<EntryKind>, val title: Int) {
     PLANS(listOf(EntryKind.REMINDER, EntryKind.TIMER), R.string.library_plans),
     NOTES(listOf(EntryKind.LIST_ITEM, EntryKind.NOTE), R.string.library_notes);
@@ -128,10 +133,10 @@ private fun newLabel(kind: EntryKind): Int = when (kind) {
 }
 
 /**
- * The editor that is open: for a new entry of [kind] ([entry] and [note] null) or an existing one. [list] presets the list name, [folder]
- * is where a new note goes. [key] tells this page from the next one for the same thing.
+ * The editor that is open: for a new entry of [kind], or for the existing [entry], [note] or [item]. [list] is where a new item goes,
+ * [folder] where a new note does. [key] tells this page from the next one for the same thing.
  */
-internal data class Editing(val kind: EntryKind, val entry: LocalEntry? = null, val list: String = "", val note: Note? = null, val folder: String? = null, val key: String = UUID.randomUUID().toString())
+internal data class Editing(val kind: EntryKind, val entry: LocalEntry? = null, val list: String = "", val note: Note? = null, val folder: String? = null, val item: OpenedItem? = null, val key: String = UUID.randomUUID().toString())
 
 /** A sequence that would not be heard, to ask what is in its way. */
 private val steppedRing = setOf(RingFinding(EntryKind.TIMER, RingOutcome.SILENT, steps = true))
@@ -140,7 +145,7 @@ private val steppedRing = setOf(RingFinding(EntryKind.TIMER, RingOutcome.SILENT,
 private val NoStart = 0 to 0L
 
 /**
- * What the pages show and what can be done to it. Everything is read once and again whenever the store changes, so a
+ * What the pages of the reminders and the timers show and what can be done to it. Everything is read once and again whenever the store changes, so a
  * tab switch never empties the page, and voice, notification and conversation cards stay in step with this screen.
  */
 @Stable
@@ -166,11 +171,6 @@ internal class LibraryModel(
     var generation by mutableIntStateOf(0)
         private set
 
-    /** List names, the fullest first. */
-    val lists: List<String> by derivedStateOf {
-        of(EntryKind.LIST_ITEM).groupingBy { it.collection }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
-    }
-
     fun of(kind: EntryKind): List<LocalEntry> = entries.filter { it.kind == kind }
 
     suspend fun reload() {
@@ -192,13 +192,14 @@ internal class LibraryModel(
         }
     }
 
-    /** The editor pages whose entries are on their way into the store or in it: a second tap on their save button stores nothing. */
+    /** The editor pages whose entry is on its way into the store or in it: a second tap on their save button stores nothing. */
     private val sent = HashSet<String>()
 
-    private fun once(page: Editing, work: suspend () -> Unit) { if (sent.add(page.key)) change(onFailure = { sent.remove(page.key) }, work) }
+    fun save(page: Editing, entry: LocalEntry, done: () -> Unit) {
+        if (sent.add(page.key)) change(onFailure = { sent.remove(page.key) }) { keep(entry, page.entry, done) }
+    }
 
-    fun save(page: Editing, entry: LocalEntry, done: () -> Unit) = once(page) {
-        val previous = page.entry
+    private suspend fun keep(entry: LocalEntry, previous: LocalEntry?, done: () -> Unit) {
         val scheduled = withContext(Dispatchers.IO) {
             previous?.let(scheduler::cancel)
             store.put(entry)
@@ -206,11 +207,6 @@ internal class LibraryModel(
         }
         done()
         if (!scheduled) snackbar.showSnackbar(messages.scheduleFailed)
-    }
-
-    fun saveAll(page: Editing, batch: List<LocalEntry>, done: () -> Unit) = once(page) {
-        withContext(Dispatchers.IO) { store.putAll(batch) }
-        done()
     }
 
     fun delete(entry: LocalEntry) = change(onFailure = { generation++ }) {
@@ -223,12 +219,6 @@ internal class LibraryModel(
             // when the page had not read the delete yet, nothing in its list changed, and only the row knows that it slid away
             generation++
         }
-    }
-
-    fun toggle(entry: LocalEntry) = change { withContext(Dispatchers.IO) { store.put(entry.copy(pending = !entry.pending)) } }
-
-    fun clearDone(list: String) = change {
-        withContext(Dispatchers.IO) { of(EntryKind.LIST_ITEM).filter { it.collection == list && !it.pending }.forEach { store.delete(it.id) } }
     }
 
     /** The last chip that was tapped, and when; [NoStart] once its timer was taken back or never came to be, so that the next tap counts. */
@@ -283,8 +273,13 @@ fun LocalLibraryScreen(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: (
     // Both outlive a turn of the phone, and end with the menu.
     val browser = viewModel { NotesModel(CoreShelf(context.applicationContext)) }.browser
     val saves = viewModel { NoteSaves() }
-    val noteChanges by CoreWorkspace.changes.collectAsStateWithLifecycle()
-    // Also on every return: what kept the old notes from moving may be over.
+    val lists = remember {
+        ListsModel(ListBook(context), scope, snackbar, ListsModel.Words(
+            messages.deleted, resources.getString(R.string.list_deleted), messages.undo, resources.getString(R.string.notes_undo_late), resources.getString(R.string.notes_gone), messages.storageError,
+        ))
+    }
+    val coreChanges by CoreWorkspace.changes.collectAsStateWithLifecycle()
+    // Also on every return: what kept the old notes and lists from moving may be over.
     var returns by remember { mutableIntStateOf(0) }
 
     val section = remember(initialKind) { LibrarySection.forKind(initialKind) }
@@ -316,11 +311,12 @@ fun LocalLibraryScreen(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: (
         NotesView(browser, NotesActions(onDismiss, onNote = { browser.changes.read(it) }, onNewNote = { editing = Editing(EntryKind.NOTE, folder = it) }), days, ZoneId.systemDefault())
     }
     if (notes != null) {
-        LaunchedEffect(noteChanges, returns) { if (browser.folder == null) browser.open(folder) else browser.reload() }
+        LaunchedEffect(coreChanges, returns) { if (browser.folder == null) browser.open(folder) else browser.reload() }
         browser.folder?.let { LaunchedEffect(it.at.id) { folder = it.at.id } }
         // it may have taken a while, and something else may be in front by now
         LaunchedEffect(browser.changes.opened) { browser.changes.takeOpened()?.let { if (editing == null && kind == EntryKind.NOTE) editing = Editing(EntryKind.NOTE, note = it) } }
     }
+    if (EntryKind.LIST_ITEM in section.kinds) LaunchedEffect(coreChanges, returns) { lists.reload() }
     BackHandler(enabled = editing != null) { editing = null }
 
     val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -343,19 +339,19 @@ fun LocalLibraryScreen(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: (
             label = "library-page",
         ) { page ->
             if (page?.kind == EntryKind.NOTE) NoteEditor(page, isOpen = page == editing, browser, saves, statusBar, onClose = { if (editing == page) editing = null }, onFooter = { saveArea = it })
+            else if (page?.kind == EntryKind.LIST_ITEM) ItemEditor(page.item, page.list, lists, statusBar, onClose = { editing = null }, onSaved = { activeList = it; editing = null }, onFooter = { saveArea = it })
             else if (page != null) EntryEditor(
                 page = page,
                 title = stringResource(if (page.entry != null) R.string.local_edit else newLabel(page.kind)),
-                lists = model.lists, topInset = statusBar,
+                topInset = statusBar,
                 onBack = { editing = null },
                 onDelete = page.entry?.let { entry -> { editing = null; model.delete(entry) } },
-                onSave = { entry -> model.save(page, entry) { if (entry.kind == EntryKind.LIST_ITEM) activeList = entry.collection; editing = null } },
-                onSaveAll = { batch -> model.saveAll(page, batch) { activeList = batch.first().collection; editing = null } },
+                onSave = { entry -> model.save(page, entry) { editing = null } },
                 onFooter = { saveArea = it },
             )
             else Box(Modifier.fillMaxSize()) {
                 LibraryFrame(
-                    kinds = section.kinds, kind = kind, open = { of -> model.of(of).count { it.pending } }, notes = notes, header = header, statusBar = statusBar, onBack = onDismiss,
+                    kinds = section.kinds, kind = kind, open = { of -> if (of == EntryKind.LIST_ITEM) lists.open else model.of(of).count { it.pending } }, notes = notes, header = header, statusBar = statusBar, onBack = onDismiss,
                     onKind = { next ->
                         // Never an open header above a list that has been scrolled; above the start of one it stays as it is.
                         if (!list(next).atStart) header.collapse()
@@ -363,14 +359,15 @@ fun LocalLibraryScreen(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: (
                         kind = next
                     },
                 ) { shown, top ->
-                    LibraryPage(
+                    if (shown == EntryKind.LIST_ITEM) ListsPage(lists, scroll.getValue(shown), top) { editing = Editing(shown, item = it) }
+                    else LibraryPage(
                         kind = shown, model = model, state = scroll.getValue(shown), topPadding = top,
                         notice = planNotice(context, shown, notifications, exact, battery, ring, scheduler, steps.takeIf { model.of(EntryKind.TIMER).any { it.sequence != null } }) { askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) },
-                        onEdit = { entry -> editing = Editing(entry.kind, entry, entry.collection) },
+                        onEdit = { entry -> editing = Editing(entry.kind, entry) },
                     )
                 }
-                if (kind != EntryKind.NOTE) ExtendedFloatingActionButton(
-                    onClick = { editing = Editing(kind, list = activeList.ifBlank { model.lists.firstOrNull().orEmpty() }) },
+                if (kind != EntryKind.NOTE && (kind != EntryKind.LIST_ITEM || lists.access == Access.Full)) ExtendedFloatingActionButton(
+                    onClick = { editing = Editing(kind, list = activeList) },
                     // The button takes its name for TalkBack from the icon: Material hides the text from it.
                     icon = { Icon(Icons.Outlined.Add, stringResource(newLabel(kind))) },
                     // "Einträge hinzufügen" in large type is wider than a small phone.

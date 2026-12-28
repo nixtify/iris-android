@@ -35,9 +35,10 @@ class NoteQuestionsTest {
         assertEquals("Soll ich den Ordner „Eingang“ mit 3 Notizen und 1 Unterordner leeren? Er selbst bleibt.", de("note.delete_folder", """{"folder":"Eingang","notes":3,"folders":1,"stays":true}"""))
     }
 
-    @Test fun tagsAreNamedWithHowManyNotesHaveThem() {
-        assertEquals("Soll ich das Schlagwort „alt“ (1 Notiz) überall entfernen? Die Notizen bleiben.", de("tag.delete", """{"tags":["alt"],"used":[{"tag":"alt","notes":1}]}"""))
-        assertEquals("Soll ich diese Schlagworte überall entfernen: „alt“ (0 Notizen), „Eikauf“ (2 Notizen)? Die Notizen bleiben.",
-            de("tag.delete", """{"used":[{"tag":"alt","notes":0},{"tag":"Eikauf","notes":2}]}"""))
+    @Test fun tagsAreNamedWithWhatCarriesThem() {
+        assertEquals("Soll ich das Schlagwort „alt“ (3 Listeneinträge) überall entfernen? Notizen und Listeneinträge bleiben.", de("tag.delete", """{"tags":["alt"],"used":[{"tag":"alt","items":3}]}"""))
+        assertEquals("Soll ich das Schlagwort „alt“ (1 Notiz) überall entfernen? Notizen und Listeneinträge bleiben.", de("tag.delete", """{"tags":["alt"],"used":[{"tag":"alt","notes":1}]}"""))
+        assertEquals("Soll ich diese Schlagworte überall entfernen: „alt“ (0 Notizen), „Eikauf“ (2 Notizen, 1 Listeneintrag)? Notizen und Listeneinträge bleiben.",
+            de("tag.delete", """{"used":[{"tag":"alt","notes":0},{"tag":"Eikauf","notes":2,"items":1}]}"""))
     }
 }
