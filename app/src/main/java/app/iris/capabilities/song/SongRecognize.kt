@@ -21,7 +21,7 @@ internal class SongRecognize @Inject constructor(@ApplicationContext private val
     override suspend fun run(args: HostArgs): HostResult {
         val (label, pkg) = recogniser(context) ?: return HostResult.Failed(HostResult.Code.UNAVAILABLE)
         val intent = context.packageManager.getLaunchIntentForPackage(pkg)
-        if (intent == null || !context.launch(intent)) return HostResult.Failed(HostResult.Code.FAILED)
+        if (intent == null || !context.launch(intent)) return HostResult.Failed(HostResult.Code.UNAVAILABLE)
         return HostResult.Ok(cards = listOf(ChatCard.OpenedApp(label, pkg, null)), leaves = true)
     }
 

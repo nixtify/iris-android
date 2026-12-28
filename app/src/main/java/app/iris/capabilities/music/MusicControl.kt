@@ -24,6 +24,6 @@ internal class MusicControl @Inject constructor(@ApplicationContext private val 
             val search = Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH).putExtra(SearchManager.QUERY, query)
             return if (context.launch(search)) HostResult.Ok(sent, leaves = true) else HostResult.Failed(HostResult.Code.UNAVAILABLE)
         }
-        return if (DeviceControls(context).media(command)) HostResult.Ok(sent) else HostResult.Failed(HostResult.Code.FAILED)
+        return if (DeviceControls(context).media(command)) HostResult.Ok(sent) else HostResult.Failed(HostResult.Code.UNAVAILABLE)
     }
 }

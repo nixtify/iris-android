@@ -127,6 +127,8 @@ internal class NotesBrowser(private val shelf: NoteShelf, private val scope: Cor
             } catch (failed: CancellationException) {
                 throw failed
             } catch (_: Exception) {
+                // or the next change anywhere would jump into the folder that did not open
+                tapped = null
                 failed()
             } finally {
                 patience.cancel()

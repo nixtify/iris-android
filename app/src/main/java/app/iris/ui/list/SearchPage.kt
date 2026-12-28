@@ -34,6 +34,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -59,11 +61,18 @@ class SearchTexts(@param:StringRes val hint: Int, @param:PluralsRes val count: I
 
 /** Where a search stands. Whoever opens hits in the place of the search keeps it, so that the person comes back to the same line and not to the keyboard. */
 @Stable
-class SearchPlace {
-    val list = LazyListState()
+class SearchPlace(val list: LazyListState = LazyListState(), read: String? = null, hasBegun: Boolean = false) {
     /** The query whose hits stand in [list]. */
-    internal var read: String? = null
-    internal var hasBegun = false
+    internal var read = read
+    internal var hasBegun = hasBegun
+
+    internal companion object {
+        /** For a search whose place nothing else keeps. */
+        val Saved = listSaver<SearchPlace, Any?>(
+            save = { listOf(it.list.firstVisibleItemIndex, it.list.firstVisibleItemScrollOffset, it.read, it.hasBegun) },
+            restore = { SearchPlace(LazyListState(it[0] as Int, it[1] as Int), it[2] as String?, it[3] as Boolean) },
+        )
+    }
 }
 
 /**
@@ -82,7 +91,7 @@ fun <T> SearchPage(
     onClose: () -> Unit,
     key: (T) -> Any,
     modifier: Modifier = Modifier,
-    place: SearchPlace = remember { SearchPlace() },
+    place: SearchPlace = rememberSaveable(saver = SearchPlace.Saved) { SearchPlace() },
     row: @Composable (Int, Int, T) -> Unit,
 ) {
     BackHandler(onBack = onClose)
@@ -106,8 +115,8 @@ private fun SearchSays(asked: String, answer: Found<*>?, texts: SearchTexts) {
     Column(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }.testTag("search-says")) {
         if (nothing) Text(stringResource(R.string.search_nothing, answer.query.trim()), Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyLarge)
         val without = answer?.leftOut.orEmpty().distinctBy { it.lowercase() }
-        // where there are only titles, short words are no exception
-        if (!texts.titlesOnly && (without.isNotEmpty() || SearchWords.areAllShort(asked))) Text(
+        // where only titles are looked in, a short word is no exception
+        if (without.isNotEmpty() || !texts.titlesOnly && SearchWords.areAllShort(asked)) Text(
             if (without.isEmpty()) stringResource(R.string.search_short) else stringResource(R.string.search_without, enumerated(without.map { stringResource(R.string.search_quoted, it) })),
             Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
         )

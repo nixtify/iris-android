@@ -58,6 +58,19 @@ class AgentQuestionLogTest {
         ShadowContentResolver.registerProviderInternal(ContactsContract.AUTHORITY, FakeContacts(*people.map { (name, number) -> Triple(name, number, ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE) }.toTypedArray()))
     }
 
+    /** What Iris says on the way is in the chat, so it is in the log, and it is held back exactly when the answer is. */
+    @Test fun aSentenceBeforeTheAnswerIsKeptLikeTheAnswer() {
+        fun say(text: String) = "say" to JSONObject().put("text", text)
+        model.calls(say("Ich rechne kurz."), "calculator_compute" to JSONObject().put("expression", "17*23")); model.says("Das sind 391.")
+        assistant.say("Was ist 17 mal 23, ausführlich erklärt?")
+        assertEquals("Ich rechne kurz. Das sind 391.", ConversationLog.read(context).single().reply)
+        ConversationLog.clear(context)
+        contacts("Oma Erika" to "0151 1111111")
+        model.calls(say("Ich suche Bert."), "call_start" to JSONObject().put("contact", "Beispiel Bert")); model.says("Er steht nicht in deinen Kontakten.")
+        assistant.say("Ruf Beispiel Bert an")
+        kept(1, "Bert", "Kontakten")
+    }
+
     @Test fun whoIsToBeCalled() {
         contacts("Oma Erika" to "0151 1111111")
         model.calls("call_start" to JSONObject().put("contact", "Oma"))

@@ -31,7 +31,7 @@ internal class CallStart @Inject constructor(@ApplicationContext private val con
     override suspend fun run(args: HostArgs): HostResult {
         val (entry, name) = contact(args, asking = false) { return it }
         val result = contacts.call(entry.number)
-        if (result == CallResult.FAILED) return HostResult.Failed(HostResult.Code.FAILED)
+        if (result == CallResult.FAILED) return HostResult.Failed(HostResult.Code.UNAVAILABLE)
         // without the call permission the dialer opens with the number, and the user still has to press call
         val data = JSONObject().put("contact", name).apply { if (result != CallResult.DIRECT) put("dialer_opened", true) }
         return HostResult.Ok(data, listOf(ChatCard.Contacts(listOf(entry))), leaves = true)

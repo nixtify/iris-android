@@ -74,7 +74,7 @@ class AgentStreamingTest {
         assertEquals("", line.text)
         val answer = line
         pen.write("Morgen "); shows("Morgen")
-        assertTrue(answer.working && !answer.busy)
+        assertTrue(answer.working && !answer.atWork)
         pen.write("um **15"); shows("Morgen um 15")
         pen.write(" Uhr** Zahnarzt."); shows("Morgen um 15 Uhr Zahnarzt.")
         pen.done(); answered("Morgen um 15 Uhr Zahnarzt.")
@@ -83,42 +83,61 @@ class AgentStreamingTest {
         assertTrue(answer.streamed)
     }
 
-    @Test fun afterATextAnActionShowsItsWordUntilTheNextTextReplacesIt() {
+    @Test fun aSentenceStaysAndTheStepAndTheAnswerFollowBelowIt() {
         val reading = CountDownLatch(1); val goOn = CountDownLatch(1)
         FakeCalendar({ reading.countDown(); goOn.await(20, TimeUnit.SECONDS) }, FakeCalendar.event("Zahnarzt", tomorrow, 15, 16)).install(context)
         val first = model.writes(); val second = model.writes()
         chat.send("Was habe ich morgen vor?")
         first.write("Ich sehe nach."); shows("Ich sehe nach.")
-        assertFalse(line.busy)
+        assertFalse(line.atWork)
         first.calls("calendar_show", JSONObject().put("date", "$tomorrow"))
-        until("reads the calendar") { reading.count == 0L && line.busy }
-        assertEquals("Ich sehe nach.", line.text)
-        assertEquals("Kalender", line.status)
+        until("reads the calendar") { reading.count == 0L && line.status == "Kalender" }
+        assertEquals(listOf("Ich sehe nach.") to "", line.said to line.text)
+        assertTrue("the ring stands below it", line.atWork)
         goOn.countDown()
         until("asks again") { model.asked.size == 2 }
-        assertEquals("the text stays until there is a new one", "Ich sehe nach.", line.text)
-        assertTrue(line.busy)
+        assertTrue(line.atWork)
         assertEquals("the word stays while the model reads the result", "Kalender", line.status)
         second.write("Um 15 Uhr"); shows("Um 15 Uhr")
-        assertFalse(line.busy)
+        assertFalse(line.atWork)
+        assertEquals(null, line.status)
         second.write(" der Zahnarzt."); second.done()
         answered("Um 15 Uhr der Zahnarzt.")
+        assertEquals(listOf("Ich sehe nach."), line.said)
         assertTrue(line.card is ChatCard.Agenda)
         assertEquals(1, answers())
+        // the model reads its answer again in the next turn, what it said on the way it does not
+        model.says("Gern."); chat.send("Danke"); answered("Gern.")
+        assertTrue(model.messages().contains("Um 15 Uhr der Zahnarzt.") && !model.messages().contains("Ich sehe nach."))
     }
 
-    /** The core puts the milk on the list by itself: the app does not know that step, and "Kalender" is over since the text. */
-    @Test fun theWordOfAnOldStepDoesNotComeBackAfterAText() {
+    /** With a tool of its own the model can say something between two actions. Quickly one after the other, two sentences share a bubble. */
+    @Test fun whatTheModelSaysBetweenTwoActionsStandsThere() {
+        FakeCalendar({}, FakeCalendar.event("Zahnarzt", tomorrow, 15, 16)).install(context)
+        fun say(text: String) = "say" to JSONObject().put("text", text)
+        model.calls(say("Erst der Kalender."), "calendar_show" to JSONObject().put("date", "$tomorrow"), say("Dann die Liste."))
+        val pen = model.writes()
+        chat.send("Was habe ich morgen vor, und was fehlt noch?")
+        until("both stand") { line.said == listOf("Erst der Kalender. Dann die Liste.") }
+        assertTrue(line.atWork)
+        pen.write("Um 15 Uhr der Zahnarzt, sonst nichts."); pen.done()
+        answered("Um 15 Uhr der Zahnarzt, sonst nichts.")
+        assertEquals(listOf("Erst der Kalender. Dann die Liste."), line.said)
+    }
+
+    /** Each step has its word, from the core, also one the core carries out itself. A text ends the word of the step before it. */
+    @Test fun eachStepIsNamed() {
         FakeCalendar({}, FakeCalendar.event("Zahnarzt", tomorrow, 15, 16)).install(context)
         model.calls("calendar_show" to JSONObject().put("date", "$tomorrow"))
         val second = model.writes(); val third = model.writes()
         chat.send("Was steht morgen an, und setz Milch auf die Einkaufsliste")
-        until("the word of the calendar") { line.busy && line.status == "Kalender" }
+        until("the word of the calendar") { line.atWork && line.status == "Kalender" }
         second.write("Um 15 Uhr der Zahnarzt."); shows("Um 15 Uhr der Zahnarzt.")
-        assertFalse(line.busy)
-        second.calls("list_add", ListFixtures.added("Einkaufsliste", "Milch"))
-        until("asks again") { model.asked.size == 3 && line.busy }
+        assertFalse(line.atWork)
         assertEquals(null, line.status)
+        second.calls("list_add", ListFixtures.added("Einkaufsliste", "Milch"))
+        until("asks again") { model.asked.size == 3 && line.atWork }
+        assertEquals("Listen", line.status)
         third.write("Milch steht drauf."); third.done(); answered("Milch steht drauf.")
     }
 
@@ -157,8 +176,8 @@ class AgentStreamingTest {
         assertFalse("the model does not hear of the half answer", model.messages().contains("Es war einmal"))
     }
 
-    /** The action is finished in peace, but nobody waits for its answer any more. */
-    @Test fun theHalfAnswerGoesAtOnceEvenWhileAnActionRuns() {
+    /** The action is finished in peace, but nobody waits for its answer any more. The ring goes at once; what Iris said before stays said. */
+    @Test fun aSentenceStaysWhenTheUserEndsTheTurn() {
         val reading = CountDownLatch(1); val goOn = CountDownLatch(1)
         FakeCalendar({ reading.countDown(); goOn.await(20, TimeUnit.SECONDS) }, FakeCalendar.event("Zahnarzt", tomorrow, 15, 16)).install(context)
         val pen = model.writes()
@@ -168,7 +187,8 @@ class AgentStreamingTest {
         until("reads the calendar") { reading.count == 0L }
         chat.pauseInteraction()
         ShadowLooper.idleMainLooper()
-        assertEquals(listOf("Was habe ich morgen vor?"), chat.lines.map { it.text })
+        assertEquals(listOf(emptyList(), listOf("Ich sehe nach.")), chat.lines.map { it.said })
+        assertTrue(line.text.isEmpty() && !line.atWork)
         goOn.countDown()
     }
 
@@ -206,16 +226,17 @@ class AgentStreamingTest {
         chat.send("Lösch die Notiz mit dem Fahrradschloss")
         pen.write("Die alte Notiz also."); shows("Die alte Notiz also.")
         pen.calls("note_delete", shelf.named("Zahlencode Fahrradschloss"))
-        answered("Die alte Notiz also.")
+        until("asks") { !line.working }
+        assertEquals(listOf("Die alte Notiz also.") to "", line.said to line.text)
         assertEquals("note.delete", chat.preview.value?.question?.action)
         assertEquals(1, answers())
         model.decides("yes", "note.delete"); model.says("Ist weg.")
         chat.send("Ja, Notiz löschen"); answered("Ist weg.")
         assertNull(chat.preview.value)
-        // what the model wrote goes along with the next request as it was
+        // the next request tells the model what it asked, and not what it said before
         model.says("Paris.")
         chat.send("Was ist die Hauptstadt von Frankreich?"); answered("Paris.")
-        assertTrue(model.messages(), model.messages().contains("Die alte Notiz also."))
+        assertTrue(model.messages(), model.messages().contains("Soll ich die Notiz „Zahlencode Fahrradschloss“ löschen?") && !model.messages().contains("Die alte Notiz also."))
     }
 
     /** The core's own action is named second and shown second, although the phone's cards and the core's reach the app separately. */

@@ -43,10 +43,11 @@ internal sealed interface HostResult {
     enum class Code(val id: String) {
         /** A permission or the user's yes to a service is missing. */
         DENIED("denied"),
-        /** Not set up, not on this phone, or not known to this version of the app. */
+        /** Not set up, not on this phone, not known to this version of the app, or not taken by Android or the other app. */
         UNAVAILABLE("unavailable"),
         NOT_FOUND("not_found"),
         AMBIGUOUS("ambiguous"),
+        /** Broken off or without a clear answer: an action may be done all the same, and "undo" then means it. Not for one that surely did nothing. */
         FAILED("failed"),
 
         // the memory's own

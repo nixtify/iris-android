@@ -172,14 +172,16 @@ Vorschau (Abschnitt 6), nicht als Vollbild.
 1. Person-Blase erscheint sofort (Eintritt `OrionMessageEntrance`, Ursprung rechts unten) [Bestand].
 2. Solange nichts vom Modell da ist: die Arbeitszeile (Punkt 4) allein, ohne Blase und ohne Satz [Bestand, `WorkLine`].
 3. **Zwischensatz** (`say`): eine bleibende Iris-Blase derselben Gruppe, kein eigener Stil. Folgt der nächste
-   schneller als 2 s, kommt er in dieselbe Blase [neu: 1.9].
+   schneller als 2 s, kommt er in dieselbe Blase. Er bleibt auch stehen, wenn die Person den Zug beendet, bevor die
+   Antwort da ist, denn gesagt ist gesagt [Bestand].
 4. **Arbeitszeile** (`step`): genau eine Zeile unter der letzten Blase, 14-dp-Kreis und Bezeichnung in
-   `labelLarge`/`onSurfaceVariant`, 12 dp eingerückt, keine Fläche. Sie nennt den zuletzt gestarteten Schritt aus den
-   String-Ressourcen je Modul ("Stundenplan"): ein kurzes Hauptwort, nie ein Satz, nie der Name der Aktion oder des
-   Dienstes. Kennt die App den Schritt nicht, steht der Kreis allein. Das Wort bleibt, bis der nächste Schritt oder Text
+   `labelLarge`/`onSurfaceVariant`, 12 dp eingerückt, keine Fläche. Sie nennt den zuletzt gestarteten Schritt mit dem Wort,
+   das der Core dafür mitschickt (`[steps]` je Modul, "Stundenplan"): ein kurzes Hauptwort, nie ein Satz, nie der Name
+   der Aktion oder des Dienstes. Gibt es kein Wort, steht der Kreis allein. Arbeitet das Handy ohne Online-KI, kommt
+   dasselbe Wort aus den String-Ressourcen. Das Wort bleibt, bis der nächste Schritt oder Text
    beginnt. TalkBack liest "Iris arbeitet: Stundenplan". Ohne Animationen (Abschnitt 8) steht der Kreis offen still. Ist
    die Antwort da, verschwindet sie. Während der Arbeit entsteht keine Liste erledigter Schritte; die einzige
-   Ausnahme ist ein Stopp ohne Antwort (unten) [Bestand für Schritte der App, aus dem Core neu: 1.9].
+   Ausnahme ist ein Stopp ohne Antwort (unten) [Bestand].
 5. **Antwort** als letzte Iris-Blase, ihre Karten darunter in der Reihenfolge, in der sie entstanden sind.
 6. **Rückfrage**: eine normale Iris-Blase, geantwortet wird per Satz. Die Vorschläge des Brain, wenn er unsicher ist,
    bleiben die `ClarifyCloud` über der Eingabeleiste [Bestand]. **Bestätigung**: Vorschau (Abschnitt 6).
@@ -209,10 +211,11 @@ hochgescrollt, bleibt ihr Ausschnitt stehen und der Knopf "Zur neuesten Nachrich
 Regeln:
 
 - Der Core liefert jeweils den ganzen Text bis hier; die App zeigt höchstens einen Stand je Bild. Am Ende steht genau
-  der Endtext in derselben Blase, außer ein Teil wurde schon vorgelesen (nächster Punkt).
-- **Was vorgelesen wurde, bleibt stehen** [neu: 0.6b]. Beginnt nach einem Werkzeug ein neuer Text, wird der gesprochene
-  Teil des alten eine eigene Iris-Blase und der neue Text beginnt darunter in einer neuen. Sie sieht aus wie ein
-  Zwischensatz: gleiche Gruppe, 4 dp Abstand, keine Marke. Nicht gesprochener Text wird ersetzt.
+  der Endtext in derselben Blase.
+- **Text vor einem Werkzeug ist ein Zwischensatz** und bleibt an seiner Stelle; der nächste Text beginnt darunter in
+  einer neuen Blase [Bestand].
+- **Was vorgelesen wurde, bleibt stehen** [Bestand]. Bricht ein Text ab, bleibt sein gesprochener Teil als eigene
+  Iris-Blase, der Rest geht. Sie sieht aus wie ein Zwischensatz: gleiche Gruppe, 4 dp Abstand, keine Marke.
 - Bricht die Person ab, bleiben die gesprochenen Sätze ebenso stehen, der Rest verschwindet [neu: 0.6b]. Ob Iris
   gerade spricht, zeigt die Blase nicht an; kein Mitlesen Wort für Wort.
 - Kein `animateContentSize` an der wachsenden Blase: Es hinkt hinterher und lässt die Liste nachfedern.
@@ -707,7 +710,7 @@ oder einem Symbol festzumachen.
 | `PreviewPanel` (nicht modal, drei Höhen, gefragt, wartet oder bestätigt, Zeile mit dem gültigen Ja, Streifen auch beim leeren Start) | Bestand | 0.5b |
 | Wartezeile und zwei Vorschauen zugleich | neu | 2.2 |
 | Streaming in der Iris-Blase, gesprochener Teil bleibt stehen | Umbau `ChatBubble` | 0.6, 0.6b |
-| Zwischensätze, Schritte des Core in der Arbeitszeile | neu | 1.9 |
+| Zwischensätze, Schritte des Core in der Arbeitszeile | Bestand | 1.9 |
 | Stopp-Knopf in der Eingabeleiste, Hinweis "Gestoppt" | neu | 1.10 |
 | Hinweis-Zeile mit Rückgängig (`NoticeLine` in `app.iris.ui`) | steht, sichtbar ab J6a3 | J6b2, danach 2.2 und Roadmap E2 |
 | `DiffList` (Zeichen, Farbe, Wort, Bewegung) | neu | 2.2 |
@@ -717,7 +720,7 @@ oder einem Symbol festzumachen.
 | Ansichten in der Vorschau | neu | 2.10 |
 | `DialItem` (Regler mit benannten Stufen) | Bestand | 1.13c |
 | Unterseiten der Einstellungen mit Farbe und Symbol | Bestand: `SettingsScreenScaffold` mit `partOf`; ohne findet es das Aussehen über den Titel der Seite | 1.13c |
-| Snackbar auf Einstellungsseiten ("Rückgängig", "Jetzt verwenden") | im Gerüst `SettingsScreenScaffold` (`bar`); Löschen mit "Rückgängig" über `UndoBar`; "Jetzt verwenden" kommt mit 1.21 | 1.24, 1.13c |
+| Snackbar auf Einstellungsseiten ("Rückgängig", "Jetzt verwenden") | im Gerüst `SettingsScreenScaffold` (`bar`); Löschen mit "Rückgängig" über `UndoBar`; "Jetzt verwenden" über die Snackbar der Seite Persönlichkeit | 1.24, 1.13c, 1.21 |
 | `FormatBar` (Leiste über der Tastatur) | steht, Teil von `NoteTextView` | 2.3b |
 | `TaskRow`, `taskLines`, `taskOverview`, `TaskColorChoice`, `TaskSort` (`app.iris.tasks`) | stehen, noch auf keiner Seite | 2.5a |
 | `SortSheet`, `SearchPage`, `SelectionBar`, `DayWords` (`app.iris.ui.list`, für Notizen und Aufgaben) | Bestand, auf der Notizseite | 2.3a |

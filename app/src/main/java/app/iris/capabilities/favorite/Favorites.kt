@@ -52,7 +52,7 @@ internal class FavoriteRun @Inject constructor(@ApplicationContext context: Cont
 
     override suspend fun run(args: HostArgs): HostResult {
         val favorite = find(args, asking = false) { return it }.value
-        if (!favorites.run(favorite)) return HostResult.Failed(HostResult.Code.FAILED)
+        if (!favorites.run(favorite)) return HostResult.Failed(HostResult.Code.UNAVAILABLE)
         return HostResult.Ok(JSONObject().put("name", favorite.name), listOf(favorite.openedCard()), leaves = true)
     }
 
