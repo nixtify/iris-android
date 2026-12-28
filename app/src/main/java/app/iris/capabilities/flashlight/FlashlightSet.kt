@@ -20,7 +20,7 @@ internal class FlashlightSet @Inject constructor(@ApplicationContext private val
         val system = SystemService(context)
         val on = args.flag("on")
         if (!system.hasFlashlight()) return HostResult.Failed(HostResult.Code.UNAVAILABLE)
-        if (!system.setFlashlight(on)) return HostResult.Failed(HostResult.Code.FAILED)
+        if (!system.setFlashlight(on)) return HostResult.Failed(HostResult.Code.UNAVAILABLE)
         val label = PersonaDefaults.pack(args.locale.language).render(if (on) Situation.FLASHLIGHT_ON else Situation.FLASHLIGHT_OFF, emptyMap()).orEmpty()
         return HostResult.Ok(cards = listOf(ChatCard.Status(if (on) StatusKind.FLASHLIGHT_ON else StatusKind.FLASHLIGHT_OFF, label)))
     }
