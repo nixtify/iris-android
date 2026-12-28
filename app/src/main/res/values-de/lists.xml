@@ -21,9 +21,11 @@
     <string name="sort_down">Nach unten</string>
     <string name="search_open">Suchen</string>
     <string name="search_nothing">Nichts gefunden für „%1$s“.</string>
-    <string name="search_short">Wörter unter drei Zeichen werden nur in Titeln gesucht.</string>
-    <!-- Follows search_short when nothing was found and there is a longer word too. -->
-    <string name="search_short_without">Versuch es ohne sie.</string>
+    <string name="search_short">So kurze Wörter werden nur in Titeln gesucht.</string>
+    <!-- Short words the hits were found without: one, or several joined by commas and search_and. -->
+    <string name="search_without">Ohne %1$s gesucht.</string>
+    <string name="search_and">%1$s und %2$s</string>
+    <string name="search_quoted">„%1$s“</string>
     <string name="select_start">Auswählen</string>
     <string name="select_end">Auswahl beenden</string>
     <string name="select_on">ausgewählt</string>

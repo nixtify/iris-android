@@ -82,20 +82,23 @@ import app.iris.local.RingFinding
 import app.iris.local.RingObstacle
 import app.iris.local.RingOutcome
 import app.iris.notes.Note
-import app.iris.notes.NoteBook
+import app.iris.notes.CoreShelf
 import app.iris.notes.NoteEditor
 import app.iris.notes.NoteSaves
-import app.iris.notes.NotesTab
+import app.iris.notes.NotesActions
+import app.iris.notes.NotesModel
+import app.iris.notes.NotesView
 import app.iris.ui.library.EditingSaver
 import com.anisync.android.R
 import com.anisync.android.presentation.components.orion.OrionAccent
 import com.anisync.android.presentation.home.cards.ringReason
 import app.iris.ui.header.FrontList
-import app.iris.ui.header.PageHeaderHeight
-import app.iris.ui.header.rememberCollapsibleHeaderState
 import app.iris.ui.library.LibraryFrame
 import app.iris.ui.library.atStart
+import app.iris.ui.library.rememberLibraryHeader
+import app.iris.ui.list.rememberDayWords
 import app.iris.ui.motion.IrisMotion
+import java.time.ZoneId
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -124,8 +127,11 @@ private fun newLabel(kind: EntryKind): Int = when (kind) {
     EntryKind.LIST_ITEM -> R.string.list_add_items
 }
 
-/** The editor that is open: for a new entry of [kind] ([entry] and [note] null) or an existing one. [list] presets the list name. [key] tells this page from the next one for the same thing. */
-internal data class Editing(val kind: EntryKind, val entry: LocalEntry? = null, val list: String = "", val note: Note? = null, val key: String = UUID.randomUUID().toString())
+/**
+ * The editor that is open: for a new entry of [kind] ([entry] and [note] null) or an existing one. [list] presets the list name, [folder]
+ * is where a new note goes. [key] tells this page from the next one for the same thing.
+ */
+internal data class Editing(val kind: EntryKind, val entry: LocalEntry? = null, val list: String = "", val note: Note? = null, val folder: String? = null, val key: String = UUID.randomUUID().toString())
 
 /** A sequence that would not be heard, to ask what is in its way. */
 private val steppedRing = setOf(RingFinding(EntryKind.TIMER, RingOutcome.SILENT, steps = true))
@@ -268,7 +274,8 @@ fun LocalLibraryScreen(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: (
     val model = remember { LibraryModel(LocalStore(context), scheduler, scope, snackbar, messages) }
     val changes by LocalStore.changes.collectAsStateWithLifecycle()
     LaunchedEffect(changes) { model.reload() }
-    val notes = remember { NotesTab(NoteBook(context), scope, snackbar) { id, args -> resources.getString(id, *args) } }
+    // Both outlive a turn of the phone, and end with the menu.
+    val browser = viewModel { NotesModel(CoreShelf(context.applicationContext)) }.browser
     val saves = viewModel { NoteSaves() }
     val noteChanges by CoreWorkspace.changes.collectAsStateWithLifecycle()
     // Also on every return: what kept the old notes from moving may be over.
@@ -297,12 +304,23 @@ fun LocalLibraryScreen(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: (
         notifications = scheduler.notificationsAllowed(); exact = scheduler.exactAllowed(); ring = scheduler.ringProblem(); battery = access.batteryRestricted(); steps = access.obstacle(steppedRing); model.replan(); returns++
     }
 
-    if (EntryKind.NOTE in section.kinds) LaunchedEffect(noteChanges, returns) { notes.reload() }
+    var folder by rememberSaveable { mutableStateOf<String?>(null) }
+    val days = rememberDayWords(returns)
+    val notes = if (EntryKind.NOTE !in section.kinds) null else remember(browser, days) {
+        NotesView(browser, NotesActions(onDismiss, onNote = { browser.changes.read(it) }, onNewNote = { editing = Editing(EntryKind.NOTE, folder = it) }), days, ZoneId.systemDefault())
+    }
+    if (notes != null) {
+        LaunchedEffect(noteChanges, returns) { if (browser.folder == null) browser.open(folder) else browser.reload() }
+        browser.folder?.let { LaunchedEffect(it.at.id) { folder = it.at.id } }
+        // it may have taken a while, and something else may be in front by now
+        LaunchedEffect(browser.changes.opened) { browser.changes.takeOpened()?.let { if (editing == null && kind == EntryKind.NOTE) editing = Editing(EntryKind.NOTE, note = it) } }
+    }
     BackHandler(enabled = editing != null) { editing = null }
 
     val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val front = remember(initialKind) { FrontList { scroll.getValue(kind) } }
-    val header = rememberCollapsibleHeaderState(front, statusBar + PageHeaderHeight.Bar, statusBar + PageHeaderHeight.Open)
+    fun list(of: EntryKind) = if (of == EntryKind.NOTE) browser.list(browser.folder?.at?.id) else scroll.getValue(of)
+    val front = remember(initialKind) { FrontList { list(kind) } }
+    val header = rememberLibraryHeader(front, statusBar, selecting = kind == EntryKind.NOTE && browser.selected != null)
     val slide = AppMotion.rememberOffsetSpatialSpec()
     val fade = AppMotion.rememberEffectsSpec()
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("library-window")) {
@@ -318,7 +336,7 @@ fun LocalLibraryScreen(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: (
             },
             label = "library-page",
         ) { page ->
-            if (page?.kind == EntryKind.NOTE) NoteEditor(page, isOpen = page == editing, notes, saves, statusBar, onClose = { if (editing == page) editing = null }, onFooter = { saveArea = it })
+            if (page?.kind == EntryKind.NOTE) NoteEditor(page, isOpen = page == editing, browser, saves, statusBar, onClose = { if (editing == page) editing = null }, onFooter = { saveArea = it })
             else if (page != null) EntryEditor(
                 page = page,
                 title = stringResource(if (page.entry != null) R.string.local_edit else newLabel(page.kind)),
@@ -331,21 +349,21 @@ fun LocalLibraryScreen(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: (
             )
             else Box(Modifier.fillMaxSize()) {
                 LibraryFrame(
-                    kinds = section.kinds, kind = kind, open = { of -> if (of == EntryKind.NOTE) notes.count else model.of(of).count { it.pending } }, header = header, statusBar = statusBar, onBack = onDismiss,
+                    kinds = section.kinds, kind = kind, open = { of -> model.of(of).count { it.pending } }, notes = notes, header = header, statusBar = statusBar, onBack = onDismiss,
                     onKind = { next ->
                         // Never an open header above a list that has been scrolled; above the start of one it stays as it is.
-                        if (!scroll.getValue(next).atStart) header.collapse()
+                        if (!list(next).atStart) header.collapse()
+                        browser.endSelection()
                         kind = next
                     },
                 ) { shown, top ->
                     LibraryPage(
-                        kind = shown, model = model, notes = notes, state = scroll.getValue(shown), topPadding = top,
+                        kind = shown, model = model, state = scroll.getValue(shown), topPadding = top,
                         notice = planNotice(context, shown, notifications, exact, battery, ring, scheduler, steps.takeIf { model.of(EntryKind.TIMER).any { it.sequence != null } }) { askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) },
                         onEdit = { entry -> editing = Editing(entry.kind, entry, entry.collection) },
-                        onNote = { note -> editing = Editing(EntryKind.NOTE, note = note) },
                     )
                 }
-                if (kind != EntryKind.NOTE || notes.access == CoreWorkspace.Access.Full) ExtendedFloatingActionButton(
+                if (kind != EntryKind.NOTE) ExtendedFloatingActionButton(
                     onClick = { editing = Editing(kind, list = activeList.ifBlank { model.lists.firstOrNull().orEmpty() }) },
                     // The button takes its name for TalkBack from the icon: Material hides the text from it.
                     icon = { Icon(Icons.Outlined.Add, stringResource(newLabel(kind))) },

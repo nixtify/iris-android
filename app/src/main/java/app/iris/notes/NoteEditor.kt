@@ -1,6 +1,13 @@
 package app.iris.notes
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalIconToggleButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,17 +38,21 @@ private val written = LongText("note-written")
  * @param isOpen false while the page leaves: a tap then does nothing any more.
  * @param onClose closes this page, and no other one that was opened since.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun NoteEditor(page: Editing, isOpen: Boolean, tab: NotesTab, saves: NoteSaves, topInset: Dp, onClose: () -> Unit, onFooter: (heightPx: Int) -> Unit) {
+internal fun NoteEditor(page: Editing, isOpen: Boolean, browser: NotesBrowser, saves: NoteSaves, topInset: Dp, onClose: () -> Unit, onFooter: (heightPx: Int) -> Unit) {
     val note = page.note
+    val changes = browser.changes
     val firstTitle = note?.takeUnless { it.untitled }?.title.orEmpty()
     // What was written outlives a turn of the phone, like the page itself.
     var title by rememberSaveable(note) { mutableStateOf(firstTitle) }
     var text by rememberSaveable(note, stateSaver = written.saver) { mutableStateOf(note?.text.orEmpty()) }
+    var pinned by rememberSaveable(note) { mutableStateOf(note?.pinned == true) }
+    LaunchedEffect(changes.pinned) { changes.pinned?.let { (id, now) -> if (id == note?.id) { pinned = now; changes.pinIsShown() } } }
     var isEmpty by remember(note) { mutableStateOf(false) }
     var isLeaving by rememberSaveable { mutableStateOf(false) }
     // The note may lose the right to be changed, or get it, while it is open.
-    val writable = tab.access == Access.Full
+    val writable = browser.folder?.access == Access.Full
     val saving = saves.of(page.key)
     // What is on the page is stored as it stood when "Save" was tapped, and until the answer is there the page stays: it could be a no.
     val isLocked = !isOpen || saves.isOver(page.key)
@@ -53,7 +64,7 @@ internal fun NoteEditor(page: Editing, isOpen: Boolean, tab: NotesTab, saves: No
         if (isLocked) return
         if (title.isBlank() && text.isBlank()) { isEmpty = true; return }
         val (named, body) = title to text
-        saves.start(page.key) { tab.book.save(note, named, body, clash) }
+        saves.start(page.key) { browser.store(note, page.folder, named, body, clash) }
     }
     fun back() {
         if (isLocked) return
@@ -64,15 +75,21 @@ internal fun NoteEditor(page: Editing, isOpen: Boolean, tab: NotesTab, saves: No
 
     EditorFrame(
         EntryKind.NOTE, stringResource(if (note != null) R.string.local_edit else R.string.local_new_note), topInset, ::back,
-        onDelete = note?.takeIf { writable }?.let { { if (!isLocked) { onClose(); tab.delete(it) } } },
+        onDelete = note?.takeIf { writable }?.let { { if (!isLocked) { onClose(); changes.delete(it) } } },
         onSave = { save() }.takeIf { writable },
         error = when {
             isEmpty -> stringResource(R.string.local_required)
-            saving is Saving.Refused -> stringResource(saving.why.sentence())
+            saving is Saving.Refused -> saving.why.sentence()
             saving == Saving.Failed -> stringResource(R.string.local_storage_error)
             else -> null
         },
         onFooter, isSaving = isSlow,
+        actions = {
+            // counts at once, whatever becomes of what is being written
+            if (note != null && writable) FilledTonalIconToggleButton(pinned, { if (!isLocked) changes.pin(note.id, it) }, IconButtonDefaults.toggleableShapes(), Modifier.testTag("note-pin")) {
+                Icon(if (pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin, stringResource(R.string.notes_pin))
+            }
+        },
     ) {
         SoftField(title, { if (!isLocked) { title = it; changed() } }, stringResource(R.string.note_title), singleLine = true, Modifier.testTag("note-title"))
         SoftField(
@@ -82,12 +99,6 @@ internal fun NoteEditor(page: Editing, isOpen: Boolean, tab: NotesTab, saves: No
     }
     if (isOpen && isLeaving) LeaveQuestion(onStay = { isLeaving = false }, onDrop = { isLeaving = false; onClose() }, onSave = { isLeaving = false; save() }.takeIf { writable })
     if (isOpen && saving is Saving.Changed) ChangedQuestion(saving.now, onStay = { saves.forget(page.key) }) { save(it) }
-}
-
-private fun Refusal.sentence(): Int = when (this) {
-    Refusal.TitleTooLong -> R.string.note_title_too_long
-    Refusal.TitleUnusable -> R.string.note_title_unusable
-    Refusal.Gone -> R.string.local_storage_error
 }
 
 /** In milliseconds: only what takes longer than this is worth a sign that it runs. */

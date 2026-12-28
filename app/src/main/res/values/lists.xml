@@ -21,9 +21,11 @@
     <string name="sort_down">Move down</string>
     <string name="search_open">Search</string>
     <string name="search_nothing">Nothing found for “%1$s”.</string>
-    <string name="search_short">Words of fewer than three characters are only looked for in titles.</string>
-    <!-- Follows search_short when nothing was found and there is a longer word too. -->
-    <string name="search_short_without">Try without them.</string>
+    <string name="search_short">Words this short are only looked for in titles.</string>
+    <!-- Short words the hits were found without: one, or several joined by commas and search_and. -->
+    <string name="search_without">Searched without %1$s.</string>
+    <string name="search_and">%1$s and %2$s</string>
+    <string name="search_quoted">“%1$s”</string>
     <string name="select_start">Select</string>
     <string name="select_end">End selection</string>
     <string name="select_on">selected</string>
