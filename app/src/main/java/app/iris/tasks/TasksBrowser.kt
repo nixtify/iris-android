@@ -52,8 +52,9 @@ internal class TasksBrowser(private val shelf: TaskShelf, private val kept: Task
 
     val changes = TaskChanges(shelf, this, scope, background)
     val search = TaskSearch(shelf, background, { changes.isTicking }, ::failed)
-    /** What is being written into the field for new items. */
-    val adding = TextFieldState()
+    /** What is being written into the field for new items. Each list keeps its own. */
+    val adding: TextFieldState get() = drafts.getOrPut(open?.list?.id) { TextFieldState() }
+    private val drafts = mutableMapOf<String?, TextFieldState>()
     var isSorting by mutableStateOf(false)
     var isMenuOpen by mutableStateOf(false)
     /** What is only deleted after a yes. */
@@ -61,7 +62,9 @@ internal class TasksBrowser(private val shelf: TaskShelf, private val kept: Task
 
     private var opening: Job? = null
     private var holding: Job? = null
-    private var isBack = false
+    /** What was tapped and is not shown yet: reading anew must not lose the tap. */
+    private var tapped: Tap? = null
+    private class Tap(val id: String?)
     /** Counts what the person ticked: an answer from before that is out of date. */
     private var ticks = 0
     /** What the page shows of the lists that were open: folds other than of the sections last as long as this. */
@@ -70,17 +73,20 @@ internal class TasksBrowser(private val shelf: TaskShelf, private val kept: Task
     fun list(id: String?) = lists.getOrPut(id) { LazyListState() }
 
     /** [id] null: the overview, which also opens when there is no such list. */
-    fun open(id: String?) = show(id)
+    fun open(id: String?) { tapped = Tap(id); show(id) }
 
     /** Back to the overview. False when that is what is open. */
-    fun up(): Boolean = (open != null).also { if (it) show(null) }
+    fun up(): Boolean = (open != null).also { if (it) open(null) }
 
     /** Reads again what is open, for example after a change somewhere else. */
-    fun reload() { search.changed(); show(if (isBack) null else open?.list?.id) }
+    fun reload() {
+        search.changed()
+        val tap = tapped
+        show(if (tap != null) tap.id else open?.list?.id)
+    }
 
     private fun show(id: String?) {
         opening?.cancel()
-        isBack = id == null && open != null
         val from = ticks
         opening = scope.launch {
             val patience = launch { delay(SLOW); isSlow = true }
@@ -95,6 +101,8 @@ internal class TasksBrowser(private val shelf: TaskShelf, private val kept: Task
             } catch (failed: CancellationException) {
                 throw failed
             } catch (_: Exception) {
+                // or the next change anywhere would jump into the list that did not open
+                tapped = null
                 failed()
             } finally {
                 patience.cancel()
@@ -108,12 +116,13 @@ internal class TasksBrowser(private val shelf: TaskShelf, private val kept: Task
     private fun take(all: Overview, next: OpenList?, folded: Set<String>, last: String?) {
         val id = next?.list?.id
         overview = all
-        isBack = false
+        tapped = null
         if (id != open?.list?.id) {
             open?.let { known[it.list.id] = folds.copy(held = emptyMap()) }
             endHold()
             selected = null
             arrived = null
+            changes.addRefusal = null
             folds = next?.let { (known[it.list.id] ?: TaskFolds()).copy(sections = folded) } ?: TaskFolds()
             target = last
         } else list(id).let {

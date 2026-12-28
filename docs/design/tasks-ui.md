@@ -59,7 +59,7 @@ Eine Snackbar mit "Rückgängig" fasst zusammen ("3 erledigt").
 
 ### Ordnen und auswählen
 
-- Griffe zum Ziehen gibt es wie bei den Notizen nur bei "Manuell"; gezogen wird auch in einen anderen Abschnitt. TalkBack
+- Griffe zum Ziehen gibt es wie bei den Notizen nur bei "Manuell"; gezogen wird auch in einen anderen Abschnitt. Ziehen hat kein "Rückgängig", denn man sieht es und zieht zurück. TalkBack
   nimmt dafür "Verschieben nach …".
 - Langes Drücken oder "⋮" beginnt die Auswahl, mit derselben Leiste wie bei den Notizen: Abhaken, Verschieben, Löschen.
 - Eine Liste mit Einträgen wird erst nach einer Frage mit Anzahl gelöscht. Ein gelöschter Abschnitt löscht nichts: Seine

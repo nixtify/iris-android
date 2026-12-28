@@ -3,6 +3,10 @@ package app.iris.tasks
 /** The ids of the done items below which nothing is open. */
 internal fun TaskContents.finished(): Set<String> = all.filter { it.done && below(it.id).all(TaskItem::done) }.mapTo(mutableSetOf()) { it.id }
 
+/** The ids of the items that are done afterwards and were not, or the other way around, when [ids] are ticked or opened again. */
+internal fun TaskContents.turned(ids: Set<String>, done: Boolean): Set<String> =
+    all.zip(ticked(ids, done, 0).all).filter { (before, after) -> before.done != after.done }.mapTo(mutableSetOf()) { it.first.id }
+
 /** The items of [ids] that are not below another one of them, from top to bottom: a change of those takes the others along. */
 fun TaskContents.tops(ids: Set<String>): List<TaskItem> = groups.flatMap { group ->
     buildList {

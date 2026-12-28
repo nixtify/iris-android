@@ -56,11 +56,21 @@ internal enum class TaskDeed { CreateList, ChangeList, DeleteList, CreateSection
 @Stable
 internal class TaskTicks {
     var step: String? = null
-    /** What the person tapped, and whether it was done before that. What is as it was does not count. */
-    private var before by mutableStateOf(emptyMap<String, Boolean>())
-    val done get() = before.count { !it.value }
-    val opened get() = before.count { it.value }
-    fun add(ids: Set<String>, isDone: Boolean) { before = before.filterNot { it.key in ids && it.value == isDone } + ids.filter { it !in before }.map { it to !isDone } }
+    /** Every item that is not as it was before the first tick, with whether it was done then. */
+    private var was by mutableStateOf(emptyMap<String, Boolean>())
+    private var tapped by mutableStateOf(emptySet<String>())
+    /** What the person tapped counts; when all of that is as it was, what went along and stayed changed does. */
+    private val counted get() = was.filterKeys { it in tapped }.ifEmpty { was }
+    val done get() = counted.count { !it.value }
+    val opened get() = counted.count { it.value }
+    /** Everything is as it was before the first tick. */
+    val isNothing get() = was.isEmpty()
+
+    /** [ids] were tapped, and that turned [turned] around: ticking takes along what is below, opening what is above. */
+    fun add(ids: Set<String>, isDone: Boolean, turned: Set<String> = ids) {
+        tapped = tapped + ids
+        was = was.filterNot { it.key in turned && it.value == isDone } + turned.filter { it !in was }.map { it to !isDone }
+    }
 }
 
 /** What the person does to lists and items. One change after the other goes to [shelf], each is one step, and each can be taken back. */
@@ -171,43 +181,60 @@ internal class TaskChanges(private val shelf: TaskShelf, private val browser: Ta
             when (val now = answer) {
                 is Answer.Done -> { now.made.firstOrNull()?.let { browser.arrived(it, section) }; browser.reload() }
                 // the section went away meanwhile: the person says anew where to
-                is Answer.Refused -> { if (now.why == Refusal.Gone) say(TaskSaid.Gone) else addRefusal = now.why; refused(titles.joinToString("\n")); browser.reload() }
+                is Answer.Refused -> { if (now.why == Refusal.Gone) say(TaskSaid.Gone) else if (browser.open?.list?.id == list) addRefusal = now.why; refused(titles.joinToString("\n")); browser.reload() }
                 // only a note is compared before it is written
                 is Answer.Changed, null -> refused(titles.joinToString("\n"))
             }
         }
     }
 
-    /** Ticks [ids], or opens them again. The page shows it at once. */
-    fun tick(ids: Set<String>, done: Boolean) {
+    /**
+     * Ticks [ids], or opens them again. The page shows it at once. [of] is their list, when that may not be the open one: it is read first
+     * then, for only the list knows what goes along.
+     */
+    fun tick(ids: Set<String>, done: Boolean, of: String? = null) {
         if (ids.isEmpty()) return
         browser.endSelection()
         val ticks = (said as? TaskSaid.Ticks)?.ticks ?: TaskTicks()
-        ticks.add(ids, done)
-        if ((said as? TaskSaid.Ticks)?.ticks !== ticks) say(TaskSaid.Ticks(ticks))
+        val here = browser.open?.contents?.takeIf { shown -> ids.all { id -> shown.all.any { it.id == id } } }
+        var turned = here?.turned(ids, done) ?: ids
+        fun count() {
+            ticks.add(ids, done, turned)
+            if (ticks.isNothing) { if ((said as? TaskSaid.Ticks)?.ticks === ticks) say(null) } else if ((said as? TaskSaid.Ticks)?.ticks !== ticks) say(TaskSaid.Ticks(ticks))
+        }
+        val isCounted = here != null || of == null
         browser.ticked(ids, done, System.currentTimeMillis())
         waiting++
         scope.launch {
             var isStored = false
             try {
                 stored(null) {
+                    if (!isCounted) {
+                        withContext(background) { of?.let(shelf::list) }?.let { turned = it.contents.turned(ids, done) }
+                        count()
+                    }
                     val answer = withContext(background) { shelf.tick(ids.toList(), done, ticks.step) }
                     isStored = true
                     when (answer) {
                         is Answer.Done -> {
                             // the step was closed by somebody else: what is said from here on is about the new one
-                            if (ticks.step != null && answer.step != null && answer.step != ticks.step) began(ids, done, answer.step) else ticks.step = answer.step ?: ticks.step
+                            if (ticks.step != null && answer.step != null && answer.step != ticks.step) began(ids, done, turned, answer.step) else ticks.step = answer.step ?: ticks.step
                         }
                         is Answer.Refused -> { browser.endHold(); say(TaskSaid.Gone) }
                         is Answer.Changed -> browser.failed()
                     }
                 }
-                if (!isStored) { browser.endHold(); if ((said as? TaskSaid.Ticks)?.ticks === ticks) say(null) }
+                if (!isStored) {
+                    browser.endHold()
+                    // what was ticked before this one is stored, and can still be taken back
+                    if (ticks.step != null) ticks.add(ids, !done, turned) else if ((said as? TaskSaid.Ticks)?.ticks === ticks) say(null)
+                }
             } finally { if (--waiting == 0) browser.reload() }
         }
-        if (ticks.done + ticks.opened == 0) say(null)
+        // after the change is on its way: the bar that goes ends the step, and that waits for the change
+        if (isCounted) count()
     }
-    private fun began(ids: Set<String>, done: Boolean, step: String) { if (said is TaskSaid.Ticks) said = TaskSaid.Ticks(TaskTicks().also { it.step = step; it.add(ids, done) }) }
+    private fun began(ids: Set<String>, done: Boolean, turned: Set<String>, step: String) { if (said is TaskSaid.Ticks) said = TaskSaid.Ticks(TaskTicks().also { it.step = step; it.add(ids, done, turned) }) }
 
     /** Takes back what was done, or that undo. */
     fun undo(what: TaskSaid) {

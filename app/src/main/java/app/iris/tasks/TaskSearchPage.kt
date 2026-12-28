@@ -53,7 +53,7 @@ internal fun TaskSearchPage(view: TasksView, statusBar: Dp) {
     LaunchedEffect(search) { search.follow() }
     Box(Modifier.fillMaxSize()) {
         SearchPage(search.query, search.found, Search, statusBar, search::end, { it.item.id }, place = search.place) { i, n, hit ->
-            TaskHitRow(hit, i, n, view.words, colors[hit.list] ?: TaskColor.NONE, { browser.changes.tick(setOf(hit.item.id), !hit.item.done) }) { browser.changes.askTitle(hit.item) }
+            TaskHitRow(hit, i, n, view.words, colors[hit.list] ?: TaskColor.NONE, { browser.changes.tick(setOf(hit.item.id), !hit.item.done, of = hit.list) }) { browser.changes.askTitle(hit.item) }
         }
         TaskSaidBar(browser, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
         TaskWindows(browser.changes)

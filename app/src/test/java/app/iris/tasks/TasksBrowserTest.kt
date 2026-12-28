@@ -3,8 +3,11 @@ package app.iris.tasks
 import android.app.Application
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.test.core.app.ApplicationProvider
+import app.iris.core.CoreWorkspace.Part
 import app.iris.lists.ListFixtures
 import app.iris.notes.Answer
+import app.iris.notes.NotesCore
+import app.iris.notes.change
 import app.iris.notes.NotesFailed
 import app.iris.notes.Refusal
 import app.iris.ui.list.Sorting
@@ -210,6 +213,85 @@ class TasksBrowserTest {
             changes.move(window, Spot(school), "Schule"); until { open!!.contents.all.size == 2 }
             assertNull(browser.selected)
             assertEquals(listOf("Brot", "Milch"), core.list(school)!!.contents.all.map { it.title })
+        }
+    }
+
+    private fun below(item: String, title: String) = (NotesCore(context, Part.Lists).apply(change("item.create", "parent_id" to item, "title" to title)) as Answer.Done).made.single()
+
+    @Test fun aTickTakenBackByTheBoxCanStillBeUndoneWhereItTookSubtasksAlong() {
+        val shop = list(); val talk = add(shop, "Referat").single(); below(talk, "Quellen"); below(talk, "Folien")
+        stage {
+            open(shop)
+            changes.tick(setOf(talk), true); quiet()
+            changes.tick(setOf(talk), false); quiet()
+            assertEquals("the core leaves them done", listOf("Quellen", "Folien"), stored(shop))
+            assertEquals(2, (changes.said as TaskSaid.Ticks).ticks.done)
+            changes.undo(changes.said!!); until { changes.said is TaskSaid.Undone }; quiet()
+            assertEquals(emptyList<String>(), stored(shop))
+        }
+    }
+
+    @Test fun aSubtaskOpenedAndTickedAgainLeavesItsParentToUndo() {
+        val shop = list(); val talk = add(shop, "Referat").single(); val sources = below(talk, "Quellen"); core.tick(listOf(talk), true, null)
+        stage {
+            open(shop)
+            changes.tick(setOf(sources), false); quiet()
+            changes.tick(setOf(sources), true); quiet()
+            assertEquals(listOf("Quellen"), stored(shop))
+            assertEquals(1, (changes.said as TaskSaid.Ticks).ticks.opened)
+            changes.undo(changes.said!!); until { changes.said is TaskSaid.Undone }; quiet()
+            assertEquals(listOf("Referat", "Quellen"), stored(shop))
+        }
+    }
+
+    /** As a hit of the search is ticked: its list is not the open one. */
+    @Test fun theSameHoldsForAnItemOfAListThatIsNotOpen() {
+        val shop = list(); val talk = add(shop, "Referat").single(); below(talk, "Quellen")
+        stage {
+            open(null)
+            changes.tick(setOf(talk), true, of = shop); quiet()
+            assertEquals(1, (changes.said as TaskSaid.Ticks).ticks.done)
+            changes.tick(setOf(talk), false, of = shop); quiet()
+            assertEquals(1, (changes.said as TaskSaid.Ticks).ticks.done)
+            changes.undo(changes.said!!); until { changes.said is TaskSaid.Undone }; quiet()
+            assertEquals(emptyList<String>(), stored(shop))
+        }
+    }
+
+    @Test fun aLaterTickThatFailsLeavesTheEarlierOnesToUndo() {
+        val shop = list(); val (milk, bread) = add(shop, "Milch", "Brot")
+        var fails = false
+        stage({ if (it == "tick" && fails) throw NotesFailed("busy") }) {
+            open(shop)
+            changes.tick(setOf(milk), true); quiet()
+            fails = true; changes.tick(setOf(bread), true); quiet()
+            assertEquals(1, (changes.said as TaskSaid.Ticks).ticks.done)
+            changes.undo(changes.said!!); until { changes.said is TaskSaid.Undone }; quiet()
+            assertEquals(emptyList<String>(), stored(shop))
+        }
+    }
+
+    @Test fun aChangeThatArrivesWhileAListOpensDoesNotSwallowTheTap() {
+        val shop = list(); add(shop, "Milch")
+        var hold: CountDownLatch? = null
+        stage({ asked -> if (asked == "list") hold?.let { hold = null; it.await() } }) {
+            open(null)
+            val wait = CountDownLatch(1); hold = wait
+            browser.open(shop); delay(40); browser.reload(); delay(40); wait.countDown()
+            until { open?.list?.id == shop }
+        }
+    }
+
+    @Test fun whatIsWrittenStaysWithItsList() {
+        val shop = list(); val school = list("Schule")
+        stage {
+            open(shop)
+            browser.adding.setTextAndPlaceCursorAtEnd("Milch"); changes.addRefusal = Refusal.TitleTooLong
+            open(null); open(school)
+            assertEquals("", browser.adding.text.toString())
+            assertNull(changes.addRefusal)
+            open(null); open(shop)
+            assertEquals("Milch", browser.adding.text.toString())
         }
     }
 }

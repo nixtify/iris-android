@@ -26,4 +26,13 @@ class TaskTicksTest {
         assertEquals(listOf("talk"), school.tops(setOf("practice", "talk", "map")).map { it.id })
         assertEquals(listOf("pictures", "map"), school.below("slides").map { it.id })
     }
+
+    @Test fun `ticks count what was tapped, and what went along only when that is as it was`() {
+        val ticks = TaskTicks()
+        ticks.add(setOf("talk"), true, school.turned(setOf("talk"), true))
+        assertEquals(1, ticks.done)
+        ticks.add(setOf("talk"), false, school.ticked(setOf("talk"), true, 9).turned(setOf("talk"), false))
+        assertEquals("the subtasks stay done", false, ticks.isNothing)
+        assertEquals(school.turned(setOf("talk"), true).size - 1, ticks.done)
+    }
 }

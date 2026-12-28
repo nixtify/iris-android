@@ -261,7 +261,7 @@ class V2UiRenderTestTasksPage {
         search("batterien"); val wanted = id(shop, "Batterien"); until { stage.has("hit-$wanted") }
         compose.onNodeWithTag("hit-$wanted").performClick(); until { stage.has("name-field") }
         compose.onNodeWithTag("name-field").performTextReplacement("Akkus für die Lampe"); compose.onNodeWithTag("finish").performClick()
-        until { id(shop, "Akkus für die Lampe") == wanted }
+        until { tasks.core.list(shop)!!.contents.all.any { it.id == wanted && it.title == "Akkus für die Lampe" } }
         until { !stage.has("name-field") }
     }
 
