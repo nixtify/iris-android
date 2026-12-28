@@ -80,14 +80,18 @@ class V2UiRenderTestTurned {
         assertEquals("Tee" to 440_000L, timer.title to timer.durationMs)
     }
 
-    @Test fun entriesOfAList() {
-        open(EntryKind.LIST_ITEM)
-        write("entry-list-name", "Baumarkt"); write("entry-title", "Dübel\nSchrauben")
+    @Test fun whatIsWrittenForAList() {
+        stage.lists.old("flour", "Mehl", "Baumarkt")
+        open(EntryKind.LIST_ITEM) {
+            compose.onNodeWithTag("list-${stage.listId("Baumarkt")}").performClick()
+            compose.waitUntil(10_000) { stage.has("add-field") }
+        }
+        compose.onNodeWithTag("add-field").performTextReplacement("Dübel")
         turn()
-        assertEquals("Baumarkt", written("entry-list-name"))
-        compose.onNodeWithTag("entry-save").performClick()
+        assertEquals("Dübel", written("add-field"))
+        compose.onNodeWithTag("add-store").performClick()
         compose.waitUntil(10_000) { compose.mainClock.advanceTimeBy(50); stage.lists.titles().size == 2 }
-        assertEquals(listOf("Baumarkt" to "Dübel", "Baumarkt" to "Schrauben"), stage.lists.items().map { (list, item) -> list to item.title })
+        assertEquals(listOf("Baumarkt" to "Mehl", "Baumarkt" to "Dübel"), stage.lists.items().map { (list, item) -> list to item.title })
     }
 
     @Test fun aNote() {

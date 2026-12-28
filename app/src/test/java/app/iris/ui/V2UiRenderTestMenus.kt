@@ -74,7 +74,7 @@ class V2UiRenderTestMenus {
         val note = stage.top("entry-NOTE-6")
         // At the start: the bar stays a bar.
         stage.tab(LIST_ITEM)
-        assertEquals("Listen", title())
+        assertEquals("Aufgaben", title())
         assertEquals(BAR, header, .5f)
         // Where it was left, from the first moment and without rows rising into place.
         compose.mainClock.autoAdvance = false
@@ -164,11 +164,19 @@ class V2UiRenderTestMenus {
 
     @Test fun theLastEntryCanBeReadAboveTheAddButton() {
         stage.fill()
-        listOf(NOTE to "entry-NOTE-13", LIST_ITEM to "entry-LIST_ITEM-11", TIMER to "timer-TIMER-13").forEachIndexed { i, (page, last) ->
-            if (i == 0) stage.show(page) else stage.change { kind = page }
+        fun ends(page: Any, last: String, below: String) {
             repeat(12) { stage.drag(-350f) }
-            assertTrue("$page ends at ${stage.bottom(last)}, the button starts at ${stage.top("library-add")}", stage.bottom(last) <= stage.top("library-add"))
+            assertTrue("$page ends at ${stage.bottom(last)}, what lies on it starts at ${stage.top(below)}", stage.bottom(last) <= stage.top(below))
         }
+        stage.show(NOTE); ends(NOTE, "entry-NOTE-13", "library-add")
+        stage.change { kind = TIMER }; ends(TIMER, "timer-TIMER-13", "library-add")
+        // a list has a field for new items where the other pages have their button
+        stage.change { kind = LIST_ITEM }
+        val list = stage.listId("Einkauf")
+        compose.onNodeWithTag("list-$list").performClick()
+        compose.waitUntil(10_000) { stage.has("task-list") }; stage.settle()
+        // what is done lies folded at the end
+        ends("The list", "section-done", "add-field")
     }
 
     /** With nothing to scroll the header still follows the finger, and comes back. */

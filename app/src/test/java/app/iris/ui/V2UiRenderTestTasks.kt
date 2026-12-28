@@ -108,7 +108,7 @@ class V2UiRenderTestTasks {
     }
 
     private fun overview(name: String, dark: Boolean = false, font: Float = 1f) { page(dark, font) { words -> taskOverview(TaskSamples.lists, words) { calls += "list ${it.id}" } }; capture("overview-$name") }
-    private fun shopping(name: String, dark: Boolean = false, font: Float = 1f) { folds = TaskFolds(held = setOf("butter")); list(TaskSamples.shopping, dark, font); capture("shopping-$name") }
+    private fun shopping(name: String, dark: Boolean = false, font: Float = 1f) { folds = TaskFolds(held = mapOf("butter" to null)); list(TaskSamples.shopping, dark, font); capture("shopping-$name") }
     private fun school(name: String, dark: Boolean = false, font: Float = 1f) { folds = TaskFolds(subtasks = setOf("talk", "slides", "pictures")); list(TaskSamples.school, dark, font); capture("school-$name") }
     private fun full(name: String, dark: Boolean = false, font: Float = 1f) { list(TaskSamples.full, dark, font); capture("full-$name") }
 
@@ -126,7 +126,7 @@ class V2UiRenderTestTasks {
     @Test fun fullLight() = full("light")
     @Test @Config(qualifiers = "de-rDE-w320dp-h1000dp-xhdpi") fun fullLarge() = full("large", font = 1.6f)
     @Test @Config(qualifiers = "en-rUS-w393dp-h850dp-xhdpi") fun schoolEnglish() = school("english")
-    @Test fun noList() { page { words -> taskOverview(emptyList(), words) {} }; compose.onNodeWithText("Noch keine Liste").assertExists(); capture("overview-empty") }
+    @Test fun noList() { page { words -> taskOverview(emptyList(), words, onOpen = {}) }; compose.onNodeWithText("Noch keine Liste").assertExists(); capture("overview-empty") }
 
     // --- what a person does ---
 
@@ -178,13 +178,13 @@ class V2UiRenderTestTasks {
     @Test fun aLineOffersTalkBackWhatElseCanBeDoneWithIt() {
         list(TaskSamples.school)
         fun offers(id: String) = compose.onNodeWithTag("task-$id").fetchSemanticsNode().config[SemanticsActions.CustomActions]
-        assertEquals(listOf("Eintrag löschen"), offers("vocabulary").map { it.label })
-        assertEquals(listOf("Eintrag löschen", "Unteraufgaben zeigen"), offers("talk").map { it.label })
+        assertEquals(listOf("Verschieben nach …", "Eintrag löschen"), offers("vocabulary").map { it.label })
+        assertEquals(listOf("Verschieben nach …", "Eintrag löschen", "Unteraufgaben zeigen"), offers("talk").map { it.label })
         compose.runOnUiThread { offers("talk").last().action() }
         compose.waitForIdle()
         compose.onNodeWithTag("task-slides").assertExists()
-        assertEquals(listOf("Eintrag löschen", "Unteraufgaben verbergen"), offers("talk").map { it.label })
-        compose.runOnUiThread { offers("talk").first().action() }
+        assertEquals(listOf("Verschieben nach …", "Eintrag löschen", "Unteraufgaben verbergen"), offers("talk").map { it.label })
+        compose.runOnUiThread { offers("talk")[1].action() }
         assertEquals("delete talk", calls.last())
     }
 

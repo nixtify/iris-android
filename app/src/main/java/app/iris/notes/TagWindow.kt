@@ -27,6 +27,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
+import app.iris.ui.list.FinishButton
+import app.iris.ui.list.NameField
 import app.iris.ui.list.SheetTitle
 import com.anisync.android.R
 
@@ -39,10 +41,10 @@ internal fun TagWindow(changes: NotesChanges, window: NotesWindow.Tags) {
         // the button keeps its height, whatever is left beside the keyboard: the rest scrolls
         LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth().testTag("tags")) {
             item(key = Title) { SheetTitle(stringResource(R.string.notes_tags)) }
-            item(key = Field) { NameField(choice.field, stringResource(R.string.notes_tag_new), changes, Modifier.padding(bottom = 8.dp), add) { choice.take() } }
+            item(key = Field) { NameField(choice.field, stringResource(R.string.notes_tag_new), changes.trouble(), changes::corrected, Modifier.padding(bottom = 8.dp), end = add) { choice.take() } }
             items(choice.tags, key = { "tag ${it.first}" }) { (name, state) -> TagRow(name, state) { choice.toggle(name) } }
         }
-        Finish(changes, stringResource(R.string.notes_tags_done), enabled = true) { changes.tag(window) }
+        FinishButton(stringResource(R.string.notes_tags_done), !changes.isBusy) { changes.tag(window) }
     }
 }
 

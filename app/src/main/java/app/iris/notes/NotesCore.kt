@@ -29,10 +29,10 @@ internal class NotesCore(private val context: Context, private val part: CoreWor
 
     fun apply(change: JSONObject): Answer = apply(listOf(change))
 
-    /** All [changes] or none, as one step. */
-    fun apply(changes: List<JSONObject>): Answer {
-        val answer = send(changes)
-        return if (answer.getBoolean("ok")) Answer.Done(answer.text("step")) else Answer.Refused(why(answer, changes))
+    /** All [changes] or none, as one step, or as a part of the open [step]. [keepOpen] leaves it open for more. */
+    fun apply(changes: List<JSONObject>, step: String? = null, keepOpen: Boolean = false): Answer {
+        val answer = send(changes, step, keepOpen)
+        return if (answer.getBoolean("ok")) Answer.Done(answer.text("step"), answer.getJSONArray("ids").strings()) else Answer.Refused(why(answer, changes))
     }
 
     /** Carries out [make], and then with the id of what it made what [then] says, all as one step. Nothing stays of it when a part is refused. */
@@ -96,5 +96,7 @@ internal class NotesCore(private val context: Context, private val part: CoreWor
 internal fun change(what: String, vararg with: Pair<String, Any?>) = JSONObject().put("do", what).also { change -> with.forEach { (name, value) -> change.put(name, value ?: JSONObject.NULL) } }
 internal fun query(what: String, vararg with: Pair<String, Any?>) = JSONObject().put("get", what).also { query -> with.forEach { (name, value) -> query.put(name, value ?: JSONObject.NULL) } }
 internal fun JSONObject.text(name: String): String? = if (isNull(name)) null else getString(name)
-internal fun JSONObject.texts(name: String): List<String> = getJSONArray(name).let { texts -> List(texts.length(), texts::getString) }
+internal fun JSONObject.texts(name: String): List<String> = getJSONArray(name).strings()
+/** Those that are there: a `null` stands for none. */
+internal fun JSONArray.strings(): List<String> = (0 until length()).filterNot(::isNull).map(::getString)
 internal fun <T> JSONArray.map(of: (JSONObject) -> T): List<T> = List(length()) { of(getJSONObject(it)) }

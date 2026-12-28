@@ -48,7 +48,7 @@ class V2UiRenderTestMenuHeights {
     private fun EntryKind.first() = when (this) {
         EntryKind.REMINDER -> "reminder-next"
         EntryKind.TIMER -> "timer-TIMER-0"
-        EntryKind.LIST_ITEM -> "list-Einkauf"
+        EntryKind.LIST_ITEM -> "list-${stage.listId("Einkauf")}"
         EntryKind.NOTE -> "entry-${stage.notes.shelf.folder(null)!!.notes.first().id}"
     }
 

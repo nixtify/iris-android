@@ -5,7 +5,7 @@
     <string name="clarify_settings_title">Floating interpretations</string>
     <string name="clarify_settings_desc">When a request is unclear, show up to three matching actions above the input. Tap an action to continue; swipe down to dismiss.</string>
     <string name="library_plans">Reminders &amp; timers</string>
-    <string name="library_notes">Lists &amp; notes</string>
+    <string name="library_notes">Tasks &amp; notes</string>
     <string name="settings_personal_title">Make Iris yours</string>
     <string name="settings_personal_desc">A voice, a look, your way.</string>
     <string name="settings_group_conversation">Voice &amp; understanding</string>

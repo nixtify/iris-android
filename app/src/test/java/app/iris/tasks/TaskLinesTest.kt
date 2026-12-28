@@ -22,8 +22,14 @@ class TaskLinesTest {
     @Test fun `a folded section keeps its head and its count`() =
         assertEquals(listOf("paper", "[Bäcker 2]", "[Supermarkt 4]"), TaskSamples.shopping.shown(TaskFolds().toggleSection("baker")).take(3))
 
-    @Test fun `an item that was just ticked keeps its place`() =
-        assertEquals(listOf("milk", "butter", "cinnamon"), TaskSamples.shopping.shown(TaskFolds(held = setOf("butter"))).let { it.subList(it.indexOf("milk"), it.indexOf("milk") + 3) })
+    @Test fun `while the person ticks every line stays where it is, also what is opened again`() {
+        val before = TaskSamples.shopping
+        val folds = TaskFolds(done = true, held = before.doneAt())
+        val after = before.ticked(setOf("milk", "paper"), true, 99).ticked(setOf("cream"), false, 99)
+        fun order(list: TaskContents, folds: TaskFolds) = list.lines(folds).filterIsInstance<TaskLine.Item>().map { it.item.id }
+        assertEquals(order(before, folds), order(after, folds))
+        assertEquals(listOf("milk", "paper", "butter", "salt"), order(after, TaskFolds(done = true)).takeLast(4).sortedBy { listOf("milk", "paper", "butter", "salt").indexOf(it) })
+    }
 
     @Test fun `subtasks unfold level by level and stay with their task when they are done`() {
         val top = TaskSamples.school.copy(sections = emptyList())

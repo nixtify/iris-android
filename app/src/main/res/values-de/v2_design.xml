@@ -5,7 +5,7 @@
     <string name="clarify_settings_title">Schwebende Auswahl</string>
     <string name="clarify_settings_desc">Bei einer unklaren Anfrage erscheinen bis zu drei passende Aktionen über dem Eingabefeld. Antippen setzt die Anfrage fort, nach unten wischen blendet die Auswahl aus.</string>
     <string name="library_plans">Erinnerungen &amp; Timer</string>
-    <string name="library_notes">Listen &amp; Notizen</string>
+    <string name="library_notes">Aufgaben &amp; Notizen</string>
     <string name="settings_personal_title">Iris, wie du es magst</string>
     <string name="settings_personal_desc">Deine Stimme. Dein Look. Dein Alltag.</string>
     <string name="settings_group_conversation">Stimme &amp; Verstehen</string>

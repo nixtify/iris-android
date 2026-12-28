@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import app.iris.core.CoreWorkspace.Access
 import app.iris.ui.header.BarAction
 import app.iris.ui.header.PageTitle
+import app.iris.ui.library.LevelTab
 import app.iris.ui.list.DayWords
 import app.iris.ui.list.SearchPage
 import app.iris.ui.list.SearchTexts
@@ -68,16 +69,19 @@ private val Sorts = listOf(
 )
 private val Search = SearchTexts(R.string.notes_search_hint, R.plurals.notes_search_count, R.string.notes_search_first)
 
-/**
- * The notes folder by folder, or a search in all of them. The page comes in parts, because it shares its header with the other tab of
- * the menu it is in (`LibraryFrame`): [title] and [bar] or [NotesSelection] above, [NotesList] below, [NotesOver] on top of both.
- */
+/** The notes folder by folder, or a search in all of them. */
 @Stable
-internal class NotesView(val browser: NotesBrowser, val actions: NotesActions, val days: DayWords, val zone: ZoneId) {
+internal class NotesView(val browser: NotesBrowser, val actions: NotesActions, val days: DayWords, val zone: ZoneId) : LevelTab {
     val folder get() = browser.folder
-    val isSelecting get() = browser.selected != null
+    override val at get() = folder?.at
+    override val above get() = folder?.above.orEmpty()
+    override val isSelecting get() = browser.selected != null
+    override val isSearching get() = browser.isSearching
+    override fun list(level: String?) = browser.list(level)
+    override fun open(level: String?) = browser.open(level)
+    override fun leave() = browser.endSelection()
 
-    fun back() { if (isSelecting) browser.endSelection() else if (!browser.up()) actions.onBack() }
+    override fun back() { if (isSelecting) browser.endSelection() else if (!browser.up()) actions.onBack() }
 
     fun delete(ids: Set<String>) {
         if (ids.any { (folder?.line(it) as? FolderLine)?.let { line -> line.notes > 0 } == true } || folder?.let { it.at.id in ids && it.count > 0 } == true) browser.asked = ids
@@ -85,27 +89,32 @@ internal class NotesView(val browser: NotesBrowser, val actions: NotesActions, v
     }
 
     /** What can be done with the open folder. Nothing while the notes cannot be changed. */
-    fun bar(): List<BarAction> = if (folder?.access != Access.Full) emptyList() else listOf(
+    override fun bar(): List<BarAction> = if (folder?.access != Access.Full) emptyList() else listOf(
         BarAction(Icons.Outlined.Search, R.string.search_open) { browser.startSearch() },
         BarAction(Icons.AutoMirrored.Outlined.Sort, R.string.sort_title) { browser.isSorting = true },
         BarAction(Icons.Outlined.MoreVert, R.string.notes_more) { browser.isMenuOpen = true },
     )
-}
 
-/** Nobody knows how many there are in a store that does not open, and that is not none. */
-@Composable
-internal fun NotesView.title(): PageTitle {
-    val known = folder?.takeIf { it.access == Access.Full || it.access == Access.ReadOnly }
-    val isTop = folder?.isTop != false
-    return PageTitle(
-        if (isTop) stringResource(R.string.local_notes) else folder?.at?.name.orEmpty(), known?.let { notesCount(it.count) }.orEmpty(),
-        if (isTop) Icons.AutoMirrored.Outlined.StickyNote2 else Icons.Outlined.Folder, NotesAccent, MaterialShapes.Flower,
-    )
+    /** Nobody knows how many there are in a store that does not open, and that is not none. */
+    @Composable
+    override fun title(): PageTitle {
+        val known = folder?.takeIf { it.access == Access.Full || it.access == Access.ReadOnly }
+        val isTop = folder?.isTop != false
+        return PageTitle(
+            if (isTop) stringResource(R.string.local_notes) else folder?.at?.name.orEmpty(), known?.let { notesCount(it.count) }.orEmpty(),
+            if (isTop) Icons.AutoMirrored.Outlined.StickyNote2 else Icons.Outlined.Folder, NotesAccent, MaterialShapes.Flower,
+        )
+    }
+
+    @Composable override fun Selection(statusBar: Dp) = NotesSelection(this, statusBar)
+    @Composable override fun Page(top: Dp) = NotesList(this, top)
+    @Composable override fun BoxScope.Over(statusBar: Dp) = NotesOver(this@NotesView, statusBar)
+    @Composable override fun Search(statusBar: Dp) = NotesSearch(this, statusBar)
 }
 
 /** Stands in the place of the header while something is selected. */
 @Composable
-internal fun NotesSelection(view: NotesView, statusBar: Dp) {
+private fun NotesSelection(view: NotesView, statusBar: Dp) {
     val selected = view.browser.selected.orEmpty()
     val changes = view.browser.changes
     SelectionBar(selected.size, statusBar, view.browser::endSelection, listOf(
@@ -118,7 +127,7 @@ internal fun NotesSelection(view: NotesView, statusBar: Dp) {
 
 /** What the open folder holds. [top] is what the header covers. */
 @Composable
-internal fun NotesList(view: NotesView, top: Dp) {
+private fun NotesList(view: NotesView, top: Dp) {
     val browser = view.browser
     val folder = browser.folder
     // while the first answer is on its way there is nothing to say yet
@@ -137,7 +146,7 @@ internal fun NotesList(view: NotesView, top: Dp) {
 
 /** What lies over header and list: the menu, the button for a new note, what was done, and the windows. */
 @Composable
-internal fun BoxScope.NotesOver(view: NotesView, statusBar: Dp) {
+private fun BoxScope.NotesOver(view: NotesView, statusBar: Dp) {
     val browser = view.browser
     BackHandler(view.isSelecting || browser.folder?.isTop == false, view::back)
     browser.folder?.let { folder ->
@@ -157,7 +166,7 @@ internal fun BoxScope.NotesOver(view: NotesView, statusBar: Dp) {
 
 /** The search in all folders, a page of its own. */
 @Composable
-internal fun NotesSearch(view: NotesView, statusBar: Dp) {
+private fun NotesSearch(view: NotesView, statusBar: Dp) {
     val browser = view.browser
     LaunchedEffect(browser) { browser.search() }
     SearchPage(browser.query, browser.found, Search, statusBar, browser::endSearch, NoteHit::id, place = browser.searchPlace) { i, n, hit -> Box(Modifier.padding(bottom = 2.dp)) { NoteHitRow(hit, i, n) { view.actions.onNote(hit.id) } } }

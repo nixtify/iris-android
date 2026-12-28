@@ -95,11 +95,6 @@ class V2UiRenderTest {
         capture("editor-timer", compose.onNodeWithTag("library-window"))
         compose.runOnIdle { kind = EntryKind.LIST_ITEM }
         capture("library-lists", compose.onNodeWithTag("library-window"))
-        compose.onNodeWithTag("library-add").performClick()
-        compose.onNodeWithTag("entry-list-name").performTextClearance()
-        compose.onNodeWithTag("entry-list-name").performTextInput("Einkauf")
-        compose.onNodeWithTag("entry-title").performTextInput("Milch\nBrot\nÄpfel")
-        capture("editor-list", compose.onNodeWithTag("library-window"))
         compose.runOnIdle { kind = EntryKind.NOTE }
         compose.waitUntil(5000) { compose.onAllNodesWithTag("library-add").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("library-add").performClick()
@@ -262,21 +257,6 @@ class V2UiRenderTest {
             capture("mic-opening-%02d".format(frame), compose.onNodeWithTag("arc-animation"))
         }
     }
-    @Test fun multipleEntriesSaveTogetherAndTheNextEntryKeepsItsList() {
-        val lists = app.iris.lists.ListFixtures(context).apply { clear() }
-        val name = "Reisetest"
-        try {
-            compose.setContent { Theme { LocalLibraryScreen(EntryKind.LIST_ITEM, {}) } }
-            compose.onNodeWithTag("library-add").performClick()
-            compose.onNodeWithTag("entry-list-name").performTextClearance()
-            compose.onNodeWithTag("entry-list-name").performTextInput(name)
-            compose.onNodeWithTag("entry-title").performTextInput("Wasser\nBrot")
-            compose.onNodeWithTag("entry-save").performClick()
-            compose.waitUntil(5000) { lists.items().map { (list, item) -> list to item.title } == listOf(name to "Wasser", name to "Brot") }
-            compose.onNodeWithTag("library-add").performClick()
-            compose.onNodeWithTag("entry-list-name").assertTextContains(name, substring = true, ignoreCase = true)
-        } finally { lists.clear() }
-    }
     @Test fun cloudSelectsTheOriginalCandidateWithoutAHintHeading() {
         var picked: Clarifier.Offer? = null
         compose.setContent { Theme { Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -431,6 +411,8 @@ class V2UiRenderTest {
                 assertFalse("Notification action must fit in large German text", layouts.single().hasVisualOverflow)
             }
             capture("narrow-large-${target.name.lowercase()}", compose.onNodeWithTag("library-window"))
+            // a new list is named in a small window, not in the editor
+            if (target == EntryKind.LIST_ITEM) return@forEach
             compose.waitUntil(5000) { compose.onAllNodesWithTag("library-add").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag("library-add").performClick()
             val save = compose.onNodeWithTag("entry-save")

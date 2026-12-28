@@ -50,4 +50,42 @@
     <string name="tasks_sort_latest">Latest first</string>
     <string name="tasks_sort_most">Most important first</string>
     <string name="tasks_sort_least">Least important first</string>
+    <!-- Making and changing lists, sections and items. -->
+    <string name="tasks_new_list">New list</string>
+    <string name="tasks_name_color">Name and colour</string>
+    <string name="tasks_list_name">Name of the list</string>
+    <string name="tasks_new_section">New section</string>
+    <string name="tasks_section_name">Name of the section</string>
+    <string name="tasks_section_more">More for “%1$s”</string>
+    <string name="tasks_rename">Rename</string>
+    <string name="tasks_change">Change</string>
+    <string name="tasks_title">Title</string>
+    <string name="tasks_create">Create</string>
+    <string name="tasks_store">Save</string>
+    <string name="tasks_move_to">Move to …</string>
+    <string name="tasks_tick">Tick off</string>
+    <string name="tasks_untick">Open again</string>
+    <!-- The field at the bottom of a list, and the section that new items go to. -->
+    <string name="tasks_add_hint">New item</string>
+    <string name="tasks_add">Add</string>
+    <string name="tasks_add_to">To: %1$s</string>
+    <string name="tasks_no_section">No section</string>
+    <!-- Why it did not work. -->
+    <string name="tasks_list_taken">There is already a list “%1$s”.</string>
+    <string name="tasks_section_taken">There is already a section “%1$s” in this list.</string>
+    <string name="tasks_title_too_long">An item can have at most 500 characters.</string>
+    <plurals name="tasks_delete_list_holds"><item quantity="one">%1$d item is on this list. It is deleted too.</item><item quantity="other">%1$d items are on this list. They are deleted too.</item></plurals>
+    <plurals name="tasks_delete_section_holds"><item quantity="one">Its item stays on the list and moves to the top, above the sections.</item><item quantity="other">Its %1$d items stay on the list and move to the top, above the sections.</item></plurals>
+    <!-- At the bottom, with “Undo”. -->
+    <plurals name="tasks_items"><item quantity="one">%1$d item</item><item quantity="other">%1$d items</item></plurals>
+    <!-- Goes on after the title of a task: “Talk and 3 subtasks”. -->
+    <plurals name="tasks_and_subtasks"><item quantity="one">and %1$d subtask</item><item quantity="other">and %1$d subtasks</item></plurals>
+    <plurals name="tasks_did_tick"><item quantity="one">%1$d done</item><item quantity="other">%1$d done</item></plurals>
+    <plurals name="tasks_did_untick"><item quantity="one">%1$d open again</item><item quantity="other">%1$d open again</item></plurals>
+    <string name="tasks_did_create_list">List “%1$s” created</string>
+    <string name="tasks_did_create_section">Section “%1$s” created</string>
+    <string name="tasks_did_change">“%1$s” saved</string>
+    <string name="tasks_did_delete">%1$s deleted</string>
+    <string name="tasks_did_delete_list">List “%1$s” deleted</string>
+    <string name="tasks_did_delete_section">Section “%1$s” deleted, its items stay</string>
 </resources>

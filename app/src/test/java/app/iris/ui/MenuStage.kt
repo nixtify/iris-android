@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import app.iris.tasks.CoreTasks
 import app.iris.core.CoreBridge
 import app.iris.lists.ListFixtures
 import app.iris.local.EntryKind
@@ -36,7 +37,7 @@ import com.anisync.android.presentation.util.LocalAppSettings
 import com.anisync.android.ui.theme.AppTheme
 
 /** The two menus as the app shows them, over a store with invented entries. */
-class MenuStage(private val compose: ComposeContentTestRule, context: Application) {
+class MenuStage(private val compose: ComposeContentTestRule, private val context: Application) {
     private val settings = AppSettings(context)
     val store = LocalStore(context)
     internal val notes = NoteFixtures(context)
@@ -101,6 +102,7 @@ class MenuStage(private val compose: ComposeContentTestRule, context: Applicatio
                 EntryKind.LIST_ITEM, EntryKind.NOTE -> error("not an entry")
             }
         }
+    fun listId(name: String) = CoreTasks(context).lists().lists.first { it.name == name }.id
     fun clear() { notes.clear(); store.all().forEach { store.delete(it.id) } }
 
     fun has(tag: String): Boolean = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().any { it.layoutInfo.isPlaced }
