@@ -8,16 +8,16 @@ import androidx.annotation.VisibleForTesting
 import app.iris.log.IrisLog
 import kotlinx.coroutines.flow.MutableStateFlow
 
-/** A separate, versioned SQLite store; no destructive fallback or changes to other Iris databases. */
+/**
+ * The reminders and the timers, in a versioned SQLite store of their own; no destructive fallback or changes to other Iris databases. Rows of
+ * notes and lists are from before the core kept those (`CoreWorkspace`), and only move out.
+ */
 class LocalStore(context: Context) {
     private val db = helper(context.applicationContext)
     private val plan = RingPlan(context.applicationContext)
 
     fun all(kind: EntryKind? = null): List<LocalEntry> = query(kind?.let { "kind=?" }, kind?.let { arrayOf(it.name) })
     fun get(id: String): LocalEntry? = query("id=?", arrayOf(id)).firstOrNull()
-
-    /** The names of the lists that hold at least one entry, most used first. */
-    fun collections(): List<String> = all(EntryKind.LIST_ITEM).groupingBy { it.collection }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
 
     private fun query(where: String?, args: Array<String>?): List<LocalEntry> = synchronized(lock) {
         db.readableDatabase.query("entries", null, where, args, null, null,
@@ -49,12 +49,8 @@ class LocalStore(context: Context) {
     }
 
     fun put(entry: LocalEntry) = synchronized(lock) {
-        write(entry)
-        if (entry.kind in RINGING) mirror()
-    }
-    private fun write(entry: LocalEntry) {
-        // the core keeps the notes; one that is written here would be out of sight
-        require(entry.kind != EntryKind.NOTE)
+        // the core keeps everything else; what is written here would be out of sight
+        require(entry.kind in RINGING)
         require(entry.title.isNotBlank() && entry.title.length <= 500)
         require(entry.collection.length <= 100)
         val v = ContentValues().apply {
@@ -66,25 +62,19 @@ class LocalStore(context: Context) {
         val writable = db.writableDatabase
         if (writable.update("entries", v, "id=?", arrayOf(entry.id)) == 0) writable.insertOrThrow("entries", null, v)
         changes.value += 1
-    }
-    fun putAll(entries: List<LocalEntry>) = synchronized(lock) {
-        val writable = db.writableDatabase
-        writable.beginTransaction()
-        try { entries.forEach(::write); writable.setTransactionSuccessful() }
-        finally { writable.endTransaction() }
-        changes.value += 1
-        if (entries.any { it.kind in RINGING }) mirror()
+        mirror()
     }
     fun delete(id: String): Boolean = synchronized(lock) {
         (db.writableDatabase.delete("entries", "id=?", arrayOf(id)) > 0).also { if (it) { changes.value += 1; mirror() } }
     }
 
-    /** Old notes that the core has now: all of them go, or none. */
-    fun deleteNotes(ids: List<String>) = synchronized(lock) {
+    /** Old rows of [kind] that the core has now: all of them go, or none. */
+    fun deleteMoved(kind: EntryKind, ids: List<String>) = synchronized(lock) {
+        require(kind !in RINGING)
         val writable = db.writableDatabase
         writable.beginTransaction()
         try {
-            ids.forEach { writable.delete("entries", "id=? AND kind=?", arrayOf(it, EntryKind.NOTE.name)) }
+            ids.forEach { writable.delete("entries", "id=? AND kind=?", arrayOf(it, kind.name)) }
             writable.setTransactionSuccessful()
         } finally { writable.endTransaction() }
         changes.value += 1

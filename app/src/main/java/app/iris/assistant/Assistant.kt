@@ -266,7 +266,7 @@ class Assistant internal constructor(
                 // the words of other people: the history keeps the answer without them, and no log gets to see them
                 if (r.readOut) { log.action = PhoneLookup.READ_OUT; log.holds += Privacy.LOCAL }
                 val reply = Reply(r.text, ok = r.ok, card = r.entries.takeIf { it.isNotEmpty() }?.let { EntryCards.card(context, it, lang == "de", r.cardTitle) }).withCard(PermissionCards(context).ring(r.rings))
-                if (before != null && r.ok && r.skill in setOf("reminder", "lists")) return organizing.organizeNew(reply, before, askedAt, input, lang)
+                if (before != null && r.ok && r.skill == "reminder") return organizing.organizeNew(reply, before, askedAt, input, lang)
                 return reply
             }
         }

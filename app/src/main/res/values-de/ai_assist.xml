@@ -2,15 +2,13 @@
 <resources>
     <string name="ai_conversations_title">Gespräche</string>
     <string name="ai_conversations_desc">„Mir geht’s heute mies“ geht mit dem, was Iris über dich weiß, an die KI. „Hi“ und „Danke“ beantwortet Iris selbst.</string>
-    <string name="ai_section_organize">Erinnerungen, Aufgaben und Listen</string>
+    <string name="ai_section_organize">Erinnerungen und Listen</string>
     <string name="ai_organize_title">Einträge aufräumen</string>
-    <string name="ai_organize_desc">Neue Einträge bekommen einen klaren Titel und die passende Liste. Datum und Uhrzeit bleiben, wie du sie gesagt hast. Auch: „Ordne meine Erinnerungen“.</string>
+    <string name="ai_organize_desc">Neue Erinnerungen bekommen einen klaren Titel. Datum und Uhrzeit bleiben, wie du sie gesagt hast. Auch: „Ordne meine Erinnerungen“.</string>
     <string name="ai_organize_confirm_title">Vorher fragen</string>
     <string name="ai_organize_confirm_desc">Iris schlägt vor, du sagst Ja. Aus: Iris übernimmt den Vorschlag und sagt dir, was sie geändert hat.</string>
-    <string name="ai_new_lists_title">Neue Listen erlauben</string>
-    <string name="ai_new_lists_desc">Passt keine Liste, darf eine neue entstehen, etwa „Freizeit“.</string>
-    <string name="ai_rules_title">Eigene Sortierregeln</string>
-    <string name="ai_rules_desc">Zum Beispiel „Döner → Essen, Kino → Freizeit“.</string>
+    <string name="ai_rules_title">Eigene Regeln für Listen</string>
+    <string name="ai_rules_desc">Zum Beispiel „Döner → Essen, Kino → Freizeit“. Die KI bekommt sie mit jeder Anfrage.</string>
     <string name="ai_rules_hint">Deine Regeln</string>
     <string name="ai_rules_save">Speichern</string>
     <string name="memory_use_title">Gedächtnis nutzen</string>
@@ -29,7 +27,7 @@
     <string name="ai_consent_title">Fragen an %1$s senden?</string>
     <string name="ai_consent_again">Iris schickt der Online-KI jetzt mehr als bisher. Dein früheres Ja gilt dafür nicht, deshalb fragt sie noch einmal. Bei Nein bleibt die Online-KI aus.</string>
     <string name="ai_consent_what">Iris schickt dann an %1$s: deine Anfrage, bis zu zwölf frühere Nachrichten, was sie sich über dich gemerkt hat, und was sie für die Antwort auf dem Handy nachschlägt. Das können Termine, Stundenplan, Aufgaben, Erinnerungen, Notizen oder Namen aus deinen Kontakten sein, bei zwei gleichen auch die letzten Ziffern der Nummer.</string>
-    <string name="ai_consent_what_lumo">Iris schickt dann an %1$s: deine Frage und einmal pro Gespräch, was sie sich über dich gemerkt hat. Ist „Einträge aufräumen“ an, auch neue Erinnerungen und Listeneinträge.</string>
+    <string name="ai_consent_what_lumo">Iris schickt dann an %1$s: deine Frage und einmal pro Gespräch, was sie sich über dich gemerkt hat. Ist „Einträge aufräumen“ an, auch neue Erinnerungen.</string>
     <string name="ai_consent_what_research">Iris formuliert dann die Wissensfrage und schickt nur sie an %1$s, bei einer Nachfrage auch die Frage davor. Dein Gedächtnis und der Verlauf werden nicht angehängt. Was die Frage zum Verstehen braucht, etwa ein Ort, kann aber darin stehen.</string>
     <string name="ai_consent_clear_text">Namen, Orte und Nummern darin gehen im Klartext mit.</string>
     <string name="ai_consent_names_hidden">Namen aus deinen Kontakten, deine Wetter-Orte und Nummern ersetzt Iris durch Platzhalter, wo sie sie erkennt. Alles andere geht im Klartext mit, auch Namen in Terminen, Aufgaben, Listen und Erinnerungen.</string>
@@ -84,7 +82,7 @@
     <string name="ai_hide_names_desc">Die KI liest [Kontakt\u00A01], du siehst den echten Namen.</string>
     <string name="ai_hide_names_limits">Iris ersetzt Namen aus deinen Kontakten, deine Wetter-Orte, Telefonnummern, Mailadressen und Kontonummern. Das ist ein bisschen Vorsicht, keine Anonymität: Termine, Aufgaben, Listen, Erinnerungen und Schule gehen im Klartext mit, ebenso Namen, die nicht in deinen Kontakten stehen oder ganz anders geschrieben sind. Die Recherche-KI bekommt den echten Namen, wenn eine Frage davon handelt. „Einträge aufräumen“ ruht so lange.</string>
     <string name="ai_hide_names_talks">„Namen und Orte ersetzen“ ist an, wirkt bei diesem Modell aber nicht: Namen gehen im Klartext mit.</string>
-    <string name="ai_organize_paused">Das Aufräumen ruht, solange „Namen und Orte ersetzen“ an ist, denn hier würde die KI die echten Namen lesen. „Ordne meine Notizen“ kannst du trotzdem sagen.</string>
+    <string name="ai_organize_paused">Das Aufräumen ruht, solange „Namen und Orte ersetzen“ an ist, denn hier würde die KI die echten Namen lesen. „Ordne meine Listen“ kannst du trotzdem sagen.</string>
     <string name="ai_hide_names_no_contacts">Kein Zugriff auf deine Kontakte</string>
     <string name="ai_hide_names_no_contacts_desc">Ohne ihn kennt Iris die Namen nicht und schickt sie im Klartext. Tippe zum Erlauben.</string>
 

@@ -56,16 +56,13 @@ object IrisCloudPreferences {
     fun denyDataCollection(context: Context): Boolean = prefs(context).getBoolean("or-deny", true)
     fun setDenyDataCollection(context: Context, value: Boolean) { prefs(context).edit().putBoolean("or-deny", value).apply() }
 
-    /** The online AI tidies up new reminders, tasks, notes and list items (title, list). On by default; needs the consent above. */
+    /** The online AI gives new reminders a clean title. On by default; needs the consent above. */
     fun aiOrganize(context: Context): Boolean = prefs(context).getBoolean("ai-organize", true)
     fun setAiOrganize(context: Context, value: Boolean) { prefs(context).edit().putBoolean("ai-organize", value).apply() }
-    /** Iris asks before taking over the AI's title and list. On by default. */
+    /** Iris asks before taking over the AI's title. On by default. */
     fun aiOrganizeConfirm(context: Context): Boolean = prefs(context).getBoolean("ai-organize-confirm", true)
     fun setAiOrganizeConfirm(context: Context, value: Boolean) { prefs(context).edit().putBoolean("ai-organize-confirm", value).apply() }
-    /** The AI may put an item into a list that does not exist yet ("Freizeit"). On by default. */
-    fun aiNewLists(context: Context): Boolean = prefs(context).getBoolean("ai-new-lists", true)
-    fun setAiNewLists(context: Context, value: Boolean) { prefs(context).edit().putBoolean("ai-new-lists", value).apply() }
-    /** The user's own sorting rules, given to the AI as they are ("Döner → Essen"). */
+    /** The user's own rules for lists, given to the AI as they are ("Döner → Essen"). */
     fun aiRules(context: Context): String = prefs(context).getString("ai-rules", "").orEmpty()
     fun setAiRules(context: Context, value: String) { prefs(context).edit().putString("ai-rules", value.take(600)).apply() }
 

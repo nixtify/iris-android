@@ -87,7 +87,7 @@ class V2UiRenderTestTurnedSettings {
 
     @Test fun theRulesForSorting() {
         showTheAi()
-        compose.onNodeWithText("Eigene Sortierregeln").performClick(); settle()
+        compose.onNodeWithText("Eigene Regeln für Listen").performClick(); settle()
         writeAndTurn("Deine Regeln", "Obst kommt immer auf die Einkaufsliste")
         assertEquals("nothing is saved by turning", "", IrisCloudPreferences.aiRules(context))
         compose.onNodeWithText("Speichern").performClick(); settle()

@@ -9,6 +9,7 @@ import app.iris.agent.FakeModel
 import app.iris.assistant.Assistant
 import app.iris.assistant.ChatCard
 import app.iris.assistant.Reply
+import app.iris.lists.ListFixtures
 import app.iris.local.EntryKind
 import app.iris.local.LocalStore
 import app.iris.local.Phone.alarms
@@ -110,7 +111,7 @@ class AgentRingTest {
 
     @Test fun whatWasAllowedMeanwhileNeedsNoCard() {
         model.calls(timer)
-        model.calls("list_add" to JSONObject().put("list", "Einkauf").put("items", org.json.JSONArray(listOf("Tee"))))
+        model.calls("list_add" to ListFixtures.added("Einkauf", "Tee"))
         model.says("Probier es noch einmal.")
         // the timer is refused in the first round; by the time the list is written the user has allowed it
         model.onRequest = { if (model.asked.size == 2) allowNotifications(context) }

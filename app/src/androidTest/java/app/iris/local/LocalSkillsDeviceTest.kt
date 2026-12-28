@@ -14,7 +14,7 @@ class LocalSkillsDeviceTest {
 
     @Test fun createEditReadDeleteKeepsTheSameId() {
         val store = LocalStore(context)
-        val entry = LocalEntry(kind = EntryKind.LIST_ITEM, title = "native storage fixture", collection = "fixture")
+        val entry = LocalEntry(kind = EntryKind.REMINDER, title = "native storage fixture")
         try {
             store.put(entry)
             assertEquals(entry, LocalStore(context).get(entry.id))

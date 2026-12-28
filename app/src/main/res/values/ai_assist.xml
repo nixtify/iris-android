@@ -2,15 +2,13 @@
 <resources>
     <string name="ai_conversations_title">Conversations</string>
     <string name="ai_conversations_desc">“I feel awful today” goes to the AI with what Iris knows about you. Iris answers “hi” and “thanks” herself.</string>
-    <string name="ai_section_organize">Reminders, tasks and lists</string>
+    <string name="ai_section_organize">Reminders and lists</string>
     <string name="ai_organize_title">Tidy up entries</string>
-    <string name="ai_organize_desc">New entries get a clear title and the right list. Date and time stay as you said them. Also: “Sort my reminders”.</string>
+    <string name="ai_organize_desc">New reminders get a clear title. Date and time stay as you said them. Also: “Sort my reminders”.</string>
     <string name="ai_organize_confirm_title">Ask first</string>
     <string name="ai_organize_confirm_desc">Iris proposes, you say yes. Off: Iris takes the proposal and tells you what she changed.</string>
-    <string name="ai_new_lists_title">Allow new lists</string>
-    <string name="ai_new_lists_desc">If no list fits, a new one may be made, such as “Leisure”.</string>
-    <string name="ai_rules_title">Your own sorting rules</string>
-    <string name="ai_rules_desc">For example “kebab → food, cinema → leisure”.</string>
+    <string name="ai_rules_title">Your own rules for lists</string>
+    <string name="ai_rules_desc">For example “kebab → food, cinema → leisure”. The AI gets them with every request.</string>
     <string name="ai_rules_hint">Your rules</string>
     <string name="ai_rules_save">Save</string>
     <string name="memory_use_title">Use memory</string>
@@ -29,7 +27,7 @@
     <string name="ai_consent_title">Send questions to %1$s?</string>
     <string name="ai_consent_again">Iris now sends the online AI more than before. Your earlier yes does not cover that, so she asks once more. If you say no, the online AI stays off.</string>
     <string name="ai_consent_what">Iris will then send to %1$s: your request, up to twelve earlier messages, what she remembers about you, and what she looks up on the phone for the answer. That can be appointments, your timetable, tasks, reminders, notes or names from your contacts, and for two of the same name also the last digits of the number.</string>
-    <string name="ai_consent_what_lumo">Iris will then send to %1$s: your question and, once per conversation, what she remembers about you. With “Tidy up entries” on, also new reminders and list items.</string>
+    <string name="ai_consent_what_lumo">Iris will then send to %1$s: your question and, once per conversation, what she remembers about you. With “Tidy up entries” on, also new reminders.</string>
     <string name="ai_consent_what_research">Iris will then send to %1$s only the knowledge question as she words it, and with a follow-up also the question before it. Your memory and the conversation are not attached. What the question needs to make sense, such as a place, may be part of it.</string>
     <string name="ai_consent_clear_text">Names, places and numbers in it are sent as they are.</string>
     <string name="ai_consent_names_hidden">Iris replaces names from your contacts, your weather places and numbers with placeholders where she recognises them. Everything else is sent as it is, including names in appointments, tasks, lists and reminders.</string>
@@ -84,7 +82,7 @@
     <string name="ai_hide_names_desc">The AI reads [Contact\u00A01], you see the real name.</string>
     <string name="ai_hide_names_limits">Iris replaces names from your contacts, your weather places, phone numbers, email addresses and account numbers. This is a little caution, not anonymity: appointments, tasks, lists, reminders and school are sent as they are, and so are names that are not in your contacts or are spelled very differently. The research AI gets the real name when a question is about it. “Tidy up entries” is paused meanwhile.</string>
     <string name="ai_hide_names_talks">“Replace names and places” is on but has no effect with this model: names are sent as they are.</string>
-    <string name="ai_organize_paused">Tidying up is paused while “Replace names and places” is on, because here the AI would read the real names. You can still say “Sort my notes”.</string>
+    <string name="ai_organize_paused">Tidying up is paused while “Replace names and places” is on, because here the AI would read the real names. You can still say “Sort my lists”.</string>
     <string name="ai_hide_names_no_contacts">No access to your contacts</string>
     <string name="ai_hide_names_no_contacts_desc">Without it, Iris does not know the names and sends them as they are. Tap to allow.</string>
 

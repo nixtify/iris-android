@@ -61,7 +61,6 @@ class TakeoverTest {
         val rest = listOf(
             LocalEntry(id = "r", kind = EntryKind.REMINDER, title = "Müll", dueAt = 4_000_000_000_000),
             LocalEntry(id = "t", kind = EntryKind.TIMER, title = "Tee", dueAt = 4_000_000_000_000, durationMs = 60_000),
-            LocalEntry(id = "l", kind = EntryKind.LIST_ITEM, title = "Milch", collection = "Einkauf"),
         )
         rest.forEach(notes.store::put)
         val before = notes.store.all().toSet()
@@ -78,7 +77,7 @@ class TakeoverTest {
                 assertEquals(Access.ReadOnly, shown.access)
                 assertEquals(texts.size, shown.notes.size)
                 assertEquals(texts, shown.notes.map { it.text }.toSet())
-                assertNull("nobody may change notes that are in two places", CoreWorkspace.ready(context))
+                assertNull("nobody may change notes that are in two places", CoreWorkspace.ready(context, CoreWorkspace.Part.Notes))
                 restart()
             }
             assertEquals(4, notes.oldRows().size)
@@ -139,8 +138,8 @@ class TakeoverTest {
         assertEquals(listOf("a"), notes.oldRows())
     }
 
-    @Test fun theOldTableTakesNoNoteAnyMore() {
-        assertThrows(IllegalArgumentException::class.java) { notes.store.put(LocalEntry(kind = EntryKind.NOTE, title = "Verirrt")) }
+    @Test fun theOldTableTakesNoNoteAndNoListEntryAnyMore() {
+        for (kind in listOf(EntryKind.NOTE, EntryKind.LIST_ITEM)) assertThrows(IllegalArgumentException::class.java) { notes.store.put(LocalEntry(kind = kind, title = "Verirrt")) }
         assertTrue(notes.oldRows().isEmpty())
     }
 
