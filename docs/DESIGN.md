@@ -720,7 +720,7 @@ oder einem Symbol festzumachen.
 | Ansichten in der Vorschau | neu | 2.10 |
 | `DialItem` (Regler mit benannten Stufen) | Bestand | 1.13c |
 | Unterseiten der Einstellungen mit Farbe und Symbol | Bestand: `SettingsScreenScaffold` mit `partOf`; ohne findet es das Aussehen über den Titel der Seite | 1.13c |
-| Snackbar auf Einstellungsseiten ("Rückgängig", "Jetzt verwenden") | im Gerüst `SettingsScreenScaffold` (`bar`); Löschen mit "Rückgängig" über `UndoBar`; "Jetzt verwenden" kommt mit 1.21 | 1.24, 1.13c |
+| Snackbar auf Einstellungsseiten ("Rückgängig", "Jetzt verwenden") | im Gerüst `SettingsScreenScaffold` (`bar`); Löschen mit "Rückgängig" über `UndoBar`; "Jetzt verwenden" über die Snackbar der Seite Persönlichkeit | 1.24, 1.13c, 1.21 |
 | `FormatBar` (Leiste über der Tastatur) | steht, Teil von `NoteTextView` | 2.3b |
 | `TaskRow`, `taskLines`, `taskOverview`, `TaskColorChoice`, `TaskSort` (`app.iris.tasks`) | stehen, noch auf keiner Seite | 2.5a |
 | `SortSheet`, `SearchPage`, `SelectionBar`, `DayWords` (`app.iris.ui.list`, für Notizen und Aufgaben) | Bestand, auf der Notizseite | 2.3a |

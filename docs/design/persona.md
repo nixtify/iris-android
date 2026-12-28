@@ -79,8 +79,9 @@ machen einen Regler auf 320 dp mit 160 % Schrift rund 600 dp hoch. Das ist lang,
 - Der Anfangsbuchstabe sitzt in einer Form in `primaryContainer`. Bilder aus dem Paket zeigt die App nicht.
 - Der Name des Charakters steht nur auf dieser Seite. Die App, der Kopf und das Aktivierungswort heißen weiter "Iris"
   [vorläufig 10].
-- "Importieren" und "Vorlage kopieren" stehen unter der Liste [neu: 1.21]. Löschen: Wischen nach `SwipeToDelete` mit
-  Frage, nur bei importierten, dazu die TalkBack-Aktion.
+- "Importieren" und "Vorlage kopieren" stehen unter der Liste. "Importieren" öffnet eine zweite Auswahl: "Datei wählen"
+  oder "Aus der Zwischenablage einfügen". Steht dort nichts oder ist die Datei kein Text, sagt das eine Snackbar.
+  Löschen: Wischen nach `SwipeToDelete` mit Frage, nur bei importierten, dazu die TalkBack-Aktion.
 
 **Text ansehen** ist eine eigene Seite: ein Block je Teil, in der Reihenfolge, in der er ans Modell geht, mit dem Dienst im
 Untertitel. Beschreibungen und Beispiele stehen hier nicht, sie gehen nicht ans Modell. Der Text ist markierbar, aber
@@ -94,18 +95,24 @@ Grenze prüft, und sie stimmt bei jeder Stellung. Darum steht "höchstens" davor
 ändert: bis zu zwei Einstellungen mit Namen, sonst die Anzahl. Steht alles auf Standard, ist die Zeile gesperrt und sagt das. Die Anrede
 zählt mit.
 
-**Vor dem Übernehmen** [neu: 1.21]:
+**Vor dem Übernehmen** (`PersonaImportScreen`):
 
 - Eine ganze Seite, kein Fenster unten, denn hier soll gelesen werden. Alle Stufen aller Regler stehen da, die
-  Standardstufe ist benannt. Unter dem Text ans Modell steht klein "Nur im Menü:" mit Beschreibung und Beispiel, denn auch
-  das ist fremder Text, der später in der App steht. Nichts ist eingeklappt oder gekürzt: Was die Person nicht sieht, kann
-  sie nicht beurteilen.
-- Der Warnhinweis steht über dem Text. Die Knöpfe kleben unten, "Abbrechen" links, "Übernehmen" rechts, je 56 dp.
+  Standardstufe ist benannt. Unter dem Text ans Modell steht klein "Nur im Menü:" mit Beschreibung und Beispiel, denn
+  auch das ist fremder Text, der später in der App steht. Bringt der Charakter mehrere Sprachen mit, folgt je Sprache
+  ein Abschnitt ("Der ganze Text · Englisch"), denn beim Wechsel der Handysprache spricht die andere. Nichts ist
+  eingeklappt oder gekürzt: Was die Person nicht sieht, kann sie nicht beurteilen.
+- Der Titel fragt "Juno übernehmen?" oder "Juno ersetzen?". Er darf bis zu drei Zeilen lang werden (`OrionPageHero`), sonst
+  fehlt bei großer Schrift das Verb.
+- Darf der Charakter auf einer Stufe etwas ablehnen, steht das unter dieser Stufe. Den Satz gibt die App vor, nicht der Text.
+- Der Warnhinweis steht über dem Text. Unter dem Text steht, welche Regeln trotzdem gelten. Die Knöpfe kleben unten
+  (`bottom` im `SettingsScreenScaffold`), "Abbrechen" links, "Übernehmen" rechts, je 56 dp; bei großer Schrift untereinander,
+  "Übernehmen" oben.
 - Beim Ersetzen steht je Block der alte Text durchgestrichen über dem neuen, mit den Zeichen aus `DESIGN.md`, Abschnitt 7.
   Fallen Stellungen auf Standard zurück, nennt eine Zeile über dem Text die Regler: "Tempo geht auf Standard zurück, weil
   sich die Stufen geändert haben."
-- Fehler ersetzen den Text durch eine Liste: je Zeile Regler, Stufe und ein Satz, was nicht stimmt. "Kopieren" steht
-  darunter, "Übernehmen" fehlt.
+- Fehler ersetzen den Text durch eine Liste ("Noch nicht fertig"): je Zeile Regler, Stufe und ein Satz, was nicht stimmt,
+  alle auf einmal, höchstens 20. "Kopieren" steht darunter, "Übernehmen" fehlt.
 - Danach meldet eine Snackbar "Juno ist übernommen" mit "Jetzt verwenden".
 
 ## Besondere Zustände

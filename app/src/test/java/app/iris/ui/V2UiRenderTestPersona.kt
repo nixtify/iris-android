@@ -44,6 +44,7 @@ import app.iris.persona.PersonaSetting
 import app.iris.persona.PersonaSetting.Position
 import app.iris.persona.Personas
 import app.iris.ui.persona.PersonaAction
+import app.iris.ui.persona.PersonaImportViewModel
 import app.iris.ui.persona.PersonaScreen
 import app.iris.ui.persona.PersonaTextScreen
 import app.iris.ui.persona.PersonaViewModel
@@ -81,7 +82,7 @@ class V2UiRenderTestPersona {
     @Before fun setUp() { Locale.setDefault(Locale.GERMAN); model.connect() }
     @After fun tearDown() { model.disconnect(); Locale.setDefault(Locale.GERMAN); context.getSharedPreferences("iris-persona", Context.MODE_PRIVATE).edit().clear().commit() }
 
-    private fun shipped() = Personas.load(Locale.getDefault().language)
+    private fun shipped() = Personas.load(context, Locale.getDefault().language)
 
     private fun open(personas: Personas = shipped(), dark: Boolean = false) {
         val page = PersonaViewModel(context) { personas }
@@ -91,7 +92,7 @@ class V2UiRenderTestPersona {
                 app.iris.ui.motion.ProvideMotionLevel {
                     com.anisync.android.ui.theme.AppTheme(darkTheme = dark, dynamicColor = false) {
                         Surface(color = MaterialTheme.colorScheme.background) {
-                            if (text) PersonaTextScreen({}, viewModel = page) else PersonaScreen({}, { opened = "ai" }, { opened = "text" }, viewModel = page)
+                            if (text) PersonaTextScreen({}, viewModel = page) else PersonaScreen({}, { opened = "ai" }, { opened = "text" }, viewModel = page, importer = PersonaImportViewModel(context))
                         }
                     }
                 }
@@ -273,7 +274,7 @@ class V2UiRenderTestPersona {
 
     /** The words come from the core, so the page has to ask it again when it comes back in another language. */
     @Test fun theSlidersFollowTheSystemLanguage() {
-        val page = PersonaViewModel(context, Personas::load)
+        val page = PersonaViewModel(context) { Personas.load(context, it) }
         fun shown() = (page.state.value as? app.iris.ui.persona.PersonaUiState)?.persona?.dials?.map { it.label }
         for (language in listOf(Locale.GERMAN, Locale.ENGLISH)) {
             Locale.setDefault(language); page.onAction(PersonaAction.Refresh)
