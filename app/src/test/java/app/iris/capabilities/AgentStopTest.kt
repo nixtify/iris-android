@@ -210,20 +210,20 @@ class AgentStopTest {
         assertEquals("Paris.", answer())
     }
 
-    /** The ones without a capability too, and what takes the screen no longer shows its card in the line that follows. */
+    /** What takes the screen no longer shows its card in the line that follows. */
     @Test fun aTurnThatIsOverBeginsAndShowsNothing() {
         val seen = mutableListOf<ChatCard>()
-        val actions = HostActions(context, capabilities = lazyOf(Capabilities(setOf(ExampleCapability("app.open") { begun += "app.open"; HostResult.Ok() }))))
+        val actions = HostActions(context, capabilities = lazyOf(Capabilities(setOf(effect("app.open"), lookup("battery.show") { false }))))
         val turn = HostTurn(context, "de", object : TurnView {
             override fun status(text: String?) = Unit
             override fun leaving(card: ChatCard) { seen += card }
         })
         actions.turn = turn
-        assertTrue(JSONObject(actions.call("memory.recall", "{}")).getBoolean("ok"))
+        assertTrue(JSONObject(actions.call("battery.show", "{}")).getBoolean("ok"))
         turn.stop()
-        for (action in listOf("memory.recall", "app.open")) assertEquals(action, """{"ok":false,"error":"failed"}""", actions.call(action, "{}"))
+        for (action in listOf("battery.show", "app.open")) assertEquals(action, """{"ok":false,"error":"failed"}""", actions.call(action, "{}"))
         turn.leave(listOf(ChatCard.OpenedApp("Galerie", "example.gallery", null)))
-        assertEquals(emptyList<String>() to emptyList<ChatCard>(), begun.toList() to seen)
+        assertEquals(listOf("battery.show") to emptyList<ChatCard>(), begun.toList() to seen)
     }
 
     /** What was done stands in the core's account of the turn, although the turn is over; an ended lookup is a failure there. */

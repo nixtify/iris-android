@@ -4,12 +4,13 @@ import android.content.Context
 import android.database.Cursor
 import android.net.Uri
 import app.iris.assistant.ChatCard
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import java.util.Locale
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlin.math.max
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -49,8 +50,11 @@ sealed interface TrackerData<out T> {
  *
  * The shows are drawn as a list with covers; tapping one opens the tracker's own page for it (the web address the tracker
  * reports, which the tracker app handles itself).
+ *
+ * The capabilities share one, because it counts the changes of the last hour.
  */
-class TrackerService(private val context: Context) {
+@Singleton
+class TrackerService @Inject constructor(@ApplicationContext private val context: Context) {
 
     /** The authority of the first installed tracker that offers the interface, or null. */
     fun authority(): String? {
@@ -229,12 +233,11 @@ class TrackerService(private val context: Context) {
 
     private fun calendarListAnswer(rows: List<AiringItem>, all: Boolean, label: String, locale: Locale, from: LocalDate, toExclusive: LocalDate, yes: Boolean = false): Answer {
         val en = locale.language != "de"
-        val shown = rows.take(MAX_ITEMS)
-        val items = shown.map { Item(it.title, "${episodeLabel(it.episode, en)} · ${dayTimeIf(it.airingAt, locale, toExclusive.isAfter(from.plusDays(1)))}${shiftNote(it.airingAt, it.previousAiringAt, it.source, locale)}", it.cover, it.url) }
+        val card = TrackerCards(context, locale).airing(rows, label.replaceFirstChar { it.uppercase() }, withDay = toExclusive.isAfter(from.plusDays(1)))
         val head = if (yes) (if (en) "Yes, ${rows.size} more: " else "Ja, noch ${rows.size}:") else if (all) (if (en) "${rows.size} in the calendar $label:" else "${rows.size} im Kalender $label:") else (if (en) "${rows.size} from your list $label:" else "${rows.size} aus deiner Liste $label:")
-        val spoken = spokenList(rows.map { it.english to timeOfSpoken(it.airingAt, locale) }, en)
-        return Answer(head, mediaList(label.replaceFirstChar { it.uppercase() }, items, (rows.size - shown.size).coerceAtLeast(0)), "$label: $spoken",
-            shown = animeShown(shown.map { AnimeRow(it.id, it.title, null, it.episode, it.airingAt) }, locale))
+        val spoken = spokenList(rows.map { it.english to timeOf(it.airingAt, locale) }, en)
+        return Answer(head, card, "$label: $spoken",
+            shown = animeShown(rows.take(MAX_ITEMS).map { AnimeRow(it.id, it.title, null, it.episode, it.airingAt) }, locale))
     }
 
     /** Shows whose release time was moved (by an extension refresh or AniList), so the user can see what shifted. */
@@ -246,8 +249,7 @@ class TrackerService(private val context: Context) {
                 if (moved.isEmpty()) Answer(
                     if (en) "Nothing on your list has been moved. If you expect a change, ask me to refresh the tracker." else "Bei nichts auf deiner Liste wurde etwas verschoben. Wenn du eine Änderung erwartest, bitte mich, den Tracker zu aktualisieren.", null, null,
                 ) else {
-                    val items = moved.take(MAX_ITEMS).map { Item(it.title, "${episodeLabel(it.nextEpisode ?: (it.progress + 1), en)} · ${dayTime(it.nextAiringAt!!, locale)}${shiftNote(it.nextAiringAt, it.previousAiringAt, it.source, locale)}", it.cover, it.url) }
-                    Answer(if (en) "${moved.size} release time(s) moved:" else "${moved.size} Erscheinungszeit(en) verschoben:", mediaList(if (en) "Moved" else "Verschoben", items), spokenList(moved.map { it.english to dayTime(it.nextAiringAt!!, locale) }, en))
+                    Answer(if (en) "${moved.size} release time(s) moved:" else "${moved.size} Erscheinungszeit(en) verschoben:", TrackerCards(context, locale).moved(moved), spokenList(moved.map { it.english to dayTime(it.nextAiringAt!!, locale) }, en))
                 }
             }
             else -> failure(r, en)
@@ -268,39 +270,7 @@ class TrackerService(private val context: Context) {
         source = c.str("release_source"), previousAiringAt = c.long("previous_airing_at"),
     )
 
-    private fun dayTimeIf(epoch: Long, locale: Locale, withDay: Boolean) = if (withDay) dayTime(epoch, locale) else timeOf(epoch, locale)
-
-    /** " · verschoben (vorher Mi 18:00)" when the time moved; the source is named when an extension supplied it. */
-    private fun shiftNote(at: Long, previous: Long?, source: String?, locale: Locale): String {
-        val en = locale.language != "de"
-        val moved = if (previous != null && previous != at) (if (en) " · moved (was ${dayTime(previous, locale)})" else " · verschoben (vorher ${dayTime(previous, locale)})") else ""
-        val ext = if (source?.startsWith("extension:") == true) (if (en) " · extension time" else " · Zeit der Erweiterung") else ""
-        return moved + ext
-    }
-
     // --- answers ---------------------------------------------------------------------------------
-
-    /** What airs between [from] and [to] on the user's list. [label] is the day as said ("today"). */
-    suspend fun airingAnswer(from: Instant, to: Instant, label: String, locale: Locale, onlyMine: Boolean = true): Answer {
-        val en = locale.language != "de"
-        return when (val r = airing(from, to, onlyMine)) {
-            is TrackerData.Ok -> {
-                val shown = r.value.filter { !onlyMine || watched(it) }
-                if (shown.isEmpty()) Answer(
-                    trackerString(locale, com.anisync.android.R.string.tracker_no_known_airing, label), null, null,
-                ) else {
-                    val items = shown.take(MAX_ITEMS).map { Item(it.title, "${episodeLabel(it.episode, en)} · ${timeOf(it.airingAt, locale)}", it.cover, it.url) }
-                    val spoken = spokenList(shown.map { it.english to "${timeOfSpoken(it.airingAt, locale)}" }, en)
-                    Answer(
-                        if (en) "${shown.size} from your list airs $label:" else "${shown.size} aus deiner Liste erscheint $label:",
-                        mediaList(label.replaceFirstChar { it.uppercase() }, items, (shown.size - MAX_ITEMS).coerceAtLeast(0)),
-                        (if (en) "$label: " else "$label: ") + spoken,
-                    )
-                }
-            }
-            else -> failure(r, en)
-        }
-    }
 
     /** Shows the user has aired episodes waiting for. */
     suspend fun behindAnswer(locale: Locale): Answer {
@@ -312,12 +282,9 @@ class TrackerService(private val context: Context) {
                 if (behind.isEmpty()) Answer(
                     if (en) "You are caught up on everything you are watching." else "Du bist bei allem, was du schaust, auf dem neuesten Stand.", null, null,
                 ) else {
-                    val items = behind.take(MAX_ITEMS).map {
-                        Item(it.title, if (en) "Episode ${it.progress + 1} next · ${it.behindBy} behind" else "Als Nächstes Folge ${it.progress + 1} · ${it.behindBy} im Rückstand", it.cover, it.url)
-                    }
                     Answer(
                         if (en) "You have ${behind.size} to catch up on:" else "Bei ${behind.size} bist du noch im Rückstand:",
-                        mediaList(if (en) "Behind" else "Im Rückstand", items, (behind.size - MAX_ITEMS).coerceAtLeast(0)),
+                        TrackerCards(context, locale).behind(behind),
                         spokenBehind(behind, en),
                         shown = animeShown(behind.take(MAX_ITEMS).map { AnimeRow(it.id, it.title, it.progress, it.progress + 1, null) }, locale),
                     )
@@ -331,14 +298,15 @@ class TrackerService(private val context: Context) {
     suspend fun nextAnswer(locale: Locale): Answer {
         val en = locale.language != "de"
         val now = Instant.now()
+        val cards = TrackerCards(context, locale)
         return when (val r = airing(now, now.plusSeconds(14 * 86_400L), true)) {
             is TrackerData.Ok -> {
                 val next = r.value.firstOrNull(::watched)
                 if (next == null) Answer(trackerString(locale, com.anisync.android.R.string.tracker_no_known_next), null, null)
                 else Answer(
                     if (en) "Next up:" else "Als Nächstes:",
-                    mediaList(if (en) "Next episode" else "Nächste Folge", listOf(Item(next.title, "${episodeLabel(next.episode, en)} · ${dayTime(next.airingAt, locale)}", next.cover, next.url))),
-                    next.english?.let { "$it, ${episodeLabel(next.episode, en)}, ${dayTime(next.airingAt, locale)}" },
+                    cards.next(next),
+                    next.english?.let { "$it, ${cards.episode(next.episode)}, ${dayTime(next.airingAt, locale)}" },
                     shown = animeShown(listOf(AnimeRow(next.id, next.title, null, next.episode, next.airingAt)), locale),
                 )
             }
@@ -361,14 +329,15 @@ class TrackerService(private val context: Context) {
         )
         val hit = airing.firstOrNull { it.english == best || it.romaji == best }
         val w = watching.firstOrNull { it.english == best || it.romaji == best }
+        val cards = TrackerCards(context, locale)
         val item = when {
-            hit != null -> Item(hit.title, "${episodeLabel(hit.episode, en)} · ${dayTime(hit.airingAt, locale)}", hit.cover, hit.url)
-            w?.nextAiringAt != null -> Item(w.title, "${episodeLabel(w.nextEpisode ?: (w.progress + 1), en)} · ${dayTime(w.nextAiringAt, locale)}", w.cover, w.url)
+            hit != null -> cards.upcoming(hit)
+            w?.nextAiringAt != null -> cards.upcoming(w)
             else -> return Answer(if (en) "I found $best, but no upcoming episode is scheduled." else "Ich habe $best gefunden, aber es ist keine Folge angesetzt.", null, null)
         }
         return Answer(
             if (en) "I think you mean ${item.title}:" else "Ich glaube, du meinst ${item.title}:",
-            mediaList(if (en) "Release" else "Erscheinung", listOf(item)),
+            cards.release(item),
             (hit?.english ?: w?.english)?.let { "$it, ${item.subtitle}" },
         )
     }
@@ -388,30 +357,14 @@ class TrackerService(private val context: Context) {
         }, null, null, ok = false,
     )
 
-    data class Item(val title: String, val subtitle: String, val cover: String?, val url: String?) {
-        fun card() = ChatCard.MediaList.Item(title, subtitle, cover, url)
-    }
-
     class Answer(val text: String, val card: ChatCard?, val spoken: String?, val ok: Boolean = true, val shown: org.stypox.dicio.iris.dialog.ShownList? = null)
 
     private fun trackerString(locale: Locale, id: Int, vararg args: Any): String = context.createConfigurationContext(
         android.content.res.Configuration(context.resources.configuration).apply { setLocale(locale) },
     ).getString(id, *args)
 
-    private fun mediaList(title: String, items: List<Item>, more: Int = 0) = ChatCard.MediaList(title, items.map { it.card() }, more)
-
-    private fun episodeLabel(n: Int, en: Boolean) = if (en) "Episode $n" else "Folge $n"
-    private fun timeOf(epoch: Long, locale: Locale) = ClockFormat.formatter(context, locale).format(Instant.ofEpochSecond(epoch).atZone(ZoneId.systemDefault()))
-    private fun timeOfSpoken(epoch: Long, locale: Locale) = timeOf(epoch, locale)
-    private fun dayTime(epoch: Long, locale: Locale): String {
-        val z = Instant.ofEpochSecond(epoch).atZone(ZoneId.systemDefault())
-        val day = when (z.toLocalDate()) {
-            LocalDate.now() -> if (locale.language == "de") "heute" else "today"
-            LocalDate.now().plusDays(1) -> if (locale.language == "de") "morgen" else "tomorrow"
-            else -> z.format(DateTimeFormatter.ofPattern("EEEE d. MMM", locale))
-        }
-        return "$day ${timeOf(epoch, locale)}"
-    }
+    private fun timeOf(epoch: Long, locale: Locale) = TrackerCards(context, locale).time(epoch)
+    private fun dayTime(epoch: Long, locale: Locale) = TrackerCards(context, locale).dayTime(epoch)
 
     /** Only English titles are read out, because the voice garbles the Japanese ones; with none, only the count. */
     private fun spokenList(entries: List<Pair<String?, String>>, en: Boolean): String {
