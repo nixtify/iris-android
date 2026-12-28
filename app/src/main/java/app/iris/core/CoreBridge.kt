@@ -42,6 +42,8 @@ object CoreBridge {
     @Volatile private var parts: AgentParts? = null
     private val core: IrisCore? get() = parts?.core
     private var broken = false
+    /** The core was given the notes ([CoreWorkspace]); until then it offers no action that needs them. */
+    private var hasWorkspace = false
     private val rings = RingNotes()
 
     /** Whether a skill of the core is waiting for an answer (the microphone should open again). */
@@ -89,7 +91,11 @@ object CoreBridge {
     /** The one core of the app, made on first use and told where the trained network is. */
     private fun engine(context: Context): IrisCore = parts(context).core
 
-    private fun parts(context: Context): AgentParts = parts ?: run {
+    private fun parts(context: Context): AgentParts = (parts ?: load(context)).also {
+        if (!hasWorkspace) CoreWorkspace.ready(context)?.let { notes -> it.core.setWorkspace(notes); hasWorkspace = true }
+    }
+
+    private fun load(context: Context): AgentParts {
         val app = context.applicationContext
         val actions = HostActions(app)
         val http = modelClientForTests?.let { AgentHttp(app, it) } ?: AgentHttp(app)
@@ -97,7 +103,7 @@ object CoreBridge {
         core.setHttp(http)
         KeptHistory.of(app).store()?.let(core::setHistory)
         BrainFiles.dir(app)?.let { dir -> core.setBrain(dir.absolutePath, BrainFiles.library()) }
-        AgentParts(core, http, actions).also { parts = it }
+        return AgentParts(core, http, actions).also { parts = it }
     }
 
     /**
@@ -163,10 +169,10 @@ object CoreBridge {
 
     /** Drops the loaded core and everything it remembers. */
     @Synchronized
-    internal fun reset() { parts = null }
+    internal fun reset() { parts = null; hasWorkspace = false; CoreWorkspace.forget() }
 
-    /** The core's answer, or null when it is not available or did not claim the sentence. */
-    fun ask(context: Context, text: String, lang: String): CoreReply? = run(context) { it.process(text, lang) }
+    /** The core's answer, or null when it is not available or did not claim the sentence. "Rückgängig" reaches back to [beganAt] at most, where the conversation began. */
+    fun ask(context: Context, text: String, lang: String, beganAt: Long? = null): CoreReply? = run(context) { beganAt?.let(it::conversationBegan); it.process(text, lang) }
 
     @Synchronized
     private fun run(context: Context, call: (IrisCore) -> String): CoreReply? {

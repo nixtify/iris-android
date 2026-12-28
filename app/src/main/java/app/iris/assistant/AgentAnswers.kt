@@ -48,6 +48,7 @@ internal class AgentAnswers(
     private val progress: MutableStateFlow<ChatCard?>,
 ) {
     private val kept = KeptHistory.of(context)
+    private val clock = TalkClock()
     /** The place of the current line in the kept conversation, until its answer is written there; null when it is not kept. */
     private var said: Long? = null
     /** The words kept there: of a tapped offer they are not what the user sent with this turn. */
@@ -82,7 +83,10 @@ internal class AgentAnswers(
     }
 
     /** A new line of the user begins; the model's answer to it grows in [text]. */
-    fun begin(text: AgentText) { failure = null; notice = null; this.text = text; view = LineView() }
+    fun begin(text: AgentText) { failure = null; notice = null; this.text = text; view = LineView(); clock.line() }
+
+    /** When this conversation began. */
+    val beganAt: Long get() = clock.beganAt
 
     /**
      * The line [input] is about to be handled. [hidden]: the chat does not show it, such as what a tick stands for. Returns what was
@@ -139,6 +143,7 @@ internal class AgentAnswers(
             // the core reads what was said before from the kept conversation
             .putOpt("said", if (online) said else null)
             .putOpt("privacy", if (online) HiddenNames.forCore(context) else null)
+            .put("began_at", clock.beganAt)
         var open = emptyList<AgentQuestions.Asked>()
         var asked: AgentQuestions.Asked? = null
         val host = HostTurn(context, lang, view, text)
@@ -359,6 +364,7 @@ internal class AgentAnswers(
     /** Keeps the finished line, for the chat to show again and for the model's next turn. */
     fun remember(reply: Reply) {
         questions.said(reply.asks)
+        clock.answered()
         val place = said ?: return
         said = null
         // nothing was said or shown in answer to it

@@ -70,15 +70,15 @@ class AgentVoiceTest {
     private fun listensAgain() = ShadowSpeechRecognizer.getLatestSpeechRecognizer() !== ear
 
     @Test fun deletingFromTheRequestToTheAction() = with(stage) {
-        model.calls("note_remove" to JSONObject().put("text", NOTE))
+        model.calls("note_delete" to shelf.named(NOTE))
         starts("Lösch die Notiz mit dem Fahrradschloss")
         assertEquals("Soll ich die Notiz $NOTE löschen?", listen())
         // a plain yes is not enough, and she says what is
         model.decides("yes")
         hears("Ja")
-        assertEquals("Ein einfaches Ja reicht hier nicht. Soll ich die Notiz $NOTE löschen? Sag dann Ja, löschen.", listen())
-        model.decides("yes", "note.remove"); model.says("Ist gelöscht.")
-        hears("Ja, löschen")
+        assertEquals("Ein einfaches Ja reicht hier nicht. Soll ich die Notiz $NOTE löschen? Sag dann Ja, Notiz löschen.", listen())
+        model.decides("yes", "note.delete"); model.says("Ist gelöscht.")
+        hears("Ja, Notiz löschen")
         assertEquals("Ist gelöscht.", listen())
         assertTrue(notes().isEmpty())
         assertFalse("nothing is asked any more", listensAgain())
@@ -132,7 +132,7 @@ class AgentVoiceTest {
 
     /** The tick ends her question at once, her answer to it is read, and she does not listen on. */
     @Test fun aTickWhileSheReadsTheQuestion() = with(stage) {
-        model.calls("note_remove" to JSONObject().put("text", NOTE))
+        model.calls("note_delete" to shelf.named(NOTE))
         starts("Lösch die Notiz mit dem Fahrradschloss")
         until("she asks") { voice.now?.startsWith("Soll ich") == true }
         model.says("Ist gelöscht.")
@@ -146,7 +146,7 @@ class AgentVoiceTest {
     /** ✓ or ✕ while the microphone waits for the answer: there is nothing left to listen for. */
     @Test fun aTapWhileSheListens() = with(stage) {
         for (tick in listOf(false, true)) {
-            model.calls("note_remove" to JSONObject().put("text", NOTE))
+            model.calls("note_delete" to shelf.named(NOTE))
             starts("Lösch die Notiz mit dem Fahrradschloss"); listen()
             until("listens") { listensAgain() }
             shadowOf(ShadowSpeechRecognizer.getLatestSpeechRecognizer()).triggerOnReadyForSpeech(Bundle()); goOn()

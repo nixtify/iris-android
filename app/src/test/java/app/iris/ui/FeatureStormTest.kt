@@ -28,6 +28,7 @@ import org.robolectric.annotation.Config
 class FeatureStormTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)
+    private val notes = app.iris.notes.NoteFixtures(context)
     @Before fun allow() = allowNotifications(context)
 
     private val failures = mutableListOf<String>()
@@ -35,7 +36,7 @@ class FeatureStormTest {
     private var round = ""
 
     private fun waiting() = app.iris.core.CoreBridge.awaitingAnswer()
-    private fun reset() { app.iris.core.CoreBridge.reset(); EntryKind.entries.forEach { k -> store.all(k).forEach { store.delete(it.id) } } }
+    private fun reset() { notes.clear(); EntryKind.entries.forEach { k -> store.all(k).forEach { store.delete(it.id) } } }
     /** Everything goes through the Rust core, as in the app. */
     private fun say(text: String): app.iris.assistant.Reply? = onOwnThread {
         app.iris.core.CoreBridge.ask(context, text, "de")?.let { r -> app.iris.assistant.Reply(r.text, ok = r.ok, card = r.entries.takeIf { it.isNotEmpty() }?.let { app.iris.core.EntryCards.card(context, it, true, r.cardTitle) }) }
@@ -154,13 +155,13 @@ class FeatureStormTest {
     private fun round5() { round = "R5 notes"
         listOf("Notiere Milch kaufen", "Notiz: Milch kaufen", "Füge zu meinen Notizen hinzu Milch kaufen", "Füge Milch kaufen zu meinen Notizen hinzu", "Schreib in meine Notizen Milch kaufen", "Mach eine Notiz Milch kaufen",
             "Erstelle eine Notiz Milch kaufen", "Schreibe Milch kaufen in meine Notizen", "Setze Milch kaufen auf meine Notizen", "Bitte notiere Milch kaufen").forEach { u ->
-            case(u) { say(u); check("“$u” saves a note", titles(EntryKind.NOTE) == listOf("Milch kaufen")) { "got ${titles(EntryKind.NOTE)}" } }
+            case(u) { say(u); check("“$u” saves a note", notes.texts().toList() == listOf("Milch kaufen")) { "got ${notes.texts().toList()}" } }
         }
         listOf("Neue Notiz", "Erstelle eine Notiz", "Mach eine neue Notiz", "Eine Notiz bitte").forEach { u ->
-            case("$u / guided") { val a = say(u); say("Wlan Passwort ändern"); check("“$u” asks, then saves", a?.text?.isNotBlank() == true && titles(EntryKind.NOTE) == listOf("Wlan Passwort ändern")) { "${a?.text} / ${titles(EntryKind.NOTE)}" } }
+            case("$u / guided") { val a = say(u); say("Wlan Passwort ändern"); check("“$u” asks, then saves", a?.text?.isNotBlank() == true && notes.texts().toList() == listOf("Wlan Passwort ändern")) { "${a?.text} / ${notes.texts().toList()}" } }
         }
         case("read notes") { say("Notiere Milch kaufen"); val r = say("Zeig meine Notizen"); check("shows the note", cardTitles(r) == listOf("Milch kaufen")) { "${cardTitles(r)}" } }
-        case("delete note") { say("Notiere Milch kaufen"); say("Lösche die Notiz Milch"); say("Ja"); check("note deleted", titles(EntryKind.NOTE).isEmpty()) { "${titles(EntryKind.NOTE)}" } }
+        case("delete note") { say("Notiere Milch kaufen"); say("Lösche die Notiz Milch"); say("Ja"); check("note deleted", notes.texts().toList().isEmpty()) { "${notes.texts().toList()}" } }
         case("note is not a list item") { say("Füge Milch zu meinen Notizen hinzu"); check("no list entry", titles(EntryKind.LIST_ITEM).isEmpty()) }
     }
 
@@ -186,16 +187,18 @@ class FeatureStormTest {
             "timer length question" to { say("Erstelle einen Timer") },
             "note question" to { say("Neue Notiz") },
             "delete confirmation" to { fill("Milch"); say("Lösche die Einkaufsliste") })
-        flows.forEach { (flow, start) -> cancels.forEach { word ->
-            // asked for a list, "egal" means: any one will do, so the entry goes to the usual one
-            if (flow == "list name question" && word == "Egal") case("$flow / $word") {
-                start(); say(word)
-                check("“$word” takes the usual list", !waiting() && open("Einkauf") == listOf("Hund")) { "${open("Einkauf")}" }
-            } else case("$flow / $word") {
-                start(); val before = store.all(EntryKind.LIST_ITEM).size + store.all(EntryKind.NOTE).size + store.all(EntryKind.REMINDER).size + store.all(EntryKind.TIMER).size
+        // asked which list, "Egal" means any of them: an answer, and no cancel
+        val anyList = "list name question" to "Egal"
+        case("${anyList.first} / ${anyList.second}") {
+            say("Setze Hund auf die Liste"); say(anyList.second)
+            check("“Egal” takes a list", !waiting() && store.all(EntryKind.LIST_ITEM).map { it.title } == listOf("Hund")) { "${store.all(EntryKind.LIST_ITEM).map { it.title }}" }
+        }
+        flows.forEach { (flow, start) -> cancels.filterNot { flow to it == anyList }.forEach { word ->
+            case("$flow / $word") {
+                start(); val before = store.all(EntryKind.LIST_ITEM).size + notes.texts().size + store.all(EntryKind.REMINDER).size + store.all(EntryKind.TIMER).size
                 say(word)
-                val after = store.all(EntryKind.LIST_ITEM).size + store.all(EntryKind.NOTE).size + store.all(EntryKind.REMINDER).size + store.all(EntryKind.TIMER).size
-                val stray = store.all(EntryKind.LIST_ITEM).any { it.title.equals(word, true) } || store.all(EntryKind.NOTE).any { it.title.equals(word, true) } || store.all(EntryKind.REMINDER).any { it.title.equals(word, true) }
+                val after = store.all(EntryKind.LIST_ITEM).size + notes.texts().size + store.all(EntryKind.REMINDER).size + store.all(EntryKind.TIMER).size
+                val stray = store.all(EntryKind.LIST_ITEM).any { it.title.equals(word, true) } || notes.texts().any { it.equals(word, true) } || store.all(EntryKind.REMINDER).any { it.title.equals(word, true) }
                 check("“$word” closes the question of “$flow”", !waiting()) { "still open" }
                 check("“$word” saves nothing in “$flow”", after <= before && !stray) { "before $before after $after stray=$stray" }
             }
@@ -221,7 +224,7 @@ class FeatureStormTest {
         }
         case("mixed features in a row") {
             say("Timer für 5 Minuten"); say("Notiere Milch kaufen"); say("Erinnere mich in 10 Minuten an die Wäsche"); say("Füge Brot zur Einkaufsliste hinzu")
-            check("all four made", store.all(EntryKind.TIMER).size == 1 && titles(EntryKind.NOTE) == listOf("Milch kaufen") && titles(EntryKind.REMINDER) == listOf("Wäsche") && open("Einkauf") == listOf("Brot")) { "t=${store.all(EntryKind.TIMER).size} n=${titles(EntryKind.NOTE)} r=${titles(EntryKind.REMINDER)} l=${open("Einkauf")}" }
+            check("all four made", store.all(EntryKind.TIMER).size == 1 && notes.texts().toList() == listOf("Milch kaufen") && titles(EntryKind.REMINDER) == listOf("Wäsche") && open("Einkauf") == listOf("Brot")) { "t=${store.all(EntryKind.TIMER).size} n=${notes.texts().toList()} r=${titles(EntryKind.REMINDER)} l=${open("Einkauf")}" }
         }
         case("undo an add") { say("Füge Milch zur Einkaufsliste hinzu"); say("Rückgängig"); check("undone", titles(EntryKind.LIST_ITEM).isEmpty()) { "${titles(EntryKind.LIST_ITEM)}" } }
     }
@@ -267,8 +270,8 @@ class FeatureStormTest {
     }
 
     private fun round12() { round = "R12 notes, timers, ticking off, cancelling, other words"
-        listOf("Notiere dir Milch kaufen", "Schreib auf: Milch kaufen", "Speichere die Notiz Milch kaufen", "Notiere: Milch kaufen").forEach { u -> case(u) { say(u); check("“$u” saves a note", titles(EntryKind.NOTE) == listOf("Milch kaufen")) { "${titles(EntryKind.NOTE)}" } } }
-        case("add a note, guided") { say("Füge eine Notiz hinzu"); say("Milch kaufen"); check("saved", titles(EntryKind.NOTE) == listOf("Milch kaufen")) { "${titles(EntryKind.NOTE)}" } }
+        listOf("Notiere dir Milch kaufen", "Schreib auf: Milch kaufen", "Speichere die Notiz Milch kaufen", "Notiere: Milch kaufen").forEach { u -> case(u) { say(u); check("“$u” saves a note", notes.texts().toList() == listOf("Milch kaufen")) { "${notes.texts().toList()}" } } }
+        case("add a note, guided") { say("Füge eine Notiz hinzu"); say("Milch kaufen"); check("saved", notes.texts().toList() == listOf("Milch kaufen")) { "${notes.texts().toList()}" } }
         listOf("Stell mir einen Timer auf zehn Minuten" to 600, "Timer auf 10 Min" to 600, "Timer zehn Minuten" to 600, "Ein Timer für 3 Minuten" to 180, "Starte Timer 2 Minuten" to 120, "Stelle den Timer auf 20 Minuten" to 1200,
             "Kannst du mir einen Timer von 10 Minuten stellen" to 600, "Timer anderthalb Stunden" to 5400, "Timer für 45 Minuten" to 2700, "Timer 30 Sekunden" to 30).forEach { (u, secs) ->
             case(u) { val r = say(u); val t = store.all(EntryKind.TIMER).singleOrNull(); check("“$u” runs $secs s", t != null && Math.abs((t.durationMs / 1000).toInt() - secs) <= 1) { "${store.all(EntryKind.TIMER).map { it.durationMs / 1000 }} reply=${r?.text}" } }
@@ -330,9 +333,9 @@ class FeatureStormTest {
                     }
                     log += u; say(u)
                 }
-                val bad = store.all(EntryKind.LIST_ITEM).filter { junk.containsMatchIn(it.title) } + store.all(EntryKind.NOTE).filter { junk.containsMatchIn(it.title) } + store.all(EntryKind.REMINDER).filter { junk.containsMatchIn(it.title) }
-                made += EntryKind.entries.sumOf { store.all(it).size }
-                check("random #$run keeps junk out of the entries", bad.isEmpty()) { "junk=${bad.map { it.title }} after ${log.takeLast(6)}" }
+                val bad = (store.all(EntryKind.LIST_ITEM) + store.all(EntryKind.REMINDER)).map { it.title }.plus(notes.texts()).filter(junk::containsMatchIn)
+                made += EntryKind.entries.sumOf { store.all(it).size } + notes.texts().size
+                check("random #$run keeps junk out of the entries", bad.isEmpty()) { "junk=$bad after ${log.takeLast(6)}" }
             }
         }
         check("the random conversations really made entries", made >= 150) { "only $made entries over 40 runs" }

@@ -6,7 +6,7 @@ import kotlinx.coroutines.CancellationException
 import org.stypox.dicio.iris.provider.IrisCloudPreferences
 
 /**
- * Tidying reminders, tasks, notes and lists with the online AI ([EntryOrganizer]): a clean title and the right list for
+ * Tidying reminders, tasks and lists with the online AI ([EntryOrganizer]): a clean title and the right list for
  * what a sentence just created, or a proposal for all open entries of a kind. Depending on the setting a proposal waits for
  * the user's yes ([Pending.Organize]).
  */
@@ -21,7 +21,7 @@ internal class OrganizeAnswers(
 
     fun knownIds(): Set<String> = LocalStore(context).all().map { it.id }.toSet()
 
-    /** A reminder, task, note or list item was just created: the AI may propose a clean title and the right list. */
+    /** A reminder, task or list item was just created: the AI may propose a clean title and the right list. */
     suspend fun organizeNew(reply: Reply, before: Set<String>, askedAt: Long, sentence: String, lang: String): Reply {
         // what this sentence created: new since the question, and created by it (not something that arrived meanwhile)
         val created = LocalStore(context).all().filter { it.id !in before && it.createdAt >= askedAt - 1_000 }
@@ -42,6 +42,9 @@ internal class OrganizeAnswers(
             reply.copy(text = reply.text + " " + told, spoken = (reply.spoken ?: reply.text) + " " + told)
         }
     }
+
+    /** What of the user's [sentence] is to be tidied up as a whole. Notes are not: they are the model's own tools' business. */
+    fun asked(sentence: String): String? = uniffi.iris_ffi.organizeRequest(sentence)?.takeIf { it != "note" }
 
     /** "Ordne meine Erinnerungen": a proposal for all open entries of that kind, applied only after a yes. */
     suspend fun organizeAll(what: String, sentence: String, lang: String): Reply {
