@@ -94,14 +94,15 @@ internal class AgentTurns(private val opened: (List<AgentResult.Question>?) -> U
      * The user says [text] while the turn of [host] runs. Suspends while the call is still on its way into the core, or too much is waiting
      * there already. [Interjection.REFUSED]: the turn is over, and nobody has heard it. Null: the core is not to get the turn yet, or had it.
      */
-    suspend fun interject(host: HostTurn, text: String): Interjection? {
+    suspend fun interject(host: HostTurn, text: String, stops: () -> Unit = {}): Interjection? {
         val running = underway[host] ?: return null
         while (running.result.isActive) {
             running.core?.let { core ->
                 // first, because the turn may be over right after the core has it
                 host.interjections += text
                 val said = try { core.agentInterject(host.id, text) } catch (e: Throwable) { CoreBridge.agentFailed(e); Interjection.REFUSED }
-                if (said == Interjection.STOPS) halt(running, host)
+                // [stops] first: what waits behind this turn has to be stopped before this one makes room
+                if (said == Interjection.STOPS) { stops(); halt(running, host) }
                 if (said != Interjection.REFUSED) return said
                 host.interjections.removeAt(host.interjections.lastIndex)
             }
@@ -174,7 +175,9 @@ internal class AgentTurns(private val opened: (List<AgentResult.Question>?) -> U
     } catch (e: Throwable) {
         CoreBridge.agentFailed(e)
         opened(null)
-        AgentResult.Failed(CORE_FAILED, if (host.acted) AgentResult.Fallback.ERROR else AgentResult.Fallback.LOCAL, AgentResult.Done(), CORE_FAILED)
+        // after a sentence of the user's the phone does not take over: the request as it was may be taken back by now
+        val phoneMay = !host.acted && host.interjections.isEmpty()
+        AgentResult.Failed(CORE_FAILED, if (phoneMay) AgentResult.Fallback.LOCAL else AgentResult.Fallback.ERROR, AgentResult.Done(), CORE_FAILED)
     }
 
     companion object {

@@ -49,18 +49,26 @@ internal class TurnLines(private val all: MutableList<Line>, private val nextId:
         } else if (all.remove(line)) all += line
     }
 
-    /** Nobody took the [words] in, so they get an answer of their own: they stand below this one. */
+    /** Nobody took the [words] in, so they get an answer of their own: they stand below this one, and so does what was said after them. */
     fun notTaken(words: Line) {
-        if (spoken !== words) return
-        spoken = null
-        if (divided) {
-            val below = parts.removeAt(parts.lastIndex).line
+        if (spoken === words) spoken = null
+        val at = all.indexOf(words); val was = all.indexOf(current)
+        if (at < 0 || was < at) return
+        val below = all.removeAt(was)
+        all.add(at, below)
+        // what was divided by these words is one again
+        if (divided && parts.size > 1 && all.getOrNull(at - 1) === parts[parts.lastIndex - 1].line) {
+            parts.removeAt(parts.lastIndex)
             all.remove(below)
             parts.last().until = Int.MAX_VALUE
             current.working = true; current.status = below.status
         }
         divided = false
-        if (all.remove(words)) all += words
+    }
+
+    /** The answer asks something, and [words] came too late for it: they are kept, to be sent again with a tap. */
+    fun missed(words: String) {
+        all += Line(nextId(), Speaker.IRIS, "", fresh = true).also { it.unanswered = words }
     }
 
     /** Shows what the model has written so far. True when that is another text than before. */

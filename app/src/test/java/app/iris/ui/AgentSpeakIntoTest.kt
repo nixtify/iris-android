@@ -8,9 +8,14 @@ import android.speech.SpeechRecognizer
 import app.iris.capabilities.HiltTestApp
 import app.iris.capabilities.WorkStage
 import app.iris.capabilities.WorkStage.Companion.BATTERY
+import app.iris.capabilities.WorkStage.Companion.NOTE
+import app.iris.capabilities.WorkStage.Companion.OPEN
+import app.iris.core.CoreBridge
+import org.json.JSONArray
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -130,4 +135,53 @@ class AgentSpeakIntoTest {
         assertEquals(listOf("Es war einmal.", "Der Vulkan brach aus."), voice.heard)
         assertEquals(listOf("Erzähl mir eine lange Geschichte über Vulkane", "Iris: Es war einmal. Ein Vulkan. Er spuckte. Ende.", "Lieber kurz", "Iris: Der Vulkan brach aus."), said())
     }
+
+    /** A question that came while the microphone was already open was neither read out nor waited for: ending that leaves it open. */
+    @Test fun aQuestionThatCameWhileSheListenedStays() = with(stage) {
+        shelf.clear(); shelf.add(NOTE); begin("battery.show")
+        model.calls(BATTERY)
+        starts("Wie voll ist der Akku?", "battery.show")
+        model.calls("note_delete" to shelf.named(NOTE))
+        tap()
+        hold.countDown(); until("the question") { chat.preview.value != null }; quiet()
+        assertTrue(chat.voiceSession.value)
+        chat.toggleListening { }; goOn()
+        assertNotNull(chat.preview.value)
+        assertEquals(1, JSONArray(CoreBridge.openConfirmations()).length())
+    }
+
+    /** Said while a stopped work is still coming to its end: it was spoken, so what it leads to is read out. */
+    @Test fun whatIsSaidWhileAStopRunsOutIsAnsweredAloud() = with(stage) {
+        shelf.clear(); shelf.add(NOTE); begin("app.open")
+        model.calls(OPEN)
+        starts("Öffne die Galerie", "app.open")
+        chat.stop(); goOn()
+        model.says("Die Galerie ist offen.")
+        model.calls("note_delete" to shelf.named(NOTE))
+        tap().understands("Lösch die Notiz mit dem Fahrradschloss"); goOn()
+        hold.countDown()
+        until("she asks aloud, heard ${voice.heard}") {
+            voice.now?.let { if ("löschen" !in it) voice.finishes() }
+            voice.now?.contains("löschen") == true
+        }
+    }
+
+    /** The cross on an older question ends the listening, and what Iris is at is read again. */
+    @Test fun theCrossWhileSheListensGivesHerVoiceBack() = with(stage) {
+        shelf.clear(); shelf.add(NOTE); begin()
+        model.calls("note_delete" to shelf.named(NOTE))
+        chat.send("Lösch die Notiz mit dem Fahrradschloss")
+        until("the question") { chat.preview.value != null }; quiet(); listenToTheEnd()
+        val pen = model.writes()
+        chat.send("Erzähl mir eine lange Geschichte über Vulkane")
+        pen.write("Es war einmal. Ein Vulkan. Er"); says("Es war einmal.")
+        tap()
+        assertNull(voice.now)
+        chat.cancelQuestion(chat.preview.value!!.question.id); goOn()
+        model.says("Fast voll.")
+        pen.calls("battery_show", BATTERY.second)
+        // what she was writing when the user spoke up stays unread, what comes after it is read
+        says("Fast voll.")
+    }
 }
+

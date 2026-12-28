@@ -30,6 +30,7 @@ import org.robolectric.shadows.ShadowLooper
 internal class WorkStage {
     val context: Application = ApplicationProvider.getApplicationContext()
     val store = LocalStore(context)
+    val shelf = app.iris.notes.NoteFixtures(context)
     val model = FakeModel(context)
     /** What hangs goes on once this opens. */
     var hold = CountDownLatch(1)
@@ -46,7 +47,7 @@ internal class WorkStage {
         model.connect()
         chat = HomeViewModel(SpeechInput(context), Assistant(context), VoiceOutput(context), context, AppSettings(context))
     }
-    fun close() { hold.countDown(); chat.pauseInteraction(); Capabilities.forTests = null; model.disconnect(); store.all().forEach { store.delete(it.id) } }
+    fun close() { hold.countDown(); chat.pauseInteraction(); Capabilities.forTests = null; model.disconnect(); store.all().forEach { store.delete(it.id) }; shelf.clear() }
 
     private fun action(id: String, lookup: Boolean, slow: Array<out String>) = ExampleCapability(id, 60.seconds, endsWithTurn = lookup) {
         begun += id
@@ -75,6 +76,7 @@ internal class WorkStage {
     fun timers() = store.all(EntryKind.TIMER).size to alarms(context).size
 
     companion object {
+        const val NOTE = "Zahlencode Fahrradschloss"
         val OPEN = "app_open" to JSONObject().put("app", "Galerie")
         val BATTERY = "battery_show" to JSONObject()
         val TIMER = "timer_set" to JSONObject().put("seconds", 300)

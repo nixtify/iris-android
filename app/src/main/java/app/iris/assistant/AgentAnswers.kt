@@ -94,16 +94,18 @@ internal class AgentAnswers(
     fun expect(text: AgentText) { if (!balanced) expected += text }
     /** That line does not wait for the model any more. */
     fun expectNoMore(text: AgentText) { expected -= text }
+    /** The line that is answered now does not go to the model, or not before the phone has tried. */
+    fun thePhonesTurn() = expectNoMore(text)
 
     /**
      * The user says [words] into the line whose answer grows in [text]. Suspends until the model has the line and them. Anything but
      * [Interjection.REFUSED], which comes when it has just finished: it answers them there. Null: it does not work on that line.
      */
-    suspend fun interject(text: AgentText, words: String): Interjection? {
+    suspend fun interject(text: AgentText, words: String, stops: () -> Unit): Interjection? {
         while (true) {
             val host = hosts[text]
             if (host == null && text !in expected) return null
-            host?.let { turns.interject(it, words) }?.let { return it }
+            host?.let { turns.interject(it, words, stops) }?.let { return it }
             delay(AGAIN_MS)
         }
     }
@@ -162,8 +164,7 @@ internal class AgentAnswers(
             turns.turn(request, host) { questions.begin(); open = questions.all(); asked = questions.last() }
         } finally { hosts -= text; expected -= text }
         status.value = null
-        if (answered is AgentResult.Failed) unheard = if (answered.error == AgentTurns.CORE_FAILED) host.interjections.toList() else answered.unheard
-        heard = host.interjections - unheard.toSet()
+        keepSaid(answered, host)
         // the settings say so, and the next request is asked as they show it
         (answered as? AgentResult.Turn)?.done?.unknownLevel?.let { Thinking.turnOff(context, it) }
         if ((answered as? AgentResult.Turn)?.done?.personaFellBack == true) withContext(Dispatchers.IO) { PersonaChoice.settle(context, Personas.load(context, lang)) }
@@ -196,6 +197,13 @@ internal class AgentAnswers(
         }
     }
 
+    /** Sorts what was said into the turn of [host]: answered with it, or still to be answered. A core that broke answered none of it. */
+    private fun keepSaid(result: AgentResult?, host: HostTurn) {
+        val turn = result as? AgentResult.Turn
+        unheard = if (turn is AgentResult.Failed && turn.error == AgentTurns.CORE_FAILED) host.interjections.toList() else turn?.unheard.orEmpty()
+        heard = host.interjections - unheard.toSet()
+    }
+
     /** A question the user ticked: the core knows of it already, whatever Iris is still busy with. */
     class Tick internal constructor(internal val id: String, internal val host: HostTurn, internal val view: TurnView, internal val running: AgentTurns.Running, /** Completes once the action was carried out and the model is asked for its answer. */ val done: Deferred<Unit>)
 
@@ -226,8 +234,7 @@ internal class AgentAnswers(
     suspend fun respond(tick: Tick): Reply? {
         val result = try { turns.await(tick.running) } finally { hosts -= tick.host.text }
         status.value = null
-        if (result is AgentResult.Failed) unheard = result.unheard
-        heard = tick.host.interjections - unheard.toSet()
+        keepSaid(result, tick.host)
         val nothing = result is AgentResult.Failed && result.error in NOTHING_TICKED || result is AgentResult.Stopped && result.done.actions.isEmpty()
         return if (result !is AgentResult.Turn || nothing) null.also { if (result == null) questions.update(null) }
         else finish(result, tick.host).copy(retry = false)

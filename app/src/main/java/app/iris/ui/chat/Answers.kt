@@ -50,6 +50,8 @@ internal class Answers(
         var doing = 0
         /** The reply is there, but not on screen yet. */
         var replied = false
+        /** The user stopped it, and with it everything said before. */
+        var stopped = false
         /** It takes long enough that the user may want to stop it: a button that comes and goes at once would only flicker. */
         var stoppable by mutableStateOf(false)
     }
@@ -70,8 +72,11 @@ internal class Answers(
     private var mine: Answer? = null
     /** Why [main] ends, if it does. */
     private var end: LineEnd? = null
-    /** What the user said and nobody took in, oldest first. */
-    private val later = ArrayDeque<String>()
+    /** What the user said and nobody took in, oldest first, each with whether it was spoken. */
+    private class Said(val words: String, val talks: Boolean)
+    private val later = ArrayDeque<Said>()
+    /** Counts the times everything said so far was given up. */
+    private var forgotten = 0
     /** Words reach Iris in the order in which they were said. */
     private val oneByOne = Mutex()
 
@@ -94,22 +99,32 @@ internal class Answers(
         if (!working) return ask(words, talks = talks)
         silence()
         suggestions = emptyList()
-        underway.first().let { it.lines.interrupted(it.written, line) }
+        // what waits for an answer of its own stays below what Iris is at, and so do these words
+        if (later.isEmpty()) underway.first().takeUnless { it.stopped }?.let { it.lines.interrupted(it.written, line) }
+        val since = forgotten
         // undispatched: the words are with the model before anything else happens, as long as nobody is before them
-        return scope.launch(start = CoroutineStart.UNDISPATCHED) { offer(words, line, talks)?.join() }
+        return scope.launch(start = CoroutineStart.UNDISPATCHED) { offer(words, line, talks, since)?.join() }
     }
 
     /** Gives [words] to whoever works, and returns what to wait for. */
-    private suspend fun offer(words: String, line: Line, talks: Boolean): Job? = oneByOne.withLock {
+    private suspend fun offer(words: String, line: Line, talks: Boolean, since: Int): Job? = oneByOne.withLock {
         for (answer in underway.toList()) {
-            answer.lines.interrupted(answer.written, line)
+            // the user stopped the work while these words waited for their turn
+            if (since != forgotten) return@withLock null
+            // what is stopped takes nothing more in
+            if (answer.stopped) {
+                if (answer !== mine) continue
+                later += Said(words, talks)
+                return@withLock main
+            }
+            if (later.isEmpty()) answer.lines.interrupted(answer.written, line)
             var said: Interjection? = null
-            val offer = scope.launch(start = CoroutineStart.UNDISPATCHED) { said = assistant.interject(answer.written, words) }
+            val offer = scope.launch(start = CoroutineStart.UNDISPATCHED) { said = assistant.interject(answer.written, words) { stopOthers(answer) } }
             answer.offers += offer
             offer.join()
             answer.offers -= offer
             // the user stopped the work meanwhile, and these words with it
-            if (offer.isCancelled) return@withLock null
+            if (offer.isCancelled || since != forgotten) return@withLock null
             if (said == Interjection.TAKEN || said == Interjection.STOPS) {
                 if (said == Interjection.TAKEN) answer.taken += words
                 answer.talks = talks; answer.doing = doings
@@ -120,7 +135,7 @@ internal class Answers(
             if (answer !== mine) continue
             // what the phone alone looks up has no use any more; everything else is finished first
             if (said == null && !answer.replied && answer.taken.isEmpty()) break
-            later += words
+            later += Said(words, talks)
             return@withLock main
         }
         ask(words, talks = talks)
@@ -131,21 +146,27 @@ internal class Answers(
 
     /** The [words] are a request, whatever Iris is at. With a [token] they are one of the [suggestions]. */
     fun ask(words: String, token: String? = null, talks: Boolean = false): Job {
+        if (token == null) later += Said(words, talks)
+        return answerNext(token?.let { it to Said(words, talks) })
+    }
+
+    /** Answers what waits, or first the reading the user [picked], and then what is said too late for that. */
+    private fun answerNext(picked: Pair<String, Said>? = null): Job {
         doings++
         voice.stop()
         end()
         lines.forEach { it.unanswered = null }
         suggestions = emptyList()
-        if (token == null) later += words
-        val first = begin(talks)
+        val first = begin(picked?.second?.talks ?: later.first().talks)
         val why = LineEnd().also { end = it }
         return scope.launch(why) {
-            var answer = first; var picked = token
+            var answer = first; var reading = picked
             while (true) {
-                respond(answer, if (picked == null) later.removeFirst() else words, picked)
-                picked = null
+                val tapped = reading
+                if (tapped != null) respond(answer, tapped.second.words, tapped.first) else respond(answer, later.removeFirst().words, null)
+                reading = null
                 if (later.isEmpty()) break
-                answer = begin(answer.talks)
+                answer = begin(later.first().talks)
             }
         }.also { main = it }
     }
@@ -163,7 +184,7 @@ internal class Answers(
     }
 
     /** Nothing that was said waits for an answer any more. */
-    fun forget() { later.clear(); underway.forEach { answer -> answer.offers.toList().forEach { it.cancel() } } }
+    fun forget() { forgotten++; later.clear(); underway.forEach { answer -> answer.offers.toList().forEach { it.cancel() } } }
 
     private fun leave(answer: Answer) { answer.stoppable = false; underway -= answer; if (mine === answer) mine = null }
 
@@ -176,10 +197,20 @@ internal class Answers(
         forget()
         silence()
         speakAgain()
-        for (answer in underway.toList()) {
-            answer.doing = doings
-            scope.launch(start = CoroutineStart.UNDISPATCHED) { if (!assistant.stop(answer.written) && answer === mine && !answer.replied) end() }
-        }
+        underway.toList().forEach(::stop)
+    }
+
+    private fun stop(answer: Answer) {
+        answer.doing = doings
+        answer.stopped = true
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { if (!assistant.stop(answer.written) && answer === mine && !answer.replied) end() }
+    }
+
+    /** A spoken or typed "stop" that [taker] understood means all the work, like the button: a tick that waits is not carried out either. */
+    private fun stopOthers(taker: Answer) {
+        later.clear()
+        taker.stopped = true
+        underway.toList().filter { it !== taker }.forEach(::stop)
     }
 
     /** Iris falls silent; the work goes on. */
@@ -235,8 +266,11 @@ internal class Answers(
         val said = answer.aloud.end(reply.aloud(answer.talks), Line.shownOf(reply), reply.spokenLanguage)
         answer.lines.finish(reply, said, answer.written.state.value.takeIf { it.begun }, sendAgain)
         suggestions = if (offersClouds()) reply.suggestions else emptyList()
-        // sent again with a tap, all of it goes together
-        if (sendAgain == null) later.addAll(0, reply.unheard)
+        // sent again with a tap, all of it goes together; after a stop there is nothing left to send
+        if (sendAgain != null || answer.stopped || reply.unheard.isEmpty()) return
+        // said before Iris asked, so it must not count as the answer to that: the user sends it again, or not
+        if (reply.asks != null) answer.lines.missed(reply.unheard.joinToString("\n"))
+        else later.addAll(0, reply.unheard.map { Said(it, answer.talks) })
     }
 
     /** Never the loading dots as an answer: they would stay in the conversation for good. */
@@ -277,7 +311,8 @@ internal class Answers(
                 appear()
                 settle(answer, reply, sendAgain = null)
             } finally { leave(answer); ticks -= answer }
-            if (later.isNotEmpty() && main?.isActive != true) { reading.cancel(); ask(later.removeFirst(), talks = talks).join(); return@launch }
+            // the last request may still be read out, and then nothing else takes these words up
+            if (later.isNotEmpty() && mine == null) { reading.cancel(); answerNext().join(); return@launch }
             reading.join()
             if (doings == answer.doing) afterwards()
         }

@@ -133,7 +133,7 @@ class Assistant internal constructor(
      * The user says [words] while Iris works on the line whose answer grows in [text]: they still count in it. [Interjection.REFUSED] when
      * the model has just finished, and null when it does not work on that line: then they are a request of their own.
      */
-    internal suspend fun interject(text: AgentText, words: String): Interjection? = agent.interject(text, words)
+    internal suspend fun interject(text: AgentText, words: String, stops: () -> Unit): Interjection? = agent.interject(text, words, stops)
 
     /**
      * The user stops the work on the line whose answer grows in [text]. Its reply comes as soon as the action that runs is done, and says
@@ -254,13 +254,16 @@ class Assistant internal constructor(
         val asked = agent.asked() != null
 
         // "Ordne meine Erinnerungen / Aufgaben / Listen": the online AI proposes, Iris shows it and changes nothing before a yes.
-        if (conv.pending == null && !asked && organizing.enabled()) organizing.asked(text)?.let { what -> return organizing.organizeAll(what, text, lang) }
+        if (conv.pending == null && !asked && organizing.enabled()) organizing.asked(text)?.let { what -> agent.thePhonesTurn(); return organizing.organizeAll(what, text, lang) }
 
         // Every request goes to the core's agent, which decides by the user's settings whether the model or the phone answers. Exact things
         // stay out of it: the answer to a question of the phone's own, a tapped reading, a phrase the user made up. So does, where the model
         // is only asked for what the phone does not understand, "und übermorgen?" after an answer of the phone.
         if (conv.pending == null && conv.selectedOffer == null && (asked || !favorites.knows(text) && !(agent.balanced && !agent.waiting && brain.refersBack(text, lang))))
             agent.turn(input, lang)?.let { return it }
+
+        // words said from here on are not for the model: it gets them only if the phone hands the line over to it
+        agent.thePhonesTurn()
 
         // The phone answers. The Rust core's skills first: timers, reminders, lists, notes, alarms, the clock, undo and its own questions.
         // What it does not claim goes to the services below (weather, calendar, school, calls, the online AI, ...).

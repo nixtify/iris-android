@@ -48,10 +48,15 @@ internal object DoneWords {
         "memory.forget" -> R.string.done_memory_forget
         "music.control" -> R.string.done_music_control
         "navigation.start" -> R.string.done_navigation_start
-        "note.add" -> R.string.done_note_add
-        "note.remove" -> R.string.done_note_remove
-        "note.edit" -> R.string.done_note_edit
-        "note.clear" -> R.string.done_note_clear
+        "note.create" -> R.string.done_note_create
+        "note.append", "note.edit", "note.rename", "note.tag", "note.pin" -> R.string.done_note_change
+        "note.move", "note.reorder" -> R.string.done_note_move
+        "note.delete" -> R.string.done_note_delete
+        "note.create_folder" -> R.string.done_folder_create
+        "note.rename_folder", "note.move_folder", "note.sort_folder" -> R.string.done_folder_change
+        "note.delete_folder" -> R.string.done_folder_delete
+        "tag.rename" -> R.string.done_tag_rename
+        "tag.delete" -> R.string.done_tag_delete
         "notification.reply" -> R.string.done_notification_reply
         "reminder.create" -> R.string.done_reminder_create
         "reminder.delete" -> R.string.done_reminder_delete

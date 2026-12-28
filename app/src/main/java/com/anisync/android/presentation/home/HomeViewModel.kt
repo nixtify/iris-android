@@ -114,13 +114,18 @@ class HomeViewModel @Inject constructor(
     }
 
     private fun stopVoice() {
+        // a question that came while the microphone was already open has neither been read out nor waited for
+        val unheard = _listening.value && listensWithoutQuestion
         speech.stop(); listenJob?.cancel()
         _listening.value = false; _voiceSession.value = false
         if (answers.working) { answers.speakAgain(); return }
         voice.stop(); answers.end()
         // Ending the voice conversation while Iris waited for an answer dismisses that question (timers and entries stay).
-        assistant.cancelOpenQuestion(window)
+        if (!unheard) assistant.cancelOpenQuestion(window)
     }
+
+    /** Whether no question of Iris's was open yet when the microphone was opened. */
+    private var listensWithoutQuestion = false
 
     private suspend fun runVoice(onProblem: (ListenProblem) -> Unit) {
         try {
@@ -128,6 +133,7 @@ class HomeViewModel @Inject constructor(
             while (again) {
                 again = false
                 _voiceSession.value = true
+                listensWithoutQuestion = !assistant.awaitingAnswer
                 app.iris.log.IrisLog.d("Speech", "listen start")
                 var finalText: String? = null
                 var partials = 0 // for the log only: tells a missing preview (no partials) from a lost one
@@ -308,8 +314,10 @@ class HomeViewModel @Inject constructor(
 
     /** The question Iris is reading out or listening for an answer to has one. */
     private fun answeredByHand() {
-        if (_voiceSession.value) { listenJob?.cancel(); speech.stop(); _listening.value = false; _voiceSession.value = false }
-        if (lines.none { it.working }) voice.stop()
+        // what Iris is still at was silenced for the microphone, and is read from here on
+        if (_voiceSession.value) { listenJob?.cancel(); speech.stop(); _listening.value = false; _voiceSession.value = false; answers.speakAgain() }
+        // not under an answer that is still being written: its line shows text already, and it goes on to be read
+        if (!answers.working) voice.stop()
     }
 
     fun add(speaker: Speaker, text: String, fresh: Boolean = true, card: app.iris.assistant.ChatCard? = null) { answers.add(speaker, text, fresh, card) }
