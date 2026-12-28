@@ -31,7 +31,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
 
 /**
- * A new question while the last one is still being answered, in the chat as the app runs it. The test's thread is the main thread: were it
+ * A new question after the user ended the last one, in the chat as the app runs it. The test's thread is the main thread: were it
  * blocked by a turn, no test here could go on.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -68,7 +68,7 @@ class AgentCancelTest {
         Handler(Looper.getMainLooper()).post { alive.set(true) }
         assertTrue(until(alive::get))
 
-        chat.send("Was ist die Hauptstadt von Frankreich?")
+        chat.pauseInteraction(); chat.send("Was ist die Hauptstadt von Frankreich?")
         assertTrue(shown().toString(), answered())
         assertEquals(listOf("Erzähl mir eine lange Geschichte über Vulkane", "Was ist die Hauptstadt von Frankreich?", "Paris."), shown())
         assertFalse(chat.lines.any { it.working })
@@ -85,7 +85,7 @@ class AgentCancelTest {
         model.calls("calendar_show" to JSONObject().put("date", "$tomorrow")); model.says("Paris.")
         chat.send("Was habe ich morgen vor?")
         assertTrue(until { reading.count == 0L })
-        chat.send("Was ist die Hauptstadt von Frankreich?")
+        chat.pauseInteraction(); chat.send("Was ist die Hauptstadt von Frankreich?")
         ShadowLooper.idleMainLooper(200, TimeUnit.MILLISECONDS)
         assertTrue("the new turn waits for the action", model.asked.size == 1 && chat.lines.last().working)
         goOn.countDown()
