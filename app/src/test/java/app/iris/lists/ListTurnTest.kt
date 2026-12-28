@@ -74,4 +74,18 @@ class ListTurnTest {
         model.says("Mach ich."); assistant.say("Ich brauche Birnen")
         assertTrue("Eigene Regeln" !in model.asked.last().toString())
     }
+
+    /** Earlier versions sent the rules only while tidying up was on. */
+    @Test fun rulesWrittenBeforeStayOnThePhoneWhileTidyingUpIsOff() {
+        IrisCloudPreferences.setAiOrganize(context, false)
+        IrisCloudPreferences.setAiRules(context, "Obst kommt immer auf die Marktliste")
+        IrisCloudPreferences.forget(context, "ai-rules-every-request")   // as an earlier version left them
+        try {
+            model.says("Mach ich."); assistant.say("Ich brauche Äpfel")
+            assertTrue("Marktliste" !in model.asked.last().toString())
+            IrisCloudPreferences.setAiRules(context, IrisCloudPreferences.aiRules(context))
+            model.says("Mach ich."); assistant.say("Ich brauche Birnen")
+            assertTrue("Marktliste" in model.asked.last().toString())
+        } finally { IrisCloudPreferences.setAiOrganize(context, true) }
+    }
 }
