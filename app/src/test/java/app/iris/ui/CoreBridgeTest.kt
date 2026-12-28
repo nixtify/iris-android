@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import app.iris.assistant.Assistant
 import app.iris.capabilities.HiltTestApp
+import app.iris.lists.ListFixtures
 import app.iris.local.EntryKind
 import app.iris.local.LocalStore
 import app.iris.local.Phone.allowNotifications
@@ -22,11 +23,12 @@ import org.robolectric.annotation.Config
 class CoreBridgeTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)
+    private val lists = ListFixtures(context)
     @Before fun allow() = allowNotifications(context)
 
 
     // Robolectric makes a new Application per test: the core must talk to this one
-    @org.junit.Before fun empty() { app.iris.core.CoreBridge.reset(); EntryKind.entries.forEach { k -> store.all(k).forEach { store.delete(it.id) } } }
+    @org.junit.Before fun empty() { lists.clear(); EntryKind.entries.forEach { k -> store.all(k).forEach { store.delete(it.id) } } }
 
     private fun say(assistant: Assistant, text: String): app.iris.assistant.Reply {
         val out = java.util.concurrent.atomic.AtomicReference<app.iris.assistant.Reply>()
@@ -47,8 +49,8 @@ class CoreBridgeTest {
         assertEquals(listOf("Zahnarzt"), store.all(EntryKind.REMINDER).map { it.title })
 
         say(assistant, "Füge Milch und Brot zur Einkaufsliste hinzu")
-        assertEquals(setOf("Milch", "Brot"), store.all(EntryKind.LIST_ITEM).map { it.title }.toSet())
-        assertEquals("Einkauf", store.all(EntryKind.LIST_ITEM).first().collection)
+        assertEquals(setOf("Milch", "Brot"), lists.titles().toSet())
+        assertEquals("Einkauf", lists.names().single())
 
         // a guided flow keeps its question inside the core
         say(assistant, "Erstelle einen Timer")

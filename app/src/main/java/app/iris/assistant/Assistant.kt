@@ -257,7 +257,7 @@ class Assistant internal constructor(
                 log.skill = "core"; log.netPath = "rust core ${r.skill}/${r.intent}"
                 log.holds += if (r.intent == "say_again") conv.lastSkills else setOf(Privacy.ofCore(r.skill, r.intent))
                 val reply = Reply(r.text, ok = r.ok, card = r.entries.takeIf { it.isNotEmpty() }?.let { EntryCards.card(context, it, lang == "de", r.cardTitle) }).withCard(PermissionCards(context).ring(r.rings))
-                if (before != null && r.ok && r.skill in setOf("reminder", "lists")) return organizing.organizeNew(reply, before, askedAt, input, lang)
+                if (before != null && r.ok && r.skill == "reminder") return organizing.organizeNew(reply, before, askedAt, input, lang)
                 return reply
             }
         }

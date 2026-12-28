@@ -7,7 +7,8 @@ import app.iris.agent.FakeModel
 import app.iris.assistant.Assistant
 import app.iris.core.CoreBridge
 import app.iris.core.CoreWorkspace.Access
-import app.iris.local.EntryKind
+import app.iris.lists.ListFixtures
+import app.iris.local.LocalEntry
 import app.iris.local.LocalStore
 import app.iris.ui.say
 import java.util.Locale
@@ -79,8 +80,8 @@ class UpdateTest {
         assertEquals(Access.Full, shown.access)
         assertEquals(old, shown.notes.associate { it.id to it.text })
         assertEquals(old.size, shown.notes.size)
-        assertEquals("the old place is empty, and only of notes", listOf("Brot"), notes.store.all(EntryKind.LIST_ITEM).map { it.title })
-        assertEquals(emptyList<String>(), notes.oldRows())
+        assertEquals("the lists come along", listOf("Brot"), ListFixtures(context).titles())
+        assertEquals("the old place is empty", emptyList<LocalEntry>(), notes.store.all())
     }
 
     /** The model: the folder of the old notes names every one, page by page, the search finds them, and their texts can be read. */

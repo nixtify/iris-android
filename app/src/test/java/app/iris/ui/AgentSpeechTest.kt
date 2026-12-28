@@ -14,6 +14,7 @@ import app.iris.agent.host.FakeCalendar
 import app.iris.assistant.Assistant
 import app.iris.assistant.VoiceOutput
 import app.iris.capabilities.HiltTestApp
+import app.iris.lists.ListFixtures
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
 import app.iris.local.LocalStore
@@ -49,6 +50,7 @@ import org.robolectric.shadows.ShadowSpeechRecognizer
 class AgentSpeechTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)
+    private val lists = ListFixtures(context)
     private val shelf = app.iris.notes.NoteFixtures(context)
     private val model = FakeModel(context)
     private val output = VoiceOutput(context)
@@ -243,7 +245,7 @@ class AgentSpeechTest {
         pen.write("Ich setze es drauf. Dann"); says("Ich setze es drauf.")
         pen.breaks()
         until("the phone answers") { !line.working }
-        assertEquals(listOf("Brot"), store.all(EntryKind.LIST_ITEM).map { it.title })
+        assertEquals(listOf("Brot"), lists.titles())
         assertEquals("heard, why the phone answers, its answer", listOf(listOf("Ich setze es drauf."), emptyList(), emptyList()), chat.lines.drop(1).map { it.said })
         assertTrue(chat.lines[2].notice)
         listenToTheEnd()

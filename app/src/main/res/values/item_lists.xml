@@ -1,0 +1,8 @@
+<resources>
+    <!-- Why the lists cannot be changed; the reasons are those of the notes (notes.xml). -->
+    <string name="lists_read_only">Lists can only be read right now</string>
+    <string name="lists_closed">Lists cannot be opened</string>
+    <!-- For a list with nothing on it. -->
+    <string name="list_delete">Delete list</string>
+    <string name="list_deleted">List deleted</string>
+</resources>

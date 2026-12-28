@@ -25,8 +25,11 @@ internal class AgentTexts(private val context: Context, private val lang: String
             "alarm.dismiss" -> alarmQuestion(args, ::value)
             "reminder.delete" -> value("at")?.let { say(R.string.agent_ask_reminder_delete_at, named("title"), times.moment(it)) } ?: say(R.string.agent_ask_reminder_delete, named("title"))
             "reminder.clear" -> args.optInt("count").takeIf { it > 0 }?.let { strings.resources.getQuantityString(R.plurals.agent_ask_reminder_clear_count, it, it) } ?: say(R.string.agent_ask_reminder_clear)
-            "list.remove" -> value("list")?.let { say(R.string.agent_ask_list_remove_from, named("item"), it) } ?: say(R.string.agent_ask_list_remove, named("item"))
-            "list.clear" -> value("list")?.let { say(R.string.agent_ask_list_clear, it) } ?: say(R.string.agent_ask_generic)
+            "list.delete" -> args.optInt("count").let { if (it == 0) say(R.string.agent_ask_list_delete_empty, named("list")) else counted(R.plurals.agent_ask_list_delete, it, named("list"), it) }
+            "list.delete_section" -> listOfNotNull(
+                say(R.string.agent_ask_section_delete, named("section"), named("list")), say(R.string.agent_items_stay).takeIf { args.optInt("items_stay") > 0 },
+            ).joinToString(" ")
+            "list.delete_items" -> itemsQuestion(args, ::value)
             "note.delete" -> listOfNotNull(
                 value("folder")?.let { say(R.string.agent_ask_note_delete_in, named("title"), it) } ?: say(R.string.agent_ask_note_delete, named("title")),
                 // two notes may have the same name; what the name says already is not said again
@@ -43,7 +46,7 @@ internal class AgentTexts(private val context: Context, private val lang: String
                     else -> say(if (stays) R.string.agent_ask_folder_empty_both else R.string.agent_ask_folder_delete_both, named("folder"), holds[0], holds[1])
                 }
             }
-            "tag.delete" -> args.optJSONArray("used")?.objects().orEmpty().map { strings.resources.getQuantityString(R.plurals.agent_tag_used, it.optInt("notes"), it.optString("tag"), it.optInt("notes")) }
+            "tag.delete" -> args.optJSONArray("used")?.objects().orEmpty().map(::tagUse)
                 .let { strings.resources.getQuantityString(R.plurals.agent_ask_tag_delete, it.size, it.joinToString()) }
             "calendar.event" -> value("time")?.let { say(R.string.agent_ask_calendar_event_at, named("title"), times.day(named("date")), times.time(it)) }
                 ?: say(R.string.agent_ask_calendar_event, named("title"), times.day(named("date")))
@@ -61,6 +64,35 @@ internal class AgentTexts(private val context: Context, private val lang: String
             else -> say(R.string.agent_ask_generic)
         }
     }
+
+    /** The user's own [rules] for lists, as the model reads them. */
+    fun listRules(rules: String): String = say(R.string.agent_list_rules, rules)
+
+    /** A tag with how many notes and list entries carry it, one of the `used` of a question. */
+    fun tagUse(used: JSONObject): String {
+        val carriers = listOf(R.plurals.agent_notes to used.optInt("notes"), R.plurals.agent_items to used.optInt("items"))
+        val shown = carriers.filter { it.second > 0 }.ifEmpty { carriers.take(1) }.joinToString { (what, count) -> counted(what, count, count) }
+        return say(R.string.agent_tag_used, used.optString("tag"), shown)
+    }
+
+    /** By name where the call names the entries, and by their place and number where it means a whole list or section. */
+    private fun itemsQuestion(args: JSONObject, value: (String) -> String?): String {
+        val titles = args.optJSONArray("items")?.let { items -> List(items.length(), items::getString) }.orEmpty()
+        val top = titles.size + args.optInt("more")
+        val count = args.optInt("count")
+        val list = value("list")
+        if (list != null && top != 1) {
+            val place = value("section")?.let { say(R.string.agent_items_of_section, list, it) } ?: say(R.string.agent_items_of_list, list)
+            return say(if (args.optBoolean("only_done")) R.string.agent_ask_items_done else R.string.agent_ask_items_all, count, place)
+        }
+        if (titles.isEmpty()) return say(R.string.agent_ask_generic)
+        val names = titles.take(TITLES).joinToString { say(R.string.agent_quoted, it) }
+        val left = top - titles.size.coerceAtMost(TITLES)
+        val question = if (left == 0) say(R.string.agent_ask_items_delete, names) else counted(R.plurals.agent_ask_items_delete_more, left, names, left)
+        return listOfNotNull(question, (count - top).takeIf { it > 0 }?.let { counted(R.plurals.agent_ask_items_below, it, it) }).joinToString(" ")
+    }
+
+    private fun counted(id: Int, count: Int, vararg args: Any): String = strings.resources.getQuantityString(id, count, *args)
 
     /**
      * An alarm has no name, only a time: the question says it with the day, so that it is heard when the one of tomorrow is meant. While
@@ -145,5 +177,7 @@ internal class AgentTexts(private val context: Context, private val lang: String
     private companion object {
         /** So much of a note's text is enough to know it by, also when it is read out. */
         const val NOTE_START = 60
+        /** So many entries are named in a question, the others only counted. */
+        const val TITLES = 5
     }
 }
