@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.TextAutoSize
@@ -27,7 +26,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import com.anisync.android.presentation.components.orion.orionTonal
@@ -68,7 +66,9 @@ import androidx.compose.ui.unit.sp
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
 import app.iris.skills.ClockFormat
+import app.iris.ui.library.Choice
 import app.iris.ui.library.EditorFrame
+import app.iris.ui.library.Label
 import app.iris.ui.library.SoftField
 import app.iris.ui.timer.SequenceChoice
 import app.iris.ui.timer.SequenceDraft
@@ -87,14 +87,13 @@ import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
 
 /** What the editor's fields hold. [entries] turns them into what is saved, or names what is still missing in [error]. */
-private class EditorFields(page: Editing, lists: List<String>, defaultList: String, private val defaultSequence: String, private val zone: ZoneId) {
+private class EditorFields(page: Editing, private val defaultSequence: String, private val zone: ZoneId) {
     val kind = page.kind
     val entry = page.entry
     // An existing reminder opens with its own time; a new one with the next full hour.
     private val start = entry?.dueAt?.let { Instant.ofEpochMilli(it).atZone(zone) } ?: ZonedDateTime.now(zone).plusHours(1).truncatedTo(ChronoUnit.HOURS)
 
     var title by mutableStateOf(entry?.title.orEmpty())
-    var list by mutableStateOf(entry?.collection ?: page.list.ifBlank { lists.firstOrNull() ?: defaultList })
     var date by mutableStateOf(maxOf(start.toLocalDate(), LocalDate.now(zone)))
     var time by mutableStateOf(LocalTime.of(start.hour, start.minute))
     var repeat by mutableStateOf(entry?.repeat.orEmpty())
@@ -108,15 +107,15 @@ private class EditorFields(page: Editing, lists: List<String>, defaultList: Stri
     var error by mutableStateOf<Int?>(null)
 
     /** What was written, as text. The word about a mistake is not in it: saving finds it again. */
-    fun written(): List<Any> = listOf(title, list, date.toString(), time.toString(), repeat, hours, minutes, seconds, inSteps, ArrayList(sequence.written()))
+    fun written(): List<Any> = listOf(title, date.toString(), time.toString(), repeat, hours, minutes, seconds, inSteps, ArrayList(sequence.written()))
 
     /** Takes back what [written] gave. */
     fun read(from: List<Any>) = apply {
         val texts = from.filterIsInstance<String>()
-        title = texts[0]; list = texts[1]; date = LocalDate.parse(texts[2]); time = LocalTime.parse(texts[3]); repeat = texts[4]
-        hours = texts[5]; minutes = texts[6]; seconds = texts[7]
-        inSteps = from[8] as Boolean
-        sequence = SequenceDraft.read((from[9] as List<*>).filterIsInstance<String>())
+        title = texts[0]; date = LocalDate.parse(texts[1]); time = LocalTime.parse(texts[2]); repeat = texts[3]
+        hours = texts[4]; minutes = texts[5]; seconds = texts[6]
+        inSteps = from[7] as Boolean
+        sequence = SequenceDraft.read((from[8] as List<*>).filterIsInstance<String>())
     }
 
     /** The weekdays (1 = Monday) the reminder comes back on. */
@@ -133,13 +132,13 @@ private class EditorFields(page: Editing, lists: List<String>, defaultList: Stri
         repeat = if (next.isEmpty()) "" else "days:" + next.sorted().joinToString(",")
     }
 
-    /** The entries to save, or null with [error] set. A new list entry may be several lines, one entry each. */
-    fun entries(now: Long = System.currentTimeMillis()): List<LocalEntry>? {
-        fun fail(reason: Int): List<LocalEntry>? { error = reason; return null }
+    /** The entry to save, or null with [error] set. */
+    fun saved(now: Long = System.currentTimeMillis()): LocalEntry? {
+        fun fail(reason: Int): LocalEntry? { error = reason; return null }
         val text = title.trim()
         if (kind == EntryKind.TIMER && inSteps) {
             val wrong = sequence.error
-            return if (wrong != null) fail(wrong) else listOf(sequence.entry(text.ifBlank { defaultSequence }, now))
+            return if (wrong != null) fail(wrong) else sequence.entry(text.ifBlank { defaultSequence }, now)
         }
         if (kind == EntryKind.TIMER) {
             val h = hours.toLongOrNull() ?: 0L
@@ -147,77 +146,53 @@ private class EditorFields(page: Editing, lists: List<String>, defaultList: Stri
             val s = seconds.toLongOrNull() ?: 0L
             val length = h * 3600 + m * 60 + s
             if (length <= 0 || m > 59 || s > 59) return fail(R.string.timer_invalid_duration)
-            return listOf(LocalEntry(kind = kind, title = text.ifBlank { "Timer" }, dueAt = now + length * 1000, createdAt = now, durationMs = length * 1000))
+            return LocalEntry(kind = kind, title = text.ifBlank { "Timer" }, dueAt = now + length * 1000, createdAt = now, durationMs = length * 1000)
         }
-        val listName = app.iris.core.EntryCards.collectionName(list)
-        if (text.isEmpty() || (kind == EntryKind.LIST_ITEM && listName.isEmpty())) return fail(R.string.local_required)
-        if (kind == EntryKind.LIST_ITEM && entry == null) {
-            return text.lines().map(String::trim).filter(String::isNotEmpty).map { LocalEntry(kind = kind, title = it, collection = listName) }
-        }
-        val base = entry ?: LocalEntry(kind = kind, title = text)
-        if (kind != EntryKind.REMINDER) return listOf(base.copy(title = text, collection = if (kind == EntryKind.LIST_ITEM) listName else ""))
-
+        if (text.isEmpty()) return fail(R.string.local_required)
         val local = date.atTime(time)
         // A clock time inside a clock change is not guessed.
         if (zone.rules.getValidOffsets(local).size != 1) return fail(R.string.local_invalid_dst)
         val at = local.atZone(zone).toInstant().toEpochMilli()
-        val planned = base.copy(title = text, dueAt = at, repeat = repeat, pending = true, zone = zone.id, atTime = time.toString())
+        val planned = (entry ?: LocalEntry(kind = kind, title = text)).copy(title = text, dueAt = at, repeat = repeat, pending = true, zone = zone.id, atTime = time.toString())
         val offDay = (repeat == "weekdays" && local.dayOfWeek.value > 5) || (repeat.startsWith("days:") && local.dayOfWeek.value !in days)
         return when {
             // A repeating reminder simply starts with its next turn; a single one must lie ahead.
-            at <= now -> planned.nextAfter(now)?.let(::listOf) ?: fail(R.string.local_invalid_time)
-            offDay -> listOf(planned.nextAfter(at) ?: planned)
-            else -> listOf(planned)
+            at <= now -> planned.nextAfter(now) ?: fail(R.string.local_invalid_time)
+            offDay -> planned.nextAfter(at) ?: planned
+            else -> planned
         }
     }
 }
 
 /**
- * The editor of a reminder, a timer or a list entry; a note has its own. A reminder's day and time are picked in Material's own dialogs; a list entry names
- * its list, with the existing lists one tap away; a timer takes hours, minutes and seconds, or several steps. Save stays reachable at the bottom.
+ * The editor of a reminder or a timer; notes and list entries have their own. A reminder's day and time are picked in Material's own
+ * dialogs; a timer takes hours, minutes and seconds, or several steps. Save stays reachable at the bottom.
  */
 @Composable
-internal fun EntryEditor(page: Editing, title: String, lists: List<String>, topInset: Dp, onBack: () -> Unit, onDelete: (() -> Unit)?, onSave: (LocalEntry) -> Unit, onSaveAll: (List<LocalEntry>) -> Unit, onFooter: (heightPx: Int) -> Unit = {}) {
+internal fun EntryEditor(page: Editing, title: String, topInset: Dp, onBack: () -> Unit, onDelete: (() -> Unit)?, onSave: (LocalEntry) -> Unit, onFooter: (heightPx: Int) -> Unit = {}) {
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
     val zone = remember { ZoneId.systemDefault() }
-    val defaultList = stringResource(R.string.local_default_list)
     val defaultSequence = stringResource(R.string.sequence_title)
-    fun empty() = EditorFields(page, lists, defaultList, defaultSequence, zone)
+    fun empty() = EditorFields(page, defaultSequence, zone)
     // What was written outlives a turn of the phone, like the editor itself.
     val fields = rememberSaveable(page, saver = listSaver<EditorFields, Any>({ it.written() }, { empty().read(it) })) { empty() }
     val kind = fields.kind
-    val multiline = kind == EntryKind.LIST_ITEM
     val tone = orionTonal(heroLook(kind).first)
     var pickDate by rememberSaveable { mutableStateOf(false) }
     var pickTime by rememberSaveable { mutableStateOf(false) }
 
     EditorFrame(
         kind, title, topInset, onBack, onDelete,
-        onSave = { fields.entries()?.let { if (it.size == 1) onSave(it.single()) else if (it.isNotEmpty()) onSaveAll(it) } },
+        onSave = { fields.saved()?.let(onSave) },
         error = fields.error?.let { stringResource(it) }, onFooter,
     ) {
-        if (kind == EntryKind.LIST_ITEM) {
-            // Once a name stands in the field its hint is gone, so the field is named above it.
-            Label(stringResource(R.string.local_collection))
-            SoftField(
-                value = fields.list, onChange = { fields.list = it.take(100); fields.error = null },
-                hint = stringResource(R.string.local_collection), singleLine = true, modifier = Modifier.testTag("entry-list-name"),
-            )
-            if (lists.any { !it.equals(fields.list, true) }) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                lists.take(8).forEach { name -> Choice(name.equals(fields.list, true), name) { fields.list = name; fields.error = null } }
-            }
-        }
         if (kind == EntryKind.TIMER) SequenceChoice(fields.inSteps) { fields.inSteps = it; fields.error = null }
         SoftField(
             value = fields.title, onChange = { if (it.length <= 500) { fields.title = it; fields.error = null } },
-            hint = stringResource(when (kind) { EntryKind.LIST_ITEM -> R.string.local_title_item; EntryKind.TIMER -> if (fields.inSteps) R.string.sequence_name else R.string.timer_name; else -> R.string.local_title_reminder }),
-            singleLine = false, minLines = if (multiline) 4 else 1, maxLines = if (multiline) 10 else 3,
+            hint = stringResource(when (kind) { EntryKind.TIMER -> if (fields.inSteps) R.string.sequence_name else R.string.timer_name; else -> R.string.local_title_reminder }),
+            singleLine = false, maxLines = 3,
             modifier = Modifier.testTag("entry-title"),
-        )
-        if (kind == EntryKind.LIST_ITEM && fields.entry == null) Text(
-            stringResource(R.string.list_multiline_hint), style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 12.dp),
         )
         if (kind == EntryKind.TIMER && fields.inSteps) SequenceEditor(fields.sequence) { fields.error = null }
         if (kind == EntryKind.TIMER && !fields.inSteps) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -290,21 +265,6 @@ internal fun EntryEditor(page: Editing, title: String, lists: List<String>, topI
             },
         ) { if (mode == TimePickerDisplayMode.Picker) TimePicker(picker) else TimeInput(picker) }
     }
-}
-
-@Composable
-private fun Label(text: String) {
-    Text(text, style = MaterialTheme.typography.titleSmallEmphasized, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 12.dp))
-}
-
-/** One choice among a few (a list, a day, a time of day): a toggle button whose shape answers the touch, instead of a stock chip. */
-@Composable
-private fun Choice(selected: Boolean, label: String, onClick: () -> Unit) {
-    ToggleButton(
-        checked = selected, onCheckedChange = { onClick() },
-        shapes = ToggleButtonDefaults.shapesFor(40.dp), modifier = Modifier.heightIn(min = 40.dp),
-        contentPadding = PaddingValues(horizontal = 16.dp),
-    ) { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 180.dp)) }
 }
 
 /** The usual times of day, one tap each. Any other time comes from the clock behind the large figures. */

@@ -176,7 +176,7 @@ internal class AgentTurns(private val opened: (List<AgentResult.Question>?) -> U
         CoreBridge.agentFailed(e)
         opened(null)
         // after a sentence of the user's the phone does not take over: the request as it was may be taken back by now
-        val phoneMay = !host.acted && host.interjections.isEmpty()
+        val phoneMay = !host.acted && !host.stored && host.interjections.isEmpty()
         AgentResult.Failed(CORE_FAILED, if (phoneMay) AgentResult.Fallback.LOCAL else AgentResult.Fallback.ERROR, AgentResult.Done(), CORE_FAILED)
     }
 

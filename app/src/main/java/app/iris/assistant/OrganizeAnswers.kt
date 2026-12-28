@@ -6,8 +6,7 @@ import kotlinx.coroutines.CancellationException
 import org.stypox.dicio.iris.provider.IrisCloudPreferences
 
 /**
- * Tidying reminders, tasks and lists with the online AI ([EntryOrganizer]): a clean title and the right list for
- * what a sentence just created, or a proposal for all open entries of a kind. Depending on the setting a proposal waits for
+ * Tidying reminders with the online AI ([EntryOrganizer]): a clean title for what a sentence just created, or a proposal for all open ones. Depending on the setting a proposal waits for
  * the user's yes ([Pending.Organize]).
  */
 internal class OrganizeAnswers(
@@ -21,7 +20,7 @@ internal class OrganizeAnswers(
 
     fun knownIds(): Set<String> = LocalStore(context).all().map { it.id }.toSet()
 
-    /** A reminder, task or list item was just created: the AI may propose a clean title and the right list. */
+    /** A reminder was just created: the AI may propose a clean title. */
     suspend fun organizeNew(reply: Reply, before: Set<String>, askedAt: Long, sentence: String, lang: String): Reply {
         // what this sentence created: new since the question, and created by it (not something that arrived meanwhile)
         val created = LocalStore(context).all().filter { it.id !in before && it.createdAt >= askedAt - 1_000 }
@@ -43,20 +42,20 @@ internal class OrganizeAnswers(
         }
     }
 
-    /** What of the user's [sentence] is to be tidied up as a whole. Notes are not: they are the model's own tools' business. */
-    fun asked(sentence: String): String? = uniffi.iris_ffi.organizeRequest(sentence)?.takeIf { it != "note" }
+    /** What of the user's [sentence] is to be tidied up as a whole. Notes and lists are not: they are the model's own tools' business. */
+    fun asked(sentence: String): String? = uniffi.iris_ffi.organizeRequest(sentence)?.takeIf { it != "note" && it != "item" }
 
-    /** "Ordne meine Erinnerungen": a proposal for all open entries of that kind, applied only after a yes. */
+    /** "Ordne meine Erinnerungen": a proposal for all open ones, applied only after a yes. */
     suspend fun organizeAll(what: String, sentence: String, lang: String): Reply {
         val de = lang == "de"
         log.skill = "organize"; log.netPath = "online AI (organize $what)"
-        val entries = organizer.entriesFor(what)
+        val entries = organizer.entries()
         if (entries.isEmpty()) return Reply(if (de) "Da gibt es gerade nichts zu ordnen." else "There is nothing to tidy up right now.")
         val changes = try { organizer.propose(sentence, lang, entries) }
             catch (e: CancellationException) { throw e }
             catch (_: Exception) { log.route = "ai_failed"; return Reply(if (de) "${ai.providerName()} hat nicht geantwortet. Es bleibt alles, wie es ist." else "${ai.providerName()} did not answer. Everything stays as it is.", ok = false) }
         log.route = "ai"
-        if (changes.isEmpty()) return Reply(if (de) "Ich habe nichts gefunden, das besser benannt oder einsortiert werden müsste." else "I found nothing that needs a better name or list.")
+        if (changes.isEmpty()) return Reply(if (de) "Ich habe nichts gefunden, das besser benannt werden müsste." else "I found nothing that needs a better name.")
         if (conv.pending != null) return Reply(if (de) "Das ordne ich gleich, beantworte erst meine Frage." else "I will sort that in a moment; answer my question first.", ok = false)
         conv.pending = Pending.Organize(changes)
         return Reply(if (de) "Mein Vorschlag (${changes.size}): ${organizer.summary(changes, true)}. Soll ich das so übernehmen?" else "My proposal (${changes.size}): ${organizer.summary(changes, false)}. Shall I apply it?")

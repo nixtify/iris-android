@@ -10,8 +10,8 @@ import androidx.compose.material.icons.outlined.FolderDelete
 import androidx.compose.material.icons.outlined.LabelOff
 import androidx.compose.material.icons.outlined.Lyrics
 import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.PlaylistRemove
 import androidx.compose.material.icons.outlined.Psychology
-import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material.icons.outlined.RemoveDone
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.StickyNote2
@@ -133,7 +133,26 @@ internal class ActionPreviews(private val context: Context) {
             field(R.string.preview_field_text, begins?.takeIf { it != title })
         }
 
-        /** The names as they are kept, each with how many notes have it; [used] says more than what the model called them. */
+        fun sectionDelete() {
+            head(Icons.Outlined.PlaylistRemove, R.string.preview_title_section_delete); subject("section")
+            field(R.string.preview_field_list, take("list"))
+            take("items_stay")
+            if (args.optInt("items_stay") > 0) note(say(R.string.agent_items_stay))
+        }
+
+        fun itemsDelete() {
+            head(Icons.Outlined.RemoveDone, R.string.preview_title_items_delete)
+            val titles = args.optJSONArray("items")?.let { items -> List(items.length()) { words(items.get(it)) } }
+            val named = take("items"); val ids = take("ids")
+            (titles ?: listOfNotNull(named)).forEach { lines += ActionPreview.Subject(it) }
+            if (named == null) field(R.string.preview_field_id, ids)
+            field(R.string.preview_field_more, take("more"))
+            field(R.string.preview_field_list, take("list")); field(R.string.preview_field_section, take("section"))
+            field(R.string.preview_field_only_done, take("only_done"))
+            // with everything below them there may be more than those named
+            field(R.string.preview_field_count, take("count")?.takeIf { it != titles?.size?.toString() })
+        }
+
         fun folderDelete() {
             // the folder for notes without a place is only emptied
             take("stays"); val stays = args.optBoolean("stays")
@@ -142,12 +161,13 @@ internal class ActionPreviews(private val context: Context) {
             if (stays) note(say(R.string.preview_folder_stays))
         }
 
+        /** The names as they are kept, each with what carries it: `used` says more than what the model called them. */
         fun tagDelete() {
             head(Icons.Outlined.LabelOff, R.string.preview_title_tag_delete)
             val used = args.optJSONArray("used")?.objects().orEmpty()
             take("used"); val named = take("tags")
             if (used.isEmpty()) named?.let { lines += ActionPreview.Subject(it) }
-            used.forEach { lines += ActionPreview.Subject(it.optInt("notes").let { notes -> strings.resources.getQuantityString(R.plurals.agent_tag_used, notes, it.optString("tag"), notes) }) }
+            used.forEach { lines += ActionPreview.Subject(texts.tagUse(it)) }
             note(say(R.string.preview_notes_stay))
         }
 
@@ -192,10 +212,12 @@ internal class ActionPreviews(private val context: Context) {
                 field(R.string.preview_field_contact, contact)
             },
             "favorite.run" to { head(Icons.Outlined.StarOutline, R.string.preview_title_favorite); subject("name") },
-            "list.remove" to {
-                head(Icons.Outlined.RemoveCircleOutline, R.string.preview_title_list_remove); subject("item"); field(R.string.preview_field_list, take("list"))
+            "list.delete" to {
+                head(Icons.Outlined.PlaylistRemove, R.string.preview_title_list_delete); subject("list")
+                field(R.string.preview_field_entries, take("count")); field(R.string.preview_field_sections, take("sections"))
             },
-            "list.clear" to { head(Icons.Outlined.RemoveDone, R.string.preview_title_list_clear); field(R.string.preview_field_list, take("list")); field(R.string.preview_field_count, take("count")) },
+            "list.delete_section" to { sectionDelete() },
+            "list.delete_items" to { itemsDelete() },
             "lyrics.show" to { head(Icons.Outlined.Lyrics, R.string.preview_title_lyrics); subject("song") },
             "memory.remember" to { head(Icons.Outlined.Psychology, R.string.preview_title_remember); subject("fact") },
             "memory.forget" to { head(Icons.Outlined.Psychology, R.string.preview_title_forget); subject("fact") },

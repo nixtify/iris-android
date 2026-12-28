@@ -34,6 +34,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.stypox.dicio.iris.memory.MemoryDoc
 import org.stypox.dicio.iris.memory.MemoryStore
+import org.stypox.dicio.iris.provider.IrisCloudPreferences
 import uniffi.iris_ffi.Interjection
 
 /**
@@ -142,6 +143,13 @@ internal class AgentAnswers(
 
     private fun remedy(texts: AgentTexts, error: String): Remedy? = Remedy.AI_SETTINGS.takeIf { texts.needsTheUser(error) }
 
+    /** What the user let Iris know about them: their rules for lists, and the memory while it is on. */
+    private fun known(lang: String): String {
+        val rules = IrisCloudPreferences.aiRules(context).trim().ifEmpty { null }?.let(AgentTexts(context, lang)::listRules)
+        val memory = if (MemoryStore.useMemory(context)) MemoryDoc.forPrompt(MemoryStore.read(context)) else ""
+        return listOfNotNull(rules, memory.ifBlank { null }).joinToString("\n")
+    }
+
     /** Who speaks. Without the core there is no turn either, and [turns] deals with that. */
     private fun persona(): JSONObject = try { PersonaChoice.request(context) } catch (e: LinkageError) { JSONObject() }
 
@@ -150,7 +158,7 @@ internal class AgentAnswers(
         val online = mode != AgentSettings.Mode.LOCAL
         val request = JSONObject().put("text", input.trim()).put("lang", lang).put("online", Connection.online(context))
             .put("settings", settings).put("options", AgentSettings.options(context))
-            .put("memory", if (online && MemoryStore.useMemory(context)) MemoryDoc.forPrompt(MemoryStore.read(context)) else "")
+            .put("memory", if (online) known(lang) else "")
             .put("persona", withContext(Dispatchers.IO) { persona() })
             .put("history", if (online) history.forModel(AgentSettings.modelId(settings)) else JSONArray())
             .putOpt("privacy", if (online) HiddenNames.forCore(context) else null)
@@ -186,7 +194,7 @@ internal class AgentAnswers(
                     // a core that broke lost every question, answered or not: then they are only taken for an answer right after it
                     val broken = result.error == AgentTurns.CORE_FAILED
                     val answered = if (broken) asked else open.firstOrNull { !questions.isOpen(it.id) }
-                    if (result.done.actions.isEmpty() && !host.acted) {
+                    if (result.done.actions.isEmpty() && !host.acted && !host.stored) {
                         (answered ?: asked)?.let { withoutTheModel(it, input, result.error) }?.let { return it }
                         if (answered != null && !broken) return declinedOnly(AgentTexts(context, answered.lang), result.error)
                     }
@@ -313,8 +321,8 @@ internal class AgentAnswers(
                 // Otherwise the results count: a timer that was refused was written and taken back, which the phone saw as two successes
                 val broken = result.error == AgentTurns.CORE_FAILED
                 // lookups change nothing: after them there is nothing to be careful about when the user asks again
-                val begun = done.actions.any { it.changes } || broken && host.acted
-                val worked = done.actions.any { it.changes && it.ok } || broken && host.succeeded
+                val begun = done.actions.any { it.changes } || broken && (host.acted || host.stored)
+                val worked = done.actions.any { it.changes && it.ok } || broken && (host.succeeded || host.stored)
                 if (!begun) failed(texts, result.error).copy(card = cards.firstOrNull(), moreCards = cards.drop(1))
                 else reply(texts.failedAfter(result.error, named, worked), ok = false).copy(remedy = remedy(texts, result.error))
             }

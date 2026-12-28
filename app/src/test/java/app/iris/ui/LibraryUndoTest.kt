@@ -34,7 +34,7 @@ class LibraryUndoTest {
     private val scope = MainScope()
     private val bar = SnackbarHostState()
     private val model = LibraryModel(store, ReminderScheduler(context), scope, bar, LibraryModel.Messages("Gelöscht", "Rückgängig", "", "", { "" }, { "" }))
-    private val item = LocalEntry(kind = EntryKind.LIST_ITEM, title = "Hafermilch")
+    private val item = LocalEntry(kind = EntryKind.REMINDER, title = "Pflanzen gießen", dueAt = System.currentTimeMillis() + 86_400_000)
 
     @After fun tearDown() { scope.cancel(); store.delete(item.id) }
 

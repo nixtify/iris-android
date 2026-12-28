@@ -17,6 +17,7 @@ import app.iris.core.AndroidPhone
 import app.iris.core.CoreBridge
 import app.iris.core.CoreChoice
 import app.iris.core.WatchedPhone
+import app.iris.lists.ListFixtures
 import app.iris.local.EntryKind
 import app.iris.local.LocalStore
 import app.iris.local.Phone.allowNotifications
@@ -45,12 +46,13 @@ import uniffi.iris_ffi.NoPointer
 class AgentCoreFailsTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)
+    private val lists = ListFixtures(context)
     private val model = FakeModel(context)
     private lateinit var assistant: Assistant
 
     @Before fun setUp() {
         Locale.setDefault(Locale.GERMAN)
-        EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }
+        EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }; lists.clear()
         shadowOf(context).grantPermissions(Manifest.permission.WRITE_CALENDAR)
         allowNotifications(context)
         model.connect()
@@ -119,7 +121,7 @@ class AgentCoreFailsTest {
     @Test fun whatWorkedBeforeTheQuestionIsShownWithTheQuestion() {
         CoreBridge.eventWriterForTests = { null }
         model.calls(
-            "list_add" to JSONObject().put("list", "Einkaufsliste").put("items", JSONArray(listOf("Brot"))),
+            "list_add" to ListFixtures.added("Einkaufsliste", "Brot"),
             "calendar_event" to JSONObject().put("title", "Zahnarzt").put("date", "${LocalDate.now().plusDays(1)}").put("time", "15:00"),
         )
         model.decides("yes"); model.isUnreachable()
@@ -127,7 +129,7 @@ class AgentCoreFailsTest {
         assertEquals("Brot", (question.card as ChatCard.LocalItems).items.single().title)
         assertTrue(assistant.awaitingAnswer)
         assertEquals("Dein KI-Server ist gerade nicht erreichbar. $MAYBE", assistant.say("Ja").text)
-        assertEquals(listOf("Brot"), store.all(EntryKind.LIST_ITEM).map { it.title })
+        assertEquals(listOf("Brot"), lists.titles())
     }
 
     /** The calendar throws while the core waits for it, with the core's locks held: a panic in the real core. */
@@ -150,12 +152,12 @@ class AgentCoreFailsTest {
         try {
             CoreBridge.eventWriterForTests = { error("the calendar is broken") }
             model.calls(
-                "list_add" to JSONObject().put("list", "Einkaufsliste").put("items", JSONArray(listOf("Brot"))),
+                "list_add" to ListFixtures.added("Einkaufsliste", "Brot"),
                 "reminder_create" to JSONObject().put("title", "Brot backen").put("date", "${LocalDate.now().plusDays(1)}").put("time", "15:00"),
             )
             val reply = assistant.say("Setz Brot auf die Einkaufsliste und erinnere mich morgen um 15 Uhr ans Backen")
             assertEquals("Bei mir ist dabei etwas schiefgegangen. Ein Teil deiner Anfrage lief da schon, deshalb fange ich sie nicht noch einmal von vorn an.", reply.text)
-            assertEquals(listOf("Brot"), store.all(EntryKind.LIST_ITEM).map { it.title })
+            assertEquals(listOf("Brot"), lists.titles())
         } finally { CoreChoice.setDestination(context, "local") }
     }
 

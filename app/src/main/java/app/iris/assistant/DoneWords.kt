@@ -38,12 +38,17 @@ internal object DoneWords {
         "entry.undo" -> R.string.done_entry_undo
         "favorite.run" -> R.string.done_favorite_run
         "flashlight.set" -> R.string.done_flashlight_set
+        "list.create" -> R.string.done_list_create
+        "list.update" -> R.string.done_list_change
+        "list.delete" -> R.string.done_list_delete
+        "list.add_section" -> R.string.done_section_create
+        "list.rename_section", "list.move_section" -> R.string.done_section_change
+        "list.delete_section" -> R.string.done_section_delete
         "list.add" -> R.string.done_list_add
-        "list.check", "list.check_all", "list.check_common" -> R.string.done_list_check
-        "list.remove" -> R.string.done_list_remove
-        "list.move" -> R.string.done_list_move
-        "list.rename" -> R.string.done_list_rename
-        "list.clear" -> R.string.done_list_clear
+        "list.check" -> R.string.done_list_check
+        "list.update_item" -> R.string.done_item_change
+        "list.move_item" -> R.string.done_item_move
+        "list.delete_items" -> R.string.done_list_remove
         "memory.remember" -> R.string.done_memory_remember
         "memory.forget" -> R.string.done_memory_forget
         "music.control" -> R.string.done_music_control
