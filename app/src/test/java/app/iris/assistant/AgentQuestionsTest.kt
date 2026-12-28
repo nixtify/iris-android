@@ -3,6 +3,8 @@ package app.iris.assistant
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import app.iris.agent.AgentResult
+import app.iris.draft.DraftConflicts
+import app.iris.ui.preview.PanelStack
 import app.iris.skills.OnlineService
 import com.anisync.android.data.AppSettings
 import java.time.Duration
@@ -142,5 +144,57 @@ class AgentQuestionsTest {
         assertTrue(conversation.pending is Pending.Online)
         ShadowSystemClock.advanceBy(Duration.ofMinutes(2))
         assertNull(conversation.pending)
+    }
+
+    private fun draft(id: String, asked: Boolean, revision: Int = 1) = """{"id":"$id","action":"entry.draft","asked":$asked,"draft":{"id":"d1","revision":$revision,"step":"s$revision"}}"""
+
+    /** After a restart nobody asked it: it is shown, in no window of its own, and neither a new sentence nor a closed window throws it away. */
+    @Test fun aDraftWaitsForTheUser() {
+        open = "[${draft("a", asked = false)}]"
+        questions.update(null)
+        assertEquals(listOf("a" to null), questions.shown.value.map { it.id to it.window })
+        assertEquals("s1", questions.draftStep)
+        questions.begin(); questions.cancelIn(null)
+        assertEquals(emptyList<String>(), closed)
+        assertNull("a bare yes does not mean it", questions.last())
+        assertEquals("a", PanelStack.of(questions.shown.value, chat, null).open?.question?.id)
+    }
+
+    @Test fun aDraftGoesToTheWindowIrisAsksIn() {
+        open = "[${draft("a", asked = true)}]"
+        questions.update(null)
+        assertEquals("a", questions.claim(chat)?.id)
+        assertNull(PanelStack.of(questions.shown.value, overlay, null).open)
+        assertEquals("a", PanelStack.of(questions.shown.value, chat, null).open?.question?.id)
+        // closing that window gives it up, not the draft
+        questions.cancelIn(chat)
+        assertEquals(listOf("a" to null), questions.shown.value.map { it.id to it.window })
+    }
+
+    /** Worked on again, or something stood in the way: the core asks under a new id, and it is the same draft in the same place. */
+    @Test fun aDraftKeepsItsPlaceUnderANewId() {
+        open = "[${draft("a", asked = true)}]"
+        questions.update(null); questions.claim(chat)
+        questions.blocked(DraftConflicts(listOf(DraftConflicts.Row("note", "Ahorn", "changed"))))
+        open = "[${draft("b", asked = false, revision = 2)}]"
+        questions.update(null)
+        val now = questions.shown.value.single()
+        assertEquals(Triple("b", chat as Any?, "Ahorn"), Triple(now.id, now.window, now.conflicts?.rows?.single()?.title))
+        assertEquals("s2", questions.draftStep)
+    }
+
+    /** One draft and one single action: the asked one is open, the other waits beside it. */
+    @Test fun twoAreShownAsTwo() {
+        open = """[${draft("a", asked = false)},{"id":"n","action":"note.remove","asked":true}]"""
+        questions.update(null)
+        questions.ask(asked("n", chat))
+        val stack = PanelStack.of(questions.shown.value, chat, null)
+        assertEquals("n" to "a", stack.open?.question?.id to stack.beside?.question?.id)
+        val picked = PanelStack.of(questions.shown.value, chat, "a")
+        assertEquals("a" to "n", picked.open?.question?.id to picked.beside?.question?.id)
+        // the other one lapses, the draft stays
+        open = "[${draft("a", asked = false)}]"
+        questions.update(null)
+        assertEquals("a", PanelStack.of(questions.shown.value, chat, null).open?.question?.id)
     }
 }

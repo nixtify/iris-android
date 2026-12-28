@@ -84,6 +84,8 @@ internal class AndroidPhone(private val context: Context, private val actions: H
         "ring_exact" to { access.onTime() },
         // always there: each asks the user, or says what is missing, when it is used
         "schedule" to { true }, "device" to { true }, "media" to { true }, "apps" to { true }, "lookups" to { true }, "timer_sequence" to { true },
+        // the panel shows a rebuild of notes and lists before it happens, so the core may propose one
+        "preview" to { true },
         // the core has these names, but no action of it needs them from this app
         "http" to { false }, "location" to { false },
         // the core answers this one itself, as soon as it has been given a workspace (IrisCore.setWorkspace)

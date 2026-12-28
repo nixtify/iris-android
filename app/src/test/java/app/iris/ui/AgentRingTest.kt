@@ -40,6 +40,7 @@ class AgentRingTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)
     private val shelf = app.iris.notes.NoteFixtures(context)
+    private val due = app.iris.agent.Due(context)
     private val model = FakeModel(context)
     private lateinit var assistant: Assistant
     private val tomorrow = LocalDate.now().plusDays(1)
@@ -153,14 +154,14 @@ class AgentRingTest {
 
     /** What was done before a question is shown with the question, and not again with the answer to it. */
     @Test fun aQuestionInBetweenShowsTheCardOnce() {
-        shelf.add("Beispielnotiz")
+        due.add("Beispielnotiz")
         model.calls(timer)
-        model.calls("note_delete" to shelf.named("Beispielnotiz"))
+        model.calls("reminder_delete" to due.named("Beispielnotiz"))
         val question = assistant.say("Timer auf fünf Minuten, und lösch die Beispielnotiz")
         assertTrue(question.told, question.told.contains("Beispielnotiz") && assistant.awaitingAnswer)
         assertEquals(setOf(RingFinding(EntryKind.TIMER, RingOutcome.NOT_SET)), ring(question))
-        model.decides("yes", "note.delete"); model.says("Die Notiz ist weg.")
-        assertEquals(null, ring(assistant.say("Ja, Notiz löschen")))
+        model.decides("yes", "reminder.delete"); model.says("Die Notiz ist weg.")
+        assertEquals(null, ring(assistant.say("Ja, Erinnerung löschen")))
     }
 
     /** Without the model the core writes the sentence itself; the card is the same. */

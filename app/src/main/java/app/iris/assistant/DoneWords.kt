@@ -54,9 +54,10 @@ internal object DoneWords {
         "music.control" -> R.string.done_music_control
         "navigation.start" -> R.string.done_navigation_start
         "note.create" -> R.string.done_note_create
-        "note.append", "note.edit", "note.rename", "note.tag", "note.pin" -> R.string.done_note_change
+        "note.append", "note.edit", "note.rewrite", "note.rename", "note.tag", "note.pin" -> R.string.done_note_change
         "note.move", "note.reorder" -> R.string.done_note_move
         "note.delete" -> R.string.done_note_delete
+        "note.merge" -> R.string.done_note_merge
         "note.create_folder" -> R.string.done_folder_create
         "note.rename_folder", "note.move_folder", "note.sort_folder" -> R.string.done_folder_change
         "note.delete_folder" -> R.string.done_folder_delete

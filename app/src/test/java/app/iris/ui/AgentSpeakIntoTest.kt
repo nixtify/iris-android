@@ -138,10 +138,10 @@ class AgentSpeakIntoTest {
 
     /** A question that came while the microphone was already open was neither read out nor waited for: ending that leaves it open. */
     @Test fun aQuestionThatCameWhileSheListenedStays() = with(stage) {
-        shelf.clear(); shelf.add(NOTE); begin("battery.show")
+        shelf.clear(); due.add(NOTE); begin("battery.show")
         model.calls(BATTERY)
         starts("Wie voll ist der Akku?", "battery.show")
-        model.calls("note_delete" to shelf.named(NOTE))
+        model.calls("reminder_delete" to due.named(NOTE))
         tap()
         hold.countDown(); until("the question") { chat.preview.value != null }; quiet()
         assertTrue(chat.voiceSession.value)
@@ -152,13 +152,13 @@ class AgentSpeakIntoTest {
 
     /** Said while a stopped work is still coming to its end: it was spoken, so what it leads to is read out. */
     @Test fun whatIsSaidWhileAStopRunsOutIsAnsweredAloud() = with(stage) {
-        shelf.clear(); shelf.add(NOTE); begin("app.open")
+        shelf.clear(); due.add(NOTE); begin("app.open")
         model.calls(OPEN)
         starts("Öffne die Galerie", "app.open")
         chat.stop(); goOn()
         model.says("Die Galerie ist offen.")
-        model.calls("note_delete" to shelf.named(NOTE))
-        tap().understands("Lösch die Notiz mit dem Fahrradschloss"); goOn()
+        model.calls("reminder_delete" to due.named(NOTE))
+        tap().understands("Lösch die Erinnerung mit dem Fahrradschloss"); goOn()
         hold.countDown()
         until("she asks aloud, heard ${voice.heard}") {
             voice.now?.let { if ("löschen" !in it) voice.finishes() }
@@ -168,9 +168,9 @@ class AgentSpeakIntoTest {
 
     /** The cross on an older question ends the listening, and what Iris is at is read again. */
     @Test fun theCrossWhileSheListensGivesHerVoiceBack() = with(stage) {
-        shelf.clear(); shelf.add(NOTE); begin()
-        model.calls("note_delete" to shelf.named(NOTE))
-        chat.send("Lösch die Notiz mit dem Fahrradschloss")
+        shelf.clear(); due.add(NOTE); begin()
+        model.calls("reminder_delete" to due.named(NOTE))
+        chat.send("Lösch die Erinnerung mit dem Fahrradschloss")
         until("the question") { chat.preview.value != null }; quiet(); listenToTheEnd()
         val pen = model.writes()
         chat.send("Erzähl mir eine lange Geschichte über Vulkane")

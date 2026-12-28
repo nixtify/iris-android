@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import app.iris.ui.chat.Answers
 import app.iris.ui.preview.PanelQuestion
+import app.iris.ui.preview.PanelStack
 import app.iris.voice.SpeechInput
 import app.iris.voice.SttEvent
 import androidx.lifecycle.viewModelScope
@@ -17,6 +18,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -287,20 +289,35 @@ class HomeViewModel @Inject constructor(
         answers.ask(text)
     }
 
+    /** The waiting question the user opened with "look", instead of the one Iris asked. */
+    private val looked = MutableStateFlow<String?>(null)
+    private val stack = combine(assistant.openQuestions, looked) { all, picked -> PanelStack.of(all, window, picked) }
     /** The question of the model that this window shows in the preview panel: one that waits for the user before one that is decided. */
-    internal val preview: StateFlow<PanelQuestion?> = assistant.openQuestions.map { all ->
-        val mine = all.filter { it.window === window }
-        (mine.lastOrNull { !it.question.confirmed && !it.expired } ?: mine.lastOrNull { !it.expired } ?: mine.lastOrNull())?.let { PanelQuestion(it.question, it.expired) }
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    internal val preview: StateFlow<PanelQuestion?> = stack.map { it.open }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    /** A second one that waits, as a line above the panel. */
+    internal val beside: StateFlow<PanelQuestion?> = stack.map { it.beside }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    /** The app is back on screen: what lapsed meanwhile goes. */
-    fun lookAgain() = assistant.lookAgain()
+    /** The app is back on screen: what lapsed meanwhile goes, and a draft from before a restart is there again. */
+    fun lookAgain() {
+        assistant.lookAgain()
+        viewModelScope.launch { assistant.restoreDraft() }
+    }
+
+    /** "Ansehen" on the line above the panel: that one opens, and the question Iris asked stays the asked one. */
+    fun lookAt(id: String) { looked.value = id }
 
     /** The ✕ of the panel. Whatever Iris is still answering goes on; only listening for this answer ends, and reading the question out. */
     fun cancelQuestion(id: String) {
         val asked = assistant.awaitingAnswer
-        assistant.cancel(id)
+        assistant.cancel(id)?.let(answers::note)
         if (asked && !assistant.awaitingAnswer) answeredByHand()
+    }
+
+    /** Something stood in the way of a yes: the user wants a new proposal, asked for like any other request. */
+    fun proposeAgain(words: String) {
+        listenJob?.cancel()
+        lastInputWasVoice = false
+        answers.ask(words)
     }
 
     /** The ✓ of the panel. It counts at once, and what Iris is still answering goes on. */

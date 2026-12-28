@@ -120,6 +120,7 @@ internal fun PanelHead(asked: PanelQuestion, preview: ActionPreview, words: Pane
 /** The values themselves, in full. They scroll on their own when there is not enough room. */
 @Composable
 internal fun PanelContent(preview: ActionPreview, compact: Boolean) {
+    preview.draft?.let { return DraftContent(it, compact) }
     if (preview.lines.isEmpty()) return
     val colors = MaterialTheme.colorScheme
     Box(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp).clip(RoundedCornerShape(20.dp)).background(colors.surfaceContainerHigh)) {
@@ -149,7 +150,7 @@ private fun Field(field: ActionPreview.Field, compact: Boolean) {
 
 /** What there is to say about the yes, and the buttons. Their height stays the same when they give way to the confirmation. */
 @Composable
-internal fun PanelFoot(asked: PanelQuestion, compact: Boolean, settled: Boolean, onConfirm: () -> Unit, onCancel: () -> Unit, takesFocus: Boolean) {
+internal fun PanelFoot(asked: PanelQuestion, compact: Boolean, settled: Boolean, onConfirm: () -> Unit, onCancel: () -> Unit, takesFocus: Boolean, onPropose: () -> Unit = {}) {
     Column {
         asked.sentence?.let { sentence ->
             Hint(Icons.Outlined.RecordVoiceOver, stringResource(if (compact) R.string.preview_say_short else R.string.preview_say, sentence))
@@ -160,7 +161,8 @@ internal fun PanelFoot(asked: PanelQuestion, compact: Boolean, settled: Boolean,
                 Spacer(Modifier.width(4.dp))
                 Working()
                 Text(stringResource(R.string.preview_confirmed), Modifier.weight(1f).noticed(speaks = false, takesFocus), style = MaterialTheme.typography.bodyMedium)
-            } else Buttons(asked, compact, settled, onConfirm, onCancel)
+            } else if (asked.conflicts != null) BlockedButtons(compact, settled, onPropose, onCancel)
+            else Buttons(asked, compact, settled, onConfirm, onCancel)
         }
     }
 }
@@ -176,6 +178,13 @@ private fun RowScope.Buttons(asked: PanelQuestion, compact: Boolean, settled: Bo
         if (!compact) { Icon(Icons.Outlined.Check, null); Spacer(Modifier.width(8.dp)) }
         Text(stringResource(R.string.preview_confirm), maxLines = 1)
     }
+}
+
+/** After a yes that did not go through: a new proposal, or none. */
+@Composable
+private fun RowScope.BlockedButtons(compact: Boolean, settled: Boolean, onPropose: () -> Unit, onCancel: () -> Unit) {
+    OutlinedButton(onCancel, Modifier.weight(if (compact) .8f else 1f).heightIn(min = ButtonHeight)) { Text(stringResource(R.string.draft_discard)) }
+    Button(onPropose, Modifier.weight(1f).heightIn(min = ButtonHeight).untouchable(!settled)) { Text(stringResource(R.string.draft_propose_again)) }
 }
 
 @Composable

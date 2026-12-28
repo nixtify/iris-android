@@ -14,7 +14,11 @@ import app.iris.agent.Thinking
 import app.iris.agent.host.HostTurn
 import app.iris.agent.host.TurnView
 import app.iris.brain.BrainRuntime
+import app.iris.core.CoreBridge
 import app.iris.core.CoreReply
+import app.iris.core.CoreWorkspace
+import app.iris.draft.DraftOutcome
+import app.iris.draft.RebuildNotice
 import app.iris.core.EntryCards
 import app.iris.persona.PersonaChoice
 import app.iris.persona.Personas
@@ -292,11 +296,26 @@ internal class AgentAnswers(
         val cards = (cards(shown, host.german) + host.cards()).distinct().takeLast(MAX_CARDS) + permissions.of(done.actions, host.rings())
         // what the core's skills say about what was changed, where the model does not
         val named = shown.filter { it.action.changes }.mapNotNull { it.reply?.text?.takeIf(String::isNotBlank) }
-        fun reply(text: String, ok: Boolean = true) = Reply(text, ok = ok, card = cards.firstOrNull(), moreCards = cards.drop(1))
+        // what became of a draft, after a yes by tick or by voice
+        val outcome = DraftOutcome.of(done)
+        val rebuilt = when (outcome) {
+            DraftOutcome.Kept -> questions.draftStep?.let { RebuildNotice.Kept(it) }
+            is DraftOutcome.Discarded -> outcome.undone.takeIf { it.isNotEmpty() }?.let(RebuildNotice::TakenBack)
+            is DraftOutcome.Blocked -> null.also { questions.blocked(outcome.conflicts) }
+            null -> null
+        }
+        fun reply(text: String, ok: Boolean = true) = Reply(text, ok = ok, card = cards.firstOrNull(), moreCards = cards.drop(1), rebuilt = rebuilt)
         return when (result) {
             is AgentResult.Answer -> {
                 log.route = "ai"
-                reply(PlainText.of(result.text) + if (result.truncated) " " + texts.truncated() else "").copy(informed = result.informed, expectsReply = result.expectsReply)
+                val said = reply(PlainText.of(result.text) + if (result.truncated) " " + texts.truncated() else "").copy(informed = result.informed, expectsReply = result.expectsReply)
+                // a finished draft is not a question of its own kind: the model says what it is, and the panel asks
+                val drafted = questions.claim(conv.window) ?: return said
+                said.copy(question = drafted.question.spoken?.let { texts.withYes(it, drafted.question) }, asks = drafted.id)
+            }
+            is AgentResult.Decided -> {
+                log.route = "ai"
+                reply("").copy(quiet = true, spoken = "")
             }
             is AgentResult.Confirm -> {
                 val asked = result.question
@@ -393,17 +412,31 @@ internal class AgentAnswers(
     /** Asks the core what is still open, after the app was away. */
     fun lookAgain() = questions.update(null)
 
+    /** A draft from before a restart is only asked about again once the core is loaded: that is done when one waits. */
+    suspend fun restoreDraft() {
+        val waits = withContext(Dispatchers.IO) { CoreWorkspace.rebuild(context) != null && CoreBridge.agent(context) != null }
+        if (waits) questions.update(null)
+    }
+
     /** The model writes: a question it has carried out or closed before that goes. */
     fun dropClosed() = questions.dropClosed()
 
-    /** The user dismissed the question [id]. Returns at once. */
-    fun cancel(id: String) = questions.cancel(id)
+    /** The user dismissed the question [id]. Returns at once. What is said about it, when a draft took other changes with it. */
+    fun cancel(id: String): RebuildNotice? {
+        if (questions.shown.value.none { it.id == id && it.question.draft != null }) return null.also { questions.cancel(id) }
+        questions.over(id)
+        val outcome = CoreBridge.cancelConfirmation(id)?.let { DraftOutcome.of(JSONObject(it).optJSONObject("result") ?: JSONObject()) }
+        return (outcome as? DraftOutcome.Discarded)?.undone?.takeIf { it.isNotEmpty() }?.let(RebuildNotice::TakenBack)
+    }
 
     /** The user dismissed what the model asked in [window]. Returns at once. */
     fun cancelIn(window: Any?) = questions.cancelIn(window)
 
     /** Nobody gets to see [reply], so what it asks must not be answered. */
-    fun unseen(reply: Reply) { reply.asks?.let(questions::cancel) }
+    fun unseen(reply: Reply) {
+        // a draft waits also when nobody saw the words that came with it
+        reply.asks?.takeIf { id -> questions.shown.value.none { it.id == id && it.question.draft != null } }?.let(questions::cancel)
+    }
 
     /** Keeps the finished line for the model's next turn. */
     fun remember(input: String, reply: Reply) {

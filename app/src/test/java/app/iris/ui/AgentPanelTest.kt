@@ -39,22 +39,22 @@ class AgentPanelTest {
 
     @Test fun aYesInWordsClosesIt() = with(stage) {
         asksToDelete()
-        model.decides("yes", "note.delete"); model.says("Ist gelöscht.")
-        say("Ja, Notiz löschen")
-        assertNull(panel); assertTrue(notes().isEmpty())
+        model.decides("yes", "reminder.delete"); model.says("Ist gelöscht.")
+        say("Ja, Erinnerung löschen")
+        assertNull(panel); assertTrue(reminders().isEmpty())
         assertEquals("Ist gelöscht.", texts.last())
     }
 
     /** While she writes that it is done, nothing asks any more whether to do it. */
     @Test fun itIsGoneWhenIrisBeginsToSaySo() = with(stage) {
         asksToDelete()
-        model.decides("yes", "note.delete"); val answer = model.writes()
-        chat.send("Ja, Notiz löschen")
+        model.decides("yes", "reminder.delete"); val answer = model.writes()
+        chat.send("Ja, Erinnerung löschen")
         answer.write("Ist"); until("she writes") { texts.last() == "Ist" }
         assertNull(panel)
         answer.write(" gelöscht."); answer.done(); quiet()
         // what is still open keeps its look until the answer is over
-        shelf.add(NOTE)
+        due.add(NOTE)
         asksToDelete()
         val paris = model.writes()
         chat.send("Was ist die Hauptstadt von Frankreich?")
@@ -68,7 +68,7 @@ class AgentPanelTest {
         asksToDelete()
         model.decides("no"); model.says("Gut, sie bleibt.")
         say("Nein")
-        assertNull(panel); assertEquals(listOf(NOTE), notes())
+        assertNull(panel); assertEquals(listOf(NOTE), reminders())
     }
 
     /** The old version stays until the new one is there; where none comes, it closes. */
@@ -97,20 +97,20 @@ class AgentPanelTest {
         assertEquals(PanelPhase.WAITING, phase)
         // a bare yes is not taken for it: it is asked again
         model.decides("yes"); say("Ja")
-        assertEquals(PanelPhase.ASKED, phase); assertEquals(listOf(NOTE), notes())
+        assertEquals(PanelPhase.ASKED, phase); assertEquals(listOf(NOTE), reminders())
         // the tick counts in both states
         model.says("Paris, wie gesagt."); say("Und noch einmal die Hauptstadt von Frankreich?")
         assertEquals(PanelPhase.WAITING, phase)
         model.says("Ist gelöscht.")
         chat.confirmQuestion(question!!.id)
-        until("it is done") { notes().isEmpty() && panel == null }
+        until("it is done") { reminders().isEmpty() && panel == null }
     }
 
     @Test fun aYesThatDoesNotNameItSaysHow() = with(stage) {
         asksToDelete()
         assertFalse("not from the beginning", question!!.needsNamed)
         model.decides("yes"); say("Ja")
-        assertEquals(true to "Ja, Notiz löschen", question!!.needsNamed to question!!.yesText)
+        assertEquals(true to "Ja, Erinnerung löschen", question!!.needsNamed to question!!.yesText)
         assertEquals(PanelPhase.ASKED, phase)
         model.says("Paris."); say("Was ist die Hauptstadt von Frankreich?")
         assertFalse("it goes with the next result", question!!.needsNamed)
@@ -119,13 +119,13 @@ class AgentPanelTest {
     /** Whatever the model writes about it, the panel shows what will really happen. */
     @Test fun theModelsWordsDoNotReachThePanel() = with(stage) {
         val pen = model.writes()
-        chat.send("Lösch die Notiz mit dem Fahrradschloss")
-        pen.write("Ich lösche gleich die Notiz „Einkaufszettel“ von 08:00 Uhr.")
-        pen.calls("note_delete", shelf.named(NOTE))
+        chat.send("Lösch die Erinnerung mit dem Fahrradschloss")
+        pen.write("Ich lösche gleich die Erinnerung „Einkaufszettel“ von 08:00 Uhr.")
+        pen.calls("reminder_delete", due.named(NOTE))
         quiet()
         assertTrue(shown(), NOTE in shown())
         assertFalse(shown(), "Einkaufszettel" in shown() || "08:00" in shown())
-        assertEquals("what it wrote stays in the chat as it is", listOf("Ich lösche gleich die Notiz „Einkaufszettel“ von 08:00 Uhr."), chat.lines.last().said)
+        assertEquals("what it wrote stays in the chat as it is", listOf("Ich lösche gleich die Erinnerung „Einkaufszettel“ von 08:00 Uhr."), chat.lines.last().said)
     }
 
     /** A service is asked for in the panel too, which says where the title goes. */
@@ -144,15 +144,15 @@ class AgentPanelTest {
         val overlay = window("overlay")
         asksToDelete()
         assertNull(overlay.preview.value)
-        model.calls("note_delete" to shelf.named(NOTE))
-        overlay.send("Lösch die Notiz mit dem Fahrradschloss")
+        model.calls("reminder_delete" to due.named(NOTE))
+        overlay.send("Lösch die Erinnerung mit dem Fahrradschloss")
         until("it moves") { overlay.preview.value != null && panel == null }
     }
 
     /** What was done before the question is shown in the chat, the question is not. */
     @Test fun theCardsOfTheSameRequestStandInTheChat() = with(stage) {
-        model.calls("list_add" to ListFixtures.added("Einkaufsliste", "Brot"), "note_delete" to shelf.named(NOTE))
-        say("Setz Brot auf die Einkaufsliste und lösch die Notiz mit dem Fahrradschloss")
+        model.calls("list_add" to ListFixtures.added("Einkaufsliste", "Brot"), "reminder_delete" to due.named(NOTE))
+        say("Setz Brot auf die Einkaufsliste und lösch die Erinnerung mit dem Fahrradschloss")
         assertTrue(chat.lines.last().card is ChatCard.LocalItems)
         assertEquals("", texts.last())
         assertEquals(PanelPhase.ASKED, phase)

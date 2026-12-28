@@ -31,6 +31,7 @@ internal class WorkStage {
     val context: Application = ApplicationProvider.getApplicationContext()
     val store = LocalStore(context)
     val shelf = app.iris.notes.NoteFixtures(context)
+    val due = app.iris.agent.Due(context)
     val model = FakeModel(context)
     /** What hangs goes on once this opens. */
     var hold = CountDownLatch(1)

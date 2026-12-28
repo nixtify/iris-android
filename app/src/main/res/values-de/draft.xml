@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="draft_kept">Vorschlag übernommen</string>
+    <string name="draft_undone">Umbau zurückgenommen</string>
+    <string name="draft_also_taken_back">Verworfen, auch zurückgenommen: %1$s</string>
+    <string name="draft_undo_changed">Nicht mehr rückgängig zu machen: Du hast seitdem etwas geändert.</string>
+    <string name="draft_undo_gone">Ist schon zurückgenommen.</string>
+    <string name="draft_undo_open">Entscheide erst über den offenen Vorschlag.</string>
+    <string name="draft_undo_failed">Das hat gerade nicht geklappt.</string>
+
+    <string name="draft_title_notes">Notizen umbauen</string>
+    <string name="draft_title_lists">Listen umbauen</string>
+    <string name="draft_title_both">Notizen und Listen umbauen</string>
+    <string name="draft_not_yet">Noch nicht übernommen</string>
+    <plurals name="draft_deletes_notes">
+        <item quantity="one">löscht %d Notiz</item>
+        <item quantity="other">löscht %d Notizen</item>
+    </plurals>
+    <plurals name="draft_deletes_other">
+        <item quantity="one">löscht %d Eintrag</item>
+        <item quantity="other">löscht %d Einträge</item>
+    </plurals>
+
+    <string name="draft_kind_added">Neu</string>
+    <string name="draft_kind_removed">Entfernt</string>
+    <string name="draft_kind_changed">Geändert</string>
+    <string name="draft_kind_moved">Verschoben</string>
+    <string name="draft_kind_merged">Zusammengeführt</string>
+    <string name="draft_kind_done">Schon erledigt</string>
+    <string name="draft_count_added">%d neu</string>
+    <string name="draft_count_removed">%d entfernt</string>
+    <string name="draft_count_changed">%d geändert</string>
+    <string name="draft_count_moved">%d verschoben</string>
+    <string name="draft_count_merged">%d zusammengeführt</string>
+    <string name="draft_unchanged">%d unverändert</string>
+    <string name="draft_done_title">Schon erledigt</string>
+    <string name="draft_done_timer">Timer gestellt</string>
+    <string name="draft_done_alarm">Wecker gestellt</string>
+    <string name="draft_done_reminder">Erinnerung gesetzt</string>
+    <string name="draft_done_event">Termin eingetragen</string>
+    <string name="draft_top">Oberste Ebene</string>
+    <string name="draft_from">aus „%1$s“</string>
+    <string name="draft_into">in „%1$s“</string>
+    <string name="draft_was">vorher „%1$s“</string>
+    <string name="draft_tags_given">neu getaggt: %1$s</string>
+    <string name="draft_tags_taken">nicht mehr: %1$s</string>
+    <string name="draft_loses">verliert Wörter</string>
+    <plurals name="draft_lines">
+        <item quantity="one">%d Zeile anders</item>
+        <item quantity="other">%d Zeilen anders</item>
+    </plurals>
+    <string name="draft_show_text">Text vergleichen</string>
+    <string name="draft_hide_text">Text ausblenden</string>
+    <string name="draft_text_old">vorher</string>
+    <string name="draft_text_new">nachher</string>
+    <string name="draft_loading">Vorschlag wird gelesen</string>
+    <string name="draft_unreadable">Der Vorschlag kann nicht angezeigt werden.</string>
+    <string name="draft_group">%1$s: %2$d Änderungen</string>
+    <string name="draft_open_group">Aufklappen</string>
+    <string name="draft_close_group">Zuklappen</string>
+
+    <string name="draft_blocked">Nicht übernommen, nichts wurde geändert:</string>
+    <string name="draft_blocked_changed">„%1$s“ hast du seitdem geändert</string>
+    <string name="draft_blocked_name">„%1$s“: Der Name ist inzwischen vergeben</string>
+    <string name="draft_blocked_missing">„%1$s“: Das Ziel gibt es nicht mehr</string>
+    <string name="draft_blocked_other">„%1$s“ passt nicht mehr</string>
+    <plurals name="draft_blocked_more">
+        <item quantity="one">und %d weitere</item>
+        <item quantity="other">und %d weitere</item>
+    </plurals>
+    <string name="draft_propose_again">Neu vorschlagen lassen</string>
+    <string name="draft_propose_again_words">Schlag den Umbau neu vor.</string>
+    <string name="draft_discard">Verwerfen</string>
+    <string name="draft_look">Ansehen</string>
+
+    <string name="draft_building">Iris arbeitet an einem Vorschlag. Du siehst den jetzigen Stand.</string>
+    <string name="draft_waiting">Ein Vorschlag von Iris wartet auf deine Antwort. Du siehst den jetzigen Stand.</string>
+</resources>

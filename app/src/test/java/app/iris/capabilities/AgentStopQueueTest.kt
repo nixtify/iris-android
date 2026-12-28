@@ -25,9 +25,9 @@ class AgentStopQueueTest {
     @After fun tearDown() = stage.close()
 
     @Test fun aStopInWordsAlsoStopsATickThatWaits() = with(stage) {
-        shelf.clear(); shelf.add(NOTE); open("app.open")
-        model.calls("note_delete" to shelf.named(NOTE))
-        chat.send("Lösch die Notiz mit dem Fahrradschloss")
+        shelf.clear(); due.add(NOTE); open("app.open")
+        model.calls("reminder_delete" to due.named(NOTE))
+        chat.send("Lösch die Erinnerung mit dem Fahrradschloss")
         until("the question") { chat.preview.value != null }; quiet()
         model.calls(OPEN)
         starts("Öffne die Galerie", "app.open")
@@ -35,7 +35,7 @@ class AgentStopQueueTest {
         chat.send("Stopp")
         model.says("Die Galerie ist offen.")
         hold.countDown(); quiet(); goOn(times = 60)
-        assertEquals(setOf(NOTE), shelf.texts())
+        assertEquals(setOf(NOTE), due.texts())
         assertNotNull("the question waits for a new tick", chat.preview.value)
     }
 

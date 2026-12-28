@@ -44,6 +44,7 @@ class AgentStreamingTest {
     private val store = LocalStore(context)
     private val lists = ListFixtures(context)
     private val shelf = app.iris.notes.NoteFixtures(context)
+    private val due = app.iris.agent.Due(context)
     private val model = FakeModel(context)
     private lateinit var chat: HomeViewModel
     private val tomorrow = LocalDate.now().plusDays(1)
@@ -223,22 +224,22 @@ class AgentStreamingTest {
     }
 
     @Test fun theQuestionBeforeAnActionIsThePanels() {
-        shelf.add("Zahlencode Fahrradschloss")
+        due.add("Zahlencode Fahrradschloss")
         val pen = model.writes()
-        chat.send("Lösch die Notiz mit dem Fahrradschloss")
+        chat.send("Lösch die Erinnerung mit dem Fahrradschloss")
         pen.write("Die alte Notiz also."); shows("Die alte Notiz also.")
-        pen.calls("note_delete", shelf.named("Zahlencode Fahrradschloss"))
+        pen.calls("reminder_delete", due.named("Zahlencode Fahrradschloss"))
         until("asks") { !line.working }
         assertEquals(listOf("Die alte Notiz also.") to "", line.said to line.text)
-        assertEquals("note.delete", chat.preview.value?.question?.action)
+        assertEquals("reminder.delete", chat.preview.value?.question?.action)
         assertEquals(1, answers())
-        model.decides("yes", "note.delete"); model.says("Ist weg.")
-        chat.send("Ja, Notiz löschen"); answered("Ist weg.")
+        model.decides("yes", "reminder.delete"); model.says("Ist weg.")
+        chat.send("Ja, Erinnerung löschen"); answered("Ist weg.")
         assertNull(chat.preview.value)
         // the next request tells the model what it asked, and not what it said before
         model.says("Paris.")
         chat.send("Was ist die Hauptstadt von Frankreich?"); answered("Paris.")
-        assertTrue(model.messages(), model.messages().contains("Soll ich die Notiz „Zahlencode Fahrradschloss“ löschen?") && !model.messages().contains("Die alte Notiz also."))
+        assertTrue(model.messages(), model.messages().contains("Soll ich die Erinnerung „Zahlencode Fahrradschloss“ löschen?") && !model.messages().contains("Die alte Notiz also."))
     }
 
     /** The core's own action is named second and shown second, although the phone's cards and the core's reach the app separately. */
@@ -257,14 +258,14 @@ class AgentStreamingTest {
     /** What came before the question stays with the answer that asked. What stood behind it waits for no yes: the model calls it again. */
     @Test fun afterAYesOnlyTheCardsOfTheRestAreShown() {
         FakeCalendar({}, FakeCalendar.event("Zahnarzt", tomorrow, 15, 16)).install(context)
-        shelf.add("Zahlencode Fahrradschloss")
+        due.add("Zahlencode Fahrradschloss")
         fun add(list: String, item: String) = "list_add" to ListFixtures.added(list, item)
-        model.calls(add("Einkaufsliste", "Brot"), "note_delete" to shelf.named("Zahlencode Fahrradschloss"))
-        chat.send("Setz Brot auf die Einkaufsliste, lösch die Notiz mit dem Fahrradschloss, pack den Pass ein und sag, was morgen ansteht")
+        model.calls(add("Einkaufsliste", "Brot"), "reminder_delete" to due.named("Zahlencode Fahrradschloss"))
+        chat.send("Setz Brot auf die Einkaufsliste, lösch die Erinnerung mit dem Fahrradschloss, pack den Pass ein und sag, was morgen ansteht")
         until("asks") { !line.working }
         assertEquals("Einkaufsliste", (line.card as ChatCard.LocalItems).title)
-        model.decides("yes", "note.delete"); model.calls(add("Packliste", "Pass"), "calendar_show" to JSONObject().put("date", "$tomorrow")); model.says("Alles erledigt.")
-        chat.send("Ja, Notiz löschen"); answered("Alles erledigt.")
+        model.decides("yes", "reminder.delete"); model.calls(add("Packliste", "Pass"), "calendar_show" to JSONObject().put("date", "$tomorrow")); model.says("Alles erledigt.")
+        chat.send("Ja, Erinnerung löschen"); answered("Alles erledigt.")
         val cards = listOf(line.card!!) + line.moreCards
         assertFalse(cards.toString(), cards.any { it is ChatCard.LocalItems && it.title == "Einkaufsliste" })
         assertEquals("Packliste", (cards[cards.lastIndex - 1] as ChatCard.LocalItems).title)

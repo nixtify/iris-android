@@ -44,6 +44,10 @@ internal object CoreWorkspace {
     /** Counts the changes, whoever makes them: a page, the model, an undo. */
     val changes: StateFlow<Long> = changed.asStateFlow()
 
+    private val drafted = MutableStateFlow(0L)
+    /** Counts the times a rebuild was begun, shown, worked on again or ended. Nothing in the file has changed by it. */
+    val drafts: StateFlow<Long> = drafted.asStateFlow()
+
     private var file: Workspace? = null
     private val moved = EnumSet.noneOf(Part::class.java)
 
@@ -78,9 +82,23 @@ internal object CoreWorkspace {
         val dir = File(context.applicationContext.filesDir, "core").apply { mkdirs() }
         return Workspace.open(dir.path, object : WorkspaceListener {
             // on the thread of the change, while the core may be at work: it only leaves word
-            override fun changed(tables: List<String>) = changed.update { it + 1 }
+            override fun changed(tables: List<String>) = if (tables == DRAFT) drafted.update { it + 1 } else changed.update { it + 1 }
         })
     }
+
+    /** Whether a rebuild is being worked out or waits for the person's answer; null when neither, or the file does not open. */
+    fun rebuild(context: Context): Rebuild? {
+        val answer = whole(context)?.query(JSONObject().put("get", "about").toString()) ?: return null
+        return when (JSONObject(answer).optString("draft")) {
+            "building" -> Rebuild.BUILDING
+            "waiting" -> Rebuild.WAITING
+            else -> null
+        }
+    }
+
+    private val DRAFT = listOf("draft")
+
+    enum class Rebuild { BUILDING, WAITING }
 
     /** After a panic of the core the locks in it stay unusable: the next use opens the file anew. */
     @Synchronized

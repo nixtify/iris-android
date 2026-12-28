@@ -65,6 +65,7 @@ internal fun FolderList(folder: Folder, list: LazyListState, selected: Set<Strin
     }
     // below the last line there is room for the button that lies over the list
     LazyColumn(modifier.fillMaxSize().testTag("folder-list"), list, PaddingValues(start = 16.dp, end = 16.dp, top = top + 12.dp, bottom = 104.dp)) {
+        item(key = "rebuild") { app.iris.draft.RebuildHint(Modifier.padding(bottom = 8.dp)) }
         if (!isOpen) item(key = "access") { AccessNotice(folder.access, Modifier.padding(bottom = 8.dp)) }
         // a store that does not open is not an empty one
         if (groups.all { it.isEmpty() } && (isOpen || folder.access == Access.ReadOnly)) item(key = "empty") {

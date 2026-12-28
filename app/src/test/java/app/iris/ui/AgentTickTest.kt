@@ -34,11 +34,11 @@ class AgentTickTest {
 
     @Test fun theTickCarriesItOutAndIrisSaysSo() = with(stage) {
         asksToDelete()
-        assertEquals("the panel is the question, the chat has the request only", listOf("Lösch die Notiz mit dem Fahrradschloss"), texts)
+        assertEquals("the panel is the question, the chat has the request only", listOf("Lösch die Erinnerung mit dem Fahrradschloss"), texts)
         val answer = model.writes()
         chat.confirmQuestion(question!!.id)
         assertEquals("at once", PanelPhase.CONFIRMED, phase)
-        until("it is done") { notes().isEmpty() }
+        until("it is done") { reminders().isEmpty() }
         until("the panel goes, Iris works on her answer") { panel == null && chat.lines.last().working }
         answer.write("Ist gelöscht."); answer.done(); quiet()
         assertEquals("Ist gelöscht.", texts.last())
@@ -59,13 +59,13 @@ class AgentTickTest {
         chat.confirmQuestion(id); chat.confirmQuestion(id)
         assertEquals(PanelPhase.CONFIRMED, phase)
         goOn()
-        assertEquals("not before the answer is over", listOf(NOTE), notes())
+        assertEquals("not before the answer is over", listOf(NOTE), reminders())
         assertEquals(PanelPhase.CONFIRMED, phase)
         assertTrue(chat.lines.last().working)
         paris.write(" ist Paris."); paris.done()
         until("both are there") { texts.takeLast(2) == listOf("Die Hauptstadt ist Paris.", "Ist gelöscht.") }
         quiet()
-        assertTrue(notes().isEmpty()); assertNull(panel)
+        assertTrue(reminders().isEmpty()); assertNull(panel)
         assertEquals("asked for the note, for Paris, and once after the tick", 3, model.asked.size)
     }
 
@@ -80,7 +80,7 @@ class AgentTickTest {
         chat.confirmQuestion(question!!.id)
         chat.pauseInteraction()
         until("what came of the tick") { "Ist gelöscht." in texts && chat.lines.none { it.working } }
-        assertTrue(notes().isEmpty()); assertNull(panel)
+        assertTrue(reminders().isEmpty()); assertNull(panel)
     }
 
     /** What the user says next goes into the running answer, and what they agreed to is carried out after it. */
@@ -94,7 +94,7 @@ class AgentTickTest {
         until("both answers") { "Ist gelöscht." in texts && chat.lines.none { it.working } }
         assertEquals(listOf("Und von Spanien?", "Madrid.", "Ist gelöscht."), texts.takeLast(3))
         assertTrue("what she had written by then stays", chat.lines.any { "Paris." in it.said })
-        assertTrue(notes().isEmpty()); assertNull(panel)
+        assertTrue(reminders().isEmpty()); assertNull(panel)
     }
 
     /**
@@ -110,7 +110,7 @@ class AgentTickTest {
         model.calls(APPOINTMENT); model.says("Ist gelöscht.")
         hold.countDown()
         until("what came of the tick") { "Ist gelöscht." == texts.last() && chat.lines.none { it.working } }
-        assertTrue("the note was agreed to", notes().isEmpty())
+        assertTrue("the note was agreed to", reminders().isEmpty())
         assertEquals("the appointment was not", emptyList<String>(), entered)
         assertEquals("it is asked about where the user sees it", "calendar.event" to 1, question?.action to openInCore())
     }
@@ -129,7 +129,7 @@ class AgentTickTest {
         hold.countDown()
         until("the answer") { overlay.lines.none { it.working } }
         assertEquals("Was meinst du?", overlay.lines.last().text)
-        assertTrue("it was agreed to", notes().isEmpty())
+        assertTrue("it was agreed to", reminders().isEmpty())
         assertEquals(emptyList<String>() to 0, entered to openInCore())
     }
 
@@ -154,7 +154,7 @@ class AgentTickTest {
         chat.cancelQuestion(question!!.id)
         assertNull(panel)
         until("the core knows") { openInCore() == 0 }
-        assertEquals(listOf(NOTE) to asked, notes() to model.asked.size)
+        assertEquals(listOf(NOTE) to asked, reminders() to model.asked.size)
         assertFalse(assistant.awaitingAnswer)
     }
 
@@ -169,22 +169,22 @@ class AgentTickTest {
         chat.confirmQuestion(id)
         paris.write(" ist Paris."); paris.done(); quiet()
         assertEquals("Die Hauptstadt ist Paris.", texts.last())
-        assertEquals(listOf(NOTE) to 0, notes() to openInCore())
+        assertEquals(listOf(NOTE) to 0, reminders() to openInCore())
     }
 
     /** The sentence has done it already, and the panel stands there only until Iris has said so. The tick on it is no error and does nothing more. */
     @Test fun aTickForWhatIsDoneAlreadyGoesWithoutAWord() = with(stage) {
         asksToDelete()
-        model.decides("yes", "note.delete")
+        model.decides("yes", "reminder.delete")
         val answer = model.writes()
-        chat.send("Ja, Notiz löschen")
-        until("it is done") { notes().isEmpty() }
+        chat.send("Ja, Erinnerung löschen")
+        until("it is done") { reminders().isEmpty() }
         chat.confirmQuestion(question!!.id)
         assertEquals(PanelPhase.CONFIRMED, phase)
         answer.write("Ist gelöscht."); answer.done()
         until("the panel goes") { panel == null }
         quiet(); goOn()
-        assertEquals(listOf("Ja, Notiz löschen", "Ist gelöscht."), texts.takeLast(2))
+        assertEquals(listOf("Ja, Erinnerung löschen", "Ist gelöscht."), texts.takeLast(2))
     }
 
     /** The tick comes while the model still reads the sentence that says the same: it happens once. */
@@ -192,15 +192,15 @@ class AgentTickTest {
         asksToDelete()
         val goOn = CountDownLatch(1); val arrived = CountDownLatch(1)
         model.onRequest = { model.onRequest = {}; arrived.countDown(); goOn.await() }
-        model.decides("yes", "note.delete"); model.says("Mache ich."); model.says("Ist gelöscht.")
-        chat.send("Ja, Notiz löschen")
+        model.decides("yes", "reminder.delete"); model.says("Mache ich."); model.says("Ist gelöscht.")
+        chat.send("Ja, Erinnerung löschen")
         until("the model has it") { arrived.count == 0L }
         chat.confirmQuestion(question!!.id)
         goOn.countDown()
         until("the panel goes") { panel == null }
         quiet(); goOn()
-        assertEquals(listOf("Ja, Notiz löschen", "Mache ich.", "Ist gelöscht."), texts.takeLast(3))
-        assertTrue(notes().isEmpty())
+        assertEquals(listOf("Ja, Erinnerung löschen", "Mache ich.", "Ist gelöscht."), texts.takeLast(3))
+        assertTrue(reminders().isEmpty())
         val done = model.asked.last().getJSONArray("messages").toString()
         assertEquals("one deletion was reported", 1, Regex("\\\\\"ok\\\\\":true").findAll(done).count())
     }
@@ -215,7 +215,7 @@ class AgentTickTest {
             until("the panel says why") { phase == PanelPhase.EXPIRED }
             goOn()
             assertEquals("the chat says nothing", lines, texts)
-            assertEquals(listOf(NOTE), notes())
+            assertEquals(listOf(NOTE), reminders())
             chat.lookAgain()
             assertEquals("coming back does not take the reason away", PanelPhase.EXPIRED, phase)
             chat.confirmQuestion(question!!.id)
@@ -244,7 +244,7 @@ class AgentTickTest {
         val fresh = window("chat")
         assertNull(fresh.preview.value)
         fresh.confirmQuestion(id); goOn()
-        assertEquals(listOf(NOTE), notes())
+        assertEquals(listOf(NOTE), reminders())
     }
 
     /** The core was lost between the question and the tick. */
@@ -255,7 +255,7 @@ class AgentTickTest {
         chat.confirmQuestion(question!!.id)
         until("the panel goes") { panel == null }
         goOn()
-        assertEquals(lines to listOf(NOTE), texts to notes())
+        assertEquals(lines to listOf(NOTE), texts to reminders())
     }
 
     /** The action is done, only the model is gone: Iris says that, and does not offer to do it again. */
@@ -264,7 +264,7 @@ class AgentTickTest {
         model.isUnreachable()
         chat.confirmQuestion(question!!.id)
         until("an answer") { panel == null && chat.lines.none { it.working } && texts.size == 2 }
-        assertTrue(notes().isEmpty())
+        assertTrue(reminders().isEmpty())
         assertNull(chat.lines.last().unanswered)
     }
 
@@ -274,7 +274,7 @@ class AgentTickTest {
         model.says("Ist gelöscht.")
         chat.confirmQuestion(question!!.id)
         window("chat") // in its place, which clears the old one
-        until("it is done") { notes().isEmpty() }
+        until("it is done") { reminders().isEmpty() }
     }
 
     private companion object {

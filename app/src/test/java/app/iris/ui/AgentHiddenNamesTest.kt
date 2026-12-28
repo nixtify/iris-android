@@ -99,13 +99,14 @@ class AgentHiddenNamesTest {
         IrisCloudPreferences.setHideNames(context, true)
         model.calls("note_create" to JSONObject().put("title", "Geschenk für [Kontakt 1] in [Ort 1]").put("text", "Geschenk für [Kontakt 1] in [Ort 1]")); model.says("Notiert.")
         assistant.say("Notiere ein Geschenk für Erika Beispiel in Musterstadt")
-        model.calls("note_delete" to shelf.named("Geschenk für Erika Beispiel in Musterstadt"))
-        val question = assistant.say("Lösch die Notiz zu Erika Beispiel")
+        val due = app.iris.agent.Due(context).apply { add("Geschenk für Erika Beispiel in Musterstadt") }
+        model.calls("reminder_delete" to JSONObject().put("title", "Geschenk für [Kontakt 1] in [Ort 1]"))
+        val question = assistant.say("Lösch die Erinnerung zu Erika Beispiel")
         assertTrue(question.told, "Geschenk für Erika Beispiel in Musterstadt" in question.told)
-        model.says("Die Notiz für [Kontakt 1] ist weg.")
+        model.says("Die Erinnerung für [Kontakt 1] ist weg.")
         val tick = assistant.confirm(assistant.openQuestions.value.single().question.id)!!
-        assertEquals("Die Notiz für Erika Beispiel ist weg.", assistant.answering { respond(tick)!! }.text)
-        assertEquals(emptyList<String>(), shelf.texts().toList())
+        assertEquals("Die Erinnerung für Erika Beispiel ist weg.", assistant.answering { respond(tick)!! }.text)
+        assertEquals(emptyList<String>(), due.texts().toList())
         assertTrue(model.messages(), "[Kontakt 1]" in model.messages())
         for (word in listOf("Erika", "Musterstadt")) assertFalse("$word: ${sent()}", word in sent())
     }

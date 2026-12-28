@@ -65,6 +65,7 @@ internal fun ListsPage(model: ListsModel, state: LazyListState, topPadding: Dp, 
     ) {
         // The page holds on to its first line. This one is empty and always there, so the notice comes up in sight and not above the edge.
         item(key = "start") {}
+        item(key = "rebuild") { app.iris.draft.RebuildHint(Modifier.padding(bottom = 8.dp)) }
         if (!canChange) item(key = "access") { AccessNotice(model.access, Modifier.animateItem().padding(bottom = 8.dp), Part.Lists) }
         model.lists.forEach { list ->
             item(key = "list:${list.id}") {

@@ -52,6 +52,7 @@ class AgentSpeechTest {
     private val store = LocalStore(context)
     private val lists = ListFixtures(context)
     private val shelf = app.iris.notes.NoteFixtures(context)
+    private val due = app.iris.agent.Due(context)
     private val model = FakeModel(context)
     private val output = VoiceOutput(context)
     private lateinit var chat: HomeViewModel
@@ -255,44 +256,44 @@ class AgentSpeechTest {
 
     /** Who types looks at the screen, where the panel asks. */
     @Test fun whoTypesHearsNoQuestion() {
-        shelf.add("Zahlencode Fahrradschloss")
+        due.add("Zahlencode Fahrradschloss")
         val pen = model.writes()
-        chat.send("Lösch die Notiz mit dem Fahrradschloss")
+        chat.send("Lösch die Erinnerung mit dem Fahrradschloss")
         pen.write("Die alte Notiz also. Ich frage"); says("Die alte Notiz also.")
-        pen.calls("note_delete", shelf.named("Zahlencode Fahrradschloss"))
+        pen.calls("reminder_delete", due.named("Zahlencode Fahrradschloss"))
         until("asks") { !line.working }
         assertEquals(listOf("Die alte Notiz also. Ich frage") to "", line.said to line.text)
         assertEquals("Die alte Notiz also.", voice.now)
         listenToTheEnd()
         assertEquals(listOf("Die alte Notiz also.", "Ich frage"), voice.heard)
-        assertEquals("note.delete", chat.preview.value?.question?.action)
+        assertEquals("reminder.delete", chat.preview.value?.question?.action)
     }
 
     /** Cut off in the middle, the question still stands in the panel, so it can be answered. */
     @Test fun aQuestionThatWasCutOffStandsInThePanel() {
-        shelf.add("Zahlencode Fahrradschloss")
-        model.calls("note_delete" to shelf.named("Zahlencode Fahrradschloss"))
-        hears("Lösch die Notiz mit dem Fahrradschloss")
+        due.add("Zahlencode Fahrradschloss")
+        model.calls("reminder_delete" to due.named("Zahlencode Fahrradschloss"))
+        hears("Lösch die Erinnerung mit dem Fahrradschloss")
         until("asks") { voice.now?.startsWith("Soll ich") == true }
         chat.pauseInteraction(); goOn()
         assertNull(voice.now)
-        assertEquals("note.delete", chat.preview.value?.question?.action)
-        model.decides("yes", "note.delete"); model.says("Ist gelöscht.")
-        chat.send("Ja, Notiz löschen"); answered("Ist gelöscht.")
-        assertTrue(shelf.texts().isEmpty())
+        assertEquals("reminder.delete", chat.preview.value?.question?.action)
+        model.decides("yes", "reminder.delete"); model.says("Ist gelöscht.")
+        chat.send("Ja, Erinnerung löschen"); answered("Ist gelöscht.")
+        assertTrue(due.texts().isEmpty())
     }
 
     /** Iris asks something back: the microphone opens by itself, but not while she still speaks. */
     @Test fun theMicrophoneWaitsForTheLastSentence() {
-        shelf.add("Zahlencode Fahrradschloss")
+        due.add("Zahlencode Fahrradschloss")
         val pen = model.writes()
-        val first = hears("Lösch die Notiz mit dem Fahrradschloss")
+        val first = hears("Lösch die Erinnerung mit dem Fahrradschloss")
         pen.write("Die alte Notiz also. Ich frage"); says("Die alte Notiz also.")
-        pen.calls("note_delete", shelf.named("Zahlencode Fahrradschloss"))
+        pen.calls("reminder_delete", due.named("Zahlencode Fahrradschloss"))
         until("asks") { chat.lines.none { it.working } }
         goOn(); assertTrue("she still speaks", first === ShadowSpeechRecognizer.getLatestSpeechRecognizer())
         voice.finishes(); goOn(); assertEquals("Ich frage", voice.now)
-        voice.finishes(); goOn(); assertEquals("Soll ich die Notiz Zahlencode Fahrradschloss löschen?", voice.now)
+        voice.finishes(); goOn(); assertEquals("Soll ich die Erinnerung Zahlencode Fahrradschloss löschen?", voice.now)
         assertTrue(first === ShadowSpeechRecognizer.getLatestSpeechRecognizer())
         voice.finishes()
         until("listens again") { first !== ShadowSpeechRecognizer.getLatestSpeechRecognizer() }

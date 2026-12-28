@@ -118,9 +118,11 @@ fun HomeScreen(
     val suggestions = if (cloudsEnabled) viewModel.suggestions else emptyList()
     val showIdeas = suggestions.isNotEmpty()
     val asked by viewModel.preview.collectAsStateWithLifecycle()
+    val second by viewModel.beside.collectAsStateWithLifecycle()
     // Never both: an answer that is a choice comes first, and the question is there again after it.
     val preview = asked.takeUnless { showIdeas }
     LaunchedEffect(viewModel) { viewModel.start.watch() }
+    val proposeWords = stringResource(R.string.draft_propose_again_words)
     val topicFailed = stringResource(R.string.topics_action_failed)
     LaunchedEffect(viewModel) { viewModel.topicFailed.collect { toasts.showToast(ToastType.ERROR, message = topicFailed) } }
     val asStrip = preview != null && preview.question.id == viewModel.start.asStrip
@@ -292,6 +294,7 @@ fun HomeScreen(
                 PreviewPanelSlot(
                     preview, room = with(density) { androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height.toDp() } - bar - controlsDp, keyboard = imeVisible,
                     onConfirm = { haptic.performHapticFeedback(HapticFeedbackType.Confirm); viewModel.confirmQuestion(it) }, onCancel = viewModel::cancelQuestion, closed = asStrip, onOpen = viewModel.start::openQuestion,
+                    beside = second.takeIf { preview != null }, onLook = viewModel::lookAt, onPropose = { viewModel.proposeAgain(proposeWords) },
                     modifier = Modifier.onSizeChanged { panelPx = it.height }.padding(horizontal = FloatingEdge),
                 )
 

@@ -5,6 +5,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Reply
 import androidx.compose.material.icons.outlined.AlarmOff
 import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.FolderDelete
 import androidx.compose.material.icons.outlined.LabelOff
@@ -23,6 +24,7 @@ import app.iris.agent.AgentResult
 import app.iris.agent.AgentTexts
 import app.iris.agent.AgentTimes
 import app.iris.capabilities.objects
+import app.iris.draft.DraftConflicts
 import app.iris.local.LocalFormat
 import app.iris.skills.TrackerContract
 import app.iris.skills.localized
@@ -34,7 +36,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** What the panel shows of an action: built from the arguments the core checked and will use, never from what the model wrote. */
-internal data class ActionPreview(val icon: ImageVector, val title: String, val pending: String, val lines: List<Line>) {
+internal data class ActionPreview(val icon: ImageVector, val title: String, val pending: String, val lines: List<Line>, /** Set for a whole rebuild, which is shown as a list of changes and not as [lines]. */ val draft: DraftSummary? = null) {
     sealed interface Line
     /** What the action is about, in full: the message, the name of the appointment. */
     data class Subject(val text: String) : Line
@@ -43,7 +45,7 @@ internal data class ActionPreview(val icon: ImageVector, val title: String, val 
     data class Note(val text: String, val short: String = text) : Line
 
     /** The values in one line, for the strip, where only the title has room beside them. */
-    val brief: String = lines.mapNotNull { when (it) { is Subject -> it.text; is Field -> it.value; is Note -> null } }.joinToString(" · ")
+    val brief: String = draft?.symbols ?: lines.mapNotNull { when (it) { is Subject -> it.text; is Field -> it.value; is Note -> null } }.joinToString(" · ")
 
     /** The notes, for the strip: there is a ✓ beside them too. */
     val notes: String = lines.filterIsInstance<Note>().joinToString(" ") { it.short }
@@ -63,7 +65,7 @@ internal class ActionPreviews(private val context: Context) {
 
     fun knows(action: String): Boolean = action in OWN
 
-    fun of(question: AgentResult.Question): ActionPreview = Draft(question).run {
+    fun of(question: AgentResult.Question, conflicts: DraftConflicts? = null): ActionPreview = DraftSummary.of(strings, question, conflicts)?.let { rebuild(question, it) } ?: Taken(question).run {
         val own = OWN[question.action]
         if (own != null) own() else field(R.string.preview_field_action, question.action)
         rest()
@@ -74,8 +76,11 @@ internal class ActionPreviews(private val context: Context) {
         ActionPreview(icon, title, say(if (question.consent != null) R.string.preview_not_sent else pending), lines)
     }
 
+    private fun rebuild(question: AgentResult.Question, summary: DraftSummary) =
+        ActionPreview(Icons.AutoMirrored.Outlined.DriveFileMove, DraftSummary.title(strings, question.args), DraftSummary.pending(strings, question.args), emptyList(), summary)
+
     /** Takes the arguments one after the other, so that it is known which ones nobody took. */
-    private inner class Draft(question: AgentResult.Question) {
+    private inner class Taken(question: AgentResult.Question) {
         val args: JSONObject = question.args
         private val left = args.keys().asSequence().filterNot(args::isNull).toMutableList()
         val lines = mutableListOf<ActionPreview.Line>()
@@ -195,7 +200,7 @@ internal class ActionPreviews(private val context: Context) {
 
     private companion object {
         /** Every action the core may ask about; a test reads them from its modules and fails when one is missing here. */
-        val OWN: Map<String, Draft.() -> Unit> = mapOf(
+        val OWN: Map<String, Taken.() -> Unit> = mapOf(
             "alarm.dismiss" to { alarm() },
             "anime.progress" to {
                 head(Icons.Outlined.Tv, R.string.preview_title_anime_progress); subject("title"); field(R.string.preview_field_episode, take("episode"))

@@ -36,6 +36,8 @@ data class Reply(
     val expectsReply: Boolean = false,
     /** What the user said while Iris worked and nobody answered, oldest first. It is a request of its own now. */
     val unheard: List<String> = emptyList(),
+    /** A line of its own below the answer: what became of a draft, with the way back where there is one. */
+    val rebuilt: app.iris.draft.RebuildNotice? = null,
 ) {
     /** The answer in words, wherever only one text is kept: [text], or the [question] or the notice of a stop when it is all there was. */
     val told: String get() = text.ifBlank { question ?: (card as? ChatCard.Stopped)?.told.orEmpty() }

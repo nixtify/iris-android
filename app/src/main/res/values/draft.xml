@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="draft_kept">Proposal applied</string>
+    <string name="draft_undone">Rebuild taken back</string>
+    <string name="draft_also_taken_back">Discarded, also taken back: %1$s</string>
+    <string name="draft_undo_changed">Can no longer be undone: you have changed something since.</string>
+    <string name="draft_undo_gone">Has been undone already.</string>
+    <string name="draft_undo_open">Decide on the open proposal first.</string>
+    <string name="draft_undo_failed">That did not work just now.</string>
+
+    <string name="draft_title_notes">Rebuild notes</string>
+    <string name="draft_title_lists">Rebuild lists</string>
+    <string name="draft_title_both">Rebuild notes and lists</string>
+    <string name="draft_not_yet">Not applied yet</string>
+    <plurals name="draft_deletes_notes">
+        <item quantity="one">deletes %d note</item>
+        <item quantity="other">deletes %d notes</item>
+    </plurals>
+    <plurals name="draft_deletes_other">
+        <item quantity="one">deletes %d entry</item>
+        <item quantity="other">deletes %d entries</item>
+    </plurals>
+
+    <string name="draft_kind_added">New</string>
+    <string name="draft_kind_removed">Removed</string>
+    <string name="draft_kind_changed">Changed</string>
+    <string name="draft_kind_moved">Moved</string>
+    <string name="draft_kind_merged">Merged</string>
+    <string name="draft_kind_done">Already done</string>
+    <string name="draft_count_added">%d new</string>
+    <string name="draft_count_removed">%d removed</string>
+    <string name="draft_count_changed">%d changed</string>
+    <string name="draft_count_moved">%d moved</string>
+    <string name="draft_count_merged">%d merged</string>
+    <string name="draft_unchanged">%d unchanged</string>
+    <string name="draft_done_title">Already done</string>
+    <string name="draft_done_timer">Timer set</string>
+    <string name="draft_done_alarm">Alarm set</string>
+    <string name="draft_done_reminder">Reminder set</string>
+    <string name="draft_done_event">Appointment added</string>
+    <string name="draft_top">Top level</string>
+    <string name="draft_from">from “%1$s”</string>
+    <string name="draft_into">into “%1$s”</string>
+    <string name="draft_was">was “%1$s”</string>
+    <string name="draft_tags_given">tagged %1$s</string>
+    <string name="draft_tags_taken">no longer %1$s</string>
+    <string name="draft_loses">loses words</string>
+    <plurals name="draft_lines">
+        <item quantity="one">%d line differs</item>
+        <item quantity="other">%d lines differ</item>
+    </plurals>
+    <string name="draft_show_text">Compare the text</string>
+    <string name="draft_hide_text">Hide the text</string>
+    <string name="draft_text_old">before</string>
+    <string name="draft_text_new">after</string>
+    <string name="draft_loading">Reading the proposal</string>
+    <string name="draft_unreadable">The proposal cannot be shown.</string>
+    <string name="draft_group">%1$s: %2$d changes</string>
+    <string name="draft_open_group">Open</string>
+    <string name="draft_close_group">Close</string>
+
+    <string name="draft_blocked">Not applied, nothing was changed:</string>
+    <string name="draft_blocked_changed">“%1$s” was changed by you since</string>
+    <string name="draft_blocked_name">“%1$s”: the name is taken now</string>
+    <string name="draft_blocked_missing">“%1$s”: where it should go is gone</string>
+    <string name="draft_blocked_other">“%1$s” no longer fits</string>
+    <plurals name="draft_blocked_more">
+        <item quantity="one">and %d more</item>
+        <item quantity="other">and %d more</item>
+    </plurals>
+    <string name="draft_propose_again">Propose again</string>
+    <string name="draft_propose_again_words">Propose the rebuild again.</string>
+    <string name="draft_discard">Discard</string>
+    <string name="draft_look">Look</string>
+
+    <string name="draft_building">Iris is working on a proposal. You see how things are now.</string>
+    <string name="draft_waiting">A proposal by Iris waits for your answer. You see how things are now.</string>
+</resources>

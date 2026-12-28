@@ -42,6 +42,7 @@ class AgentConfirmTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)
     private val shelf = app.iris.notes.NoteFixtures(context)
+    private val due = app.iris.agent.Due(context)
     private val model = FakeModel(context)
     private lateinit var assistant: Assistant
     private val looked = mutableListOf<HttpUrl>()
@@ -49,7 +50,7 @@ class AgentConfirmTest {
     @Before fun setUp() {
         Locale.setDefault(Locale.GERMAN)
         EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }; shelf.clear()
-        shelf.add("Zahlencode Fahrradschloss")
+        due.add("Zahlencode Fahrradschloss")
         context.getSharedPreferences("iris-online", Context.MODE_PRIVATE).edit().clear().commit()
         OnlineLookup.networkForTests = { looked += it; null }
         model.connect()
@@ -57,21 +58,21 @@ class AgentConfirmTest {
     }
     @After fun tearDown() { OnlineLookup.networkForTests = null; model.disconnect() }
 
-    private fun notes() = shelf.texts().toList()
+    private fun notes() = due.texts().toList()
     /** The model wants to delete the note. */
     private fun asksToDelete(): Reply {
-        model.calls("note_delete" to shelf.named("Zahlencode Fahrradschloss"))
-        return assistant.say("Lösch die Notiz mit dem Fahrradschloss")
+        model.calls("reminder_delete" to due.named("Zahlencode Fahrradschloss"))
+        return assistant.say("Lösch die Erinnerung mit dem Fahrradschloss")
     }
 
     @Test fun aYesThatNamesTheActionDeletes() {
         val question = asksToDelete()
-        assertEquals("Soll ich die Notiz „Zahlencode Fahrradschloss“ löschen?", question.question)
+        assertEquals("Soll ich die Erinnerung „Zahlencode Fahrradschloss“ löschen?", question.question)
         assertEquals("the panel asks, and the model wrote nothing", "", question.text)
         assertTrue(assistant.awaitingAnswer)
         assertEquals("nothing happens before the yes", listOf("Zahlencode Fahrradschloss"), notes())
-        model.decides("yes", "note.delete"); model.says("Ist gelöscht.")
-        assertEquals("Ist gelöscht.", assistant.say("Ja, Notiz löschen").told)
+        model.decides("yes", "reminder.delete"); model.says("Ist gelöscht.")
+        assertEquals("Ist gelöscht.", assistant.say("Ja, Erinnerung löschen").told)
         assertTrue(notes().isEmpty())
         assertTrue(model.results().single().getBoolean("ok"))
         assertFalse(assistant.awaitingAnswer)
@@ -81,11 +82,11 @@ class AgentConfirmTest {
     @Test fun aPlainYesIsNotEnoughToDelete() {
         asksToDelete()
         model.decides("yes")
-        assertEquals("Ein einfaches Ja reicht hier nicht. Soll ich die Notiz „Zahlencode Fahrradschloss“ löschen? Sag dann „Ja, Notiz löschen“.", assistant.say("Ja").told)
+        assertEquals("Ein einfaches Ja reicht hier nicht. Soll ich die Erinnerung „Zahlencode Fahrradschloss“ löschen? Sag dann „Ja, Erinnerung löschen“.", assistant.say("Ja").told)
         assertEquals(listOf("Zahlencode Fahrradschloss"), notes())
         assertTrue(assistant.awaitingAnswer)
-        model.decides("yes", "note.delete"); model.says("Ist gelöscht.")
-        assistant.say("Ja, Notiz löschen")
+        model.decides("yes", "reminder.delete"); model.says("Ist gelöscht.")
+        assistant.say("Ja, Erinnerung löschen")
         assertTrue(notes().isEmpty())
     }
 

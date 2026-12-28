@@ -75,7 +75,7 @@ object CoreBridge {
     fun openConfirmations(): String? = try { core?.agentOpen() } catch (e: Throwable) { unavailable(e); null }
 
     /** The user dismissed the confirmation [id]. It counts at once, also while a turn runs, and waits for nothing. */
-    fun cancelConfirmation(id: String) { try { core?.agentCancel(id) } catch (e: Throwable) { unavailable(e) } }
+    fun cancelConfirmation(id: String): String? = try { core?.agentCancel(id) } catch (e: Throwable) { unavailable(e); null }
 
     /** Tests write calendar events here instead of to a device calendar. */
     @VisibleForTesting
@@ -91,7 +91,11 @@ object CoreBridge {
     private fun engine(context: Context): IrisCore = parts(context).core
 
     private fun parts(context: Context): AgentParts = (parts ?: load(context)).also {
-        if (!hasWorkspace) CoreWorkspace.whole(context)?.let { file -> it.core.setWorkspace(file); hasWorkspace = true }
+        if (!hasWorkspace) CoreWorkspace.whole(context)?.let { file ->
+            it.core.setWorkspace(file); hasWorkspace = true
+            // the panel shows a rebuild before it happens; a draft from before a restart is asked about again from here on
+            it.core.showDrafts(if (java.util.Locale.getDefault().language == "de") "de" else "en")
+        }
     }
 
     private fun load(context: Context): AgentParts {
