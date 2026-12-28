@@ -7,8 +7,10 @@ import app.iris.assistant.Reply
 import app.iris.assistant.StatusKind
 import com.anisync.android.presentation.home.Line
 import com.anisync.android.presentation.home.Speaker
+import com.anisync.android.presentation.home.TalkStart
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
+import java.time.Instant
 
 class ChatGroupsTest : StringSpec({
     var id = 0L
@@ -47,5 +49,28 @@ class ChatGroupsTest : StringSpec({
         groupLines(listOf(you(), heard, iris())) shouldBe listOf(first, opens, goesOn)
         val nothing = working().also { it.breakOff(emptyList()) }
         groupLines(listOf(you(), nothing, you(), iris())) shouldBe listOf(first, LineInGroup(), goesOn, opens)
+    }
+    val start = TalkStart(Instant.EPOCH, "Schule")
+    "a talk that begins ends the group, and says so only below another one" {
+        val again = you().also { it.opens = start }
+        groupLines(listOf(you(), again, you())) shouldBe listOf(first, LineInGroup(16.dp, opens = start), goesOn)
+        groupLines(listOf(again, iris())) shouldBe listOf(first, opens)
+        groupLines(listOf(again), above = listOf(iris())) shouldBe listOf(LineInGroup(16.dp, opens = start))
+    }
+    "an earlier talk says where it begins even at the very top" {
+        val old = Line(-1, Speaker.USER, "Damals", past = true).also { it.opens = start }
+        groupLines(listOf(old)) shouldBe listOf(LineInGroup(opens = start))
+    }
+    "one line of many is in the group it has among all of them" {
+        val empty = iris("")
+        val lines = listOf(you(), you(), iris().also { it.opens = start }, empty, iris(), you().also { it.opens = start }, you(), iris(), empty, you())
+        lines.indices.map { groupAt(lines, it) } shouldBe groupLines(lines)
+    }
+    "a talk that goes on after the app was closed goes on in its group" {
+        groupLines(listOf(iris(), you()), above = listOf(you(), iris())) shouldBe listOf(goesOn, opens)
+        groupLines(listOf(iris()), above = listOf(iris(), you())) shouldBe listOf(opens)
+        val onlyCard = iris("").also { it.finish(Reply("", card = card), emptyList(), null) }
+        groupLines(listOf(iris()), above = listOf(iris(), onlyCard)) shouldBe listOf(goesOn)
+        groupLines(listOf(iris()), above = listOf(you(), onlyCard)) shouldBe listOf(below)
     }
 })

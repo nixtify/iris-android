@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Lists of tasks and their items. -->
+    <string name="tasks_open">%1$d open</string>
+    <string name="tasks_overdue_count">%1$d overdue</string>
+    <string name="tasks_all_done">All done</string>
+    <!-- A list or a section with nothing in it. -->
+    <string name="tasks_empty">Empty</string>
+    <string name="tasks_done">Done</string>
+    <string name="tasks_no_list">No list yet</string>
+    <string name="tasks_no_list_hint">Create one, or ask Iris to.</string>
+    <string name="tasks_overdue_when">Overdue, %1$s</string>
+    <string name="tasks_priority_low">Low</string>
+    <string name="tasks_priority_medium">Medium</string>
+    <string name="tasks_priority_high">High</string>
+    <!-- How many subtasks are done. -->
+    <string name="tasks_subtasks">%1$d of %2$d</string>
+    <string name="tasks_subtasks_show">Show subtasks</string>
+    <string name="tasks_subtasks_hide">Hide subtasks</string>
+    <!-- Parts of the sentence that TalkBack reads for an item: “Vocabulary, overdue since 18 December, priority high, not done”. -->
+    <string name="tasks_said_subtask">subtask</string>
+    <string name="tasks_said_due">due %1$s</string>
+    <string name="tasks_said_overdue">overdue since %1$s</string>
+    <string name="tasks_said_rings">with a reminder</string>
+    <string name="tasks_said_priority">priority %1$s</string>
+    <plurals name="tasks_said_tags">
+        <item quantity="one">tag %1$s</item>
+        <item quantity="other">tags %1$s</item>
+    </plurals>
+    <string name="tasks_said_subtasks">%1$d of %2$d subtasks done</string>
+    <string name="tasks_said_done">done</string>
+    <string name="tasks_said_not_done">not done</string>
+    <!-- The colours of a list. -->
+    <string name="tasks_color_chosen">Colour: %1$s</string>
+    <string name="tasks_color_none">None</string>
+    <string name="tasks_color_red">Red</string>
+    <string name="tasks_color_orange">Orange</string>
+    <string name="tasks_color_yellow">Yellow</string>
+    <string name="tasks_color_green">Green</string>
+    <string name="tasks_color_teal">Teal</string>
+    <string name="tasks_color_sky">Sky blue</string>
+    <string name="tasks_color_blue">Blue</string>
+    <string name="tasks_color_purple">Purple</string>
+    <string name="tasks_color_pink">Pink</string>
+    <!-- What a list is sorted by, and its two directions. -->
+    <string name="tasks_sort_due">Due</string>
+    <string name="tasks_sort_priority">Priority</string>
+    <string name="tasks_sort_title">Title</string>
+    <string name="tasks_sort_earliest">Earliest first</string>
+    <string name="tasks_sort_latest">Latest first</string>
+    <string name="tasks_sort_most">Most important first</string>
+    <string name="tasks_sort_least">Least important first</string>
+</resources>

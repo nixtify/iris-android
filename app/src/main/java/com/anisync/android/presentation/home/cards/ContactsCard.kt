@@ -4,7 +4,6 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,7 +45,7 @@ fun ContactsCard(card: ChatCard.Contacts, onCall: (ChatCard.Contacts.Entry) -> U
                 LaunchedEffect(Unit) { kotlinx.coroutines.delay(70L * index); shown = true }
                 val pop by animateFloatAsState(if (shown) 1f else 0.8f, spring(0.55f, Spring.StiffnessMediumLow), label = "pop")
                 Row(
-                    Modifier.fillMaxWidth().scale(pop).clickable { onCall(e) }.padding(horizontal = 16.dp, vertical = 10.dp),
+                    Modifier.fillMaxWidth().scale(pop).cardTap { onCall(e) }.padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     Avatar(e)
@@ -54,7 +53,7 @@ fun ContactsCard(card: ChatCard.Contacts, onCall: (ChatCard.Contacts.Entry) -> U
                         Text(e.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(listOfNotNull(e.label, e.number).joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                     }
-                    Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+                    if (LocalCardsLive.current) Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
                         Icon(Icons.Filled.Call, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(20.dp))
                     }
                 }

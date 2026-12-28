@@ -23,6 +23,26 @@ jobs:
     env:
       CMAKE_BUILD_PARALLEL_LEVEL: '2'
     steps:
+      # Without KEY_ALIAS the build falls back to the debug key, and such a preview cannot be installed over the app that is there.
+      # So every secret has to be there before anything is built.
+      - name: Signing secrets
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          missing=()
+          for name in SIGNING_KEY KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            # only spaces count as missing too, as in app/build.gradle.kts
+            [[ "${!name}" =~ [^[:space:]] ]] || missing+=("$name")
+          done
+          if (( ${#missing[@]} )); then
+            echo "::error::The preview is not built, it could not be signed with the release key. Missing repository secrets: ${missing[*]}"
+            exit 1
+          fi
       # The runner image filled its disk while packaging the APK (No space left on device). Toolchains Iris never
       # uses go first; the Android SDK, Java and Rust stay.
       - name: Free disk space
@@ -76,7 +96,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -n "$SIGNING_KEY" || { echo "The SIGNING_KEY secret is missing."; exit 1; }
           echo "$SIGNING_KEY" | base64 -d > ./app/release.keystore
       - name: Optimized ARM64 APK
         env:
