@@ -51,12 +51,18 @@
     <string name="agent_ask_list_remove">Soll ich „%1$s“ von der Liste nehmen?</string>
     <string name="agent_ask_list_remove_from">Soll ich „%1$s“ von der Liste %2$s nehmen?</string>
     <string name="agent_ask_list_clear">Soll ich die Liste %1$s leeren?</string>
-    <string name="agent_ask_note_remove">Soll ich die Notiz „%1$s“ löschen?</string>
-    <plurals name="agent_ask_note_clear_count">
-        <item quantity="one">Soll ich deine Notiz löschen?</item>
-        <item quantity="other">Soll ich alle %1$d Notizen löschen?</item>
-    </plurals>
-    <string name="agent_ask_note_clear">Soll ich alle Notizen löschen?</string>
+    <string name="agent_ask_note_delete">Soll ich die Notiz „%1$s“ löschen?</string>
+    <string name="agent_ask_note_delete_in">Soll ich die Notiz „%1$s“ im Ordner „%2$s“ löschen?</string>
+    <string name="agent_ask_note_says">Darin steht „%1$s“.</string>
+    <string name="agent_ask_folder_delete_empty">Soll ich den leeren Ordner „%1$s“ löschen?</string>
+    <string name="agent_ask_folder_delete">Soll ich den Ordner „%1$s“ mit %2$s löschen?</string>
+    <string name="agent_ask_folder_delete_both">Soll ich den Ordner „%1$s“ mit %2$s und %3$s löschen?</string>
+    <string name="agent_ask_folder_empty">Soll ich den Ordner „%1$s“ mit %2$s leeren? Er selbst bleibt.</string>
+    <string name="agent_ask_folder_empty_both">Soll ich den Ordner „%1$s“ mit %2$s und %3$s leeren? Er selbst bleibt.</string>
+    <plurals name="agent_notes"><item quantity="one">%1$d Notiz</item><item quantity="other">%1$d Notizen</item></plurals>
+    <plurals name="agent_folders_inside"><item quantity="one">%1$d Unterordner</item><item quantity="other">%1$d Unterordnern</item></plurals>
+    <plurals name="agent_tag_used"><item quantity="one">„%1$s“ (%2$d Notiz)</item><item quantity="other">„%1$s“ (%2$d Notizen)</item></plurals>
+    <plurals name="agent_ask_tag_delete"><item quantity="one">Soll ich das Schlagwort %1$s überall entfernen? Die Notizen bleiben.</item><item quantity="other">Soll ich diese Schlagworte überall entfernen: %1$s? Die Notizen bleiben.</item></plurals>
     <string name="agent_ask_calendar_event">Soll ich „%1$s“ für %2$s in deinen Kalender eintragen?</string>
     <string name="agent_ask_calendar_event_at">Soll ich „%1$s“ für %2$s um %3$s in deinen Kalender eintragen?</string>
     <string name="agent_ask_reply">Soll ich diese Antwort senden: „%1$s“?</string>

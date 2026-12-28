@@ -166,16 +166,16 @@ class AgentTickTest {
     /** The sentence has done it already, and the panel stands there only until Iris has said so. The tick on it is no error and does nothing more. */
     @Test fun aTickForWhatIsDoneAlreadyGoesWithoutAWord() = with(stage) {
         asksToDelete()
-        model.decides("yes", "note.remove")
+        model.decides("yes", "note.delete")
         val answer = model.writes()
-        chat.send("Ja, löschen")
+        chat.send("Ja, Notiz löschen")
         until("it is done") { notes().isEmpty() }
         chat.confirmQuestion(question!!.id)
         assertEquals(PanelPhase.CONFIRMED, phase)
         answer.write("Ist gelöscht."); answer.done()
         until("the panel goes") { panel == null }
         quiet(); goOn()
-        assertEquals(listOf("Ja, löschen", "Ist gelöscht."), texts.takeLast(2))
+        assertEquals(listOf("Ja, Notiz löschen", "Ist gelöscht."), texts.takeLast(2))
     }
 
     /** The tick comes while the model still reads the sentence that says the same: it happens once. */
@@ -183,14 +183,14 @@ class AgentTickTest {
         asksToDelete()
         val goOn = CountDownLatch(1); val arrived = CountDownLatch(1)
         model.onRequest = { model.onRequest = {}; arrived.countDown(); goOn.await() }
-        model.decides("yes", "note.remove"); model.says("Mache ich."); model.says("Ist gelöscht.")
-        chat.send("Ja, löschen")
+        model.decides("yes", "note.delete"); model.says("Mache ich."); model.says("Ist gelöscht.")
+        chat.send("Ja, Notiz löschen")
         until("the model has it") { arrived.count == 0L }
         chat.confirmQuestion(question!!.id)
         goOn.countDown()
         until("the panel goes") { panel == null }
         quiet(); goOn()
-        assertEquals(listOf("Ja, löschen", "Mache ich.", "Ist gelöscht."), texts.takeLast(3))
+        assertEquals(listOf("Ja, Notiz löschen", "Mache ich.", "Ist gelöscht."), texts.takeLast(3))
         assertTrue(notes().isEmpty())
         val done = model.asked.last().getJSONArray("messages").toString()
         assertEquals("one deletion was reported", 1, Regex("\\\\\"ok\\\\\":true").findAll(done).count())

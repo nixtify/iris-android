@@ -34,6 +34,15 @@ class AgentHistoryTest {
         assertTrue(history.holds().isEmpty())
     }
 
+    /** "Undo" goes back as far as the conversation, whoever answered in it. */
+    @Test fun theConversationBeginsWithTheFirstLineAfterHalfAnHourOfQuiet() {
+        now = 10_000_000; history.line(); assertEquals(10_000_000, history.beganAt)
+        now += AgentHistory.QUIET_MS; history.line(); assertEquals("still the same", 10_000_000, history.beganAt)
+        now += AgentHistory.QUIET_MS; history.add("Wie geht es dir?", "Gut.", emptySet())
+        now += AgentHistory.QUIET_MS; history.line(); assertEquals("an answer that took long is no quiet", 10_000_000, history.beganAt)
+        now += AgentHistory.QUIET_MS + 1; history.line(); assertEquals(now, history.beganAt)
+    }
+
     /** What was said to one provider is not handed to another one the user switches to. */
     @Test fun anotherModelStartsWithNothing() {
         history.forModel("a"); history.add("Wie geht es dir?", "Gut.", emptySet())

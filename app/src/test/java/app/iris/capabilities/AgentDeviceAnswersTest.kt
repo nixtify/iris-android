@@ -74,6 +74,11 @@ class AgentDeviceAnswersTest {
         check(on.spoken!!, true, on.text, on)
     }
 
+    @Test @Config(shadows = [LockedCamera::class]) fun aFlashlightThatAndroidRefusesIsSaidToBeRefused() {
+        context.flashlight()
+        check("Android hat das Schalten der Taschenlampe nicht erlaubt.", false, null, assistant.say("Taschenlampe an"))
+    }
+
     @Test fun theCalculator() {
         check("5*7 = 35", true, "35", assistant.say("Was ist 5 mal 7?"))
         check("1/3 = 0,33333333 (gerundet)", true, "0,33333333", assistant.say("Was ist 1 geteilt durch 3?"))

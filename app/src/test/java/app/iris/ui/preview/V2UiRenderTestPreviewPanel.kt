@@ -276,7 +276,8 @@ class V2UiRenderTestPreviewPanel {
         stage.show()
         val args = linkedMapOf(
             "calendar.event" to """{"title":"Zahnarzt","date":"2027-01-14","time":"09:30","minutes":45}""",
-            "alarm.dismiss" to """{"ringing":true,"next":"2027-01-14T07:00"}""", "reminder.clear" to """{"count":3}""", "note.clear" to "{}",
+            "alarm.dismiss" to """{"ringing":true,"next":"2027-01-14T07:00"}""", "reminder.clear" to """{"count":3}""", "note.delete" to """{"id":"a1b2c3d4","title":"Formeln","folder":"Schule/Mathe","text":"Kreis und Kugel"}""",
+            "note.delete_folder" to """{"folder":"Schule","notes":12,"folders":2}""", "tag.delete" to """{"tags":["alt"],"used":[{"tag":"alt","notes":1}]}""",
             "call.start" to """{"contact":"Sam (Mobil)"}""", "files.shred" to """{"path":"/tmp/a","all_files":true}""",
         )
         args.forEach { (action, json) ->

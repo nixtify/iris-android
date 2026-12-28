@@ -50,7 +50,7 @@ object Privacy {
         "task" -> "tasks"
         "anime" -> "tracker"
         "weather", "call", "navigation", "memory", "lyrics", "search", "favorite" -> module
-        "reminder", "list", "note", "timer", "entry", "notification" -> LOCAL
+        "reminder", "list", "note", "tag", "timer", "entry", "notification" -> LOCAL
         in publicModules -> "agent"
         else -> DIALOG
     }

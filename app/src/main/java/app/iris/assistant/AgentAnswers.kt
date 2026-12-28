@@ -75,7 +75,10 @@ internal class AgentAnswers(
     }
 
     /** A new line of the user begins; the model's answer to it grows in [text]. */
-    fun begin(text: AgentText) { failure = null; notice = null; this.text = text; view = LineView() }
+    fun begin(text: AgentText) { failure = null; notice = null; this.text = text; view = LineView(); history.line() }
+
+    /** When this conversation began. */
+    val beganAt: Long get() = history.beganAt
 
     /** Whether a request goes to the model only when the phone does not understand it. */
     val balanced: Boolean get() = AgentSettings.mode(context) == AgentSettings.Mode.BALANCED
@@ -106,15 +109,19 @@ internal class AgentAnswers(
 
     private fun remedy(texts: AgentTexts, error: String): Remedy? = Remedy.AI_SETTINGS.takeIf { texts.needsTheUser(error) }
 
+    /** Who speaks. Without the core there is no turn either, and [turns] deals with that. */
+    private fun persona(): JSONObject = try { PersonaChoice.request(context) } catch (e: LinkageError) { JSONObject() }
+
     private suspend fun ask(input: String, lang: String, mode: AgentSettings.Mode): Reply? {
         val settings = AgentSettings.settings(context, mode)
         val online = mode != AgentSettings.Mode.LOCAL
         val request = JSONObject().put("text", input.trim()).put("lang", lang).put("online", Connection.online(context))
             .put("settings", settings).put("options", AgentSettings.options(context))
             .put("memory", if (online && MemoryStore.useMemory(context)) MemoryDoc.forPrompt(MemoryStore.read(context)) else "")
-            .put("persona", PersonaChoice.request(context))
+            .put("persona", withContext(Dispatchers.IO) { persona() })
             .put("history", if (online) history.forModel(AgentSettings.modelId(settings)) else JSONArray())
             .putOpt("privacy", if (online) HiddenNames.forCore(context) else null)
+            .put("began_at", history.beganAt)
         var open = emptyList<AgentQuestions.Asked>()
         var asked: AgentQuestions.Asked? = null
         val host = HostTurn(context, lang, view, text)
@@ -123,7 +130,7 @@ internal class AgentAnswers(
         status.value = null
         // the settings say so, and the next request is asked as they show it
         (answered as? AgentResult.Turn)?.done?.unknownLevel?.let { Thinking.turnOff(context, it) }
-        if ((answered as? AgentResult.Turn)?.done?.personaFellBack == true) withContext(Dispatchers.IO) { PersonaChoice.settle(context, Personas.load(lang)) }
+        if ((answered as? AgentResult.Turn)?.done?.personaFellBack == true) withContext(Dispatchers.IO) { PersonaChoice.settle(context, Personas.load(context, lang)) }
         return when (val result = answered) {
             null -> null
             is AgentResult.Local -> {

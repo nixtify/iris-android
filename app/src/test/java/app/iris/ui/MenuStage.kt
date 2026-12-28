@@ -20,9 +20,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import app.iris.core.CoreBridge
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
 import app.iris.local.LocalStore
+import app.iris.notes.Answer
+import app.iris.notes.NoteFixtures
 import app.iris.local.Phone
 import app.iris.ui.motion.LocalMotionLevel
 import app.iris.ui.motion.MotionLevel
@@ -35,6 +38,7 @@ import com.anisync.android.ui.theme.AppTheme
 class MenuStage(private val compose: ComposeContentTestRule, context: Application) {
     private val settings = AppSettings(context)
     val store = LocalStore(context)
+    internal val notes = NoteFixtures(context)
     var kind by mutableStateOf(EntryKind.REMINDER)
     var dark by mutableStateOf(false)
     var fontScale by mutableFloatStateOf(1f)
@@ -42,7 +46,11 @@ class MenuStage(private val compose: ComposeContentTestRule, context: Applicatio
     var left = 0
 
     /** Nothing is in the way of a ring, so the pages start without a notice. */
-    init { Phone.allowNotifications(context); Phone.exactAlarms(true) }
+    init {
+        Phone.allowNotifications(context); Phone.exactAlarms(true)
+        // another test may have left the workspace of its own files open
+        CoreBridge.reset()
+    }
 
     @Composable fun Content() {
         CompositionLocalProvider(LocalAppSettings provides settings, LocalMotionLevel provides level, LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
@@ -57,23 +65,40 @@ class MenuStage(private val compose: ComposeContentTestRule, context: Applicatio
         compose.mainClock.advanceTimeBy(1500)
         compose.waitForIdle()
     }
+    /** A tap on what opens the editor, which comes once the entry was read. */
+    fun edit(entry: String) { compose.onNodeWithTag(entry).performClick(); compose.waitUntil(10_000) { compose.mainClock.advanceTimeBy(50); has("entry-save") }; settle() }
     fun change(what: MenuStage.() -> Unit) { compose.runOnUiThread { what() }; settle() }
     fun tab(kind: EntryKind) { compose.onNodeWithTag("library-tab-${kind.name}").performClick(); settle() }
 
     /** Enough of each kind to scroll, or only [each]. The first one's id is "KIND-0". */
-    fun fill(vararg kinds: EntryKind = EntryKind.entries.toTypedArray(), each: Int = 14) = clear().also { store.putAll(kinds.flatMap { kind ->
+    fun fill(vararg kinds: EntryKind = EntryKind.entries.toTypedArray(), each: Int = 14) {
+        clear()
+        if (EntryKind.NOTE in kinds) {
+            // They are taken over from the old table, the last one changed first.
+            for (i in 0 until each) notes.old("${EntryKind.NOTE}-$i", title(EntryKind.NOTE, i), System.currentTimeMillis() - i * 60_000L)
+            // out of the folder they come into, so that they are the first thing to see
+            val all = notes.book.all().notes.map { it.id }
+            val inbox = notes.shelf.folder(null)!!.folders.single().id
+            // all of them change at the same moment, and what stands last then counts as the newest
+            check(notes.shelf.move(all.reversed().toSet(), null) is Answer.Done && notes.shelf.delete(setOf(inbox)) is Answer.Done)
+        }
+        store.putAll((kinds.toList() - EntryKind.NOTE).flatMap { kind -> entries(kind, each) })
+    }
+
+    private fun title(kind: EntryKind, i: Int) = Titles.getValue(kind)[i % 7] + if (i < 7) "" else " ${i / 7 + 1}"
+
+    private fun entries(kind: EntryKind, each: Int) =
         List(each) { i ->
-            val title = Titles.getValue(kind)[i % 7] + if (i < 7) "" else " ${i / 7 + 1}"
+            val title = title(kind, i)
             val now = System.currentTimeMillis()
             when (kind) {
                 EntryKind.REMINDER -> LocalEntry(id = "$kind-$i", kind = kind, title = title, dueAt = now + (i + 1) * 5 * 3_600_000L)
                 EntryKind.TIMER -> LocalEntry(id = "$kind-$i", kind = kind, title = title, dueAt = now + (i + 1) * 400_000L, durationMs = (i + 1) * 600_000L)
                 EntryKind.LIST_ITEM -> LocalEntry(id = "$kind-$i", kind = kind, title = title, collection = if (i < 9) "Einkauf" else "Urlaub", pending = i % 4 != 3)
-                EntryKind.NOTE -> LocalEntry(id = "$kind-$i", kind = kind, title = title)
+                EntryKind.NOTE -> error("not an entry")
             }
         }
-    }) }
-    fun clear() = store.all().forEach { store.delete(it.id) }
+    fun clear() { notes.clear(); store.all().forEach { store.delete(it.id) } }
 
     fun has(tag: String): Boolean = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().any { it.layoutInfo.isPlaced }
     /** In dp, measured from the upper edge of the window. */

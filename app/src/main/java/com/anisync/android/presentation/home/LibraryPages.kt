@@ -102,7 +102,8 @@ internal fun LibraryPage(kind: EntryKind, model: LibraryModel, state: LazyListSt
                 }
                 group(items.sortedBy { !it.pending }, model, onEdit, entrance)
             }
-            EntryKind.NOTE -> group(entries, model, onEdit, entrance)
+            // a page of its own, NotesList
+            EntryKind.NOTE -> Unit
             EntryKind.TIMER -> {
                 item(key = "quick") { QuickTimers(Modifier.animateItem(), onStart = model::startTimer) }
                 items(entries.sortedBy { !it.pending }, key = { it.id }) { entry ->
@@ -131,19 +132,13 @@ private fun LazyListScope.group(entries: List<LocalEntry>, model: LibraryModel, 
     }
 }
 
-/** One reminder, note or list entry. A tap opens the editor, the tick box of a list entry ticks it, a swipe to the left deletes. */
+/** One reminder or list entry. A tap opens the editor, the tick box of a list entry ticks it, a swipe to the left deletes. */
 @Composable
 private fun EntryRow(entry: LocalEntry, shapes: ListItemShapes, model: LibraryModel, onEdit: (LocalEntry) -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val done = !entry.pending
     val delete = OrionSwipeAction(Icons.Outlined.DeleteOutline, stringResource(R.string.local_delete), colors.errorContainer, colors.onErrorContainer, removes = true) { model.delete(entry) }
-    // A note's first line is its title; the rest follows below it.
-    val title = if (entry.kind == EntryKind.NOTE) entry.title.substringBefore('\n') else entry.title
-    val detail = when (entry.kind) {
-        EntryKind.NOTE -> entry.title.substringAfter('\n', "").trim()
-        EntryKind.REMINDER -> reminderDetail(entry)
-        else -> ""
-    }
+    val detail = if (entry.kind == EntryKind.REMINDER) reminderDetail(entry) else ""
     OrionSwipeRow(shapes.shape, modifier, left = delete) {
         SegmentedListItem(
             onClick = { onEdit(entry) },
@@ -161,12 +156,12 @@ private fun EntryRow(entry: LocalEntry, shapes: ListItemShapes, model: LibraryMo
                 else -> null
             },
             supportingContent = if (detail.isEmpty()) null else { {
-                Text(detail, maxLines = if (entry.kind == EntryKind.NOTE) 4 else 2, overflow = TextOverflow.Ellipsis)
+                Text(detail, maxLines = 2, overflow = TextOverflow.Ellipsis)
             } },
         ) {
             Text(
-                title,
-                style = if (entry.kind == EntryKind.NOTE) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
+                entry.title,
+                style = MaterialTheme.typography.bodyLarge,
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
                 color = if (done) colors.onSurfaceVariant else colors.onSurface,
                 textDecoration = if (done && entry.kind == EntryKind.LIST_ITEM) TextDecoration.LineThrough else null,
