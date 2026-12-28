@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun PersonaNotice(icon: ImageVector, text: String, button: String? = null, onClick: () -> Unit = {}) =
     Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(20.dp)) {
-        val below = LocalDensity.current.fontScale > 1.3f
+        val below = largeText()
         val action: @Composable () -> Unit = { if (button != null) TextButton(onClick) { Text(button) } }
         Column(Modifier.padding(start = 16.dp, end = if (button == null || below) 16.dp else 8.dp, top = 12.dp, bottom = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -33,6 +33,10 @@ internal fun PersonaNotice(icon: ImageVector, text: String, button: String? = nu
             if (below) Row(Modifier.align(Alignment.End)) { action() }
         }
     }
+
+/** Text so large that a button beside something else takes too much of the width. */
+@Composable
+internal fun largeText(): Boolean = LocalDensity.current.fontScale > 1.3f
 
 /** The quiet line that closes a page. */
 @Composable

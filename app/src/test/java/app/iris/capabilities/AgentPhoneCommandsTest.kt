@@ -1,13 +1,16 @@
 package app.iris.capabilities
 
+import android.Manifest
 import android.app.SearchManager
 import android.content.Intent
 import android.media.AudioManager
 import android.net.wifi.WifiManager
+import android.provider.ContactsContract
 import android.provider.MediaStore
 import android.provider.Settings
 import android.view.KeyEvent
 import androidx.test.core.app.ApplicationProvider
+import app.iris.agent.host.FakeContacts
 import app.iris.agent.host.HostActions
 import app.iris.agent.host.HostTurn
 import app.iris.agent.host.LineEnd
@@ -22,11 +25,12 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowContentResolver
 import org.stypox.dicio.iris.agent.PersonaDefaults
 import org.stypox.dicio.iris.agent.Situation
 import org.stypox.dicio.iris.device.SystemPanel
 
-/** Music, maps, system settings and jokes, as the core calls them. What Iris hands to another app is never reported as done there. */
+/** Music, maps, system settings, calls and jokes, as the core calls them. What Iris hands to another app is never reported as done there. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = HiltTestApp::class)
 class AgentPhoneCommandsTest {
@@ -56,7 +60,7 @@ class AgentPhoneCommandsTest {
             assertEquals("""{"ok":true,"confirmed":false}""", call("music.control", "action" to command))
             assertEquals(command, listOf(key, key), audio.dispatchedMediaKeyEvents.map { it.keyCode })
         }
-        assertEquals("""{"ok":false,"error":"failed"}""", call("music.control", "action" to "shuffle"))
+        assertEquals(unavailable, call("music.control", "action" to "shuffle"))
     }
 
     @Test fun musicIsSearchedInTheMusicApp() {
@@ -119,5 +123,15 @@ class AgentPhoneCommandsTest {
             actions.turn.end = LineEnd().apply { covered() }; actions.turn.stop()
             assertEquals(leaving.first, """{"ok":true}""", call("flashlight.set", "on" to true))
         }
+    }
+
+    // a call
+
+    /** Neither the call nor the dialer opened: nothing is under way that "undo" could mean. */
+    @Test fun aCallNoAppTakesWasNotMade() {
+        shadowOf(context).grantPermissions(Manifest.permission.READ_CONTACTS)
+        ShadowContentResolver.registerProviderInternal(ContactsContract.AUTHORITY, FakeContacts(Triple("Anna Muster", "0151 5551234", ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE)))
+        withoutApps()
+        assertEquals(unavailable, call("call.start", "contact" to "Anna Muster"))
     }
 }
