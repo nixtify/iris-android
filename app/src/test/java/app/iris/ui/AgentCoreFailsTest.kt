@@ -79,6 +79,13 @@ class AgentCoreFailsTest {
         assertEquals(AgentResult.Fallback.ERROR, result.fallback)
     }
 
+    /** The core took "rather not" and broke: the request as it was must not be carried out now. */
+    @Test fun afterASentenceOfTheUsersThePhoneDoesNotTakeOver() = runBlocking {
+        val host = HostTurn(context, "de")
+        val result = turns { host.interjections += "Doch lieber nicht" }.turn(JSONObject(), host) as AgentResult.Failed
+        assertEquals(AgentResult.Fallback.ERROR, result.fallback)
+    }
+
     /** The stopwatch is no entry, only a plain value the phone keeps: that counts as well. */
     @Test fun aStopwatchCommandIsNotCarriedOutAgain() = runBlocking {
         val host = HostTurn(context, "de")

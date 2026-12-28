@@ -94,12 +94,12 @@ class AgentUnseenQuestionTest {
         until("the model was asked") { model.asked.size > before }
     }
 
-    /** The yes is a sentence like any other: the model is told of no question, and nothing is written. */
-    private fun HomeViewModel.aYesMeansNothing() {
+    /** The yes is a sentence like any other: the model is told of no question about the appointment, and nothing is written. */
+    private fun HomeViewModel.aYesMeansNothing(stillOpen: Int = 0) {
         model.says("Was meinst du?")
         assertEquals("Was meinst du?", answer("Ja, mach das"))
         assertFalse(model.messages(), "Friseur\\\\\\\"" in model.messages())
-        assertEquals(emptyList<String>() to 0, written to open())
+        assertEquals(emptyList<String>() to stillOpen, written to open())
     }
 
     @Test fun shownItIsCarriedOutWithAPlainYes() {
@@ -145,8 +145,23 @@ class AgentUnseenQuestionTest {
         val chat = window("chat")
         model.calls("note_delete" to shelf.named(NOTE))
         assertEquals("note.delete", chat.answer("Lösch die Notiz mit dem Fahrradschloss"))
-        chat.isEndedWhileItLooks { chat.pauseInteraction() }
+        FakeCalendar({}, FakeCalendar.event("Zahnarzt", tomorrow, 9, 10)).install(context)
+        wantsTheEvent()
+        chat.send("Schau, ob morgen um drei frei ist, und trag den Friseur ein")
+        until("the new question is in the core") { "calendar.event" in CoreBridge.openConfirmations().orEmpty() }
+        chat.pauseInteraction()
         chat.aYesMeansNothing()
+        assertEquals(listOf(NOTE), shelf.texts().toList())
+    }
+
+    /** Where the user ends the line, nothing of it begins any more: the question on screen stays the one that is open. */
+    @Test fun aLineTheUserEndsDoesNotReplaceTheQuestionOnScreen() {
+        val chat = window("chat")
+        model.calls("note_delete" to shelf.named(NOTE))
+        assertEquals("note.delete", chat.answer("Lösch die Notiz mit dem Fahrradschloss"))
+        chat.isEndedWhileItLooks { chat.pauseInteraction() }
+        chat.aYesMeansNothing(stillOpen = 1)
+        assertEquals("note.delete", chat.preview.value?.question?.action)
         assertEquals(listOf(NOTE), shelf.texts().toList())
     }
 

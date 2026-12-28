@@ -308,6 +308,7 @@ fun HomeScreen(
                             onSendNow = viewModel::sendNow,
                             onTextChange = { viewModel.draft = it },
                             onSend = send,
+                            onStop = { haptic.performHapticFeedback(HapticFeedbackType.Confirm); viewModel.stop() }.takeIf { viewModel.stoppable },
                             style = navStyle,
                             cornerRadius = cornerRadius,
                             modifier = m.graphicsLayer {

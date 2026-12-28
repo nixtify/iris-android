@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Stopping the work: the button, and what stands there when Iris does not say herself how far she got (docs/DESIGN.md, section 4). -->
+<resources>
+    <string name="home_stop">Stop Iris</string>
+
+    <string name="stopped_nothing">Stopped, nothing was changed</string>
+    <string name="stopped_done">Stopped. Already done:</string>
+    <string name="stopped_only_maybe">Stopped. May still have been done:</string>
+    <!-- %1$s is one of the done_ words -->
+    <string name="stopped_maybe">maybe: %1$s</string>
+    <!-- %1$d is more than 0 -->
+    <string name="stopped_more">and %1$d more</string>
+
+    <string name="done_alarm_set">Alarm set</string>
+    <string name="done_alarm_dismiss">Alarm switched off</string>
+    <string name="done_anime_progress">Episode entered</string>
+    <string name="done_anime_status">Anime status changed</string>
+    <string name="done_anime_refresh">Tracker refreshed</string>
+    <string name="done_app_open">App opened</string>
+    <string name="done_calendar_event">Appointment added</string>
+    <string name="done_call_start">Call started</string>
+    <string name="done_device_volume">Volume changed</string>
+    <string name="done_device_brightness">Brightness changed</string>
+    <string name="done_device_sound_mode">Sound mode changed</string>
+    <string name="done_device_dnd">Do Not Disturb changed</string>
+    <string name="done_entry_undo">Undone</string>
+    <string name="done_favorite_run">Favorite run</string>
+    <string name="done_flashlight_set">Flashlight switched</string>
+    <string name="done_list_create">List created</string>
+    <string name="done_list_change">List changed</string>
+    <string name="done_list_delete">List deleted</string>
+    <string name="done_section_create">Section added</string>
+    <string name="done_section_change">Section changed</string>
+    <string name="done_section_delete">Section deleted</string>
+    <string name="done_list_add">Added to the list</string>
+    <string name="done_list_check">Ticked off on the list</string>
+    <string name="done_item_change">List item changed</string>
+    <string name="done_item_move">List item moved</string>
+    <string name="done_list_remove">Taken off the list</string>
+    <string name="done_memory_remember">Remembered</string>
+    <string name="done_memory_forget">Deleted from memory</string>
+    <string name="done_music_control">Music controlled</string>
+    <string name="done_navigation_start">Navigation started</string>
+    <string name="done_note_create">Note added</string>
+    <string name="done_note_change">Note changed</string>
+    <string name="done_note_move">Note moved</string>
+    <string name="done_note_delete">Note deleted</string>
+    <string name="done_folder_create">Folder created</string>
+    <string name="done_folder_change">Folder changed</string>
+    <string name="done_folder_delete">Folder deleted</string>
+    <string name="done_tag_rename">Tag renamed</string>
+    <string name="done_tag_delete">Tag removed</string>
+    <string name="done_notification_reply">Reply sent</string>
+    <string name="done_reminder_create">Reminder added</string>
+    <string name="done_reminder_delete">Reminder deleted</string>
+    <string name="done_reminder_move">Reminder moved</string>
+    <string name="done_reminder_rename">Reminder renamed</string>
+    <string name="done_reminder_clear">All open reminders deleted</string>
+    <string name="done_search_web">Web search opened</string>
+    <string name="done_settings_open">Settings opened</string>
+    <string name="done_song_recognize">Listened for a song</string>
+    <string name="done_stopwatch_start">Stopwatch started</string>
+    <string name="done_stopwatch_stop">Stopwatch stopped</string>
+    <string name="done_stopwatch_reset">Stopwatch reset</string>
+    <string name="done_task_create">Task added</string>
+    <string name="done_timer_set">Timer set</string>
+    <string name="done_timer_cancel">Timer deleted</string>
+    <string name="done_timer_change">Timer changed</string>
+    <string name="done_other">An action carried out</string>
+</resources>
