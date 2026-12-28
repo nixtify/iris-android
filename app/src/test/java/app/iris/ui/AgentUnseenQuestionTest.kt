@@ -68,9 +68,10 @@ class AgentUnseenQuestionTest {
 
     private fun window(name: String) = HomeViewModel(SpeechInput(context), assistant, VoiceOutput(context), context, AppSettings(context)).also { screens.put(name, it) }
     private fun open() = JSONArray(CoreBridge.openConfirmations() ?: "[]").length()
-    private fun until(what: String, done: () -> Boolean) {
+    /** [step]: how far the screen's clock moves on each look. */
+    private fun until(what: String, step: Long = 20, done: () -> Boolean) {
         val end = System.currentTimeMillis() + 20_000
-        while (!done() && System.currentTimeMillis() < end) { ShadowLooper.idleMainLooper(20, TimeUnit.MILLISECONDS); Thread.sleep(5) }
+        while (!done() && System.currentTimeMillis() < end) { ShadowLooper.idleMainLooper(step, TimeUnit.MILLISECONDS); Thread.sleep(5) }
         assertTrue(what, done())
     }
     private fun HomeViewModel.answer(text: String): String {
@@ -155,7 +156,8 @@ class AgentUnseenQuestionTest {
         val chat = window("chat")
         model.calls("note_delete" to shelf.named(NOTE))
         chat.send("Lösch die Notiz mit dem Fahrradschloss")
-        until("the question is there") { assistant.awaitingAnswer }
+        // the clock stands still meanwhile, so the ring is still up however long the turn takes
+        until("the question is there", step = 0) { assistant.awaitingAnswer }
         assertTrue(chat.lines.last().working)
         chat.pauseInteraction()
         assertFalse(assistant.awaitingAnswer)
