@@ -295,6 +295,30 @@ class AgentConversationTest {
         assertTrue(chat.listening.value)
     }
 
+    /** Android tells a lowered app nothing unless it asked to be told: navigation asks only to be louder. */
+    @Test fun sheAsksToBeToldWhenAnotherAppOnlyWantsToBeLouder() {
+        starts()
+        assertTrue(audio.lastAudioFocusRequest.audioFocusRequest.willPauseWhenDucked())
+    }
+
+    @Test fun aTickOfAnEndedConversationDoesNotKeepTheNewOneDeaf() {
+        val (id, ear2) = asksBack()
+        val pen = model.writes()
+        chat.confirmQuestion(id)
+        until("Iris works on the tick") { model.asked.size == 2 }
+        chat.endConversation(); goOn()
+        chat.startConversation { problems += it }
+        val third = listensAgain(ear2)
+        shadowOf(third).triggerOnReadyForSpeech(Bundle()); goOn()
+        audio.setActivePlaybackConfigurationsFor(listOf(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build()), false)
+        focus(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
+        assertTrue(chat.conversation.isHeld)
+        audio.setActivePlaybackConfigurationsFor(emptyList(), false)
+        focus(AudioManager.AUDIOFOCUS_GAIN)
+        listensAgain(third)
+        pen.write("Ist gelöscht."); pen.done()
+    }
+
     @Test fun sendNowWaitsWhileTheRecogniserStillWritesButNotForEver() {
         val first = starts()
         first.begins("Habe ich")

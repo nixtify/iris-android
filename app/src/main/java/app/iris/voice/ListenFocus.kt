@@ -37,6 +37,8 @@ class ListenFocus(
         val r = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
             .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
             .setOnAudioFocusChangeListener { change -> changed(change) }
+            // without it Android quietly lowers us instead of telling us, when the other app only asks to be louder, as navigation does
+            .setWillPauseWhenDucked(true)
             .build()
         if (audio.requestAudioFocus(r) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) request = r
     }

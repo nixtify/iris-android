@@ -137,13 +137,10 @@ class HomeViewModel @Inject constructor(
         focus.give()
     }
 
-    /** Ticks whose answer is still to be said: the microphone stays closed, or she would hear herself. */
-    private var ticking = 0
-
     /** Listens for what comes next, unless that is already under way or has to wait. */
     private fun listenAgain() {
         val problem = voiceErrorHandler ?: return
-        if (ticking > 0 || conversation.isMuted || conversation.isHeld || listenJob?.isActive == true) return
+        if (conversation.isTicking || conversation.isMuted || conversation.isHeld || listenJob?.isActive == true) return
         val previous = listenJob
         // a listening that was just cancelled clears its state first, or it would clear that of the new one
         listenJob = viewModelScope.launch { previous?.join(); runVoice(problem) }
@@ -482,7 +479,8 @@ class HomeViewModel @Inject constructor(
         if (asked) answeredByHand()
         val then = doings
         fun appear() { if (line !in lines) lines.add(lines.indexOfLast { it.id < line.id } + 1, line) }
-        if (inTalk) ticking++
+        // until her answer to the tick is said the microphone stays closed, or she would hear herself
+        val answeredTick = conversation.tick()
         viewModelScope.launch {
             // seen as soon as it is there, but heard only after what is being read, and not over something newer
             val aloud = voice.followLater(written) { before?.join(); doings == then && !_voiceSession.value }
@@ -498,13 +496,13 @@ class HomeViewModel @Inject constructor(
                     settle(line, reply, written, aloud, talks, sendAgain = null)
                     reading.join()
                 }
-                if (inTalk) ticking--
+                answeredTick()
                 if (doings != then) return@launch
                 // in a conversation its own rules decide, a goodbye or music started meanwhile end it here too
                 if (inTalk) { if (conversation.answered()) listenAgain() else if (!conversation.isOn) focus.give() }
                 else if (reply != null && talks && assistant.listensOn) listenAgain()
             } catch (e: CancellationException) {
-                if (inTalk) ticking--
+                answeredTick()
                 throw e
             }
         }

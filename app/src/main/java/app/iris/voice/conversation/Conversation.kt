@@ -24,13 +24,27 @@ class Conversation(farewells: () -> Collection<String>, private val now: () -> L
     val held: StateFlow<Boolean> = _held.asStateFlow()
     val isHeld: Boolean get() = _held.value
 
+    /** Counts up with every start and end, so that what belongs to an earlier conversation changes nothing in this one. */
+    private var number = 0
+    private var ticks = 0
+    /** A confirmed action is being carried out and its answer not yet said: the microphone stays closed. */
+    val isTicking: Boolean get() = ticks > 0
+
+    /** A tick of this conversation begins; the returned call says that its answer is over. */
+    fun tick(): () -> Unit {
+        if (!isOn) return {}
+        val here = number
+        ticks++
+        return { if (here == number) ticks-- }
+    }
+
     private var quietSince = 0L
     private var failures = 0
     /** The answer that is being given is the last one. */
     private var closing = false
 
-    fun start() { quietSince = now(); failures = 0; closing = false; _muted.value = false; _held.value = false; _on.value = true }
-    fun end() { _on.value = false; _muted.value = false; _held.value = false }
+    fun start() { number++; ticks = 0; quietSince = now(); failures = 0; closing = false; _muted.value = false; _held.value = false; _on.value = true }
+    fun end() { number++; ticks = 0; _on.value = false; _muted.value = false; _held.value = false }
 
     fun mute() { if (isOn) { _muted.value = true; _held.value = false } }
 

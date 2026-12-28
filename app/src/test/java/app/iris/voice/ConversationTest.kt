@@ -72,6 +72,18 @@ class ConversationTest {
         assertFalse("muted, nothing has to be held", talk.isHeld)
     }
 
+    @Test fun aTickOfAnEarlierConversationHoldsNothingUp() {
+        val earlier = talk.tick()
+        assertTrue(talk.isTicking)
+        talk.end(); talk.start()
+        assertFalse(talk.isTicking)
+        val now = talk.tick()
+        earlier()
+        assertTrue("the old answer says nothing about the new tick", talk.isTicking)
+        now()
+        assertFalse(talk.isTicking)
+    }
+
     @Test fun theEndTakesTheMuteWithIt() {
         talk.mute(); talk.end()
         assertFalse(talk.isMuted)
