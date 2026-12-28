@@ -4,6 +4,7 @@ import android.content.Context
 import app.iris.agent.AgentResult
 import app.iris.agent.AgentText
 import app.iris.assistant.ChatCard
+import app.iris.core.CoreWorkspace
 import app.iris.local.LocalEntry
 import app.iris.skills.localized
 import java.util.Locale
@@ -50,6 +51,10 @@ class HostTurn(context: Context, val lang: String, private val view: TurnView = 
     @Volatile var acted = false
     /** At least one of these things worked. While only [acted] is set, nobody knows whether anything came of it. */
     @Volatile var succeeded = false
+
+    private val storedAt = CoreWorkspace.changes.value
+    /** Something was written to the core's own store since the turn began. Notes and lists go there without a call to the phone. */
+    val stored: Boolean get() = CoreWorkspace.changes.value != storedAt
 
     /** The core read the user's entries or notifications in this turn: the answer may name what is in them. */
     @Volatile var sawOwnData = false

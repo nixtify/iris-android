@@ -3,6 +3,7 @@ package app.iris.ui
 import android.Manifest
 import app.iris.assistant.ChatCard
 import app.iris.capabilities.HiltTestApp
+import app.iris.lists.ListFixtures
 import app.iris.skills.OnlineService
 import app.iris.ui.ChatStage.Companion.NOTE
 import app.iris.ui.preview.ActionPreview
@@ -150,7 +151,7 @@ class AgentPanelTest {
 
     /** What was done before the question is shown in the chat, the question is not. */
     @Test fun theCardsOfTheSameRequestStandInTheChat() = with(stage) {
-        model.calls("list_add" to JSONObject().put("list", "Einkaufsliste").put("items", org.json.JSONArray(listOf("Brot"))), "note_delete" to shelf.named(NOTE))
+        model.calls("list_add" to ListFixtures.added("Einkaufsliste", "Brot"), "note_delete" to shelf.named(NOTE))
         say("Setz Brot auf die Einkaufsliste und lösch die Notiz mit dem Fahrradschloss")
         assertTrue(chat.lines.last().card is ChatCard.LocalItems)
         assertEquals("", texts.last())

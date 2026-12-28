@@ -20,7 +20,7 @@ internal class CoreShelf(private val context: Context) : NoteShelf {
     private val kept get() = context.applicationContext.getSharedPreferences("iris-notes", Context.MODE_PRIVATE)
 
     override fun folder(id: String?): Folder? {
-        val now = CoreWorkspace.now(context)
+        val now = CoreWorkspace.now(context, CoreWorkspace.Part.Notes)
         if (now.access != Access.Full) return if (id == null) flat() else null
         val found = core.find(sorted("folder", "id" to id), checkNotNull(now.file)) ?: return null
         val way = found.getJSONArray("path").map { Place(it.getString("id"), it.getString("name")) }

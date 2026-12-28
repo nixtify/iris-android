@@ -85,7 +85,9 @@ class V2UiRenderTestTurned {
         write("entry-list-name", "Baumarkt"); write("entry-title", "Dübel\nSchrauben")
         turn()
         assertEquals("Baumarkt", written("entry-list-name"))
-        assertEquals(setOf("Dübel" to "Baumarkt", "Schrauben" to "Baumarkt"), saved(EntryKind.LIST_ITEM) { it.size == 2 }.map { it.title to it.collection }.toSet())
+        compose.onNodeWithTag("entry-save").performClick()
+        compose.waitUntil(10_000) { compose.mainClock.advanceTimeBy(50); stage.lists.titles().size == 2 }
+        assertEquals(listOf("Baumarkt" to "Dübel", "Baumarkt" to "Schrauben"), stage.lists.items().map { (list, item) -> list to item.title })
     }
 
     @Test fun aNote() {

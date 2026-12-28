@@ -9,10 +9,13 @@ import org.json.JSONObject
 import uniffi.iris_ffi.InternalException
 import uniffi.iris_ffi.Workspace
 
-/** What the pages of the notes say to the core's workspace, and its answers in the words of the app. Throws [NotesFailed] when the store cannot do it. */
-internal class NotesCore(private val context: Context) {
-    /** For whatever changes something, and for reading what a change needs: not before every old note is in the workspace. */
-    fun workspace(): Workspace = CoreWorkspace.ready(context) ?: throw NotesFailed("not_ready")
+/**
+ * What the pages of the notes and of the lists say to the core's workspace, and its answers in the words of the app. Throws [NotesFailed]
+ * when the store cannot do it. [part] is what the page is about.
+ */
+internal class NotesCore(private val context: Context, private val part: CoreWorkspace.Part = CoreWorkspace.Part.Notes) {
+    /** For whatever changes something, and for reading what a change needs: not before every old entry of the [part] is in the workspace. */
+    fun workspace(): Workspace = CoreWorkspace.ready(context, part) ?: throw NotesFailed("not_ready")
 
     fun ask(query: JSONObject, file: Workspace = workspace()): JSONObject = tryAsk(query, file).also { if (!it.getBoolean("ok")) throw NotesFailed(it.getString("error")) }
 
@@ -28,8 +31,27 @@ internal class NotesCore(private val context: Context) {
 
     /** All [changes] or none, as one step. */
     fun apply(changes: List<JSONObject>): Answer {
-        val answer = JSONObject(call { workspace().apply(JSONObject().put("changes", JSONArray(changes)).toString().wellFormed()) })
+        val answer = send(changes)
         return if (answer.getBoolean("ok")) Answer.Done(answer.text("step")) else Answer.Refused(why(answer, changes))
+    }
+
+    /** Carries out [make], and then with the id of what it made what [then] says, all as one step. Nothing stays of it when a part is refused. */
+    fun apply(make: JSONObject, then: (id: String) -> List<JSONObject>): Answer {
+        val made = send(listOf(make), keepOpen = true)
+        if (!made.getBoolean("ok")) return Answer.Refused(why(made, listOf(make)))
+        val step = made.getString("step")
+        val changes = then(made.getJSONArray("ids").getString(0))
+        val answer = send(changes, step)
+        if (answer.getBoolean("ok")) return Answer.Done(step)
+        send(emptyList(), step)
+        undo(step)
+        return Answer.Refused(why(answer, changes))
+    }
+
+    /** The request goes on with the open [step], and leaves it open when [keepOpen]. */
+    private fun send(changes: List<JSONObject>, step: String? = null, keepOpen: Boolean = false): JSONObject {
+        val request = JSONObject().put("changes", JSONArray(changes)).putOpt("step", step).put("keep_open", keepOpen)
+        return JSONObject(call { workspace().apply(request.toString().wellFormed()) })
     }
 
     fun undo(step: String): Undone {
@@ -65,7 +87,7 @@ internal class NotesCore(private val context: Context) {
 
     private companion object {
         val Field = Regex("""changes\[(\d+)]\.(\w+)(?:\[(\d+)])?""")
-        /** The core's own limits (`iris-store`, notes/folder.rs and tags.rs). */
+        /** The core's own limits (`iris-store`, notes/folder.rs, lists/list.rs and tags.rs). */
         const val FOLDER_MAX = 80
         const val TAG_MAX = 40
     }

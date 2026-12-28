@@ -81,10 +81,10 @@ class V2UiRenderTestSequence {
         id = id, kind = EntryKind.TIMER, title = title, sequence = sequence, durationMs = sequence.step.durationMs,
         dueAt = left?.let { System.currentTimeMillis() + it }, remainingMs = if (paused) left ?: 0 else 0,
     )
-    private fun fill() = stage.store.putAll(listOf(
+    private fun fill() = listOf(
         entry("cook", "Mittagessen", cooking, 412_000), entry("train", "Training", training, 14_000),
         entry("wait", "Backen", TimerSequence(listOf(SequenceStep("Teig gehen lassen", 3_600_000, wait = true), SequenceStep("Backen", 1_500_000))), null),
-    ))
+    ).forEach(stage.store::put)
     private fun stored(id: String) = stage.store.get(id)
     private fun waitFor(what: () -> Boolean) = compose.waitUntil(10_000) { compose.mainClock.advanceTimeBy(50); what() }
     private fun until(what: () -> Boolean) { waitFor(what); stage.settle() }
