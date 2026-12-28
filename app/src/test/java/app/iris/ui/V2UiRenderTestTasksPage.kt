@@ -219,4 +219,59 @@ class V2UiRenderTestTasksPage {
         compose.onNodeWithTag("name-field").performTextReplacement("Vollkornmehl"); compose.onNodeWithTag("finish").performClick()
         until { shown("2 kg Vollkornmehl") }
     }
+
+    // --- search ---
+
+    private fun search(text: String) {
+        compose.onNodeWithContentDescription("Suchen").performClick(); until { stage.has("search-field") }
+        compose.onNodeWithTag("search-field").performTextInput(text)
+    }
+
+    @Test fun aSearchFromOneListFindsInAll() {
+        val shop = tasks.shopping(); val school = tasks.school(); show(list = shop)
+        val book = id(school, "Buch zurückgeben"); val rolls = id(shop, "Brötchen")
+        search("körner"); until { stage.has("hit-$rolls") }
+        assertTrue("found in the remark, which is shown", shown("die mit Körnern"))
+        compose.onNodeWithTag("search-field").performTextReplacement("buch"); until { stage.has("hit-$book") }
+        assertTrue(shown("Schule")); assertFalse(stage.has("hit-$rolls"))
+        compose.onNodeWithTag("search-field").performTextReplacement("zzz"); until { shown("Nichts gefunden zu „zzz“") || stage.has("search-says") && !stage.has("hit-$book") }
+        capture("search-nothing")
+        compose.onNodeWithContentDescription("Zurück").performClick(); until { stage.has("task-list") }
+        assertEquals("Einkauf", title())
+    }
+
+    @Test fun hitsKeepTheirPlaceWhileTheyAreTicked() {
+        val shop = tasks.shopping(); show()
+        tasks.add(shop, "Mehl Type 1050", "Mehlschwitze")
+        val ids = listOf("Mehl", "Mehl Type 1050", "Mehlschwitze").map { id(shop, it) }
+        search("mehl"); until { ids.all { stage.has("hit-$it") } }
+        val places = ids.map { stage.top("hit-$it") }
+        compose.onNodeWithTag("tick-${ids[0]}").performClick(); compose.onNodeWithTag("tick-${ids[1]}").performClick()
+        until { tasks.done(shop).size == 2 && shown("2 erledigt") }; compose.waitForIdle()
+        assertEquals(places, ids.map { stage.top("hit-$it") })
+        compose.onNodeWithTag("tick-${ids[0]}").assertIsOn(); capture("search")
+        tap("Rückgängig"); until { tasks.done(shop).isEmpty() }; compose.waitForIdle()
+        // deleted behind the page's back: it goes, the others stay where they are in the order
+        tasks.core.delete(listOf(ids[1])); until { !stage.has("hit-${ids[1]}") }
+        assertTrue(stage.has("hit-${ids[0]}") && stage.has("hit-${ids[2]}"))
+    }
+
+    @Test fun aTapOnAHitOpensIt() {
+        val shop = tasks.shopping(); show()
+        search("batterien"); val wanted = id(shop, "Batterien"); until { stage.has("hit-$wanted") }
+        compose.onNodeWithTag("hit-$wanted").performClick(); until { stage.has("name-field") }
+        compose.onNodeWithTag("name-field").performTextReplacement("Akkus für die Lampe"); compose.onNodeWithTag("finish").performClick()
+        until { id(shop, "Akkus für die Lampe") == wanted }
+        until { !stage.has("name-field") }
+    }
+
+    @Test fun moreThanFiftyHitsSayHowManyThereAre() {
+        val list = tasks.list("Lager"); tasks.add(list, *Array(60) { "Kiste ${it + 1}" }); show()
+        search("kiste"); until { shown("Die ersten 50 von 60 Treffern") }
+    }
+
+    @Test @Config(qualifiers = "de-rDE-w320dp-h640dp-xhdpi") fun searchLargeAndDark() {
+        tasks.shopping(); tasks.school(); show(dark = true, font = 1.6f)
+        search("auf"); until { stage.has("search-says") }; capture("search-large")
+    }
 }

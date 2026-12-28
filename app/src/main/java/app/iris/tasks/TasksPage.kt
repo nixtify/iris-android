@@ -18,6 +18,7 @@ import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -61,13 +62,14 @@ internal class TasksView(val browser: TasksBrowser, val words: TaskWords, privat
     override val at get() = browser.overview?.let { open?.list?.let { Place(it.id, it.name) } ?: Place(null, "") }
     override val above get() = if (open == null) emptyList() else listOf(Place(null, ""))
     override val isSelecting get() = browser.selected != null
-    override val isSearching get() = false
+    override val isSearching get() = browser.search.isOn
     override fun list(level: String?) = browser.list(level)
     override fun open(level: String?) = browser.open(level)
     override fun back() { if (isSelecting) browser.endSelection() else if (!browser.up()) onBack() }
-    override fun leave() = browser.endSelection()
+    override fun leave() { browser.endSelection(); browser.search.end() }
 
     override fun bar(): List<BarAction> = if (isFixed) emptyList() else listOfNotNull(
+        BarAction(Icons.Outlined.Search, R.string.search_open) { browser.endSelection(); browser.search.start() },
         BarAction(Icons.AutoMirrored.Outlined.Sort, R.string.sort_title) { browser.isSorting = true }.takeIf { open != null },
         BarAction(Icons.Outlined.MoreVert, R.string.notes_more) { browser.isMenuOpen = true }.takeIf { open != null },
     )
@@ -108,7 +110,7 @@ internal class TasksView(val browser: TasksBrowser, val words: TaskWords, privat
     }
 
     @Composable override fun Page(top: Dp) = TaskLevels(this, top)
-    @Composable override fun Search(statusBar: Dp) = Unit
+    @Composable override fun Search(statusBar: Dp) = TaskSearchPage(this, statusBar)
 
     @Composable
     override fun BoxScope.Over(statusBar: Dp) {

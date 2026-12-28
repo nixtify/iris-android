@@ -51,6 +51,7 @@ internal class TasksBrowser(private val shelf: TaskShelf, private val kept: Task
         private set
 
     val changes = TaskChanges(shelf, this, scope, background)
+    val search = TaskSearch(shelf, background, { changes.isTicking }, ::failed)
     /** What is being written into the field for new items. */
     val adding = TextFieldState()
     var isSorting by mutableStateOf(false)
@@ -75,7 +76,7 @@ internal class TasksBrowser(private val shelf: TaskShelf, private val kept: Task
     fun up(): Boolean = (open != null).also { if (it) show(null) }
 
     /** Reads again what is open, for example after a change somewhere else. */
-    fun reload() = show(if (isBack) null else open?.list?.id)
+    fun reload() { search.changed(); show(if (isBack) null else open?.list?.id) }
 
     private fun show(id: String?) {
         opening?.cancel()
@@ -154,6 +155,7 @@ internal class TasksBrowser(private val shelf: TaskShelf, private val kept: Task
     /** Shows [ids] as ticked before the core has said so. The lines stay where they are until the person has not ticked anything for a moment. */
     internal fun ticked(ids: Set<String>, done: Boolean, now: Long) {
         ticks++
+        search.ticked(ids, done, now)
         val list = open ?: return
         if (folds.held.isEmpty()) folds = folds.copy(held = list.contents.doneAt())
         open = list.copy(contents = list.contents.ticked(ids, done, now))

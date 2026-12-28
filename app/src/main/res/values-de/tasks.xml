@@ -88,4 +88,8 @@
     <string name="tasks_did_delete">%1$s gelöscht</string>
     <string name="tasks_did_delete_list">Liste „%1$s“ gelöscht</string>
     <string name="tasks_did_delete_section">Abschnitt „%1$s“ gelöscht, seine Einträge bleiben</string>
+    <string name="tasks_search_hint">Aufgaben durchsuchen</string>
+    <plurals name="tasks_search_count"><item quantity="one">%1$d Treffer in allen Listen</item><item quantity="other">%1$d Treffer in allen Listen</item></plurals>
+    <string name="tasks_search_first">Die ersten %1$d von %2$d Treffern</string>
+    <string name="tasks_in_list">In der Liste</string>
 </resources>
