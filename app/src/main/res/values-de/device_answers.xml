@@ -3,7 +3,7 @@
     <string name="device_flashlight_none">Dieses Handy hat keine Taschenlampe, die ich erreichen kann.</string>
     <string name="device_flashlight_refused">Android hat das Schalten der Taschenlampe nicht erlaubt.</string>
 
-    <string name="device_battery">Der Akku steht bei %1$d Prozent.</string>
+    <string name="device_battery">Der Akku steht bei %1$d Prozent und lädt nicht.</string>
     <string name="device_battery_charging">Der Akku steht bei %1$d Prozent und lädt.</string>
     <string name="device_battery_unknown">Android hat den Akkustand nicht gemeldet.</string>
     <string name="device_battery_full_in">Voll geladen in etwa %1$d Std. %2$d Min.</string>
