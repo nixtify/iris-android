@@ -20,11 +20,14 @@ import app.iris.capabilities.anime.AnimeNext
 import app.iris.capabilities.anime.AnimeProgress
 import app.iris.capabilities.anime.AnimeRefresh
 import app.iris.capabilities.anime.AnimeStatus
+import app.iris.skills.TrackerContract
 import app.iris.skills.TrackerService
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.Locale
+import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -147,7 +150,11 @@ class AgentAnimeTest {
 
     @Test fun aChangeNeedsTheAppTheSwitchThePermissionAndAVersionThatCan() {
         val asked = arrayOf<Pair<String, Any>>("title" to "Beispielserie", "episode" to 2, "status" to "paused")
-        fun allFail(code: Code) { for (change in listOf(progress, status, refresh)) assertFails(code, change.ask(*asked)) }
+        fun allFail(code: Code) { for (change in listOf(progress, status, refresh)) {
+            assertFails(code, change.ask(*asked))
+            val looked = runBlocking { change.prepare(HostArgs(JSONObject(mapOf(*asked)), Locale.GERMAN)) }
+            assertEquals("nobody is asked", code.id, looked.json().getString("error"))
+        } }
         allFail(Code.NO_APP)
         install(); allFail(Code.DISABLED)
         context.getSharedPreferences("iris-tracker", Context.MODE_PRIVATE).edit().putBoolean("write_enabled", true).commit(); allFail(Code.NO_PERMISSION)
@@ -167,6 +174,7 @@ class AgentAnimeTest {
         repeat(7) { refresh.ask() }
         for (result in listOf(progress.ask("title" to "Beispielserie", "episode" to 3), refresh.ask())) assertFails(Code.RATE_LIMIT, result)
         assertEquals(10, app.changes.size)
+        assertEquals("the answers without the AI count with it", "rate_limit", runBlocking { TrackerService(context).perform(TrackerContract.Action.Refresh) })
     }
 
     @Test fun theTrackersOwnFailureIsAFailure() {
