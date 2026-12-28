@@ -1,6 +1,11 @@
 package app.iris.ui.list
 
 import android.content.Context
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import app.iris.skills.ClockFormat
 import com.anisync.android.R
 import java.time.LocalDate
 import java.time.LocalTime
@@ -35,4 +40,12 @@ class DayWords(private val context: Context, private val today: LocalDate, priva
     fun sayPast(date: LocalDate, time: LocalTime): String = say(date, Weekdays.Past, time.takeIf { date == today })
 
     private fun written(date: LocalDate, pattern: String) = date.format(DateTimeFormatter.ofPattern(pattern, locale))
+}
+
+/** The words of today, whenever [returns] or the language changes. */
+@Composable
+fun rememberDayWords(returns: Int): DayWords {
+    val context = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
+    return remember(returns, locale) { DayWords(context, LocalDate.now(), ClockFormat.formatter(context, locale)) }
 }

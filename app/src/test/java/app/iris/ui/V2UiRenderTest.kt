@@ -502,7 +502,7 @@ class V2UiRenderTest {
             compose.setContent { Theme { LocalLibraryScreen(EntryKind.NOTE, {}) } }
             compose.waitUntil(5000) { compose.onAllNodesWithText("Wischtest").fetchSemanticsNodes().isNotEmpty() }
             compose.onNode(androidx.compose.ui.test.SemanticsMatcher("Delete accessibility action") { node ->
-                node.config.getOrElse(androidx.compose.ui.semantics.SemanticsActions.CustomActions) { emptyList() }.any { it.label == context.getString(R.string.local_delete) }
+                node.config.getOrElse(androidx.compose.ui.semantics.SemanticsActions.CustomActions) { emptyList() }.any { it.label == context.getString(R.string.notes_delete) }
             }).assertExists()
             val row = compose.onNodeWithText("Wischtest")
             row.performTouchInput { down(center); moveBy(Offset(-220f, 0f), 300) }
@@ -512,7 +512,7 @@ class V2UiRenderTest {
             compose.waitUntil(5000) { compose.onAllNodesWithText(context.getString(R.string.local_undo)).fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText(context.getString(R.string.local_undo)).performClick()
             compose.waitUntil(5000) { compose.onAllNodesWithText("Wischtest").fetchSemanticsNodes().isNotEmpty() }
-            compose.onNodeWithText(context.getString(R.string.note_redo)).assertExists()
+            compose.waitUntil(5000) { compose.onAllNodesWithText(context.getString(R.string.note_redo)).fetchSemanticsNodes().isNotEmpty() }
         } finally { notes.clear() }
     }
     @Test fun renderCompactChatCards() {

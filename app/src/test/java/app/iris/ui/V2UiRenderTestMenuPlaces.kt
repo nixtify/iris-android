@@ -90,7 +90,7 @@ class V2UiRenderTestMenuPlaces {
         stage.fill(); stage.show(NOTE)
         repeat(12) { stage.drag(-350f) }
         val before = stage.bottom("entry-NOTE-13")
-        compose.onNodeWithTag("entry-NOTE-13").performClick(); stage.settle()
+        stage.edit("entry-NOTE-13")
         back(); stage.settle()
         assertEquals(before, stage.bottom("entry-NOTE-13"), .5f)
     }

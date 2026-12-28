@@ -66,15 +66,15 @@ fun Modifier.orionReveal(index: Int = 0, enabled: Boolean = true): Modifier {
     return graphicsLayer { alpha = p.value.coerceIn(0f, 1f); translationY = if (moves) (1f - p.value) * 28.dp.toPx() else 0f }
 }
 
-/** Segmented list corners: 20dp outer, 4dp inner; a selected row morphs fully round. */
+/** Segmented list corners: 20dp outer, 4dp inner; a selected row morphs fully round. [gap] is 0 where something around the row keeps the 2dp to the next. */
 @Composable
-fun OrionGroupItem(i: Int, n: Int, modifier: Modifier = Modifier, selected: Boolean = false, onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
+fun OrionGroupItem(i: Int, n: Int, modifier: Modifier = Modifier, selected: Boolean = false, onClick: (() -> Unit)? = null, gap: Dp = 2.dp, content: @Composable () -> Unit) {
     val spec = IrisMotion.moveOrFade(MaterialTheme.motionScheme.fastSpatialSpec<Dp>())
     val top by animateDpAsState(if (i == 0 || selected) 20.dp else 4.dp, spec, label = "gt")
     val bottom by animateDpAsState(if (i == n - 1 || selected) 20.dp else 4.dp, spec, label = "gb")
     val shape = RoundedCornerShape(top, top, bottom, bottom)
     val color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
-    val m = modifier.fillMaxWidth().padding(bottom = 2.dp)
+    val m = modifier.fillMaxWidth().padding(bottom = gap)
     if (onClick != null) Surface(onClick, m, shape = shape, color = color) { content() } else Surface(m, shape = shape, color = color) { content() }
 }
 
