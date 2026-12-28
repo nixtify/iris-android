@@ -94,6 +94,9 @@ class Assistant internal constructor(
 
     /** True while Iris has asked something back and waits for the answer (so voice mode can reopen the microphone). */
     val awaitingAnswer: Boolean get() = conv.awaitingAnswer || agent.asked() != null
+    /** Whether the microphone opens again by itself after what Iris said: she asked something, if only in passing. */
+    val listensOn: Boolean get() = awaitingAnswer || expectsReply
+    @Volatile private var expectsReply = false
 
     /**
      * The answer to one line, also noted in the short shared memory and (only if the user turned it on) the on-device log. The chat and
@@ -162,7 +165,7 @@ class Assistant internal constructor(
     private suspend fun answer(input: String, pickedToken: String?, window: Any?, text: AgentText): Reply {
         status.value = null
         conv.window = window
-        log.reset(); agent.begin(text)
+        log.reset(); agent.begin(text); expectsReply = false
         if (awaitingAnswer || agent.waiting) log.holds += Privacy.DIALOG
         val answered = try {
             (if (pickedToken != null) {
@@ -188,11 +191,13 @@ class Assistant internal constructor(
 
     /** The bookkeeping after [input] was [answered], and the reply as the user gets it. */
     private fun finished(input: String, answered: Reply): Reply {
-        // Never an empty bubble without anything else to show (offers to tap are shown instead of text, a question of the model in the panel).
-        val reply = if (answered.told.isBlank() && answered.suggestions.isEmpty() && answered.card == null)
+        // Never an empty bubble without anything else to show (offers to tap are shown instead of text, a question of the model in the panel, and what the
+        // model said on the way stands already).
+        val reply = if (answered.told.isBlank() && answered.suggestions.isEmpty() && answered.card == null && agent.interims().isEmpty())
             answered.copy(text = conv.notUnderstood(if (Locale.getDefault().language == "de") "de" else "en").text, ok = false, quiet = false, spoken = null) else answered
         // "Sag das nochmal" repeats this answer, whoever gave it; the core forgets its own last answer when someone else spoke
         conv.dialog.said(reply.aloud(talks = true))
+        expectsReply = reply.expectsReply
         if (log.skill != "core") CoreBridge.answeredElsewhere()
         if (log.skill.isNotBlank()) conv.lastTopic.remember(log.skill)
         val lang = Locale.getDefault().language
@@ -202,8 +207,10 @@ class Assistant internal constructor(
         val loggedReply = Privacy.answer(log.skills, reply.told)
         conv.lastSkills = log.skills
         conv.phoneAnswered = log.route == "local"
+        // what she said on the way stands in the chat, so it stands in the log too, held back like the answer; the model is told the answer only
+        val loggedTurn = Privacy.answer(log.skills, (agent.interims() + reply.told).joinToString(" "))
         SharedTurns.add(if (log.route == "ai") TurnRoute.CLOUD else TurnRoute.LOCAL, loggedInput, loggedReply)
-        ConversationLog.append(context, ConversationLogFormat.entry(System.currentTimeMillis(), lang, log.route, log.reason.trim(), log.skill, loggedInput, loggedReply, netInfo))
+        ConversationLog.append(context, ConversationLogFormat.entry(System.currentTimeMillis(), lang, log.route, log.reason.trim(), log.skill, loggedInput, loggedTurn, netInfo))
         // Which way the turn went and why, for a shared log: no question, no answer.
         IrisLog.d("Assistant", "turn route=${log.route} reason=${log.reason.trim()} skill=${log.skill} path=${log.netPath} plan=${log.netPlan} ai_on=${LumoPreferences.isEnabled(context)}" +
             " sending_allowed=${AiConsent.given(context)} provider=${IrisCloudPreferences.provider(context)}" +

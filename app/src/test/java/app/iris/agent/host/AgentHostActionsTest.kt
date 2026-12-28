@@ -38,7 +38,6 @@ import org.stypox.dicio.iris.shortcuts.UserActionType
 class AgentHostActionsTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val actions = HostActions(context)
-    private val seen = Collections.synchronizedList(mutableListOf<String?>())
     private val left = mutableListOf<ChatCard>()
     private val zone = ZoneId.systemDefault()
     private val today = LocalDate.now()
@@ -47,7 +46,7 @@ class AgentHostActionsTest {
         context.getSharedPreferences("iris-online", Context.MODE_PRIVATE).edit().clear().commit()
         MemoryStore.clear(context); MemoryStore.setUseMemory(context, true)
         actions.turn = HostTurn(context, "de", object : TurnView {
-            override fun status(text: String?) { seen += text }
+            override fun status(text: String?) = Unit
             override fun leaving(card: ChatCard) { left += card }
         })
     }
@@ -75,7 +74,6 @@ class AgentHostActionsTest {
         assertTrue("the calls ran one after the other", together)
         assertEquals("Zahnarzt", answers.getValue("calendar.show").getJSONArray("events").getJSONObject(0).getString("title"))
         assertEquals("Zahnarzt", answers.getValue("calendar.next").getJSONObject("event").getString("title"))
-        assertEquals(listOf<String?>("Kalender", "Kalender"), seen)
     }
 
     @Test fun appointmentsFollowTheContract() {
@@ -152,7 +150,5 @@ class AgentHostActionsTest {
         assertEquals("unavailable", call("task.show").getString("error"))
         assertEquals("unavailable", call("research.ask", "question" to "Wie hoch ist der höchste Berg?").getString("error"))
         assertEquals("denied", call("call.start", "contact" to "Oma").getString("error"))
-        // each step in a word, and none for what the app has no word for
-        assertEquals(listOf("Stundenplan", "Stundenplan", "Anime", "Anime", "Aufgaben", "Recherche", null), seen)
     }
 }

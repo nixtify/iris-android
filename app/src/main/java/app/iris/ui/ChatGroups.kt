@@ -32,7 +32,7 @@ data class LineInGroup(
 /** Whether the line has a text of its own to show; a notice is one too. */
 val Line.written: Boolean get() = text.isNotBlank() || taken != null
 /** Whether the ring stands in the line. */
-val Line.atWork: Boolean get() = working && (!written || busy)
+val Line.atWork: Boolean get() = working && !written
 /** Whether somebody says something in the line. A notice is not said by anybody. */
 val Line.speaks: Boolean get() = said.isNotEmpty() || (written && !notice)
 
