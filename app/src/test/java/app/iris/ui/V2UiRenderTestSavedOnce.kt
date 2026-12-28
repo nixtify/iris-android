@@ -37,8 +37,10 @@ class V2UiRenderTestSavedOnce {
         compose.onNodeWithTag("entry-title").performTextInput(title)
         // both taps land before the store has answered
         compose.onNodeWithTag("entry-save").performTouchInput { down(center); up(); advanceEventTime(90); down(center); up() }
-        compose.waitUntil(10_000) { compose.mainClock.advanceTimeBy(50); !stage.has("entry-save") }
-        stage.settle()
+        // not for the page to close: the second tap can come late enough to land on the "+" of the list, which opens a new one
+        compose.waitUntil(10_000) { compose.mainClock.advanceTimeBy(50); stage.store.all(kind).isNotEmpty() }
+        // a second entry would be written just as fast
+        repeat(5) { Thread.sleep(40); compose.mainClock.advanceTimeBy(300); compose.waitForIdle() }
         assertEquals(listOf(title), stage.store.all(kind).map { it.title })
     }
 }
