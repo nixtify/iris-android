@@ -23,9 +23,10 @@ jobs:
     env:
       CMAKE_BUILD_PARALLEL_LEVEL: '2'
     steps:
-      # Without KEY_ALIAS the build falls back to the debug key, and such a preview cannot be installed over the app that is there.
-      # So every secret has to be there before anything is built.
+      # With the signing secrets a preview gets the release key and updates the installed app. Without any of them it gets the
+      # runner's debug key, and the release text says what that means for the user. Some without the others is a mistake.
       - name: Signing secrets
+        id: signing
         env:
           SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -34,14 +35,20 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          names=(SIGNING_KEY KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD)
           missing=()
-          for name in SIGNING_KEY KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+          for name in "${names[@]}"; do
             # only spaces count as missing too, as in app/build.gradle.kts
             [[ "${!name}" =~ [^[:space:]] ]] || missing+=("$name")
           done
-          if (( ${#missing[@]} )); then
-            echo "::error::The preview is not built, it could not be signed with the release key. Missing repository secrets: ${missing[*]}"
+          if (( ${#missing[@]} == ${#names[@]} )); then
+            echo "::warning::No signing secrets: this preview is signed with a debug key and does not update an installed Iris."
+            echo "key=debug" >> "$GITHUB_OUTPUT"
+          elif (( ${#missing[@]} )); then
+            echo "::error::The preview is not built, only some of the signing secrets are there. Missing repository secrets: ${missing[*]}"
             exit 1
+          else
+            echo "key=release" >> "$GITHUB_OUTPUT"
           fi
       # The runner image filled its disk while packaging the APK (No space left on device). Toolchains Iris never
       # uses go first; the Android SDK, Java and Rust stay.
@@ -88,9 +95,10 @@ jobs:
           set -euo pipefail
           ./gradlew :app:testStableDebugUnitTest --console=plain --no-daemon --max-workers=2 \
             -Dorg.gradle.jvmargs=-Xmx4g -Pkotlin.compiler.execution.strategy=in-process
-      # Previews are signed with the release key, so a preview updates the installed app (and the next release updates a
-      # preview). A runner's debug key changes with every run and made each preview a "conflicting" app.
+      # Signed with the release key, a preview updates the installed app (and the next release updates a preview).
+      # A runner's debug key changes with every run and makes each preview a "conflicting" app.
       - name: Release key for the preview
+        if: ${{ steps.signing.outputs.key == 'release' }}
         env:
           SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
         shell: bash
@@ -111,6 +119,7 @@ jobs:
             -Dorg.gradle.jvmargs=-Xmx4g -Pkotlin.compiler.execution.strategy=in-process
       - name: Verify test results and package
         env:
+          SIGNED_WITH: ${{ steps.signing.outputs.key }}
           APK_ONLY: ${{ inputs.apk_only }}
         shell: bash
         run: |
@@ -139,6 +148,10 @@ jobs:
           print(totals)
           PY
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs dist/Iris-Pixel-arm64.apk > dist/APK_VERIFICATION.txt
+          # what the release text says about the key has to be true
+          signed_with=release
+          if grep -q 'certificate DN:.*CN=Android Debug' dist/APK_VERIFICATION.txt; then signed_with=debug; fi
+          [ "$signed_with" = "$SIGNED_WITH" ] || { echo "::error::The APK is signed with the $signed_with key, not the $SIGNED_WITH key."; exit 1; }
           (cd dist && sha256sum Iris-Pixel-arm64.apk > SHA256SUMS)
       # Release assets are the distribution channel; an exhausted Actions artifact quota must not block the APK.
       - name: Publish test APK
@@ -146,20 +159,30 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           IRIS_REPOSITORY: ${{ github.repository }}
           IRIS_COMMIT: ${{ github.sha }}
+          SIGNED_WITH: ${{ steps.signing.outputs.key }}
         shell: bash
         run: |
           set -euo pipefail
-          cat > dist/NOTES.md <<'TEXT'
-          Iris preview build. Download `Iris-Pixel-arm64.apk` from the assets.
+          iris_tag="iris-preview-${IRIS_COMMIT:0:8}"
+          title="Iris preview ${IRIS_COMMIT:0:8}"
+          if [ "$SIGNED_WITH" = release ]; then
+            signature='It is signed with the same key as the Iris releases: it updates an installed release or preview.'
+          else
+            # a tag of its own, or the same commit could not be published again once the release key is back
+            iris_tag+='-debug'
+            title+=' (debug key)'
+            signature='**It is signed with a temporary debug key, not with the Iris release key.** Android does not install it over an Iris that is already there, and no later preview or release can update it. To change between them, uninstall Iris first. That deletes what Iris has stored on the phone, such as notes, lists and reminders.'
+          fi
+          cat > dist/NOTES.md <<TEXT
+          Iris preview build. Download \`Iris-Pixel-arm64.apk\` from the assets.
 
-          This is an optimised test build with full logs, signed with the same key as the Iris releases: it updates an installed release or preview.
+          This is an optimised test build with full logs. $signature
           It has not been tested on every device, gesture, provider or audio setup. The test report and the checksum are attached.
 
           Iris is free software under the GPL-3.0. The complete source of this build is this repository at the tagged commit (see NOTICE.md for the projects Iris builds on).
           TEXT
-          iris_tag="iris-preview-${IRIS_COMMIT:0:8}"
           if ! gh release view "$iris_tag" --repo "$IRIS_REPOSITORY" >/dev/null 2>&1; then
             gh release create "$iris_tag" --repo "$IRIS_REPOSITORY" --target "$IRIS_COMMIT" --prerelease \
-              --title "Iris preview ${IRIS_COMMIT:0:8}" --notes-file dist/NOTES.md \
+              --title "$title" --notes-file dist/NOTES.md \
               dist/Iris-Pixel-arm64.apk dist/SHA256SUMS dist/TEST_RESULTS.json dist/APK_VERIFICATION.txt dist/UNIT_TEST_REPORTS.zip
           fi
