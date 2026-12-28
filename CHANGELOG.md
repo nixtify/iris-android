@@ -30,6 +30,7 @@
 - **Room again after the built-in speech recognition.** Its models stayed on the phone when it was removed, up to about a gigabyte each. Iris deletes them when she starts. The speech recognition you had chosen before it is back, if it is still installed.
 - **Without a connection** Iris says so in a small line above the phone's answer, and tells "no internet" from a provider that cannot be reached. A Wi-Fi without internet no longer counts as online.
 - **When the online AI fails** and the phone does not step in, the answer names the reason, opens the settings and can send the same words again.
+- **Thinking: one setting instead of one per model.** Under AI assistant you choose Automatic, Off, or what your model at Venice offers: On, or its levels. Off is the default. Automatic thinks only about hard requests; whether it answers better than Off has not been measured yet. What you had set for your model is carried over. If a new model does not have your level, thinking is off and the page says so. The research model keeps its own setting.
 - **Default model at Venice:** Qwen 4 35B A3B, if Venice's catalog lists it. A model you chose, or an E2EE model you approved, stays.
 - **Your own server:** a switch says whether its model can use tools.
 - **Your day stays at the top of the chat and makes room.** Weather and what comes next stand above the conversation. Scrolling, a tap, the keyboard or an answer that needs the room folds them into one line with the weather and the next thing; at the start of the chat, or with a tap, they open again.
