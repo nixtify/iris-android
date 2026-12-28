@@ -97,11 +97,13 @@ internal class AgentTurns(private val opened: (List<AgentResult.Question>?) -> U
      */
     suspend fun interject(host: HostTurn, text: String, stops: () -> Unit = {}): Interjection? {
         val running = underway[host] ?: return null
+        // as the core gets it, which is what it gives back should nobody have heard it
+        val words = text.wellFormed()
         while (running.result.isActive) {
             running.core?.let { core ->
                 // first, because the turn may be over right after the core has it
-                host.interjections += text
-                val said = try { core.agentInterject(host.id, text.wellFormed()) } catch (e: Throwable) { CoreBridge.agentFailed(e); Interjection.REFUSED }
+                host.interjections += words
+                val said = try { core.agentInterject(host.id, words) } catch (e: Throwable) { CoreBridge.agentFailed(e); Interjection.REFUSED }
                 // [stops] first: what waits behind this turn has to be stopped before this one makes room
                 if (said == Interjection.STOPS) { stops(); halt(running, host) }
                 if (said != Interjection.REFUSED) return said
