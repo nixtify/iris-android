@@ -20,9 +20,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import app.iris.core.CoreBridge
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
 import app.iris.local.LocalStore
+import app.iris.notes.Answer
 import app.iris.notes.NoteFixtures
 import app.iris.local.Phone
 import app.iris.ui.motion.LocalMotionLevel
@@ -44,7 +46,11 @@ class MenuStage(private val compose: ComposeContentTestRule, context: Applicatio
     var left = 0
 
     /** Nothing is in the way of a ring, so the pages start without a notice. */
-    init { Phone.allowNotifications(context); Phone.exactAlarms(true) }
+    init {
+        Phone.allowNotifications(context); Phone.exactAlarms(true)
+        // another test may have left the workspace of its own files open
+        CoreBridge.reset()
+    }
 
     @Composable fun Content() {
         CompositionLocalProvider(LocalAppSettings provides settings, LocalMotionLevel provides level, LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
@@ -59,6 +65,8 @@ class MenuStage(private val compose: ComposeContentTestRule, context: Applicatio
         compose.mainClock.advanceTimeBy(1500)
         compose.waitForIdle()
     }
+    /** A tap on what opens the editor, which comes once the entry was read. */
+    fun edit(entry: String) { compose.onNodeWithTag(entry).performClick(); compose.waitUntil(10_000) { compose.mainClock.advanceTimeBy(50); has("entry-save") }; settle() }
     fun change(what: MenuStage.() -> Unit) { compose.runOnUiThread { what() }; settle() }
     fun tab(kind: EntryKind) { compose.onNodeWithTag("library-tab-${kind.name}").performClick(); settle() }
 
@@ -66,8 +74,13 @@ class MenuStage(private val compose: ComposeContentTestRule, context: Applicatio
     fun fill(vararg kinds: EntryKind = EntryKind.entries.toTypedArray(), each: Int = 14) {
         clear()
         if (EntryKind.NOTE in kinds) {
-            // They are taken over from the old table when the page opens, the last one changed first.
+            // They are taken over from the old table, the last one changed first.
             for (i in 0 until each) notes.old("${EntryKind.NOTE}-$i", title(EntryKind.NOTE, i), System.currentTimeMillis() - i * 60_000L)
+            // out of the folder they come into, so that they are the first thing to see
+            val all = notes.book.all().notes.map { it.id }
+            val inbox = notes.shelf.folder(null)!!.folders.single().id
+            // all of them change at the same moment, and what stands last then counts as the newest
+            check(notes.shelf.move(all.reversed().toSet(), null) is Answer.Done && notes.shelf.delete(setOf(inbox)) is Answer.Done)
         }
         store.putAll((kinds.toList() - EntryKind.NOTE).flatMap { kind -> entries(kind, each) })
     }
