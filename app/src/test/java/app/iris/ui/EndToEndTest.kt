@@ -21,14 +21,15 @@ import org.robolectric.annotation.Config
 class EndToEndTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)
+    private val notes = app.iris.notes.NoteFixtures(context)
     @Before fun allow() = allowNotifications(context)
 
     private var assistant = Assistant(context)
-    private fun fresh() { app.iris.core.CoreBridge.reset(); java.util.Locale.setDefault(java.util.Locale.GERMAN); EntryKind.entries.forEach { k -> store.all(k).forEach { store.delete(it.id) } }; assistant = Assistant(context) }
+    private fun fresh() { notes.clear(); java.util.Locale.setDefault(java.util.Locale.GERMAN); EntryKind.entries.forEach { k -> store.all(k).forEach { store.delete(it.id) } }; assistant = Assistant(context) }
     private fun say(text: String): app.iris.assistant.Reply = assistant.say(text)
     private val failures = mutableListOf<String>()
     private var checks = 0
-    private fun entries() = EntryKind.entries.flatMap { k -> store.all(k).map { "${k.name.take(1)}:${it.collection.ifBlank { "-" }}:${it.title}" } }
+    private fun entries() = EntryKind.entries.flatMap { k -> store.all(k).map { "${k.name.take(1)}:${it.collection.ifBlank { "-" }}:${it.title}" } } + notes.texts().map { "N:-:$it" }
 
     /** Says the sentence and answers whatever Iris asks next the way a user would, until she stops asking (at most six questions). */
     private fun converse(sentence: String, answers: Map<String, String> = emptyMap()): List<String> {
@@ -87,7 +88,7 @@ class EndToEndTest {
         listOf("Notiere Milch kaufen", "Füge zu meinen Notizen hinzu Milch kaufen", "Leg eine Notiz an Milch kaufen", "Schreib das auf Milch kaufen", "Notiz", "Neue Notiz", "Ich will etwas notieren", "Ich möchte eine Notiz machen",
             "Mach eine Notiz Milch kaufen", "Notiere dir Milch kaufen", "Schreib in meine Notizen Milch kaufen", "Erstelle eine Notiz").forEach { u -> case(u) { has("N:", "Milch kaufen") } }
         listOf("Ich möchte meine Notizen sehen", "Zeig mir was ich notiert habe", "Lies mir meine Notizen vor", "Zeig meine Notizen").forEach { u ->
-            fresh(); store.put(app.iris.local.LocalEntry(kind = EntryKind.NOTE, title = "Wlan Passwort")); val r = say(u)
+            fresh(); notes.add("Wlan Passwort"); val r = say(u)
             check("read notes: “$u”", (r.text + " " + ((r.card as? ChatCard.LocalItems)?.items?.joinToString { it.title }.orEmpty())).contains("Wlan", true)) { "-> ${r.text} | ${assistant.lastLogNote().substringAfter("top3: ").substringBefore(" |")}" } }
         // sentences the grammar does not list: the Brain decides, the own features carry it out
         listOf("Pack mal bitte Äpfel auf meinen Einkaufszettel rauf", "Schreib Äpfel auf die Einkaufsliste drauf", "Auf die Einkaufsliste noch Äpfel bitte", "Ey Iris, setz mir mal Äpfel auf den Einkaufszettel", "Ich brauch noch Äpfel, schreib die auf meine Einkaufsliste")
@@ -124,7 +125,7 @@ class EndToEndTest {
         script("list", "Füge Milch zur Einkaufsliste hinzu", "und noch Brot", "dazu Eier", "Was steht auf der Liste", "Hake Brot ab", "Lösche Eier", "Was steht auf meiner Einkaufsliste", "Nein") {
             val l = store.all(EntryKind.LIST_ITEM).associate { it.title to it.pending }; l == mapOf("Milch" to true, "Brot" to false) }
         script("task", "Erstelle eine Aufgabe", "um 16:30 Uhr", "Hund rausbringen") { has("R:", "Hund rausbringen") }
-        script("note", "Neue Notiz", "Milch kaufen", "Zeig meine Notizen") { has("N:", "Milch kaufen") && store.all(EntryKind.NOTE).size == 1 }
+        script("note", "Neue Notiz", "Milch kaufen", "Zeig meine Notizen") { has("N:", "Milch kaufen") && notes.texts().size == 1 }
         script("timer", "Timer für 5 Minuten", "Wie lange läuft der Timer noch", "Beende den Timer") { store.all(EntryKind.TIMER).isEmpty() }
         script("games", "Erstelle einen neuen Eintrag", "Spiele", "Zelda", "Und noch Mario auf die Liste", "ja", "Tetris und Pong", "Das war's", "Setze Katze auf die Liste") {
             store.all(EntryKind.LIST_ITEM).map { it.title }.sorted() == listOf("Katze", "Mario", "Pong", "Tetris", "Zelda") && store.collections().size == 1 }

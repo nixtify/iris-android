@@ -39,13 +39,14 @@ import org.stypox.dicio.iris.provider.IrisCloudPreferences
 class AgentTurnTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)
+    private val shelf = app.iris.notes.NoteFixtures(context)
     private val model = FakeModel(context)
     private lateinit var assistant: Assistant
     private val tomorrow = LocalDate.now().plusDays(1)
 
     @Before fun setUp() {
         Locale.setDefault(Locale.GERMAN)
-        EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }
+        EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }; shelf.clear()
         allowNotifications(context)
         model.connect()
         assistant = Assistant(context)
@@ -88,7 +89,7 @@ class AgentTurnTest {
     }
 
     @Test fun whatThePhoneAnsweredGoesAlongOnlyWhenItIsNotPrivate() {
-        store.put(app.iris.local.LocalEntry(kind = EntryKind.NOTE, title = "Zahlencode Fahrradschloss"))
+        shelf.add("Zahlencode Fahrradschloss")
         AiMode.choose(context, Mode.BALANCED)
         assistant.say("Zeig meine Notizen")
         assertTrue("the phone answers this one itself: ${assistant.lastLogNote()}", model.asked.isEmpty())

@@ -51,12 +51,20 @@
     <string name="agent_ask_list_remove">Shall I take “%1$s” off the list?</string>
     <string name="agent_ask_list_remove_from">Shall I take “%1$s” off the list %2$s?</string>
     <string name="agent_ask_list_clear">Shall I empty the list %1$s?</string>
-    <string name="agent_ask_note_remove">Shall I delete the note “%1$s”?</string>
-    <plurals name="agent_ask_note_clear_count">
-        <item quantity="one">Shall I delete your note?</item>
-        <item quantity="other">Shall I delete all %1$d notes?</item>
-    </plurals>
-    <string name="agent_ask_note_clear">Shall I delete all notes?</string>
+    <string name="agent_ask_note_delete">Shall I delete the note “%1$s”?</string>
+    <string name="agent_ask_note_delete_in">Shall I delete the note “%1$s” in the folder “%2$s”?</string>
+    <string name="agent_ask_note_says">It says “%1$s”.</string>
+    <string name="agent_ask_folder_delete_empty">Shall I delete the empty folder “%1$s”?</string>
+    <!-- a folder and what it holds: "3 notes", or "3 notes" and "1 folder" -->
+    <string name="agent_ask_folder_delete">Shall I delete the folder “%1$s” with %2$s?</string>
+    <string name="agent_ask_folder_delete_both">Shall I delete the folder “%1$s” with %2$s and %3$s?</string>
+    <string name="agent_ask_folder_empty">Shall I empty the folder “%1$s” with %2$s? The folder itself stays.</string>
+    <string name="agent_ask_folder_empty_both">Shall I empty the folder “%1$s” with %2$s and %3$s? The folder itself stays.</string>
+    <plurals name="agent_notes"><item quantity="one">%1$d note</item><item quantity="other">%1$d notes</item></plurals>
+    <plurals name="agent_folders_inside"><item quantity="one">%1$d folder in it</item><item quantity="other">%1$d folders in it</item></plurals>
+    <!-- one or more tags, each with how many notes have it -->
+    <plurals name="agent_tag_used"><item quantity="one">“%1$s” (%2$d note)</item><item quantity="other">“%1$s” (%2$d notes)</item></plurals>
+    <plurals name="agent_ask_tag_delete"><item quantity="one">Shall I remove the tag %1$s everywhere? The notes stay.</item><item quantity="other">Shall I remove these tags everywhere: %1$s? The notes stay.</item></plurals>
     <string name="agent_ask_calendar_event">Shall I put “%1$s” in your calendar for %2$s?</string>
     <string name="agent_ask_calendar_event_at">Shall I put “%1$s” in your calendar for %2$s at %3$s?</string>
     <string name="agent_ask_reply">Shall I send this reply: “%1$s”?</string>

@@ -49,8 +49,9 @@ import java.io.File
 class V2UiRenderTest {
     @get:Rule val compose = createComposeRule()
     private val context get() = ApplicationProvider.getApplicationContext<Application>()
+    private val notes by lazy { app.iris.notes.NoteFixtures(context) }
     /** The entries outlive a test, also those of other classes. */
-    @Before fun empty() = app.iris.local.LocalStore(context).run { all().forEach { delete(it.id) } }
+    @Before fun empty() { notes.clear(); app.iris.local.LocalStore(context).run { all().forEach { delete(it.id) } } }
 
     private fun offers() = Clarifier.offers(listOf(
         org.stypox.dicio.iris.nlu.Prediction("alarm_set", .44f),
@@ -108,6 +109,7 @@ class V2UiRenderTest {
         compose.onNodeWithTag("entry-title").performTextInput("Milch\nBrot\nÄpfel")
         capture("editor-list", compose.onNodeWithTag("library-window"))
         compose.runOnIdle { kind = EntryKind.NOTE }
+        compose.waitUntil(5000) { compose.onAllNodesWithTag("library-add").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("library-add").performClick()
         capture("editor-note", compose.onNodeWithTag("library-window"))
     }
@@ -335,8 +337,7 @@ class V2UiRenderTest {
         compose.onNodeWithTag("library-tab-NOTE").assertDoesNotExist()
         compose.runOnIdle { kind = EntryKind.NOTE }
         compose.onNodeWithTag("library-tab-NOTE").performClick().performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText(context.getString(R.string.local_empty_notes)).assertExists()
+        compose.waitUntil(5000) { compose.onAllNodesWithText(context.getString(R.string.local_empty_notes)).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("library-tab-LIST_ITEM").assertExists()
         compose.onNodeWithTag("library-tab-TIMER").assertDoesNotExist()
     }
@@ -438,6 +439,7 @@ class V2UiRenderTest {
                 assertFalse("Notification action must fit in large German text", layouts.single().hasVisualOverflow)
             }
             capture("narrow-large-${target.name.lowercase()}", compose.onNodeWithTag("library-window"))
+            compose.waitUntil(5000) { compose.onAllNodesWithTag("library-add").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag("library-add").performClick()
             val save = compose.onNodeWithTag("entry-save")
             val cancel = compose.onNodeWithContentDescription(context.getString(R.string.local_back))
@@ -470,23 +472,23 @@ class V2UiRenderTest {
         val entries = listOf(
             app.iris.local.LocalEntry(kind = EntryKind.REMINDER, title = "Unterlagen für das Gespräch mit der Schule zusammenstellen", dueAt = System.currentTimeMillis() + 86400000, repeat = "days:1,3,5"),
             app.iris.local.LocalEntry(kind = EntryKind.LIST_ITEM, title = "Hafermilch und Vollkornbrot vom Wochenmarkt", collection = "Einkauf für das Wochenende"),
-            app.iris.local.LocalEntry(kind = EntryKind.NOTE, title = "Ideen für den nächsten Ausflug\nAm See entlang, danach gemeinsam essen. Tickets rechtzeitig buchen und die Wettervorhersage prüfen."),
             app.iris.local.LocalEntry(kind = EntryKind.TIMER, title = "Pause zwischen zwei Unterrichtsstunden", dueAt = System.currentTimeMillis() + 345000, durationMs = 600000),
         )
         var kind by mutableStateOf(EntryKind.REMINDER)
         var dark by mutableStateOf(false)
         try {
             store.putAll(entries)
+            notes.add("Ideen für den nächsten Ausflug\nAm See entlang, danach gemeinsam essen. Tickets rechtzeitig buchen und die Wettervorhersage prüfen.")
             compose.setContent { Theme(dark = dark) { key(kind) { LocalLibraryScreen(kind, {}) } } }
-            entries.forEach { entry ->
-                compose.runOnIdle { kind = entry.kind }
+            for (page in entries.map { it.kind } + EntryKind.NOTE) {
+                compose.runOnIdle { kind = page }
                 compose.waitForIdle()
-                capture("filled-${entry.kind.name.lowercase()}", compose.onNodeWithTag("library-window"))
+                capture("filled-${page.name.lowercase()}", compose.onNodeWithTag("library-window"))
                 compose.runOnIdle { dark = true }
-                capture("dark-${entry.kind.name.lowercase()}", compose.onNodeWithTag("library-window"))
+                capture("dark-${page.name.lowercase()}", compose.onNodeWithTag("library-window"))
                 compose.runOnIdle { dark = false }
             }
-        } finally { entries.forEach { store.delete(it.id) } }
+        } finally { entries.forEach { store.delete(it.id) }; notes.clear() }
     }
 
     @Test fun aRecogniserChoiceOfTheFormerBuiltInEngineMeansThePhonesDefault() {
@@ -495,10 +497,8 @@ class V2UiRenderTest {
         assertEquals(context.getString(R.string.speech_services_default), app.iris.voice.SpeechChoice.recognizerName(context))
     }
     @Test fun librarySwipeDeletesPersistedDataAndExposesAnAccessibleAction() {
-        val store = app.iris.local.LocalStore(context)
-        val entry = app.iris.local.LocalEntry(kind = EntryKind.NOTE, title = "Wischtest\nEine Notiz zum Entfernen.")
         try {
-            store.put(entry)
+            notes.clear(); notes.add("Wischtest\nEine Notiz zum Entfernen.")
             compose.setContent { Theme { LocalLibraryScreen(EntryKind.NOTE, {}) } }
             compose.waitUntil(5000) { compose.onAllNodesWithText("Wischtest").fetchSemanticsNodes().isNotEmpty() }
             compose.onNode(androidx.compose.ui.test.SemanticsMatcher("Delete accessibility action") { node ->
@@ -508,9 +508,12 @@ class V2UiRenderTest {
             row.performTouchInput { down(center); moveBy(Offset(-220f, 0f), 300) }
             capture("orion-swipe-active", compose.onNodeWithTag("library-window"))
             row.performTouchInput { up() }
-            compose.waitUntil(5000) { store.get(entry.id) == null }
-            compose.onNodeWithText(context.getString(R.string.local_undo)).assertExists()
-        } finally { store.delete(entry.id) }
+            compose.waitUntil(5000) { notes.texts().isEmpty() }
+            compose.waitUntil(5000) { compose.onAllNodesWithText(context.getString(R.string.local_undo)).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText(context.getString(R.string.local_undo)).performClick()
+            compose.waitUntil(5000) { compose.onAllNodesWithText("Wischtest").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText(context.getString(R.string.note_redo)).assertExists()
+        } finally { notes.clear() }
     }
     @Test fun renderCompactChatCards() {
         compose.setContent { Theme {

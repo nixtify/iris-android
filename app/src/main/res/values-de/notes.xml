@@ -15,4 +15,23 @@
     <string name="notes_link_no_app">Keine App kann diesen Link öffnen</string>
     <string name="notes_link_open">Öffnen</string>
     <string name="notes_link_close">Schließen</string>
+    <string name="note_title">Titel (freiwillig)</string>
+    <string name="note_title_too_long">Der Titel darf höchstens 200 Zeichen haben.</string>
+    <string name="note_title_unusable">In diesem Titel sind Zeichen, die nicht gehen.</string>
+    <string name="note_leave">Änderungen speichern?</string>
+    <string name="note_leave_why">Was du hier geschrieben hast, ist noch nicht gespeichert.</string>
+    <string name="note_drop">Verwerfen</string>
+    <string name="note_changed">Diese Notiz wurde inzwischen geändert</string>
+    <string name="note_changed_why">Seit du sie geöffnet hast, wurde sie an anderer Stelle geändert, zum Beispiel von Iris. Gespeichert ist jetzt:</string>
+    <string name="note_keep_both">Beide behalten</string>
+    <string name="note_replace">Überschreiben</string>
+    <string name="note_undone">Zurückgenommen</string>
+    <string name="note_undone_without">Zurückgenommen, ohne: %1$s</string>
+    <string name="note_redo">Wiederherstellen</string>
+    <string name="note_undo_late">Das wurde inzwischen geändert und bleibt, wie es ist.</string>
+    <string name="notes_read_only">Notizen sind gerade nur lesbar</string>
+    <string name="notes_read_only_why">Iris zieht sie an einen neuen Ort um und wurde nicht fertig. Keine ist verloren. Beim nächsten Öffnen dieser Seite versucht Iris es wieder. Ist der Speicher voll?</string>
+    <string name="notes_closed">Notizen lassen sich nicht öffnen</string>
+    <string name="notes_closed_why">Iris kann den Ort nicht öffnen, an dem sie liegen. Gelöscht hat Iris nichts und versucht es beim nächsten Öffnen dieser Seite wieder.</string>
+    <string name="notes_newer_why">Eine neuere Version von Iris hat sie geschrieben. Aktualisiere Iris, um sie wieder zu sehen.</string>
 </resources>
