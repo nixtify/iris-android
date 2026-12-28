@@ -45,6 +45,7 @@
     <string name="done_note_change">Notiz geändert</string>
     <string name="done_note_move">Notiz verschoben</string>
     <string name="done_note_delete">Notiz gelöscht</string>
+    <string name="done_note_merge">Notizen zusammengeführt</string>
     <string name="done_folder_create">Ordner angelegt</string>
     <string name="done_folder_change">Ordner geändert</string>
     <string name="done_folder_delete">Ordner gelöscht</string>
