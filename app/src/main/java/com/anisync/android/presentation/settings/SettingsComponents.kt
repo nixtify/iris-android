@@ -111,7 +111,8 @@ val LocalSettingsAccent = compositionLocalOf<Color?> { null }
  * display type, and everything scrolls together, hero included. A page whose title names a hub category takes that
  * category's accent, shape and description and grows out of its hub tile. A page below such a page names it in [partOf] and looks
  * like it, with a [description] of its own. Any other page gets a plain hero in the theme's colour.
- * What the page says in its [bar] comes up at the bottom edge, above the keyboard.
+ * What the page says in its [bar] comes up at the bottom edge, above the keyboard. [bottom] stays in sight below the page and keeps clear
+ * of the navigation bar itself.
  */
 @Composable
 fun SettingsScreenScaffold(
@@ -122,6 +123,7 @@ fun SettingsScreenScaffold(
     description: String? = null,
     actions: @Composable RowScope.() -> Unit = {},
     bar: SnackbarHostState? = null,
+    bottom: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
     val category = SettingsLooks.firstOrNull { stringResource(it.title) == title }
@@ -131,30 +133,33 @@ fun SettingsScreenScaffold(
     val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     CompositionLocalProvider(LocalSettingsAccent provides accent) {
         Box(modifier.orionSharedBounds(category?.let { "settings-${it.key}" }).fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding()) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 40.dp),
-            ) {
-                item(key = "hero") {
-                    OrionPageHero(
-                        look?.icon ?: Icons.Outlined.Settings, title, desc, accent,
-                        look?.shape ?: MaterialShapes.Cookie9Sided, topInset = statusBar,
-                    ) {
-                        Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = onBackClick) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.local_back)) }
-                            Spacer(Modifier.weight(1f))
-                            actions()
+            Column(Modifier.fillMaxSize()) {
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = PaddingValues(bottom = 40.dp + if (bottom == null) WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() else 0.dp),
+                ) {
+                    item(key = "hero") {
+                        OrionPageHero(
+                            look?.icon ?: Icons.Outlined.Settings, title, desc, accent,
+                            look?.shape ?: MaterialShapes.Cookie9Sided, topInset = statusBar,
+                        ) {
+                            Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(onClick = onBackClick) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.local_back)) }
+                                Spacer(Modifier.weight(1f))
+                                actions()
+                            }
+                        }
+                    }
+                    item(key = "content") {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).adaptiveReadingWidth().orionReveal(1),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            content()
                         }
                     }
                 }
-                item(key = "content") {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).adaptiveReadingWidth().orionReveal(1),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        content()
-                    }
-                }
+                bottom?.invoke()
             }
             bar?.let { SnackbarHost(it, Modifier.align(Alignment.BottomCenter).navigationBarsPadding()) }
         }
