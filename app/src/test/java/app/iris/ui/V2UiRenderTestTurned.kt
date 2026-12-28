@@ -94,6 +94,7 @@ class V2UiRenderTestTurned {
         turn()
         assertEquals("Regal" to "80 breit, 30 tief", written("note-title") to written("entry-title"))
         compose.onNodeWithContentDescription("Zurück").performClick(); stage.settle()
+        compose.onNodeWithTag("leave-drop").performClick(); stage.settle()
         turn()
         assertTrue("closed stays closed", stage.has("library-add") && stage.notes.texts().isEmpty())
     }

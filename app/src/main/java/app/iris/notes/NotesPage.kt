@@ -35,9 +35,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -79,23 +76,19 @@ private val Search = SearchTexts(R.string.notes_search_hint, R.plurals.notes_sea
 internal class NotesView(val browser: NotesBrowser, val actions: NotesActions, val days: DayWords, val zone: ZoneId) {
     val folder get() = browser.folder
     val isSelecting get() = browser.selected != null
-    var isSorting by mutableStateOf(false)
-    var isMenuOpen by mutableStateOf(false)
-    /** What is only deleted after a yes: ids, because the page may be read anew in the meantime. */
-    var asked by mutableStateOf<Set<String>?>(null)
 
     fun back() { if (isSelecting) browser.endSelection() else if (!browser.up()) actions.onBack() }
 
     fun delete(ids: Set<String>) {
-        if (ids.any { (folder?.line(it) as? FolderLine)?.let { line -> line.notes > 0 } == true } || folder?.let { it.at.id in ids && it.count > 0 } == true) asked = ids
+        if (ids.any { (folder?.line(it) as? FolderLine)?.let { line -> line.notes > 0 } == true } || folder?.let { it.at.id in ids && it.count > 0 } == true) browser.asked = ids
         else browser.changes.delete(ids)
     }
 
     /** What can be done with the open folder. Nothing while the notes cannot be changed. */
     fun bar(): List<BarAction> = if (folder?.access != Access.Full) emptyList() else listOf(
         BarAction(Icons.Outlined.Search, R.string.search_open) { browser.startSearch() },
-        BarAction(Icons.AutoMirrored.Outlined.Sort, R.string.sort_title) { isSorting = true },
-        BarAction(Icons.Outlined.MoreVert, R.string.notes_more) { isMenuOpen = true },
+        BarAction(Icons.AutoMirrored.Outlined.Sort, R.string.sort_title) { browser.isSorting = true },
+        BarAction(Icons.Outlined.MoreVert, R.string.notes_more) { browser.isMenuOpen = true },
     )
 }
 
@@ -148,13 +141,14 @@ internal fun BoxScope.NotesOver(view: NotesView, statusBar: Dp) {
     val browser = view.browser
     BackHandler(view.isSelecting || browser.folder?.isTop == false, view::back)
     browser.folder?.let { folder ->
-        Box(Modifier.align(Alignment.TopEnd).padding(top = statusBar + 8.dp, end = 8.dp)) { FolderMenu(view.isMenuOpen, { view.isMenuOpen = false }, folder, browser, view::delete) }
+        Box(Modifier.align(Alignment.TopEnd).padding(top = statusBar + 8.dp, end = 8.dp)) { FolderMenu(browser.isMenuOpen, { browser.isMenuOpen = false }, folder, browser, view::delete) }
+        // The button takes its name for TalkBack from the icon: Material hides the text from it.
         if (!view.isSelecting && folder.access == Access.Full) ExtendedFloatingActionButton(
-            text = { Text(stringResource(R.string.local_new_note), maxLines = 1) }, icon = { Icon(Icons.Outlined.Add, null) }, onClick = { view.actions.onNewNote(folder.at.id) },
+            text = { Text(stringResource(R.string.local_new_note), maxLines = 1) }, icon = { Icon(Icons.Outlined.Add, stringResource(R.string.local_new_note)) }, onClick = { view.actions.onNewNote(folder.at.id) },
             expanded = !browser.list(folder.at.id).canScrollBackward, modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp).testTag("library-add"),
         )
-        if (view.isSorting) SortSheet(Sorts, folder.sorting, browser::sort) { view.isSorting = false }
-        view.asked?.let { ids -> DeleteQuestion(ids.mapNotNull(folder::line) + listOfNotNull(folder.itself(ids)), { view.asked = null }) { view.asked = null; browser.changes.delete(ids) } }
+        if (browser.isSorting) SortSheet(Sorts, folder.sorting, browser::sort) { browser.isSorting = false }
+        browser.asked?.let { ids -> DeleteQuestion(ids.mapNotNull(folder::line) + listOfNotNull(folder.itself(ids)), { browser.asked = null }) { browser.asked = null; browser.changes.delete(ids) } }
     }
     SaidBar(browser, Modifier.align(Alignment.BottomCenter))
     NotesWindows(browser.changes)
@@ -166,7 +160,7 @@ internal fun BoxScope.NotesOver(view: NotesView, statusBar: Dp) {
 internal fun NotesSearch(view: NotesView, statusBar: Dp) {
     val browser = view.browser
     LaunchedEffect(browser) { browser.search() }
-    SearchPage(browser.query, browser.found, Search, statusBar, browser::endSearch, NoteHit::id) { i, n, hit -> Box(Modifier.padding(bottom = 2.dp)) { NoteHitRow(hit, i, n) { view.actions.onNote(hit.id) } } }
+    SearchPage(browser.query, browser.found, Search, statusBar, browser::endSearch, NoteHit::id, place = browser.searchPlace) { i, n, hit -> Box(Modifier.padding(bottom = 2.dp)) { NoteHitRow(hit, i, n) { view.actions.onNote(hit.id) } } }
 }
 
 /** The open folder as a line, when it is to be deleted from its own menu. */

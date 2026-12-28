@@ -10,11 +10,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.dp
@@ -56,12 +52,11 @@ internal fun SaidBar(browser: NotesBrowser, modifier: Modifier = Modifier) {
             Said.TooLate, Said.Gone -> { bar.showSnackbar(resources.getString(if (said == Said.Gone) R.string.notes_gone else R.string.notes_undo_late), duration = SnackbarDuration.Long); changes.heard(said) }
         }
     }
-    // counted by the browser, which outlives the page: what was said before a rotation is not said again
-    var heard by rememberSaveable { mutableIntStateOf(browser.failures) }
+    // the browser outlives the page: what was said to the end before the phone was turned is not said again
     LaunchedEffect(browser.failures) {
-        if (browser.failures == heard) return@LaunchedEffect
-        heard = browser.failures
+        if (!browser.hasNews) return@LaunchedEffect
         bar.showSnackbar(resources.getString(R.string.undo_failed), duration = SnackbarDuration.Long)
+        browser.heardFailure()
     }
     // above the button for a new note
     SnackbarHost(bar, modifier.navigationBarsPadding().padding(bottom = 80.dp))

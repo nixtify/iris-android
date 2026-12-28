@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import app.iris.ui.list.Found
+import app.iris.ui.list.SearchPlace
 import app.iris.ui.list.Sorting
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.cancellation.CancellationException
@@ -40,23 +41,43 @@ internal class NotesBrowser(private val shelf: NoteShelf, private val scope: Cor
     var isSearching by mutableStateOf(false)
         private set
     val query = TextFieldState()
+    /** Where the hits stand, for whoever comes back from one. */
+    var searchPlace by mutableStateOf(SearchPlace())
+        private set
     var found by mutableStateOf<Found<NoteHit>?>(null)
         private set
 
     /** Grows with each change that could not be stored: the page says so once and shows again what is really there. */
     var failures by mutableIntStateOf(0)
         private set
+    /** Whether the last of [failures] still has to be said. */
+    var hasNews by mutableStateOf(false)
+        private set
+    fun heardFailure() { hasNews = false }
+
+    // What lies over the page, besides the windows of [changes].
+    var isSorting by mutableStateOf(false)
+    var isMenuOpen by mutableStateOf(false)
+    /** What is only deleted after a yes: ids, because the page may be read anew in the meantime. */
+    var asked by mutableStateOf<Set<String>?>(null)
 
     /** What is done to the folders and notes, and the windows for it. */
     val changes = NotesChanges(shelf, this, scope, background)
 
     private var opening: Job? = null
+    /** The folder that was tapped and is not shown yet: reading anew must not lose the tap. */
+    private var tapped: (() -> Folder?)? = null
     /** Where the lists of the open folder and of those above it stand. */
     private val lists = mutableMapOf<String?, LazyListState>()
     fun list(folder: String?) = lists.getOrPut(folder) { LazyListState() }
 
     /** Stays where it is when the folder [id] is not there; the first time the top level opens then. */
-    fun open(id: String?) = show { shelf.folder(id) ?: if (folder == null) shelf.folder(null) else null }
+    fun open(id: String?) {
+        val isFirst = folder == null
+        val way = { shelf.folder(id) ?: if (isFirst) shelf.folder(null) else null }
+        tapped = way
+        show(way)
+    }
 
     /** One level up. False at the top. */
     fun up(): Boolean {
@@ -67,32 +88,35 @@ internal class NotesBrowser(private val shelf: NoteShelf, private val scope: Cor
 
     /** Reads the open folder again, for example after a change somewhere else. Where it is gone, the nearest one above it opens. */
     fun reload() {
+        tapped?.let { return show(it) }
         val now = folder ?: return open(null)
         show { (listOf(now.at) + now.above.reversed()).firstNotNullOfOrNull { shelf.folder(it.id) } ?: shelf.folder(null) }
     }
 
-    fun sort(sorting: Sorting<NoteSort>) = change { sort(it, sorting) }
+    fun sort(sorting: Sorting<NoteSort>) { folder?.let { now -> changes.arrange { sort(now.at.id, sorting) } } }
 
     /** The person moved [line] to stand between [before] and [after], as the page shows them. */
     fun place(line: Line, before: String?, after: String?) {
-        // An order that runs the other way around is shown from its end.
-        val behind = if (folder?.sorting?.desc == true) after else before
-        change { place(line, it, behind) }
-    }
-
-    internal fun failed() { failures++ }
-
-    private fun change(what: NoteShelf.(String?) -> Unit) {
         val now = folder ?: return
-        show { shelf.what(now.at.id); shelf.folder(now.at.id) }
+        // An order that runs the other way around is shown from its end.
+        val behind = if (now.sorting.desc) after else before
+        changes.arrange { place(line, now.at.id, behind) }
     }
+
+    internal fun failed() { failures++; hasNews = true }
+
+    /** Stores what is written on the page of a note, see [NoteShelf.save]. Not on the main thread. */
+    fun store(before: Note?, folder: String?, title: String, text: String, clash: Clash): Answer = shelf.save(before, folder, title, text, clash)
 
     private fun show(answer: () -> Folder?) {
         opening?.cancel()
         opening = scope.launch {
             val patience = launch { delay(SLOW); isSlow = true }
             try {
-                val next = withContext(background) { answer() } ?: return@launch
+                val next = withContext(background) { answer() }
+                // the next tap would have stopped this
+                tapped = null
+                if (next == null) return@launch
                 if (next.at.id != folder?.at?.id) selected = null
                 selected = selected?.filter { next.line(it) != null }?.toSet()
                 // A list follows its first line. At its beginning it stays there, or what comes back above that line would be out of sight.
@@ -103,7 +127,7 @@ internal class NotesBrowser(private val shelf: NoteShelf, private val scope: Cor
             } catch (failed: CancellationException) {
                 throw failed
             } catch (_: Exception) {
-                failures++
+                failed()
             } finally {
                 patience.cancel()
                 isSlow = false
@@ -115,7 +139,7 @@ internal class NotesBrowser(private val shelf: NoteShelf, private val scope: Cor
     fun toggle(id: String) { selected = selected.orEmpty().let { if (id in it) it - id else it + id } }
     fun endSelection() { selected = null }
 
-    fun startSearch() { selected = null; isSearching = true }
+    fun startSearch() { selected = null; searchPlace = SearchPlace(); isSearching = true }
     fun endSearch() { isSearching = false; query.clearText(); found = null }
 
     /** Answers what is typed, as long as it is collected. */

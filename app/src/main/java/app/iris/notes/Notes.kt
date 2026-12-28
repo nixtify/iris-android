@@ -79,8 +79,8 @@ internal interface NoteShelf {
     /** Folders go with all that is in them. */
     fun delete(ids: Set<String>): Answer
     fun pin(note: String, pinned: Boolean): Answer
-    /** Stores what was written into [before], or a new note in [folder] when that is null. A blank [title] is made of the text. */
-    fun save(before: Note?, folder: String?, title: String, text: String): Answer
+    /** Stores what was written into [before], or a new note in [folder] when that is null. A blank [title] is made of the text. [clash]: when the same was changed elsewhere since [before] was read. */
+    fun save(before: Note?, folder: String?, title: String, text: String, clash: Clash = Clash.Ask): Answer
     /** [step] may be an undo itself. */
     fun undo(step: String): Undone
 }

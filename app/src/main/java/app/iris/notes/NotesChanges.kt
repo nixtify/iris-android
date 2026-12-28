@@ -9,6 +9,7 @@ import androidx.compose.ui.text.TextRange
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -110,20 +111,34 @@ internal class NotesChanges(private val shelf: NoteShelf, private val browser: N
     /** Deletes the open note, which may lie in another folder than the open one. */
     fun delete(note: Note) = run({ delete(setOf(note.id)) }) { Said.Done(it, Deed.Delete, notes = 1) }
 
-    fun pin(note: String, pinned: Boolean, done: () -> Unit) = scope.launch {
-        stored(null) { if (withContext(background) { shelf.pin(note, pinned) } is Answer.Done) done() else said = Said.Gone; browser.reload() }
+    /** A note that was pinned or let go, and how it is now, until its page shows it. */
+    var pinned by mutableStateOf<Pair<String, Boolean>?>(null)
+        private set
+    fun pinIsShown() { pinned = null }
+
+    fun pin(note: String, pinned: Boolean) = scope.launch {
+        stored(null) { if (withContext(background) { shelf.pin(note, pinned) } is Answer.Done) this@NotesChanges.pinned = note to pinned else said = Said.Gone; browser.reload() }
     }
 
-    /** Stores what was written, see [NoteShelf.save]. [refused] gets no reason when the store could not do it. */
-    fun save(before: Note?, folder: String?, title: String, text: String, refused: (Refusal?) -> Unit, done: () -> Unit) = scope.launch {
-        val answer = queue.withLock { try { withContext(background) { shelf.save(before, folder, title, text) } } catch (_: NotesFailed) { null } }
-        if (answer is Answer.Done) { done(); browser.reload() } else refused((answer as? Answer.Refused)?.why)
+    /** A note that was tapped, with its text, until its page opens. */
+    var opened by mutableStateOf<Note?>(null)
+        private set
+    fun takeOpened(): Note? = opened.also { opened = null }
+
+    /** Reads the note [id] for [opened], unless the person has gone somewhere else by then. */
+    fun read(id: String) {
+        val from = browser.folder?.at to browser.isSearching
+        pinned = null
+        scope.launch {
+            stored(null) {
+                val note = withContext(background) { shelf.note(id) }
+                if (note == null) { said = Said.Gone; browser.reload() } else if (from == browser.folder?.at to browser.isSearching) opened = note
+            }
+        }
     }
 
-    /** Reads the note [id] with its text for [then]. */
-    fun read(id: String, then: (Note) -> Unit) = scope.launch {
-        stored(null) { withContext(background) { shelf.note(id) }?.let(then) ?: run { said = Said.Gone; browser.reload() } }
-    }
+    /** The order of the open folder. No step of its own: whoever wants the old order back sets it. */
+    fun arrange(what: NoteShelf.() -> Unit) = scope.launch { stored(null) { withContext(background) { shelf.what() }; browser.reload() } }
 
     /** Takes back what was done, or that undo. */
     fun undo(what: Said) {
@@ -167,6 +182,7 @@ internal class NotesChanges(private val shelf: NoteShelf, private val browser: N
             stored(from) {
                 when (val answer = withContext(background) { shelf.what() }) {
                     is Answer.Done -> { if (window === from) close(); browser.endSelection(); answer.step?.let { said = done(it) }; browser.reload() }
+                    is Answer.Changed -> error("only for what is written")
                     is Answer.Refused -> when {
                         answer.why == Refusal.Gone -> { if (window === from) close(); said = Said.Gone; browser.reload() }
                         window === from && from != null -> { (from as? NotesWindow.Tags)?.choice?.putBack(answer.why); refusal = answer.why }
@@ -177,16 +193,18 @@ internal class NotesChanges(private val shelf: NoteShelf, private val browser: N
         }
     }
 
-    /** One at a time, in the order they were asked for. */
-    private suspend fun stored(from: NotesWindow?, change: suspend () -> Unit) = queue.withLock {
-        try {
-            change()
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            if (from != null && window === from) isUnsaved = true else browser.failed()
-        } finally {
-            if (window === from) isBusy = false
+    /** One at a time, in the order they were asked for, and to the end, also when the menu is left meanwhile. */
+    private suspend fun stored(from: NotesWindow?, change: suspend () -> Unit) = withContext(NonCancellable) {
+        queue.withLock {
+            try {
+                change()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (from != null && window === from) isUnsaved = true else browser.failed()
+            } finally {
+                if (window === from) isBusy = false
+            }
         }
     }
 

@@ -71,6 +71,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import app.iris.core.CoreWorkspace
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
@@ -83,8 +84,9 @@ import app.iris.local.RingOutcome
 import app.iris.notes.Note
 import app.iris.notes.CoreShelf
 import app.iris.notes.NoteEditor
+import app.iris.notes.NoteSaves
 import app.iris.notes.NotesActions
-import app.iris.notes.NotesBrowser
+import app.iris.notes.NotesModel
 import app.iris.notes.NotesView
 import app.iris.ui.library.EditingSaver
 import com.anisync.android.R
@@ -97,6 +99,7 @@ import app.iris.ui.library.rememberLibraryHeader
 import app.iris.ui.list.rememberDayWords
 import app.iris.ui.motion.IrisMotion
 import java.time.ZoneId
+import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -124,8 +127,11 @@ private fun newLabel(kind: EntryKind): Int = when (kind) {
     EntryKind.LIST_ITEM -> R.string.list_add_items
 }
 
-/** The editor that is open: for a new entry of [kind] ([entry] and [note] null) or an existing one. [list] presets the list name, [folder] is where a new note goes. */
-internal data class Editing(val kind: EntryKind, val entry: LocalEntry? = null, val list: String = "", val note: Note? = null, val folder: String? = null)
+/**
+ * The editor that is open: for a new entry of [kind] ([entry] and [note] null) or an existing one. [list] presets the list name, [folder]
+ * is where a new note goes. [key] tells this page from the next one for the same thing.
+ */
+internal data class Editing(val kind: EntryKind, val entry: LocalEntry? = null, val list: String = "", val note: Note? = null, val folder: String? = null, val key: String = UUID.randomUUID().toString())
 
 /** A sequence that would not be heard, to ask what is in its way. */
 private val steppedRing = setOf(RingFinding(EntryKind.TIMER, RingOutcome.SILENT, steps = true))
@@ -268,7 +274,9 @@ fun LocalLibraryScreen(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: (
     val model = remember { LibraryModel(LocalStore(context), scheduler, scope, snackbar, messages) }
     val changes by LocalStore.changes.collectAsStateWithLifecycle()
     LaunchedEffect(changes) { model.reload() }
-    val browser = remember { NotesBrowser(CoreShelf(context), scope) }
+    // Both outlive a turn of the phone, and end with the menu.
+    val browser = viewModel { NotesModel(CoreShelf(context.applicationContext)) }.browser
+    val saves = viewModel { NoteSaves() }
     val noteChanges by CoreWorkspace.changes.collectAsStateWithLifecycle()
     // Also on every return: what kept the old notes from moving may be over.
     var returns by remember { mutableIntStateOf(0) }
@@ -299,11 +307,13 @@ fun LocalLibraryScreen(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: (
     var folder by rememberSaveable { mutableStateOf<String?>(null) }
     val days = rememberDayWords(returns)
     val notes = if (EntryKind.NOTE !in section.kinds) null else remember(browser, days) {
-        NotesView(browser, NotesActions(onDismiss, onNote = { id -> browser.changes.read(id) { editing = Editing(EntryKind.NOTE, note = it) } }, onNewNote = { editing = Editing(EntryKind.NOTE, folder = it) }), days, ZoneId.systemDefault())
+        NotesView(browser, NotesActions(onDismiss, onNote = { browser.changes.read(it) }, onNewNote = { editing = Editing(EntryKind.NOTE, folder = it) }), days, ZoneId.systemDefault())
     }
     if (notes != null) {
         LaunchedEffect(noteChanges, returns) { if (browser.folder == null) browser.open(folder) else browser.reload() }
         browser.folder?.let { LaunchedEffect(it.at.id) { folder = it.at.id } }
+        // it may have taken a while, and something else may be in front by now
+        LaunchedEffect(browser.changes.opened) { browser.changes.takeOpened()?.let { if (editing == null && kind == EntryKind.NOTE) editing = Editing(EntryKind.NOTE, note = it) } }
     }
     BackHandler(enabled = editing != null) { editing = null }
 
@@ -326,7 +336,7 @@ fun LocalLibraryScreen(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: (
             },
             label = "library-page",
         ) { page ->
-            if (page?.kind == EntryKind.NOTE) NoteEditor(page.note, page.folder, browser, statusBar, onBack = { editing = null }, onFooter = { saveArea = it })
+            if (page?.kind == EntryKind.NOTE) NoteEditor(page, isOpen = page == editing, browser, saves, statusBar, onClose = { if (editing == page) editing = null }, onFooter = { saveArea = it })
             else if (page != null) EntryEditor(
                 page = page,
                 title = stringResource(if (page.entry != null) R.string.local_edit else newLabel(page.kind)),

@@ -39,6 +39,18 @@ sealed interface Answer {
     /** It is stored as [step], which can be taken back as a whole. Null when nothing was different. */
     data class Done(val step: String?) : Answer
     data class Refused(val why: Refusal) : Answer
+    /** The same was changed elsewhere since it was read, and is [now] this. Nothing was changed. */
+    data class Changed(val now: Note) : Answer
+}
+
+/** What becomes of a note that was changed elsewhere while its page was open. */
+enum class Clash {
+    /** Nothing yet, see [Answer.Changed]. */
+    Ask,
+    /** What was written takes its place. */
+    Replace,
+    /** What was written becomes a note of its own next to it. */
+    KeepBoth,
 }
 
 /** Why a change was refused. Nothing was changed then. */

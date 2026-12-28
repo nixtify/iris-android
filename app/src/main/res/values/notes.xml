@@ -74,6 +74,15 @@
     <string name="note_title">Title (optional)</string>
     <string name="note_title_too_long">The title can have at most 200 characters.</string>
     <string name="note_title_unusable">This title has characters in it that do not work.</string>
+    <!-- Asked on the way out of a page for a note with something on it that is not saved. -->
+    <string name="note_leave">Save your changes?</string>
+    <string name="note_leave_why">What you wrote here is not saved yet.</string>
+    <string name="note_drop">Discard</string>
+    <!-- Asked when a note is saved that was changed elsewhere while its page was open. Below stands how it is now. “Keep both” makes a new note of what was written. -->
+    <string name="note_changed">This note was changed in the meantime</string>
+    <string name="note_changed_why">It was changed somewhere else since you opened it, for example by Iris. Saved right now is:</string>
+    <string name="note_keep_both">Keep both</string>
+    <string name="note_replace">Overwrite</string>
     <!-- At the bottom, after “Undo”. Then with the tags that are gone since. -->
     <string name="note_undone">Undone</string>
     <string name="note_undone_without">Undone, without: %1$s</string>

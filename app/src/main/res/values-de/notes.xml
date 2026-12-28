@@ -73,6 +73,13 @@
     <string name="note_title">Titel (freiwillig)</string>
     <string name="note_title_too_long">Der Titel darf höchstens 200 Zeichen haben.</string>
     <string name="note_title_unusable">In diesem Titel sind Zeichen, die nicht gehen.</string>
+    <string name="note_leave">Änderungen speichern?</string>
+    <string name="note_leave_why">Was du hier geschrieben hast, ist noch nicht gespeichert.</string>
+    <string name="note_drop">Verwerfen</string>
+    <string name="note_changed">Diese Notiz wurde inzwischen geändert</string>
+    <string name="note_changed_why">Seit du sie geöffnet hast, wurde sie an anderer Stelle geändert, zum Beispiel von Iris. Gespeichert ist jetzt:</string>
+    <string name="note_keep_both">Beide behalten</string>
+    <string name="note_replace">Überschreiben</string>
     <string name="note_undone">Zurückgenommen</string>
     <string name="note_undone_without">Zurückgenommen, ohne: %1$s</string>
     <string name="note_redo">Wiederherstellen</string>

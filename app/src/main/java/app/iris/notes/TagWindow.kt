@@ -35,15 +35,19 @@ import com.anisync.android.R
 internal fun TagWindow(changes: NotesChanges, window: NotesWindow.Tags) {
     val choice = window.choice
     Column(Modifier.fillMaxWidth().imePadding().padding(start = 16.dp, end = 16.dp, bottom = 24.dp).testTag("notes-window")) {
-        SheetTitle(stringResource(R.string.notes_tags))
         val add = @Composable { IconButton(choice::take, enabled = choice.field.text.isNotBlank()) { Icon(Icons.Outlined.Add, stringResource(R.string.notes_tag_add)) } }
-        NameField(choice.field, stringResource(R.string.notes_tag_new), changes, end = add) { choice.take() }
-        LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth().padding(top = 8.dp).testTag("tags")) {
-            items(choice.tags, key = { it.first }) { (name, state) -> TagRow(name, state) { choice.toggle(name) } }
+        // the button keeps its height, whatever is left beside the keyboard: the rest scrolls
+        LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth().testTag("tags")) {
+            item(key = Title) { SheetTitle(stringResource(R.string.notes_tags)) }
+            item(key = Field) { NameField(choice.field, stringResource(R.string.notes_tag_new), changes, Modifier.padding(bottom = 8.dp), add) { choice.take() } }
+            items(choice.tags, key = { "tag ${it.first}" }) { (name, state) -> TagRow(name, state) { choice.toggle(name) } }
         }
         Finish(changes, stringResource(R.string.notes_tags_done), enabled = true) { changes.tag(window) }
     }
 }
+
+private const val Title = "title"
+private const val Field = "field"
 
 @Composable
 private fun TagRow(name: String, state: ToggleableState, onToggle: () -> Unit) {

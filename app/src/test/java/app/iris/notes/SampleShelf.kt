@@ -78,7 +78,7 @@ internal class SampleShelf(private val asked: (String) -> Unit = {}) : NoteShelf
         return Undone.Back(last, emptyList())
     }
     override fun pin(note: String, pinned: Boolean) = step("pin $note $pinned") { notes.replaceAll { (dir, n) -> dir to if (n.id == note) n.copy(pinned = pinned) else n }; null }
-    override fun save(before: Note?, folder: String?, title: String, text: String) = step("save ${before?.id} in $folder") { note("new$states", folder, title, text); null }
+    override fun save(before: Note?, folder: String?, title: String, text: String, clash: Clash) = step("save ${before?.id} in $folder") { note("new$states", folder, title, text); null }
     override fun note(id: String): Note? = notes.firstOrNull { it.second.id == id }?.second?.let { Note(id, it.name, it.preview, it.created, it.modified, it.pinned, it.tags) }
 
     fun remove(id: String) { notes.removeAll { it.second.id == id }; dirs.removeAll { it.id == id } }
