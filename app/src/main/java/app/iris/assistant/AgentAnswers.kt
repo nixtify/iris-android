@@ -112,7 +112,7 @@ internal class AgentAnswers(
 
     /** What the user let Iris know about them: their rules for lists, and the memory while it is on. */
     private fun known(lang: String): String {
-        val rules = IrisCloudPreferences.aiRules(context).trim().ifEmpty { null }?.let(AgentTexts(context, lang)::listRules)
+        val rules = IrisCloudPreferences.aiRulesToSend(context).trim().ifEmpty { null }?.let(AgentTexts(context, lang)::listRules)
         val memory = if (MemoryStore.useMemory(context)) MemoryDoc.forPrompt(MemoryStore.read(context)) else ""
         return listOfNotNull(rules, memory.ifBlank { null }).joinToString("\n")
     }
