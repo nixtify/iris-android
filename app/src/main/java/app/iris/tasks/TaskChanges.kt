@@ -95,6 +95,8 @@ internal class TaskChanges(private val shelf: TaskShelf, private val browser: Ta
     /** Ticks are on their way to the store, and the page is ahead of it. */
     internal val isTicking get() = waiting > 0
     private var waiting = 0
+    /** The ticks the next one joins, from the first tap on, for a hit of the search is counted only after its list is read. */
+    private var gathering: TaskTicks? = null
     private val queue = Mutex()
 
     fun close() = show(null)
@@ -195,23 +197,25 @@ internal class TaskChanges(private val shelf: TaskShelf, private val browser: Ta
     fun tick(ids: Set<String>, done: Boolean, of: String? = null) {
         if (ids.isEmpty()) return
         browser.endSelection()
-        val ticks = (said as? TaskSaid.Ticks)?.ticks ?: TaskTicks()
+        val ticks = gathering ?: TaskTicks().also { gathering = it }
         val here = browser.open?.contents?.takeIf { shown -> ids.all { id -> shown.all.any { it.id == id } } }
         var turned = here?.turned(ids, done) ?: ids
         fun count() {
             ticks.add(ids, done, turned)
             if (ticks.isNothing) { if ((said as? TaskSaid.Ticks)?.ticks === ticks) say(null) } else if ((said as? TaskSaid.Ticks)?.ticks !== ticks) say(TaskSaid.Ticks(ticks))
         }
-        val isCounted = here != null || of == null
+        val atOnce = here != null || of == null
+        var isCounted = atOnce
         browser.ticked(ids, done, System.currentTimeMillis())
         waiting++
         scope.launch {
             var isStored = false
             try {
                 stored(null) {
-                    if (!isCounted) {
+                    if (!atOnce) {
                         withContext(background) { of?.let(shelf::list) }?.let { turned = it.contents.turned(ids, done) }
                         count()
+                        isCounted = true
                     }
                     val answer = withContext(background) { shelf.tick(ids.toList(), done, ticks.step) }
                     isStored = true
@@ -227,14 +231,19 @@ internal class TaskChanges(private val shelf: TaskShelf, private val browser: Ta
                 if (!isStored) {
                     browser.endHold()
                     // what was ticked before this one is stored, and can still be taken back
-                    if (ticks.step != null) ticks.add(ids, !done, turned) else if ((said as? TaskSaid.Ticks)?.ticks === ticks) say(null)
+                    if (isCounted) { ticks.add(ids, !done, turned); if (ticks.isNothing && (said as? TaskSaid.Ticks)?.ticks === ticks) say(null) }
                 }
             } finally { if (--waiting == 0) browser.reload() }
         }
         // after the change is on its way: the bar that goes ends the step, and that waits for the change
-        if (isCounted) count()
+        if (atOnce) count()
     }
-    private fun began(ids: Set<String>, done: Boolean, turned: Set<String>, step: String) { if (said is TaskSaid.Ticks) said = TaskSaid.Ticks(TaskTicks().also { it.step = step; it.add(ids, done, turned) }) }
+    private fun began(ids: Set<String>, done: Boolean, turned: Set<String>, step: String) {
+        if (said !is TaskSaid.Ticks) return
+        val anew = TaskTicks().also { it.step = step; it.add(ids, done, turned) }
+        gathering = anew
+        said = TaskSaid.Ticks(anew)
+    }
 
     /** Takes back what was done, or that undo. */
     fun undo(what: TaskSaid) {
@@ -269,6 +278,7 @@ internal class TaskChanges(private val shelf: TaskShelf, private val browser: Ta
     private fun say(next: TaskSaid?) {
         val ticks = (said as? TaskSaid.Ticks)?.ticks
         said = next
+        gathering = (next as? TaskSaid.Ticks)?.ticks
         if (ticks != null) scope.launch { queue.withLock { ticks.step?.let { step -> try { withContext(background) { shelf.endTicks(step) } } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { } } } }
     }
 

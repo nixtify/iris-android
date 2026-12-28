@@ -271,6 +271,29 @@ class TasksBrowserTest {
         }
     }
 
+    @Test fun twoHitsTickedAtOnceAreUndoneTogether() {
+        val shop = list(); val (milk, bread) = add(shop, "Milch", "Brot")
+        stage {
+            open(null)
+            changes.tick(setOf(milk), true, of = shop); changes.tick(setOf(bread), true, of = shop); quiet()
+            assertEquals(2, (changes.said as TaskSaid.Ticks).ticks.done)
+            changes.undo(changes.said!!); until { changes.said is TaskSaid.Undone }; quiet()
+            assertEquals(emptyList<String>(), stored(shop))
+        }
+    }
+
+    @Test fun aHitWhoseListCannotBeReadChangesNothingInTheBar() {
+        val shop = list(); val (milk, bread) = add(shop, "Milch", "Brot")
+        var fails = false
+        stage({ if (it == "list" && fails) throw NotesFailed("busy") }) {
+            open(null)
+            changes.tick(setOf(milk), true, of = shop); quiet()
+            fails = true; changes.tick(setOf(bread), true, of = shop); quiet()
+            val ticks = (changes.said as TaskSaid.Ticks).ticks
+            assertEquals(1 to 0, ticks.done to ticks.opened)
+        }
+    }
+
     @Test fun aChangeThatArrivesWhileAListOpensDoesNotSwallowTheTap() {
         val shop = list(); add(shop, "Milch")
         var hold: CountDownLatch? = null
