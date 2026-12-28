@@ -11,6 +11,7 @@
     <string name="preview_confirm">Confirm</string>
     <string name="preview_cancel">Cancel</string>
     <string name="preview_close">Close</string>
+    <string name="preview_open">Open the preview</string>
     <string name="preview_larger">Larger</string>
     <string name="preview_smaller">Smaller</string>
     <string name="preview_confirmed">Confirmed, will be done in a moment</string>

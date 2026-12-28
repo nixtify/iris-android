@@ -5,7 +5,6 @@ package com.anisync.android.presentation.home.cards
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,7 +29,7 @@ fun TasksCard(card: ChatCard.Tasks, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     OrionCard(card.title, Icons.Outlined.Checklist, OrionAccent.Green, MaterialShapes.Flower, modifier) {
         card.items.forEachIndexed { i, task ->
-            CardTile(Modifier.clickable {
+            CardTile(Modifier.cardTap {
                 try {
                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("content://org.tasks/tasks/${task.id}"))
                         .setPackage("org.tasks").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
