@@ -12,11 +12,8 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asContextElement
-import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
@@ -142,9 +139,6 @@ class HostTurn(context: Context, val lang: String, private val view: TurnView = 
         try { withContext(job) { result = work() } } catch (e: CancellationException) { if (result == null) throw e }
         return result!!
     }
-
-    /** For a long lookup of an action without a capability: it fails with a CancellationException as soon as the user ends the turn. */
-    internal suspend fun <T> untilStopped(lookup: suspend () -> T): T = CoroutineScope(job + Dispatchers.IO).async { lookup() }.await()
 
     /** Runs the action [id]; the cards it shows are its own. */
     internal suspend fun <T> during(id: String, args: String, action: suspend () -> T): T {

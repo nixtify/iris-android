@@ -4,7 +4,7 @@
     <string name="device_flashlight_none">This phone has no flashlight I can reach.</string>
     <string name="device_flashlight_refused">Android did not let me switch the flashlight.</string>
 
-    <string name="device_battery">The battery is at %1$d percent.</string>
+    <string name="device_battery">The battery is at %1$d percent and not charging.</string>
     <string name="device_battery_charging">The battery is at %1$d percent and charging.</string>
     <string name="device_battery_unknown">Android did not report the battery level.</string>
     <string name="device_battery_full_in">Fully charged in about %1$d h %2$d min.</string>
