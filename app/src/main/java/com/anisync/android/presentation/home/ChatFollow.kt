@@ -78,10 +78,13 @@ fun Modifier.followNewest(
         }
     }
     var sentBefore by remember { mutableIntStateOf(sent) }
+    var opened by remember { mutableStateOf(false) }
     LaunchedEffect(count, sent) {
         if (sent > sentBefore) follow.following = true
         sentBefore = sent
-        if (follow.following) state.animateScrollToItem(0)
+        // it opens at the newest line. Rolling there would aim at where that line stood before the older ones came
+        if (follow.following && opened) state.animateScrollToItem(0)
+        opened = true
     }
     // Sizes change without a new line: a card opens or is replaced, a reply grows, the controls above the end get taller.
     // Whatever moved the list off its newest line, a follower goes back to it.

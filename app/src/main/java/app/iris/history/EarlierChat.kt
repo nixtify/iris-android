@@ -16,8 +16,10 @@ import kotlinx.coroutines.launch
 /**
  * What the chat has brought back from the [history], above the lines of now. The user asks for one talk at a time ([load]); a long one
  * comes in pages of [size] messages, and the chat asks for the next while the user reads on. Belongs to the main thread.
+ *
+ * @param all the user has asked for everything there is, so one talk after the other comes while they read on.
  */
-class EarlierChat(private val history: ChatHistory, private val scope: CoroutineScope, private val size: Int = PAGE) {
+class EarlierChat(private val history: ChatHistory, private val scope: CoroutineScope, private val size: Int = PAGE, private val all: Boolean = false) {
     enum class State {
         /** Nothing was ever said before, or nothing is kept. */
         NOTHING,
@@ -35,8 +37,12 @@ class EarlierChat(private val history: ChatHistory, private val scope: Coroutine
     private val loaded = mutableStateListOf<Line>()
     /** The oldest first. */
     val lines: List<Line> get() = loaded
+    /** Which talk each of [loaded] is from. */
+    private val talkOf = mutableMapOf<Long, String>()
     var state by mutableStateOf(State.NOTHING)
         private set
+    /** Where it stands when there is another talk. */
+    private val more get() = if (all) State.GOES_ON else State.WAITING
     /** How often the user asked for a talk and got it. */
     var brought by mutableStateOf(0)
         private set
@@ -61,12 +67,14 @@ class EarlierChat(private val history: ChatHistory, private val scope: Coroutine
     /** Finds out whether there is anything, once. */
     fun look() {
         if (!keeps || state != State.NOTHING || job?.isActive == true) return
+        if (all) state = State.LOADING
         job = scope.launch {
             attempt {
                 // something may be said while the history is being opened, and that is not earlier
                 do { val asked = from; talk = history.talkBefore(asked) } while (asked != from)
                 known(talk)
-                if (talk != null) state = State.WAITING
+                state = if (talk == null) State.NOTHING else more
+                if (all && talk != null) readOn(asked = false)
             }
         }
     }
@@ -83,7 +91,7 @@ class EarlierChat(private val history: ChatHistory, private val scope: Coroutine
     fun clear() {
         job?.cancel()
         job = null
-        loaded.clear()
+        loaded.clear(); talkOf.clear()
         talk = null; from = null; newest = null
         looked = false; unjudged.clear()
         state = State.NOTHING
@@ -99,6 +107,28 @@ class EarlierChat(private val history: ChatHistory, private val scope: Coroutine
         if (looked) judge(line, now, above) else above.toList().let { then -> unjudged += { judge(line, now, then) } }
     }
 
+    /** Something is different in the history: what was deleted leaves the chat too, and a talk has the topic and title it has now. */
+    fun refresh() {
+        scope.launch {
+            // a page that is being read may still have it
+            job?.join()
+            // what cannot be read now stays as it is
+            try { talkOf.values.toSet().forEach { id -> renew(id, history.talk(id)) } } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                IrisLog.w("History", "refresh failed: ${e.javaClass.simpleName}")
+            }
+        }
+    }
+
+    private fun renew(id: String, now: PastTalk?) {
+        val said = loaded.filter { talkOf[it.id] == id }
+        if (now != null) { said.firstOrNull { it.opens != null }?.let { it.opens = TalkStart(now.startedAt, now.title ?: it.text, now.topic) }; return }
+        loaded.removeAll(said)
+        said.forEach { talkOf -= it.id }
+        // it was read only in part, and the next one comes when the user asks for it
+        if (state == State.GOES_ON && talk?.id == id) { talk = null; state = more }
+        if (loaded.isEmpty() && state == State.ALL) state = State.NOTHING
+    }
+
     private fun known(last: PastTalk?) {
         if (looked) return
         looked = true
@@ -109,7 +139,7 @@ class EarlierChat(private val history: ChatHistory, private val scope: Coroutine
 
     private fun judge(line: Line, now: PastTalk, above: List<Line>) {
         if (now.id != newest) {
-            line.opens = TalkStart(now.startedAt, now.title ?: line.text)
+            line.opens = TalkStart(now.startedAt, now.title ?: line.text, now.topic)
             above.forEach { it.past = true }
         }
         newest = now.id
@@ -125,25 +155,35 @@ class EarlierChat(private val history: ChatHistory, private val scope: Coroutine
     private suspend fun readOn(asked: Boolean) {
         var here = talk ?: history.talkBefore(from)
         known(here)
-        var page = here?.let { history.page(it.id, from, size) }
+        var page = here?.let { pageOf(it) }
         // deleted since it was found: then the one before it
         while (page != null && page.messages.isEmpty()) {
             val gone = here?.id
             here = history.talkBefore(from)?.takeIf { it.id != gone }
-            page = here?.let { history.page(it.id, from, size) }
+            page = here?.let { pageOf(it) }
         }
         talk = here
         if (here == null || page == null) { state = if (loaded.isEmpty()) State.NOTHING else State.ALL; return }
         val lines = page.messages.map(::lineOf)
-        if (!page.earlier) lines.first().let { it.opens = TalkStart(here.startedAt, here.title ?: it.text) }
+        if (!page.earlier) lines.first().let { it.opens = TalkStart(here.startedAt, here.title ?: it.text, here.topic) }
         beforeLines()
         loaded.addAll(0, lines)
+        lines.forEach { talkOf[it.id] = here.id }
         from = page.messages.first().place
         if (asked) brought++
         if (page.earlier) { state = State.GOES_ON; return }
         talk = null
         talk = history.talkBefore(from)
-        state = if (talk == null) State.ALL else State.WAITING
+        state = if (talk == null) State.ALL else more
+    }
+
+    /** What is said while it is read stands among the lines of now, and must not be here too. */
+    private suspend fun pageOf(talk: PastTalk): PastPage {
+        while (true) {
+            val before = from
+            val page = history.page(talk.id, before, size)
+            if (before == from) return page
+        }
     }
 
     private fun lineOf(message: PastMessage) =

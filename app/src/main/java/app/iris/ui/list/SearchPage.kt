@@ -58,8 +58,8 @@ import com.anisync.android.R
 /** What a search for [query] found: the [first] of [total] hits, at most 50. */
 data class Found<T>(val query: String, val first: List<T>, val total: Int)
 
-/** The words of a search that depend on what is searched. [first] gets the number of shown and of all hits. */
-class SearchTexts(@param:StringRes val hint: Int, @param:PluralsRes val count: Int, @param:StringRes val first: Int)
+/** The words of a search that depend on what is searched. [first] gets the number of shown and of all hits. [titlesOnly]: there is nothing else to look in, so short words are no exception. */
+class SearchTexts(@param:StringRes val hint: Int, @param:PluralsRes val count: Int, @param:StringRes val first: Int, val titlesOnly: Boolean = false)
 
 /**
  * A search in the place of a whole page: a field instead of the header, below it what there is to say, then the hits. [found] may be
@@ -102,7 +102,7 @@ private fun SearchSays(asked: String, answer: Found<*>?, texts: SearchTexts) {
     val nothing = answer?.total == 0
     Column(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }.testTag("search-says")) {
         if (nothing) Text(stringResource(R.string.search_nothing, answer.query.trim()), Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyLarge)
-        if (words.short) Text(
+        if (words.short && !texts.titlesOnly) Text(
             stringResource(R.string.search_short) + if (nothing && words.long) " " + stringResource(R.string.search_short_without) else "",
             Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
         )
