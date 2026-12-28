@@ -103,14 +103,19 @@ class AgentStreamingRenderTest {
     /** One question and the line in which its answer grows. */
     private inner class Turn(question: String) {
         private val text = AgentText()
-        /** Read aloud of texts that others replaced. */
-        var said = emptyList<String>()
+        private var id = 1
+        private val said get() = text.state.value.interims.map { it.text }
         private val line = Line(lines.size + 1L, Speaker.IRIS, "", fresh = true).also { it.working = true }
         init { change { lines += Line(lines.size.toLong(), Speaker.USER, question, fresh = true); lines += line } }
 
         private fun change(what: () -> Unit) { compose.runOnUiThread(what); compose.waitForIdle() }
-        fun works(step: String? = null) = change { line.status = step; text.working(); if (text.begun) line.grow(text.state.value, said) }
-        fun writes(soFar: String) = change { text.write(soFar); line.grow(text.state.value, said) }
+        /** What it wrote until now stands, and something is being done. */
+        fun works(step: String? = null) = change { 
+            line.status = step
+            text.state.value.text.takeIf { it.isNotEmpty() }?.let { text.stands(id++, it) }
+            if (text.begun) line.grow(text.state.value, said)
+        }
+        fun writes(soFar: String) = change { text.write(id, soFar); line.grow(text.state.value, said) }
         fun finishes(reply: Reply) = change { line.finish(reply, said, sendAgain = null) }
         fun finishes(text: String) = finishes(Reply(text))
     }
@@ -188,12 +193,15 @@ class AgentStreamingRenderTest {
     @Test fun belowTheTextStandsWhatIsBeingDone() {
         val turn = Turn("Was steht morgen an, und setz Milch auf die Einkaufsliste")
         turn.writes("Ich sehe nach."); noRing()
+        val sentence = compose.onNodeWithText("Ich sehe nach.", useUnmergedTree = true).place()
         turn.works("Kalender")
         bubble("Ich sehe nach.").assertIsDisplayed(); ring("Kalender").assertIsDisplayed()
         capture("tool-1-running")
         val answer = "Um 15 Uhr der Zahnarzt, Milch steht drauf."
         turn.writes(answer)
-        count("Ich sehe nach.", 0); noRing(); count(answer, 1)
+        val above = compose.onNodeWithText("Ich sehe nach.", useUnmergedTree = true).place()
+        assertEquals("the sentence does not move when it stands", sentence, above)
+        noRing(); count(answer, 1)
         turn.finishes(Reply(answer,
             card = ChatCard.Agenda("Mittwoch, 23. Dezember", listOf(ChatCard.Agenda.Entry("Zahnarzt", "15:00 – 16:00", false))),
             moreCards = listOf(ChatCard.LocalItems("Einkaufsliste", listOf(ChatCard.LocalItems.Item("1", "Milch", "")), kind = "LIST_ITEM")),
@@ -204,11 +212,11 @@ class AgentStreamingRenderTest {
         capture("tool-2-two-cards")
     }
 
-    /** The panel is the question; what the model wrote before it stays as it is. */
+    /** The panel is the question; what the model wrote before it stands above. */
     @Test fun whatWasWrittenBeforeAQuestionStays() {
         val turn = Turn("Merk dir, meine Lieblingsfarbe ist Petrol")
-        turn.writes("Schöne Farbe.")
-        turn.finishes(Reply("Schöne Farbe.", question = "Soll ich mir merken: „Lieblingsfarbe ist Petrol“?"))
+        turn.writes("Schöne Farbe."); turn.works()
+        turn.finishes(Reply("", question = "Soll ich mir merken: „Lieblingsfarbe ist Petrol“?"))
         bubble("Schöne Farbe.").assertIsDisplayed()
         compose.onNodeWithText("Soll ich mir merken", substring = true).assertDoesNotExist()
         capture("question")
@@ -299,20 +307,19 @@ class AgentStreamingRenderTest {
         assertNull("not the user's own line", bubble("Was steht morgen an?").readOut())
     }
 
-    /** What was read aloud of a text that another one replaced: a bubble of its own, close above the answer, which grows below it. */
-    @Test fun whatWasHeardStandsInABubbleOfItsOwn() {
+    /** A sentence said on the way: a bubble of its own, close above the answer, which grows below it. */
+    @Test fun aSentenceStandsInABubbleOfItsOwn() {
         val turn = Turn("Was habe ich morgen vor?")
-        turn.writes("Ich sehe im Kalender nach. Einen Moment"); turn.works("Kalender")
-        turn.said = listOf("Ich sehe im Kalender nach.")
-        turn.writes("Um 15 Uhr"); count("Einen Moment", 0)
+        turn.writes("Ich sehe im Kalender nach."); turn.works("Kalender")
+        turn.writes("Um 15 Uhr")
         fun place() = compose.onNodeWithText("Ich sehe im Kalender nach.", useUnmergedTree = true).place()
         val heard = place()
         turn.writes("Um 15 Uhr ist der Zahnarzt.\nDanach ist nichts mehr.")
-        capture("heard")
+        capture("sentence")
         assertEquals("it does not move", heard, place())
         turn.finishes(Reply("Um 15 Uhr ist der Zahnarzt.\nDanach ist nichts mehr."))
         count("Ich sehe im Kalender nach.", 1)
-        change(size = 1.6f, dark = true); capture("heard-large-dark")
+        change(size = 1.6f, dark = true); capture("sentence-large-dark")
     }
     private fun change(size: Float, dark: Boolean) { compose.runOnUiThread { fontScale = size; this.dark = dark }; compose.waitForIdle() }
 
