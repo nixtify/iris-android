@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- What the phone itself says when it answers without the language model: flashlight, battery, calculator, opening an app, music, lyrics, maps, system settings. -->
 <resources>
+    <!-- understood what is asked for, but there is nothing to do it with: "delete the butter" when no list has any -->
+    <string name="brain_nothing_fits">I found nothing that fits. Please tell me more exactly what you mean.</string>
+
     <string name="device_flashlight_none">This phone has no flashlight I can reach.</string>
     <string name="device_flashlight_refused">Android did not let me switch the flashlight.</string>
 
