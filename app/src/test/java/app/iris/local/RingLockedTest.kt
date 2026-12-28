@@ -72,7 +72,7 @@ class RingLockedTest {
     // --- the plan ---
 
     @Test fun whatEverybodyCouldReadHoldsNoTitle() {
-        store.put(timer); store.put(reminder.copy(collection = "Privat")); store.put(LocalEntry(id = "n", kind = EntryKind.NOTE, title = "Eine Notiz"))
+        store.put(timer); store.put(reminder.copy(collection = "Privat")); store.put(LocalEntry(id = "n", kind = EntryKind.LIST_ITEM, title = "Eine Notiz"))
         val file = plan(context).readText()
         assertTrue(file.contains("\"r\"") && file.contains("\"t\""))
         for (secret in listOf("Nudeln", "Beispiel", "Privat", "Notiz", "\"n\"")) assertFalse(secret, file.contains(secret))

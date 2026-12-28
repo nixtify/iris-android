@@ -85,7 +85,10 @@ internal class AgentAnswers(
     }
 
     /** A new line of the user begins; the model's answer to it grows in [text]. */
-    fun begin(text: AgentText) { failure = null; notice = null; heard = emptyList(); unheard = emptyList(); this.text = text; view = LineView() }
+    fun begin(text: AgentText) { failure = null; notice = null; heard = emptyList(); unheard = emptyList(); this.text = text; view = LineView(); history.line() }
+
+    /** When this conversation began. */
+    val beganAt: Long get() = history.beganAt
 
     /** A line whose answer grows in [text] was sent, and waits for the ones before it. Where the phone comes first, it does not go to the model. */
     fun expect(text: AgentText) { if (!balanced) expected += text }
@@ -149,6 +152,7 @@ internal class AgentAnswers(
             .put("persona", withContext(Dispatchers.IO) { persona() })
             .put("history", if (online) history.forModel(AgentSettings.modelId(settings)) else JSONArray())
             .putOpt("privacy", if (online) HiddenNames.forCore(context) else null)
+            .put("began_at", history.beganAt)
         var open = emptyList<AgentQuestions.Asked>()
         var asked: AgentQuestions.Asked? = null
         val host = HostTurn(context, lang, view, text)

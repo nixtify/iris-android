@@ -32,6 +32,7 @@ import org.robolectric.shadows.ShadowLooper
 internal class ChatStage(private val history: ChatHistory = NoHistory, private val topics: Topics = NoTopics) {
     val context: Application = ApplicationProvider.getApplicationContext()
     val store = LocalStore(context)
+    val shelf = app.iris.notes.NoteFixtures(context)
     val model = FakeModel(context)
     lateinit var assistant: Assistant
     lateinit var chat: HomeViewModel
@@ -39,13 +40,13 @@ internal class ChatStage(private val history: ChatHistory = NoHistory, private v
 
     fun open() {
         Locale.setDefault(Locale.GERMAN)
-        EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }
-        store.put(LocalEntry(kind = EntryKind.NOTE, title = NOTE))
+        EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }; shelf.clear()
+        shelf.add(NOTE)
         model.connect()
         assistant = Assistant(context)
         chat = window("chat")
     }
-    fun close() { screens.clear(); model.disconnect(); CoreBridge.clockForTests = null; store.all().forEach { store.delete(it.id) } }
+    fun close() { screens.clear(); model.disconnect(); CoreBridge.clockForTests = null; store.all().forEach { store.delete(it.id) }; shelf.clear() }
 
     /** For the core, which lets a question lapse after ten. */
     fun elevenMinutesPass() { val now = (CoreBridge.clockForTests?.invoke() ?: System.currentTimeMillis()) + 11 * 60_000; CoreBridge.clockForTests = { now } }
@@ -58,7 +59,7 @@ internal class ChatStage(private val history: ChatHistory = NoHistory, private v
     val phase: PanelPhase? get() = panel?.phase
     /** What stands in the chat after the user's last line. */
     val texts: List<String> get() = chat.lines.map { it.text }
-    fun notes() = store.all(EntryKind.NOTE).map { it.title }
+    fun notes() = shelf.texts().toList()
     /** What the core has open. */
     fun openInCore() = JSONArray(CoreBridge.openConfirmations() ?: "[]").length()
 
@@ -76,9 +77,9 @@ internal class ChatStage(private val history: ChatHistory = NoHistory, private v
 
     /** The user wants the note gone, and the panel asks. */
     fun asksToDelete() {
-        model.calls("note_remove" to JSONObject().put("text", NOTE))
+        model.calls("note_delete" to shelf.named(NOTE))
         say("Lösch die Notiz mit dem Fahrradschloss")
-        assertEquals("note.remove" to PanelPhase.ASKED, question?.action to phase)
+        assertEquals("note.delete" to PanelPhase.ASKED, question?.action to phase)
     }
 
     companion object { const val NOTE = "Zahlencode Fahrradschloss" }

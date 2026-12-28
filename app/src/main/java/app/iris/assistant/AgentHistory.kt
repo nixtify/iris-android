@@ -15,6 +15,18 @@ internal class AgentHistory(private val now: () -> Long = System::currentTimeMil
     private val turns = ArrayDeque<Turn>()
     private var model = ""
     private var last = 0L
+    private var heard = 0L
+
+    /** When this conversation began, whoever answers in it: with the first line after half an hour of quiet. What was done before is not meant by "undo". */
+    @get:Synchronized var beganAt = 0L
+        private set
+
+    /** The user said something. */
+    @Synchronized fun line() {
+        val at = now()
+        if (at - maxOf(heard, last) > QUIET_MS) beganAt = at
+        heard = at
+    }
 
     /** [user]: the request, and what the user said into it while Iris worked. */
     @Synchronized fun add(user: List<String>, assistant: String, holds: Set<String>, informed: Boolean? = null) {

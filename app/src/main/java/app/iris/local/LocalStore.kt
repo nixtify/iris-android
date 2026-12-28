@@ -53,6 +53,8 @@ class LocalStore(context: Context) {
         if (entry.kind in RINGING) mirror()
     }
     private fun write(entry: LocalEntry) {
+        // the core keeps the notes; one that is written here would be out of sight
+        require(entry.kind != EntryKind.NOTE)
         require(entry.title.isNotBlank() && entry.title.length <= 500)
         require(entry.collection.length <= 100)
         val v = ContentValues().apply {
@@ -76,6 +78,20 @@ class LocalStore(context: Context) {
     fun delete(id: String): Boolean = synchronized(lock) {
         (db.writableDatabase.delete("entries", "id=?", arrayOf(id)) > 0).also { if (it) { changes.value += 1; mirror() } }
     }
+
+    /** Old notes that the core has now: all of them go, or none. */
+    fun deleteNotes(ids: List<String>) = synchronized(lock) {
+        val writable = db.writableDatabase
+        writable.beginTransaction()
+        try {
+            ids.forEach { writable.delete("entries", "id=? AND kind=?", arrayOf(it, EntryKind.NOTE.name)) }
+            writable.setTransactionSuccessful()
+        } finally { writable.endTransaction() }
+        changes.value += 1
+    }
+
+    /** Tests put rows here that the app itself does not write any more. */
+    @VisibleForTesting internal val rows: SQLiteDatabase get() = db.writableDatabase
 
     /** The copy for the time between a restart and the first unlocking follows every change, whoever makes it. */
     private fun mirror() = plan.mirror(all().filter { it.rings })

@@ -59,14 +59,14 @@ internal val LazyListState.atStart: Boolean get() = firstVisibleItemIndex == 0 &
  * What the pages of a menu share: the header in the colour of the page, which gives way to the list, and the tabs below it, which
  * always stay. Only the [page] under them changes.
  *
- * @param open how many entries of a kind are still open.
+ * @param open how many entries of a kind are still open, null when that is not known.
  * @param page gets the space header and tabs cover at the top.
  */
 @Composable
 internal fun LibraryFrame(
     kinds: List<EntryKind>,
     kind: EntryKind,
-    open: (EntryKind) -> Int,
+    open: (EntryKind) -> Int?,
     header: CollapsibleHeaderState,
     statusBar: Dp,
     onBack: () -> Unit,
@@ -79,7 +79,7 @@ internal fun LibraryFrame(
         header = { collapsed ->
             val (accent, shape) = heroLook(kind)
             val count = open(kind)
-            PageHeader(PageTitle(stringResource(kindLabel(kind)), pluralStringResource(R.plurals.library_entry_count, count, count), entryIcon(kind), accent, shape), collapsed, statusBar, onBack, Modifier.testTag("library-header"))
+            PageHeader(PageTitle(stringResource(kindLabel(kind)), count?.let { pluralStringResource(R.plurals.library_entry_count, it, it) }.orEmpty(), entryIcon(kind), accent, shape), collapsed, statusBar, onBack, Modifier.testTag("library-header"))
         },
         belowHeader = { KindTabs(kinds, kind, onKind) },
         belowHeight = TabHeight,

@@ -254,7 +254,7 @@ class Assistant internal constructor(
         val asked = agent.asked() != null
 
         // "Ordne meine Erinnerungen / Aufgaben / Listen": the online AI proposes, Iris shows it and changes nothing before a yes.
-        if (conv.pending == null && !asked && organizing.enabled()) uniffi.iris_ffi.organizeRequest(text)?.let { what -> return organizing.organizeAll(what, text, lang) }
+        if (conv.pending == null && !asked && organizing.enabled()) organizing.asked(text)?.let { what -> return organizing.organizeAll(what, text, lang) }
 
         // Every request goes to the core's agent, which decides by the user's settings whether the model or the phone answers. Exact things
         // stay out of it: the answer to a question of the phone's own, a tapped reading, a phrase the user made up. So does, where the model
@@ -267,11 +267,11 @@ class Assistant internal constructor(
         if (conv.pending == null) {
             val before = if (organizing.enabled() && agent.reachable()) organizing.knownIds() else null
             val askedAt = System.currentTimeMillis()
-            CoreBridge.ask(context, input, lang)?.let { r ->
+            CoreBridge.ask(context, input, lang, agent.beganAt)?.let { r ->
                 log.skill = "core"; log.netPath = "rust core ${r.skill}/${r.intent}"
                 log.holds += if (r.intent == "say_again") conv.lastSkills else setOf(Privacy.ofCore(r.skill, r.intent))
                 val reply = Reply(r.text, ok = r.ok, card = r.entries.takeIf { it.isNotEmpty() }?.let { EntryCards.card(context, it, lang == "de", r.cardTitle) }).withCard(PermissionCards(context).ring(r.rings))
-                if (before != null && r.ok && r.skill in setOf("reminder", "lists", "notes")) return organizing.organizeNew(reply, before, askedAt, input, lang)
+                if (before != null && r.ok && r.skill in setOf("reminder", "lists")) return organizing.organizeNew(reply, before, askedAt, input, lang)
                 return reply
             }
         }

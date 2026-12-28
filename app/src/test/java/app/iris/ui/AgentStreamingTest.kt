@@ -41,13 +41,14 @@ import org.robolectric.shadows.ShadowLooper
 class AgentStreamingTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)
+    private val shelf = app.iris.notes.NoteFixtures(context)
     private val model = FakeModel(context)
     private lateinit var chat: HomeViewModel
     private val tomorrow = LocalDate.now().plusDays(1)
 
     @Before fun setUp() {
         Locale.setDefault(Locale.GERMAN)
-        EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }
+        EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }; shelf.clear()
         model.connect()
         chat = HomeViewModel(SpeechInput(context), Assistant(context), VoiceOutput(context), context, AppSettings(context))
     }
@@ -220,17 +221,17 @@ class AgentStreamingTest {
     }
 
     @Test fun theQuestionBeforeAnActionIsThePanels() {
-        store.put(LocalEntry(kind = EntryKind.NOTE, title = "Zahlencode Fahrradschloss"))
+        shelf.add("Zahlencode Fahrradschloss")
         val pen = model.writes()
         chat.send("Lösch die Notiz mit dem Fahrradschloss")
         pen.write("Die alte Notiz also."); shows("Die alte Notiz also.")
-        pen.calls("note_remove", JSONObject().put("text", "Zahlencode Fahrradschloss"))
+        pen.calls("note_delete", shelf.named("Zahlencode Fahrradschloss"))
         until("asks") { !line.working }
         assertEquals(listOf("Die alte Notiz also.") to "", line.said to line.text)
-        assertEquals("note.remove", chat.preview.value?.question?.action)
+        assertEquals("note.delete", chat.preview.value?.question?.action)
         assertEquals(1, answers())
-        model.decides("yes", "note.remove"); model.says("Ist weg.")
-        chat.send("Ja, löschen"); answered("Ist weg.")
+        model.decides("yes", "note.delete"); model.says("Ist weg.")
+        chat.send("Ja, Notiz löschen"); answered("Ist weg.")
         assertNull(chat.preview.value)
         // the next request tells the model what it asked, and not what it said before
         model.says("Paris.")
@@ -254,14 +255,14 @@ class AgentStreamingTest {
     /** What came before the question stays with the answer that asked. What stood behind it waits for no yes: the model calls it again. */
     @Test fun afterAYesOnlyTheCardsOfTheRestAreShown() {
         FakeCalendar({}, FakeCalendar.event("Zahnarzt", tomorrow, 15, 16)).install(context)
-        store.put(LocalEntry(kind = EntryKind.NOTE, title = "Zahlencode Fahrradschloss"))
+        shelf.add("Zahlencode Fahrradschloss")
         fun add(list: String, item: String) = "list_add" to JSONObject().put("list", list).put("items", JSONArray(listOf(item)))
-        model.calls(add("Einkaufsliste", "Brot"), "note_remove" to JSONObject().put("text", "Zahlencode Fahrradschloss"))
+        model.calls(add("Einkaufsliste", "Brot"), "note_delete" to shelf.named("Zahlencode Fahrradschloss"))
         chat.send("Setz Brot auf die Einkaufsliste, lösch die Notiz mit dem Fahrradschloss, pack den Pass ein und sag, was morgen ansteht")
         until("asks") { !line.working }
         assertEquals("Einkaufsliste", (line.card as ChatCard.LocalItems).title)
-        model.decides("yes", "note.remove"); model.calls(add("Packliste", "Pass"), "calendar_show" to JSONObject().put("date", "$tomorrow")); model.says("Alles erledigt.")
-        chat.send("Ja, löschen"); answered("Alles erledigt.")
+        model.decides("yes", "note.delete"); model.calls(add("Packliste", "Pass"), "calendar_show" to JSONObject().put("date", "$tomorrow")); model.says("Alles erledigt.")
+        chat.send("Ja, Notiz löschen"); answered("Alles erledigt.")
         val cards = listOf(line.card!!) + line.moreCards
         assertFalse(cards.toString(), cards.any { it is ChatCard.LocalItems && it.title == "Einkaufsliste" })
         assertEquals("Packliste", (cards[cards.lastIndex - 1] as ChatCard.LocalItems).title)
