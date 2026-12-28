@@ -25,7 +25,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -60,6 +59,7 @@ import app.iris.ui.list.Found
 import app.iris.ui.list.MarkedText
 import app.iris.ui.list.Piece
 import app.iris.ui.list.SearchPage
+import app.iris.ui.list.SearchPlace
 import app.iris.ui.list.SearchTexts
 import app.iris.ui.list.SelectionBar
 import app.iris.ui.list.SortChoices
@@ -183,14 +183,12 @@ class V2UiRenderTestLists {
 
     @Test fun comingBackFromAHitFindsThePlaceAgain() {
         var hitIsOpen by mutableStateOf(false)
+        val place = SearchPlace()
         show {
             val field = rememberTextFieldState()
-            val pages = rememberSaveableStateHolder()
             if (hitIsOpen) Text("Ein Treffer")
-            else pages.SaveableStateProvider("search") {
-                SearchPage(field, found, SearchTexts(R.string.search_open, R.plurals.select_count, R.string.day_time), 0.dp, { done += "close" }, { it }) { i, n, hit ->
-                    OrionGroupItem(i, n) { Text(hit, Modifier.padding(16.dp)) }
-                }
+            else SearchPage(field, found, SearchTexts(R.string.search_open, R.plurals.select_count, R.string.day_time), 0.dp, { done += "close" }, { it }, place = place) { i, n, hit ->
+                OrionGroupItem(i, n) { Text(hit, Modifier.padding(16.dp)) }
             }
         }
         compose.onNodeWithTag("search-field").assertIsFocused()

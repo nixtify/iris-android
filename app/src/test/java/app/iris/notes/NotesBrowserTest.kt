@@ -157,6 +157,26 @@ class NotesBrowserTest : StringSpec({
             at(null)
         }
     }
+    "the last choice of an order wins, however slow the first was" {
+        val hold = CountDownLatch(1)
+        stage({ if (it.startsWith("sort") && hold.count > 0) hold.await() }) {
+            browser.open("geometry"); at("geometry")
+            browser.sort(Sorting(NoteSort.Name, false)); delay(20); browser.sort(Sorting(NoteSort.Name, true)); delay(20)
+            hold.countDown(); until { folder!!.sorting == Sorting(NoteSort.Name, true) }; delay(50)
+            browser.folder!!.sorting shouldBe Sorting(NoteSort.Name, true)
+        }
+    }
+    "reading anew does not lose the folder that was tapped" {
+        val hold = CountDownLatch(1)
+        stage({ if (it == "folder home") hold.await() }) {
+            browser.open(null); at(null)
+            browser.open("home"); delay(20); browser.reload(); delay(20)
+            hold.countDown(); at("home")
+            // and that tap is over then
+            browser.up(); at(null); browser.reload(); delay(50)
+            browser.folder!!.at.id shouldBe null
+        }
+    }
     "a change that fails is counted and changes nothing" {
         stage {
             browser.open("geometry"); at("geometry")
