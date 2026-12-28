@@ -67,8 +67,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import app.iris.ui.library.SoftField
 import com.anisync.android.R
-import com.anisync.android.presentation.home.SoftField
 import kotlin.math.roundToInt
 
 /** One timer, or several one after the other. */

@@ -48,6 +48,7 @@ import org.robolectric.shadows.ShadowLooper
 class AgentUnseenQuestionTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)
+    private val shelf = app.iris.notes.NoteFixtures(context)
     private val model = FakeModel(context)
     private val tomorrow = LocalDate.now().plusDays(1)
     private val written = Collections.synchronizedList(mutableListOf<String>())
@@ -56,8 +57,8 @@ class AgentUnseenQuestionTest {
 
     @Before fun setUp() {
         Locale.setDefault(Locale.GERMAN)
-        EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }
-        store.put(LocalEntry(kind = EntryKind.NOTE, title = NOTE))
+        EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }; shelf.clear()
+        shelf.add(NOTE)
         CoreBridge.eventWriterForTests = { written += it.toString(); "1" }
         shadowOf(context).grantPermissions(Manifest.permission.WRITE_CALENDAR)
         model.connect()
@@ -142,17 +143,17 @@ class AgentUnseenQuestionTest {
     /** The question on screen gives way to the new one in the core, which nobody saw. The yes to the old one must not carry out the new one. */
     @Test fun theQuestionOnScreenDoesNotTurnIntoAnotherOne() {
         val chat = window("chat")
-        model.calls("note_remove" to JSONObject().put("text", NOTE))
-        assertEquals("note.remove", chat.answer("Lösch die Notiz mit dem Fahrradschloss"))
+        model.calls("note_delete" to shelf.named(NOTE))
+        assertEquals("note.delete", chat.answer("Lösch die Notiz mit dem Fahrradschloss"))
         chat.isEndedWhileItLooks { chat.pauseInteraction() }
         chat.aYesMeansNothing()
-        assertEquals(listOf(NOTE), store.all(EntryKind.NOTE).map { it.title })
+        assertEquals(listOf(NOTE), shelf.texts().toList())
     }
 
     /** The answer is there, but the chat still shows the ring for a moment. */
     @Test fun aQuestionThatWasNotDrawnYetIsClosed() {
         val chat = window("chat")
-        model.calls("note_remove" to JSONObject().put("text", NOTE))
+        model.calls("note_delete" to shelf.named(NOTE))
         chat.send("Lösch die Notiz mit dem Fahrradschloss")
         until("the question is there") { assistant.awaitingAnswer }
         assertTrue(chat.lines.last().working)

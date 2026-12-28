@@ -32,12 +32,13 @@ import org.stypox.dicio.iris.memory.MemoryStore
 class AgentQuestionLogTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)
+    private val shelf = app.iris.notes.NoteFixtures(context)
     private val model = FakeModel(context)
     private lateinit var assistant: Assistant
 
     @Before fun setUp() {
         Locale.setDefault(Locale.GERMAN)
-        EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }
+        EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }; shelf.clear()
         ConversationLog.setEnabled(context, true); ConversationLog.clear(context)
         MemoryStore.clear(context)
         model.connect()
@@ -108,7 +109,7 @@ class AgentQuestionLogTest {
 
     /** Nothing was looked up: the log is there to be read. */
     @Test fun whatIsNotPrivateIsKept() {
-        store.put(LocalEntry(kind = EntryKind.NOTE, title = "Geschenkidee"))
+        shelf.add("Geschenkidee")
         model.says("Paris."); assistant.say("Was ist die Hauptstadt von Frankreich?")
         assertEquals("Was ist die Hauptstadt von Frankreich?" to "Paris.", ConversationLog.read(context).single().let { it.user to it.reply })
     }

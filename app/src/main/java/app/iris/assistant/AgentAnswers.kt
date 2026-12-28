@@ -75,7 +75,10 @@ internal class AgentAnswers(
     }
 
     /** A new line of the user begins; the model's answer to it grows in [text]. */
-    fun begin(text: AgentText) { failure = null; notice = null; this.text = text; view = LineView() }
+    fun begin(text: AgentText) { failure = null; notice = null; this.text = text; view = LineView(); history.line() }
+
+    /** When this conversation began. */
+    val beganAt: Long get() = history.beganAt
 
     /** Whether a request goes to the model only when the phone does not understand it. */
     val balanced: Boolean get() = AgentSettings.mode(context) == AgentSettings.Mode.BALANCED
@@ -115,6 +118,7 @@ internal class AgentAnswers(
             .put("persona", PersonaChoice.request(context))
             .put("history", if (online) history.forModel(AgentSettings.modelId(settings)) else JSONArray())
             .putOpt("privacy", if (online) HiddenNames.forCore(context) else null)
+            .put("began_at", history.beganAt)
         var open = emptyList<AgentQuestions.Asked>()
         var asked: AgentQuestions.Asked? = null
         val host = HostTurn(context, lang, view, text)

@@ -27,7 +27,7 @@ class EntryOrganizer(private val context: Context) {
     fun enabled(): Boolean = AiConsent.given(context) && IrisCloudPreferences.aiOrganize(context) && !HiddenNames.active(context)
 
     private fun kindOf(e: LocalEntry): String? = when (e.kind) {
-        EntryKind.REMINDER -> "reminder"; EntryKind.LIST_ITEM -> "item"; EntryKind.NOTE -> "note"; else -> null
+        EntryKind.REMINDER -> "reminder"; EntryKind.LIST_ITEM -> "item"; else -> null
     }
 
     /** All list names the user has, for the AI to choose from. */
@@ -37,9 +37,8 @@ class EntryOrganizer(private val context: Context) {
     fun entriesFor(what: String): List<LocalEntry> = when (what) {
         "reminder" -> store.all(EntryKind.REMINDER)
         "item" -> store.all(EntryKind.LIST_ITEM)
-        "note" -> store.all(EntryKind.NOTE)
-        else -> store.all(EntryKind.REMINDER) + store.all(EntryKind.LIST_ITEM) + store.all(EntryKind.NOTE)
-    }.filter { it.pending || it.kind == EntryKind.NOTE }.take(60)
+        else -> store.all(EntryKind.REMINDER) + store.all(EntryKind.LIST_ITEM)
+    }.filter { it.pending }.take(60)
 
     /** The AI's checked proposal for these entries; empty when it has none or cannot be reached. */
     suspend fun propose(sentence: String, language: String, entries: List<LocalEntry>): List<Change> {

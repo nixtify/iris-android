@@ -59,12 +59,20 @@ class AgentPreviewWordsTest {
         check("Alle offenen Erinnerungen löschen", delete, "Anzahl: 3", told = told("reminder.clear", "count" to 3, risk = "delete"))
         check("Von der Liste nehmen", delete, "Milch", "Liste: Einkauf", told = told("list.remove", "item" to "Milch", "list" to "Einkauf", risk = "delete"))
         check("Liste leeren", delete, "Liste: Einkauf", told = told("list.clear", "list" to "Einkauf", risk = "delete"))
-        check("Notiz löschen", delete, "Fahrradschloss 12", told = told("note.remove", "text" to "Fahrradschloss 12", risk = "delete"))
-        check("Alle Notizen löschen", delete, told = told("note.clear", risk = "delete"))
         // how much goes, once the core counts it
         check("Liste leeren", delete, "Liste: Einkauf", "Anzahl: 4", told = told("list.clear", "list" to "Einkauf", "count" to 4, risk = "delete"))
-        check("Alle Notizen löschen", delete, "Anzahl: 12", told = told("note.clear", "count" to 12, risk = "delete"))
         check("Aus dem Gedächtnis löschen", delete, "Mag keinen Koriander", told = told("memory.forget", "fact" to "Mag keinen Koriander", risk = "delete"))
+    }
+
+    @Test fun whatGetsDeletedAmongTheNotes() {
+        val delete = "Noch nicht gelöscht"
+        check("Notiz löschen", delete, "Formeln", "Ordner: Schule/Mathe", "Text: Kreis und Kugel",
+            told = told("note.delete", "id" to "a1b2c3d4", "title" to "Formeln", "folder" to "Schule/Mathe", "text" to "Kreis und Kugel", risk = "delete"))
+        check("Notiz löschen", delete, "Milch", told = told("note.delete", "id" to "a1b2c3d4", "title" to "Milch", "text" to "Milch", risk = "delete"))
+        check("Ordner löschen", delete, "Schule", "Notizen: 12", "Unterordner: 2", told = told("note.delete_folder", "folder" to "Schule", "notes" to 12, "folders" to 2, risk = "delete"))
+        check("Ordner leeren", delete, "Eingang", "Notizen: 3", "(Der Ordner selbst bleibt.)", told = told("note.delete_folder", "folder" to "Eingang", "notes" to 3, "stays" to true, risk = "delete"))
+        check("Schlagworte entfernen", delete, "„alt“ (1 Notiz)", "„Eikauf“ (3 Notizen)", "(Die Notizen bleiben.)", told = told("tag.delete", "tags" to JSONArray(listOf("ALT", "eikauf")),
+            "used" to JSONArray(listOf(JSONObject().put("tag", "alt").put("notes", 1), JSONObject().put("tag", "Eikauf").put("notes", 3))), risk = "delete"))
     }
 
     @Test fun whatGetsDone() {

@@ -38,8 +38,8 @@ class AgentPanelTest {
 
     @Test fun aYesInWordsClosesIt() = with(stage) {
         asksToDelete()
-        model.decides("yes", "note.remove"); model.says("Ist gelöscht.")
-        say("Ja, löschen")
+        model.decides("yes", "note.delete"); model.says("Ist gelöscht.")
+        say("Ja, Notiz löschen")
         assertNull(panel); assertTrue(notes().isEmpty())
         assertEquals("Ist gelöscht.", texts.last())
     }
@@ -47,13 +47,13 @@ class AgentPanelTest {
     /** While she writes that it is done, nothing asks any more whether to do it. */
     @Test fun itIsGoneWhenIrisBeginsToSaySo() = with(stage) {
         asksToDelete()
-        model.decides("yes", "note.remove"); val answer = model.writes()
-        chat.send("Ja, löschen")
+        model.decides("yes", "note.delete"); val answer = model.writes()
+        chat.send("Ja, Notiz löschen")
         answer.write("Ist"); until("she writes") { texts.last() == "Ist" }
         assertNull(panel)
         answer.write(" gelöscht."); answer.done(); quiet()
         // what is still open keeps its look until the answer is over
-        store.put(app.iris.local.LocalEntry(kind = app.iris.local.EntryKind.NOTE, title = NOTE))
+        shelf.add(NOTE)
         asksToDelete()
         val paris = model.writes()
         chat.send("Was ist die Hauptstadt von Frankreich?")
@@ -109,7 +109,7 @@ class AgentPanelTest {
         asksToDelete()
         assertFalse("not from the beginning", question!!.needsNamed)
         model.decides("yes"); say("Ja")
-        assertEquals(true to "Ja, löschen", question!!.needsNamed to question!!.yesText)
+        assertEquals(true to "Ja, Notiz löschen", question!!.needsNamed to question!!.yesText)
         assertEquals(PanelPhase.ASKED, phase)
         model.says("Paris."); say("Was ist die Hauptstadt von Frankreich?")
         assertFalse("it goes with the next result", question!!.needsNamed)
@@ -120,7 +120,7 @@ class AgentPanelTest {
         val pen = model.writes()
         chat.send("Lösch die Notiz mit dem Fahrradschloss")
         pen.write("Ich lösche gleich die Notiz „Einkaufszettel“ von 08:00 Uhr.")
-        pen.calls("note_remove", JSONObject().put("text", NOTE))
+        pen.calls("note_delete", shelf.named(NOTE))
         quiet()
         assertTrue(shown(), NOTE in shown())
         assertFalse(shown(), "Einkaufszettel" in shown() || "08:00" in shown())
@@ -143,14 +143,14 @@ class AgentPanelTest {
         val overlay = window("overlay")
         asksToDelete()
         assertNull(overlay.preview.value)
-        model.calls("note_remove" to JSONObject().put("text", NOTE))
+        model.calls("note_delete" to shelf.named(NOTE))
         overlay.send("Lösch die Notiz mit dem Fahrradschloss")
         until("it moves") { overlay.preview.value != null && panel == null }
     }
 
     /** What was done before the question is shown in the chat, the question is not. */
     @Test fun theCardsOfTheSameRequestStandInTheChat() = with(stage) {
-        model.calls("list_add" to JSONObject().put("list", "Einkaufsliste").put("items", org.json.JSONArray(listOf("Brot"))), "note_remove" to JSONObject().put("text", NOTE))
+        model.calls("list_add" to JSONObject().put("list", "Einkaufsliste").put("items", org.json.JSONArray(listOf("Brot"))), "note_delete" to shelf.named(NOTE))
         say("Setz Brot auf die Einkaufsliste und lösch die Notiz mit dem Fahrradschloss")
         assertTrue(chat.lines.last().card is ChatCard.LocalItems)
         assertEquals("", texts.last())

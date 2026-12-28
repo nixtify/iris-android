@@ -49,7 +49,7 @@ class V2UiRenderTestMenuHeights {
         EntryKind.REMINDER -> "reminder-next"
         EntryKind.TIMER -> "timer-TIMER-0"
         EntryKind.LIST_ITEM -> "list-Einkauf"
-        EntryKind.NOTE -> "entry-NOTE-0"
+        EntryKind.NOTE -> "entry-${stage.notes.book.all().notes.first().id}"
     }
 
     private fun check() {
