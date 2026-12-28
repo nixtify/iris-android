@@ -3,4 +3,16 @@
     <!-- Read by a screen reader before the text of a bubble: who said it, and at what time. -->
     <string name="chat_said_by_you">You, %1$s</string>
     <string name="chat_said_by_iris">Iris, %1$s</string>
+    <!-- The upper end of the chat, and what the pull there does. The last two are for a screen reader. -->
+    <string name="earlier_pull">Earlier messages: pull down</string>
+    <string name="earlier_pulling">Let go once the circle is full</string>
+    <string name="earlier_let_go">Let go now</string>
+    <string name="earlier_loading">Loading earlier messages</string>
+    <string name="earlier_failed">Earlier messages could not be loaded</string>
+    <string name="earlier_again">Try again</string>
+    <string name="earlier_all">That is everything</string>
+    <string name="earlier_name">Earlier messages</string>
+    <string name="earlier_show">Show earlier messages</string>
+    <!-- Above the first message of a talk: when it began and what it is about, “Yesterday, 18:20 · School”. -->
+    <string name="talk_start">%1$s · %2$s</string>
 </resources>

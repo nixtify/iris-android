@@ -54,8 +54,24 @@ object SpeechChoice {
         }.distinctBy { it.id }.sortedBy { it.label.lowercase() }
     }
 
-    /** What older versions stored when their own built-in recogniser was chosen; it now means the phone's default. */
+    /** What versions with a built-in recogniser stored when it was chosen, and where they kept the service used before it. */
     private const val FORMER_BUILT_IN = "iris:internal"
+    private const val BEFORE_BUILT_IN = "recognizer_external"
+
+    /**
+     * Whoever used the built-in recogniser gets back the service chosen before it when that is still on the phone, otherwise the
+     * phone's default. Written in one step, so an app that ends in between does it at its next start; a later choice is never touched.
+     */
+    fun leaveBuiltIn(c: Context) {
+        val p = prefs(c)
+        val before = p.getString(BEFORE_BUILT_IN, null)
+        val builtIn = p.getString("recognizer", null) == FORMER_BUILT_IN
+        if (before == null && !builtIn) return
+        p.edit().apply {
+            if (builtIn) putString("recognizer", recognizers(c).firstOrNull { it.id == before }?.id.orEmpty())
+            remove(BEFORE_BUILT_IN)
+        }.apply()
+    }
 
     /** The chosen recogniser's component, or null for the phone's default. */
     fun recognizer(c: Context): String? = prefs(c).getString("recognizer", null)?.takeIf { it.isNotBlank() && it != FORMER_BUILT_IN }

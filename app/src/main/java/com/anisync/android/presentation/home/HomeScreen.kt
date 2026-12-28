@@ -43,6 +43,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.iris.ui.earlier.rememberPullToEarlier
 import app.iris.ui.header.HeaderReopen
 import app.iris.ui.motion.IrisMotion
 import app.iris.ui.preview.PreviewPanelSlot
@@ -117,6 +118,8 @@ fun HomeScreen(
     val asked by viewModel.preview.collectAsStateWithLifecycle()
     // Never both: an answer that is a choice comes first, and the question is there again after it.
     val preview = asked.takeUnless { showIdeas }
+    LaunchedEffect(viewModel) { viewModel.start.watch() }
+    val asStrip = preview != null && preview.question.id == viewModel.start.asStrip
     // Already in the app: a library link navigates, a link to the conversation has nothing left to do.
     LaunchedEffect(viewModel.appLink) {
         val link = viewModel.appLink ?: return@LaunchedEffect
@@ -136,6 +139,7 @@ fun HomeScreen(
     val listState = rememberLazyListState()
     // Whether the reader follows the newest line, shared by the list and the jump-to-latest button.
     val chatFollow = rememberChatFollow()
+    val pull = rememberPullToEarlier(viewModel.earlier, listState, chatFollow)
     val scope = rememberCoroutineScope()
 
     // The bar's bottom inset (navigation bar or, with the keyboard, the keyboard), spring-animated.
@@ -203,8 +207,10 @@ fun HomeScreen(
         follow = chatFollow,
         keyboard = imeVisible,
         bottomAtRest = with(density) { controlsAtRestPx.toDp() } + aboveBarDp + 24.dp,
-        panel = preview != null,
+        panel = preview != null && !asStrip,
         reopen = HeaderReopen.AtOldest,
+        pull = pull,
+        start = viewModel.start.mark.takeIf { viewModel.earlier.keeps },
         onWeek = { viewModel.send(weekAsk) },
         modifier = modifier.background(MaterialTheme.colorScheme.background),
         actions = {
@@ -230,6 +236,8 @@ fun HomeScreen(
                 help = { WhatHelps(it, viewModel) },
                 state = listState,
                 follow = chatFollow,
+                earlier = viewModel.earlier,
+                pull = pull,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
                     top = topContentPadding + 8.dp,
@@ -276,7 +284,7 @@ fun HomeScreen(
                 val bar = androidx.compose.foundation.layout.WindowInsets.Companion.statusBars.asPaddingValues().calculateTopPadding() + app.iris.ui.today.BarHeight
                 PreviewPanelSlot(
                     preview, room = with(density) { androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height.toDp() } - bar - controlsDp, keyboard = imeVisible,
-                    onConfirm = { haptic.performHapticFeedback(HapticFeedbackType.Confirm); viewModel.confirmQuestion(it) }, onCancel = viewModel::cancelQuestion,
+                    onConfirm = { haptic.performHapticFeedback(HapticFeedbackType.Confirm); viewModel.confirmQuestion(it) }, onCancel = viewModel::cancelQuestion, closed = asStrip, onOpen = viewModel.start::openQuestion,
                     modifier = Modifier.onSizeChanged { panelPx = it.height }.padding(horizontal = FloatingEdge),
                 )
 
