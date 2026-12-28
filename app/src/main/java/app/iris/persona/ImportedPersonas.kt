@@ -63,8 +63,8 @@ object ImportedPersonas {
     @Synchronized
     fun delete(context: Context, id: String) {
         file(context, id).delete()
-        PersonaChoice.forget(context, id)
         load(context)
+        PersonaChoice.forget(context, id, Personas.load(context, "").standard)
     }
 
     /** The app starts anew: the core has to be given the characters again. */

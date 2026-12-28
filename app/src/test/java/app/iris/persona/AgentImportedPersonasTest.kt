@@ -75,6 +75,29 @@ class AgentImportedPersonasTest {
         assertEquals(PersonaSetting(), PersonaChoice.setting(context, "juno"))
     }
 
+    /** What the page shows of the standard character after that has to be in the request. */
+    @Test fun theStandardTakesOverWithWhatItWasSetTo() {
+        val standard = personas().standard
+        PersonaChoice.set(context, standard, PersonaSetting(Address.FORMAL))
+        keep(context, juno()); turn("juno", 2)
+        ImportedPersonas.delete(context, "juno")
+        assertSent("""{"id":"${standard.id}","address":"formal","dials":{}}""")
+    }
+
+    /** An update can ship a character with the id of an imported one. */
+    @Test fun aShippedCharacterGoesBeforeAnImportedOneWithItsId() {
+        val shipped = personas().all.first { it != personas().standard }
+        PersonaChoice.choose(context, shipped)
+        File(context.filesDir, "characters").mkdirs()
+        File(context.filesDir, "characters/${shipped.id}.json").writeText(JSONObject().put("id", shipped.id).put("name", "Juno").put("source", juno(shipped.id)).toString())
+        ImportedPersonas.restart()
+        val now = personas()
+        assertEquals("Juno", now.broken.single().stored.name)
+        assertEquals(shipped, PersonaChoice.speaker(context, now))
+        assertNull(PersonaChoice.broken(context, now))
+        assertSent("""{"id":"${shipped.id}","dials":{}}""")
+    }
+
     @Test fun oneTheCoreNoLongerTakesStaysChosenWhileTheStandardSpeaks() {
         val standard = personas().standard
         PersonaChoice.set(context, standard, PersonaSetting(Address.FORMAL))

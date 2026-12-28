@@ -18,7 +18,9 @@ import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -59,6 +61,8 @@ sealed interface PersonaImportAction {
     /** What was in the clipboard. */
     data class Paste(val text: String?) : PersonaImportAction
     data class Explain(val broken: BrokenPersona) : PersonaImportAction
+    /** The device has no app to choose a file with. */
+    data object NoFileChooser : PersonaImportAction
     data object Take : PersonaImportAction
     data object Close : PersonaImportAction
 }
@@ -69,17 +73,23 @@ class PersonaImportViewModel @Inject constructor(@param:ApplicationContext priva
     private val _state = MutableStateFlow<PersonaImport>(PersonaImport.None)
     val state: StateFlow<PersonaImport> = _state
 
+    /** The text being looked at. A slow file must not take the place of what the user asked for after it. */
+    private var looking: Job? = null
+
     fun onAction(action: PersonaImportAction) {
+        // what was asked for before is not wanted any more; taking a character is not looking, and finishes
+        if (action != PersonaImportAction.Take) looking?.cancel()
         when (action) {
-            is PersonaImportAction.Open -> work { read(action.file) }
-            is PersonaImportAction.Paste -> work { if (action.text.isNullOrBlank()) PersonaImport.Failed(R.string.persona_import_empty) else look(action.text) }
+            is PersonaImportAction.Open -> looking = work { read(action.file) }
+            is PersonaImportAction.Paste -> looking = work { if (action.text.isNullOrBlank()) PersonaImport.Failed(R.string.persona_import_empty) else look(action.text) }
             is PersonaImportAction.Explain -> _state.value = PersonaImport.Faulty(action.broken.faults, action.broken.stored.name)
             PersonaImportAction.Take -> (_state.value as? PersonaImport.Preview)?.takeIf { !it.full }?.let { work { take(it) } }
+            PersonaImportAction.NoFileChooser -> _state.value = PersonaImport.Failed(R.string.persona_import_no_chooser)
             PersonaImportAction.Close -> _state.value = PersonaImport.None
         }
     }
 
-    private fun work(step: () -> PersonaImport) {
+    private fun work(step: () -> PersonaImport): Job =
         viewModelScope.launch {
             _state.value = withContext(Dispatchers.IO) {
                 try {
@@ -91,14 +101,23 @@ class PersonaImportViewModel @Inject constructor(@param:ApplicationContext priva
                 }
             }
         }
-    }
 
-    private fun read(file: Uri): PersonaImport = try {
-        val bytes = context.contentResolver.openInputStream(file)?.source()?.buffer()?.use { it.request(MOST_BYTES); it.buffer.readByteArray() } ?: throw IOException("nothing behind the file")
-        look(Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString())
-    } catch (_: CharacterCodingException) {
-        PersonaImport.Failed(R.string.persona_import_no_text)
-    } catch (e: IOException) { unreadable(e) } catch (e: SecurityException) { unreadable(e) }
+    private fun read(file: Uri): PersonaImport {
+        val text = try {
+            val bytes = context.contentResolver.openInputStream(file)?.source()?.buffer()?.use { it.request(MOST_BYTES); it.buffer.readByteArray() } ?: throw IOException("nothing behind the file")
+            Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString()
+        } catch (_: CharacterCodingException) {
+            return PersonaImport.Failed(R.string.persona_import_no_text)
+        } catch (e: IOException) {
+            return unreadable(e)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: RuntimeException) {
+            // behind the file is another app, and what that one throws comes through to here
+            return unreadable(e)
+        }
+        return look(text)
+    }
 
     private fun unreadable(e: Exception): PersonaImport {
         IrisLog.w("Persona", "a chosen file was not read: ${e.javaClass.simpleName}")

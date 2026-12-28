@@ -34,7 +34,8 @@ object PersonaChoice {
      */
     fun request(context: Context): JSONObject {
         val chosen = chosen(context)?.id ?: return JSONObject()
-        val id = if (ImportedPersonas.ready(context).any { it.stored.id == chosen }) Personas.load(context, "").standard.id else chosen
+        // a shipped character goes before an imported one with its id, as it does on the page
+        val id = if (ImportedPersonas.ready(context).none { it.stored.id == chosen }) chosen else Personas.load(context, "").let { it.get(chosen)?.id ?: it.standard.id }
         val setting = setting(context, id)
         return JSONObject().put("id", id)
             .apply { setting.address?.let { put("address", it.id) } }
@@ -42,7 +43,8 @@ object PersonaChoice {
     }
 
     /** The chosen character while the core does not take it; the standard one speaks until it does again. */
-    fun broken(context: Context, personas: Personas): BrokenPersona? = chosen(context)?.let { chosen -> personas.broken.firstOrNull { it.stored.id == chosen.id } }
+    fun broken(context: Context, personas: Personas): BrokenPersona? =
+        chosen(context)?.takeIf { personas.get(it.id) == null }?.let { chosen -> personas.broken.firstOrNull { it.stored.id == chosen.id } }
 
     /** The character that speaks. [settle] comes first, so that a chosen one is still there, or [broken]. */
     fun speaker(context: Context, personas: Personas): Persona = personas.get(chosen(context)?.id) ?: personas.standard
@@ -85,10 +87,16 @@ object PersonaChoice {
         steps(now) == null || steps(now) != steps(before)
     }
 
-    /** The user deleted the imported character [id]: its settings go with it, and if it spoke, the standard one does now. */
+    /**
+     * The user deleted the imported character [id]: its settings go with it, and if it was chosen, [standard] speaks now. That one is
+     * chosen when it has settings of its own, as in [settle]: they show on the page, so they have to be in the [request] too.
+     */
     @Synchronized
-    fun forget(context: Context, id: String) =
-        prefs(context).edit().remove(SETTING + id).apply { if (chosen(context)?.id == id) remove(CHOSEN) }.apply()
+    fun forget(context: Context, id: String, standard: Persona) {
+        val spoke = chosen(context)?.id == id
+        prefs(context).edit().remove(SETTING + id).apply { if (spoke) remove(CHOSEN) }.apply()
+        if (spoke && setting(context, standard.id) != PersonaSetting()) choose(context, standard)
+    }
 
     /**
      * Drops what the user had chosen and [personas] no longer have, and remembers it for the notice on the page ([lost]). Without this the

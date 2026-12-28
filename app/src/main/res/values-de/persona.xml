@@ -70,6 +70,7 @@
     <string name="persona_import_empty">In der Zwischenablage ist kein Text.</string>
     <string name="persona_import_no_text">Diese Datei ist keine Textdatei.</string>
     <string name="persona_import_unreadable">Die Datei ließ sich nicht öffnen.</string>
+    <string name="persona_import_no_chooser">Auf diesem Gerät gibt es keine App, um eine Datei zu wählen.</string>
     <string name="persona_import_not_kept">Der Charakter ließ sich nicht speichern. Ist noch genug Speicher frei?</string>
     <string name="persona_import_take_title">%1$s übernehmen?</string>
     <string name="persona_import_replace_title">%1$s ersetzen?</string>

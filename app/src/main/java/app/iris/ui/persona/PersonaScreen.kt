@@ -1,6 +1,9 @@
 package app.iris.ui.persona
 
+import android.content.ActivityNotFoundException
 import android.content.ClipData
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.core.updateTransition
@@ -74,6 +77,12 @@ fun PersonaScreen(
     fun act(action: PersonaAction) { bar.currentSnackbarData?.dismiss(); viewModel.onAction(action) }
     val copy = rememberCopy()
     fun copied(text: String, said: String) { copy(text); scope.launch { bar.showSnackbar(said) } }
+    /** An import can replace the character, and "Undo" is for the one before. */
+    fun bring(action: PersonaImportAction) { choosing = false; bar.currentSnackbarData?.dismiss(); importer.onAction(action) }
+    // here and not on the sheet: the answer also has to arrive when the screen was built anew meanwhile, for example after a turn of the phone
+    val file = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { chosen -> if (chosen != null) bring(PersonaImportAction.Open(chosen)) }
+    // the files have no type of their own that Android would know
+    fun chooseFile() = try { file.launch(arrayOf("*/*")) } catch (_: ActivityNotFoundException) { bring(PersonaImportAction.NoFileChooser) }
     ImportSaid(import, page as? PersonaUiState, bar, viewModel::onAction, importer::onAction)
 
     when (val shown = import) {
@@ -113,7 +122,7 @@ fun PersonaScreen(
                 val said = stringResource(R.string.persona_template_copied)
                 if (choosing) PersonaPicker(
                     state, onChoose = { choosing = false; act(PersonaAction.Choose(it)) }, onDelete = { act(PersonaAction.Delete(it)) },
-                    onImport = { choosing = false; importer.onAction(it) },
+                    onImport = ::bring, onChooseFile = ::chooseFile,
                     onCopyTemplate = { choosing = false; copied(template.openRawResource(R.raw.persona_template).bufferedReader().use { it.readText() }, said) },
                     onDismiss = { choosing = false },
                 )
@@ -140,6 +149,7 @@ private fun ImportSaid(import: PersonaImport, page: PersonaUiState?, bar: Snackb
             val answer = bar.showSnackbar(said, use.takeIf { taken != null && !speaks }, duration = SnackbarDuration.Long)
             if (taken != null && answer == SnackbarResult.ActionPerformed) onPage(PersonaAction.Use(taken.id))
         }
+        // said, so done with; this does not wait for the bar, which would close what the user opened meanwhile
         onImport(PersonaImportAction.Close)
     }
 }

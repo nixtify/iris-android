@@ -1,7 +1,5 @@
 package app.iris.ui.persona
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
@@ -53,14 +51,14 @@ private data class Imported(val id: String, val name: String)
 /** Who can speak, the imported ones to delete by a swipe, and the way to bring another one along. */
 @Composable
 internal fun PersonaPicker(
-    state: PersonaUiState, onChoose: (Persona) -> Unit, onDelete: (String) -> Unit, onImport: (PersonaImportAction) -> Unit, onCopyTemplate: () -> Unit, onDismiss: () -> Unit,
+    state: PersonaUiState, onChoose: (Persona) -> Unit, onDelete: (String) -> Unit, onImport: (PersonaImportAction) -> Unit, onChooseFile: () -> Unit, onCopyTemplate: () -> Unit, onDismiss: () -> Unit,
 ) {
     var asked by remember { mutableStateOf<Imported?>(null) }
     // a swiped row is gone for good, so a no brings it back as a new one
     var kept by remember { mutableIntStateOf(0) }
     var importing by remember { mutableStateOf(false) }
 
-    if (importing) return ImportSheet(onImport) { importing = false }
+    if (importing) return ImportSheet(onImport, onChooseFile) { importing = false }
     SettingsSheet(stringResource(R.string.persona_choose), onDismiss) {
         SettingsGroup(Modifier.padding(horizontal = 16.dp).selectableGroup()) {
             state.personas.all.forEach { persona ->
@@ -106,14 +104,12 @@ private fun Deletable(imported: Imported?, kept: Int, onAsk: (Imported) -> Unit,
 
 /** Where the text of a character comes from: a file or the clipboard. Never the network. */
 @Composable
-private fun ImportSheet(onImport: (PersonaImportAction) -> Unit, onDismiss: () -> Unit) {
+private fun ImportSheet(onImport: (PersonaImportAction) -> Unit, onChooseFile: () -> Unit, onDismiss: () -> Unit) {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
-    // the files have no type of their own that Android would know
-    val file = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { chosen -> if (chosen != null) onImport(PersonaImportAction.Open(chosen)) }
     SettingsSheet(stringResource(R.string.persona_import_title), onDismiss) {
         SettingsGroup(Modifier.padding(horizontal = 16.dp)) {
-            SettingsItem(stringResource(R.string.persona_import_file), { file.launch(arrayOf("*/*")) }, subtitle = stringResource(R.string.persona_import_file_desc), icon = Icons.Outlined.Description)
+            SettingsItem(stringResource(R.string.persona_import_file), onChooseFile, subtitle = stringResource(R.string.persona_import_file_desc), icon = Icons.Outlined.Description)
             SettingsItem(stringResource(R.string.persona_import_paste), {
                 scope.launch { onImport(PersonaImportAction.Paste(clipboard.getClipEntry()?.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString())) }
             }, subtitle = stringResource(R.string.persona_import_paste_desc), icon = Icons.Outlined.ContentPaste)

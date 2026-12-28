@@ -70,6 +70,7 @@
     <string name="persona_import_empty">There is no text in the clipboard.</string>
     <string name="persona_import_no_text">This file is not a text file.</string>
     <string name="persona_import_unreadable">The file could not be opened.</string>
+    <string name="persona_import_no_chooser">There is no app on this device to choose a file with.</string>
     <string name="persona_import_not_kept">The character could not be saved. Is there enough storage left?</string>
     <string name="persona_import_take_title">Add %1$s?</string>
     <string name="persona_import_replace_title">Replace %1$s?</string>

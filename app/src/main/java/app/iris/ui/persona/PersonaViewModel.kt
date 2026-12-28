@@ -106,7 +106,8 @@ class PersonaViewModel internal constructor(private val context: Context, privat
             is PersonaAction.Turn -> keep(now) { it.copy(dials = it.dials + (action.dial.id to PersonaSetting.Position(action.step, action.dial.label))) }
             is PersonaAction.Speak -> keep(now) { it.copy(address = action.address) }
             PersonaAction.Reset -> keep(now) { PersonaSetting() }
-            is PersonaAction.Restore -> keep(now) { action.setting }
+            // the character may have been replaced since: what it no longer has is not put back
+            is PersonaAction.Restore -> keep(now) { action.setting.copy(dials = action.setting.dials.filter { (id, at) -> now.persona.dials.any { it.id == id && at.step in it.steps.indices } }) }
             PersonaAction.LossSeen -> PersonaChoice.lossSeen(context)
             is PersonaAction.Delete -> return open { ImportedPersonas.delete(context, action.id) }
             PersonaAction.Reload -> return open()
