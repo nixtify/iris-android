@@ -141,7 +141,7 @@ class Assistant internal constructor(
     internal suspend fun respond(tick: AgentAnswers.Tick, window: Any? = null): Reply? = try {
         one.withLock {
             conv.window = window
-            log.reset(); agent.begin(tick)
+            log.reset(); agent.begin(tick); agent.heard(agent.ticked(tick), hidden = true)
             try { agent.respond(tick)?.let { stillWanted(it); finished(agent.ticked(tick), it) } } finally { progress.value = null }
         }
     } catch (e: CancellationException) { agent.leave(tick); throw e }
@@ -167,6 +167,8 @@ class Assistant internal constructor(
         conv.window = window
         log.reset(); agent.begin(text); expectsReply = false
         if (awaitingAnswer || agent.waiting) log.holds += Privacy.DIALOG
+        // a tapped offer stands for the line it was made to
+        agent.heard(if (pickedToken == null) input else conv.offers.firstOrNull { it.token == pickedToken }?.text.orEmpty())
         val answered = try {
             (if (pickedToken != null) {
                 val chosen = conv.offers.firstOrNull { it.token == pickedToken }

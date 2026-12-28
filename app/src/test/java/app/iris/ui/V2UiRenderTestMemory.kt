@@ -23,6 +23,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -35,13 +36,16 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
+import app.iris.history.KeptHistory
 import com.anisync.android.data.AppSettings
 import com.anisync.android.presentation.settings.memory.MemoryScreen
 import com.anisync.android.presentation.settings.memory.MemoryViewModel
 import com.anisync.android.presentation.util.LocalAppSettings
-import java.io.File
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -51,6 +55,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.stypox.dicio.iris.memory.MemoryDoc
 import org.stypox.dicio.iris.memory.MemoryStore
+import java.io.File
 
 /** The memory page as a person sees it, rendered for review. */
 @RunWith(RobolectricTestRunner::class)
@@ -109,6 +114,21 @@ class V2UiRenderTestMemory {
         confirm()
         assertEquals("fact_3: Trinkt gerne Tee", entries().last())
         compose.onNodeWithTag("iris-dialog").assertDoesNotExist()
+    }
+
+    /** Deleting asks first: it cannot be taken back. */
+    @Test fun allConversationsAreDeletedAfterAYes() {
+        val history = KeptHistory.of(context)
+        runBlocking { history.asked("Wie spät ist es?", null) }
+        open()
+        compose.onNodeWithText("Alle Gespräche löschen").performScrollTo(); settle()
+        picture("memory-history")
+        compose.onNodeWithText("Alle Gespräche löschen").performClick(); settle()
+        picture("memory-history-ask", "iris-dialog")
+        assertNotNull("not before the yes", runBlocking { history.talkBefore(null) })
+        compose.onNode(hasText("Alle Gespräche löschen") and hasClickAction() and hasAnyAncestor(hasTestTag("iris-dialog"))).performClick()
+        compose.waitUntil(5000) { compose.onAllNodesWithText("Alle Gespräche wurden gelöscht.").fetchSemanticsNodes().isNotEmpty() }
+        assertNull(runBlocking { history.talkBefore(null) })
     }
 
     @Test fun aButtonDeletesWithoutSwiping() {
@@ -226,7 +246,7 @@ class V2UiRenderTestMemory {
     @Test fun whatIrisRemembers() {
         MemoryStore.add(context, "Lieblingsfarbe ist Petrol")
         open()
-        compose.onNodeWithText("Etwas Neues merkt sie sich nur mit einem Modell, das Werkzeuge benutzen kann. Hat sie im Gespräch schon etwas nachgesehen oder hat das Handy geantwortet, fragt sie dich vorher.", substring = true).assertExists()
+        compose.onNodeWithText("Etwas Neues merkt sie sich nur mit einem Modell, das Werkzeuge benutzen kann. Hat sie im Gespräch schon etwas nachgesehen, fragt sie dich vorher.", substring = true).assertExists()
         picture("memory")
     }
 }

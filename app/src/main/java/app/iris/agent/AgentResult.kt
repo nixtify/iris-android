@@ -66,10 +66,11 @@ sealed interface AgentResult {
     /**
      * The [actions] tried so far, and what the core's own skills said to them (with their entries). [unknownLevel]: the level set for thinking
      * that the model does not have; it did not think. [personaFellBack]: a part of the user's choice of a character no longer exists, and its
-     * default took the place.
+     * default took the place. [historyMarks]: the skills whose data the kept answers hold that the model was told of. [provider]: who was asked, as the settings name it.
      */
     data class Done(
         val actions: List<Action> = emptyList(), val replies: List<CoreReply> = emptyList(), val unknownLevel: String? = null, val personaFellBack: Boolean = false,
+        val historyMarks: Set<String> = emptySet(), val provider: JSONObject? = null,
     )
 
     companion object {
@@ -87,6 +88,8 @@ sealed interface AgentResult {
                 json.optJSONArray("replies").rows { CoreBridge.reply(it) },
                 json.optString("unknown_level").ifBlank { null },
                 personaFellBack = json.has("persona_fallback"),
+                historyMarks = json.optJSONArray("history_marks")?.let { marks -> List(marks.length(), marks::getString) }.orEmpty().toSet(),
+                provider = json.optJSONObject("provider"),
             )
             val informed = json.opt("informed") as? Boolean
             return when (json.optString("kind")) {

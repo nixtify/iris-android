@@ -2,6 +2,7 @@ package app.iris.assistant
 
 import android.content.Context
 import app.iris.agent.AgentResult
+import app.iris.history.KeptHistory
 import app.iris.agent.AgentSettings
 import app.iris.agent.AgentText
 import app.iris.agent.AgentTexts
@@ -46,7 +47,11 @@ internal class AgentAnswers(
     /** Shows the card of an app that is about to cover the conversation. */
     private val progress: MutableStateFlow<ChatCard?>,
 ) {
-    private val history = AgentHistory()
+    private val kept = KeptHistory.of(context)
+    /** The place of the current line in the kept conversation, until its answer is written there; null when it is not kept. */
+    private var said: Long? = null
+    /** Who the model's answer to the current line came from. */
+    private var answeredBy: JSONObject? = null
     private val permissions = PermissionCards(context)
     private val questions = AgentQuestions()
     private val turns = AgentTurns(context, questions::update)
@@ -76,6 +81,16 @@ internal class AgentAnswers(
 
     /** A new line of the user begins; the model's answer to it grows in [text]. */
     fun begin(text: AgentText) { failure = null; notice = null; this.text = text; view = LineView() }
+
+    /** The line [input] is about to be handled. [hidden]: the chat does not show it, such as what a tick stands for. */
+    suspend fun heard(input: String, hidden: Boolean = false) {
+        said = null; answeredBy = null
+        if (input.isBlank()) return
+        val mode = AgentSettings.mode(context)
+        val provider = if (mode == AgentSettings.Mode.LOCAL || AgentSettings.noModel(context) != null) null
+            else AgentSettings.settings(context, mode).optJSONObject("model")?.optJSONObject("provider")
+        said = kept.asked(input.trim(), provider, hidden)
+    }
 
     /** Whether a request goes to the model only when the phone does not understand it. */
     val balanced: Boolean get() = AgentSettings.mode(context) == AgentSettings.Mode.BALANCED
@@ -113,7 +128,8 @@ internal class AgentAnswers(
             .put("settings", settings).put("options", AgentSettings.options(context))
             .put("memory", if (online && MemoryStore.useMemory(context)) MemoryDoc.forPrompt(MemoryStore.read(context)) else "")
             .put("persona", PersonaChoice.request(context))
-            .put("history", if (online) history.forModel(AgentSettings.modelId(settings)) else JSONArray())
+            // the core reads what was said before from the kept conversation
+            .putOpt("said", if (online) said else null)
             .putOpt("privacy", if (online) HiddenNames.forCore(context) else null)
         var open = emptyList<AgentQuestions.Asked>()
         var asked: AgentQuestions.Asked? = null
@@ -217,7 +233,8 @@ internal class AgentAnswers(
         val done = result.done
         log.skill = "agent"; log.reason = result.reason
         log.netPath = "agent (${done.actions.joinToString(",") { it.id }.ifBlank { "no tools" }})"
-        log.holds += history.holds()
+        log.holds += done.historyMarks
+        answeredBy = done.provider
         keepPrivate(done, host)
         // what the phone still lacks for a ring stands below, whatever else is shown
         val shown = shown(done, host)
@@ -331,16 +348,20 @@ internal class AgentAnswers(
     /** Nobody gets to see [reply], so what it asks must not be answered. */
     fun unseen(reply: Reply) { reply.asks?.let(questions::cancel) }
 
-    /** Keeps the finished line for the model's next turn. */
+    /** Keeps the finished line, for the chat to show again and for the model's next turn. */
     fun remember(input: String, reply: Reply) {
         questions.said(reply.asks)
-        if (AgentSettings.noModel(context) != null || !reply.ok) return
-        // where the model wrote nothing before it asked, the question is what it said: without it the next turn would not know what came of the request
-        if (log.skill == "agent") return history.add(input, reply.told, log.skills, reply.informed)
-        val question = Privacy.question(log.skills, input, log.places)
-        if (question == Privacy.HIDDEN) return
-        val answer = Privacy.answer(log.skills, reply.text).let { if (it == Privacy.HIDDEN) AgentTexts(context, if (Locale.getDefault().language == "de") "de" else "en").answeredOnThePhone(PhoneLookup.action(log)) else it }
-        history.add(question, answer, emptySet())
+        val place = said ?: return
+        said = null
+        // nothing was said or shown in answer to it
+        if (reply.told.isBlank()) return
+        val byModel = log.skill == "agent"
+        // of a line the phone answered, the model gets to know nothing when the question itself names something personal
+        val local = AgentSettings.noModel(context) != null || !byModel && Privacy.question(log.skills, input, log.places) != input
+        kept.answered(place, KeptHistory.Answer(
+            reply.told, byModel, action = if (byModel) null else PhoneLookup.action(log), informed = reply.informed.takeIf { byModel },
+            local = local, marks = if (byModel) log.skills else emptyList(), failed = !reply.ok, provider = answeredBy.takeIf { byModel },
+        ))
     }
 
     /** [reply] as the user gets it: with why the phone answered, and a [hint] about a setting, which is for reading only. */

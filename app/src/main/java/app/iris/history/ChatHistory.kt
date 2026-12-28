@@ -1,9 +1,11 @@
 package app.iris.history
 
+import android.content.Context
 import app.iris.assistant.ChatCard
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import java.time.Instant
 
@@ -38,7 +40,7 @@ interface ChatHistory {
     suspend fun page(id: String, place: Long?, count: Int): PastPage
 }
 
-/** Until the core keeps the conversation (package J6a2), nothing is. */
+/** Nothing is kept: for a window that has no history, such as in previews. */
 object NoHistory : ChatHistory {
     override val keeps get() = false
     override suspend fun talkBefore(place: Long?): PastTalk? = null
@@ -49,6 +51,6 @@ object NoHistory : ChatHistory {
 @Module
 @InstallIn(SingletonComponent::class)
 object HistoryBindings {
-    @Provides fun history(): ChatHistory = NoHistory
+    @Provides fun history(@ApplicationContext context: Context): ChatHistory = KeptHistory.of(context)
     @Provides fun topics(): Topics = NoTopics
 }

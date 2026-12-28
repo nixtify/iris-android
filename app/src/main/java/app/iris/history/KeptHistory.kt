@@ -1,0 +1,132 @@
+package app.iris.history
+
+import android.content.Context
+import app.iris.log.IrisLog
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import uniffi.iris_ffi.History
+import java.io.File
+import java.time.Instant
+
+/**
+ * The conversations, kept by the core in a file among the app's own (`history.db`): they go along to a new phone, never into a cloud
+ * backup. What is said is written here line by line, the chat reads it again, and the model reads it from there. When the file cannot
+ * be opened nothing is kept, and Iris goes on without it.
+ */
+class KeptHistory private constructor(private val directory: File) : ChatHistory {
+    /** One line as it is kept: what its answer holds, and who may read it. */
+    class Answer(
+        val text: String, val byModel: Boolean, val action: String? = null, val informed: Boolean? = null,
+        /** The line stays on the phone: no model reads the question or the answer. */
+        val local: Boolean = false,
+        /** The skills whose data the answer holds, so that a later answer that was told of it is kept as private. */
+        val marks: Collection<String> = emptyList(),
+        val failed: Boolean = false,
+        /** Who wrote it, as the turn's result says; the core keeps it from another provider the conversation is held with. */
+        val provider: JSONObject? = null,
+    )
+
+    private var opened: History? = null
+    private var broken = false
+    /** One thing after the other, so that an answer is written before the next question is, and both before the chat reads. */
+    private val inOrder = Dispatchers.IO.limitedParallelism(1)
+    private val writing = CoroutineScope(SupervisorJob() + inOrder)
+
+    @Synchronized
+    fun store(): History? {
+        if (opened == null && !broken) {
+            try {
+                opened = History.open(directory.path)
+            } catch (e: Throwable) {
+                // a newer file, a full disk or no core: not tried again while the app runs
+                broken = true
+                report("open", e.javaClass.simpleName)
+            }
+        }
+        return opened
+    }
+
+    override val keeps: Boolean @Synchronized get() = !broken
+
+    /**
+     * What the user said, before anything is done with it. [provider]: who it may be sent to, as in the settings of a turn, null when it
+     * stays on the phone. [hidden]: the chat does not show it. Returns the message's place, null when it is not kept.
+     */
+    suspend fun asked(text: String, provider: JSONObject?, hidden: Boolean = false): Long? = withContext(inOrder) {
+        val request = JSONObject().put("do", "asked").put("text", text).put("provider", provider ?: JSONObject.NULL).put("hidden", hidden)
+        apply(request)?.getLong("place")
+    }
+
+    /** What Iris answered to the message at [place]. Written behind the caller's back: the line that was just shown cannot be called back. */
+    fun answered(place: Long, answer: Answer) {
+        writing.launch {
+            val request = JSONObject().put("do", "answered").put("to", place).put("text", answer.text).put("by", if (answer.byModel) "model" else "phone")
+                .putOpt("action", answer.action).putOpt("informed", answer.informed).putOpt("provider", answer.provider)
+                .put("local", answer.local).put("failed", answer.failed).put("marks", JSONArray(answer.marks))
+            apply(request)
+        }
+    }
+
+    /** Deletes every conversation; false when that did not work. */
+    suspend fun deleteAll(): Boolean = withContext(inOrder) { apply(JSONObject().put("do", "delete_all")) != null }
+
+    override suspend fun talkBefore(place: Long?): PastTalk? = talkIn(JSONObject().put("get", "talk_before").put("place", place ?: JSONObject.NULL))
+
+    override suspend fun talk(id: String): PastTalk? = talkIn(JSONObject().put("get", "talk").put("id", id))
+
+    override suspend fun page(id: String, place: Long?, count: Int): PastPage {
+        val page = query(JSONObject().put("get", "page").put("talk", id).put("before", place ?: JSONObject.NULL).put("count", count))
+        val messages = page.getJSONArray("messages")
+        return PastPage(
+            (0 until messages.length()).map(messages::getJSONObject)
+                // an answer whose words were not kept, such as notifications read out, has nothing to show
+                .filter { it.getString("text").isNotBlank() }
+                .map { PastMessage(it.getLong("place"), it.getBoolean("by_user"), it.getString("text"), Instant.ofEpochMilli(it.getLong("at"))) },
+            page.getBoolean("earlier"),
+        )
+    }
+
+    private suspend fun talkIn(request: JSONObject): PastTalk? {
+        val talk = query(request).optJSONObject("talk") ?: return null
+        return PastTalk(
+            talk.getString("id"), Instant.ofEpochMilli(talk.getLong("started_at")),
+            if (talk.has("title")) talk.getString("title") else null, if (talk.has("topic")) talk.getString("topic") else null,
+        )
+    }
+
+    private suspend fun query(request: JSONObject): JSONObject = withContext(inOrder) {
+        val history = checkNotNull(store()) { "no history" }
+        JSONObject(history.query(request.toString())).also { check(it.getBoolean("ok")) { "history: ${it.optString("error")}" } }
+    }
+
+    /** The answer of the core, or null when nothing was changed. */
+    private fun apply(request: JSONObject): JSONObject? {
+        val history = store() ?: return null
+        return try {
+            val result = JSONObject(history.apply(request.toString()))
+            // a line whose talk was deleted meanwhile is meant to be gone
+            if (result.getBoolean("ok")) result else null.also { report(request.getString("do"), result.optString("error") + " " + result.optString("rule")) }
+        } catch (e: Throwable) {
+            null.also { report(request.getString("do"), e.javaClass.simpleName) }
+        }
+    }
+
+    /** Codes and classes only: a message may quote what was said. */
+    private fun report(what: String, why: String) = IrisLog.w("History", "$what failed: ${why.trim()}")
+
+    companion object {
+        private var one: KeptHistory? = null
+
+        /** The one history of the app. */
+        @Synchronized
+        fun of(context: Context): KeptHistory {
+            val directory = File(context.applicationContext.filesDir, "history")
+            return one?.takeIf { it.directory == directory } ?: KeptHistory(directory).also { one = it }
+        }
+    }
+}

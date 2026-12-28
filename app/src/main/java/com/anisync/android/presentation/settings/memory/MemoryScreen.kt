@@ -59,6 +59,7 @@ fun MemoryScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
     var newFact by rememberSaveable { mutableStateOf("") }
     var factDialog by rememberSaveable { mutableStateOf(false) }
+    var askHistory by rememberSaveable { mutableStateOf(false) }
     /** Why the last text was not taken. */
     var problem by rememberSaveable { mutableStateOf<Int?>(null) }
 
@@ -130,6 +131,31 @@ fun MemoryScreen(
                     Text(stringResource(it, MemoryDoc.MAX_BULLETS), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
             }
+        }
+
+        SettingsSectionLabel(stringResource(R.string.memory_section_history))
+        SettingsGroup {
+            SettingsItem(
+                icon = Icons.Outlined.Delete,
+                title = stringResource(R.string.memory_history_delete),
+                subtitle = stringResource(
+                    when (state.historyDeleted) {
+                        null -> R.string.memory_history_desc
+                        true -> R.string.memory_history_deleted
+                        false -> R.string.memory_history_delete_failed
+                    },
+                ),
+                onClick = { askHistory = true },
+            )
+        }
+        if (askHistory) {
+            com.anisync.android.presentation.settings.components.IrisDialog(
+                title = stringResource(R.string.memory_history_delete_title),
+                confirmLabel = stringResource(R.string.memory_history_delete), cancelLabel = stringResource(android.R.string.cancel),
+                confirmEnabled = true,
+                onConfirm = { askHistory = false; viewModel.deleteHistory() },
+                onDismiss = { askHistory = false },
+            ) { Text(stringResource(R.string.memory_history_delete_message)) }
         }
 
         SettingsSectionLabel(stringResource(R.string.memory_section_log))

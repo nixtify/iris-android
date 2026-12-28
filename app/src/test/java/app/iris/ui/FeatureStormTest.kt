@@ -187,7 +187,11 @@ class FeatureStormTest {
             "note question" to { say("Neue Notiz") },
             "delete confirmation" to { fill("Milch"); say("Lösche die Einkaufsliste") })
         flows.forEach { (flow, start) -> cancels.forEach { word ->
-            case("$flow / $word") {
+            // asked for a list, "egal" means: any one will do, so the entry goes to the usual one
+            if (flow == "list name question" && word == "Egal") case("$flow / $word") {
+                start(); say(word)
+                check("“$word” takes the usual list", !waiting() && open("Einkauf") == listOf("Hund")) { "${open("Einkauf")}" }
+            } else case("$flow / $word") {
                 start(); val before = store.all(EntryKind.LIST_ITEM).size + store.all(EntryKind.NOTE).size + store.all(EntryKind.REMINDER).size + store.all(EntryKind.TIMER).size
                 say(word)
                 val after = store.all(EntryKind.LIST_ITEM).size + store.all(EntryKind.NOTE).size + store.all(EntryKind.REMINDER).size + store.all(EntryKind.TIMER).size

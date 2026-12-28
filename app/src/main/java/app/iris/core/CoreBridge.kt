@@ -6,6 +6,7 @@ import app.iris.agent.AgentHttp
 import app.iris.agent.AgentParts
 import app.iris.agent.host.HostActions
 import app.iris.brain.BrainRuntime
+import app.iris.history.KeptHistory
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
 import app.iris.local.TimerSequence
@@ -94,6 +95,7 @@ object CoreBridge {
         val http = modelClientForTests?.let { AgentHttp(app, it) } ?: AgentHttp(app)
         val core = IrisCore(WatchedPhone(AndroidPhone(app, actions, rings)) { actions.turn })
         core.setHttp(http)
+        KeptHistory.of(app).store()?.let(core::setHistory)
         BrainFiles.dir(app)?.let { dir -> core.setBrain(dir.absolutePath, BrainFiles.library()) }
         AgentParts(core, http, actions).also { parts = it }
     }
