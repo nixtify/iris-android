@@ -204,6 +204,19 @@ Vorschau (Abschnitt 6), nicht als Vollbild.
   "Gestoppt, nichts geändert". Das ist eine Anzeige
   der App und keine Iris-Blase, denn feste Sätze von Iris gibt es nicht.
 
+**Gespräch ohne Hände** [neu: K1].
+
+- **Start.** Ist das Textfeld leer, steht am Platz von Senden der Gesprächsknopf (zwei Sprechblasen).
+- **Leiste.** Sie bleibt im Sprachmodus, auch während Iris antwortet, und sagt, was gerade gilt: die erkannten Wörter,
+  "Tippen zum Unterbrechen" oder "Mikrofon aus". Rechts steht Beenden (✕), sobald
+  Wörter erkannt sind an derselben Stelle "Jetzt senden".
+- **Mikrofon.** Es beendet hier nichts: Beim Zuhören schaltet es stumm (halb Gesagtes wird verworfen), stumm öffnet es
+  wieder, während der Antwort unterbricht es und hört zu. Stumm zeigt es das durchgestrichene Mikrofon.
+- **Ende.** ✕, eine Verabschiedung allein ("Tschüss", noch beantwortet), 10 Minuten Stille, Verlassen der App, eine
+  andere App nimmt den Ton. "Stopp" beendet es nicht, das Wort behält seine Bedeutung. Stille zeigt keinen Hinweis,
+  erst drei Fehler des Erkenners in Folge beenden mit Hinweis.
+- **Bildschirm** bleibt an, solange das Mikrofon nicht stumm ist.
+
 **Streaming ohne Springen** [neu: 0.6, noch auf dem heutigen Layout]. Aus dem Kreis wird in derselben Zeile die
 Blase; neuer Text kommt unten dazu. Die Liste ist von unten aufgebaut (`reverseLayout`, neueste Zeile Index 0)
 [Bestand] und schiebt Älteres nach oben, solange die Person der neuesten Zeile folgt (`followNewest`). Hat sie

@@ -95,7 +95,7 @@ private fun arcOffset(index: Int, count: Int, radius: Float): Offset {
  * closes the arc without choosing.
  */
 @Composable
-fun ShortcutMic(listening: Boolean, onClick: () -> Unit, onShortcut: (MicShortcut) -> Unit, modifier: Modifier = Modifier, onMenuOpen: () -> Unit = {}) {
+fun ShortcutMic(listening: Boolean, onClick: () -> Unit, onShortcut: (MicShortcut) -> Unit, modifier: Modifier = Modifier, onMenuOpen: () -> Unit = {}, muted: Boolean = false) {
     val settings = LocalAppSettings.current
     val choices by settings.micShortcuts.collectAsStateWithLifecycle()
     val tap by rememberUpdatedState(onClick)
@@ -118,7 +118,7 @@ fun ShortcutMic(listening: Boolean, onClick: () -> Unit, onShortcut: (MicShortcu
     fun show() { focused = -1; opened(); shown = true; open = true }
     fun choose(choice: MicShortcut) { open = false; focused = -1; pick(choice) }
 
-    val micLabel = stringResource(R.string.home_mic)
+    val micLabel = stringResource(if (muted) R.string.home_mic_muted else R.string.home_mic)
     val menuLabel = stringResource(R.string.mic_shortcuts_title)
     Box(
         modifier.size(MicSize).pointerInput(targets, reach) {
@@ -155,7 +155,7 @@ fun ShortcutMic(listening: Boolean, onClick: () -> Unit, onShortcut: (MicShortcu
             onLongClick(label = menuLabel) { show(); true }
         },
     ) {
-        FloatingMicButton(listening, onClick = {}, size = MicSize, menuActive = open && IrisMotion.level.decorates)
+        FloatingMicButton(listening, onClick = {}, size = MicSize, menuActive = open && IrisMotion.level.decorates, muted = muted)
         if (shown) Popup(alignment = Alignment.BottomEnd, onDismissRequest = { open = false }) {
             ShortcutMenu(choices, focused, expanded = open, onPick = ::choose, onClosed = { shown = false })
         }

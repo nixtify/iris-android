@@ -112,6 +112,11 @@ fun HomeScreen(
 
     val heard by viewModel.heard.collectAsStateWithLifecycle()
     val voiceSession by viewModel.voiceSession.collectAsStateWithLifecycle()
+    val inConversation by viewModel.conversation.on.collectAsStateWithLifecycle()
+    val muted by viewModel.conversation.muted.collectAsStateWithLifecycle()
+    // muted, the screen may go dark as usual: nobody is talking to it, and leaving it ends the conversation
+    app.iris.ui.conversation.KeepScreenOn(inConversation && !muted)
+    val startConversation = app.iris.ui.conversation.rememberConversationStart({ viewModel.startConversation(onProblem) }) { toasts.showToast(ToastType.ERROR, message = noPermissionMsg) }
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { viewModel.replanLocalEntries() }
     val draft = viewModel.draft
     val cloudsEnabled by settings.clarificationClouds.collectAsStateWithLifecycle()
@@ -306,6 +311,10 @@ fun HomeScreen(
                             voiceActive = voiceSession,
                             voiceReady = listening,
                             onSendNow = viewModel::sendNow,
+                            inConversation = inConversation,
+                            muted = muted,
+                            onStartConversation = startConversation,
+                            onEndConversation = viewModel::endConversation,
                             onTextChange = { viewModel.draft = it },
                             onSend = send,
                             style = navStyle,
@@ -318,7 +327,7 @@ fun HomeScreen(
                     mic = { m ->
                         ShortcutMic(
                             onShortcut = viewModel::openShortcut, onMenuOpen = viewModel::pauseInteraction,
-                            listening = listening,
+                            listening = listening, muted = muted,
                             modifier = m.graphicsLayer {
                                 val p = micIn.value
                                 if (!moves) { alpha = p; return@graphicsLayer }
