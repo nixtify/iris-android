@@ -1,11 +1,14 @@
 package com.anisync.android.presentation.settings.components
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -27,7 +30,6 @@ import com.anisync.android.presentation.settings.SettingsGroup
  *
  * The caller owns dismissal: have [onSelect] apply the value and close the sheet.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun <T> SettingsPickerSheet(
     title: String,
@@ -39,7 +41,28 @@ fun <T> SettingsPickerSheet(
     modifier: Modifier = Modifier,
     itemSubtitle: @Composable (T) -> String? = { null },
     itemLeading: (@Composable (T) -> Unit)? = null,
-) {
+) = SettingsSheet(title, onDismiss, modifier) {
+    SettingsGroup(
+        modifier = Modifier
+            .padding(horizontal = 16.dp)
+            .selectableGroup()
+    ) {
+        items.forEach { item ->
+            RadioSettingsItem(
+                title = itemLabel(item),
+                subtitle = itemSubtitle(item),
+                selected = item == selected,
+                onClick = { onSelect(item) },
+                leadingContent = itemLeading?.let { leading -> { leading(item) } },
+            )
+        }
+    }
+}
+
+/** A sheet that slides up over a settings page: a heading and below it the groups of [content]. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsSheet(title: String, onDismiss: () -> Unit, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val sheetState = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
@@ -66,21 +89,8 @@ fun <T> SettingsPickerSheet(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            SettingsGroup(
-                modifier = Modifier
-                    .padding(horizontal = 16.dp)
-                    .selectableGroup()
-            ) {
-                items.forEach { item ->
-                    RadioSettingsItem(
-                        title = itemLabel(item),
-                        subtitle = itemSubtitle(item),
-                        selected = item == selected,
-                        onClick = { onSelect(item) },
-                        leadingContent = itemLeading?.let { leading -> { leading(item) } },
-                    )
-                }
-            }
+            // the heading stays; a list longer than the screen scrolls below it
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), content = content)
         }
     }
 }
