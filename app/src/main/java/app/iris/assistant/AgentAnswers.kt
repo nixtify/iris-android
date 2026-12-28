@@ -98,6 +98,9 @@ internal class AgentAnswers(
     /** A new line of the user begins; the model's answer to it grows in [text]. */
     fun begin(text: AgentText) { failure = null; notice = null; heard = emptyList(); unheard = emptyList(); this.text = text; view = LineView(); clock.line() }
 
+    /** The user deleted all conversations while this line ran: nothing of it is written down any more. */
+    val deletedMeanwhile: Boolean get() = kept.deletions != era
+
     /** When this conversation began. */
     val beganAt: Long get() = clock.beganAt
 
@@ -438,7 +441,7 @@ internal class AgentAnswers(
     fun remember(reply: Reply) {
         questions.said(reply.asks)
         // the user deleted the conversations while this line ran: a yes to what it asks would send them once more
-        if (kept.deletions != era) reply.asks?.let(questions::cancel)
+        if (deletedMeanwhile) reply.asks?.let(questions::cancel)
         clock.answered()
         val place = said ?: return
         said = null

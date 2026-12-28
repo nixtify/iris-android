@@ -229,8 +229,11 @@ class Assistant internal constructor(
         conv.phoneAnswered = log.route == "local"
         // what she said on the way stands in the chat, so it stands in the log too, held back like the answer; the model is told the answer only
         val loggedTurn = Privacy.answer(log.skills, (agent.interims() + reply.told).joinToString(" "))
-        SharedTurns.add(if (log.route == "ai") TurnRoute.CLOUD else TurnRoute.LOCAL, loggedInput, loggedReply)
-        ConversationLog.append(context, ConversationLogFormat.entry(System.currentTimeMillis(), lang, log.route, log.reason.trim(), log.skill, loggedInput, loggedTurn, netInfo))
+        // what was deleted while the line ran does not come back through the recent turns or the log
+        if (!agent.deletedMeanwhile) {
+            SharedTurns.add(if (log.route == "ai") TurnRoute.CLOUD else TurnRoute.LOCAL, loggedInput, loggedReply)
+            ConversationLog.append(context, ConversationLogFormat.entry(System.currentTimeMillis(), lang, log.route, log.reason.trim(), log.skill, loggedInput, loggedTurn, netInfo))
+        }
         // Which way the turn went and why, for a shared log: no question, no answer.
         IrisLog.d("Assistant", "turn route=${log.route} reason=${log.reason.trim()} skill=${log.skill} path=${log.netPath} plan=${log.netPlan} ai_on=${LumoPreferences.isEnabled(context)}" +
             " sending_allowed=${AiConsent.given(context)} provider=${IrisCloudPreferences.provider(context)}" +

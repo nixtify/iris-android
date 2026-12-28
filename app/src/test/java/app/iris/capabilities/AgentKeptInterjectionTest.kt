@@ -13,6 +13,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.stypox.dicio.iris.memory.ConversationLog
+import org.stypox.dicio.iris.memory.SharedTurns
+import org.stypox.dicio.iris.memory.Turn
 
 /** What the user says into a running turn is kept too: between the question and its answer, for the chat and for the model. */
 @RunWith(RobolectricTestRunner::class)
@@ -20,7 +23,10 @@ import org.robolectric.annotation.Config
 class AgentKeptInterjectionTest {
     private val stage = WorkStage()
 
-    @After fun tearDown() = stage.close()
+    @After fun tearDown() {
+        ConversationLog.clear(stage.context); ConversationLog.setEnabled(stage.context, false)
+        stage.close()
+    }
 
     private fun kept() = runBlocking {
         val history = KeptHistory.of(stage.context)
@@ -46,5 +52,21 @@ class AgentKeptInterjectionTest {
         val next = model.messages()
         assertTrue(next, listOf("Akku?", "Und sag es kurz", "80 Prozent.", "Danke").map(next::indexOf).let { it == it.sorted() && it.first() >= 0 })
         assertEquals(all, kept().take(3))
+    }
+
+    @Test fun whatWasDeletedDuringATurnDoesNotComeBack() = with(stage) {
+        open("battery.show")
+        ConversationLog.setEnabled(context, true); ConversationLog.clear(context); SharedTurns.clear()
+        model.calls(BATTERY)
+        starts("Wie voll ist der Akku?", "battery.show")
+        chat.send("Und sag es kurz")
+        goOn()
+        assertTrue(runBlocking { KeptHistory.of(context).deleteAll() })
+        model.says("80 Prozent.")
+        hold.countDown(); quiet()
+        goOn()
+        assertEquals(emptyList<Pair<Boolean, String>>(), kept())
+        assertEquals(0, ConversationLog.read(context).size)
+        assertEquals(emptyList<Turn>(), SharedTurns.recent())
     }
 }
