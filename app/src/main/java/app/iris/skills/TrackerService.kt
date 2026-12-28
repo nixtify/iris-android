@@ -9,6 +9,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
+import java.util.WeakHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.max
@@ -51,7 +52,7 @@ sealed interface TrackerData<out T> {
  * The shows are drawn as a list with covers; tapping one opens the tracker's own page for it (the web address the tracker
  * reports, which the tracker app handles itself).
  *
- * The capabilities share one, because it counts the changes of the last hour.
+ * The changes of the last hour are counted for the whole app, whoever made them: the answers without the AI have a service of their own.
  */
 @Singleton
 class TrackerService @Inject constructor(@ApplicationContext private val context: Context) {
@@ -130,7 +131,7 @@ class TrackerService @Inject constructor(@ApplicationContext private val context
     // --- contract v2: capabilities, calendar with history, permissioned actions -----------------------
 
     @Volatile private var caps: Pair<TrackerContract.Capabilities, Long>? = null
-    private val writes = TrackerContract.RateLimiter()
+    private val writes = synchronized(limits) { limits.getOrPut(context.applicationContext ?: context) { TrackerContract.RateLimiter() } }
 
     /** What this tracker version offers; v1 (read only) when it does not answer. Cached for five minutes. */
     suspend fun capabilities(): TrackerContract.Capabilities {
@@ -154,6 +155,9 @@ class TrackerService @Inject constructor(@ApplicationContext private val context
         androidx.core.content.ContextCompat.checkSelfPermission(context, it) == android.content.pm.PackageManager.PERMISSION_GRANTED
     } == true
 
+    /** As [writeBlocker], for the request to load the lists again, which not every version takes. */
+    suspend fun refreshBlocker(): String? = writeBlocker() ?: "unsupported".takeUnless { capabilities().refresh }
+
     /** The reason key (see [TrackerContract.refusal]) if a write cannot even be tried, else null. */
     suspend fun writeBlocker(): String? = when {
         !available -> "no_app"
@@ -165,8 +169,7 @@ class TrackerService @Inject constructor(@ApplicationContext private val context
 
     /** Carries out one confirmed action. Returns null on success or a reason key. Only a show number and one value ever leave Iris. */
     suspend fun perform(action: TrackerContract.Action): String? {
-        writeBlocker()?.let { return it }
-        if (action == TrackerContract.Action.Refresh && !capabilities().refresh) return "unsupported"
+        (if (action == TrackerContract.Action.Refresh) refreshBlocker() else writeBlocker())?.let { return it }
         if (!writes.tryAcquire()) return "rate_limit"
         val authority = authority() ?: return "no_app"
         val (method, extras) = when (action) {
@@ -393,5 +396,8 @@ class TrackerService @Inject constructor(@ApplicationContext private val context
 
         /** Packages known to offer the interface; their authority is "<package>.tracker". */
         val KNOWN_PACKAGES = listOf("app.kiyori", "app.kiyori.debug", "com.axiel7.anihyou", "com.axiel7.anihyou.debug")
+
+        /** One for each app context, of which there is one, but for tests. */
+        private val limits = WeakHashMap<Context, TrackerContract.RateLimiter>()
     }
 }
