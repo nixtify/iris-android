@@ -427,6 +427,9 @@
     <string name="home_conversation_end">End the conversation</string>
     <string name="home_conversation_answering">Tap to interrupt</string>
     <string name="home_conversation_muted">Microphone off</string>
+    <string name="home_conversation_held">Waiting until it is quiet</string>
+    <string name="home_conversation_first">What you say goes to your speech recognition (%1$s). The microphone stays open until you end the conversation.</string>
+    <string name="home_conversation_begin">Start</string>
     <string name="home_mic_muted">Microphone off, tap to talk</string>
     <!-- What ends a conversation when it is said on its own. Both languages at once: whoever talks may not use the language of the phone. -->
     <string-array name="conversation_farewells" translatable="false">

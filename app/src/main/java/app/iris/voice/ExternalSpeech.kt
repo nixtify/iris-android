@@ -98,21 +98,20 @@ class SpeechInput @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
     @Volatile private var current: SpeechRecognizer? = null
-    /** Ends the running session with the words heard so far; used when the recogniser does not answer a stop. */
-    @Volatile private var giveUp: Runnable? = null
+    /** Told when the running session was asked to stop, so that it does not wait for ever for the answer. */
+    @Volatile private var stopped: (() -> Unit)? = null
 
     /** True when some recogniser exists on the phone. */
     fun isReady(): Boolean = SpeechChoice.recognizers(context).isNotEmpty()
 
-    /** Asks the recogniser to finish. One that says nothing back for [STOP_GRACE_MS] is not waited for: the words heard so far are the result. */
+    /**
+     * Asks the recogniser to finish. One that says nothing for [STOP_GRACE_MS], or goes on for [STOP_MAX_MS], is not waited for: the words
+     * heard so far are the result.
+     */
     fun stop() {
         val r = current ?: return
-        val overdue = giveUp
-        val main = android.os.Handler(android.os.Looper.getMainLooper())
-        main.post {
-            runCatching { r.stopListening() }
-            overdue?.let { main.postDelayed(it, STOP_GRACE_MS) }
-        }
+        val session = stopped
+        android.os.Handler(android.os.Looper.getMainLooper()).post { runCatching { r.stopListening() }; session?.invoke() }
     }
 
     fun listen(pauseSeconds: Float? = null): Flow<SttEvent> = callbackFlow {
@@ -125,10 +124,16 @@ class SpeechInput @Inject constructor(
         fun ms() = android.os.SystemClock.elapsedRealtime() - t0
         fun release() { runCatching { rec?.cancel() }; runCatching { rec?.destroy() }; if (current === rec) current = null; rec = null }
         fun end(event: SttEvent) { if (finished) return; finished = true; trySend(event); close() }
-        giveUp = Runnable {
-            if (!finished) IrisLog.d("Speech", "no result ${STOP_GRACE_MS} ms after the stop, taking what was heard")
+        var stopAt = 0L
+        val overdue = Runnable {
+            if (!finished) IrisLog.d("Speech", "no result after the stop, taking what was heard")
             end(if (soFar.isBlank()) SttEvent.NoSpeech else SttEvent.Final(soFar))
         }
+        fun await() {
+            main.removeCallbacks(overdue)
+            main.postDelayed(overdue, minOf(STOP_GRACE_MS, stopAt + STOP_MAX_MS - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0))
+        }
+        stopped = { if (stopAt == 0L) stopAt = android.os.SystemClock.elapsedRealtime(); await() }
         lateinit var begin: () -> Unit
         begin = {
             release()
@@ -145,7 +150,7 @@ class SpeechInput @Inject constructor(
                     override fun onRmsChanged(rmsdB: Float) {}
                     override fun onBufferReceived(buffer: ByteArray?) {}
                     override fun onEndOfSpeech() { IrisLog.d("Speech", "speech ended at ${ms()} ms") }
-                    override fun onPartialResults(partial: Bundle?) { partial?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let { soFar = it; trySend(SttEvent.Partial(it)) } }
+                    override fun onPartialResults(partial: Bundle?) { partial?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let { soFar = it; trySend(SttEvent.Partial(it)); if (stopAt != 0L) await() } }
                     override fun onEvent(eventType: Int, params: Bundle?) {}
                     override fun onResults(results: Bundle?) {
                         val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
@@ -178,10 +183,11 @@ class SpeechInput @Inject constructor(
             }
         }
         main.post { begin() }
-        awaitClose { main.post { finished = true; release() } }
+        awaitClose { main.post { finished = true; main.removeCallbacks(overdue); release() } }
     }.flowOn(Dispatchers.Main)
 
     private companion object {
         const val STOP_GRACE_MS = 3_000L
+        const val STOP_MAX_MS = 8_000L
     }
 }

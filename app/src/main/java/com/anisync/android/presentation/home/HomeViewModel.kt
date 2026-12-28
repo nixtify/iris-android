@@ -39,7 +39,7 @@ class HomeViewModel @Inject constructor(
     history: app.iris.history.ChatHistory = app.iris.history.NoHistory,
     private val topics: app.iris.history.Topics = app.iris.history.NoTopics,
 ) : ViewModel() {
-    private val focus = app.iris.voice.ListenFocus(appContext) { giveWay() }
+    private val focus = app.iris.voice.ListenFocus(appContext, lost = ::giveWay, interrupted = ::hold, back = ::release)
     /** A conversation without hands: started once, Iris listens again after every answer. */
     val conversation = Conversation({ appContext.resources.getStringArray(com.anisync.android.R.array.conversation_farewells).toList() }, android.os.SystemClock::elapsedRealtime)
     /** Tells the assistant, which the chat and the assistant window share, which of them speaks. */
@@ -105,6 +105,8 @@ class HomeViewModel @Inject constructor(
         endAnswer()
         voice.stop()
         conversation.unmute()
+        // a tap while something else speaks: the user wants to speak anyway, with the focus asked for anew
+        if (conversation.isHeld) { conversation.release(); focus.give() }
         // Voice mode has priority over typing: whatever was typed is dropped.
         draft = ""
         listenJob = viewModelScope.launch {
@@ -119,7 +121,8 @@ class HomeViewModel @Inject constructor(
         toggleListening(onProblem)
     }
 
-    fun endConversation() = stopVoice()
+    /** ✕: she is silent from here on, also about a tick that is still being carried out. */
+    fun endConversation() { doings++; stopVoice() }
 
     /** What was half said is dropped; the conversation and a question she asked stay. */
     private fun mute() {
@@ -134,11 +137,29 @@ class HomeViewModel @Inject constructor(
         focus.give()
     }
 
-    /** Listens for what comes next, unless that is already under way. */
+    /** Ticks whose answer is still to be said: the microphone stays closed, or she would hear herself. */
+    private var ticking = 0
+
+    /** Listens for what comes next, unless that is already under way or has to wait. */
     private fun listenAgain() {
         val problem = voiceErrorHandler ?: return
-        if (conversation.isMuted || listenJob?.isActive == true) return
-        listenJob = viewModelScope.launch { runVoice(problem) }
+        if (ticking > 0 || conversation.isMuted || conversation.isHeld || listenJob?.isActive == true) return
+        val previous = listenJob
+        // a listening that was just cancelled clears its state first, or it would clear that of the new one
+        listenJob = viewModelScope.launch { previous?.join(); runVoice(problem) }
+    }
+
+    /** A call, an alarm or navigation speaks: nothing of it may arrive as a request. */
+    private fun hold() {
+        if (!conversation.isOn) return
+        conversation.hold()
+        if (_listening.value || _voiceSession.value) closeMicrophone()
+    }
+
+    private fun release() {
+        if (!conversation.isHeld) return
+        conversation.release()
+        listenAgain()
     }
 
     /** Stops listening without ending the conversation or closing a question. */
@@ -175,6 +196,7 @@ class HomeViewModel @Inject constructor(
         endTalk()
         // Ending the voice conversation while Iris waited for an answer dismisses that question (timers and entries stay).
         assistant.cancelOpenQuestion(window)
+        _listening.value = false
         _voiceSession.value = false
     }
 
@@ -235,8 +257,9 @@ class HomeViewModel @Inject constructor(
                     if (again) delay(Conversation.RESTART_MS) else failure?.let(onProblem)
                 }
             }
-            if (!conversation.isMuted) endTalk()
+            if (!conversation.isMuted && !conversation.isHeld) endTalk()
         } finally {
+            _listening.value = false
             _voiceSession.value = false
         }
     }
@@ -451,13 +474,15 @@ class HomeViewModel @Inject constructor(
         val written = app.iris.agent.AgentText()
         val tick = assistant.confirm(id, written) ?: return
         val line = Line(nextId++, Speaker.IRIS, "", fresh = true).also { it.working = true }
-        val talks = conversation.isOn || asked && lastInputWasVoice && listenJob?.isActive == true
+        val inTalk = conversation.isOn
+        val talks = inTalk || asked && lastInputWasVoice && listenJob?.isActive == true
         val before = answerJob
         // In a conversation the microphone stays closed until her answer to the tick is said, or she would hear herself.
         if (conversation.isOn) closeMicrophone()
         if (asked) answeredByHand()
         val then = doings
         fun appear() { if (line !in lines) lines.add(lines.indexOfLast { it.id < line.id } + 1, line) }
+        if (inTalk) ticking++
         viewModelScope.launch {
             // seen as soon as it is there, but heard only after what is being read, and not over something newer
             val aloud = voice.followLater(written) { before?.join(); doings == then && !_voiceSession.value }
@@ -465,13 +490,23 @@ class HomeViewModel @Inject constructor(
             // until the action is carried out, the panel says that it will be
             val ring = launch { tick.done.await(); appear(); assistant.status.collect { line.status = it.takeIf { doings == then } } }
             val writer = launch { aloud.shown.collect { if (it.now.begun) { appear(); grow(line, it) } } }
-            val reply = try { assistant.respond(tick, window) } catch (e: CancellationException) { throw e } catch (e: Exception) { failed(e) }
-            ring.cancel(); writer.cancel()
-            if (reply == null) { lines.remove(line); reading.cancel(); if (conversation.isOn && doings == then) listenAgain(); return@launch }
-            appear()
-            settle(line, reply, written, aloud, talks, sendAgain = null)
-            reading.join()
-            if (talks && doings == then && (conversation.isOn || assistant.listensOn)) listenAgain()
+            try {
+                val reply = try { assistant.respond(tick, window) } catch (e: CancellationException) { throw e } catch (e: Exception) { failed(e) }
+                ring.cancel(); writer.cancel()
+                if (reply == null) { lines.remove(line); reading.cancel() } else {
+                    appear()
+                    settle(line, reply, written, aloud, talks, sendAgain = null)
+                    reading.join()
+                }
+                if (inTalk) ticking--
+                if (doings != then) return@launch
+                // in a conversation its own rules decide, a goodbye or music started meanwhile end it here too
+                if (inTalk) { if (conversation.answered()) listenAgain() else if (!conversation.isOn) focus.give() }
+                else if (reply != null && talks && assistant.listensOn) listenAgain()
+            } catch (e: CancellationException) {
+                if (inTalk) ticking--
+                throw e
+            }
         }
     }
 

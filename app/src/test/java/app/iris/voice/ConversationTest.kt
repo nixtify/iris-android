@@ -61,6 +61,17 @@ class ConversationTest {
         assertTrue("the time with the microphone off does not count", talk.silence(2_000))
     }
 
+    @Test fun heldSheWaitsAndTheWaitIsNotQuiet() {
+        talk.hold()
+        assertFalse(talk.answered())
+        assertTrue(talk.isOn)
+        now = Conversation.QUIET_MS * 2
+        talk.release()
+        assertTrue(talk.silence(2_000))
+        talk.mute(); talk.hold()
+        assertFalse("muted, nothing has to be held", talk.isHeld)
+    }
+
     @Test fun theEndTakesTheMuteWithIt() {
         talk.mute(); talk.end()
         assertFalse(talk.isMuted)

@@ -125,6 +125,8 @@ fun FloatingComposer(
     inConversation: Boolean = false,
     /** In a conversation: the microphone is off until it is tapped. */
     muted: Boolean = false,
+    /** In a conversation: something else speaks, and Iris waits. */
+    held: Boolean = false,
     /** Starts one; the button stands where Send is while the field is empty. Null hides it. */
     onStartConversation: (() -> Unit)? = null,
     onEndConversation: () -> Unit = {},
@@ -167,7 +169,7 @@ fun FloatingComposer(
             label = "composer-mode",
         ) { voice ->
             if (voice) {
-                VoiceLine(heard = if (voiceActive) text else "", ready = voiceReady, answering = !voiceActive, muted = muted, onSendNow = onSendNow, onEnd = onEndConversation.takeIf { inConversation })
+                VoiceLine(heard = if (voiceActive) text else "", ready = voiceReady, answering = !voiceActive, muted = muted, held = held, onSendNow = onSendNow, onEnd = onEndConversation.takeIf { inConversation })
             } else Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -194,9 +196,11 @@ fun FloatingComposer(
                         modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
                     )
                 }
+                // The button of a conversation stands where Send was: a second tap on Send must not start one and cut the answer off.
+                var sentAt by remember { androidx.compose.runtime.mutableLongStateOf(Long.MIN_VALUE / 2) }
                 // Fixed slot so the field never jumps while the send button comes and goes.
                 Box(modifier = Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                    if (onStartConversation != null && text.isBlank()) androidx.compose.material3.IconButton(onClick = onStartConversation, modifier = Modifier.size(40.dp)) {
+                    if (onStartConversation != null && text.isBlank()) androidx.compose.material3.IconButton(onClick = { if (android.os.SystemClock.uptimeMillis() - sentAt > 600) onStartConversation() }, modifier = Modifier.size(40.dp)) {
                         Icon(Icons.Outlined.Forum, contentDescription = stringResource(R.string.home_conversation_start), tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
                     }
                     androidx.compose.animation.AnimatedVisibility(
@@ -204,7 +208,7 @@ fun FloatingComposer(
                         enter = if (moves) scaleIn(IrisMotion.bouncySpring(0.6f)) + fadeIn() else fadeIn(fade),
                         exit = if (moves) scaleOut() + fadeOut() else fadeOut(fade),
                     ) {
-                        androidx.compose.material3.FilledIconButton(onClick = onSend, modifier = Modifier.size(40.dp)) {
+                        androidx.compose.material3.FilledIconButton(onClick = { sentAt = android.os.SystemClock.uptimeMillis(); onSend() }, modifier = Modifier.size(40.dp)) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.Send,
                                 contentDescription = stringResource(R.string.home_send),
@@ -223,7 +227,7 @@ fun FloatingComposer(
  * it is, then the words as they are understood (the newest stay visible). The microphone button carries the animation.
  */
 @Composable
-private fun VoiceLine(heard: String, ready: Boolean, answering: Boolean = false, muted: Boolean = false, onSendNow: (() -> Unit)? = null, onEnd: (() -> Unit)? = null) {
+private fun VoiceLine(heard: String, ready: Boolean, answering: Boolean = false, muted: Boolean = false, held: Boolean = false, onSendNow: (() -> Unit)? = null, onEnd: (() -> Unit)? = null) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -234,6 +238,7 @@ private fun VoiceLine(heard: String, ready: Boolean, answering: Boolean = false,
         Text(
             text = when {
                 muted -> stringResource(R.string.home_conversation_muted)
+                held -> stringResource(R.string.home_conversation_held)
                 answering -> stringResource(R.string.home_conversation_answering)
                 !ready -> stringResource(R.string.home_voice_starting)
                 words.isEmpty() -> stringResource(R.string.home_listening_hint)

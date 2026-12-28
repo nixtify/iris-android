@@ -114,6 +114,7 @@ fun HomeScreen(
     val voiceSession by viewModel.voiceSession.collectAsStateWithLifecycle()
     val inConversation by viewModel.conversation.on.collectAsStateWithLifecycle()
     val muted by viewModel.conversation.muted.collectAsStateWithLifecycle()
+    val held by viewModel.conversation.held.collectAsStateWithLifecycle()
     // muted, the screen may go dark as usual: nobody is talking to it, and leaving it ends the conversation
     app.iris.ui.conversation.KeepScreenOn(inConversation && !muted)
     val startConversation = app.iris.ui.conversation.rememberConversationStart({ viewModel.startConversation(onProblem) }) { toasts.showToast(ToastType.ERROR, message = noPermissionMsg) }
@@ -313,6 +314,7 @@ fun HomeScreen(
                             onSendNow = viewModel::sendNow,
                             inConversation = inConversation,
                             muted = muted,
+                            held = held,
                             onStartConversation = startConversation,
                             onEndConversation = viewModel::endConversation,
                             onTextChange = { viewModel.draft = it },

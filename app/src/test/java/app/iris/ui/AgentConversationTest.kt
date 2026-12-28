@@ -3,6 +3,8 @@ package app.iris.ui
 import android.app.Application
 import android.content.ComponentName
 import android.content.IntentFilter
+import android.media.AudioAttributes
+import android.media.AudioManager
 import android.os.Bundle
 import android.speech.RecognitionService
 import android.speech.SpeechRecognizer
@@ -12,6 +14,7 @@ import app.iris.assistant.Assistant
 import app.iris.assistant.VoiceOutput
 import app.iris.capabilities.HiltTestApp
 import app.iris.local.EntryKind
+import app.iris.local.LocalEntry
 import app.iris.local.LocalStore
 import app.iris.voice.SpeechInput
 import app.iris.voice.conversation.Conversation
@@ -19,6 +22,7 @@ import com.anisync.android.data.AppSettings
 import com.anisync.android.presentation.home.HomeViewModel
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -188,6 +192,121 @@ class AgentConversationTest {
         pass(5_000)
         assertEquals("sent once", 2, chat.lines.size)
         assertEquals("Habe ich morgen Zeit?", chat.lines.first().text)
+    }
+
+    private val note = "Zahlencode Fahrradschloss"
+    private val audio get() = shadowOf(context.getSystemService(AudioManager::class.java))
+    private fun focus(change: Int) { audio.lastAudioFocusRequest.listener.onAudioFocusChange(change); goOn() }
+
+    /** She was asked to delete a note, has asked back and listens for the answer. The id of the question and the recogniser that listens. */
+    private fun asksBack(): Pair<String, SpeechRecognizer> {
+        store.put(LocalEntry(kind = EntryKind.NOTE, title = note))
+        val first = starts()
+        model.calls("note_remove" to JSONObject().put("text", note))
+        first.says("Lösch die Notiz mit dem Fahrradschloss")
+        until("asks") { chat.preview.value != null && chat.lines.none { it.working } }
+        goOn(); while (voice.now != null) { voice.finishes(); goOn() }
+        val second = listensAgain(first)
+        shadowOf(second).triggerOnReadyForSpeech(Bundle()); goOn()
+        return chat.preview.value!!.question.id to second
+    }
+
+    @Test fun endedAfterATickTheMicrophoneStaysClosed() {
+        val (id, ear2) = asksBack()
+        val pen = model.writes()
+        chat.confirmQuestion(id)
+        until("Iris works on the tick") { model.asked.size == 2 }
+        chat.endConversation(); goOn()
+        pen.write("Ist gelöscht. Noch etwas?"); pen.done()
+        answered("Ist gelöscht. Noch etwas?")
+        staysClosed(ear2)
+        assertFalse(chat.listening.value || chat.voiceSession.value)
+    }
+
+    @Test fun musicStartedWhileATickIsAnsweredEndsIt() {
+        val (id, ear2) = asksBack()
+        val pen = model.writes()
+        chat.confirmQuestion(id)
+        until("Iris works on the tick") { model.asked.size == 2 }
+        focus(AudioManager.AUDIOFOCUS_LOSS)
+        pen.write("Ist gelöscht."); pen.done()
+        answered("Ist gelöscht.")
+        until("ends") { !chat.conversation.isOn }
+        staysClosed(ear2)
+    }
+
+    @Test fun anotherQuestionDismissedDoesNotOpenTheMicrophoneUnderATick() {
+        val (id, ear2) = asksBack()
+        val pen = model.writes()
+        chat.confirmQuestion(id)
+        until("Iris works on the tick") { model.asked.size == 2 }
+        chat.cancelQuestion("another")
+        staysClosed(ear2)
+        pen.write("Ist gelöscht."); pen.done()
+        answered("Ist gelöscht.")
+        listensAgain(ear2)
+    }
+
+    @Test fun theQuestionDismissedWhileSheListensLeavesTheBarListening() {
+        val (id, ear2) = asksBack()
+        chat.cancelQuestion(id)
+        val third = listensAgain(ear2)
+        third.begins("Was steht morgen an")
+        assertTrue(chat.voiceSession.value && chat.listening.value)
+        assertEquals("Was steht morgen an", chat.heard.value)
+    }
+
+    @Test fun endedRightAfterASilenceTheButtonWorksAgain() {
+        val first = starts()
+        shadowOf(first).triggerOnReadyForSpeech(Bundle()); pass(5_000)
+        shadowOf(first).triggerOnError(SpeechRecognizer.ERROR_SPEECH_TIMEOUT)
+        ShadowLooper.idleMainLooper()
+        chat.endConversation()
+        goOn()
+        assertFalse(chat.listening.value || chat.voiceSession.value)
+        chat.toggleListening { problems += it }
+        val second = listensAgain(first)
+        shadowOf(second).triggerOnReadyForSpeech(Bundle()); goOn()
+        assertTrue(chat.listening.value)
+    }
+
+    @Test fun whatSpeaksForAWhileDoesNotArriveAsARequest() {
+        val first = starts()
+        shadowOf(first).triggerOnReadyForSpeech(Bundle()); goOn()
+        audio.setActivePlaybackConfigurationsFor(listOf(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE).build()), false)
+        focus(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
+        assertTrue(chat.conversation.isOn && chat.conversation.isHeld)
+        assertFalse(chat.listening.value)
+        shadowOf(first).triggerOnResults(words("In zweihundert Metern rechts abbiegen"))
+        staysClosed(first)
+        assertTrue(chat.lines.isEmpty())
+        audio.setActivePlaybackConfigurationsFor(emptyList(), false)
+        focus(AudioManager.AUDIOFOCUS_GAIN)
+        listensAgain(first)
+        assertFalse(chat.conversation.isHeld)
+    }
+
+    /** Some recognisers ask for the focus themselves to open the microphone. */
+    @Test fun aFocusTakenWithNothingToHearDoesNotStopHerListening() {
+        val first = starts()
+        shadowOf(first).triggerOnReadyForSpeech(Bundle()); goOn()
+        focus(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
+        assertFalse(chat.conversation.isHeld)
+        assertTrue(chat.listening.value)
+    }
+
+    @Test fun sendNowWaitsWhileTheRecogniserStillWritesButNotForEver() {
+        val first = starts()
+        first.begins("Habe ich")
+        model.says("Ja.")
+        chat.sendNow(); goOn()
+        for (more in listOf("Habe ich morgen", "Habe ich morgen Zeit")) {
+            pass(2_000); shadowOf(first).triggerOnPartialResults(words(more)); goOn()
+            assertTrue("still writing: $more", chat.lines.isEmpty())
+        }
+        repeat(4) { pass(1_000); shadowOf(first).triggerOnPartialResults(words("Habe ich morgen Zeit und so weiter")) }
+        answered("Ja.")
+        assertEquals("Habe ich morgen Zeit und so weiter", chat.lines.first().text)
     }
 
     @Test fun itsOwnButtonEndsIt() {

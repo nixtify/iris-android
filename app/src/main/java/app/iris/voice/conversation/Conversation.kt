@@ -5,7 +5,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * The rules of a conversation without hands: it is started once, then Iris listens again after every answer, unless the microphone is muted.
+ * The rules of a conversation without hands: it is started once, then Iris listens again after every answer, unless the microphone is muted
+ * or the conversation is held because something else speaks.
  * It ends with its button, with a farewell said on its own, after [QUIET_MS] without a word, or when the recogniser fails [MAX_FAILURES]
  * times in a row. Nothing of Android is here, so that the rules are tested as they are.
  */
@@ -18,16 +19,30 @@ class Conversation(farewells: () -> Collection<String>, private val now: () -> L
     /** The conversation goes on, but the microphone stays closed until it is unmuted. */
     val muted: StateFlow<Boolean> = _muted.asStateFlow()
     val isMuted: Boolean get() = _muted.value
+    private val _held = MutableStateFlow(false)
+    /** A call, an alarm or another voice is heard: Iris does not listen until it is over. */
+    val held: StateFlow<Boolean> = _held.asStateFlow()
+    val isHeld: Boolean get() = _held.value
 
     private var quietSince = 0L
     private var failures = 0
     /** The answer that is being given is the last one. */
     private var closing = false
 
-    fun start() { quietSince = now(); failures = 0; closing = false; _muted.value = false; _on.value = true }
-    fun end() { _on.value = false; _muted.value = false }
+    fun start() { quietSince = now(); failures = 0; closing = false; _muted.value = false; _held.value = false; _on.value = true }
+    fun end() { _on.value = false; _muted.value = false; _held.value = false }
 
-    fun mute() { if (isOn) _muted.value = true }
+    fun mute() { if (isOn) { _muted.value = true; _held.value = false } }
+
+    fun hold() { if (isOn && !isMuted) _held.value = true }
+
+    /** What held the conversation is over, or the user wants to speak anyway: the time it took does not count as quiet. */
+    fun release() {
+        if (!isHeld) return
+        quietSince = now()
+        failures = 0
+        _held.value = false
+    }
 
     /** The microphone is open again: what was quiet while it was closed does not count. */
     fun unmute() {
@@ -47,7 +62,7 @@ class Conversation(farewells: () -> Collection<String>, private val now: () -> L
     fun answered(): Boolean {
         if (closing) end()
         quietSince = now()
-        return isOn && !isMuted
+        return isOn && !isMuted && !isHeld
     }
 
     /** A listening of [lasted] milliseconds ended without words. Whether to listen again. */
