@@ -3,13 +3,18 @@
 package app.iris.ui.library
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -24,6 +29,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -38,11 +48,21 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.iris.local.EntryKind
+import app.iris.notes.NotesList
+import app.iris.notes.NotesOver
+import app.iris.notes.NotesSearch
+import app.iris.notes.NotesSelection
+import app.iris.notes.NotesView
+import app.iris.notes.PathBar
+import app.iris.notes.title
 import app.iris.ui.header.CollapsibleHeaderLayout
 import app.iris.ui.header.CollapsibleHeaderState
 import app.iris.ui.header.PageHeader
+import app.iris.ui.header.PageHeaderHeight
 import app.iris.ui.header.PageTitle
 import app.iris.ui.header.headerStrip
+import app.iris.ui.header.rememberCollapsibleHeaderState
+import app.iris.ui.motion.IrisMotion
 import com.anisync.android.R
 import com.anisync.android.presentation.home.cards.entryIcon
 import com.anisync.android.presentation.home.heroLook
@@ -59,14 +79,16 @@ internal val LazyListState.atStart: Boolean get() = firstVisibleItemIndex == 0 &
  * What the pages of a menu share: the header in the colour of the page, which gives way to the list, and the tabs below it, which
  * always stay. Only the [page] under them changes.
  *
- * @param open how many entries of a kind are still open, null when that is not known.
+ * @param open how many entries of a kind are still open. The notes count for themselves.
+ * @param notes the page of the notes, which goes on into folders and has more to it than the others. Null in a menu without them.
  * @param page gets the space header and tabs cover at the top.
  */
 @Composable
 internal fun LibraryFrame(
     kinds: List<EntryKind>,
     kind: EntryKind,
-    open: (EntryKind) -> Int?,
+    open: (EntryKind) -> Int,
+    notes: NotesView?,
     header: CollapsibleHeaderState,
     statusBar: Dp,
     onBack: () -> Unit,
@@ -74,17 +96,56 @@ internal fun LibraryFrame(
     page: @Composable (EntryKind, Dp) -> Unit,
 ) {
     val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-    CollapsibleHeaderLayout(
-        header,
-        header = { collapsed ->
-            val (accent, shape) = heroLook(kind)
-            val count = open(kind)
-            PageHeader(PageTitle(stringResource(kindLabel(kind)), count?.let { pluralStringResource(R.plurals.library_entry_count, it, it) }.orEmpty(), entryIcon(kind), accent, shape), collapsed, statusBar, onBack, Modifier.testTag("library-header"))
-        },
-        belowHeader = { KindTabs(kinds, kind, onKind) },
-        belowHeight = TabHeight,
-    ) { top ->
-        AnimatedContent(targetState = kind, transitionSpec = { fadeIn(fade) togetherWith fadeOut(fade) }, label = "library-tab") { page(it, top) }
+    val inFront = notes.takeIf { kind == EntryKind.NOTE }
+    if (inFront != null) HeaderOfLevels(inFront, header)
+    Crossfade(inFront?.browser?.isSearching == true, animationSpec = fade, label = "library-search") { searching ->
+        if (searching && notes != null) NotesSearch(notes, statusBar)
+        else Box(Modifier.fillMaxSize()) {
+            CollapsibleHeaderLayout(
+                header,
+                header = { collapsed ->
+                    if (inFront?.isSelecting == true) NotesSelection(inFront, statusBar)
+                    else PageHeader(inFront?.title() ?: titleOf(kind, open(kind)), collapsed, statusBar, inFront?.let { it::back } ?: onBack, Modifier.testTag("library-header"), inFront?.bar().orEmpty())
+                },
+                belowHeader = {
+                    val folder = inFront?.folder?.takeUnless { it.isTop }
+                    if (folder == null) KindTabs(kinds, kind, onKind)
+                    else Box(Modifier.fillMaxSize().headerStrip(LibraryGap)) {
+                        val top = stringResource(R.string.local_notes)
+                        PathBar(folder.above.map { if (it.id == null) it.copy(name = top) else it }, inFront.browser::open)
+                    }
+                },
+                belowHeight = TabHeight,
+            ) { top ->
+                AnimatedContent(targetState = kind, transitionSpec = { fadeIn(fade) togetherWith fadeOut(fade) }, label = "library-tab") { if (it == EntryKind.NOTE && notes != null) NotesList(notes, top) else page(it, top) }
+            }
+            if (inFront != null) NotesOver(inFront, statusBar)
+        }
+    }
+}
+
+@Composable
+private fun titleOf(kind: EntryKind, count: Int): PageTitle {
+    val (accent, shape) = heroLook(kind)
+    return PageTitle(stringResource(kindLabel(kind)), pluralStringResource(R.plurals.library_entry_count, count, count), entryIcon(kind), accent, shape)
+}
+
+/** The header between its two heights over the [list]. While something is [selecting] there is only its bar. */
+@Composable
+internal fun rememberLibraryHeader(list: ScrollableState, statusBar: Dp, selecting: Boolean): CollapsibleHeaderState {
+    val bar = statusBar + PageHeaderHeight.Bar
+    val open by animateDpAsState(if (selecting) bar else statusBar + PageHeaderHeight.Open, IrisMotion.moveOrFade(MaterialTheme.motionScheme.defaultSpatialSpec()), label = "library-header")
+    return rememberCollapsibleHeaderState(list, bar, open.coerceAtLeast(bar))
+}
+
+/** Another folder opens with the header that belongs to the place its list stands at. A change of the tab is up to the menu. */
+@Composable
+private fun HeaderOfLevels(notes: NotesView, header: CollapsibleHeaderState) {
+    val at = notes.folder?.at
+    var before by remember(notes.browser) { mutableStateOf(at) }
+    LaunchedEffect(at?.id) {
+        if (before != null && before?.id != at?.id) { if (notes.browser.list(at?.id).atStart) header.expand() else header.collapse() }
+        before = at
     }
 }
 

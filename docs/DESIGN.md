@@ -723,8 +723,9 @@ oder einem Symbol festzumachen.
 | Snackbar auf Einstellungsseiten ("Rückgängig", "Jetzt verwenden") | im Gerüst `SettingsScreenScaffold` (`bar`); Löschen mit "Rückgängig" über `UndoBar`; "Jetzt verwenden" über die Snackbar der Seite Persönlichkeit | 1.24, 1.13c, 1.21 |
 | `FormatBar` (Leiste über der Tastatur) | steht, Teil von `NoteTextView` | 2.3b |
 | `TaskRow`, `taskLines`, `taskOverview`, `TaskColorChoice`, `TaskSort` (`app.iris.tasks`) | stehen, noch auf keiner Seite | 2.5a |
-| `SortSheet`, `SearchPage`, `SelectionBar`, `DayWords` (`app.iris.ui.list`, für Notizen und Aufgaben) | stehen, noch auf keiner Seite | 2.3a |
-| `PageHeader` mit Knöpfen in der Leiste (`actions`), `headerStrip` unter Reitern und Pfad | steht | 2.3a |
+| `SortSheet`, `SearchPage`, `SelectionBar`, `DayWords` (`app.iris.ui.list`, für Notizen und Aufgaben) | Bestand, auf der Notizseite | 2.3a |
+| `NotesView`, `NotesBrowser`, `PathBar`, `FolderList` (`app.iris.notes`) in `LibraryFrame` | Bestand; Kopf und Reiter teilt sich die Seite mit den Listen | 2.3a |
+| `PageHeader` mit Knöpfen in der Leiste (`actions`), `headerStrip` unter Reitern und Pfad | Bestand | 2.3a |
 
 ## 13. Vorläufig entschieden
 
@@ -750,3 +751,4 @@ derselben Nummer im Text.
 | 13 | Zeigt die Liste Unteraufgaben sofort? | Nein, eingeklappt mit "1 von 3". Ein Tipp darauf zeigt sie zum Abhaken. | Immer offen; lange Listen werden dann schnell unübersichtlich. | 2.5a |
 | 14 | Wohin geht ein erledigter Eintrag? | Nach zwei Sekunden nach unten zu "Erledigt", eingeklappt. | Er bleibt durchgestrichen an seinem Platz, bis man aufräumt. | 2.5a |
 | 15 | Kann man Aufgaben durchsuchen? | Ja, in allen Listen auf einmal, wie bei den Notizen, auch Erledigtes. | Keine Suche; man fragt Iris. | 2.5a |
+| 16 | Wo pinnt man eine Notiz an? | In der offenen Notiz, mit der Nadel oben neben dem Löschen. Sie wirkt sofort. | Auch in der Auswahl der Liste, für mehrere auf einmal. | 2.3a |

@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -33,11 +32,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -55,11 +53,27 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.anisync.android.R
 
-/** What a search for [query] found: the [first] of [total] hits, at most 50. */
-data class Found<T>(val query: String, val first: List<T>, val total: Int)
+/** What a search for [query] found: the [first] of [total] hits, at most 50. [leftOut] are short words that nothing has besides the others: the hits were found without them. */
+data class Found<T>(val query: String, val first: List<T>, val total: Int, val leftOut: List<String> = emptyList())
 
 /** The words of a search that depend on what is searched. [first] gets the number of shown and of all hits. [titlesOnly]: there is nothing else to look in, so short words are no exception. */
 class SearchTexts(@param:StringRes val hint: Int, @param:PluralsRes val count: Int, @param:StringRes val first: Int, val titlesOnly: Boolean = false)
+
+/** Where a search stands. Whoever opens hits in the place of the search keeps it, so that the person comes back to the same line and not to the keyboard. */
+@Stable
+class SearchPlace(val list: LazyListState = LazyListState(), read: String? = null, hasBegun: Boolean = false) {
+    /** The query whose hits stand in [list]. */
+    internal var read = read
+    internal var hasBegun = hasBegun
+
+    internal companion object {
+        /** For a search whose place nothing else keeps. */
+        val Saved = listSaver<SearchPlace, Any?>(
+            save = { listOf(it.list.firstVisibleItemIndex, it.list.firstVisibleItemScrollOffset, it.read, it.hasBegun) },
+            restore = { SearchPlace(LazyListState(it[0] as Int, it[1] as Int), it[2] as String?, it[3] as Boolean) },
+        )
+    }
+}
 
 /**
  * A search in the place of a whole page: a field instead of the header, below it what there is to say, then the hits. [found] may be
@@ -77,33 +91,33 @@ fun <T> SearchPage(
     onClose: () -> Unit,
     key: (T) -> Any,
     modifier: Modifier = Modifier,
-    list: LazyListState = rememberLazyListState(),
+    place: SearchPlace = rememberSaveable(saver = SearchPlace.Saved) { SearchPlace() },
     row: @Composable (Int, Int, T) -> Unit,
 ) {
     BackHandler(onBack = onClose)
     // the best hits stand first, so a new answer is read from its start; whoever comes back from a hit finds the place again
-    var read by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(found?.query) { if (found != null && found.query != read) { list.scrollToItem(0); read = found.query } }
+    LaunchedEffect(found?.query) { if (found != null && found.query != place.read) { place.list.scrollToItem(0); place.read = found.query } }
     Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding().padding(top = statusBar)) {
-        SearchField(query, stringResource(texts.hint), onClose)
+        SearchField(query, stringResource(texts.hint), place, onClose)
         val asked = query.text.toString()
         val answer = found.takeIf { asked.isNotBlank() }
-        LazyColumn(Modifier.fillMaxSize().testTag("search-hits"), list, PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+        LazyColumn(Modifier.fillMaxSize().testTag("search-hits"), place.list, PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
             item(key = "says") { SearchSays(asked, answer, texts) }
             if (answer != null) itemsIndexed(answer.first, { _, hit -> key(hit) }) { i, hit -> row(i, answer.first.size, hit) }
         }
     }
 }
 
-/** How many hits there are, that there are none, and that short words are only looked for in titles. */
+/** How many hits there are, that there are none, and what was not looked for: short words by themselves in texts, or those the store left out. */
 @Composable
 private fun SearchSays(asked: String, answer: Found<*>?, texts: SearchTexts) {
-    val words = SearchWords.of(asked)
     val nothing = answer?.total == 0
     Column(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }.testTag("search-says")) {
         if (nothing) Text(stringResource(R.string.search_nothing, answer.query.trim()), Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyLarge)
-        if (words.short && !texts.titlesOnly) Text(
-            stringResource(R.string.search_short) + if (nothing && words.long) " " + stringResource(R.string.search_short_without) else "",
+        val without = answer?.leftOut.orEmpty().distinctBy { it.lowercase() }
+        // where only titles are looked in, a short word is no exception
+        if (without.isNotEmpty() || !texts.titlesOnly && SearchWords.areAllShort(asked)) Text(
+            if (without.isEmpty()) stringResource(R.string.search_short) else stringResource(R.string.search_without, enumerated(without.map { stringResource(R.string.search_quoted, it) })),
             Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
         )
         if (answer != null && !nothing) Text(
@@ -114,11 +128,13 @@ private fun SearchSays(asked: String, answer: Found<*>?, texts: SearchTexts) {
 }
 
 @Composable
-private fun SearchField(query: TextFieldState, hint: String, onClose: () -> Unit) {
+private fun enumerated(words: List<String>) = if (words.size < 2) words.first() else stringResource(R.string.search_and, words.dropLast(1).joinToString(), words.last())
+
+@Composable
+private fun SearchField(query: TextFieldState, hint: String, place: SearchPlace, onClose: () -> Unit) {
     val focus = remember { FocusRequester() }
     // only when the search begins: coming back from a hit, the keyboard would cover the others
-    var begun by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) { if (!begun) { focus.requestFocus(); begun = true } }
+    LaunchedEffect(place) { if (!place.hasBegun) { focus.requestFocus(); place.hasBegun = true } }
     val icons = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
     val style = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface)
     Row(

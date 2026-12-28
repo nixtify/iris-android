@@ -46,9 +46,10 @@ class OrionSwipeAction(val icon: ImageVector, val label: String, val bg: Color, 
  * (read in the draw layer, so dragging never recomposes), the colour fills with a tick once the swipe is armed, and release springs
  * on the theme's spatial spring. Without movement the row still follows the finger, but does not travel by itself: it is at its new
  * place at once and fades in there. Content must paint its own opaque container.
+ * TalkBack gets the actions too; not from here ([speaks] false) where a line in [content] has them among others of its own.
  */
 @Composable
-fun OrionSwipeRow(shape: Shape, modifier: Modifier = Modifier, right: OrionSwipeAction? = null, left: OrionSwipeAction? = null, hint: Boolean = false, content: @Composable () -> Unit) {
+fun OrionSwipeRow(shape: Shape, modifier: Modifier = Modifier, right: OrionSwipeAction? = null, left: OrionSwipeAction? = null, hint: Boolean = false, speaks: Boolean = true, content: @Composable () -> Unit) {
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current; val scope = rememberCoroutineScope(); val cs = MaterialTheme.colorScheme
     val trip = with(LocalDensity.current) { 88.dp.toPx() }
     // Plain state while dragging, a cancellable animate() only to settle: per-delta snapTo coroutines used to land after release
@@ -87,7 +88,7 @@ fun OrionSwipeRow(shape: Shape, modifier: Modifier = Modifier, right: OrionSwipe
         val a = if (dir > 0f) right else if (dir < 0f) left else null
         val bg by animateColorAsState(if (armed && a != null) a.bg else cs.surfaceContainerHighest, fx, label = "swipe-bg")
         val fg by animateColorAsState(if (armed && a != null) a.fg else cs.onSurfaceVariant, fx, label = "swipe-fg")
-        Box(Modifier.clip(shape).semantics { customActions = listOfNotNull(left, right).map { action -> CustomAccessibilityAction(action.label) { action.run(); true } } }.onSizeChanged { width = it.width.toFloat() }.draggable(drag, Orientation.Horizontal, onDragStarted = {
+        Box(Modifier.clip(shape).semantics { if (speaks) customActions = listOfNotNull(left, right).map { action -> CustomAccessibilityAction(action.label) { action.run(); true } } }.onSizeChanged { width = it.width.toFloat() }.draggable(drag, Orientation.Horizontal, onDragStarted = {
             // Caught again before it was gone: the row is the finger's, fully visible, and nothing is decided yet.
             settle?.cancel(); visible = 1f; if (shown.targetState) fired = null
         }, onDragStopped = { v ->

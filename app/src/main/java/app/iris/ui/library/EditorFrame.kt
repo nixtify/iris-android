@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -55,13 +56,14 @@ import com.anisync.android.presentation.home.heroLook
  * then the [fields]. Save stays reachable at the bottom, with [error] above it.
  *
  * @param onSave null when nothing can be saved; the button is not there then.
+ * @param actions stand on top, before the one for deleting.
  * @param isSaving it is being stored, and that takes a while.
  * @param onFooter told how high the lower edge with the button is, in pixels.
  */
 @Composable
 internal fun EditorFrame(
     kind: EntryKind, title: String, topInset: Dp, onBack: () -> Unit, onDelete: (() -> Unit)?, onSave: (() -> Unit)?, error: String?,
-    onFooter: (heightPx: Int) -> Unit, isSaving: Boolean = false, fields: @Composable ColumnScope.() -> Unit,
+    onFooter: (heightPx: Int) -> Unit, isSaving: Boolean = false, actions: @Composable RowScope.() -> Unit = {}, fields: @Composable ColumnScope.() -> Unit,
 ) {
     val (accent, shape) = heroLook(kind)
     val tone = orionTonal(accent)
@@ -73,6 +75,7 @@ internal fun EditorFrame(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 FilledTonalIconButton(onClick = onBack, shapes = IconButtonDefaults.shapes()) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.local_back)) }
                 Spacer(Modifier.weight(1f))
+                actions()
                 if (onDelete != null) FilledTonalIconButton(onClick = onDelete, shapes = IconButtonDefaults.shapes()) { Icon(Icons.Outlined.DeleteOutline, stringResource(R.string.local_delete)) }
             }
             Row(Modifier.padding(start = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
