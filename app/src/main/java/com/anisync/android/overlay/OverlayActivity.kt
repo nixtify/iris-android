@@ -266,10 +266,11 @@ internal fun OverlayScreen(listenOnOpen: Boolean, invocationId: Long, onClose: (
                     inConversation = inConversation,
                     muted = muted,
                     held = held,
-                    onStartConversation = startConversation,
+                    onStartConversation = startConversation.takeIf { !viewModel.working },
                     onEndConversation = viewModel::endConversation,
                     onTextChange = { viewModel.draft = it },
                     onSend = { viewModel.send(viewModel.draft) },
+                    onStop = viewModel::stop.takeIf { viewModel.stoppable },
                     style = NavBarStyle.FLOATING, cornerRadius = 28f,
                     modifier = Modifier.weight(1f),
                 )

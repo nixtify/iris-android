@@ -12,10 +12,13 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -31,6 +34,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -115,4 +120,20 @@ internal fun SoftField(
         ),
         modifier = modifier.fillMaxWidth(),
     )
+}
+
+/** Names the fields below it. */
+@Composable
+internal fun Label(text: String) {
+    Text(text, style = MaterialTheme.typography.titleSmallEmphasized, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 12.dp))
+}
+
+/** One choice among a few (a list, a day, a time of day): a toggle button whose shape answers the touch, instead of a stock chip. */
+@Composable
+internal fun Choice(selected: Boolean, label: String, onClick: () -> Unit) {
+    ToggleButton(
+        checked = selected, onCheckedChange = { onClick() },
+        shapes = ToggleButtonDefaults.shapesFor(40.dp), modifier = Modifier.heightIn(min = 40.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp),
+    ) { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 180.dp)) }
 }

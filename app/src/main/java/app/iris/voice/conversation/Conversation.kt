@@ -35,7 +35,8 @@ class Conversation(farewells: () -> Collection<String>, private val now: () -> L
         if (!isOn) return {}
         val here = number
         ticks++
-        return { if (here == number) ticks-- }
+        var over = false
+        return { if (!over && here == number) ticks--; over = true }
     }
 
     private var quietSince = 0L

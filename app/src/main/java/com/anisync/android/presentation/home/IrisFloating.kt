@@ -38,8 +38,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.MicOff
@@ -130,9 +130,9 @@ fun FloatingComposer(
     /** Starts one; the button stands where Send is while the field is empty. Null hides it. */
     onStartConversation: (() -> Unit)? = null,
     onEndConversation: () -> Unit = {},
+    /** Ends what Iris is at; null when there is nothing to stop. It has the place of the send button while nothing is typed. */
+    onStop: (() -> Unit)? = null,
 ) {
-    val moves = IrisMotion.level.moves
-    val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val radius = cornerRadius.dp
     val shape = when (style) {
         NavBarStyle.FLOATING -> RoundedCornerShape(radius)
@@ -169,7 +169,7 @@ fun FloatingComposer(
             label = "composer-mode",
         ) { voice ->
             if (voice) {
-                VoiceLine(heard = if (voiceActive) text else "", ready = voiceReady, answering = !voiceActive, muted = muted, held = held, onSendNow = onSendNow, onEnd = onEndConversation.takeIf { inConversation })
+                VoiceLine(heard = if (voiceActive) text else "", ready = voiceReady, answering = !voiceActive, muted = muted, held = held, onSendNow = onSendNow, onStop = onStop.takeIf { inConversation }, onEnd = onEndConversation.takeIf { inConversation })
             } else Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -198,25 +198,12 @@ fun FloatingComposer(
                 }
                 // The button of a conversation stands where Send was: a second tap on Send must not start one and cut the answer off.
                 var sentAt by remember { androidx.compose.runtime.mutableLongStateOf(Long.MIN_VALUE / 2) }
-                // Fixed slot so the field never jumps while the send button comes and goes.
-                Box(modifier = Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                    if (onStartConversation != null && text.isBlank()) androidx.compose.material3.IconButton(onClick = { if (android.os.SystemClock.uptimeMillis() - sentAt > 600) onStartConversation() }, modifier = Modifier.size(40.dp)) {
-                        Icon(Icons.Outlined.Forum, contentDescription = stringResource(R.string.home_conversation_start), tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
-                    }
-                    androidx.compose.animation.AnimatedVisibility(
-                        visible = text.isNotBlank(),
-                        enter = if (moves) scaleIn(IrisMotion.bouncySpring(0.6f)) + fadeIn() else fadeIn(fade),
-                        exit = if (moves) scaleOut() + fadeOut() else fadeOut(fade),
-                    ) {
-                        androidx.compose.material3.FilledIconButton(onClick = { sentAt = android.os.SystemClock.uptimeMillis(); onSend() }, modifier = Modifier.size(40.dp)) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.Send,
-                                contentDescription = stringResource(R.string.home_send),
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
-                }
+                // Fixed slot so the field never jumps while the button comes and goes.
+                app.iris.ui.chat.SendOrStop(
+                    onSend = { sentAt = android.os.SystemClock.uptimeMillis(); onSend() }.takeIf { text.isNotBlank() },
+                    onStop = onStop,
+                    onTalk = onStartConversation?.let { start -> { if (android.os.SystemClock.uptimeMillis() - sentAt > 600) start() } },
+                )
             }
         }
     }
@@ -227,7 +214,7 @@ fun FloatingComposer(
  * it is, then the words as they are understood (the newest stay visible). The microphone button carries the animation.
  */
 @Composable
-private fun VoiceLine(heard: String, ready: Boolean, answering: Boolean = false, muted: Boolean = false, held: Boolean = false, onSendNow: (() -> Unit)? = null, onEnd: (() -> Unit)? = null) {
+private fun VoiceLine(heard: String, ready: Boolean, answering: Boolean = false, muted: Boolean = false, held: Boolean = false, onSendNow: (() -> Unit)? = null, onStop: (() -> Unit)? = null, onEnd: (() -> Unit)? = null) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -253,6 +240,10 @@ private fun VoiceLine(heard: String, ready: Boolean, answering: Boolean = false,
         // Fixed slot: the bar does not change size when the button appears once there is something to send. In a conversation the same
         // place ends it while there is nothing to send, so that the words keep their room on a narrow phone.
         val sends = onSendNow != null && !answering && ready && words.isNotEmpty()
+        // in a conversation the bar stays like this while she works, and her work can be stopped from it
+        if (answering && onStop != null) androidx.compose.material3.FilledIconButton(onClick = onStop, modifier = Modifier.size(40.dp)) {
+            Icon(Icons.Filled.Stop, contentDescription = stringResource(R.string.home_stop), modifier = Modifier.size(24.dp))
+        }
         if (onSendNow != null || onEnd != null) Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
             if (sends) androidx.compose.material3.FilledIconButton(onClick = onSendNow!!, modifier = Modifier.size(40.dp)) {
                 Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(R.string.home_send_now), modifier = Modifier.size(20.dp))

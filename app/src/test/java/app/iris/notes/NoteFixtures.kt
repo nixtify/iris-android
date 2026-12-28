@@ -8,7 +8,7 @@ import app.iris.local.LocalStore
 import java.io.File
 import org.json.JSONObject
 
-/** The notes of a test: nothing in the workspace, nothing in the old table. */
+/** The notes of a test: nothing in the workspace, neither notes nor lists, and nothing of them in the old table. */
 internal class NoteFixtures(private val context: Context) {
     /** Asked for anew each time: a test may have closed the file in between. */
     val store get() = LocalStore(context)
@@ -18,7 +18,7 @@ internal class NoteFixtures(private val context: Context) {
     fun clear() {
         CoreBridge.reset()
         File(context.filesDir, "core").deleteRecursively()
-        store.rows.delete("entries", "kind=?", arrayOf(EntryKind.NOTE.name))
+        store.rows.delete("entries", "kind IN (?, ?)", arrayOf(EntryKind.NOTE.name, EntryKind.LIST_ITEM.name))
     }
 
     /** A row as the app wrote it before the core kept the notes. */

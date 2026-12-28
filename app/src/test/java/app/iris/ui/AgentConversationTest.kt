@@ -120,6 +120,40 @@ class AgentConversationTest {
         assertTrue(problems.isEmpty() && chat.lines.isEmpty())
     }
 
+    @Test fun theStopButtonStopsTheWorkAndNotTheConversation() {
+        val first = starts()
+        val pen = model.writes()
+        first.says("Erzähl mir eine lange Geschichte")
+        pen.write("Es war einmal. Und dann")
+        until("she reads") { voice.now != null }
+        pass(1_000)
+        assertTrue("there is something to stop", chat.stoppable)
+        chat.stop(); goOn()
+        pen.done()
+        goOn(); while (voice.now != null) { voice.finishes(); goOn() }
+        listensAgain(first)
+        assertTrue(chat.conversation.isOn)
+    }
+
+    @Test fun endingWhileSheWorksSilencesHerAndTheWorkGoesOn() {
+        val first = starts()
+        val pen = model.writes()
+        first.says("Erzähl mir eine lange Geschichte")
+        pen.write("Es war einmal. Und dann")
+        until("she reads") { voice.now != null }
+        chat.endConversation(); goOn()
+        assertFalse(chat.conversation.isOn)
+        assertEquals(null, voice.now)
+        val heard = voice.heard.size
+        assertTrue("the work goes on", chat.working)
+        pen.write(" kam ein Ende."); pen.done()
+        until("answered") { !chat.working }
+        goOn()
+        assertEquals("nothing more is read", heard, voice.heard.size)
+        assertEquals("Es war einmal. Und dann kam ein Ende.", chat.lines.last().text)
+        staysClosed(first)
+    }
+
     @Test fun aBrokenRecogniserEndsItWithOneHint() {
         var last = starts()
         repeat(Conversation.MAX_FAILURES - 1) {

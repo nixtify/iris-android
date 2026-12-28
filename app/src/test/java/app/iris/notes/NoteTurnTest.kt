@@ -6,6 +6,7 @@ import app.iris.core.CoreBridge
 import app.iris.agent.FakeModel
 import app.iris.assistant.Assistant
 import app.iris.assistant.Reply
+import app.iris.lists.ListFixtures
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
 import app.iris.ui.say
@@ -58,12 +59,12 @@ class NoteTurnTest {
     @Test fun oneUndoTakesBackTheNoteAndTheListEntry() {
         model.calls(
             "note_create" to JSONObject().put("title", "Packliste").put("text", "Zelt"),
-            "list_add" to JSONObject().put("list", "Einkauf").put("items", JSONArray(listOf("Zelt"))),
+            "list_add" to ListFixtures.added("Einkauf", "Zelt"),
         ); model.says("Beides erledigt.")
         assistant.say("Schreib eine Packliste und setz das Zelt auf die Einkaufsliste")
         assertEquals(model.results().toString(), listOf(true, true), model.results().map { it.getBoolean("ok") })
         assertTrue(undo())
-        assertEquals(emptySet<String>() to 0, notes.texts() to notes.store.all(EntryKind.LIST_ITEM).size)
+        assertEquals(emptySet<String>() to 0, notes.texts() to ListFixtures(context).titles().size)
     }
 
     /** "Undo" is about what was just talked about, not about yesterday. */
@@ -75,7 +76,6 @@ class NoteTurnTest {
         assertEquals(setOf("Zelt"), notes.texts())
     }
 
-    /** Notes are the business of the model's own tools; reminders and lists are still tidied by the app. */
     @Test fun thePhoneAloneTakesNothingBackOfTheOneBeforeEither() {
         fun phone(text: String, beganAt: Long) = CoreBridge.ask(context, text, "de", beganAt)!!
         val now = System.currentTimeMillis()
@@ -84,9 +84,10 @@ class NoteTurnTest {
         phone("rückgängig", now - 1_000); assertEquals(emptySet<String>(), notes.texts())
     }
 
-    @Test fun tidyingUpLeavesTheNotesAlone() {
-        notes.old("a", "zettel"); notes.store.put(LocalEntry(kind = EntryKind.LIST_ITEM, title = "milch"))
-        val organizer = app.iris.assistant.EntryOrganizer(context)
-        assertEquals(listOf("milch"), organizer.entriesFor("all").map { it.title })
+    /** Notes and lists are the business of the model's own tools; reminders are still tidied by the app. */
+    @Test fun tidyingUpLeavesTheNotesAndTheListsAlone() {
+        notes.old("a", "zettel"); ListFixtures(context).old("b", "milch")
+        notes.store.put(LocalEntry(kind = EntryKind.REMINDER, title = "müll", dueAt = System.currentTimeMillis() + 3_600_000))
+        assertEquals(listOf("müll"), app.iris.assistant.EntryOrganizer(context).entries().map { it.title })
     }
 }

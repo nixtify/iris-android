@@ -21,10 +21,12 @@ import app.iris.persona.Personas
 import app.iris.skills.OnlineService
 import app.iris.skills.Polite
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import com.anisync.android.R
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
@@ -32,6 +34,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.stypox.dicio.iris.memory.MemoryDoc
 import org.stypox.dicio.iris.memory.MemoryStore
+import org.stypox.dicio.iris.provider.IrisCloudPreferences
+import uniffi.iris_ffi.Interjection
 
 /**
  * The language model's part of the conversation. Every request goes to the core's `agent_turn` first; the core decides whether the
@@ -62,6 +66,13 @@ internal class AgentAnswers(
 
     /** Where the model's answer to the current line grows. */
     private var text = AgentText()
+    /** The turns the model works on, by where their answers grow. */
+    private val hosts = ConcurrentHashMap<AgentText, HostTurn>()
+    /** The lines the model is to get as soon as it is their turn, by where their answers grow. */
+    private val expected = ConcurrentHashMap.newKeySet<AgentText>()
+    /** What the user said into the current line: what its answer is about too, and what nobody answered. */
+    private var heard = emptyList<String>()
+    private var unheard = emptyList<String>()
 
     @Volatile private var view = LineView()
 
@@ -75,10 +86,33 @@ internal class AgentAnswers(
     }
 
     /** A new line of the user begins; the model's answer to it grows in [text]. */
-    fun begin(text: AgentText) { failure = null; notice = null; this.text = text; view = LineView(); history.line() }
+    fun begin(text: AgentText) { failure = null; notice = null; heard = emptyList(); unheard = emptyList(); this.text = text; view = LineView(); history.line() }
 
     /** When this conversation began. */
     val beganAt: Long get() = history.beganAt
+
+    /** A line whose answer grows in [text] was sent, and waits for the ones before it. Where the phone comes first, it does not go to the model. */
+    fun expect(text: AgentText) { if (!balanced) expected += text }
+    /** That line does not wait for the model any more. */
+    fun expectNoMore(text: AgentText) { expected -= text }
+    /** The line that is answered now does not go to the model, or not before the phone has tried. */
+    fun thePhonesTurn() = expectNoMore(text)
+
+    /**
+     * The user says [words] into the line whose answer grows in [text]. Suspends until the model has the line and them. Anything but
+     * [Interjection.REFUSED], which comes when it has just finished: it answers them there. Null: it does not work on that line.
+     */
+    suspend fun interject(text: AgentText, words: String, stops: () -> Unit): Interjection? {
+        while (true) {
+            val host = hosts[text]
+            if (host == null && text !in expected) return null
+            host?.let { turns.interject(it, words, stops) }?.let { return it }
+            delay(AGAIN_MS)
+        }
+    }
+
+    /** The user stops the work on the line whose answer grows in [text]. False: the model does not work on it yet, or not any more. */
+    suspend fun stop(text: AgentText): Boolean = hosts[text]?.let { turns.stop(it) } ?: false
 
     /** Whether a request goes to the model only when the phone does not understand it. */
     val balanced: Boolean get() = AgentSettings.mode(context) == AgentSettings.Mode.BALANCED
@@ -109,6 +143,13 @@ internal class AgentAnswers(
 
     private fun remedy(texts: AgentTexts, error: String): Remedy? = Remedy.AI_SETTINGS.takeIf { texts.needsTheUser(error) }
 
+    /** What the user let Iris know about them: their rules for lists, and the memory while it is on. */
+    private fun known(lang: String): String {
+        val rules = IrisCloudPreferences.aiRulesToSend(context).trim().ifEmpty { null }?.let(AgentTexts(context, lang)::listRules)
+        val memory = if (MemoryStore.useMemory(context)) MemoryDoc.forPrompt(MemoryStore.read(context)) else ""
+        return listOfNotNull(rules, memory.ifBlank { null }).joinToString("\n")
+    }
+
     /** Who speaks. Without the core there is no turn either, and [turns] deals with that. */
     private fun persona(): JSONObject = try { PersonaChoice.request(context) } catch (e: LinkageError) { JSONObject() }
 
@@ -117,7 +158,7 @@ internal class AgentAnswers(
         val online = mode != AgentSettings.Mode.LOCAL
         val request = JSONObject().put("text", input.trim()).put("lang", lang).put("online", Connection.online(context))
             .put("settings", settings).put("options", AgentSettings.options(context))
-            .put("memory", if (online && MemoryStore.useMemory(context)) MemoryDoc.forPrompt(MemoryStore.read(context)) else "")
+            .put("memory", if (online) known(lang) else "")
             .put("persona", withContext(Dispatchers.IO) { persona() })
             .put("history", if (online) history.forModel(AgentSettings.modelId(settings)) else JSONArray())
             .putOpt("privacy", if (online) HiddenNames.forCore(context) else null)
@@ -126,8 +167,12 @@ internal class AgentAnswers(
         var asked: AgentQuestions.Asked? = null
         val host = HostTurn(context, lang, view, text)
         status.value = null
-        val answered = turns.turn(request, host) { questions.begin(); open = questions.all(); asked = questions.last() }
+        hosts[text] = host
+        val answered = try {
+            turns.turn(request, host) { questions.begin(); open = questions.all(); asked = questions.last() }
+        } finally { hosts -= text; expected -= text }
         status.value = null
+        keepSaid(answered, host)
         // the settings say so, and the next request is asked as they show it
         (answered as? AgentResult.Turn)?.done?.unknownLevel?.let { Thinking.turnOff(context, it) }
         if ((answered as? AgentResult.Turn)?.done?.personaFellBack == true) withContext(Dispatchers.IO) { PersonaChoice.settle(context, Personas.load(context, lang)) }
@@ -149,7 +194,7 @@ internal class AgentAnswers(
                     // a core that broke lost every question, answered or not: then they are only taken for an answer right after it
                     val broken = result.error == AgentTurns.CORE_FAILED
                     val answered = if (broken) asked else open.firstOrNull { !questions.isOpen(it.id) }
-                    if (result.done.actions.isEmpty() && !host.acted) {
+                    if (result.done.actions.isEmpty() && !host.acted && !host.stored) {
                         (answered ?: asked)?.let { withoutTheModel(it, input, result.error) }?.let { return it }
                         if (answered != null && !broken) return declinedOnly(AgentTexts(context, answered.lang), result.error)
                     }
@@ -158,6 +203,13 @@ internal class AgentAnswers(
                 finish(result, host)
             }
         }
+    }
+
+    /** Sorts what was said into the turn of [host]: answered with it, or still to be answered. A core that broke answered none of it. */
+    private fun keepSaid(result: AgentResult?, host: HostTurn) {
+        val turn = result as? AgentResult.Turn
+        unheard = if (turn is AgentResult.Failed && turn.error == AgentTurns.CORE_FAILED) host.interjections.toList() else turn?.unheard.orEmpty()
+        heard = host.interjections - unheard.toSet()
     }
 
     /** A question the user ticked: the core knows of it already, whatever Iris is still busy with. */
@@ -172,7 +224,11 @@ internal class AgentAnswers(
         val view = LineView()
         val host = HostTurn(context, asked.lang, view, text)
         val done = CompletableDeferred<Unit>()
-        val running = turns.confirm(id, host, done = { questions.over(id); done.complete(Unit) }) { result -> if (result is AgentResult.Failed && result.error == EXPIRED) questions.expire(id) }
+        hosts[text] = host
+        val running = turns.confirm(id, host, done = { questions.over(id); done.complete(Unit) }) { result ->
+            if (result is AgentResult.Failed && result.error == EXPIRED) questions.expire(id)
+            if (result is AgentResult.Stopped) questions.untick(id)
+        }
         return Tick(id, host, view, running, done)
     }
 
@@ -184,9 +240,11 @@ internal class AgentAnswers(
      * and its answer says so, or it was too late, which the panel says.
      */
     suspend fun respond(tick: Tick): Reply? {
-        val result = turns.await(tick.running)
+        val result = try { turns.await(tick.running) } finally { hosts -= tick.host.text }
         status.value = null
-        return if (result !is AgentResult.Turn || result is AgentResult.Failed && result.error in NOTHING_TICKED) null.also { if (result == null) questions.update(null) }
+        keepSaid(result, tick.host)
+        val nothing = result is AgentResult.Failed && result.error in NOTHING_TICKED || result is AgentResult.Stopped && result.done.actions.isEmpty()
+        return if (result !is AgentResult.Turn || nothing) null.also { if (result == null) questions.update(null) }
         else finish(result, tick.host).copy(retry = false)
     }
 
@@ -205,6 +263,8 @@ internal class AgentAnswers(
             texts.needsTheUser(result.error) -> Notice(texts.failure(result.error), phone = false, remedy(texts, result.error))
             else -> null
         }
+        // the phone answers the request as it was, so what was said into it is a request of its own
+        unheard = host.interjections.toList(); heard = emptyList()
         // the user's line asked for what the model looked up, whoever answers it now
         keepPrivate(result.done, host)
         return true
@@ -228,7 +288,8 @@ internal class AgentAnswers(
         keepPrivate(done, host)
         // what the phone still lacks for a ring stands below, whatever else is shown
         val shown = shown(done, host)
-        val cards = cards(shown, host).takeLast(MAX_CARDS) + permissions.of(done.actions, host.rings())
+        // a turn the core did not finish names no actions
+        val cards = (cards(shown, host.german) + host.cards()).distinct().takeLast(MAX_CARDS) + permissions.of(done.actions, host.rings())
         // what the core's skills say about what was changed, where the model does not
         val named = shown.filter { it.action.changes }.mapNotNull { it.reply?.text?.takeIf(String::isNotBlank) }
         fun reply(text: String, ok: Boolean = true) = Reply(text, ok = ok, card = cards.firstOrNull(), moreCards = cards.drop(1))
@@ -247,14 +308,21 @@ internal class AgentAnswers(
                 // what the model wrote before it asked stands already. The question is the app's, from the checked arguments: the panel shows it
                 else reply("").copy(question = texts.withYes(service?.let { lookups.question(it, host.locale) } ?: texts.question(asked.action, asked.args), asked), informed = result.informed, asks = asked.id)
             }
+            is AgentResult.Stopped -> {
+                log.route = "ai"; log.netPath += " stopped"
+                // what was looked up before nobody waits for any more
+                val changed = cards(shown.filter { it.action.changes }, host.german).takeLast(MAX_CARDS) + permissions.of(done.actions, host.rings())
+                val left = if (result.text == null) listOf(DoneWords.stopped(done, host)) + changed else changed
+                Reply(PlainText.of(result.text.orEmpty()), card = left.firstOrNull(), moreCards = left.drop(1), informed = result.informed)
+            }
             is AgentResult.Failed -> {
                 log.route = "ai_failed"; log.netPath += " failed: ${result.error}"
                 // a turn the core did not finish does not say what it did; the phone knows whether something was begun and whether it worked.
                 // Otherwise the results count: a timer that was refused was written and taken back, which the phone saw as two successes
                 val broken = result.error == AgentTurns.CORE_FAILED
                 // lookups change nothing: after them there is nothing to be careful about when the user asks again
-                val begun = done.actions.any { it.changes } || broken && host.acted
-                val worked = done.actions.any { it.changes && it.ok } || broken && host.succeeded
+                val begun = done.actions.any { it.changes } || broken && (host.acted || host.stored)
+                val worked = done.actions.any { it.changes && it.ok } || broken && (host.succeeded || host.stored)
                 if (!begun) failed(texts, result.error).copy(card = cards.firstOrNull(), moreCards = cards.drop(1))
                 else reply(texts.failedAfter(result.error, named, worked), ok = false).copy(remedy = remedy(texts, result.error))
             }
@@ -274,13 +342,9 @@ internal class AgentAnswers(
         }.asReversed()
     }
 
-    private fun cards(shown: List<Shown>, host: HostTurn): List<ChatCard> {
-        val ordered = shown.flatMap { one ->
-            one.cards ?: listOfNotNull(one.reply?.takeIf { it.entries.isNotEmpty() }?.let { EntryCards.card(context, it.entries, host.german, it.cardTitle) })
-        }
-        // a turn the core did not finish names no actions
-        return (ordered + host.cards()).distinct()
-    }
+    private fun cards(shown: List<Shown>, german: Boolean): List<ChatCard> = shown.flatMap { one ->
+        one.cards ?: listOfNotNull(one.reply?.takeIf { it.entries.isNotEmpty() }?.let { EntryCards.card(context, it.entries, german, it.cardTitle) })
+    }.distinct()
 
     /**
      * The user answered [asked], and the model, which judges what an answer means, is out of reach ([error]). A no needs no judge, because
@@ -314,6 +378,9 @@ internal class AgentAnswers(
     /** What the model said to the line before its answer. */
     fun interims(): List<String> = text.state.value.interims.map { PlainText.of(it.text) }
 
+    /** All that the user said in the current line, which began with [input]. */
+    fun said(input: String): String = (listOf(input) + heard).joinToString("\n")
+
     /** Whether a question of the model is open. As long as one is, every line goes to the core: only there is known what may count as an answer. */
     val waiting: Boolean get() = questions.waiting
 
@@ -343,15 +410,17 @@ internal class AgentAnswers(
         questions.said(reply.asks)
         if (AgentSettings.noModel(context) != null || !reply.ok) return
         // where the model wrote nothing before it asked, the question is what it said: without it the next turn would not know what came of the request
-        if (log.skill == "agent") return history.add(input, reply.told, log.skills, reply.informed)
+        if (log.skill == "agent") return history.add(listOf(input) + heard, reply.told, log.skills, reply.informed)
         val question = Privacy.question(log.skills, input, log.places)
         if (question == Privacy.HIDDEN) return
         val answer = Privacy.answer(log.skills, reply.text).let { if (it == Privacy.HIDDEN) AgentTexts(context, if (Locale.getDefault().language == "de") "de" else "en").answeredOnThePhone(PhoneLookup.action(log)) else it }
-        history.add(question, answer, emptySet())
+        history.add(listOf(question), answer, emptySet())
     }
 
-    /** [reply] as the user gets it: with why the phone answered, and a [hint] about a setting, which is for reading only. */
-    fun withNotice(reply: Reply, hint: String?): Reply {
+    /** [reply] as the user gets it: with why the phone answered, a [hint] about a setting, which is for reading only, and what is still to be answered. */
+    fun withNotice(reply: Reply, hint: String?): Reply = noticed(reply, hint).copy(unheard = unheard)
+
+    private fun noticed(reply: Reply, hint: String?): Reply {
         // the phone may have given the question to the research AI: then the answer is not the phone's
         val now = notice?.takeUnless { it.phone && log.route == "ai" }
         val heard = now != null && now.text != saidNotice
@@ -373,6 +442,7 @@ internal class AgentAnswers(
         const val SURE = 0.6f
         /** A question about two or three things shows a card for each. A missing permission is shown besides. */
         const val MAX_CARDS = 3
+        const val AGAIN_MS = 10L
         /** The core's codes for a tick it did nothing for. */
         const val EXPIRED = "expired"
         val NOTHING_TICKED = setOf(EXPIRED, "not_found", "already_confirmed")

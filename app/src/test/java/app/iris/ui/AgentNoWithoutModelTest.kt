@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.iris.agent.FakeModel
 import app.iris.assistant.Assistant
 import app.iris.core.CoreBridge
+import app.iris.lists.ListFixtures
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
 import app.iris.local.LocalStore
@@ -31,22 +32,23 @@ import org.stypox.dicio.iris.lumo.LumoPreferences
 class AgentNoWithoutModelTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)
+    private val lists = ListFixtures(context)
     private val model = FakeModel(context)
     private lateinit var assistant: Assistant
 
     @Before fun setUp() { Locale.setDefault(Locale.GERMAN); allowNotifications(context) }
     @After fun tearDown() = model.disconnect()
 
-    private fun left() = store.all(EntryKind.LIST_ITEM).map { it.title }.toSet()
+    private fun left() = lists.titles().toSet()
     private fun open() = JSONArray(CoreBridge.openConfirmations() ?: "[]").length()
 
     /** Iris asks whether to take the milk off the list; [older]: and something else was said since. */
     private fun asks(older: Boolean) {
         EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }
-        for (title in listOf("Milch", "Brot")) store.put(LocalEntry(kind = EntryKind.LIST_ITEM, title = title, collection = "Einkauf"))
+        lists.clear(); lists.fill("Milch", "Brot")
         model.connect()
         assistant = Assistant(context)
-        model.calls("list_remove" to JSONObject().put("item", "Milch"))
+        model.calls("list_delete_items" to JSONObject().put("ids", JSONArray(listOf(lists.named("Milch")))))
         assertTrue(assistant.say("Lösch die Milch von der Einkaufsliste").told.startsWith("Soll ich „Milch“"))
         if (older) { model.says("Paris."); assistant.say("Was ist die Hauptstadt von Frankreich?") }
     }

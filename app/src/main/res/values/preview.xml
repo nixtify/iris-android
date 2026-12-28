@@ -32,8 +32,14 @@
     <string name="preview_title_event">Add appointment</string>
     <string name="preview_title_reminder_delete">Delete reminder</string>
     <string name="preview_title_reminder_clear">Delete all open reminders</string>
-    <string name="preview_title_list_remove">Take off the list</string>
-    <string name="preview_title_list_clear">Empty list</string>
+    <string name="preview_title_list_delete">Delete list</string>
+    <string name="preview_title_section_delete">Delete section</string>
+    <string name="preview_title_items_delete">Delete from the list</string>
+    <string name="preview_field_entries">Entries</string>
+    <string name="preview_field_sections">Sections</string>
+    <string name="preview_field_section">Section</string>
+    <string name="preview_field_more">More</string>
+    <string name="preview_field_only_done">Only ticked ones</string>
     <string name="preview_title_note_delete">Delete note</string>
     <string name="preview_title_folder_delete">Delete folder</string>
     <string name="preview_title_folder_empty">Empty folder</string>
@@ -42,7 +48,7 @@
     <string name="preview_field_notes">Notes</string>
     <string name="preview_field_folders">Folders in it</string>
     <string name="preview_field_text">Text</string>
-    <string name="preview_notes_stay">The notes stay.</string>
+    <string name="preview_notes_stay">Notes and list entries stay.</string>
     <string name="preview_folder_stays">The folder itself stays.</string>
     <string name="preview_title_remember">Add to memory</string>
     <string name="preview_title_forget">Delete from memory</string>

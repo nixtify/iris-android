@@ -10,6 +10,7 @@ import app.iris.capabilities.HiltTestApp
 import app.iris.capabilities.flashlight
 import app.iris.capabilities.install
 import app.iris.core.CoreBridge
+import app.iris.lists.ListFixtures
 import app.iris.local.EntryKind
 import app.iris.local.LocalStore
 import app.iris.skills.FavoritesService
@@ -39,6 +40,7 @@ import org.stypox.dicio.iris.shortcuts.UserActionType
 class EndToEndTestUndo {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)
+    private val lists = ListFixtures(context)
     private val before = Locale.getDefault()
     private lateinit var assistant: Assistant
 
@@ -52,9 +54,9 @@ class EndToEndTestUndo {
 
     @After fun end() { clear(); FavoritesService(context).run { all().forEach { remove(it.id) } }; MemoryStore.clear(context); Locale.setDefault(before) }
 
-    private fun clear() = EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }
+    private fun clear() { lists.clear(); EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } } }
 
-    private fun list() = store.all(EntryKind.LIST_ITEM).map { it.title }
+    private fun list() = lists.titles()
 
     private fun stays(request: String, named: String) {
         assertTrue(assistant.say("Setz Milch auf die Einkaufsliste").ok)

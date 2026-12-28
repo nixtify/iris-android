@@ -9,6 +9,7 @@ import app.iris.capabilities.HiltTestApp
 import app.iris.assistant.Assistant
 import app.iris.assistant.ChatCard
 import app.iris.assistant.VoiceOutput
+import app.iris.lists.ListFixtures
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
 import app.iris.local.LocalStore
@@ -41,6 +42,7 @@ import org.robolectric.shadows.ShadowLooper
 class AgentStreamingTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)
+    private val lists = ListFixtures(context)
     private val shelf = app.iris.notes.NoteFixtures(context)
     private val model = FakeModel(context)
     private lateinit var chat: HomeViewModel
@@ -63,6 +65,8 @@ class AgentStreamingTest {
     private fun shows(text: String) = until("shows \"$text\"") { line.text == text }
     private fun answered(text: String) = until("answers \"$text\"") { line.text == text && !line.working }
     private fun answers() = chat.lines.count { it.speaker == Speaker.IRIS }
+    /** The user ends the work and asks anew. Sent without that, the words would belong to the work ([AgentSpeakIntoTest]). */
+    private fun endAndSend(text: String) { chat.pauseInteraction(); chat.send(text) }
 
     @Test fun theLineGrowsAndEndsAsTheAnswer() {
         val pen = model.writes()
@@ -133,13 +137,13 @@ class AgentStreamingTest {
         second.write("Um 15 Uhr der Zahnarzt."); shows("Um 15 Uhr der Zahnarzt.")
         assertFalse(line.atWork)
         assertEquals(null, line.status)
-        second.calls("list_add", JSONObject().put("list", "Einkaufsliste").put("items", JSONArray(listOf("Milch"))))
+        second.calls("list_add", ListFixtures.added("Einkaufsliste", "Milch"))
         until("asks again") { model.asked.size == 3 && line.atWork }
         assertEquals("Listen", line.status)
         third.write("Milch steht drauf."); third.done(); answered("Milch steht drauf.")
     }
 
-    /** Of five days asked for at once the core runs four side by side. They end when the user asks something else, and the fifth does not begin. */
+    /** Of five days asked for at once the core runs four side by side. They end when the user ends the turn, and the fifth does not begin. */
     @Test fun aCancelledTurnDoesNotSetItsWordBesideTheNextQuestion() {
         val reading = CountDownLatch(4); val goOn = CountDownLatch(1)
         FakeCalendar({ reading.countDown(); goOn.await(20, TimeUnit.SECONDS) }, FakeCalendar.event("Zahnarzt", tomorrow, 15, 16)).install(context)
@@ -147,7 +151,7 @@ class AgentStreamingTest {
         val pen = model.writes()
         chat.send("Was habe ich in den nächsten Tagen vor?")
         until("reads four days") { reading.count == 0L && line.status == "Kalender" }
-        chat.send("Was ist die Hauptstadt von Frankreich?")
+        endAndSend("Was ist die Hauptstadt von Frankreich?")
         ShadowLooper.idleMainLooper()
         assertEquals(null, line.status)
         val seen = mutableSetOf<String?>()
@@ -162,7 +166,7 @@ class AgentStreamingTest {
         val old = model.writes(); val new = model.writes()
         chat.send("Erzähl mir eine lange Geschichte über Vulkane")
         old.write("Es war einmal"); shows("Es war einmal")
-        chat.send("Was ist die Hauptstadt von Frankreich?")
+        endAndSend("Was ist die Hauptstadt von Frankreich?")
         ShadowLooper.idleMainLooper()
         val seen = mutableSetOf<String>()
         old.write("Es war einmal ein Vulkan")
@@ -214,7 +218,7 @@ class AgentStreamingTest {
         pen.breaks()
         until("the phone answers") { !line.working }
         assertFalse(line.text, line.text.contains("Ich setze"))
-        assertEquals(listOf("Brot"), store.all(EntryKind.LIST_ITEM).map { it.title })
+        assertEquals(listOf("Brot"), lists.titles())
         assertEquals(1, answers())
     }
 
@@ -240,7 +244,7 @@ class AgentStreamingTest {
     /** The core's own action is named second and shown second, although the phone's cards and the core's reach the app separately. */
     @Test fun theCardsStandInTheOrderOfTheActions() {
         FakeCalendar({}, FakeCalendar.event("Zahnarzt", tomorrow, 15, 16)).install(context)
-        val milk = "list_add" to JSONObject().put("list", "Einkaufsliste").put("items", JSONArray(listOf("Milch")))
+        val milk = "list_add" to ListFixtures.added("Einkaufsliste", "Milch")
         val calendar = "calendar_show" to JSONObject().put("date", "$tomorrow")
         for (calls in listOf(listOf(milk, calendar), listOf(calendar, milk))) {
             model.calls(*calls.toTypedArray()); model.says("Beides erledigt.")
@@ -254,7 +258,7 @@ class AgentStreamingTest {
     @Test fun afterAYesOnlyTheCardsOfTheRestAreShown() {
         FakeCalendar({}, FakeCalendar.event("Zahnarzt", tomorrow, 15, 16)).install(context)
         shelf.add("Zahlencode Fahrradschloss")
-        fun add(list: String, item: String) = "list_add" to JSONObject().put("list", list).put("items", JSONArray(listOf(item)))
+        fun add(list: String, item: String) = "list_add" to ListFixtures.added(list, item)
         model.calls(add("Einkaufsliste", "Brot"), "note_delete" to shelf.named("Zahlencode Fahrradschloss"))
         chat.send("Setz Brot auf die Einkaufsliste, lösch die Notiz mit dem Fahrradschloss, pack den Pass ein und sag, was morgen ansteht")
         until("asks") { !line.working }

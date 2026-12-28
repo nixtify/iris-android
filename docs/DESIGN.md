@@ -189,19 +189,21 @@ Vorschau (Abschnitt 6), nicht als Vollbild.
    `surfaceContainer`, Ecken 16 dp, am Ende der Gruppe [neu: Pakete zu Roadmap E2 und 2.2]. Heute fragt Iris vor jedem
    Merken; solange das so ist, ist die Frage eine Vorschau (0.5b) und der Hinweis folgt nach dem Ja.
 
-**Dazwischenreden und Stopp** [neu: 1.10]. Die Eingabe bleibt benutzbar, während Iris arbeitet:
+**Dazwischenreden und Stopp** [Bestand]. Die Eingabe bleibt benutzbar, während Iris arbeitet:
 
 - **Einwurf.** Er steht sofort als Person-Blase im Chat, die Arbeitszeile rückt darunter.
-- **Stopp.** Ist das Feld leer, wird aus Senden der Stopp-Knopf: gleicher Platz, gleiche Größe, Quadrat statt Pfeil,
-  eigene Beschreibung für TalkBack.
+- **Stopp.** Ist das Feld leer, wird aus Senden der Stopp-Knopf: gleicher Platz, gleiche Größe, Quadrat statt Pfeil.
+  Er kommt erst nach 700 ms Arbeit, damit er bei kurzen Anfragen nicht aufblitzt. TalkBack liest "Iris stoppen", denn
+  "Stopp" heißt schon der Knopf auf der Timer-Karte.
 - **Mikrofon.** Ein Tipp hält das Vorlesen an und hört zu; das Mikrofon und die Eingabeleiste sehen dabei aus wie beim
   normalen Zuhören [Bestand]. Die Arbeit läuft weiter, deshalb bleibt die Arbeitszeile stehen. Das Gesagte wird ein
   Einwurf. Das Mikrofon stoppt nie die Arbeit, das tut nur der Stopp-Knopf oder ein gesagtes "Stopp".
 - **Gestoppt ohne Antwort.** Normalerweise sagt Iris nach einem Stopp selbst, was erledigt ist. Fehlt ihr Text
   (`stopped` ohne `text`), steht statt der Arbeitszeile ein Hinweis (Fläche wie Punkt 7): Titel "Gestoppt. Schon
   erledigt:", darunter je Eintrag aus `done` eine Zeile mit ✓ und der Bezeichnung aus den String-Ressourcen, höchstens
-  fünf, danach "und 3 weitere". Reine Abfragen zählen nicht. Hat Iris noch nichts verändert, steht dort nur
-  "Gestoppt, nichts geändert". Das ist eine Anzeige
+  fünf, danach "und 3 weitere". Ist unklar, ob eine Aktion gewirkt hat, steht sie ohne ✓ als "vielleicht: …" da; gibt
+  es nur solche, heißt der Titel "Gestoppt. Vielleicht noch erledigt:". Reine Abfragen zählen nicht. Hat Iris noch
+  nichts verändert, steht dort nur "Gestoppt, nichts geändert". Das ist eine Anzeige
   der App und keine Iris-Blase, denn feste Sätze von Iris gibt es nicht.
 
 **Gespräch ohne Hände** [neu: K1].
@@ -211,11 +213,13 @@ Vorschau (Abschnitt 6), nicht als Vollbild.
   Erkenner sagt ein Dialog, welche Spracherkennung das Gesagte bekommt.
 - **Leiste.** Sie bleibt im Sprachmodus, auch während Iris antwortet, und sagt, was gerade gilt: die erkannten Wörter,
   "Tippen zum Unterbrechen" oder "Mikrofon aus". Rechts steht Beenden (✕), sobald
-  Wörter erkannt sind an derselben Stelle "Jetzt senden".
+  Wörter erkannt sind an derselben Stelle "Jetzt senden". Arbeitet sie länger, steht links davon der Stopp-Knopf aus
+  1.10; danach geht das Gespräch weiter.
 - **Mikrofon.** Es beendet hier nichts: Beim Zuhören schaltet es stumm (halb Gesagtes wird verworfen), stumm öffnet es
-  wieder, während der Antwort unterbricht es und hört zu. Stumm zeigt es das durchgestrichene Mikrofon.
+  wieder, während der Antwort hält es das Vorlesen an und hört zu. Die Arbeit geht weiter, Gesagtes gehört dazu (1.10).
+  Stumm zeigt es das durchgestrichene Mikrofon.
 - **Ende.** ✕, eine Verabschiedung allein ("Tschüss", noch beantwortet), 10 Minuten Stille, Verlassen der App, eine
-  andere App nimmt den Ton. "Stopp" beendet es nicht, das Wort behält seine Bedeutung. Stille zeigt keinen Hinweis,
+  andere App nimmt den Ton. ✕ macht sie still; was sie gerade ändert, wird fertig. "Stopp" beendet es nicht, das Wort behält seine Bedeutung. Stille zeigt keinen Hinweis,
   erst drei Fehler des Erkenners in Folge beenden mit Hinweis.
 - **Warten.** Klingelt ein Anruf oder Wecker oder spricht die Navigation, schließt das Mikrofon, die Leiste sagt "Wartet,
   bis es still ist", danach hört Iris weiter. Ein Tipp aufs Mikrofon hört sofort wieder zu.
@@ -728,7 +732,7 @@ oder einem Symbol festzumachen.
 | Wartezeile und zwei Vorschauen zugleich | neu | 2.2 |
 | Streaming in der Iris-Blase, gesprochener Teil bleibt stehen | Umbau `ChatBubble` | 0.6, 0.6b |
 | Zwischensätze, Schritte des Core in der Arbeitszeile | Bestand | 1.9 |
-| Stopp-Knopf in der Eingabeleiste, Hinweis "Gestoppt" | neu | 1.10 |
+| `SendOrStop` (Stopp-Knopf in der Eingabeleiste), `StoppedCard` (Hinweis "Gestoppt") | Bestand | 1.10 |
 | Hinweis-Zeile mit Rückgängig (`NoticeLine` in `app.iris.ui`) | steht, sichtbar ab J6a3 | J6b2, danach 2.2 und Roadmap E2 |
 | `DiffList` (Zeichen, Farbe, Wort, Bewegung) | neu | 2.2 |
 | Markdown-Renderer (Blasen und Editor) | `NoteTextView` in `app.iris.ui.markdown`, Leser `app.iris.markdown`; noch auf keiner Seite | 2.3b |

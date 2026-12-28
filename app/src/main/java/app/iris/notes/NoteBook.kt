@@ -17,7 +17,7 @@ internal class NoteBook(private val context: Context, private val core: NotesCor
 
     /** Old notes that are not in the workspace yet are among them, so that none is out of sight while something keeps them from moving. */
     fun all(): Shown {
-        val now = CoreWorkspace.now(context)
+        val now = CoreWorkspace.now(context, CoreWorkspace.Part.Notes)
         val kept = now.file?.let { file -> core.ask(query("notes"), file).getJSONArray("notes").map(::note) }.orEmpty()
         val ids = kept.mapTo(HashSet()) { it.id }
         return Shown((kept + now.old.filter { it.id !in ids }.map(::old)).sortedByDescending { it.modified }, now.access)
@@ -25,7 +25,7 @@ internal class NoteBook(private val context: Context, private val core: NotesCor
 
     /** Null when it is not there (any more). */
     fun note(id: String): Note? {
-        val now = CoreWorkspace.now(context)
+        val now = CoreWorkspace.now(context, CoreWorkspace.Part.Notes)
         return now.file?.let { file -> core.find(query("note", "id" to id), file) }?.let { note(it.getJSONObject("note")) } ?: now.old.firstOrNull { it.id == id }?.let(::old)
     }
 

@@ -10,6 +10,7 @@ import app.iris.agent.FakeModel
 import app.iris.agent.host.FakeContacts
 import app.iris.assistant.Assistant
 import app.iris.capabilities.HiltTestApp
+import app.iris.lists.ListFixtures
 import app.iris.local.EntryKind
 import app.iris.local.LocalStore
 import java.util.Locale
@@ -35,6 +36,7 @@ import org.stypox.dicio.iris.weather.WeatherStore
 class AgentHiddenNamesTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)
+    private val lists = ListFixtures(context)
     private val model = FakeModel(context)
     private lateinit var assistant: Assistant
 
@@ -56,7 +58,7 @@ class AgentHiddenNamesTest {
 
     private fun sent() = model.asked.joinToString { it.toString() }
     private val shelf = app.iris.notes.NoteFixtures(context)
-    private fun list() = store.all(EntryKind.LIST_ITEM).map { it.title }
+    private fun list() = lists.titles()
 
     @Test fun offTheModelReadsTheNamesAsTheyAre() {
         assertFalse("off is what a new installation has", IrisCloudPreferences.hideNames(context))
@@ -111,7 +113,7 @@ class AgentHiddenNamesTest {
     /** Tidying up asks the model without the core. While names are replaced it rests, and the core's agent takes "Ordne meine Listen". */
     @Test fun tidyingUpSendsNoNames() {
         IrisCloudPreferences.setHideNames(context, true)
-        model.calls("list_add" to JSONObject().put("list", "Einkauf").put("items", org.json.JSONArray(listOf("Geschenk für [Kontakt 1]")))); model.says("Steht drauf.")
+        model.calls("list_add" to ListFixtures.added("Einkauf", "Geschenk für [Kontakt 1]")); model.says("Steht drauf.")
         assistant.say("Setz ein Geschenk für Erika Beispiel auf die Einkaufsliste")
         assertEquals(listOf("Geschenk für Erika Beispiel"), list())
         model.asked.clear()
@@ -131,7 +133,7 @@ class AgentHiddenNamesTest {
         // off, it is, as before
         IrisCloudPreferences.setHideNames(context, false)
         model.saysAtOnce("[]")
-        assistant.say("Setz Kuchen für Erika Beispiel auf die Einkaufsliste")
+        assistant.say("Erinnere mich morgen um 9 Uhr an Kuchen für Erika Beispiel")
         assertTrue(sent(), "Erika Beispiel" in sent())
     }
 

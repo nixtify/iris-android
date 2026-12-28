@@ -21,6 +21,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.iris.core.CoreBridge
+import app.iris.lists.ListFixtures
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
 import app.iris.local.LocalStore
@@ -39,6 +40,7 @@ class MenuStage(private val compose: ComposeContentTestRule, context: Applicatio
     private val settings = AppSettings(context)
     val store = LocalStore(context)
     internal val notes = NoteFixtures(context)
+    internal val lists = ListFixtures(context)
     var kind by mutableStateOf(EntryKind.REMINDER)
     var dark by mutableStateOf(false)
     var fontScale by mutableFloatStateOf(1f)
@@ -82,7 +84,9 @@ class MenuStage(private val compose: ComposeContentTestRule, context: Applicatio
             // all of them change at the same moment, and what stands last then counts as the newest
             check(notes.shelf.move(all.reversed().toSet(), null) is Answer.Done && notes.shelf.delete(setOf(inbox)) is Answer.Done)
         }
-        store.putAll((kinds.toList() - EntryKind.NOTE).flatMap { kind -> entries(kind, each) })
+        // they are taken over from the old table as well
+        if (EntryKind.LIST_ITEM in kinds) for (i in 0 until each) lists.old("${EntryKind.LIST_ITEM}-$i", title(EntryKind.LIST_ITEM, i), if (i < 9) "Einkauf" else "Urlaub", done = i % 4 == 3)
+        (kinds.toList() - EntryKind.NOTE - EntryKind.LIST_ITEM).flatMap { kind -> entries(kind, each) }.forEach(store::put)
     }
 
     private fun title(kind: EntryKind, i: Int) = Titles.getValue(kind)[i % 7] + if (i < 7) "" else " ${i / 7 + 1}"
@@ -94,8 +98,7 @@ class MenuStage(private val compose: ComposeContentTestRule, context: Applicatio
             when (kind) {
                 EntryKind.REMINDER -> LocalEntry(id = "$kind-$i", kind = kind, title = title, dueAt = now + (i + 1) * 5 * 3_600_000L)
                 EntryKind.TIMER -> LocalEntry(id = "$kind-$i", kind = kind, title = title, dueAt = now + (i + 1) * 400_000L, durationMs = (i + 1) * 600_000L)
-                EntryKind.LIST_ITEM -> LocalEntry(id = "$kind-$i", kind = kind, title = title, collection = if (i < 9) "Einkauf" else "Urlaub", pending = i % 4 != 3)
-                EntryKind.NOTE -> error("not an entry")
+                EntryKind.LIST_ITEM, EntryKind.NOTE -> error("not an entry")
             }
         }
     fun clear() { notes.clear(); store.all().forEach { store.delete(it.id) } }

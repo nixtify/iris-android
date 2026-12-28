@@ -315,10 +315,11 @@ fun HomeScreen(
                             inConversation = inConversation,
                             muted = muted,
                             held = held,
-                            onStartConversation = startConversation,
+                            onStartConversation = startConversation.takeIf { !viewModel.working },
                             onEndConversation = viewModel::endConversation,
                             onTextChange = { viewModel.draft = it },
                             onSend = send,
+                            onStop = { haptic.performHapticFeedback(HapticFeedbackType.Confirm); viewModel.stop() }.takeIf { viewModel.stoppable },
                             style = navStyle,
                             cornerRadius = cornerRadius,
                             modifier = m.graphicsLayer {
