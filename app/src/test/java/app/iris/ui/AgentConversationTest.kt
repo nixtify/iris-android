@@ -14,8 +14,8 @@ import app.iris.assistant.Assistant
 import app.iris.assistant.VoiceOutput
 import app.iris.capabilities.HiltTestApp
 import app.iris.local.EntryKind
-import app.iris.local.LocalEntry
 import app.iris.local.LocalStore
+import app.iris.notes.NoteFixtures
 import app.iris.voice.SpeechInput
 import app.iris.voice.conversation.Conversation
 import com.anisync.android.data.AppSettings
@@ -42,6 +42,7 @@ import org.robolectric.shadows.ShadowSpeechRecognizer
 class AgentConversationTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)
+    private val shelf = NoteFixtures(context)
     private val model = FakeModel(context)
     private lateinit var chat: HomeViewModel
     private val voice: FakeVoice get() = FakeVoice.last!!
@@ -50,7 +51,7 @@ class AgentConversationTest {
 
     @Before fun setUp() {
         Locale.setDefault(Locale.GERMAN)
-        EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }
+        EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }; shelf.clear()
         model.connect()
         val service = ComponentName("org.example.stt", "org.example.stt.Service")
         shadowOf(context.packageManager).run { addServiceIfNotPresent(service); addIntentFilterForService(service, IntentFilter(RecognitionService.SERVICE_INTERFACE)) }
@@ -200,9 +201,9 @@ class AgentConversationTest {
 
     /** She was asked to delete a note, has asked back and listens for the answer. The id of the question and the recogniser that listens. */
     private fun asksBack(): Pair<String, SpeechRecognizer> {
-        store.put(LocalEntry(kind = EntryKind.NOTE, title = note))
+        shelf.add(note)
         val first = starts()
-        model.calls("note_remove" to JSONObject().put("text", note))
+        model.calls("note_delete" to shelf.named(note))
         first.says("Lösch die Notiz mit dem Fahrradschloss")
         until("asks") { chat.preview.value != null && chat.lines.none { it.working } }
         goOn(); while (voice.now != null) { voice.finishes(); goOn() }
