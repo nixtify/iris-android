@@ -4,19 +4,14 @@ import android.content.Context
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import okhttp3.Call
-import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
 import okio.BufferedSource
 import org.stypox.dicio.iris.lumo.LumoPreferences
 import org.stypox.dicio.iris.provider.CloudProviderId
 import org.stypox.dicio.iris.provider.IrisCloudPreferences
 import uniffi.iris_ffi.Http
-import uniffi.iris_ffi.HttpHeader
 import uniffi.iris_ffi.HttpRequest
 import uniffi.iris_ffi.HttpResponse
 import uniffi.iris_ffi.HttpSink
@@ -62,27 +57,12 @@ class AgentHttp(context: Context, client: OkHttpClient = OkHttpClient()) : Http 
         try { return call() } finally { ofThisThread.remove() }
     }
 
-    override fun execute(request: HttpRequest): HttpResponse = send(request) { source ->
-        // one byte more than allowed tells that the answer is too long; it is not read further
-        source.request(LIMIT + 1)
-        if (source.buffer.size > LIMIT) null else source.buffer.readByteArray()
-    }
+    override fun execute(request: HttpRequest): HttpResponse = send(request) { it.readAtMost(LIMIT) }
 
     override fun stream(request: HttpRequest, sink: HttpSink): HttpResponse = stream(request, sink::chunk)
 
     /** Hands the body to [chunk] as it arrives, until it answers false; the returned response has an empty body. */
-    internal fun stream(request: HttpRequest, chunk: (ByteArray) -> Boolean): HttpResponse = send(request, wanted = { chunk(ByteArray(0)) }) { source ->
-        val buffer = ByteArray(8192)
-        var total = 0L
-        while (true) {
-            val n = source.read(buffer)
-            if (n < 0) break
-            total += n
-            if (total > LIMIT) return@send null
-            if (!chunk(buffer.copyOf(n))) break
-        }
-        ByteArray(0)
-    }
+    internal fun stream(request: HttpRequest, chunk: (ByteArray) -> Boolean): HttpResponse = send(request, wanted = { chunk(ByteArray(0)) }) { it.handTo(LIMIT, chunk) }
 
     /**
      * Sends [request], if it is still [wanted], and hands its body to [read], which returns what the response carries, or null when it was too long.
@@ -98,14 +78,14 @@ class AgentHttp(context: Context, client: OkHttpClient = OkHttpClient()) : Http 
             val url = request.url.toHttpUrlOrNull() ?: return failed()
             if (!allowed(context)) return cancelled()
             val access = access(context, url) ?: return failed()
-            call = client.newCall(build(request, url, access.key))
+            call = client.newCall(request.forOkHttp(url, access.key))
             turn.add(call)
             // checked after the call is listed: a stop in between either sees the call or is seen here
             if (turn.stopped || !wanted()) return cancelled()
             turn.begins()
             call.execute().use { r ->
                 val content = read(r.body.source()) ?: return failed()
-                HttpResponse(r.code.toUShort(), headers(r.headers), content)
+                HttpResponse(r.code.toUShort(), r.headers.forCore(), content)
             }
         } catch (_: Exception) {
             if (turn.stopped) cancelled() else failed()
@@ -114,19 +94,8 @@ class AgentHttp(context: Context, client: OkHttpClient = OkHttpClient()) : Http 
         }
     }
 
-    private fun build(request: HttpRequest, url: HttpUrl, key: String?): Request {
-        val builder = Request.Builder().url(url)
-        // the core never sends a key; anything that looks like one is dropped, the right one is added below
-        request.headers.filterNot { it.name.equals("Authorization", true) }.forEach { builder.addHeader(it.name, it.value) }
-        key?.let { builder.header("Authorization", "Bearer $it") }
-        val type = request.headers.firstOrNull { it.name.equals("Content-Type", true) }?.value?.toMediaTypeOrNull()
-        val body = if (request.method == "GET" || request.method == "HEAD") null else request.body.toRequestBody(type)
-        return builder.method(request.method, body).build()
-    }
-
     private fun failed() = HttpResponse(0u, emptyList(), ByteArray(0))
     private fun cancelled() = HttpResponse(CANCELLED, emptyList(), ByteArray(0))
-    private fun headers(h: Headers) = h.map { (name, value) -> HttpHeader(name, value) }
 
     /** Leave to reach an address, with the key it takes (a server of the user's own may need none). */
     internal class Access(val key: String?)
