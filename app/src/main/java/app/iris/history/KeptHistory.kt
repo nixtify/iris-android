@@ -19,7 +19,8 @@ import java.time.Instant
 /**
  * The conversations, kept by the core in a file among the app's own (`history.db`): they go along to a new phone, never into a cloud
  * backup. What is said is written here line by line, the chat reads it again, and the model reads it from there. When the file cannot
- * be opened nothing is written: the talk stays in memory until the app ends, and the chat has nothing earlier to show.
+ * be opened, or the user does not want them kept ([saves]), nothing is written: the talk stays in memory until the app ends, and the chat has
+ * nothing earlier to show.
  */
 class KeptHistory private constructor(private val directory: File, private val context: Context) : ChatHistory {
     /** One line as it is kept: what its answer holds, and who may read it. */
@@ -39,18 +40,34 @@ class KeptHistory private constructor(private val directory: File, private val c
 
     private var opened: History? = null
     @Volatile private var broken = false
-    /** How often the user deleted the conversations, so that a line that ran meanwhile knows that it is about something gone. */
+    /** How often the user deleted the conversations or changed [saves], so that a line that ran meanwhile knows that its question is gone. */
     @Volatile var deletions = 0
         private set
     /** One thing after the other, so that an answer is written before the next question is, and both before the chat reads. */
     private val inOrder = Dispatchers.IO.limitedParallelism(1)
     private val writing = CoroutineScope(SupervisorJob() + inOrder)
 
+    private val settings = context.getSharedPreferences("iris-history", Context.MODE_PRIVATE)
+    /** Whether the user wants the conversations kept. They do until they say otherwise. What is in the file stays there until they delete it. */
+    @Volatile var saves = settings.getBoolean(SAVES, true)
+        private set
+
+    /** From the next line on. The talk that goes on begins anew for the model: it is in the other place. */
+    @Synchronized
+    fun save(on: Boolean) {
+        if (on == saves) return
+        settings.edit().putBoolean(SAVES, on).apply()
+        saves = on
+        opened = null
+        broken = false
+        deletions++
+    }
+
     @Synchronized
     fun store(): History? {
         if (opened == null) {
             opened = try {
-                History.open(directory.path).also { broken = false }
+                if (saves) History.open(directory.path).also { broken = false } else History.inMemory()
             } catch (e: Throwable) {
                 // a newer or damaged file, a full disk or no core: not tried again while the app runs
                 broken = true
@@ -62,7 +79,7 @@ class KeptHistory private constructor(private val directory: File, private val c
     }
 
     /** Read by the screen while it draws: it must not wait for [store] opening the file. */
-    override val keeps: Boolean get() = !broken
+    override val keeps: Boolean get() = saves && !broken
 
     /**
      * What the user said, before anything is done with it. [provider]: who it may be sent to, as in the settings of a turn, null when it
@@ -72,7 +89,7 @@ class KeptHistory private constructor(private val directory: File, private val c
         val request = JSONObject().put("do", "asked").put("text", text).put("provider", provider ?: JSONObject.NULL).put("hidden", hidden)
         val done = apply(request) ?: return@withContext null
         // in the same turn of [inOrder], so that nothing reads the chat between the writing and the caller learning of it
-        val talk = if (broken) null else try { talk(done.getString("talk")) } catch (e: Exception) { null.also { report("read", e.javaClass.simpleName) } }
+        val talk = if (!keeps) null else try { talk(done.getString("talk")) } catch (e: Exception) { null.also { report("read", e.javaClass.simpleName) } }
         Kept(done.getLong("place"), talk)
     }
 
@@ -95,7 +112,8 @@ class KeptHistory private constructor(private val directory: File, private val c
     /** Deletes every conversation; false when that did not work. It goes through also when the caller is gone meanwhile. */
     suspend fun deleteAll(): Boolean {
         deletions++
-        return writing.async { apply(JSONObject().put("do", "delete_all")) != null && !broken || discard() }.await()
+        // while nothing is kept, what was kept before is still in the file, and the talk in memory goes as well
+        return writing.async { keeps && apply(JSONObject().put("do", "delete_all")) != null && !broken || discard() }.await()
     }
 
     /** The file cannot be opened or not be emptied: it goes with what is beside it, and the next line begins a new one. */
@@ -153,6 +171,7 @@ class KeptHistory private constructor(private val directory: File, private val c
     private fun report(what: String, why: String) = IrisLog.w("History", "$what failed: ${why.trim()}")
 
     companion object {
+        private const val SAVES = "saves"
         private var one: KeptHistory? = null
 
         /** The one history of the app. */

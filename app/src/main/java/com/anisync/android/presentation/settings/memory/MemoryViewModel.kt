@@ -33,6 +33,8 @@ data class MemoryUiState(
     val logCount: Int = 0,
     /** What was deleted last, while it can still be taken back. */
     val undo: Undo<String>? = null,
+    /** Whether the conversations are kept. */
+    val historySaved: Boolean = true,
     /** What came of deleting the conversations: null as long as nothing was tried. */
     val historyDeleted: Boolean? = null,
 )
@@ -50,6 +52,7 @@ class MemoryViewModel @Inject constructor(
         logEnabled = ConversationLog.enabled(context),
         useMemory = MemoryStore.useMemory(context),
         logCount = ConversationLog.read(context).size,
+        historySaved = KeptHistory.of(context).saves,
     )
 
     fun refresh() { _state.value = read().copy(undo = _state.value.undo, historyDeleted = _state.value.historyDeleted) }
@@ -62,6 +65,7 @@ class MemoryViewModel @Inject constructor(
     fun undoIsOver() { _state.value = _state.value.copy(undo = null) }
     fun setUseMemory(on: Boolean) { MemoryStore.setUseMemory(context, on); CloudBrain.memoryChanged(); refresh() }
     fun setLogEnabled(on: Boolean) { ConversationLog.setEnabled(context, on); refresh() }
+    fun setHistorySaved(on: Boolean) { KeptHistory.of(context).save(on); refresh() }
     fun deleteHistory() {
         // a yes to a question that is still open would send what was said before once more
         CoreBridge.openConfirmations()?.let { open -> AgentResult.questions(JSONArray(open)).forEach { CoreBridge.cancelConfirmation(it.id) } }

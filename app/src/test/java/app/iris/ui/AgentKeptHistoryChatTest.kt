@@ -91,4 +91,15 @@ class AgentKeptHistoryChatTest {
         chat.bringBack()
         assertEquals(listOf("Sag eins", "Eins.", "Sag zwei", "Zwei."), chat.everything())
     }
+
+    @Test fun whatWasSaidWhileNothingWasKeptDoesNotHideWhatIsKept() {
+        chat().apply { say("Sag eins", "Eins."); say("Sag zwei", "Zwei.") }
+        CoreBridge.reset()
+        KeptHistory.of(context).save(false)
+        val chat = chat()
+        chat.say("Sag drei", "Drei.")
+        KeptHistory.of(context).save(true)
+        chat.bringBack()
+        assertEquals(listOf("Sag eins", "Eins.", "Sag zwei", "Zwei.", "Sag drei", "Drei."), chat.everything())
+    }
 }

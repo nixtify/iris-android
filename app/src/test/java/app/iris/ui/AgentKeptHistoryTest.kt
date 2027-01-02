@@ -180,4 +180,44 @@ class AgentKeptHistoryTest {
         assertEquals(listOf(true to "Neuer Anfang", false to "Gern."), shown())
         assertFalse(model.messages(), "Zahl acht" in model.messages())
     }
+
+    private val folder = File(context.filesDir, "history")
+
+    /** The talk goes on as always, and nothing of it is ever in a file. */
+    @Test fun withTheHistoryOffNoFileIsWritten() {
+        history().save(false)
+        model.says("Petrol ist schön.")
+        assistant.say("Meine Lieblingsfarbe ist Petrol")
+        model.says("Petrol.")
+        assistant.say("Welche Farbe war das?")
+        assertTrue(model.messages(), "Meine Lieblingsfarbe ist Petrol" in model.messages())
+        assertFalse("${folder.list()?.toList()}", folder.exists())
+        assertFalse(history().keeps)
+        assertFalse("it stays off", context.getSharedPreferences("iris-history", 0).getBoolean("saves", true))
+    }
+
+    @Test fun whatWasKeptBeforeStaysUntilItIsDeleted() {
+        model.says("Sieben.")
+        assistant.say("Merk dir die Zahl sieben")
+        history().save(false)
+        model.says("Gern.")
+        assistant.say("Etwas Neues")
+        assertFalse("it is in the other place", "Zahl sieben" in model.messages())
+        history().save(true)
+        assertEquals(listOf(true to "Merk dir die Zahl sieben", false to "Sieben."), shown())
+        history().save(false)
+        assertTrue(runBlocking { history().deleteAll() })
+        history().save(true)
+        assertEquals(emptyList<Any>(), shown())
+    }
+
+    /** Its question was written into the other place. */
+    @Test fun aLineThatRunsWhileItIsSwitchedOffIsNotKept() {
+        model.says("Acht.") { history().save(false) }
+        assistant.say("Merk dir die Zahl acht")
+        assertFalse(history().keeps)
+        model.says("Gern.")
+        assistant.say("Etwas Neues")
+        assertFalse(model.messages(), "Acht." in model.messages())
+    }
 }

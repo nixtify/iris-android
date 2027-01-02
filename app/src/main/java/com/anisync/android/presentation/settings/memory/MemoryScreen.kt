@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material3.Icon
@@ -135,16 +136,23 @@ fun MemoryScreen(
 
         SettingsSectionLabel(stringResource(R.string.memory_section_history))
         SettingsGroup {
+            SwitchSettingsItem(
+                icon = Icons.Outlined.Forum,
+                title = stringResource(R.string.memory_history_save),
+                subtitle = stringResource(
+                    when {
+                        state.historySaved -> R.string.memory_history_desc
+                        state.logEnabled -> R.string.memory_history_off_log
+                        else -> R.string.memory_history_off
+                    },
+                ),
+                checked = state.historySaved,
+                onCheckedChange = viewModel::setHistorySaved,
+            )
             SettingsItem(
                 icon = Icons.Outlined.Delete,
                 title = stringResource(R.string.memory_history_delete),
-                subtitle = stringResource(
-                    when (state.historyDeleted) {
-                        null -> R.string.memory_history_desc
-                        true -> R.string.memory_history_deleted
-                        false -> R.string.memory_history_delete_failed
-                    },
-                ),
+                subtitle = state.historyDeleted?.let { stringResource(if (it) R.string.memory_history_deleted else R.string.memory_history_delete_failed) },
                 onClick = { askHistory = true },
             )
         }

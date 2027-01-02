@@ -224,6 +224,8 @@ class HomeViewModel @Inject constructor(
 
     /** Tells [earlier] where the lines of now begin in the kept conversation, and whether [line] opens a new talk. */
     private fun kept(kept: app.iris.history.KeptHistory.Kept, line: Line?) {
+        // places in memory say nothing about those in the file
+        if (!earlier.keeps) return
         val talk = kept.talk
         if (line == null || talk == null) earlier.kept(kept.place)
         else earlier.said(line, talk, kept.place, lines.takeWhile { it !== line })
