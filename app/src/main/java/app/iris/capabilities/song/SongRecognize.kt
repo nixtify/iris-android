@@ -13,6 +13,7 @@ import javax.inject.Inject
 /** Iris recognises no song itself: the app Audile listens and shows it. Found by its name, since it comes from several stores. */
 internal class SongRecognize @Inject constructor(@ApplicationContext private val context: Context) : Capability {
     override val action = "song.recognize"
+    override val opensApp = true
     // it changes nothing: whoever ends the turn does not want an app to listen any more
     override val endsWithTurn = true
     // but it opens an app

@@ -59,6 +59,12 @@ internal class Answers(
         var stoppable by mutableStateOf(false)
     }
 
+    /** Hears when Iris begins and ends being at something, and what she answers. */
+    interface Watch { fun busy(now: Boolean); fun answered(reply: Reply, stopped: Boolean) }
+    var watch: Watch? = null
+    /** Nobody sees the chat: nothing is read aloud. */
+    private var unseen = false
+
     val lines = mutableStateListOf<Line>()
     private var nextId = 0L
     /** For a line that comes from elsewhere. Every line has a higher one than the lines made before it. */
@@ -176,7 +182,7 @@ internal class Answers(
 
     private fun begin(talks: Boolean): Answer {
         val written = AgentText()
-        return Answer(TurnLines(lines, ::newId), written, voice.follow(written), talks).also { it.lines.begin(); underway.add(0, it); mine = it }
+        return Answer(TurnLines(lines, ::newId), written, voice.follow(written), talks).also { if (unseen) it.aloud.hush(); it.lines.begin(); underway.add(0, it); mine = it; watch?.busy(true) }
     }
 
     /** The work on the last request ends without an answer. [covered]: only because the chat went out of sight. */
@@ -189,7 +195,17 @@ internal class Answers(
     /** Nothing that was said waits for an answer any more. */
     fun forget() { forgotten++; later.clear(); underway.forEach { answer -> answer.offers.toList().forEach { it.cancel() } } }
 
-    private fun leave(answer: Answer) { answer.stoppable = false; underway -= answer; if (mine === answer) mine = null }
+    private fun leave(answer: Answer) { answer.stoppable = false; underway -= answer; if (mine === answer) mine = null; if (!working && later.isEmpty()) watch?.busy(false) }
+
+    /** The chat is out of sight. What the model is at goes on in silence; what only the phone looks up ends. */
+    fun goOnUnseen() {
+        unseen = true
+        if (mine?.let { assistant.isWithModel(it.written) } == false) { forget(); end(covered = true) }
+        silence()
+    }
+
+    /** The chat is seen again. What was silenced stays silent: it can be read now. */
+    fun backInSight() { unseen = false }
 
     /**
      * The user stops the work. What runs and changes something is finished, and Iris says how far she got. A second time ends that too.
@@ -227,8 +243,8 @@ internal class Answers(
         val askedAt = SystemClock.elapsedRealtime()
         // the line these words stand in; a tapped offer, and several sentences sent again as one, have none of their own
         val spoken = if (token == null) this@Answers.lines.lastOrNull { it.speaker == Speaker.USER && it.text == words } else null
-        // Something that is about to cover the conversation (an opened app) shows its card before the answer exists.
-        val watcher = launch { assistant.progress.collect { card -> lines.current.card = card; lines.current.working = card == null } }
+        // Something that is about to cover the conversation (an opened app) shows its card before the answer exists. Iris goes on behind it.
+        val watcher = launch { assistant.progress.collect { lines.current.card = it } }
         val steps = launch { assistant.status.collect { lines.current.status = it } }
         val reading = launch { aloud.run() }
         // The model may write faster than the screen draws: one state per frame, always the newest.
@@ -272,6 +288,7 @@ internal class Answers(
         val said = answer.aloud.end(reply.aloud(answer.talks), Line.shownOf(reply), reply.spokenLanguage)
         answer.lines.finish(reply, said, answer.written.state.value.takeIf { it.begun }, sendAgain)
         suggestions = if (offersClouds()) reply.suggestions else emptyList()
+        watch?.answered(reply, answer.stopped)
         // sent again with a tap, all of it goes together; after a stop there is nothing left to send
         if (sendAgain != null || answer.stopped || reply.unheard.isEmpty()) return
         // said before Iris asked, so it must not count as the answer to that: the user sends it again, or not
@@ -302,6 +319,7 @@ internal class Answers(
         val shown = answer.lines
         fun appear() = shown.appear(mine?.lines?.current)
         underway += answer
+        watch?.busy(true)
         ticks[answer] = scope.launch {
             // seen as soon as it is there, but heard only after what is being read, and not over something newer
             val reading = launch { aloud.run() }

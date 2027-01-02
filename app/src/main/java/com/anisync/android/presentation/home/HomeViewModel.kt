@@ -39,6 +39,8 @@ class HomeViewModel @Inject constructor(
     /** Tells the assistant, which the chat and the assistant window share, which of them speaks. */
     private val window = Any()
     private val answers = Answers(viewModelScope, assistant, voice, window, ::kept) { settings.clarificationClouds.value }
+    /** What goes on while the user is elsewhere. */
+    private val away = app.iris.work.AwayWork(appContext, viewModelScope, assistant.status, stop = ::stop, end = ::endOutOfSight).also { answers.watch = it }
     private val _listening = MutableStateFlow(false)
     /** True for the whole voice conversation: listening, thinking, speaking. The input bar is locked meanwhile. */
     private val _voiceSession = MutableStateFlow(false)
@@ -180,6 +182,25 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    /** The chat is out of sight. Iris neither listens nor speaks there, but what the model is at goes on. */
+    fun goOutOfSight() {
+        answers.newDoing()
+        dismissSuggestions()
+        stopListening()
+        answers.goOnUnseen()
+    }
+
+    /** What Iris is at cannot go on out of sight. */
+    private fun endOutOfSight() { answers.forget(); answers.end(covered = true) }
+
+    private fun stopListening() {
+        listenJob?.cancel()
+        speech.stop()
+        voice.stop()
+        _listening.value = false
+        _voiceSession.value = false
+    }
+
     /** [covered]: the chat went out of sight. Otherwise the user did something that ends the answer. */
     fun pauseInteraction(covered: Boolean = false) {
         answers.newDoing()
@@ -187,14 +208,11 @@ class HomeViewModel @Inject constructor(
         listenJob?.cancel()
         answers.forget()
         answers.end(covered)
-        speech.stop()
-        voice.stop()
-        _listening.value = false
-        _voiceSession.value = false
+        stopListening()
     }
 
     /** The conversation leaves the screen for good: a question nobody can see any more must not be answered by the next "ok". */
-    override fun onCleared() { start.unwatch(); pauseInteraction(); assistant.cancelOpenQuestion(window) }
+    override fun onCleared() { start.unwatch(); pauseInteraction(); away.close(); assistant.cancelOpenQuestion(window) }
 
     init { viewModelScope.launch { runCatching { voice.warmUp() } }; assistant.warmUpNlu() }
 
@@ -255,7 +273,7 @@ class HomeViewModel @Inject constructor(
     /** What was said before [lines], as far as the user asked for it. */
     val earlier = app.iris.history.EarlierChat(history, viewModelScope)
     /** After a pause the chat is empty again. Only a question that is still open stays, and the unsent draft. */
-    val start = app.iris.history.ChatStart(earlier) { lines.clear(); dismissSuggestions(); preview.value?.question?.id }
+    val start = app.iris.history.ChatStart(earlier, stays = { answers.working || away.unseen }) { lines.clear(); dismissSuggestions(); preview.value?.question?.id }
 
     /** Whether there is anything to show on the page of the topics. */
     val keepsTopics: Boolean get() = topics.keeps
@@ -301,7 +319,7 @@ class HomeViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** The app is back on screen: what lapsed meanwhile goes. */
-    fun lookAgain() = assistant.lookAgain()
+    fun lookAgain() { answers.backInSight(); away.seen(); assistant.lookAgain() }
 
     /** The ✕ of the panel. Whatever Iris is still answering goes on; only listening for this answer ends, and reading the question out. */
     fun cancelQuestion(id: String) {

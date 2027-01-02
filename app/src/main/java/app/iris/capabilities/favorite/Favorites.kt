@@ -42,6 +42,7 @@ internal class FavoriteList @Inject constructor(@ApplicationContext private val 
 /** Opens a favorite. */
 internal class FavoriteRun @Inject constructor(@ApplicationContext context: Context) : Capability {
     override val action = "favorite.run"
+    override val opensApp = true
     private val favorites = FavoritesService(context)
 
     /** One the user marked "ask first" waits for a yes, whoever asks for it. */

@@ -41,6 +41,7 @@ internal class WorkStage {
     /** The chat with an app to open and a battery to look at. [slow]: the actions that hang. */
     fun open(vararg slow: String) {
         Locale.setDefault(Locale.GERMAN)
+        app.iris.work.AppSight.reset() // an app that an earlier test opened does not count
         EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }
         allowNotifications(context); exactAlarms(true)
         Capabilities.forTests = Capabilities(setOf(action("app.open", false, slow), action("battery.show", true, slow)))
@@ -49,10 +50,10 @@ internal class WorkStage {
     }
     fun close() { hold.countDown(); chat.pauseInteraction(); Capabilities.forTests = null; model.disconnect(); store.all().forEach { store.delete(it.id) }; shelf.clear() }
 
-    private fun action(id: String, lookup: Boolean, slow: Array<out String>) = ExampleCapability(id, 60.seconds, endsWithTurn = lookup) {
+    private fun action(id: String, lookup: Boolean, slow: Array<out String>) = ExampleCapability(id, 60.seconds, endsWithTurn = lookup, opensApp = !lookup) {
         begun += id
         if (id in slow) hold.await()
-        HostResult.Ok(if (lookup) JSONObject().put("percent", 80).put("charging", false) else JSONObject(), listOf(ChatCard.Status(StatusKind.CALCULATION, if (lookup) "Akku: 80 %" else "Galerie")))
+        HostResult.Ok(if (lookup) JSONObject().put("percent", 80).put("charging", false) else JSONObject(), listOf(ChatCard.Status(StatusKind.CALCULATION, if (lookup) "Akku: 80 %" else "Galerie")), leaves = !lookup)
     }
 
     /** The test's thread is the main thread, which has to go on working meanwhile. */

@@ -50,6 +50,9 @@ internal sealed interface HostResult {
         /** Broken off or without a clear answer: an action may be done all the same, and "undo" then means it. Not for one that surely did nothing. */
         FAILED("failed"),
 
+        /** Another app would have to come to the screen, and the user is not looking at Iris. Surely nothing was done. */
+        NOT_VISIBLE("not_visible"),
+
         // the memory's own
         TOO_LONG("too_long"),
         FULL("full"),

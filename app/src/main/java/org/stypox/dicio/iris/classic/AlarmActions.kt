@@ -7,6 +7,7 @@ import android.content.Intent
 import android.provider.AlarmClock
 import app.iris.local.ClockApp
 import app.iris.local.setBy
+import app.iris.work.AppSight
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.ZoneId
@@ -38,6 +39,7 @@ class AlarmActions(private val context: Context, private val clock: () -> ZonedD
         // No hop to the main thread here: the core calls this from inside a blocking callback that runs on the
         // main thread, so waiting for the main thread would deadlock. startActivity works from any thread.
         try {
+            if (!AppSight.mayOpen()) throw SecurityException("out of sight")
             context.startActivity(intent)
         } catch (_: ActivityNotFoundException) {
             return ActionResult(false, if(en) "Google Clock is not installed or does not accept alarm requests." else "Google Uhr ist nicht installiert oder nimmt keine Weckeranfragen an.")
@@ -58,6 +60,7 @@ class AlarmActions(private val context: Context, private val clock: () -> ZonedD
 
     suspend fun showAll(locale: Locale): ActionResult = try {
         // Same as in set(): called from the core's blocking callback, so it must not wait for the main thread.
+        if (!AppSight.mayOpen()) throw SecurityException("out of sight")
         context.startActivity(clockApp.aim(Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)))
         ActionResult(true,if(locale.language=="en") "The alarm list was requested in Google Clock. Android only exposes the next system alarm to Iris."
             else "Die Weckerliste wurde in Google Uhr angefordert. Android gibt Iris nur den nächsten Systemwecker frei.")

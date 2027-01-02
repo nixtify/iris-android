@@ -26,6 +26,9 @@ internal interface Capability {
     /** Whether it does something (`risk` is not `read` in the core): then "undo" means it. */
     val acts: Boolean get() = !endsWithTurn
 
+    /** Whether it puts another app on the screen. That is not done while the user is elsewhere: the answer is `not_visible` then. */
+    val opensApp: Boolean get() = false
+
     suspend fun run(args: HostArgs): HostResult
 
     /**

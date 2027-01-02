@@ -145,6 +145,9 @@ class Assistant internal constructor(
      */
     internal suspend fun stop(text: AgentText): Boolean = agent.stop(text)
 
+    /** Whether the model works on the line whose answer grows in [text], or is about to. Otherwise the phone does by itself. */
+    internal fun isWithModel(text: AgentText): Boolean = agent.has(text)
+
     /** The user dismissed the question [id]: it is closed at once, also while Iris is still answering something else. */
     fun cancel(id: String) = agent.cancel(id)
 

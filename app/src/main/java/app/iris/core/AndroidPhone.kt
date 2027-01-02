@@ -19,6 +19,7 @@ import app.iris.local.PhoneAlarms
 import app.iris.local.ReminderScheduler
 import app.iris.local.RingAccess
 import app.iris.capabilities.day.DayOverview
+import app.iris.capabilities.launch
 import app.iris.skills.CalDavTasks
 import app.iris.skills.CalendarService
 import app.iris.skills.FavoritesService
@@ -229,9 +230,7 @@ internal class AndroidPhone(private val context: Context, private val actions: H
         } catch (_: PendingIntent.CanceledException) { false }
     }
 
-    private fun start(intent: Intent): Boolean = try {
-        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true
-    } catch (_: RuntimeException) { false }
+    private fun start(intent: Intent): Boolean = context.launch(intent)
 
     override fun entries(kind: String?): String = JSONArray(store.all(kind?.let(EntryKind::valueOf)).map(CoreBridge::json)).toString()
     override fun entry(id: String): String? = store.get(id)?.let { CoreBridge.json(it).toString() }

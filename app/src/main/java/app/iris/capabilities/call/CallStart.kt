@@ -23,6 +23,7 @@ import org.json.JSONObject
  */
 internal class CallStart @Inject constructor(@ApplicationContext private val context: Context) : Capability {
     override val action = "call.start"
+    override val opensApp = true
     private val contacts = ContactsService(context)
 
     override suspend fun prepare(args: HostArgs): Prepared =

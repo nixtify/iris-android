@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Notifications about work that goes on while the user is elsewhere. The text below the title is Iris' own answer or question. -->
+    <string name="work_done">Iris is done</string>
+    <string name="work_asks">Iris needs your answer</string>
+    <string name="work_failed">That did not work</string>
+    <string name="work_stop">Stop</string>
+    <!-- The names of the two kinds of notification in Android's settings. -->
+    <string name="work_channel_running">Iris at work</string>
+    <string name="work_channel_over">What Iris did in the meantime</string>
+</resources>

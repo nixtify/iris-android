@@ -140,6 +140,9 @@ internal class AgentAnswers(
     /** The user stops the work on the line whose answer grows in [text]. False: the model does not work on it yet, or not any more. */
     suspend fun stop(text: AgentText): Boolean = hosts[text]?.let { turns.stop(it) } ?: false
 
+    /** Whether the line whose answer grows in [text] is with the model, or about to be. */
+    fun has(text: AgentText): Boolean = hosts.containsKey(text) || text in expected
+
     /** Whether a request goes to the model only when the phone does not understand it. */
     val balanced: Boolean get() = AgentSettings.mode(context) == AgentSettings.Mode.BALANCED
 

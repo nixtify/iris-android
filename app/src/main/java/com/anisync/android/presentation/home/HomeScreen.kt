@@ -77,7 +77,7 @@ fun HomeScreen(
     onOpenTopics: () -> Unit = {},
     today: app.iris.today.DayNow? = app.iris.ui.today.followToday(),
 ) {
-    PauseAssistantWhenHidden(viewModel)
+    PauseAssistantWhenHidden(viewModel, worksOn = true)
     app.iris.ui.OnlineConsentRenewal()
     val settings = LocalAppSettings.current
     val navStyle = com.anisync.android.data.NavBarStyle.FLOATING

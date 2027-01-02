@@ -144,7 +144,7 @@ class OverlayActivity : ComponentActivity() {
 @Composable
 internal fun OverlayScreen(listenOnOpen: Boolean, invocationId: Long, onClose: () -> Unit, viewModel: HomeViewModel = hiltViewModel()) {
     val context = LocalContext.current
-    com.anisync.android.presentation.home.PauseAssistantWhenHidden(viewModel)
+    com.anisync.android.presentation.home.PauseAssistantWhenHidden(viewModel, worksOn = false)
     remember(context) {
         org.stypox.dicio.iris.lumo.LumoPreferences.initialize(context)
         org.stypox.dicio.iris.provider.IrisCloudPreferences.provider(context)
