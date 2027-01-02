@@ -40,7 +40,7 @@ class HomeViewModel @Inject constructor(
     private val focus = app.iris.voice.ListenFocus(appContext)
     /** Tells the assistant, which the chat and the assistant window share, which of them speaks. */
     private val window = Any()
-    private val answers = Answers(viewModelScope, assistant, voice, window) { settings.clarificationClouds.value }
+    private val answers = Answers(viewModelScope, assistant, voice, window, ::kept) { settings.clarificationClouds.value }
     private val _listening = MutableStateFlow(false)
     /** True for the whole voice conversation: listening, thinking, speaking. The input bar is locked meanwhile. */
     private val _voiceSession = MutableStateFlow(false)
@@ -223,6 +223,13 @@ class HomeViewModel @Inject constructor(
      * and closes itself, so nothing is stacked on top of another app.
      */
     var appLink by mutableStateOf<AppLink?>(null)
+
+    /** Tells [earlier] where the lines of now begin in the kept conversation, and whether [line] opens a new talk. */
+    private fun kept(kept: app.iris.history.KeptHistory.Kept, line: Line?) {
+        val talk = kept.talk
+        if (line == null || talk == null) earlier.kept(kept.place)
+        else earlier.said(line, talk, kept.place, lines.takeWhile { it !== line })
+    }
 
     fun openLibrary(kind: app.iris.local.EntryKind) { appLink = AppLink(kind) }
 

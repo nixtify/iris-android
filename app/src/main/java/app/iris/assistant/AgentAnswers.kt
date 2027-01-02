@@ -2,6 +2,7 @@ package app.iris.assistant
 
 import android.content.Context
 import app.iris.agent.AgentResult
+import app.iris.history.KeptHistory
 import app.iris.agent.AgentSettings
 import app.iris.agent.AgentText
 import app.iris.agent.AgentTexts
@@ -54,7 +55,16 @@ internal class AgentAnswers(
     /** Shows the card of an app that is about to cover the conversation. */
     private val progress: MutableStateFlow<ChatCard?>,
 ) {
-    private val history = AgentHistory()
+    private val kept = KeptHistory.of(context)
+    private val clock = TalkClock()
+    /** The place of the current line in the kept conversation, until its answer is written there; null when it is not kept. */
+    private var said: Long? = null
+    /** The words kept there: of a tapped offer they are not what the user sent with this turn. */
+    private var line = ""
+    /** [KeptHistory.deletions] when the current line came in. */
+    private var era = 0
+    /** Who the model's answer to the current line came from. */
+    private var answeredBy: JSONObject? = null
     private val permissions = PermissionCards(context)
     private val questions = AgentQuestions()
     private val turns = AgentTurns(context, questions::update)
@@ -90,10 +100,26 @@ internal class AgentAnswers(
     }
 
     /** A new line of the user begins; the model's answer to it grows in [text]. */
-    fun begin(text: AgentText) { failure = null; notice = null; heard = emptyList(); unheard = emptyList(); this.text = text; view = LineView(); history.line() }
+    fun begin(text: AgentText) { failure = null; notice = null; heard = emptyList(); unheard = emptyList(); this.text = text; view = LineView(); clock.line() }
+
+    /** The user deleted all conversations while this line ran: nothing of it is written down any more. */
+    val deletedMeanwhile: Boolean get() = kept.deletions != era
 
     /** When this conversation began. */
-    val beganAt: Long get() = history.beganAt
+    val beganAt: Long get() = clock.beganAt
+
+    /**
+     * The line [input] is about to be handled. [hidden]: the chat does not show it, such as what a tick stands for. Returns what was
+     * kept of it, null when nothing was.
+     */
+    suspend fun writeDown(input: String, hidden: Boolean = false): KeptHistory.Kept? {
+        said = null; answeredBy = null; line = input.trim(); era = kept.deletions
+        if (line.isEmpty()) return null
+        val mode = AgentSettings.mode(context)
+        val provider = if (mode == AgentSettings.Mode.LOCAL || AgentSettings.noModel(context) != null) null
+            else AgentSettings.settings(context, mode).optJSONObject("model")?.optJSONObject("provider")
+        return kept.asked(line, provider, hidden).also { said = it?.place }
+    }
 
     /** A line whose answer grows in [text] was sent, and waits for the ones before it. Where the phone comes first, it does not go to the model. */
     fun expect(text: AgentText) { if (!balanced) expected += text }
@@ -164,9 +190,10 @@ internal class AgentAnswers(
             .put("settings", settings).put("options", AgentSettings.options(context))
             .put("memory", if (online) known(lang) else "")
             .put("persona", withContext(Dispatchers.IO) { persona() })
-            .put("history", if (online) history.forModel(AgentSettings.modelId(settings)) else JSONArray())
+            // the core reads what was said before from the kept conversation
+            .putOpt("said", if (online) said else null)
             .putOpt("privacy", if (online) HiddenNames.forCore(context) else null)
-            .put("began_at", history.beganAt)
+            .put("began_at", clock.beganAt)
         var open = emptyList<AgentQuestions.Asked>()
         var asked: AgentQuestions.Asked? = null
         val host = HostTurn(context, lang, view, text)
@@ -248,7 +275,11 @@ internal class AgentAnswers(
         status.value = null
         keepSaid(result, tick.host)
         val nothing = result is AgentResult.Failed && result.error in NOTHING_TICKED || result is AgentResult.Stopped && result.done.actions.isEmpty()
-        return if (result !is AgentResult.Turn || nothing) null.also { if (result == null) questions.update(null) }
+        return if (result !is AgentResult.Turn || nothing) null.also {
+            // nothing answers it, but what was said into it stands in the chat
+            said?.let { kept.answered(it, null, heard) }
+            if (result == null) questions.update(null)
+        }
         else finish(result, tick.host).copy(retry = false)
     }
 
@@ -288,7 +319,8 @@ internal class AgentAnswers(
         val done = result.done
         log.skill = "agent"; log.reason = result.reason
         log.netPath = "agent (${done.actions.joinToString(",") { it.id }.ifBlank { "no tools" }})"
-        log.holds += history.holds()
+        log.holds += done.historyMarks
+        answeredBy = done.provider
         keepPrivate(done, host)
         // what the phone still lacks for a ring stands below, whatever else is shown
         val shown = shown(done, host)
@@ -438,16 +470,23 @@ internal class AgentAnswers(
         reply.asks?.takeIf { id -> questions.shown.value.none { it.id == id && it.question.draft != null } }?.let(questions::cancel)
     }
 
-    /** Keeps the finished line for the model's next turn. */
-    fun remember(input: String, reply: Reply) {
+    /** Keeps the finished line, for the chat to show again and for the model's next turn. */
+    fun remember(reply: Reply) {
         questions.said(reply.asks)
-        if (AgentSettings.noModel(context) != null || !reply.ok) return
-        // where the model wrote nothing before it asked, the question is what it said: without it the next turn would not know what came of the request
-        if (log.skill == "agent") return history.add(listOf(input) + heard, reply.told, log.skills, reply.informed)
-        val question = Privacy.question(log.skills, input, log.places)
-        if (question == Privacy.HIDDEN) return
-        val answer = Privacy.answer(log.skills, reply.text).let { if (it == Privacy.HIDDEN) AgentTexts(context, if (Locale.getDefault().language == "de") "de" else "en").answeredOnThePhone(PhoneLookup.action(log)) else it }
-        history.add(listOf(question), answer, emptySet())
+        // the user deleted the conversations while this line ran: a yes to what it asks would send them once more
+        if (deletedMeanwhile) reply.asks?.let(questions::cancel)
+        clock.answered()
+        val place = said ?: return
+        said = null
+        // nothing was said or shown in answer to it
+        if (reply.told.isBlank()) return kept.answered(place, null, heard)
+        val byModel = log.skill == "agent"
+        // of a line the phone answered, the model gets to know nothing when the question itself names something personal
+        val local = AgentSettings.noModel(context) != null || !byModel && Privacy.question(log.skills, line, log.places) != line
+        kept.answered(place, KeptHistory.Answer(
+            reply.told, byModel, action = if (byModel) null else PhoneLookup.action(log), informed = reply.informed.takeIf { byModel },
+            local = local, marks = if (byModel) log.skills else emptyList(), failed = !reply.ok, provider = answeredBy.takeIf { byModel },
+        ), heard)
     }
 
     /** [reply] as the user gets it: with why the phone answered, a [hint] about a setting, which is for reading only, and what is still to be answered. */

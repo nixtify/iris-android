@@ -2,6 +2,7 @@ package app.iris.core
 
 import app.iris.agent.host.HostTurn
 import org.json.JSONObject
+import java.util.concurrent.atomic.AtomicInteger
 import uniffi.iris_ffi.Phone
 
 /**
@@ -34,8 +35,13 @@ internal class WatchedPhone(private val phone: Phone, private val turn: () -> Ho
     // what the core looks up on its own names other people and the user's own words, and may end in no action that tells of it
     override fun entries(kind: String?) = phone.entries(kind).also { turn().sawOwnData = true }
     override fun entry(id: String) = phone.entry(id).also { turn().sawOwnData = true }
-    override fun notifications(from: String) = phone.notifications(from).also { turn().sawOwnData = true }
+    override fun notifications(from: String) = phone.notifications(from).also { turn().sawOwnData = true; if (it != null) readOuts.incrementAndGet() }
 
     /** `{"ok": true, ...}`, as the phone's own actions and the device answer. */
     private fun ok(result: String): Boolean = runCatching { JSONObject(result).optBoolean("ok") }.getOrDefault(false)
+
+    companion object {
+        /** How often the core was handed the notifications of other apps. A sentence may ask for more than that, and only the last part is named. */
+        val readOuts = AtomicInteger()
+    }
 }

@@ -95,7 +95,7 @@ internal class BrainTurn(
         return when (act.label) {
             "op_confirm", "op_deny", "op_answer", "op_pick" -> questions.answerOpen(open, act.label, text, lang, locale, say, online, lastLabel)
             "op_repeat" -> dialog.lastFrameFresh()?.let { last -> log.netPath = "repeat action ${last.label}"; log.netPlan = "op_repeat"; frames.runStep(last, text, lang, locale, say) } ?: nothingToRefer()
-            "op_say_again" -> dialog.replyFresh()?.let { log.holds += conv.lastSkills; log.netPath = "repeat text"; log.netPlan = "op_say_again"; Reply(it) } ?: nothingToRefer()
+            "op_say_again" -> dialog.replyFresh()?.let { log.holds += conv.lastSkills; log.action = conv.lastAction; log.netPath = "repeat text"; log.netPlan = "op_say_again"; Reply(it) } ?: nothingToRefer()
             "op_list" -> shown.askShown(heads, text, de)?.also { log.netPath = "list memory"; log.netPlan = "op_list nav=${heads["nav"]} attr=${heads["attr"]}" } ?: nothingToRefer()
             "op_revise" -> {
                 val last = dialog.lastFrameFresh()

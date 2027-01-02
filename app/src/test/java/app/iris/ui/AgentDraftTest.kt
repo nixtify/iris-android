@@ -79,7 +79,7 @@ class AgentDraftTest {
         asksToSort()
         model.says("Fertig.")
         chat.confirmQuestion(question!!.id)
-        until("it is there") { sorted() == TITLES.toSet() && panel == null }
+        until("it is there, and the line says so") { sorted() == TITLES.toSet() && panel == null && notices().isNotEmpty() }
         quiet()
         assertTrue(notices().single() is RebuildNotice.Kept)
     }
@@ -165,7 +165,7 @@ class AgentDraftTest {
         goOn()
         assertEquals("not before the answer is over", emptySet<String>(), sorted())
         paris.write(" ist Paris."); paris.done()
-        until("it is there") { sorted() == TITLES.toSet() && panel == null }
+        until("it is there, and the line says so") { sorted() == TITLES.toSet() && panel == null && notices().isNotEmpty() }
         quiet()
         assertEquals(1, notices().size)
     }
