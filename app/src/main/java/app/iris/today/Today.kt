@@ -14,7 +14,7 @@ data class Today(val parts: Map<Part, Reading> = emptyMap()) {
 }
 
 /** Where the entries of a day come from. The order decides between entries that begin at the same moment. */
-enum class Part { LESSONS, EVENTS, REMINDERS, TIMERS, ALARM, TASKS }
+enum class Part { LESSONS, EVENTS, REMINDERS, TIMERS, ALARM, TASKS, HOMEWORK }
 
 /** How far one part of the day is known. Only [Known] without entries means that there is nothing. */
 sealed interface Reading {
@@ -36,19 +36,21 @@ sealed interface Reading {
         NO_ACCESS,
         /** It may work the next time. */
         NOT_REACHED,
+        /** The one who has it does not give it out. Nothing the user could do about it. */
+        NOT_SHARED,
     }
 }
 
 /** One thing of the day, whatever kind it is. Times stay moments; they become text where they are shown. */
 data class DayEntry(val part: Part, val title: String, val time: Time, val mark: Mark? = null, val place: String = "")
 
-/** What is unusual about a lesson. */
+/** What is unusual about a lesson; an exam may also be one of which only the day is known. */
 enum class Mark { CANCELLED, CHANGED, EXAM, IRREGULAR }
 
 sealed interface Time {
     /** From [begin] to [end], or only the one moment. */
     data class At(val begin: Instant, val end: Instant? = null) : Time
-    /** Whole days, or for a task some time until the end of [day]. */
+    /** Whole days, or for a task or homework some time until the end of [day]. */
     data class On(val day: LocalDate, val last: LocalDate = day) : Time
 }
 

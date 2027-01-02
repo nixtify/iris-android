@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.Density
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import app.iris.today.DayNow
 import app.iris.ui.ChatStage.Companion.NOTE
 import app.iris.ui.preview.PanelPhase
 import com.anisync.android.data.AppSettings
@@ -63,14 +64,14 @@ class AgentPanelScreenTest {
     @Before fun setUp() = stage.open()
     @After fun tearDown() = stage.close()
 
-    private fun show(overlay: Boolean = false) {
+    private fun show(overlay: Boolean = false, today: DayNow = TodayStage.day()) {
         val settings = AppSettings(stage.context)
         val toasts = ToastManager(stage.context)
         compose.setContent {
             CompositionLocalProvider(LocalAppSettings provides settings, LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
                 AppTheme(darkTheme = dark, dynamicColor = false) {
                     ProvideToastManager(toasts) {
-                        Surface { Box(Modifier.fillMaxSize()) { if (overlay) OverlayScreen(false, 1L, {}, stage.chat) else HomeScreen({}, {}, {}, {}, viewModel = stage.chat, today = TodayStage.day()) } }
+                        Surface { Box(Modifier.fillMaxSize()) { if (overlay) OverlayScreen(false, 1L, {}, stage.chat) else HomeScreen({}, {}, {}, {}, viewModel = stage.chat, today = today) } }
                     }
                 }
             }
@@ -124,6 +125,21 @@ class AgentPanelScreenTest {
         assertEquals(0, panels())
         compose.onNodeWithText("Ist gelöscht.").assertIsDisplayed()
         capture("done")
+    }
+
+    /** What the user looks at gives way to a question, and does not come back by itself. Going back closes it. */
+    @Test fun aQuestionTakesThePlaceOfTheWholeDay() {
+        show(today = V2UiRenderTestWholeDay.of(V2UiRenderTestWholeDay.Full))
+        fun open() { compose.onNodeWithTag("today-whole").performClick(); settle(); panel().assertIsDisplayed() }
+        open()
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }; settle()
+        assertEquals(0, panels())
+        compose.onNodeWithTag("today-toggle").performClick(); settle(); open()
+        stage.asksToDelete(); settle()
+        assertEquals(1, panels())
+        compose.onNodeWithText(NOTE, substring = true).assertIsDisplayed()
+        button("Abbrechen").performClick(); settle()
+        assertEquals(0, panels())
     }
 
     @Config(qualifiers = "de-rDE-w320dp-h640dp-xhdpi")

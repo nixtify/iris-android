@@ -6,15 +6,22 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.EventAvailable
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -40,6 +47,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -71,6 +79,7 @@ private val ButtonInset = 4.dp
  *
  * @param named the bar says "Iris" instead of the day, because the header is just opening for the first time.
  * @param onToggle null when there is nothing to open right now; the bar is then no button.
+ * @param onWholeDay opens the whole day; null when there is no more of it than stands here. [locked]: a question is open, which comes first.
  * @param openShare how far open the header is, 0 to 1, for its colour.
  * @param onOpenHeight told how high the header is when open, including the status bar; the bar's height if it cannot open.
  */
@@ -87,6 +96,8 @@ internal fun TodayHeader(
     onOpenHeight: (Int) -> Unit,
     openShare: () -> Float,
     modifier: Modifier = Modifier,
+    onWholeDay: (() -> Unit)? = null,
+    locked: Boolean = false,
     actions: @Composable RowScope.() -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -116,6 +127,7 @@ internal fun TodayHeader(
                     today?.next?.rows?.forEachIndexed { i, row -> TodayRow(row.entry.icon(), row.entry.title(context), Modifier.testTag("today-next-$i"), row.time(context, today.date), lines = if (row.entry.mark == null) 1 else 2) }
                 },
                 { today?.next?.trouble(context, today.date)?.let { TodayRow(Icons.Outlined.CloudOff, AnnotatedString(it), Modifier.testTag("today-trouble"), quiet = true) } },
+                { if (today != null && onWholeDay != null) Box(contentAlignment = Alignment.CenterEnd) { WholeDayButton(locked, onWholeDay) } },
             ),
         ) { slots, constraints ->
             // In the order of the contents above. Never more than one in each but what comes next.
@@ -137,9 +149,12 @@ internal fun TodayHeader(
             val wide = Constraints.fixedWidth((width - 2 * edge).coerceAtLeast(0))
             val room = most.roundToPx() - bar - Bottom.roundToPx()
             val day = only(4)?.measure(wide)
-            val leftForTrouble = room - (day?.height ?: 0) - Gap.roundToPx()
+            val whole = only(7)?.measure(wide)
+            val belowDay = room - (day?.height ?: 0) - Gap.roundToPx()
+            // next to the way to the whole day if it can be, where it stands too
+            val leftForTrouble = (belowDay - (whole?.height ?: 0) - Gap.roundToPx()).takeIf { it >= oneLine.roundToPx() } ?: belowDay
             val trouble = only(6)?.takeIf { leftForTrouble >= oneLine.roundToPx() }?.measure(wide.copy(maxHeight = leftForTrouble))
-            val stack = fit(day, slots[5].map { it.measure(wide) }, trouble, room, Gap.roundToPx())
+            val stack = fit(day, slots[5].map { it.measure(wide) }, trouble, whole, room, Gap.roundToPx())
             val openHeight = if (stack.isEmpty()) bar else bar + stack.sumOf { it.height } + (stack.size - 1) * Gap.roundToPx() + Bottom.roundToPx()
             onOpenHeight(openHeight)
 
@@ -171,13 +186,27 @@ internal fun TodayHeader(
     } }
 }
 
-/** What fits into [room], from the top: the day, what comes next, what could not be read. Whole pieces only; without the day nothing. */
-private fun fit(day: Placeable?, next: List<Placeable>, trouble: Placeable?, room: Int, gap: Int): List<Placeable> {
+/**
+ * What fits into [room], from the top: the day, what comes next, what could not be read, the way to the [whole] day. Whole pieces only;
+ * without the day nothing. What comes next goes first, because it is in the whole day too.
+ */
+private fun fit(day: Placeable?, next: List<Placeable>, trouble: Placeable?, whole: Placeable?, room: Int, gap: Int): List<Placeable> {
     if (day == null || day.height > room) return emptyList()
-    val last = trouble?.takeIf { day.height + gap + it.height <= room }
-    var used = day.height + if (last != null) gap + last.height else 0
-    val rows = next.takeWhile { used += gap + it.height; used <= room }
-    return listOf(day) + rows + listOfNotNull(last)
+    var used = day.height
+    fun fits(piece: Placeable) = (used + gap + piece.height <= room).also { if (it) used += gap + piece.height }
+    val last = listOfNotNull(trouble, whole).filter(::fits)
+    return listOf(day) + next.takeWhile(::fits) + last
+}
+
+/** Opens the whole day. While a question is open it does not, and says why. */
+@Composable
+private fun WholeDayButton(locked: Boolean, onClick: () -> Unit) {
+    val why = stringResource(R.string.today_whole_locked)
+    TextButton(onClick, Modifier.heightIn(min = 48.dp).testTag("today-whole").semantics { if (locked) stateDescription = why }, enabled = !locked) {
+        Text(stringResource(R.string.today_whole), maxLines = 1)
+        Spacer(Modifier.width(8.dp))
+        Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.size(20.dp))
+    }
 }
 
 /** The upper [height] pixels of the weather area, with its corners. */

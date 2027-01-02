@@ -162,6 +162,7 @@ fun IrisNavHost(
                     onOpenSpeechSettings = { navController.navigate(SettingsSpeechRecognition) },
                     onOpenAiSettings = { navController.navigate(SettingsAiProvider) },
                     onOpenTopics = { navController.navigate(TopicPages) },
+                    onReadAgain = app.iris.ui.today.readTodayAgain(),
                 )
             }
             composable<TopicPages>(

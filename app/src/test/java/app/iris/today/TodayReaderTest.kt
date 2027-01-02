@@ -69,7 +69,7 @@ class TodayReaderTest {
             override fun changes(part: Part): Flow<Unit> = changed.getValue(part)
             override val weatherChanges = MutableSharedFlow<Unit>()
             override val clockChanges = MutableSharedFlow<Unit>()
-            override fun pace(part: Part) = pace.takeIf { part == Part.LESSONS }
+            override fun pace(part: Part) = pace.takeIf { part == Part.LESSONS || part == Part.HOMEWORK }
         }
         private val capabilities = Capabilities(Lookup.entries.map { lookup ->
             ExampleCapability(lookup.action, limit = 5.seconds, endsWithTurn = true) { args: HostArgs ->
@@ -80,17 +80,19 @@ class TodayReaderTest {
         val reader = TodayReader({ capabilities }, phone, clock, test.backgroundScope, { Locale.GERMAN })
         /** Capabilities run on their own threads; wait until they are through. */
         fun settle() = repeat(20) { test.runCurrent(); Thread.sleep(5) }
-        fun look(): Job = test.backgroundScope.launch { reader.follow() }.also { settle() }
+        fun look(): Job = test.backgroundScope.launch { reader.follow() }.also { repeat(3) { settle() } }
         operator fun get(part: Part) = reader.today.value[part]
     }
 
     private fun stage(test: suspend TestScope.(Stage) -> Unit) = runTest { test(Stage(this)) }
-    private fun schoolAsked() = asked.count { it.startsWith("school") }
+    private fun schoolAsked() = asked.count { it.startsWith("school.timetable") }
+    private fun homeworkAsked() = asked.count { it.startsWith("school.homework") }
+    private fun homework(vararg rows: String) = ok("""{"homework":[${rows.joinToString()}]}""")
 
     @Test fun nothingSetUpAsksNobodyTwiceAndSaysSo() = stage { day ->
         day.look()
-        assertEquals(listOf(Reading.NotSetUp, Reading.NotSetUp, Reading.NotSetUp), Lookup.entries.map { day[it.part] })
-        assertEquals("today and tomorrow, and tasks from before", setOf("school.timetable $wednesday 2", "calendar.show $wednesday 2", "task.show ${wednesday.minusDays(90)} 92"), asked.toSet())
+        assertEquals(List(4) { Reading.NotSetUp }, Lookup.entries.map { day[it.part] })
+        assertEquals("today and tomorrow, tasks from before, and the school a week ahead", setOf("school.timetable $wednesday 7", "school.homework null 6", "calendar.show $wednesday 2", "task.show ${wednesday.minusDays(90)} 92"), asked.toSet())
     }
 
     @Test fun whatTheLookupsSayBecomesEntries() = stage { day ->
@@ -114,6 +116,52 @@ class TodayReaderTest {
         assertEquals(Reading.Unreadable(Why.NOT_REACHED), day[Part.LESSONS])
         assertEquals("nobody gave the permission, so nobody misses it", Reading.NotSetUp, day[Part.EVENTS])
         assertEquals(Reading.Unreadable(Why.NO_ACCESS), day[Part.TASKS])
+    }
+
+    @Test fun homeworkAndAnExamWithoutATimeBecomeEntries() = stage { day ->
+        answers["school.timetable"] = { ok("""{"days":[{"date":"$wednesday","lessons":[],"exams":[{"subject":"Physik","kind":"Test","room":"B2"},{"subject":"","kind":"Sprachprüfung","room":""}]}]}""") }
+        answers["school.homework"] = { homework(
+            """{"due":"2027-01-14","subject":"Englisch","text":"Vokabeln Unit 4","done":false}""", """{"due":"2027-01-14","subject":"Mathe","text":"Seite 12","done":true}""",
+            """{"due":null,"subject":"Kunst","text":"Farben","done":false}""", """{"due":"2027-01-15","subject":"","text":"Buch mitbringen","done":false}""",
+        ) }
+        day.look()
+        assertEquals(listOf(DayEntry(Part.LESSONS, "Physik", Time.On(wednesday), Mark.EXAM, "B2"), DayEntry(Part.LESSONS, "Sprachprüfung", Time.On(wednesday), Mark.EXAM)), day[Part.LESSONS].entries)
+        assertEquals("what is done or for no day does not count", listOf("Englisch: Vokabeln Unit 4" to Time.On(wednesday.plusDays(1)), "Buch mitbringen" to Time.On(wednesday.plusDays(2))), day[Part.HOMEWORK].entries.map { it.title to it.time })
+    }
+
+    @Test fun aSchoolThatDoesNotShareHomeworkIsNoLoginToCheck() = stage { day ->
+        answers["school.timetable"] = { lessons() }
+        answers["school.homework"] = { HostResult.Failed(Code.DENIED) }
+        day.look()
+        assertEquals(Reading.Unreadable(Why.NOT_SHARED), day[Part.HOMEWORK])
+        advanceTimeBy(29.minutes); day.settle(); assertEquals("nor is it asked more often for that", 1, homeworkAsked())
+    }
+
+    @Test fun aRefusedLoginIsNotTriedAgainForTheHomework() = stage { day ->
+        answers["school.timetable"] = { login.heard(refused = true, login.version); HostResult.Failed(Code.DENIED) }
+        day.look()
+        assertEquals(1 to 0, schoolAsked() to homeworkAsked())
+        assertEquals(List(2) { Reading.Unreadable(Why.NO_ACCESS) }, listOf(day[Part.LESSONS], day[Part.HOMEWORK]))
+    }
+
+    @Test fun againIsNowAndNotInTwoMinutes() = stage { day ->
+        answers["school.timetable"] = { HostResult.Failed(Code.FAILED) }
+        val seen = mutableListOf<DayNow?>()
+        backgroundScope.launch { day.reader.now.collect { seen += it } }
+        day.look()
+        fun asking() = seen.last()!!.asking
+        answers["school.timetable"] = { delay(100); lessons(lesson("Mathe", "08:00", "09:30")) }
+        backgroundScope.launch { day.reader.retry(Part.HOMEWORK) }; runCurrent()
+        assertEquals("it says so", setOf(Part.HOMEWORK), asking())
+        backgroundScope.launch { day.reader.retry(Part.LESSONS) }
+        Thread.sleep(300); day.settle()
+        assertEquals("a second tap meanwhile is the same question", 2 to 2, schoolAsked() to homeworkAsked())
+        assertEquals(emptySet<Part>(), asking())
+        assertEquals("Mathe", day[Part.LESSONS].entries.single().title)
+        phoneFails = true; changed.getValue(Part.TIMERS).emit(Unit); day.settle()
+        phoneFails = false; day.reader.retry(Part.TIMERS); day.settle()
+        assertTrue("also what lies on the phone", day[Part.TIMERS] is Reading.Known)
+        assertEquals(emptySet<Part>(), asking())
     }
 
     @Test fun theLastTimetableStaysWhenTheSchoolIsOutOfReach() = stage { day ->

@@ -65,7 +65,7 @@ import androidx.compose.ui.unit.dp
 import com.anisync.android.R
 
 internal val PanelContentPadding = 12.dp
-private val ButtonHeight = 56.dp
+internal val ButtonHeight = 56.dp
 
 /** What the panel says about its state. [pane]: for a screen reader. [below]: under the title. [strip]: under the title of the strip. */
 internal class PanelWords(val pane: String, val below: String, val strip: String, val waits: String) {
@@ -95,13 +95,19 @@ internal class PanelWords(val pane: String, val below: String, val strip: String
     }
 }
 
+/** What the finger takes the panel by. */
+@Composable
+internal fun PanelHandle() = Box(Modifier.fillMaxWidth().height(24.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(32.dp, 4.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(.4f), CircleShape))
+}
+
 /** Handle and title. */
 @Composable
 internal fun PanelHead(asked: PanelQuestion, preview: ActionPreview, words: PanelWords, compact: Boolean) {
     val colors = MaterialTheme.colorScheme
     val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     Column {
-        Box(Modifier.fillMaxWidth().height(24.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(32.dp, 4.dp).background(colors.onSurfaceVariant.copy(.4f), CircleShape)) }
+        PanelHandle()
         Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             if (compact && asked.phase == PanelPhase.ASKED) AskedSymbol() else Icon(preview.icon, null, tint = colors.primary)
             Spacer(Modifier.width(12.dp))
@@ -219,7 +225,7 @@ internal fun PanelStrip(asked: PanelQuestion, preview: ActionPreview, words: Pan
 }
 
 /** Takes no touch while [now]. A screen reader and a keyboard are not kept waiting: they name what they press. */
-private fun Modifier.untouchable(now: Boolean): Modifier = pointerInput(now) {
+internal fun Modifier.untouchable(now: Boolean): Modifier = pointerInput(now) {
     if (now) awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() } }
 }
 

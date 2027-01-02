@@ -49,6 +49,7 @@ import app.iris.ui.header.HeaderReopen
 import app.iris.ui.motion.IrisMotion
 import app.iris.ui.preview.PreviewPanelSlot
 import app.iris.ui.today.ChatWithToday
+import app.iris.ui.today.DayPanel
 import com.anisync.android.R
 import com.anisync.android.presentation.components.alert.LocalToastManager
 import com.anisync.android.presentation.components.alert.ToastType
@@ -76,6 +77,7 @@ fun HomeScreen(
     viewModel: HomeViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel(),
     onOpenTopics: () -> Unit = {},
     today: app.iris.today.DayNow? = app.iris.ui.today.followToday(),
+    onReadAgain: (app.iris.today.Part) -> Unit = {},
 ) {
     PauseAssistantWhenHidden(viewModel)
     app.iris.ui.OnlineConsentRenewal()
@@ -124,6 +126,13 @@ fun HomeScreen(
     val topicFailed = stringResource(R.string.topics_action_failed)
     LaunchedEffect(viewModel) { viewModel.topicFailed.collect { toasts.showToast(ToastType.ERROR, message = topicFailed) } }
     val asStrip = preview != null && preview.question.id == viewModel.start.asStrip
+    // Only the user opens the whole day. A question takes its place, and a chat that starts empty has the header open again.
+    var wholeDay by androidx.compose.runtime.saveable.rememberSaveable(viewModel.start.mark) { mutableStateOf(false) }
+    LaunchedEffect(asked != null) { if (asked != null) wholeDay = false }
+    val shownDay = today.takeIf { wholeDay && asked == null && !showIdeas }
+    androidx.activity.compose.BackHandler(shownDay != null) { wholeDay = false }
+    val openFailed = stringResource(R.string.today_open_failed)
+    val opener = remember(wholeDay) { app.iris.ui.today.DayOpener(context, viewModel::openLibrary) { toasts.showToast(ToastType.ERROR, message = openFailed) } }
     // Already in the app: a library link navigates, a link to the conversation has nothing left to do.
     LaunchedEffect(viewModel.appLink) {
         val link = viewModel.appLink ?: return@LaunchedEffect
@@ -212,11 +221,13 @@ fun HomeScreen(
         follow = chatFollow,
         keyboard = imeVisible,
         bottomAtRest = with(density) { controlsAtRestPx.toDp() } + aboveBarDp + 24.dp,
-        panel = preview != null && !asStrip,
+        panel = preview != null && !asStrip || shownDay != null,
         reopen = HeaderReopen.AtOldest,
         pull = pull,
         start = viewModel.start.mark.takeIf { viewModel.earlier.keeps },
         onWeek = { viewModel.send(weekAsk) },
+        onWholeDay = { wholeDay = true },
+        locked = asked != null,
         modifier = modifier.background(MaterialTheme.colorScheme.background),
         actions = {
             if (viewModel.keepsTopics) IconButton(onClick = onOpenTopics) { Icon(Icons.Outlined.Forum, stringResource(R.string.topics)) }
@@ -289,9 +300,11 @@ fun HomeScreen(
                     modifier = Modifier.onSizeChanged { thoughtsPx = it.height },
                 )
                 val bar = androidx.compose.foundation.layout.WindowInsets.Companion.statusBars.asPaddingValues().calculateTopPadding() + app.iris.ui.today.BarHeight
+                val panelRoom = with(density) { androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height.toDp() } - bar - controlsDp
                 PreviewPanelSlot(
-                    preview, room = with(density) { androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height.toDp() } - bar - controlsDp, keyboard = imeVisible,
+                    preview, room = panelRoom, keyboard = imeVisible,
                     onConfirm = { haptic.performHapticFeedback(HapticFeedbackType.Confirm); viewModel.confirmQuestion(it) }, onCancel = viewModel::cancelQuestion, closed = asStrip, onOpen = viewModel.start::openQuestion,
+                    view = shownDay?.let { day -> { place -> DayPanel(day, panelRoom, imeVisible, { wholeDay = false }, onReadAgain, opener::get, place) } },
                     modifier = Modifier.onSizeChanged { panelPx = it.height }.padding(horizontal = FloatingEdge),
                 )
 

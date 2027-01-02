@@ -21,4 +21,19 @@
     <string name="today_not_reached_since">%1$s nicht erreichbar, Stand %2$s</string>
     <string name="today_no_access">%1$s: Zugang prüfen</string>
     <string name="today_not_read">Nicht lesbar: %1$s</string>
+    <string name="today_part_homework">Hausaufgaben</string>
+    <string name="today_not_shared">%1$s: von der Schule nicht freigegeben</string>
+    <string name="today_today">Heute</string>
+    <string name="today_until">Bis %1$s</string>
+    <string name="today_overdue_since">Überfällig, %1$s</string>
+    <string name="today_whole">Ganzer Tag</string>
+    <string name="today_whole_locked">Beantworte zuerst die offene Frage</string>
+    <string name="today_next">Als Nächstes</string>
+    <string name="today_events">Termine</string>
+    <string name="today_running">Läuft</string>
+    <string name="today_reading">Wird gelesen: %1$s</string>
+    <string name="today_again">Nochmal</string>
+    <string name="today_again_what">Nochmal lesen: %1$s</string>
+    <string name="today_open">%1$s öffnen</string>
+    <string name="today_open_failed">Keine App konnte das öffnen.</string>
 </resources>

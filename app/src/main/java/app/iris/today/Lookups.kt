@@ -11,6 +11,8 @@ import java.time.ZoneId
 import java.util.Locale
 import org.json.JSONObject
 
+private const val WEEK = 7L
+
 /**
  * A part of the day that one of the model's own lookups knows. It is asked the same question and gives the same data, so Today and
  * Iris' answers cannot differ. A new one is added here; what shows the day does not change.
@@ -19,8 +21,12 @@ internal enum class Lookup(val part: Part, val action: String) {
     LESSONS(Part.LESSONS, "school.timetable") {
         override fun entries(data: JSONObject, zone: ZoneId) = data.getJSONArray("days").objects().flatMap { day ->
             val date = LocalDate.parse(day.getString("date"))
-            day.getJSONArray("lessons").objects().map { DayEntry(part, it.getString("subject"), it.time(date, zone), mark(it.getString("state")), it.getString("room")) }
+            day.getJSONArray("lessons").objects().map { DayEntry(part, it.getString("subject"), it.time(date, zone), mark(it.getString("state")), it.getString("room")) } +
+                // of some exams the school names only the day
+                day.optJSONArray("exams")?.objects().orEmpty().map { DayEntry(part, it.getString("subject").ifBlank { it.getString("kind") }, Time.On(date), Mark.EXAM, it.getString("room")) }
         }
+        /** As far as the next day of school may be away, which decides what homework counts. */
+        override val days = WEEK
     },
     EVENTS(Part.EVENTS, "calendar.show") {
         override fun entries(data: JSONObject, zone: ZoneId) = data.getJSONArray("events").objects().map {
@@ -37,10 +43,21 @@ internal enum class Lookup(val part: Part, val action: String) {
         override val before = 90L
         override fun entries(data: JSONObject, zone: ZoneId) =
             data.getJSONArray("tasks").objects().filter { !it.isNull("due") && !it.getBoolean("done") }.map { DayEntry(part, it.getString("title"), Time.On(LocalDate.parse(it.getString("due")))) }
+    },
+    HOMEWORK(Part.HOMEWORK, "school.homework") {
+        override fun entries(data: JSONObject, zone: ZoneId) = data.getJSONArray("homework").objects().filter { !it.isNull("due") && !it.getBoolean("done") }.map {
+            DayEntry(part, listOf(it.getString("subject"), it.getString("text")).filter(String::isNotBlank).joinToString(": "), Time.On(LocalDate.parse(it.getString("due"))))
+        }
+        /** It always begins with today, and the days after it are counted. */
+        override fun args(day: LocalDate, locale: Locale) = HostArgs(JSONObject().put("days", WEEK - 1), locale)
+        /** The login is refused for the timetable before this, so what is left is a school that does not share its homework. */
+        override fun failed(code: HostResult.Code) = if (code == HostResult.Code.DENIED) Why.NOT_SHARED else super.failed(code)
     };
 
     /** How many days before today still count. */
     protected open val before: Long = 0
+    /** How many days are asked about, from today on. */
+    protected open val days: Long = 2
 
     protected abstract fun entries(data: JSONObject, zone: ZoneId): List<DayEntry>
 
@@ -51,11 +68,11 @@ internal enum class Lookup(val part: Part, val action: String) {
         else -> Why.NOT_REACHED
     }
 
-    /** The last day that is asked about: the one after today. */
+    /** The last day that is taken as known: the one after today. What lies further ahead may still change. */
     fun last(day: LocalDate): LocalDate = day.plusDays(1)
 
-    /** The question about [day] and the one after it. */
-    fun args(day: LocalDate, locale: Locale) = HostArgs(JSONObject().put("date", "${day.minusDays(before)}").put("days", before + 2), locale)
+    /** The question about [day] and the ones after it. */
+    open fun args(day: LocalDate, locale: Locale) = HostArgs(JSONObject().put("date", "${day.minusDays(before)}").put("days", before + days), locale)
 
     /** What [result] says about [day], and what was known [until] now when it says nothing. */
     fun reading(result: HostResult, until: Reading, day: LocalDate, now: Instant, zone: ZoneId): Reading = when (result) {
