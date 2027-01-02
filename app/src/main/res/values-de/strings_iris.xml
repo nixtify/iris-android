@@ -274,6 +274,7 @@
     <string name="memory_history_desc">Was du und Iris gesagt habt, bleibt nur auf diesem Handy gespeichert.</string>
     <string name="memory_history_save">Verlauf speichern</string>
     <string name="memory_history_off">Ein Gespräch ist weg, sobald sich die App beendet. Was schon gespeichert ist, bleibt, bis du es löschst.</string>
+    <string name="memory_history_off_log">Ein Gespräch ist weg, sobald sich die App beendet, nur nicht aus dem Gesprächsprotokoll unten: Das läuft weiter. Was schon gespeichert ist, bleibt, bis du es löschst.</string>
     <string name="memory_history_delete">Alle Gespräche löschen</string>
     <string name="memory_history_delete_title">Alle Gespräche löschen?</string>
     <string name="memory_history_delete_message">Alles, was du und Iris gesagt habt, wird von diesem Handy gelöscht. Das lässt sich nicht rückgängig machen. Was Iris sich über dich gemerkt hat, bleibt.</string>

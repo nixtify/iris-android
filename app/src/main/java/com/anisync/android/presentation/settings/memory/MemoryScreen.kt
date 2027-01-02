@@ -139,7 +139,13 @@ fun MemoryScreen(
             SwitchSettingsItem(
                 icon = Icons.Outlined.Forum,
                 title = stringResource(R.string.memory_history_save),
-                subtitle = stringResource(if (state.historySaved) R.string.memory_history_desc else R.string.memory_history_off),
+                subtitle = stringResource(
+                    when {
+                        state.historySaved -> R.string.memory_history_desc
+                        state.logEnabled -> R.string.memory_history_off_log
+                        else -> R.string.memory_history_off
+                    },
+                ),
                 checked = state.historySaved,
                 onCheckedChange = viewModel::setHistorySaved,
             )

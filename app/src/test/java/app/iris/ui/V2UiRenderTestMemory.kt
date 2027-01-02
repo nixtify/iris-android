@@ -145,6 +145,11 @@ class V2UiRenderTestMemory {
         assertEquals(false, KeptHistory.of(context).saves)
         compose.onNodeWithText("Was schon gespeichert ist, bleibt", substring = true).performScrollTo().assertIsDisplayed(); settle()
         picture("memory-history-off-small")
+        // the log is another place, and the switch must not promise more than it does
+        val log = compose.onNodeWithText("Das läuft weiter", substring = true)
+        if (ConversationLog.enabled(context)) log.assertExists() else log.assertDoesNotExist()
+        compose.onNodeWithText("Protokoll führen").performScrollTo().performClick(); settle()
+        if (ConversationLog.enabled(context)) log.assertExists() else log.assertDoesNotExist()
     }
 
     @Test fun aButtonDeletesWithoutSwiping() {
