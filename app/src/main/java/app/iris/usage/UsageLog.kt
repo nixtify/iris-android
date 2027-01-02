@@ -43,7 +43,7 @@ internal class UsageLog(file: File) {
 
     /** Adds [sums] to [day]. Where they are more of a request that was counted before, [Sums.requests] is 0; on a day that has none yet it counts there. */
     fun add(day: LocalDate, source: Source, sums: Sums) = synchronized(lock) {
-        val days = read().filterKeys { it > day.minusDays(DAYS) }.toMutableMap()
+        val days = kept(read(), day).toMutableMap()
         val before = days[day].orEmpty()
         val sum = (before[source] ?: Sums()) + sums
         val requests = sum.requests.coerceAtLeast(1)
@@ -58,6 +58,16 @@ internal class UsageLog(file: File) {
         read().filterKeys { it > today.minusDays(days) && it <= last }.values.forEach { day -> day.forEach { (source, more) -> sums[source] = (sums[source] ?: Sums()) + more } }
         Period(sums.toList().sortedWith(compareBy<Pair<Source, Sums>> { it.first.use }.thenByDescending { it.second.tokens }))
     }
+
+    /** Deletes the days that are over by [today], also when nothing is added any more. True when there are sums left, however old. */
+    fun tidy(today: LocalDate): Boolean = synchronized(lock) {
+        val days = read()
+        val left = kept(days, today)
+        if (left.size < days.size) try { if (left.isEmpty()) file.delete() else write(left) } catch (_: IOException) { } // the next visit tries again
+        left.isNotEmpty()
+    }
+
+    private fun kept(days: Map<LocalDate, Map<Source, Sums>>, today: LocalDate) = days.filterKeys { it > today.minusDays(DAYS) }
 
     fun clear() = synchronized(lock) { file.delete() }
 

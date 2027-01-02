@@ -6,6 +6,7 @@ import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -50,6 +51,13 @@ class UsageLogTest {
         assertEquals(24, log.period(today, 30).total.input)
         assertEquals(30, log.period(today, 1000).total.input)
         assertFalse("2025-12-01" in file.readText())
+    }
+
+    @Test fun whatIsOverGoesWithoutANewRequest() {
+        log.add(today, one, took(1)); log.add(today.plusDays(50), one, took(2))
+        assertTrue(log.tidy(today.plusDays(89))); assertEquals(3, log.period(today.plusDays(89), 1000).total.input)
+        assertTrue(log.tidy(today.plusDays(90))); assertFalse("2026-03-01" in file.readText())
+        assertFalse(log.tidy(today.plusDays(140))); assertFalse(file.exists())
     }
 
     /** From Tokyo to Los Angeles: what was counted "tomorrow" is not today's, and not lost either. */

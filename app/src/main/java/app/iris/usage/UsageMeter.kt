@@ -22,9 +22,9 @@ import org.stypox.dicio.iris.provider.CloudProviderId
 /** The last request to the assistant's model, with what was asked again after the user's tick. [open]: the question it ended with. */
 data class LastRequest(val source: Source, val spent: Spent, val sums: Sums, internal val open: String? = null)
 
-/** What the settings show. */
-data class UsageOverview(val today: Period = Period(), val month: Period = Period(), val last: LastRequest? = null) {
-    val empty: Boolean get() = month.lines.isEmpty() && today.lines.isEmpty() && last == null
+/** What the settings show. [stored]: there are sums to delete, which may be older than the [month]. */
+data class UsageOverview(val today: Period = Period(), val month: Period = Period(), val last: LastRequest? = null, val stored: Boolean = month.lines.isNotEmpty() || today.lines.isNotEmpty()) {
+    val empty: Boolean get() = !stored && last == null
 }
 
 /**
@@ -85,8 +85,11 @@ object UsageMeter {
             Part.entries.associateWith { (parts[it] ?: 0) + (more.parts[it] ?: 0) }.filterValues { it > 0 })
     }
 
-    /** Reads the file, so not on the screen's thread. */
-    fun overview(context: Context, today: LocalDate = LocalDate.now()): UsageOverview = log(context).let { UsageOverview(it.period(today, 1), it.period(today, MONTH), last) }
+    /** Reads the file and deletes what is over in it, so not on the screen's thread. */
+    fun overview(context: Context, today: LocalDate = LocalDate.now()): UsageOverview = log(context).let {
+        val stored = it.tidy(today)
+        UsageOverview(it.period(today, 1), it.period(today, MONTH), last, stored)
+    }
 
     /** Deletes every sum, also of what is being counted at this moment. */
     suspend fun clear(context: Context) = inOrder.withLock { log(context).clear(); last = null; _changes.update { it + 1 } }

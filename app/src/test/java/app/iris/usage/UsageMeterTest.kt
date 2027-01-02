@@ -6,6 +6,7 @@ import app.iris.agent.AiConsent
 import app.iris.agent.FakeModel
 import app.iris.ui.ChatStage
 import java.io.File
+import java.time.LocalDate
 import java.util.TimeZone
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
@@ -50,6 +51,16 @@ class UsageMeterTest {
         assertTrue(last.spent.parts.toString(), last.spent.parts.keys.containsAll(listOf(Part.TOOLS, Part.RESULTS, Part.OTHER)))
         // sums only: nothing of what was said
         assertFalse("Notiz" in File(context.noBackupFilesDir, "iris-usage.json").readText())
+    }
+
+    @Test fun sumsOlderThanTheMonthCanStillBeDeleted() {
+        val now = LocalDate.now()
+        UsageLog(File(context.noBackupFilesDir, "iris-usage.json")).add(now.minusDays(40), Source(Use.ASSISTANT, CloudProviderId.CUSTOM, "example-model"), Sums(1, 100, 10))
+        val usage = usage()
+        assertEquals(Period(), usage.month); assertFalse(usage.empty)
+        runBlocking { UsageMeter.clear(context) }
+        assertTrue(usage().empty)
+        assertFalse(File(context.noBackupFilesDir, "iris-usage.json").exists())
     }
 
     @Test fun aTickGoesOnWithTheRequestThatAsked() = with(stage) {
