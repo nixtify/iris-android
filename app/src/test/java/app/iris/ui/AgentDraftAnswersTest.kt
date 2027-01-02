@@ -2,6 +2,7 @@ package app.iris.ui
 
 import android.Manifest
 import android.app.Application
+import app.iris.agent.AgentTexts
 import app.iris.assistant.Assistant
 import app.iris.draft.RebuildNotice
 import app.iris.notes.CoreShelf
@@ -112,14 +113,20 @@ class AgentDraftAnswersTest {
         assertTrue(chat.lines.none { it.working })
     }
 
-    /** The model takes the proposal up again and is gone then: the proposal waits, so Iris must not say that she lets it be. */
+    /**
+     * The model takes the proposal up again and is gone then. The proposal waits, so Iris must not say that she lets it be, and the words
+     * were about it: the phone must not make a request of its own of them.
+     */
     @Test fun aChangeThatFailsLeavesTheProposal() = with(stage) {
         asksToSort()
         model.decides("change", "entry.draft"); repeat(4) { model.isUnreachable() }
         say("Lass die Linde bitte draußen"); goOn()
-        assertEquals(1, openInCore())
-        assertNotNull(question?.draft)
-        assertFalse(texts.last(), "mache ich das nicht" in texts.last())
+        assertEquals(AgentTexts(context, "de").failure("network"), texts.last())
+        assertEquals("neither changed nor thrown away", 1 to emptySet<String>(), openInCore() to sorted())
+        assertEquals("it waits, and a plain yes does not mean it", PanelPhase.WAITING to true, phase to (question?.draft != null))
+        // and it can still be agreed to
+        model.says("Fertig."); chat.confirmQuestion(question!!.id)
+        until("it is there") { sorted() == TITLES.toSet() && notices().isNotEmpty() }
     }
 
     /** "Ansehen" counts for the question that was asked then; what Iris asks next is in front again. */

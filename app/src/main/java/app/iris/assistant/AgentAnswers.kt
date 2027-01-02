@@ -225,6 +225,14 @@ internal class AgentAnswers(
                     // a core that broke lost every question, answered or not: then they are only taken for an answer right after it
                     val broken = result.error == AgentTurns.CORE_FAILED
                     val answered = if (broken) asked else open.firstOrNull { questions.now(it) == null }
+                    // the model took the words for a change to a proposal, which waits under another id: they are no request for the phone either,
+                    // and no answer that is still to be judged
+                    val change = if (broken) null else open.firstNotNullOfOrNull { was -> questions.now(was)?.takeIf { it.id != was.id } }
+                    if (change != null) {
+                        if (result.done.actions.isNotEmpty() || host.acted) return finish(result, host)
+                        log.skill = "agent"; log.route = "ai_failed"
+                        return failed(AgentTexts(context, change.lang), result.error)
+                    }
                     if (result.done.actions.isEmpty() && !host.acted && !host.stored) {
                         (answered ?: asked?.let { questions.now(it) ?: it })?.let { withoutTheModel(it, input, result.error) }?.let { return it }
                         if (answered != null && !broken) return declinedOnly(AgentTexts(context, answered.lang), result.error)
