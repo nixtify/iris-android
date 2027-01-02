@@ -5,14 +5,14 @@ import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import app.iris.agent.FakeModel
 import app.iris.agent.host.FakeCalendar
-import app.iris.capabilities.HiltTestApp
 import app.iris.agent.host.FakeSchool
 import app.iris.assistant.Assistant
 import app.iris.assistant.Privacy
+import app.iris.capabilities.HiltTestApp
 import app.iris.core.CoreBridge
+import app.iris.history.KeptHistory
 import com.anisync.android.data.AppSettings
-import java.time.LocalDate
-import java.util.Locale
+import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -26,6 +26,8 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.stypox.dicio.iris.memory.ConversationLog
 import org.stypox.dicio.iris.memory.SharedTurns
+import java.time.LocalDate
+import java.util.Locale
 
 /** What a turn leaves behind: the log on the phone, which may be exported, and the recent turns an online AI may see. */
 @RunWith(RobolectricTestRunner::class)
@@ -91,7 +93,12 @@ class EndToEndTestPrivacy {
             assertTrue(assistant.say("Und wann genau war das?").text.contains("Zahnarzt"))
             assertFalse(kept(), kept().contains("Zahnarzt"))
             assertEquals(listOf(Privacy.HIDDEN, Privacy.HIDDEN), SharedTurns.recent().map { it.reply })
+            // the conversation is kept over a restart, and so the model is still told of the appointment
+            assistant = Assistant(context); model.says("Rom.")
+            assistant.say("Was ist die Hauptstadt von Italien?")
+            assertEquals(Privacy.HIDDEN, SharedTurns.recent().last().reply)
             // an answer without personal data is kept as before
+            runBlocking { KeptHistory.of(context).deleteAll() }
             assistant = Assistant(context); model.says("Paris.")
             assistant.say("Was ist die Hauptstadt von Frankreich?")
             assertEquals("Paris.", SharedTurns.recent().last().reply)

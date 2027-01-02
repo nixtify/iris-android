@@ -88,6 +88,8 @@ internal class AndroidPhone(private val context: Context, private val actions: H
         "http" to { false }, "location" to { false },
         // the core answers this one itself, as soon as it has been given a workspace (IrisCore.setWorkspace)
         "workspace" to { false },
+        // the app does not show a draft to be agreed to yet, so the core changes nothing that way
+        "preview" to { false },
     )
 
     /** A name this version of the app does not know: nothing is promised for it. */
