@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import androidx.annotation.VisibleForTesting
 import app.iris.agent.AiSettingsMigration
 import app.iris.agent.Thinking
+import app.iris.usage.ModelPrices
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import okhttp3.HttpUrl
@@ -186,6 +187,7 @@ object IrisCloudPreferences {
         prefs(context).edit().putString("venice-privacy-${model.id}", model.privacy.name).putBoolean("venice-thinks-${model.id}", model.reasoning)
             .putString("venice-efforts-${model.id}", efforts.joinToString(","))
             .putString("venice-default-effort-${model.id}", model.defaultEffort.takeIf { it in efforts }.orEmpty()).apply()
+        model.price?.let { ModelPrices.learn(context, CloudProviderId.VENICE, model.id, it) }
         Thinking.settle(context)
     }
     /** The reasoning levels Venice documents; a model takes the ones its catalog entry lists. */

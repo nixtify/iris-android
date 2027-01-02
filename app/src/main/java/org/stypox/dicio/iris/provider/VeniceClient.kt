@@ -1,6 +1,7 @@
 package org.stypox.dicio.iris.provider
 
 import androidx.annotation.VisibleForTesting
+import app.iris.usage.ModelPrice
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
 import okhttp3.HttpUrl
@@ -27,9 +28,9 @@ import uniffi.iris_ffi.VeniceResponse
 
 /** How Venice handles a model's requests, from its live catalog (the Rust core decides, never the name alone). */
 enum class VenicePrivacy { E2EE, PRIVATE, ANONYMIZED }
-/** [effortOptions]: the reasoning levels the model takes (low, high, ...), empty when it has none; [defaultEffort] the one it uses unasked. */
+/** [effortOptions]: the reasoning levels the model takes (low, high, ...), empty when it has none; [defaultEffort] the one it uses unasked. [price]: what its tokens cost by the catalog. */
 data class VeniceModel(val id: String, val name: String, val privacy: VenicePrivacy = VenicePrivacy.E2EE, val reasoning: Boolean = false,
-    val effortOptions: List<String> = emptyList(), val defaultEffort: String = "")
+    val effortOptions: List<String> = emptyList(), val defaultEffort: String = "", val price: ModelPrice? = null)
 data class VeniceEnclave(val model: String, val fingerprint: String, val mrtd: String, val rtmrs: List<String>)
 
 /** Fixed origins: Rust owns the protocol, while the existing Android HTTP stack owns TLS,
@@ -49,7 +50,10 @@ internal object VeniceOrigins {
     }
 }
 
-private class VeniceTransport(private val key: String, private val allowed: () -> Boolean) : VeniceHttp {
+/** What goes to Venice and comes back, for what the core does not hand on (prices and token counts): the path, and the answer or, when the request goes out, null. */
+private typealias Exchange = (path: String, answer: ByteArray?) -> Unit
+
+private class VeniceTransport(private val key: String, private val allowed: () -> Boolean, private val exchange: Exchange) : VeniceHttp {
     private val cancelled = AtomicBoolean(false)
     private val calls = ConcurrentHashMap.newKeySet<Call>()
     private val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(180)
@@ -76,6 +80,7 @@ private class VeniceTransport(private val key: String, private val allowed: () -
             calls.add(call)
             try {
                 if (cancelled.get()) { call.cancel(); return failed() }
+                exchange(url.encodedPath, null)
                 call.execute().use { response ->
                     val source = response.body
                     if (source.contentLength() > MAX_BYTES) return failed()
@@ -90,7 +95,9 @@ private class VeniceTransport(private val key: String, private val allowed: () -
                         }
                     }
                     val headers = response.headers.names().take(100).map { VeniceHeader(it, response.header(it).orEmpty().take(32_768)) }
-                    VeniceResponse(response.code.toUShort(), headers, output.toByteArray())
+                    val answer = output.toByteArray()
+                    exchange(url.encodedPath, answer)
+                    VeniceResponse(response.code.toUShort(), headers, answer)
                 }
             } finally { calls.remove(call) }
         } catch (_: Exception) { failed() }
@@ -118,8 +125,8 @@ object VeniceClient {
     private val active = ConcurrentHashMap.newKeySet<VeniceTransport>()
     fun cancelActive() { active.forEach(VeniceTransport::cancel) }
 
-    private suspend fun <T> withConnection(key: String, allowed: () -> Boolean = { true }, block: (VeniceConnection) -> T): T = suspendCancellableCoroutine { continuation ->
-        val transport = VeniceTransport(key, allowed)
+    private suspend fun <T> withConnection(key: String, allowed: () -> Boolean = { true }, exchange: Exchange = { _, _ -> }, block: (VeniceConnection) -> T): T = suspendCancellableCoroutine { continuation ->
+        val transport = VeniceTransport(key, allowed, exchange)
         active.add(transport)
         val task = try { workers.submit {
             try {
@@ -143,28 +150,46 @@ object VeniceClient {
     fun isE2ee(model: String): Boolean = model.startsWith("e2ee-")
 
     /** Every online text model (E2EE, private, anonymized), sorted by the core: E2EE first, then private, then anonymized. */
-    suspend fun models(key: String): List<VeniceModel> = withConnection(key) { connection ->
-        val array = JSONArray(connection.catalog())
+    suspend fun models(key: String): List<VeniceModel> {
+        var catalog: ByteArray? = null
+        return withConnection(key, exchange = { _, answer -> catalog = answer }) { models(JSONArray(it.catalog()), prices(catalog)) }
+    }
+
+    private fun models(array: JSONArray, prices: Map<String, ModelPrice>): List<VeniceModel> =
         (0 until array.length()).mapNotNull { i ->
             val o = array.getJSONObject(i)
             val privacy = when (o.optString("privacy")) { "e2ee" -> VenicePrivacy.E2EE; "private" -> VenicePrivacy.PRIVATE; "anonymized" -> VenicePrivacy.ANONYMIZED; else -> null }
             val efforts = o.optJSONArray("effort_options")?.let { a -> (0 until a.length()).map(a::getString) }.orEmpty()
-            privacy?.let { VeniceModel(o.getString("id"), o.optString("name").ifBlank { o.getString("id") }, it, o.optBoolean("reasoning"), efforts, o.optString("default_effort")) }
+            privacy?.let { VeniceModel(o.getString("id"), o.optString("name").ifBlank { o.getString("id") }, it, o.optBoolean("reasoning"), efforts, o.optString("default_effort"), prices[o.getString("id")]) }
         }
+
+    /** The dollars for a million tokens of each model in Venice's [catalog]; a model without them is missing. */
+    @VisibleForTesting internal fun prices(catalog: ByteArray?): Map<String, ModelPrice> {
+        val data = try { catalog?.let { JSONObject(String(it)).optJSONArray("data") } } catch (_: org.json.JSONException) { null } ?: return emptyMap()
+        return (0 until data.length()).mapNotNull(data::optJSONObject).mapNotNull { model ->
+            val pricing = model.optJSONObject("model_spec")?.optJSONObject("pricing")
+            fun usd(name: String) = pricing?.optJSONObject(name)?.optDouble("usd")?.takeIf { it.isFinite() && it >= 0 }
+            ModelPrice(usd("input") ?: return@mapNotNull null, usd("output") ?: return@mapNotNull null, usd("cache_input")).let { model.optString("id") to it }
+        }.toMap()
     }
+
+    /** Hands on what goes to the model and comes back, and not what only prepares it. */
+    private fun chats(asked: (String?) -> Unit): Exchange = { path, answer -> if (path.endsWith("/chat/completions")) asked(answer?.let { String(it) }) }
+
     suspend fun inspect(key: String, model: String): VeniceEnclave = withConnection(key) { connection ->
         val value = JSONObject(connection.inspect(model))
         val rtmrs = value.getJSONArray("rtmrs")
         VeniceEnclave(value.getString("model"), value.getString("fingerprint"), value.getString("mrtd"), (0 until rtmrs.length()).map(rtmrs::getString))
     }
-    suspend fun complete(key: String, model: String, fingerprint: String, system: String, history: List<OpenRouterProtocol.Message>, user: String, allowed: () -> Boolean): String = withConnection(key, allowed) { connection ->
+    /** [asked] gets null when the question goes out, and then the whole answer. */
+    suspend fun complete(key: String, model: String, fingerprint: String, system: String, history: List<OpenRouterProtocol.Message>, user: String, asked: (String?) -> Unit = {}, allowed: () -> Boolean): String = withConnection(key, allowed, chats(asked)) { connection ->
         val context = JSONArray().apply { history.takeLast(8).forEach { put(JSONObject().put("role", it.role).put("content", it.content.take(1500))) } }
         JSONObject(connection.complete(model, fingerprint, system, context.toString(), user)).getString("text")
     }
 
     /** A private or anonymized model: one plaintext request over TLS, built and read by the core. Never used for an E2EE model. */
     /** [reasoning]: "" (the model's default), "off", or one of the model's levels; the core refuses anything else. */
-    suspend fun completePlain(key: String, model: String, reasoning: String, system: String, history: List<OpenRouterProtocol.Message>, user: String, allowed: () -> Boolean): String = withConnection(key, allowed) { connection ->
+    suspend fun completePlain(key: String, model: String, reasoning: String, system: String, history: List<OpenRouterProtocol.Message>, user: String, asked: (String?) -> Unit = {}, allowed: () -> Boolean): String = withConnection(key, allowed, chats(asked)) { connection ->
         if (isE2ee(model)) throw CloudException(CloudFailure.SECURITY)
         val context = JSONArray().apply { history.takeLast(9).forEach { put(JSONObject().put("role", it.role).put("content", it.content.take(1500))) } }
         JSONObject(connection.completePlain(model, system, context.toString(), user, reasoning)).getString("text")

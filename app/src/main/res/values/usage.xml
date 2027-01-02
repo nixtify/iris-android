@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- What the online AI took: a section under Settings, AI assistant. -->
+    <string name="usage_title">Usage</string>
+    <string name="usage_today">Today</string>
+    <string name="usage_month">Last 30 days</string>
+    <string name="usage_last">Last request</string>
+    <string name="usage_empty">Nothing counted yet</string>
+    <string name="usage_none">No requests</string>
+    <string name="usage_note">Iris only keeps sums per day and model, for 90 days and on this phone alone. You are billed for what your provider counts.</string>
+    <string name="usage_assistant">Assistant AI</string>
+    <string name="usage_research">Research AI</string>
+    <string name="usage_tidying">Tidying up entries</string>
+    <!-- The number is written out already, with its separators. -->
+    <plurals name="usage_requests"><item quantity="one">%1$s request</item><item quantity="other">%1$s requests</item></plurals>
+    <string name="usage_tokens">%1$s\u00A0tokens</string>
+    <string name="usage_tokens_unknown">Tokens unknown</string>
+    <plurals name="usage_no_numbers"><item quantity="one">Tokens and cost are missing for %1$s request.</item><item quantity="other">Tokens and cost are missing for %1$s requests.</item></plurals>
+    <plurals name="usage_no_tokens"><item quantity="one">Tokens are missing for %1$s request.</item><item quantity="other">Tokens are missing for %1$s requests.</item></plurals>
+    <plurals name="usage_no_cost"><item quantity="one">The cost is missing for %1$s request.</item><item quantity="other">The cost is missing for %1$s requests.</item></plurals>
+    <string name="usage_last_no_cost">Cost unknown</string>
+    <string name="usage_last_partly">Some of the numbers are missing.</string>
+    <string name="usage_cost">Cost</string>
+    <string name="usage_cost_unknown">unknown</string>
+    <string name="usage_cost_under">under %1$s</string>
+    <string name="usage_cost_list">List price</string>
+    <string name="usage_cost_list_partly">Partly list price</string>
+    <string name="usage_model">Model</string>
+    <string name="usage_sent">Sent</string>
+    <string name="usage_cached">of it already at the provider</string>
+    <string name="usage_received">Received</string>
+    <string name="usage_rounds">Rounds</string>
+    <string name="usage_parts">What was sent, estimated</string>
+    <string name="usage_parts_note">Every round sends everything again. The estimate is higher than what the provider counts.</string>
+    <string name="usage_part_character">Character</string>
+    <string name="usage_part_guidance">Guidance</string>
+    <string name="usage_part_memory">Memory</string>
+    <string name="usage_part_history">Earlier in the conversation</string>
+    <string name="usage_part_tools">Tools</string>
+    <string name="usage_part_results">What was looked up</string>
+    <string name="usage_part_other">Your request and the rules</string>
+    <string name="usage_about">about %1$s</string>
+    <string name="usage_delete">Delete usage</string>
+    <string name="usage_delete_title">Delete usage?</string>
+    <string name="usage_delete_message">All counted tokens and costs are deleted from this phone. This cannot be undone. Nothing changes at the provider.</string>
+    <string name="usage_delete_confirm">Delete</string>
+</resources>

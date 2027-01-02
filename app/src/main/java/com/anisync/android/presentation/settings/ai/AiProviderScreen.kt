@@ -42,6 +42,7 @@ import app.iris.agent.NoModel
 import app.iris.ui.AiModeChoice
 import app.iris.ui.HideNames
 import app.iris.ui.OnlineConsentDialog
+import app.iris.ui.usage.UsageSection
 import com.anisync.android.R
 import com.anisync.android.presentation.settings.SettingsGroup
 import com.anisync.android.presentation.settings.SettingsItem
@@ -100,7 +101,7 @@ internal fun AiProviderBody(
             onCheckedChange = { if (!it) viewModel.turnOff() else open(if (state.providerChosen) question(state.provider, state) else AiSheet.PROVIDER) },
         )
     }
-    if (!state.online) return
+    if (!state.online) { UsageSection(on = false); return }
     // Who answers
     SettingsSectionLabel(stringResource(R.string.ai_section_provider))
     SettingsGroup {
@@ -145,6 +146,8 @@ internal fun AiProviderBody(
     SettingsGroup {
         SettingsItem(icon = Icons.Outlined.Psychology, title = stringResource(R.string.ai_memory_link), subtitle = stringResource(R.string.ai_memory_link_desc), onClick = onOpenMemory)
     }
+
+    UsageSection(on = true)
 }
 
 /** What comes before a provider may be used: the question whether it may, and before that the address the question names. */

@@ -12,6 +12,7 @@ import app.iris.agent.KeyState
 import app.iris.agent.Thinking
 import app.iris.agent.NoModel
 import app.iris.skills.ContactsService
+import app.iris.usage.ModelPrices
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -389,6 +390,7 @@ class AiProviderViewModel @Inject constructor(
 
     fun selectModel(model: OpenRouterModel) {
         IrisCloudPreferences.setModel(context, model.id, model.tools)
+        ModelPrices.learn(context, model)
         refresh()
     }
 }

@@ -39,6 +39,8 @@ internal class FakeModel(private val context: Context) {
     val asked: MutableList<JSONObject> = Collections.synchronizedList(mutableListOf())
     /** Something that happens on the phone while the model works, once [asked] holds the new request. */
     @Volatile var onRequest: () -> Unit = {}
+    /** What each answer says it took, as `usage` and `cost` of the provider; null: it says nothing. */
+    @Volatile var took: JSONObject? = null
     private val script = ConcurrentLinkedQueue<(Interceptor.Chain) -> Response>()
 
     /** The user set up their server, agreed to it, and is online; by default every request goes to the model and the phone steps in. */
@@ -107,7 +109,7 @@ internal class FakeModel(private val context: Context) {
     }
 
     /** The model says [text] in one piece, as [CloudBrain] asks for it. */
-    fun saysAtOnce(text: String) = then { respond(it, 200, JSONObject().put("choices", JSONArray().put(JSONObject().put("message", JSONObject().put("content", text)))).toString()) }
+    fun saysAtOnce(text: String) = then { respond(it, 200, JSONObject().put("choices", JSONArray().put(JSONObject().put("message", JSONObject().put("content", text)))).said().toString()) }
 
     fun fails(status: Int) = then { respond(it, status, """{"error":{"message":"no"}}""") }
     fun isUnreachable() = then { throw IOException("no route") }
@@ -139,8 +141,10 @@ internal class FakeModel(private val context: Context) {
         return (script.poll() ?: error("the model was asked more often than the test expects"))(chain)
     }
 
+    private fun JSONObject.said() = apply { took?.let { all -> all.keys().forEach { put(it, all.get(it)) } } }
+
     private fun stream(chain: Interceptor.Chain, delta: JSONObject, finish: String): Response {
-        val event = JSONObject().put("choices", JSONArray().put(JSONObject().put("index", 0).put("delta", delta).put("finish_reason", finish)))
+        val event = JSONObject().put("choices", JSONArray().put(JSONObject().put("index", 0).put("delta", delta).put("finish_reason", finish))).said()
         return respond(chain, 200, "data: $event\n\ndata: [DONE]\n\n", "text/event-stream")
     }
 

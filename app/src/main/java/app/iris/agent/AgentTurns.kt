@@ -8,6 +8,7 @@ import app.iris.brain.BrainRuntime
 import app.iris.core.CoreBridge
 import app.iris.core.wellFormed
 import app.iris.log.IrisLog
+import app.iris.usage.UsageMeter
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -41,10 +42,13 @@ internal class AgentParts(val core: IrisCore, val http: AgentHttp, val actions: 
  * request waits for the ticks before it: the model may ask something new after one, and that must not be open when the core gets a "yes"
  * the user said earlier.
  *
- * [opened] gets what is open after each turn, from any thread; null when the core failed and did not say.
+ * [opened] gets what is open after each turn, from any thread; null when the core failed and did not say. [spent] gets each of the core's
+ * results for what it took, also one nobody waits for any more, with the id of the question that was ticked before it.
  */
-internal class AgentTurns(private val opened: (List<AgentResult.Question>?) -> Unit = {}, private val load: () -> AgentParts?) {
-    constructor(context: Context, opened: (List<AgentResult.Question>?) -> Unit) : this(opened, { CoreBridge.agent(context) })
+internal class AgentTurns(
+    private val opened: (List<AgentResult.Question>?) -> Unit = {}, private val spent: (JSONObject, String?) -> Unit = { _, _ -> }, private val load: () -> AgentParts?,
+) {
+    constructor(context: Context, opened: (List<AgentResult.Question>?) -> Unit) : this(opened, { result, tick -> UsageMeter.turn(context, result, tick) }, { CoreBridge.agent(context) })
 
     private val one = Mutex()
     /** The ticks the core is not done with. Its monitor also guards [entering]. */
@@ -82,7 +86,7 @@ internal class AgentTurns(private val opened: (List<AgentResult.Question>?) -> U
      * is there, before anyone waits for it.
      */
     fun confirm(id: String, host: HostTurn, done: () -> Unit, over: (AgentResult) -> Unit): Running = synchronized(ticks) {
-        start(host, done, over, after = entering) { it.agentConfirm(id, true, host.id) }.also { tick ->
+        start(host, done, over, after = entering, tick = id) { it.agentConfirm(id, true, host.id) }.also { tick ->
             ticks += tick
             tick.result.invokeOnCompletion { synchronized(ticks) { ticks -= tick } }
         }
@@ -135,8 +139,8 @@ internal class AgentTurns(private val opened: (List<AgentResult.Question>?) -> U
     /** Nobody waits for what comes of the [tick] any more. The action is carried out, but the model is not asked, and what it asks is closed. */
     fun leave(tick: Running) { tick.sending.stop(); calls.launch { closeUnseen(tick) } }
 
-    /** [asks]: the turn asks the model now. [after]: it goes to the core once this is complete. */
-    private fun start(host: HostTurn, asks: () -> Unit = {}, over: (AgentResult) -> Unit = {}, after: Deferred<Unit>? = null, call: (IrisCore) -> String): Running {
+    /** [asks]: the turn asks the model now. [after]: it goes to the core once this is complete. [tick]: the question it goes on from. */
+    private fun start(host: HostTurn, asks: () -> Unit = {}, over: (AgentResult) -> Unit = {}, after: Deferred<Unit>? = null, tick: String? = null, call: (IrisCore) -> String): Running {
         lateinit var parts: AgentParts
         val running = Running(AgentHttp.Sending { parts.actions.turn = host; asks() })
         running.result = calls.async {
@@ -144,7 +148,7 @@ internal class AgentTurns(private val opened: (List<AgentResult.Question>?) -> U
             running.core = parts.core
             host.endInCore = { runCatching { parts.core.agentStop(host.id) } }
             after?.await()
-            parts.actions.during(host) { parts.http.during(running.sending) { carriedOut(parts, host, over, call) } }
+            parts.actions.during(host) { parts.http.during(running.sending) { carriedOut(parts, host, over, tick, call) } }
         }
         underway[host] = running
         running.result.invokeOnCompletion { underway -= host }
@@ -165,8 +169,9 @@ internal class AgentTurns(private val opened: (List<AgentResult.Question>?) -> U
     }
 
     /** The core's answer. When the core itself fails, the phone takes the request, unless a part of it was carried out already. */
-    private fun carriedOut(parts: AgentParts, host: HostTurn, over: (AgentResult) -> Unit, call: (IrisCore) -> String): AgentResult = try {
+    private fun carriedOut(parts: AgentParts, host: HostTurn, over: (AgentResult) -> Unit, tick: String?, call: (IrisCore) -> String): AgentResult = try {
         val answer = JSONObject(call(parts.core))
+        spent(answer, tick)
         AgentResult.parse(answer).also {
             // first, so that a question that came too late stays to say so when the core does not list it any more
             over(it)

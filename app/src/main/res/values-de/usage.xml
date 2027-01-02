@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Was die Online-KI gebraucht hat: Abschnitt unter Einstellungen, KI-Assistent. -->
+    <string name="usage_title">Verbrauch</string>
+    <string name="usage_today">Heute</string>
+    <string name="usage_month">Letzte 30 Tage</string>
+    <string name="usage_last">Letzte Anfrage</string>
+    <string name="usage_empty">Noch nichts gezählt</string>
+    <string name="usage_none">Keine Anfragen</string>
+    <string name="usage_note">Iris merkt sich nur Summen pro Tag und Modell, 90 Tage lang und nur auf diesem Handy. Abgerechnet wird, was dein Anbieter zählt.</string>
+    <string name="usage_assistant">Assistenz-KI</string>
+    <string name="usage_research">Recherche-KI</string>
+    <string name="usage_tidying">Einträge aufräumen</string>
+    <plurals name="usage_requests"><item quantity="one">%1$s Anfrage</item><item quantity="other">%1$s Anfragen</item></plurals>
+    <string name="usage_tokens">%1$s\u00A0Token</string>
+    <string name="usage_tokens_unknown">Token unbekannt</string>
+    <plurals name="usage_no_numbers"><item quantity="one">Bei %1$s Anfrage fehlen Token und Kosten.</item><item quantity="other">Bei %1$s Anfragen fehlen Token und Kosten.</item></plurals>
+    <plurals name="usage_no_tokens"><item quantity="one">Bei %1$s Anfrage fehlen Token.</item><item quantity="other">Bei %1$s Anfragen fehlen Token.</item></plurals>
+    <plurals name="usage_no_cost"><item quantity="one">Bei %1$s Anfrage fehlen Kosten.</item><item quantity="other">Bei %1$s Anfragen fehlen Kosten.</item></plurals>
+    <string name="usage_last_no_cost">Kosten unbekannt</string>
+    <string name="usage_last_partly">Ein Teil der Angaben fehlt.</string>
+    <string name="usage_cost">Kosten</string>
+    <string name="usage_cost_unknown">unbekannt</string>
+    <string name="usage_cost_under">unter %1$s</string>
+    <string name="usage_cost_list">Listenpreis</string>
+    <string name="usage_cost_list_partly">zum Teil Listenpreis</string>
+    <string name="usage_model">Modell</string>
+    <string name="usage_sent">Gesendet</string>
+    <string name="usage_cached">davon schon beim Anbieter</string>
+    <string name="usage_received">Empfangen</string>
+    <string name="usage_rounds">Runden</string>
+    <string name="usage_parts">Was gesendet wurde, geschätzt</string>
+    <string name="usage_parts_note">Jede Runde schickt alles noch einmal. Die Schätzung liegt höher als das, was der Anbieter zählt.</string>
+    <string name="usage_part_character">Charakter</string>
+    <string name="usage_part_guidance">Anleitung</string>
+    <string name="usage_part_memory">Gedächtnis</string>
+    <string name="usage_part_history">Früher im Gespräch</string>
+    <string name="usage_part_tools">Werkzeuge</string>
+    <string name="usage_part_results">Nachgesehenes</string>
+    <string name="usage_part_other">Deine Anfrage und Regeln</string>
+    <string name="usage_about">etwa %1$s</string>
+    <string name="usage_delete">Verbrauch löschen</string>
+    <string name="usage_delete_title">Verbrauch löschen?</string>
+    <string name="usage_delete_message">Alle gezählten Token und Kosten werden von diesem Handy gelöscht. Das lässt sich nicht rückgängig machen. Beim Anbieter ändert sich nichts.</string>
+    <string name="usage_delete_confirm">Löschen</string>
+</resources>
