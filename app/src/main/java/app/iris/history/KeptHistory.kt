@@ -1,6 +1,7 @@
 package app.iris.history
 
 import android.content.Context
+import app.iris.core.wellFormed
 import app.iris.log.IrisLog
 import com.anisync.android.R
 import kotlinx.coroutines.CoroutineScope
@@ -133,14 +134,14 @@ class KeptHistory private constructor(private val directory: File, private val c
 
     private suspend fun query(request: JSONObject): JSONObject = withContext(inOrder) {
         val history = checkNotNull(store()) { "no history" }
-        JSONObject(history.query(request.toString())).also { check(it.getBoolean("ok")) { "history: ${it.optString("error")}" } }
+        JSONObject(history.query(request.toString().wellFormed())).also { check(it.getBoolean("ok")) { "history: ${it.optString("error")}" } }
     }
 
     /** The answer of the core, or null when nothing was changed. */
     private fun apply(request: JSONObject): JSONObject? {
         val history = store() ?: return null
         return try {
-            val result = JSONObject(history.apply(request.toString()))
+            val result = JSONObject(history.apply(request.toString().wellFormed()))
             // a line whose talk was deleted meanwhile is meant to be gone
             if (result.getBoolean("ok")) result else null.also { report(request.getString("do"), result.optString("error") + " " + result.optString("rule")) }
         } catch (e: Throwable) {
