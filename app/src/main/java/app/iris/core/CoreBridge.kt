@@ -98,7 +98,7 @@ object CoreBridge {
         val app = context.applicationContext
         val actions = HostActions(app)
         val http = modelClientForTests?.let { AgentHttp(app, it) } ?: AgentHttp(app)
-        val core = IrisCore(WatchedPhone(AndroidPhone(app, actions, rings)) { actions.turn })
+        val core = IrisCore(WellFormedPhone(WatchedPhone(AndroidPhone(app, actions, rings)) { actions.turn }))
         core.setHttp(http)
         BrainFiles.dir(app)?.let { dir -> core.setBrain(dir.absolutePath, BrainFiles.library()) }
         return AgentParts(core, http, actions).also { parts = it }
@@ -124,7 +124,7 @@ object CoreBridge {
     @Synchronized
     fun understand(context: Context, brainContext: String, text: String): String? {
         if (broken) return null
-        return try { engine(context).understand(text, brainContext) } catch (e: Throwable) { unavailable(e); null }
+        return try { engine(context).understand(text.wellFormed(), brainContext.wellFormed()) } catch (e: Throwable) { unavailable(e); null }
     }
 
     /** Loads the network now. False when it cannot be loaded. */
@@ -170,7 +170,7 @@ object CoreBridge {
     internal fun reset() { parts = null; hasWorkspace = false; CoreWorkspace.forget() }
 
     /** The core's answer, or null when it is not available or did not claim the sentence. "Rückgängig" reaches back to [beganAt] at most, where the conversation began. */
-    fun ask(context: Context, text: String, lang: String, beganAt: Long? = null): CoreReply? = run(context) { beganAt?.let(it::conversationBegan); it.process(text, lang) }
+    fun ask(context: Context, text: String, lang: String, beganAt: Long? = null): CoreReply? = run(context) { beganAt?.let(it::conversationBegan); it.process(text.wellFormed(), lang) }
 
     @Synchronized
     private fun run(context: Context, call: (IrisCore) -> String): CoreReply? {

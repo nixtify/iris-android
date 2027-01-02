@@ -7,6 +7,7 @@ import app.iris.agent.AiConsent
 import app.iris.brain.BrainRuntime
 import app.iris.core.CoreBridge
 import app.iris.core.EntryCards
+import app.iris.core.wellFormed
 import app.iris.log.IrisLog
 import app.iris.skills.CalendarService
 import app.iris.skills.ContactsService
@@ -173,7 +174,7 @@ class Assistant internal constructor(
     private suspend fun respondTurn(input: String, pickedToken: String?, window: Any?, text: AgentText): Reply {
         status.value = null
         if (pickedToken == null) agent.expect(text)
-        return try { one.withLock { answer(input, pickedToken, window, text) } } finally { agent.expectNoMore(text) }
+        return try { one.withLock { answer(input.wellFormed(), pickedToken, window, text) } } finally { agent.expectNoMore(text) }
     }
 
     private suspend fun answer(input: String, pickedToken: String?, window: Any?, text: AgentText): Reply {
