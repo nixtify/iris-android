@@ -16,6 +16,8 @@ import kotlin.time.Duration.Companion.minutes
 internal class Pace(private val every: Duration, private val login: () -> StoredLogin, private val elapsed: () -> Long) {
     private class Asked(val at: Long, val login: Int, val wait: Duration)
     @Volatile private var asked: Asked? = null
+    /** What [asked] was before the question of the user. */
+    @Volatile private var before: Asked? = null
     /** How often in a row there was no answer. */
     @Volatile private var misses = 0
 
@@ -29,15 +31,18 @@ internal class Pace(private val every: Duration, private val login: () -> Stored
         }
     }
 
-    fun asks() {
+    /** A question is asked now. One [between] two others is the user's: unless it is answered, nothing changes about when the next is due. */
+    fun asks(between: Boolean = false) {
         val login = login().version
         if (asked?.login != login) misses = 0
+        before = asked?.takeIf { between && it.login == login }
         asked = Asked(elapsed(), login, every)
     }
 
     /** Whether the question that was just asked was answered. */
     fun heard(answer: Boolean) {
         if (answer) { misses = 0; return }
+        before?.let { asked = it; return }
         val wait = minOf(Again * (1 shl misses), every)
         if (wait < every) misses++
         asked = asked?.run { Asked(at, login, wait) }

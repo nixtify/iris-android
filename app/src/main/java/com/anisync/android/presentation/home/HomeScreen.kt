@@ -126,10 +126,11 @@ fun HomeScreen(
     val topicFailed = stringResource(R.string.topics_action_failed)
     LaunchedEffect(viewModel) { viewModel.topicFailed.collect { toasts.showToast(ToastType.ERROR, message = topicFailed) } }
     val asStrip = preview != null && preview.question.id == viewModel.start.asStrip
-    // Only the user opens the whole day. A question takes its place, and a chat that starts empty has the header open again.
+    // Only the user opens the whole day. A question or a choice closes it, and a chat that starts empty has the header open again.
     var wholeDay by androidx.compose.runtime.saveable.rememberSaveable(viewModel.start.mark) { mutableStateOf(false) }
-    LaunchedEffect(asked != null) { if (asked != null) wholeDay = false }
-    val shownDay = today.takeIf { wholeDay && asked == null && !showIdeas }
+    val comesFirst = asked != null || showIdeas
+    LaunchedEffect(comesFirst) { if (comesFirst) wholeDay = false }
+    val shownDay = today.takeIf { wholeDay && !comesFirst }
     androidx.activity.compose.BackHandler(shownDay != null) { wholeDay = false }
     val openFailed = stringResource(R.string.today_open_failed)
     val opener = remember(wholeDay) { app.iris.ui.today.DayOpener(context, viewModel::openLibrary) { toasts.showToast(ToastType.ERROR, message = openFailed) } }
@@ -227,7 +228,7 @@ fun HomeScreen(
         start = viewModel.start.mark.takeIf { viewModel.earlier.keeps },
         onWeek = { viewModel.send(weekAsk) },
         onWholeDay = { wholeDay = true },
-        locked = asked != null,
+        locked = comesFirst,
         modifier = modifier.background(MaterialTheme.colorScheme.background),
         actions = {
             if (viewModel.keepsTopics) IconButton(onClick = onOpenTopics) { Icon(Icons.Outlined.Forum, stringResource(R.string.topics)) }

@@ -111,13 +111,14 @@ class V2UiRenderTestWholeDay {
 
     @Test fun whatCouldNotBeReadSaysWhyAndCanBeReadAgain() {
         val before = Reading.Unreadable(Why.NOT_REACHED, Reading.Known(Full[Part.LESSONS].entries, at("07:40")))
-        val today = Full.with(Part.LESSONS, before).with(Part.HOMEWORK, Reading.Unreadable(Why.NOT_SHARED)).with(Part.TASKS, Reading.Unreadable(Why.NO_ACCESS))
+        val today = Full.with(Part.LESSONS, before).with(Part.HOMEWORK, Reading.Unreadable(Why.NOT_SHARED)).with(Part.TASKS, Reading.Unreadable(Why.NO_ACCESS)).with(Part.ALARM, Reading.Unreadable(Why.BEHIND_TIMER))
         stage.today = of(today); stage.show()
         assertEquals("the header names what the user can do something about", listOf("Nicht lesbar: Stundenplan, Aufgaben"), words("today-trouble"))
         openIt()
         assertEquals(listOf("Stundenplan nicht erreichbar, Stand 07:40"), words("day-missing-LESSONS").map { it.substringBefore(" |") })
         assertEquals(listOf("Aufgaben: Zugang prüfen"), words("day-missing-TASKS"))
         assertEquals(listOf("Hausaufgaben: von der Schule nicht freigegeben"), words("day-missing-HOMEWORK"))
+        assertEquals(listOf("Wecker: erst wieder zu sehen, wenn der Timer geklingelt hat"), words("day-missing-ALARM"))
         compose.onNodeWithContentDescription("Nochmal lesen: Stundenplan").performScrollTo().performClick(); stage.settle(); capture("unreachable")
         assertEquals("only where asking again may help", listOf(Part.LESSONS), stage.retried)
         assertEquals(1, compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Nochmal lesen", substring = true)).fetchSemanticsNodes().size)

@@ -1,6 +1,9 @@
 package app.iris.today
 
+import android.app.AlarmManager
 import android.app.Application
+import android.app.PendingIntent
+import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import app.iris.agent.TestKeystore
 import app.iris.agent.host.FakeCalendar
@@ -131,6 +134,21 @@ END:VCALENDAR</c:calendar-data></d:response></d:multistatus>"""
         val school = school.asked.size; val tasks = taskServer.size
         today()
         assertEquals("a refused login is not tried again by itself", school to tasks, this.school.asked.size to taskServer.size)
+    }
+
+    @Test fun bothSayThatATimerHidesTheAlarm() {
+        val own = PendingIntent.getActivity(context, 0, Intent("example"), PendingIntent.FLAG_IMMUTABLE)
+        context.getSystemService(AlarmManager::class.java).setAlarmClock(AlarmManager.AlarmClockInfo(System.currentTimeMillis() + 600_000, own), own)
+        setUp()
+        assertEquals(Reading.Unreadable(Why.BEHIND_TIMER), today()[Part.ALARM])
+        assertTrue(overview().getBoolean("hidden_by_timer"))
+    }
+
+    @Test fun aSchoolWithoutHomeworkIsNotOutOfReach() {
+        setUp(); school.codes["api/homeworks/lessons"] = 404
+        val today = today()
+        assertEquals(Reading.Unreadable(Why.NOT_SHARED), today[Part.HOMEWORK])
+        assertTrue(today[Part.LESSONS] is Reading.Known)
     }
 
     @Test fun whatIsNotSetUpIsNeverAskedOnTheNetwork() {

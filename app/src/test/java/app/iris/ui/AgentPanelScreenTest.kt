@@ -142,6 +142,17 @@ class AgentPanelScreenTest {
         assertEquals(0, panels())
     }
 
+    /** Like a question: the whole day gives way to the choice, and is not over the answer to it. */
+    @Test fun aChoiceClosesTheWholeDay() {
+        show(today = V2UiRenderTestWholeDay.of(V2UiRenderTestWholeDay.Full))
+        compose.onNodeWithTag("today-whole").performClick(); settle(); assertEquals(1, panels())
+        stage.model.isUnreachable(); stage.say("Jacke in Musterhausen"); settle()
+        assertTrue("there is a choice", stage.chat.suggestions.isNotEmpty())
+        assertEquals(0, panels())
+        compose.runOnUiThread { stage.chat.dismissSuggestions() }; settle()
+        assertTrue(stage.chat.suggestions.isEmpty()); assertEquals(0, panels())
+    }
+
     @Config(qualifiers = "de-rDE-w320dp-h640dp-xhdpi")
     @Test fun onASmallScreenWithLargeType() {
         fontScale = 1.6f

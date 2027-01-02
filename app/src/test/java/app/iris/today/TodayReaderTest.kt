@@ -164,6 +164,51 @@ class TodayReaderTest {
         assertEquals(emptySet<Part>(), asking())
     }
 
+    private fun DayNow.open(part: Part) = whole.sections.firstNotNullOfOrNull { it.open[part] }
+
+    @Test fun aTapOnTheTimetableIsNotLostWhileTheHomeworkIsRead() = stage { day ->
+        answers["school.timetable"] = { HostResult.Failed(Code.FAILED) }
+        answers["school.homework"] = { delay(400); homework() }
+        backgroundScope.launch { day.reader.follow() }
+        while (homeworkAsked() == 0) { runCurrent(); Thread.sleep(5) }
+        answers["school.timetable"] = { lessons(lesson("Mathe", "08:00", "09:30")) }
+        day.reader.retry(Part.LESSONS); Thread.sleep(600); repeat(3) { day.settle() }
+        assertEquals("Mathe", day[Part.LESSONS].entries.single().title)
+        assertEquals("only what was wanted", 2 to 1, schoolAsked() to homeworkAsked())
+    }
+
+    @Test fun homeworkThatCannotBeReadDoesNotBringTheSchoolMoreQuestions() = stage { day ->
+        answers["school.timetable"] = { lessons() }
+        answers["school.homework"] = { HostResult.Failed(Code.FAILED) }
+        day.look()
+        repeat(29) { advanceTimeBy(1.minutes); day.settle() }
+        assertEquals(1 to 1, schoolAsked() to homeworkAsked())
+        day.reader.retry(Part.HOMEWORK); repeat(3) { day.settle() }
+        assertEquals("the user may", 1 to 2, schoolAsked() to homeworkAsked())
+        advanceTimeBy(1.minutes + 1.seconds); repeat(3) { day.settle() }
+        assertEquals("and the next half hour stays where it was", 2 to 3, schoolAsked() to homeworkAsked())
+    }
+
+    @Test fun tappingWithoutANetworkDoesNotPutOffTheNextQuestion() = stage { day ->
+        answers["school.timetable"] = { HostResult.Failed(Code.FAILED) }
+        day.look()
+        repeat(4) { day.reader.retry(Part.LESSONS); repeat(3) { day.settle() } }
+        assertEquals(5, schoolAsked())
+        advanceTimeBy(2.minutes + 1.seconds); repeat(3) { day.settle() }
+        assertEquals("after two minutes as without the taps", 6, schoolAsked())
+        advanceTimeBy(3.minutes); day.settle(); assertEquals(6, schoolAsked())
+        advanceTimeBy(1.minutes + 1.seconds); repeat(3) { day.settle() }
+        assertEquals("and then after four", 7, schoolAsked())
+    }
+
+    /** A school may refuse a week that reaches past the end of its year. */
+    @Test fun aWeekThatIsRefusedBecomesTwoDays() = stage { day ->
+        answers["school.timetable"] = { if (asked.last { it.startsWith("school.timetable") }.endsWith(" 7")) HostResult.Failed(Code.DENIED) else lessons(lesson("Mathe", "08:00", "09:30")) }
+        day.look()
+        assertEquals(listOf("school.timetable $wednesday 7", "school.timetable $wednesday 2"), asked.filter { it.startsWith("school.timetable") })
+        assertEquals("Mathe", (day[Part.LESSONS] as Reading.Known).entries.single().title)
+    }
+
     @Test fun theLastTimetableStaysWhenTheSchoolIsOutOfReach() = stage { day ->
         answers["school.timetable"] = { lessons(lesson("Mathe", "08:00", "09:30")) }
         day.look()
@@ -245,6 +290,7 @@ class TodayReaderTest {
         day.look()
         assertEquals(wednesday.plusDays(2), seen.last()!!.date)
         assertEquals(false, seen.last()!!.next.free)
+        assertEquals("the whole day says so", Reading.Loading, seen.last()!!.open(Part.LESSONS))
     }
 
     @Test fun aRefusedLoginIsNotTriedAgainUntilItIsAnotherOne() = stage { day ->

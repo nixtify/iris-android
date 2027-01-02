@@ -681,7 +681,7 @@ der Chat zum Hinweis; greift das Modell ein Thema auf, bleibt stehen, wer weiter
 
 Der ganze Tag ist Heute in voller Länge, geöffnet im Panel der Vorschau [Bestand seit J4b, `DayPanel`]: ohne ✓ und ✕, unten
 "Schließen". Er öffnet in der Höhe Groß, denn in der Teilhöhe wäre kaum mehr zu sehen als das Wetter. Er öffnet nie von selbst, auch nicht auf "Was steht heute an?": Die Antwort bleibt im
-Chat. Eine Frage von Iris nimmt seinen Platz ein. Die Zurück-Geste schließt ihn. Abschnitte in fester Reihenfolge (`WholeDay`, ohne Android und
+Chat. Eine Frage von Iris nimmt seinen Platz ein, und auch Vorschläge schließen ihn. Die Zurück-Geste schließt ihn. Abschnitte in fester Reihenfolge (`WholeDay`, ohne Android und
 nur aus Daten, Uhrzeit und Zone):
 
 1. Wetter: Fläche wie aufgeklappt, mit Stundenverlauf (`WeatherHourlyChart`).
@@ -696,7 +696,8 @@ nur aus Daten, Uhrzeit und Zone):
 **Leer, nicht eingerichtet und nicht lesbar sehen verschieden aus.** Ist etwas leer oder nicht eingerichtet, fehlt der
 Abschnitt. Konnte eine Quelle nicht gelesen werden, steht dort eine Zeile mit dem Grund und, wenn es helfen kann,
 "Nochmal", dazu der letzte Stand: "Stundenplan nicht erreichbar, Stand 07:40". Fehlte der Stundenplan still, sähe es nach
-schulfrei aus. Solange gelesen wird, steht das ebenso da. Gibt die Schule Hausaufgaben nicht frei, steht auch das nur
+schulfrei aus. Solange gelesen wird, steht das ebenso da, auch wenn es einen Stand von vor gestern gibt: Der zählt nicht als heute.
+Klingelt ein Timer von Iris vor dem Wecker, nennt Android den Wecker nicht, und die Zeile sagt das. Gibt die Schule Hausaufgaben nicht frei, steht auch das nur
 hier und nicht im Kopf, denn ändern kann die Person es nicht. Ein Abschnitt wird nie mit Platzhaltern gefüllt.
 
 Zeilen: mindestens 48 dp, 14 dp Ecken, Symbol, Zeit in Ziffern gleicher Breite, Titel höchstens zwei Zeilen, bei Hausaufgaben

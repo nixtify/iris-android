@@ -22,6 +22,8 @@
     <string name="today_no_access">%1$s: check the access</string>
     <string name="today_not_read">Could not be read: %1$s</string>
     <string name="today_part_homework">Homework</string>
+    <!-- %1$s: "Alarm". Android names only what rings first, and that is a timer of Iris. -->
+    <string name="today_behind_timer">%1$s: can be seen again once the timer has rung</string>
     <!-- %1$s: what the school does not give out, "Homework". -->
     <string name="today_not_shared">%1$s: not shared by the school</string>
     <string name="today_today">Today</string>

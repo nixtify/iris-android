@@ -10,6 +10,8 @@ data class Today(val parts: Map<Part, Reading> = emptyMap()) {
     operator fun get(part: Part): Reading = parts[part] ?: Reading.Loading
     /** Whether every part has been read as far as [day], or cannot be: the app may have been left open since before that. */
     fun readFor(day: LocalDate, parts: Collection<Part> = Part.entries) = parts.none { part -> this[part].let { it == Reading.Loading || it is Reading.Known && it.last < day } }
+    /** This at [day]: what was read for an earlier one is not known any more. An old plan would pass for today's, and an old empty one for a day off. */
+    fun at(day: LocalDate) = Today(parts.mapValues { (_, reading) -> if (reading is Reading.Known && reading.last < day) Reading.Loading else reading })
     fun with(part: Part, reading: Reading) = Today(parts + (part to reading))
 }
 
@@ -38,6 +40,8 @@ sealed interface Reading {
         NOT_REACHED,
         /** The one who has it does not give it out. Nothing the user could do about it. */
         NOT_SHARED,
+        /** A timer of Iris rings first, and Android names only the first of all. Over when the timer is. */
+        BEHIND_TIMER,
     }
 }
 

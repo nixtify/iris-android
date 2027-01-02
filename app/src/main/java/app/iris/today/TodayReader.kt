@@ -6,6 +6,7 @@ import java.time.Clock
 import java.time.Duration
 import java.time.LocalDate
 import java.util.Locale
+import kotlin.time.Duration.Companion.ZERO
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -51,7 +52,7 @@ internal class TodayReader(
     val today: StateFlow<Today> = _today
     private val weather = MutableStateFlow<DayWeather?>(null)
     private val asking = MutableStateFlow<Set<Part>>(emptySet())
-    /** What the user wants read again. Nobody hears it while the part is being read anyway. */
+    /** What lies on the phone and is wanted again; the servers are asked for what is in [asking]. */
     private val again = MutableSharedFlow<Part>()
 
     /** [today] at this moment, again whenever that is something else. Null until all is read that lies on the phone itself. */
@@ -75,7 +76,7 @@ internal class TodayReader(
             val lookup = Lookup.entries.find { it.part == part }
             merge(phone.changes(part), again.filter { it == part }.map { }).onStart { emit(Unit) }.conflate().collect {
                 if (lookup != null) ask(lookup)
-                else withContext(Dispatchers.IO) { guarded(part.name) { phone.own(part).orEmpty() } }.let { read -> put(part) { if (read == null) it.missed() else Reading.Known(read, clock.instant()) } }
+                else withContext(Dispatchers.IO) { guarded(part.name) { own(part) } }.let { read -> put(part) { read ?: it.missed() } }
                 asking.update { it - part }
             }
         }
@@ -87,28 +88,42 @@ internal class TodayReader(
 
     /**
      * What one server knows, one after the other: every question is a login, and when the first is refused, the others would only be more
-     * failed attempts.
+     * failed attempts. The first also decides when to ask again by itself. What the user wants ([asking]) is asked in between, with what
+     * else gave no answer, and stays wanted until it has been.
      */
     private suspend fun atPace(lookups: List<Lookup>, pace: Pace) {
-        fun refused(lookup: Lookup) = put(lookup.part) { Reading.Unreadable(Reading.Why.NO_ACCESS, it.known()) }
+        fun Set<Part>.ours() = lookups.filter { it.part in this }
+        fun notReached(lookup: Lookup) = (_today.value[lookup.part] as? Reading.Unreadable)?.why == Reading.Why.NOT_REACHED
+        fun answered(lookup: Lookup) = asking.update { it - lookup.part }
+        fun refused(lookup: Lookup) { put(lookup.part) { Reading.Unreadable(Reading.Why.NO_ACCESS, it.known()) }; answered(lookup) }
         while (true) {
             val wait = pace.wait() ?: return lookups.forEach(::refused)
-            withTimeoutOrNull(wait) { again.first { part -> lookups.any { it.part == part } } }
-            pace.asks()
+            withTimeoutOrNull(wait) { asking.first { it.ours().isNotEmpty() } }
+            val wanted = asking.value.ours()
+            val between = wanted.isNotEmpty() && pace.wait().let { it != null && it > ZERO }
+            val round = if (between) lookups.filter { it in wanted || notReached(it) } else lookups
+            pace.asks(between)
             work.launch {
-                for (lookup in lookups) if (pace.wait() == null) refused(lookup) else ask(lookup)
-                pace.heard(lookups.none { (_today.value[it.part] as? Reading.Unreadable)?.why == Reading.Why.NOT_REACHED })
-                asking.update { it - lookups.map(Lookup::part).toSet() }
+                for (lookup in round) if (pace.wait() == null) refused(lookup) else { ask(lookup) { pace.wait() != null }; answered(lookup) }
+                pace.heard(lookups.first() in round && !notReached(lookups.first()))
             }.join()
         }
     }
 
-    private suspend fun ask(lookup: Lookup) {
+    /** @param mayAskAgain whether the one who was asked would still take another question. */
+    private suspend fun ask(lookup: Lookup, mayAskAgain: () -> Boolean = { true }) {
         val day = LocalDate.now(clock)
         val until = _today.value[lookup.part]
-        val reading = guarded(lookup.action) { lookup.reading(capabilities().run(lookup.action, lookup.args(day, locale())), until, day, clock.instant(), clock.zone) }
+        val reading = guarded(lookup.action) {
+            val result = capabilities().run(lookup.action, lookup.args(day, locale()))
+            val smaller = lookup.smaller(result, day, locale())?.takeIf { mayAskAgain() }
+            lookup.reading(if (smaller == null) result else capabilities().run(lookup.action, smaller), until, day, clock.instant(), clock.zone)
+        }
         put(lookup.part) { reading ?: it.missed() }
     }
+
+    private fun own(part: Part): Reading =
+        if (phone.behindTimer(part)) Reading.Unreadable(Reading.Why.BEHIND_TIMER) else Reading.Known(phone.own(part).orEmpty(), clock.instant())
 
     private fun Reading.missed() = Reading.Unreadable(Reading.Why.NOT_REACHED, known())
 

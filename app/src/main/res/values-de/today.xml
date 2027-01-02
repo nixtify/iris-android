@@ -22,6 +22,7 @@
     <string name="today_no_access">%1$s: Zugang prüfen</string>
     <string name="today_not_read">Nicht lesbar: %1$s</string>
     <string name="today_part_homework">Hausaufgaben</string>
+    <string name="today_behind_timer">%1$s: erst wieder zu sehen, wenn der Timer geklingelt hat</string>
     <string name="today_not_shared">%1$s: von der Schule nicht freigegeben</string>
     <string name="today_today">Heute</string>
     <string name="today_until">Bis %1$s</string>

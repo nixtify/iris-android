@@ -27,6 +27,8 @@ internal enum class Lookup(val part: Part, val action: String) {
         }
         /** As far as the next day of school may be away, which decides what homework counts. */
         override val days = WEEK
+        /** A week may reach past the end of the school year, and then a school may refuse all of it. Today and tomorrow are what counts. */
+        override val fewerDays = 2L
     },
     EVENTS(Part.EVENTS, "calendar.show") {
         override fun entries(data: JSONObject, zone: ZoneId) = data.getJSONArray("events").objects().map {
@@ -58,6 +60,8 @@ internal enum class Lookup(val part: Part, val action: String) {
     protected open val before: Long = 0
     /** How many days are asked about, from today on. */
     protected open val days: Long = 2
+    /** How many to ask about instead when those are refused; null when that would be the same question. */
+    protected open val fewerDays: Long? = null
 
     protected abstract fun entries(data: JSONObject, zone: ZoneId): List<DayEntry>
 
@@ -72,7 +76,13 @@ internal enum class Lookup(val part: Part, val action: String) {
     fun last(day: LocalDate): LocalDate = day.plusDays(1)
 
     /** The question about [day] and the ones after it. */
-    open fun args(day: LocalDate, locale: Locale) = HostArgs(JSONObject().put("date", "${day.minusDays(before)}").put("days", before + days), locale)
+    open fun args(day: LocalDate, locale: Locale) = args(day, days, locale)
+
+    /** The smaller question after [result], or null when there is none or it would not help. */
+    fun smaller(result: HostResult, day: LocalDate, locale: Locale): HostArgs? =
+        fewerDays?.takeIf { result is HostResult.Failed && result.code == HostResult.Code.DENIED }?.let { args(day, it, locale) }
+
+    private fun args(day: LocalDate, days: Long, locale: Locale) = HostArgs(JSONObject().put("date", "${day.minusDays(before)}").put("days", before + days), locale)
 
     /** What [result] says about [day], and what was known [until] now when it says nothing. */
     fun reading(result: HostResult, until: Reading, day: LocalDate, now: Instant, zone: ZoneId): Reading = when (result) {

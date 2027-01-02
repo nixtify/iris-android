@@ -32,9 +32,10 @@ data class WholeDay(
         /** An alarm is named by its day of the week, which says which one only for so long. */
         private const val ALARM_DAYS = 6L
 
-        /** Depends on nothing but [today], [now] and [zone], and says something else only when [UpNext.changesAt] says so. */
-        fun of(today: Today, now: Instant, zone: ZoneId): WholeDay {
+        /** Depends on nothing but what is [read], [now] and [zone], and says something else only when [UpNext.changesAt] says so. */
+        fun of(read: Today, now: Instant, zone: ZoneId): WholeDay {
             val day = now.atZone(zone).toLocalDate()
+            val today = read.at(day)
             val sections = Kind.entries.map { kind ->
                 val rows = kind.parts.flatMap { rows(it, today, now, zone, day) }
                 Section(kind, rows, kind.parts.associateWith { today[it] }.filterValues { it == Reading.Loading || it is Reading.Unreadable })

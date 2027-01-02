@@ -143,6 +143,7 @@ internal fun UpNext.trouble(context: Context, today: LocalDate): String? {
 /** Why [part] could not be read, and how old is what stands there instead. */
 internal fun Reading.Unreadable.trouble(context: Context, part: Part, today: LocalDate): String {
     val name = part.name(context)
+    if (why == Reading.Why.BEHIND_TIMER) return context.getString(R.string.today_behind_timer, name)
     // what lies on the phone is never out of reach
     if (part in OnThePhone) return context.getString(R.string.today_not_read, name)
     if (why == Reading.Why.NO_ACCESS) return context.getString(R.string.today_no_access, name)

@@ -36,6 +36,8 @@ data class DayWeather(val card: ChatCard.Weather?, val notice: WeatherService.No
 internal interface DayPhone {
     /** The parts no server and no other app is asked for. Null for a part that has a [Lookup]. */
     fun own(part: Part): List<DayEntry>?
+    /** Whether a timer of Iris keeps Android from saying what [part] is. */
+    fun behindTimer(part: Part): Boolean = false
     fun weather(locale: Locale): DayWeather
     /** Tells whenever [part] may have changed, but nothing at the beginning. */
     fun changes(part: Part): Flow<Unit>
@@ -57,6 +59,8 @@ internal class AndroidDayPhone(private val context: Context) : DayPhone {
         Part.ALARM -> listOfNotNull(AlarmActions(context).nextAlarm()?.let { DayEntry(part, "", Time.At(it.toInstant())) })
         Part.LESSONS, Part.EVENTS, Part.TASKS, Part.HOMEWORK -> null
     }
+
+    override fun behindTimer(part: Part) = part == Part.ALARM && AlarmActions(context).nextHidden
 
     private fun local(part: Part, kind: EntryKind) =
         LocalStore(context).all(kind).filter { it.rings }.map { DayEntry(part, it.title, Time.At(Instant.ofEpochMilli(it.dueAt!!))) }

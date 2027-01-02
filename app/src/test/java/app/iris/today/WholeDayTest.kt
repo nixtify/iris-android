@@ -131,4 +131,25 @@ class WholeDayTest : StringSpec({
     "a day nobody has read yet says nothing but that" {
         WholeDay.of(Today(), at("12:00"), Zone).run { next.shouldBeEmpty(); sections.all { it.rows.isEmpty() && it.open.values.all { r -> r == Reading.Loading } } shouldBe true }
     }
+
+    "a plan from before yesterday is read again and not shown as today's" {
+        fun plan(vararg lessons: DayEntry) = Reading.Known(lessons.toList(), at("07:00", wednesday.minusDays(2)), wednesday.minusDays(1))
+        val others = day(entry(Part.EVENTS, "Zahnarzt", "15:30", "16:00"))
+        val old = plan(lesson("Mathe", "08:00", "09:30"))
+        for (plan in listOf(old, plan())) {
+            val lessons = others.with(Part.LESSONS, plan).at("07:00").sections.first()
+            lessons shouldBe WholeDay.Section(Kind.LESSONS, emptyList(), mapOf(Part.LESSONS to Reading.Loading))
+            UpNext.of(others.with(Part.LESSONS, plan), at("07:00"), Zone).rows.titles() shouldBe listOf("Zahnarzt")
+        }
+        // one that could not be read says itself that it is old
+        val unreadable = Reading.Unreadable(Reading.Why.NOT_REACHED, old)
+        others.with(Part.LESSONS, unreadable).at("07:00").sections.first().let { it.rows.titles() to it.open } shouldBe (listOf("Mathe") to mapOf(Part.LESSONS to unreadable))
+    }
+
+    "an alarm behind a timer is named in the whole day only" {
+        val hidden = Reading.Unreadable(Reading.Why.BEHIND_TIMER)
+        val today = day(entry(Part.TIMERS, "Nudeln", "07:10")).with(Part.ALARM, hidden)
+        today.at("07:00").sections.single().open shouldBe mapOf(Part.ALARM to hidden)
+        UpNext.of(today, at("07:00"), Zone).unreadable shouldBe emptyMap()
+    }
 })

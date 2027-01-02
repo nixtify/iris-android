@@ -23,10 +23,11 @@ data class UpNext(
          * What is going on and not yet mostly over, then what begins next, then what has the whole day, then the tasks that are due. When
          * nothing with a time and no task is left today, the alarm follows and then tomorrow, up to the first thing that takes place. Homework
          * comes last.
-         * Depends on nothing but [today], [now] and [zone].
+         * Depends on nothing but what is [read], [now] and [zone].
          */
-        fun of(today: Today, now: Instant, zone: ZoneId): UpNext {
+        fun of(read: Today, now: Instant, zone: ZoneId): UpNext {
             val day = now.atZone(zone).toLocalDate()
+            val today = read.at(day)
             val all = today.parts.values.flatMap { it.entries }
             val timed = all.timedOn(day, now, zone)
             val whole = all.wholeDay(day, zone)
@@ -35,7 +36,7 @@ data class UpNext(
             val rows = (timed + whole + tasks).map { Row(it) }
             // What is still being read may belong to today, and a row that comes and goes again is worse than one that comes late.
             val nothingLeft = timed.isEmpty() && tasks.isEmpty()
-            val unreadable = Part.entries.mapNotNull { part -> (today[part] as? Reading.Unreadable)?.takeIf { it.why != Reading.Why.NOT_SHARED }?.let { part to it } }.toMap()
+            val unreadable = Part.entries.mapNotNull { part -> (today[part] as? Reading.Unreadable)?.takeIf { it.why !in OnlyInTheWholeDay }?.let { part to it } }.toMap()
             return UpNext(
                 rows = ((if (nothingLeft && today.readFor(day.plusDays(1))) rows + tomorrow(all, day.plusDays(1), now, zone) else rows) + homework).take(MOST),
                 free = nothingLeft && today.readFor(day) && unreadable.isEmpty() && today[Part.EVENTS] is Reading.Known && all.none { it.part != Part.ALARM && it.touches(day, zone) },
@@ -51,6 +52,9 @@ data class UpNext(
             val midnight = now.atZone(zone).toLocalDate().plusDays(1).atStartOfDay(zone).toInstant()
             return today.parts.values.flatMap { it.entries }.mapNotNull { it.goneAt() }.filter { it > now && it < midnight }.minOrNull() ?: midnight
         }
+
+        /** Nothing the user could do something about. */
+        private val OnlyInTheWholeDay = setOf(Reading.Why.NOT_SHARED, Reading.Why.BEHIND_TIMER)
 
         /** What the evening tells about the next [day]: the alarm, and everything up to the first thing that takes place. */
         private fun tomorrow(all: List<DayEntry>, day: LocalDate, now: Instant, zone: ZoneId): List<Row> {
