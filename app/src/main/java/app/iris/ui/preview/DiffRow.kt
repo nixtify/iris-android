@@ -136,6 +136,7 @@ private fun about(row: DraftRow): String {
         row.textLines?.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.draft_lines, it, it) },
         row.tagsGiven.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.draft_tags_given, it.joinToString(", ")) },
         row.tagsTaken.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.draft_tags_taken, it.joinToString(", ")) },
+        *rememberFieldWords().of(row.fields).toTypedArray(),
         stringResource(R.string.draft_loses).takeIf { row.loses },
     ).joinToString(" · ")
 }

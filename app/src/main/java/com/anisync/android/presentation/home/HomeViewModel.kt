@@ -297,7 +297,7 @@ class HomeViewModel @Inject constructor(
     }
 
     /** The waiting question the user opened with "look", instead of the one Iris asked. */
-    private val looked = MutableStateFlow<String?>(null)
+    private val looked = MutableStateFlow<PanelStack.Pick?>(null)
     private val stack = combine(assistant.openQuestions, looked) { all, picked -> PanelStack.of(all, window, picked) }
     /** The question of the model that this window shows in the preview panel: one that waits for the user before one that is decided. */
     internal val preview: StateFlow<PanelQuestion?> = stack.map { it.open }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -311,7 +311,7 @@ class HomeViewModel @Inject constructor(
     }
 
     /** "Ansehen" on the line above the panel: that one opens, and the question Iris asked stays the asked one. */
-    fun lookAt(id: String) { looked.value = id }
+    fun lookAt(id: String) { looked.value = PanelStack.Pick(id, PanelStack.asked(assistant.openQuestions.value, window)) }
 
     /** The ✕ of the panel. Whatever Iris is still answering goes on; only listening for this answer ends, and reading the question out. */
     fun cancelQuestion(id: String) {
@@ -324,7 +324,7 @@ class HomeViewModel @Inject constructor(
     fun proposeAgain(words: String) {
         listenJob?.cancel()
         lastInputWasVoice = false
-        answers.ask(words)
+        answers.say(words)
     }
 
     /** The ✓ of the panel. It counts at once, and what Iris is still answering goes on. */

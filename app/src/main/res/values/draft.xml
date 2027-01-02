@@ -8,6 +8,8 @@
     <string name="draft_undo_open">Decide on the open proposal first.</string>
     <string name="draft_undo_failed">That did not work just now.</string>
 
+    <string name="draft_gone">That proposal is no longer there.</string>
+
     <string name="draft_title_notes">Changes to notes</string>
     <string name="draft_title_lists">Changes to lists</string>
     <string name="draft_title_both">Changes to notes and lists</string>
@@ -34,16 +36,28 @@
     <string name="draft_count_merged">%d merged</string>
     <string name="draft_unchanged">%d unchanged</string>
     <string name="draft_done_title">Already done</string>
-    <string name="draft_done_timer">Timer set</string>
-    <string name="draft_done_alarm">Alarm set</string>
-    <string name="draft_done_reminder">Reminder set</string>
-    <string name="draft_done_event">Appointment added</string>
     <string name="draft_top">Top level</string>
     <string name="draft_from">from “%1$s”</string>
     <string name="draft_into">into “%1$s”</string>
     <string name="draft_was">was “%1$s”</string>
     <string name="draft_tags_given">tagged %1$s</string>
     <string name="draft_tags_taken">no longer %1$s</string>
+    <!-- What differs in a changed thing: “Due: Tomorrow instead of Today”. -->
+    <string name="draft_field_ring">Rings</string>
+    <string name="draft_field_time">Time</string>
+    <string name="draft_field_quantity">Quantity</string>
+    <string name="draft_field_unit">Unit</string>
+    <string name="draft_field_remark">Remark</string>
+    <string name="draft_field_place">Place</string>
+    <string name="draft_field_address">Address</string>
+    <string name="draft_field_color">Colour</string>
+    <string name="draft_field_pinned">pinned</string>
+    <string name="draft_field_unpinned">no longer pinned</string>
+    <string name="draft_field_sorted">sorted differently</string>
+    <string name="draft_field_other">other details changed</string>
+    <string name="draft_field_gone">%1$s removed</string>
+    <string name="draft_field_now">%1$s: %2$s</string>
+    <string name="draft_field_instead">%1$s: %2$s instead of %3$s</string>
     <string name="draft_loses">loses words</string>
     <plurals name="draft_lines">
         <item quantity="one">%d line differs</item>
@@ -60,6 +74,7 @@
     <string name="draft_close_group">Close</string>
 
     <string name="draft_blocked">Not applied, nothing was changed:</string>
+    <string name="draft_blocked_short">Not applied</string>
     <string name="draft_blocked_changed">“%1$s” was changed by you since</string>
     <string name="draft_blocked_name">“%1$s”: the name is taken now</string>
     <string name="draft_blocked_missing">“%1$s”: where it should go is gone</string>

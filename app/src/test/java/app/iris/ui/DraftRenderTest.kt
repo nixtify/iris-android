@@ -239,6 +239,14 @@ class DraftRenderTest {
         capture("text")
     }
 
+    /** What a yes changes besides titles and texts can be read before it. */
+    @Test fun whatElseDiffersIsSaid() {
+        val item = DraftRow(listOf(ChangeKind.CHANGED), "list_item", "i1", "Vokabeln", listOf("Schule"), fields = mapOf("priority" to (1 to 3), "remark" to (null to "Seite 12")))
+        show(DraftDiff(1, mapOf("list_item" to DraftCounts(changed = 1)), listOf(item), emptyList()))
+        compose.onNodeWithContentDescription("Geändert: Vokabeln, Priorität: Hoch statt Niedrig · Hinweis: Seite 12").assertIsDisplayed()
+        capture("fields")
+    }
+
     @Test fun oneChange() {
         show(DraftDiff(1, mapOf("note" to DraftCounts(moved = 1)), listOf(mixed.rows[2]), emptyList()))
         compose.onNodeWithContentDescription("Verschoben: Apfelkuchen, aus „Oberste Ebene“").assertIsDisplayed()

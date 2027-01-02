@@ -58,6 +58,9 @@ class HostTurn(context: Context, val lang: String, private val view: TurnView = 
     /** At least one of these things worked. While only [acted] is set, nobody knows whether anything came of it. */
     @Volatile var succeeded = false
 
+    /** The draft that an answer in this turn is about: the one that waited when it began, whatever is proposed in it after that. */
+    @Volatile var draftStep: String? = null
+
     private val storedAt = CoreWorkspace.changes.value
     /** Something was written to the core's own store since the turn began. Notes and lists go there without a call to the phone. */
     val stored: Boolean get() = CoreWorkspace.changes.value != storedAt

@@ -200,7 +200,7 @@ internal class AgentAnswers(
         status.value = null
         hosts[text] = host
         val answered = try {
-            turns.turn(request, host) { questions.begin(); open = questions.all(); asked = questions.last() }
+            turns.turn(request, host) { questions.begin(); open = questions.all(); asked = questions.last(); host.draftStep = questions.draftStep }
         } finally { hosts -= text; expected -= text }
         status.value = null
         keepSaid(answered, host)
@@ -224,9 +224,9 @@ internal class AgentAnswers(
                     // a question that is gone now was answered with these words, however long ago it was asked: they are no request for the phone.
                     // a core that broke lost every question, answered or not: then they are only taken for an answer right after it
                     val broken = result.error == AgentTurns.CORE_FAILED
-                    val answered = if (broken) asked else open.firstOrNull { !questions.isOpen(it.id) }
+                    val answered = if (broken) asked else open.firstOrNull { questions.now(it) == null }
                     if (result.done.actions.isEmpty() && !host.acted && !host.stored) {
-                        (answered ?: asked)?.let { withoutTheModel(it, input, result.error) }?.let { return it }
+                        (answered ?: asked?.let { questions.now(it) ?: it })?.let { withoutTheModel(it, input, result.error) }?.let { return it }
                         if (answered != null && !broken) return declinedOnly(AgentTexts(context, answered.lang), result.error)
                     }
                     if (answered == null && phoneTakesOver(result, host)) return null
@@ -253,7 +253,7 @@ internal class AgentAnswers(
     fun confirm(id: String, text: AgentText): Tick? {
         val asked = questions.tick(id) ?: return null
         val view = LineView()
-        val host = HostTurn(context, asked.lang, view, text)
+        val host = HostTurn(context, asked.lang, view, text).also { it.draftStep = asked.question.draft?.step }
         val done = CompletableDeferred<Unit>()
         hosts[text] = host
         val running = turns.confirm(id, host, done = { questions.over(id); done.complete(Unit) }) { result ->
@@ -331,7 +331,7 @@ internal class AgentAnswers(
         // what became of a draft, after a yes by tick or by voice
         val outcome = DraftOutcome.of(done)
         val rebuilt = when (outcome) {
-            DraftOutcome.Kept -> questions.draftStep?.let { RebuildNotice.Kept(it) }
+            DraftOutcome.Kept -> host.draftStep?.let { RebuildNotice.Kept(it) }
             is DraftOutcome.Discarded -> outcome.undone.takeIf { it.isNotEmpty() }?.let(RebuildNotice::TakenBack)
             is DraftOutcome.Blocked -> null.also { questions.blocked(outcome.conflicts) }
             null -> null
@@ -347,7 +347,12 @@ internal class AgentAnswers(
             }
             is AgentResult.Decided -> {
                 log.route = "ai"
-                reply("").copy(quiet = true, spoken = "")
+                val error = done.actions.lastOrNull { it.id == DraftOutcome.ACTION }?.result?.optString("error").orEmpty()
+                when {
+                    // the line about it says so, or the panel names what is in the way
+                    error.isEmpty() || outcome is DraftOutcome.Blocked -> reply("").copy(quiet = true, spoken = "", shown = true)
+                    else -> reply(host.string(if (error == "draft_gone") R.string.draft_gone else R.string.draft_undo_failed), ok = false)
+                }
             }
             is AgentResult.Confirm -> {
                 val asked = result.question
@@ -410,7 +415,7 @@ internal class AgentAnswers(
             else -> BrainRuntime.understand(context, conv.dialog.brainContext("confirm", ""), input)?.act?.takeIf { it.p >= SURE }?.label
         }
         return when {
-            act == "op_deny" -> { questions.cancel(asked.id); log.skill = "agent"; Reply(texts.declined()) }
+            act == "op_deny" -> { log.skill = "agent"; Reply(texts.declined(), rebuilt = cancel(asked.id)) }
             act == "op_confirm" && questions.isOpen(asked.id) -> {
                 log.skill = "agent"; log.route = "ai_failed"
                 failed(texts, error).let { it.copy(text = texts.notCarriedOut(it.text), asks = asked.id) }
@@ -446,7 +451,8 @@ internal class AgentAnswers(
 
     /** A draft from before a restart is only asked about again once the core is loaded: that is done when one waits. */
     suspend fun restoreDraft() {
-        val waits = withContext(Dispatchers.IO) { CoreWorkspace.rebuild(context) != null && CoreBridge.agent(context) != null }
+        // a file that cannot be read shows its own notice on the pages
+        val waits = withContext(Dispatchers.IO) { runCatching { CoreWorkspace.rebuild(context) != null && CoreBridge.agent(context) != null }.getOrDefault(false) }
         if (waits) questions.update(null)
     }
 

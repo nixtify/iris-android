@@ -4,7 +4,7 @@ import app.iris.agent.AgentResult
 import app.iris.agent.host.HostTurn
 import com.anisync.android.R
 
-/** What an action has done, in the app's own words ("Timer set"), for the one case in which Iris does not say it herself: a stop. */
+/** What an action has done, in the app's own words ("Timer set"), where Iris does not say it herself: after a stop, and beside a proposal. */
 internal object DoneWords {
     private const val MAX_LINES = 5
 
@@ -22,7 +22,8 @@ internal object DoneWords {
 
     fun knows(action: String): Boolean = of(action) != R.string.done_other
 
-    private fun of(action: String): Int = when (action) {
+    /** The words for [action], for one without any a plain "done something". */
+    fun of(action: String): Int = when (action) {
         "alarm.set" -> R.string.done_alarm_set
         "alarm.dismiss" -> R.string.done_alarm_dismiss
         "anime.progress" -> R.string.done_anime_progress

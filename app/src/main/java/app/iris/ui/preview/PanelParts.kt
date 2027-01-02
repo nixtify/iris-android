@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.HourglassDisabled
 import androidx.compose.material.icons.outlined.RecordVoiceOver
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -85,7 +86,7 @@ internal class PanelWords(val pane: String, val below: String, val strip: String
                     PanelPhase.EXPIRED -> stringResource(R.string.preview_expired_what, preview.title)
                 },
                 below = preview.pending,
-                strip = when (asked.phase) {
+                strip = if (asked.conflicts != null) stringResource(R.string.draft_blocked_short) else when (asked.phase) {
                     PanelPhase.ASKED -> asked.sentence?.let { stringResource(R.string.preview_say_short, it) } ?: preview.brief.ifEmpty { preview.pending }
                     PanelPhase.WAITING -> listOf(waits, preview.brief).filter { it.isNotEmpty() }.joinToString(" · ")
                     PanelPhase.CONFIRMED -> stringResource(R.string.preview_confirmed)
@@ -200,7 +201,7 @@ private fun Hint(icon: ImageVector, text: String) {
 
 /** The panel in one row, while the keyboard needs the room or because the user made it small. */
 @Composable
-internal fun PanelStrip(asked: PanelQuestion, preview: ActionPreview, words: PanelWords, compact: Boolean, settled: Boolean, onConfirm: () -> Unit, onCancel: () -> Unit, speaks: Boolean, takesFocus: Boolean) {
+internal fun PanelStrip(asked: PanelQuestion, preview: ActionPreview, words: PanelWords, compact: Boolean, settled: Boolean, onConfirm: () -> Unit, onCancel: () -> Unit, speaks: Boolean, takesFocus: Boolean, onPropose: () -> Unit = {}) {
     val expired = asked.phase == PanelPhase.EXPIRED
     val confirmed = asked.phase == PanelPhase.CONFIRMED
     Column {
@@ -223,8 +224,9 @@ internal fun PanelStrip(asked: PanelQuestion, preview: ActionPreview, words: Pan
             }
             if (confirmed) Working()
             else {
-                IconButton(onCancel) { Icon(Icons.Outlined.Close, stringResource(if (expired) R.string.preview_close else R.string.preview_cancel)) }
-                FilledIconButton(onConfirm, Modifier.untouchable(!settled), enabled = !expired) { Icon(Icons.Outlined.Check, stringResource(R.string.preview_confirm)) }
+                IconButton(onCancel) { Icon(Icons.Outlined.Close, stringResource(if (expired) R.string.preview_close else if (asked.conflicts != null) R.string.draft_discard else R.string.preview_cancel)) }
+                if (asked.conflicts != null) FilledIconButton(onPropose, Modifier.untouchable(!settled)) { Icon(Icons.Outlined.Refresh, stringResource(R.string.draft_propose_again)) }
+                else FilledIconButton(onConfirm, Modifier.untouchable(!settled), enabled = !expired) { Icon(Icons.Outlined.Check, stringResource(R.string.preview_confirm)) }
             }
         }
         // never cut, because whoever ticks here has to know it as well; it scrolls where even the strip has too little room

@@ -143,6 +143,9 @@ internal class AgentQuestions(
 
     fun isOpen(id: String): Boolean = id in open()
 
+    /** [asked] as it is open now, null when it was answered. A draft that is worked on again has another id and waits all the same. */
+    fun now(asked: Asked): Asked? = open().let { open -> places.value.filter { it.id in open } }.firstOrNull { it.id == asked.id || asked.question.draft != null && it.question.draft?.id == asked.question.draft.id }
+
     /** The user does not want it any more. Counts at once, also while a turn runs. */
     fun cancel(id: String) { over(id); close(id) }
 

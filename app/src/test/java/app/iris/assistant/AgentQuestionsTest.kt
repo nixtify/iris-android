@@ -190,8 +190,15 @@ class AgentQuestionsTest {
         questions.ask(asked("n", chat))
         val stack = PanelStack.of(questions.shown.value, chat, null)
         assertEquals("n" to "a", stack.open?.question?.id to stack.beside?.question?.id)
-        val picked = PanelStack.of(questions.shown.value, chat, "a")
+        val picked = PanelStack.of(questions.shown.value, chat, PanelStack.Pick("a", over = "n"))
         assertEquals("a" to "n", picked.open?.question?.id to picked.beside?.question?.id)
+        // what Iris asks after that comes first again
+        assertEquals("n", PanelStack.of(questions.shown.value, chat, PanelStack.Pick("a", over = "earlier")).open?.question?.id)
+        // ticked too late: that says why before the draft takes its place, and goes with the next sentence
+        questions.expire("n"); open = "[${draft("a", asked = false)}]"; questions.update(null)
+        val late = PanelStack.of(questions.shown.value, chat, null)
+        assertEquals(Triple("n", true, "a"), Triple(late.open?.question?.id, late.open?.expired, late.beside?.question?.id))
+        questions.begin()
         // the other one lapses, the draft stays
         open = "[${draft("a", asked = false)}]"
         questions.update(null)

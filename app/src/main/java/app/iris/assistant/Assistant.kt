@@ -216,7 +216,7 @@ class Assistant internal constructor(
     private fun finished(input: String, answered: Reply): Reply {
         // Never an empty bubble without anything else to show (offers to tap are shown instead of text, a question of the model in the panel, and what the
         // model said on the way stands already).
-        val reply = if (answered.told.isBlank() && answered.suggestions.isEmpty() && answered.card == null && answered.rebuilt == null && agent.interims().isEmpty())
+        val reply = if (answered.told.isBlank() && answered.suggestions.isEmpty() && answered.card == null && answered.rebuilt == null && !answered.shown && agent.interims().isEmpty())
             answered.copy(text = conv.notUnderstood(if (Locale.getDefault().language == "de") "de" else "en").text, ok = false, quiet = false, spoken = null) else answered
         // "Sag das nochmal" repeats this answer, whoever gave it; the core forgets its own last answer when someone else spoke
         conv.dialog.said(reply.aloud(talks = true))

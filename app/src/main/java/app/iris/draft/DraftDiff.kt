@@ -25,6 +25,8 @@ internal data class DraftRow(
     val textLines: Int? = null,
     /** It stays, but words of it are gone. */
     val loses: Boolean = false,
+    /** What else differs, by the column: before and now, null for nothing there. */
+    val fields: Map<String, Pair<Any?, Any?>> = emptyMap(),
 ) {
     /** Text can be compared for notes and for the description of an item. */
     val opens: Boolean get() = textLines != null && (obj == NOTE || obj == ITEM)
@@ -64,11 +66,19 @@ internal data class DraftDiff(val revision: Long, val counts: Map<String, DraftC
             o.getString("object"), o.getString("id"), o.optString("title"),
             o.strings("path").orEmpty(), o.strings("from"),
             o.optJSONObject("into")?.optString("title"),
-            o.optJSONObject("was")?.optString("title")?.takeIf { it.isNotBlank() && it != o.optString("title") },
+            o.optJSONObject("was")?.let { it.optString("title").ifBlank { it.optString("name") } }?.takeIf { it.isNotBlank() && it != o.optString("title") },
             o.strings("tags_given").orEmpty(), o.strings("tags_taken").orEmpty(),
             if (o.has("text")) o.getInt("text") else null,
-            o.optBoolean("loses"),
+            o.optBoolean("loses"), fields(o),
         )
+
+        /** The title, or the name of a folder or a list, is told as [DraftRow.wasTitle]. */
+        private fun fields(o: JSONObject): Map<String, Pair<Any?, Any?>> {
+            val was = o.optJSONObject("was") ?: return emptyMap()
+            val now = o.optJSONObject("now") ?: JSONObject()
+            fun JSONObject.value(key: String): Any? = opt(key)?.takeIf { it != JSONObject.NULL && it != "" }
+            return (was.keys().asSequence() + now.keys().asSequence()).filter { it != "title" && it != "name" }.distinct().associateWith { was.value(it) to now.value(it) }
+        }
 
         private fun kind(name: String) = ChangeKind.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
 

@@ -166,7 +166,7 @@ internal fun PreviewPanel(asked: PanelQuestion, room: Dp, keyboard: Boolean, onC
     ) {
         // Both looks are always there, because the open one has to be measured to know whether it fits. Only one can be seen, touched and read out.
         Layout(listOf(
-            { Box(dragged.then(opens).unseen(!strip)) { PanelStrip(asked, preview, words, compact, settled, onConfirm, onCancel, speaks = strip && keyboard, takesFocus = strip && !keyboard) } },
+            { Box(dragged.then(opens).unseen(!strip)) { PanelStrip(asked, preview, words, compact, settled, onConfirm, onCancel, speaks = strip && keyboard, takesFocus = strip && !keyboard, onPropose) } },
             { Box(dragged.unseen(strip)) { PanelHead(asked, preview, words, compact) } },
             { Box(Modifier.unseen(strip)) { PanelContent(preview, compact) } },
             { Box(Modifier.unseen(strip)) { PanelFoot(asked, compact, settled, onConfirm, onCancel, takesFocus = !strip, onPropose) } },

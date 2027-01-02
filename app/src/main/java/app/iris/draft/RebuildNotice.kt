@@ -27,14 +27,17 @@ sealed interface RebuildNotice {
         suspend fun undo(context: Context) {
             if (state != State.OFFERED || !canUndo) return
             state = State.UNDOING; refused = null
-            val answer = withContext(NonCancellable + Dispatchers.IO) {
-                try { CoreWorkspace.whole(context)?.undo(step)?.let(::JSONObject) } catch (e: Exception) {
-                    IrisLog.w("Draft", "undo failed: ${e.javaClass.simpleName}")
-                    null
+            // what came of it too: coming back from another thread would else end here, and the line would say "working" for good
+            withContext(NonCancellable) {
+                val answer = withContext(Dispatchers.IO) {
+                    try { CoreWorkspace.whole(context)?.undo(step)?.let(::JSONObject) } catch (e: Exception) {
+                        IrisLog.w("Draft", "undo failed: ${e.javaClass.simpleName}")
+                        null
+                    }
                 }
+                if (answer?.optBoolean("ok") == true) state = State.UNDONE
+                else { state = State.OFFERED; refused = answer?.optString("error")?.ifBlank { null } ?: "failed" }
             }
-            if (answer?.optBoolean("ok") == true) state = State.UNDONE
-            else { state = State.OFFERED; refused = answer?.optString("error")?.ifBlank { null } ?: "failed" }
         }
 
         /** Whether another try makes sense: only while a later proposal is still undecided, or after a failure of the store. */

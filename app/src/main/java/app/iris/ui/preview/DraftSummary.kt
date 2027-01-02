@@ -8,6 +8,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import app.iris.agent.AgentResult
+import app.iris.assistant.DoneWords
 import app.iris.draft.DraftConflicts
 import app.iris.draft.DraftCounts
 import com.anisync.android.R
@@ -74,18 +75,10 @@ internal data class DraftSummary(
             val total = counts?.keys()?.asSequence()?.map { counts.getJSONObject(it) }?.fold(DraftCounts()) { sum, o ->
                 sum + DraftCounts(o.optInt("added"), o.optInt("removed"), o.optInt("merged"), o.optInt("changed"), o.optInt("moved"), o.optInt("unchanged"))
             } ?: DraftCounts()
-            val done = question.args.optJSONArray("done")?.let { list -> List(list.length()) { done(context, list.getString(it)) } }.orEmpty()
+            val done = question.args.optJSONArray("done")?.let { list -> List(list.length()) { context.getString(DoneWords.of(list.getString(it))) } }.orEmpty()
             val words = listOf(R.string.draft_count_added to total.added, R.string.draft_count_changed to total.changed, R.string.draft_count_moved to total.moved, R.string.draft_count_merged to total.merged)
                 .filter { it.second > 0 }.map { (words, n) -> context.getString(words, n) } + deletes(context, question.args)
             return DraftSummary(draft, total, done.distinct(), conflicts, words.joinToString(", "))
-        }
-
-        private fun done(context: Context, action: String): String = when (action.substringBefore('.')) {
-            "timer" -> context.getString(R.string.draft_done_timer)
-            "alarm" -> context.getString(R.string.draft_done_alarm)
-            "reminder" -> context.getString(R.string.draft_done_reminder)
-            "calendar" -> context.getString(R.string.draft_done_event)
-            else -> action
         }
     }
 }

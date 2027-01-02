@@ -18,10 +18,10 @@ internal sealed interface DraftOutcome {
     data class Blocked(val conflicts: DraftConflicts) : DraftOutcome
 
     companion object {
-        private const val DRAFT_ACTION = "entry.draft"
+        const val ACTION = "entry.draft"
         private const val CONFLICTS = "draft_conflicts"
 
-        fun of(done: AgentResult.Done): DraftOutcome? = done.actions.lastOrNull { it.id == DRAFT_ACTION }?.let { of(it.result) }
+        fun of(done: AgentResult.Done): DraftOutcome? = done.actions.lastOrNull { it.id == ACTION }?.let { of(it.result) }
 
         fun of(result: JSONObject): DraftOutcome? = when {
             result.optString("draft") == "kept" -> Kept

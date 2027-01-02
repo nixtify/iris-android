@@ -11,6 +11,8 @@ data class Reply(
     val spoken: String? = null,
     /** The [card] says it all: no text bubble is shown (the spoken text still plays). */
     val quiet: Boolean = false,
+    /** There is nothing to write because the screen says it: no filler in place of the missing text. */
+    val shown: Boolean = false,
     /** The language to read [spoken] in when it is not the phone's (German subject names under an English phone). */
     val spokenLanguage: String? = null,
     /** Stored interpretations for explicit UI selection; labels are never submitted as new utterances. */

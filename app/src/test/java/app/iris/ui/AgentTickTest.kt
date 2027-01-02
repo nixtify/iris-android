@@ -197,7 +197,8 @@ class AgentTickTest {
         until("the model has it") { arrived.count == 0L }
         chat.confirmQuestion(question!!.id)
         goOn.countDown()
-        until("the panel goes") { panel == null }
+        // nothing works for a moment between the end of the sentence's answer and the line about the tick
+        until("the panel goes and both are told") { panel == null && texts.last() == "Ist gelöscht." }
         quiet(); goOn()
         assertEquals(listOf("Ja, Erinnerung löschen", "Mache ich.", "Ist gelöscht."), texts.takeLast(3))
         assertTrue(reminders().isEmpty())

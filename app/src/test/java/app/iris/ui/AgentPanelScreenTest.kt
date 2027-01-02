@@ -196,6 +196,23 @@ class AgentPanelScreenTest {
         compose.onNodeWithContentDescription("löscht 1 Notiz").assertIsDisplayed()
     }
 
+    /** The strip offers what the open panel does: not another yes to what does not fit any more. */
+    @Test fun whatIsInTheWayInTheStrip() {
+        val titles = listOf("Apfelkuchen", "Brotteig", "Linsensuppe", "Pfannkuchen")
+        stage.shelf.add(*titles.toTypedArray())
+        val shelf = CoreShelf(stage.context)
+        shelf.create(null, "Rezepte"); shelf.create(null, "Alt")
+        show()
+        stage.model.calls(*titles.map { "note_move" to stage.shelf.named(it).put("folder", "Rezepte") }.toTypedArray()); stage.model.says("Passt das?")
+        stage.say("Räum meine Notizen auf"); settle()
+        shelf.move(setOf(stage.shelf.book.all().notes.single { it.title == "Apfelkuchen" }.id), shelf.folder(null)!!.folders.single { it.name == "Alt" }.id)
+        button("Bestätigen").performClick()
+        stage.until("it is named") { stage.panel?.conflicts != null }; stage.quiet(); settle()
+        insets(300); capture("strip-blocked")
+        compose.onNodeWithContentDescription("Neu vorschlagen lassen").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Verwerfen").assertIsDisplayed()
+    }
+
     /** An answer that is a choice between readings and the panel are never there together. */
     @Test fun suggestionsComeFirst() {
         show(); stage.asksToDelete(); settle()
