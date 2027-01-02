@@ -30,4 +30,8 @@ data class TaskItem(
 data class TaskSection(val id: String, val name: String, val items: List<TaskItem>)
 
 /** What is in a list. [items] stand above all sections. Every item stands directly before its subtasks. */
-data class TaskContents(val items: List<TaskItem>, val sections: List<TaskSection> = emptyList())
+data class TaskContents(val items: List<TaskItem>, val sections: List<TaskSection> = emptyList()) {
+    /** The lines of every group: what is above all sections, then each section. */
+    val groups: List<List<TaskItem>> get() = listOf(items) + sections.map { it.items }
+    val all: List<TaskItem> get() = groups.flatten()
+}

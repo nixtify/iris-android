@@ -88,7 +88,7 @@ internal fun LibraryPage(kind: EntryKind, model: LibraryModel, state: LazyListSt
                 if (done.isNotEmpty()) item(key = "done") { OrionSectionTitle(stringResource(R.string.local_done), Modifier.animateItem()) }
                 group(done.sortedByDescending { it.dueAt }, model, onEdit, entrance)
             }
-            // pages of their own, NotesList and ListsPage
+            // pages of their own, NotesView and TasksView
             EntryKind.NOTE, EntryKind.LIST_ITEM -> Unit
             EntryKind.TIMER -> {
                 item(key = "quick") { QuickTimers(Modifier.animateItem(), onStart = model::startTimer) }

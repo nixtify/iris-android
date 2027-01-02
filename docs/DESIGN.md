@@ -33,7 +33,7 @@ Startbildschirm in `now/home-*` ist aus den echten Bausteinen so zusammengesetzt
 |---|---|
 | ![Chat heute, hell](design/now/home-light.png) | ![Chat heute, dunkel](design/now/home-dark.png) |
 
-- Oben steht Heute (`app.iris.ui.today`): Name, zwei Menüknöpfe (Erinnerungen & Timer, Listen & Notizen), Einstellungen,
+- Oben steht Heute (`app.iris.ui.today`): Name, zwei Menüknöpfe (Erinnerungen & Timer, Aufgaben & Notizen), Einstellungen,
   darunter Wetter, höchstens drei Termine und der nächste Wecker. Es klappt zur Kopfleiste ein (Abschnitt 5).
 - Die Übersichtskarte (`cards/GlanceCard.kt`) gibt es nur noch als Karte unter einer Antwort (`ChatCard.Overview`).
 - Blasen: Person rechts, Iris links (`ChatBubbles.kt`), das Messenger-Layout steht also schon. Alle Elemente haben
@@ -301,7 +301,7 @@ beides "Iris". Die Temperatur ist die von jetzt; fehlt sie, steht dort die Spann
 Inhalt beim Einklappen: Die Wetterfläche schrumpft und blendet aus (Alpha über `collapseFraction`), Temperatur und
 nächstes Ereignis wandern in die Leiste. Kein Element springt: Jede Größe ist eine Funktion der Kopfhöhe.
 
-**Menüs.** Erinnerungen & Timer sowie Listen & Notizen bleiben zwei Einträge, weil es zwei Denkweisen sind
+**Menüs.** Erinnerungen & Timer sowie Aufgaben & Notizen bleiben zwei Einträge, weil es zwei Denkweisen sind
 (Zeit gegen Inhalt) [vorläufig 4]. Ihr Kopf ist derselbe Baustein wie im Chat, mit `PageHeader` darin, der auch für andere
 Seiten passt:
 
@@ -724,9 +724,10 @@ oder einem Symbol festzumachen.
 | Unterseiten der Einstellungen mit Farbe und Symbol | Bestand: `SettingsScreenScaffold` mit `partOf`; ohne findet es das Aussehen über den Titel der Seite | 1.13c |
 | Snackbar auf Einstellungsseiten ("Rückgängig", "Jetzt verwenden") | im Gerüst `SettingsScreenScaffold` (`bar`); Löschen mit "Rückgängig" über `UndoBar`; "Jetzt verwenden" über die Snackbar der Seite Persönlichkeit | 1.24, 1.13c, 1.21 |
 | `FormatBar` (Leiste über der Tastatur) | steht, Teil von `NoteTextView` | 2.3b |
-| `TaskRow`, `taskLines`, `taskOverview`, `TaskColorChoice`, `TaskSort` (`app.iris.tasks`) | stehen, noch auf keiner Seite | 2.5a |
+| `TaskRow`, `taskLines`, `taskOverview`, `TaskColorChoice`, `TaskSort` (`app.iris.tasks`) | Bestand, auf der Aufgabenseite | 2.5a |
+| `TasksView`, `TasksBrowser` (`app.iris.tasks`), `LevelTab` (`app.iris.ui.library`), `NameField` (`app.iris.ui.list`) | Bestand | 2.5a |
 | `SortSheet`, `SearchPage`, `SelectionBar`, `DayWords` (`app.iris.ui.list`, für Notizen und Aufgaben) | Bestand, auf der Notizseite | 2.3a |
-| `NotesView`, `NotesBrowser`, `PathBar`, `FolderList` (`app.iris.notes`) in `LibraryFrame` | Bestand; Kopf und Reiter teilt sich die Seite mit den Listen | 2.3a |
+| `NotesView`, `NotesBrowser`, `PathBar`, `FolderList` (`app.iris.notes`) in `LibraryFrame` | Bestand; Kopf und Reiter teilt sich die Seite mit den Aufgaben | 2.3a |
 | `PageHeader` mit Knöpfen in der Leiste (`actions`), `headerStrip` unter Reitern und Pfad | Bestand | 2.3a |
 
 ## 13. Vorläufig entschieden

@@ -48,13 +48,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.iris.local.EntryKind
-import app.iris.notes.NotesList
-import app.iris.notes.NotesOver
-import app.iris.notes.NotesSearch
-import app.iris.notes.NotesSelection
-import app.iris.notes.NotesView
 import app.iris.notes.PathBar
-import app.iris.notes.title
 import app.iris.ui.header.CollapsibleHeaderLayout
 import app.iris.ui.header.CollapsibleHeaderState
 import app.iris.ui.header.PageHeader
@@ -79,8 +73,8 @@ internal val LazyListState.atStart: Boolean get() = firstVisibleItemIndex == 0 &
  * What the pages of a menu share: the header in the colour of the page, which gives way to the list, and the tabs below it, which
  * always stay. Only the [page] under them changes.
  *
- * @param open how many entries of a kind are still open. The notes count for themselves.
- * @param notes the page of the notes, which goes on into folders and has more to it than the others. Null in a menu without them.
+ * @param open how many entries of a kind are still open. Those with levels count for themselves.
+ * @param levels the tabs that go on into levels of their own.
  * @param page gets the space header and tabs cover at the top.
  */
 @Composable
@@ -88,7 +82,7 @@ internal fun LibraryFrame(
     kinds: List<EntryKind>,
     kind: EntryKind,
     open: (EntryKind) -> Int,
-    notes: NotesView?,
+    levels: Map<EntryKind, LevelTab>,
     header: CollapsibleHeaderState,
     statusBar: Dp,
     onBack: () -> Unit,
@@ -96,30 +90,30 @@ internal fun LibraryFrame(
     page: @Composable (EntryKind, Dp) -> Unit,
 ) {
     val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-    val inFront = notes.takeIf { kind == EntryKind.NOTE }
+    val inFront = levels[kind]
     if (inFront != null) HeaderOfLevels(inFront, header)
-    Crossfade(inFront?.browser?.isSearching == true, animationSpec = fade, label = "library-search") { searching ->
-        if (searching && notes != null) NotesSearch(notes, statusBar)
+    Crossfade(inFront?.takeIf { it.isSearching }, animationSpec = fade, label = "library-search") { searching ->
+        if (searching != null) searching.Search(statusBar)
         else Box(Modifier.fillMaxSize()) {
             CollapsibleHeaderLayout(
                 header,
                 header = { collapsed ->
-                    if (inFront?.isSelecting == true) NotesSelection(inFront, statusBar)
+                    if (inFront?.isSelecting == true) inFront.Selection(statusBar)
                     else PageHeader(inFront?.title() ?: titleOf(kind, open(kind)), collapsed, statusBar, inFront?.let { it::back } ?: onBack, Modifier.testTag("library-header"), inFront?.bar().orEmpty())
                 },
                 belowHeader = {
-                    val folder = inFront?.folder?.takeUnless { it.isTop }
-                    if (folder == null) KindTabs(kinds, kind, onKind)
+                    val above = inFront?.above.orEmpty()
+                    if (inFront == null || above.isEmpty()) KindTabs(kinds, kind, onKind)
                     else Box(Modifier.fillMaxSize().headerStrip(LibraryGap)) {
-                        val top = stringResource(R.string.local_notes)
-                        PathBar(folder.above.map { if (it.id == null) it.copy(name = top) else it }, inFront.browser::open)
+                        val top = stringResource(kindLabel(kind))
+                        PathBar(above.map { if (it.id == null) it.copy(name = top) else it }, inFront::open)
                     }
                 },
                 belowHeight = TabHeight,
             ) { top ->
-                AnimatedContent(targetState = kind, transitionSpec = { fadeIn(fade) togetherWith fadeOut(fade) }, label = "library-tab") { if (it == EntryKind.NOTE && notes != null) NotesList(notes, top) else page(it, top) }
+                AnimatedContent(targetState = kind, transitionSpec = { fadeIn(fade) togetherWith fadeOut(fade) }, label = "library-tab") { shown -> levels[shown]?.Page(top) ?: page(shown, top) }
             }
-            if (inFront != null) NotesOver(inFront, statusBar)
+            if (inFront != null) with(inFront) { Over(statusBar) }
         }
     }
 }
@@ -138,13 +132,13 @@ internal fun rememberLibraryHeader(list: ScrollableState, statusBar: Dp, selecti
     return rememberCollapsibleHeaderState(list, bar, open.coerceAtLeast(bar))
 }
 
-/** Another folder opens with the header that belongs to the place its list stands at. A change of the tab is up to the menu. */
+/** Another level opens with the header that belongs to the place its list stands at. A change of the tab is up to the menu. */
 @Composable
-private fun HeaderOfLevels(notes: NotesView, header: CollapsibleHeaderState) {
-    val at = notes.folder?.at
-    var before by remember(notes.browser) { mutableStateOf(at) }
+private fun HeaderOfLevels(tab: LevelTab, header: CollapsibleHeaderState) {
+    val at = tab.at
+    var before by remember(tab) { mutableStateOf(at) }
     LaunchedEffect(at?.id) {
-        if (before != null && before?.id != at?.id) { if (notes.browser.list(at?.id).atStart) header.expand() else header.collapse() }
+        if (before != null && before?.id != at?.id) { if (tab.list(at?.id).atStart) header.expand() else header.collapse() }
         before = at
     }
 }

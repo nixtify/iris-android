@@ -4,7 +4,7 @@
     <string name="local_reminders">Erinnerungen</string>
     <string name="local_timers">Timer</string>
     <string name="local_notes">Notizen</string>
-    <string name="local_lists">Listen</string>
+    <string name="local_lists">Aufgaben</string>
     <string name="local_reminder">Erinnerung</string>
     <string name="local_timer_finished">Timer abgelaufen</string>
     <string name="local_timer_running">Timer läuft</string>
@@ -25,7 +25,6 @@
     <string name="local_title_reminder">Woran erinnern?</string>
     <string name="local_title_note">Notiz</string>
     <string name="local_title_item">Eintrag</string>
-    <string name="local_collection">Liste</string>
     <string name="local_default_list">Einkauf</string>
     <string name="local_when">Wann</string>
     <string name="local_today">Heute</string>

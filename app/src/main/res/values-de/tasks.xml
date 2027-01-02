@@ -50,4 +50,46 @@
     <string name="tasks_sort_latest">Späteste zuerst</string>
     <string name="tasks_sort_most">Wichtigste zuerst</string>
     <string name="tasks_sort_least">Unwichtigste zuerst</string>
+    <!-- Listen, Abschnitte und Einträge anlegen und ändern. -->
+    <string name="tasks_new_list">Neue Liste</string>
+    <string name="tasks_name_color">Name und Farbe</string>
+    <string name="tasks_list_name">Name der Liste</string>
+    <string name="tasks_new_section">Neuer Abschnitt</string>
+    <string name="tasks_section_name">Name des Abschnitts</string>
+    <string name="tasks_section_more">Mehr zu „%1$s“</string>
+    <string name="tasks_rename">Umbenennen</string>
+    <string name="tasks_change">Ändern</string>
+    <string name="tasks_title">Titel</string>
+    <string name="tasks_create">Anlegen</string>
+    <string name="tasks_store">Speichern</string>
+    <string name="tasks_move_to">Verschieben nach …</string>
+    <string name="tasks_tick">Abhaken</string>
+    <string name="tasks_untick">Wieder öffnen</string>
+    <!-- Das Feld unten in einer Liste, und der Abschnitt, in den Neues kommt. -->
+    <string name="tasks_add_hint">Neuer Eintrag</string>
+    <string name="tasks_add">Hinzufügen</string>
+    <string name="tasks_add_to">Nach: %1$s</string>
+    <string name="tasks_no_section">Ohne Abschnitt</string>
+    <!-- Warum es nicht ging. -->
+    <string name="tasks_list_taken">Es gibt schon eine Liste „%1$s“.</string>
+    <string name="tasks_section_taken">In dieser Liste gibt es schon einen Abschnitt „%1$s“.</string>
+    <string name="tasks_title_too_long">Ein Eintrag darf höchstens 500 Zeichen haben.</string>
+    <plurals name="tasks_delete_list_holds"><item quantity="one">Auf der Liste ist %1$d Eintrag. Er wird mitgelöscht.</item><item quantity="other">Auf der Liste sind %1$d Einträge. Sie werden mitgelöscht.</item></plurals>
+    <plurals name="tasks_delete_section_holds"><item quantity="one">Sein Eintrag bleibt in der Liste und rückt nach oben, über die Abschnitte.</item><item quantity="other">Seine %1$d Einträge bleiben in der Liste und rücken nach oben, über die Abschnitte.</item></plurals>
+    <!-- Unten, mit „Rückgängig“. -->
+    <plurals name="tasks_items"><item quantity="one">%1$d Eintrag</item><item quantity="other">%1$d Einträge</item></plurals>
+    <!-- Steht hinter dem Titel einer Aufgabe: „Referat und 3 Unteraufgaben“. -->
+    <plurals name="tasks_and_subtasks"><item quantity="one">und %1$d Unteraufgabe</item><item quantity="other">und %1$d Unteraufgaben</item></plurals>
+    <plurals name="tasks_did_tick"><item quantity="one">%1$d erledigt</item><item quantity="other">%1$d erledigt</item></plurals>
+    <plurals name="tasks_did_untick"><item quantity="one">%1$d wieder offen</item><item quantity="other">%1$d wieder offen</item></plurals>
+    <string name="tasks_did_create_list">Liste „%1$s“ angelegt</string>
+    <string name="tasks_did_create_section">Abschnitt „%1$s“ angelegt</string>
+    <string name="tasks_did_change">„%1$s“ gespeichert</string>
+    <string name="tasks_did_delete">%1$s gelöscht</string>
+    <string name="tasks_did_delete_list">Liste „%1$s“ gelöscht</string>
+    <string name="tasks_did_delete_section">Abschnitt „%1$s“ gelöscht, seine Einträge bleiben</string>
+    <string name="tasks_search_hint">Aufgaben durchsuchen</string>
+    <plurals name="tasks_search_count"><item quantity="one">%1$d Treffer in allen Listen</item><item quantity="other">%1$d Treffer in allen Listen</item></plurals>
+    <string name="tasks_search_first">Die ersten %1$d von %2$d Treffern</string>
+    <string name="tasks_in_list">In der Liste</string>
 </resources>

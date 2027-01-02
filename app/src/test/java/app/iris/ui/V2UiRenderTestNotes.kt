@@ -93,7 +93,7 @@ class V2UiRenderTestNotes {
                     val view = androidx.compose.runtime.remember { NotesView(browser, NotesActions({ done += "back" }, { done += "note $it" }, { done += "new in $it" }), days, SampleShelf.zone) }
                     val list = androidx.compose.runtime.remember { FrontList { browser.list(browser.folder?.at?.id) } }
                     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("page")) {
-                        LibraryFrame(listOf(EntryKind.LIST_ITEM, EntryKind.NOTE), EntryKind.NOTE, { 0 }, view, rememberLibraryHeader(list, 0.dp, browser.selected != null), 0.dp, {}, {}) { _, _ -> }
+                        LibraryFrame(listOf(EntryKind.LIST_ITEM, EntryKind.NOTE), EntryKind.NOTE, { 0 }, mapOf(EntryKind.NOTE to view), rememberLibraryHeader(list, 0.dp, browser.selected != null), 0.dp, {}, {}) { _, _ -> }
                     }
                 }
             }

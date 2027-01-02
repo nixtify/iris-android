@@ -36,8 +36,8 @@ data class Note(
 
 /** What the store says to a change. */
 sealed interface Answer {
-    /** It is stored as [step], which can be taken back as a whole. Null when nothing was different. */
-    data class Done(val step: String?) : Answer
+    /** It is stored as [step], which can be taken back as a whole. Null when nothing was different. [made] are the ids of what is new. */
+    data class Done(val step: String?, val made: List<String> = emptyList()) : Answer
     data class Refused(val why: Refusal) : Answer
     /** The same was changed elsewhere since it was read, and is [now] this. Nothing was changed. */
     data class Changed(val now: Note) : Answer

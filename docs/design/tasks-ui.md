@@ -16,12 +16,12 @@ Kopf und Reiter wie in J3. Je Liste eine Zeile: Form `Gem` in der Farbe der List
 wenn es welche gibt. Unteraufgaben zählen mit, wie im Core. Ist nichts offen, steht dort "Alles erledigt",
 in einer Liste oder einem Abschnitt ohne Einträge "Leer". Reihenfolge durch langes Drücken und Ziehen, TalkBack hat
 "Nach oben" und "Nach unten". Der Knopf heißt "Neue Liste".
-Suche und "⋮" stehen in der Leiste.
+Die Suche steht in der Leiste.
 
 ## Eine Liste
 
 - **Kopf** in der Farbe der Liste, mit offenen und überfälligen Einträgen. Suche, Sortierung und "⋮" (umbenennen, Farbe, neuer
-  Abschnitt, auswählen, löschen) sind Symbole in der Leiste. Das Sortierfenster hat denselben Aufbau
+  Abschnitt, auswählen, abgehakte entfernen, löschen) sind Symbole in der Leiste. Das Sortierfenster hat denselben Aufbau
   wie bei den Notizen, die Auswahl steht unter "Sortieren".
 - **Aufbau:** Einträge ohne Abschnitt, dann jeder Abschnitt mit Name und offenen Einträgen, ganz unten "Erledigt",
   eingeklappt. Eine Abschnittszeile ist 48 dp hoch und klappt als Ganzes. Ein leerer Abschnitt bleibt sichtbar.
@@ -59,7 +59,7 @@ Eine Snackbar mit "Rückgängig" fasst zusammen ("3 erledigt").
 
 ### Ordnen und auswählen
 
-- Griffe zum Ziehen gibt es wie bei den Notizen nur bei "Manuell"; gezogen wird auch in einen anderen Abschnitt. TalkBack
+- Griffe zum Ziehen gibt es wie bei den Notizen nur bei "Manuell"; gezogen wird auch in einen anderen Abschnitt. Ziehen hat kein "Rückgängig", denn man sieht es und zieht zurück. TalkBack
   nimmt dafür "Verschieben nach …".
 - Langes Drücken oder "⋮" beginnt die Auswahl, mit derselben Leiste wie bei den Notizen: Abhaken, Verschieben, Löschen.
 - Eine Liste mit Einträgen wird erst nach einer Frage mit Anzahl gelöscht. Ein gelöschter Abschnitt löscht nichts: Seine

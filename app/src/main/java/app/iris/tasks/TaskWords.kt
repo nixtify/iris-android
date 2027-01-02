@@ -57,6 +57,7 @@ class TaskWords(private val context: Context, today: LocalDate, clock: DateTimeF
             priority(item.priority)?.let { context.getString(R.string.tasks_said_priority, it.lowercase(locale)) },
             item.tags.takeIf { it.isNotEmpty() }?.let { context.resources.getQuantityString(R.plurals.tasks_said_tags, it.size, it.joinToString(", ")) },
             context.getString(R.string.tasks_said_subtasks, line.ticked, line.below).takeIf { line.below > 0 },
+            overdue(line.hidden).takeIf { line.hidden > 0 },
             context.getString(if (item.done) R.string.tasks_said_done else R.string.tasks_said_not_done),
         ).joinToString(", ")
     }
