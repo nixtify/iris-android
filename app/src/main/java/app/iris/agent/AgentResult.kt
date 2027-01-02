@@ -31,6 +31,12 @@ sealed interface AgentResult {
     data class Stopped(val text: String?, override val done: Done, override val reason: String, val informed: Boolean? = null, override val leftOut: List<String> = emptyList(), override val unheard: List<String> = emptyList()) : Turn
     data class Failed(val error: String, val fallback: Fallback, override val done: Done, override val reason: String, override val leftOut: List<String> = emptyList(), override val unheard: List<String> = emptyList()) : Turn
 
+    /** The tick on a draft asks no model: [done] says what came of it. */
+    data class Decided(override val done: Done, override val reason: String, override val leftOut: List<String> = emptyList(), override val unheard: List<String> = emptyList()) : Turn
+
+    /** A waiting draft of the notes and lists. [step] is what `Workspace.undo` takes back once it was agreed to. */
+    data class DraftRef(val id: String, val revision: Long, val step: String)
+
     /**
      * What the user is asked: whether to run [action] with [args], which the core checked and will use as they are. The core keeps it
      * open under [id] until it is answered, closed or ten minutes old.
@@ -51,6 +57,10 @@ sealed interface AgentResult {
         val openedAt: Instant? = null,
         /** The user ticked it, and the core carries it out as soon as the running turn ends. */
         val confirmed: Boolean = false,
+        /** Set when the question is about a whole rebuild; [args] then only count it. */
+        val draft: DraftRef? = null,
+        /** What a yes to a draft does, in a short sentence to read aloud. */
+        val spoken: String? = null,
     )
 
     enum class Fallback { LOCAL, LOCAL_WITH_NOTICE, ERROR }
@@ -104,6 +114,7 @@ sealed interface AgentResult {
                 "answer" -> Answer(json.optString("text"), json.optBoolean("truncated"), done, reason, informed, leftOut, json.optBoolean("expects_reply"), texts("unheard"))
                 "confirm" -> Confirm(question(json), done, reason, informed, leftOut, texts("unheard"))
                 "stopped" -> Stopped(json.optString("text").ifBlank { null }, done, reason, informed, leftOut, texts("unheard"))
+                "decided" -> Decided(done, reason, leftOut, texts("unheard"))
                 else -> Failed(json.optString("error").ifBlank { "protocol" }, when (json.optString("fallback")) {
                     "local" -> Fallback.LOCAL; "local_with_notice" -> Fallback.LOCAL_WITH_NOTICE; else -> Fallback.ERROR
                 }, done, reason, leftOut, texts("unheard"))
@@ -112,7 +123,8 @@ sealed interface AgentResult {
 
         private fun question(json: JSONObject) = Question(json.getString("id"), json.optString("action"), json.optJSONObject("args") ?: JSONObject(),
             json.optString("yes_text").ifBlank { null }, json.optBoolean("needs_named"), json.optString("consent").ifBlank { null },
-            json.optString("risk"), json.optBoolean("asked", true), json.optLong("opened_at").takeIf { it > 0 }?.let(Instant::ofEpochMilli), json.optBoolean("confirmed"))
+            json.optString("risk"), json.optBoolean("asked", true), json.optLong("opened_at").takeIf { it > 0 }?.let(Instant::ofEpochMilli), json.optBoolean("confirmed"),
+            json.optJSONObject("draft")?.let { DraftRef(it.getString("id"), it.optLong("revision"), it.optString("step")) }, json.optString("spoken").ifBlank { null })
 
         private fun <T> JSONArray?.rows(row: (JSONObject) -> T): List<T> = if (this == null) emptyList() else List(length()) { row(getJSONObject(it)) }
     }

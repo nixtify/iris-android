@@ -217,6 +217,8 @@ internal fun OverlayScreen(listenOnOpen: Boolean, invocationId: Long, onClose: (
         val historyHeight = (room - with(androidx.compose.ui.platform.LocalDensity.current) { panelPx.toDp() }).coerceAtLeast(0.dp)
         val ideas = if (cloudChoicesEnabled) viewModel.suggestions else emptyList()
         val asked by viewModel.preview.collectAsStateWithLifecycle()
+        val second by viewModel.beside.collectAsStateWithLifecycle()
+        val proposeWords = androidx.compose.ui.res.stringResource(R.string.draft_propose_again_words)
         Column(
             // A tap beside something does not close the window. No clickable: it would make one thing of everything in it for TalkBack.
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 12.dp).pointerInput(Unit) { detectTapGestures { } },
@@ -234,6 +236,7 @@ internal fun OverlayScreen(listenOnOpen: Boolean, invocationId: Long, onClose: (
             PreviewPanelSlot(
                 asked.takeIf { shown && ideas.isEmpty() }, room, keyboard = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0,
                 onConfirm = viewModel::confirmQuestion, onCancel = viewModel::cancelQuestion,
+                beside = second.takeIf { shown && ideas.isEmpty() }, onLook = viewModel::lookAt, onPropose = { viewModel.proposeAgain(proposeWords) },
                 modifier = Modifier.onSizeChanged { panelPx = it.height }.padding(top = PanelMeasures.Gap),
             )
             // Controls slide up with a plain translation (without movement they fade in where they stand, before anything on them

@@ -100,10 +100,14 @@ internal class TurnLines(private val all: MutableList<Line>, private val nextId:
         all.addAll(all.indexOf(line).coerceAtLeast(0), listOfNotNull(heard, notice))
         val kept = if (heard == null) said else emptyList()
         // The working line itself becomes the reply: nothing is removed and added, so nothing can be left behind.
+        val at = all.indexOf(line)
+        var stays = true
         if (reply.text.isNotBlank() || reply.card != null) {
             if (now != null) line.grow(now, kept)
             line.finish(reply, kept, sendAgain)
-        } else if (kept.isEmpty()) all.remove(line) else line.breakOff(kept)
+        } else if (kept.isEmpty()) stays = !all.remove(line) else line.breakOff(kept)
+        // what became of a draft stands below the answer, or in its place when there is none
+        reply.rebuilt?.let { all.add(if (at < 0) all.size else if (stays) at + 1 else at, rebuilt(nextId(), it)) }
     }
 
     /**
@@ -126,5 +130,10 @@ internal class TurnLines(private val all: MutableList<Line>, private val nextId:
         }
     }
 
-    private companion object { val NOTHING = AgentText.State() }
+    companion object {
+        private val NOTHING = AgentText.State()
+
+        /** The line that says what became of a draft. */
+        fun rebuilt(id: Long, rebuilt: app.iris.draft.RebuildNotice) = Line(id, Speaker.IRIS, "", fresh = true, notice = true).also { it.rebuilt = rebuilt }
+    }
 }

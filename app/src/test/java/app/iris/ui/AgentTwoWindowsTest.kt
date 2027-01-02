@@ -35,6 +35,7 @@ class AgentTwoWindowsTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)
     private val shelf = app.iris.notes.NoteFixtures(context)
+    private val due = app.iris.agent.Due(context)
     private val model = FakeModel(context)
     private lateinit var assistant: Assistant
     private lateinit var chat: Window
@@ -67,18 +68,18 @@ class AgentTwoWindowsTest {
     @Before fun setUp() {
         Locale.setDefault(Locale.GERMAN)
         EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }; shelf.clear()
-        shelf.add("Zahlencode Fahrradschloss")
+        due.add("Zahlencode Fahrradschloss")
         model.connect()
         assistant = Assistant(context)
         chat = Window(); overlay = Window()
     }
     @After fun tearDown() { chat.close(); overlay.close(); model.disconnect() }
 
-    private fun notes() = shelf.texts().toList()
+    private fun reminders() = due.texts().toList()
 
     private fun Window.isAsked() {
-        model.calls("note_delete" to shelf.named("Zahlencode Fahrradschloss"))
-        assertEquals("note.delete", say("Lösch die Notiz mit dem Fahrradschloss"))
+        model.calls("reminder_delete" to due.named("Zahlencode Fahrradschloss"))
+        assertEquals("reminder.delete", say("Lösch die Erinnerung mit dem Fahrradschloss"))
     }
 
     @Test fun closingTheOtherWindowLeavesTheQuestion() {
@@ -86,9 +87,9 @@ class AgentTwoWindowsTest {
         chat.view.pauseInteraction()
         overlay.close()
         assertTrue(assistant.awaitingAnswer)
-        model.decides("yes", "note.delete"); model.says("Ist gelöscht.")
-        assertEquals("Ist gelöscht.", chat.say("Ja, Notiz löschen"))
-        assertTrue(notes().isEmpty())
+        model.decides("yes", "reminder.delete"); model.says("Ist gelöscht.")
+        assertEquals("Ist gelöscht.", chat.say("Ja, Erinnerung löschen"))
+        assertTrue(reminders().isEmpty())
     }
 
     /** Leaving for a moment keeps the question, which is still on the screen; when the window is gone, so is the question. */
@@ -99,8 +100,8 @@ class AgentTwoWindowsTest {
         overlay.close()
         assertFalse(assistant.awaitingAnswer)
         model.says("Womit?")
-        assertEquals("Womit?", chat.say("Ja, Notiz löschen"))
-        assertEquals(listOf("Zahlencode Fahrradschloss"), notes())
+        assertEquals("Womit?", chat.say("Ja, Erinnerung löschen"))
+        assertEquals(listOf("Zahlencode Fahrradschloss"), reminders())
     }
 
     @Test fun theMicrophoneOffEndsTheQuestionOfItsOwnWindowOnly() {
@@ -110,8 +111,8 @@ class AgentTwoWindowsTest {
         chat.micOff()
         assertFalse(assistant.awaitingAnswer)
         model.says("Womit?")
-        assertEquals("Womit?", chat.say("Ja, Notiz löschen"))
-        assertEquals(listOf("Zahlencode Fahrradschloss"), notes())
+        assertEquals("Womit?", chat.say("Ja, Erinnerung löschen"))
+        assertEquals(listOf("Zahlencode Fahrradschloss"), reminders())
     }
 
     /** Talking about something else in the other window leaves the question, and closing that one does too. */
@@ -119,9 +120,9 @@ class AgentTwoWindowsTest {
         chat.isAsked()
         model.says("Paris."); overlay.say("Was ist die Hauptstadt von Frankreich?")
         overlay.close()
-        model.decides("yes", "note.delete"); model.says("Ist gelöscht.")
-        assertEquals("Ist gelöscht.", chat.say("Ja, Notiz löschen"))
-        assertTrue(notes().isEmpty())
+        model.decides("yes", "reminder.delete"); model.says("Ist gelöscht.")
+        assertEquals("Ist gelöscht.", chat.say("Ja, Erinnerung löschen"))
+        assertTrue(reminders().isEmpty())
     }
 
     /** Asked in the other window, a new question takes the place of the first; closing the first window must not take the new one along. */

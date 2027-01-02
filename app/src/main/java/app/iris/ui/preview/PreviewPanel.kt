@@ -19,6 +19,7 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.gestures.snapTo
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -37,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -76,17 +78,24 @@ internal object PanelMeasures {
 /**
  * The place of the panel between chat and input bar. Shows [asked], fades over to the next question and leaves when there is none.
  * What is on its way out takes no taps. [room]: the height between the top bar and the input bar, of which the slot also takes the gap below.
- * [closed]: only one row of it, until the user opens it ([onOpen]).
+ * [closed]: only one row of it, until the user opens it ([onOpen]). [beside]: a second question that waits, as one line above ([onLook]).
+ * [onPropose]: asks for a new proposal after something stood in the way of a yes.
  */
 @Composable
-internal fun PreviewPanelSlot(asked: PanelQuestion?, room: Dp, keyboard: Boolean, onConfirm: (String) -> Unit, onCancel: (String) -> Unit, modifier: Modifier = Modifier, closed: Boolean = false, onOpen: () -> Unit = {}) {
+internal fun PreviewPanelSlot(asked: PanelQuestion?, room: Dp, keyboard: Boolean, onConfirm: (String) -> Unit, onCancel: (String) -> Unit, modifier: Modifier = Modifier, closed: Boolean = false, onOpen: () -> Unit = {}, beside: PanelQuestion? = null, onLook: (String) -> Unit = {}, onPropose: (String) -> Unit = {}) {
     val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val moves = IrisMotion.level.moves
     val resize = MaterialTheme.motionScheme.defaultSpatialSpec<androidx.compose.ui.unit.IntSize>()
     val travel = MaterialTheme.motionScheme.defaultSpatialSpec<androidx.compose.ui.unit.IntOffset>()
+    // little room and a keyboard: the line that only waits gives way first
+    val line = beside?.takeIf { asked != null && (!keyboard || room >= PanelMeasures.Strip + PanelMeasures.Chat + WaitHeight) }
+    var lineHeight by remember { mutableStateOf(0.dp) }
+    val density = LocalDensity.current
+    Column(modifier) {
+    line?.let { WaitLine(it, Modifier.onSizeChanged { size -> lineHeight = with(density) { size.height.toDp() } }.padding(bottom = PanelMeasures.Gap)) { onLook(it.question.id) } }
     AnimatedContent(
         // on its lower edge: while the place grows or shrinks, the panel stays above the input bar
-        asked, modifier, contentAlignment = Alignment.BottomCenter, contentKey = { it?.question?.id }, label = "preview",
+        asked, contentAlignment = Alignment.BottomCenter, contentKey = { it?.question?.id }, label = "preview",
         transitionSpec = {
             // it comes up from the input bar and goes back there; between two questions nothing travels
             val opens = initialState == null; val closes = targetState == null
@@ -100,17 +109,19 @@ internal fun PreviewPanelSlot(asked: PanelQuestion?, room: Dp, keyboard: Boolean
         // as wide as the panel, so that the place only ever changes its height
         if (shown == null) return@AnimatedContent Spacer(Modifier.fillMaxWidth())
         val live = shown.question.id == asked?.question?.id
-        PreviewPanel(shown, room - PanelMeasures.Gap, keyboard, { if (live) onConfirm(shown.question.id) }, { if (live) onCancel(shown.question.id) }, Modifier.padding(bottom = PanelMeasures.Gap).then(if (live) Modifier else Modifier.clearAndSetSemantics {}), closed && live) { if (live) onOpen() }
+        val free = room - PanelMeasures.Gap - if (line != null) lineHeight else 0.dp
+        PreviewPanel(shown, free, keyboard, { if (live) onConfirm(shown.question.id) }, { if (live) onCancel(shown.question.id) }, Modifier.padding(bottom = PanelMeasures.Gap).then(if (live) Modifier else Modifier.clearAndSetSemantics {}), closed && live, onPropose = { if (live) onPropose(shown.question.id) }) { if (live) onOpen() }
+    }
     }
 }
 
 /** What Iris wants to do, for the user to confirm or to cancel. It is no dialog: chat, input bar and microphone stay in use beside it. */
 @Composable
-internal fun PreviewPanel(asked: PanelQuestion, room: Dp, keyboard: Boolean, onConfirm: () -> Unit, onCancel: () -> Unit, modifier: Modifier = Modifier, closed: Boolean = false, onOpen: () -> Unit = {}) {
+internal fun PreviewPanel(asked: PanelQuestion, room: Dp, keyboard: Boolean, onConfirm: () -> Unit, onCancel: () -> Unit, modifier: Modifier = Modifier, closed: Boolean = false, onPropose: () -> Unit = {}, onOpen: () -> Unit = {}) {
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
     val compact = configuration.screenWidthDp < PanelMeasures.COMPACT_WIDTH || LocalDensity.current.fontScale >= PanelMeasures.COMPACT_FONT
-    val preview = remember(asked.question.action, asked.question.args, asked.question.consent, configuration) { ActionPreviews(context).of(asked.question) }
+    val preview = remember(asked.question.action, asked.question.args, asked.question.consent, asked.question.draft, asked.conflicts, configuration) { ActionPreviews(context).of(asked.question, asked.conflicts) }
     val words = PanelWords.of(asked, preview)
 
     // It may come up, or take the place of another question, right under a finger that meant something else.
@@ -155,10 +166,10 @@ internal fun PreviewPanel(asked: PanelQuestion, room: Dp, keyboard: Boolean, onC
     ) {
         // Both looks are always there, because the open one has to be measured to know whether it fits. Only one can be seen, touched and read out.
         Layout(listOf(
-            { Box(dragged.then(opens).unseen(!strip)) { PanelStrip(asked, preview, words, compact, settled, onConfirm, onCancel, speaks = strip && keyboard, takesFocus = strip && !keyboard) } },
+            { Box(dragged.then(opens).unseen(!strip)) { PanelStrip(asked, preview, words, compact, settled, onConfirm, onCancel, speaks = strip && keyboard, takesFocus = strip && !keyboard, onPropose) } },
             { Box(dragged.unseen(strip)) { PanelHead(asked, preview, words, compact) } },
             { Box(Modifier.unseen(strip)) { PanelContent(preview, compact) } },
-            { Box(Modifier.unseen(strip)) { PanelFoot(asked, compact, settled, onConfirm, onCancel, takesFocus = !strip) } },
+            { Box(Modifier.unseen(strip)) { PanelFoot(asked, compact, settled, onConfirm, onCancel, takesFocus = !strip, onPropose) } },
         )) { (stripPart, headPart, contentPart, footPart), constraints ->
             val wide = constraints.copy(minWidth = constraints.maxWidth, minHeight = 0)
             val row = stripPart.first().measure(wide.copy(maxHeight = room.roundToPx().coerceAtLeast(0)))

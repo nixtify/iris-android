@@ -35,6 +35,7 @@ import com.anisync.android.presentation.home.Line
  */
 @Composable
 internal fun NoticeLine(line: Line) {
+    line.rebuilt?.let { return app.iris.draft.RebuiltLine(it) }
     val taken = line.taken
     val back = line.takeBack
     Surface(

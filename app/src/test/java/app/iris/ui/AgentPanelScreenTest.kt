@@ -22,6 +22,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -29,7 +30,11 @@ import androidx.compose.ui.unit.Density
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import app.iris.draft.RebuildNotice
+import app.iris.notes.CoreShelf
 import app.iris.ui.ChatStage.Companion.NOTE
+import app.iris.ui.motion.LocalMotionLevel
+import app.iris.ui.motion.MotionLevel
 import app.iris.ui.preview.PanelPhase
 import com.anisync.android.data.AppSettings
 import com.anisync.android.overlay.OverlayScreen
@@ -39,6 +44,7 @@ import com.anisync.android.presentation.home.HomeScreen
 import com.anisync.android.presentation.util.LocalAppSettings
 import com.anisync.android.ui.theme.AppTheme
 import java.io.File
+import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -47,6 +53,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.shadows.ShadowLooper
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -59,6 +66,7 @@ class AgentPanelScreenTest {
     private val stage = ChatStage()
     private var dark by mutableStateOf(false)
     private var fontScale by mutableFloatStateOf(1f)
+    private var level by mutableStateOf(MotionLevel.FULL)
 
     @Before fun setUp() = stage.open()
     @After fun tearDown() = stage.close()
@@ -67,7 +75,7 @@ class AgentPanelScreenTest {
         val settings = AppSettings(stage.context)
         val toasts = ToastManager(stage.context)
         compose.setContent {
-            CompositionLocalProvider(LocalAppSettings provides settings, LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+            CompositionLocalProvider(LocalMotionLevel provides level, LocalAppSettings provides settings, LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
                 AppTheme(darkTheme = dark, dynamicColor = false) {
                     ProvideToastManager(toasts) {
                         Surface { Box(Modifier.fillMaxSize()) { if (overlay) OverlayScreen(false, 1L, {}, stage.chat) else HomeScreen({}, {}, {}, {}, viewModel = stage.chat, today = TodayStage.day()) } }
@@ -99,7 +107,7 @@ class AgentPanelScreenTest {
     private fun place(text: String): Rect = compose.onNodeWithText(text).fetchSemanticsNode().boundsInRoot
     private fun panelPlace() = panel().fetchSemanticsNode().boundsInRoot
     private fun button(name: String) = compose.onNode(hasText(name).or(hasContentDescription(name)))
-    private val request = "Lösch die Notiz mit dem Fahrradschloss"
+    private val request = "Lösch die Erinnerung mit dem Fahrradschloss"
 
     @Test fun askedInTheChat() {
         show()
@@ -137,6 +145,72 @@ class AgentPanelScreenTest {
         }
         button("Abbrechen").performClick(); settle()
         assertEquals(0, panels())
+    }
+
+    /**
+     * A rebuild of notes from the question over the yes to taking it back. With iris.only=film every step is written frame by frame,
+     * with animations removed too.
+     */
+    @Test fun aRebuildUntilItsUndo() = rebuild(MotionLevel.FULL)
+
+    @Test fun aRebuildWithAnimationsRemoved() = rebuild(MotionLevel.REDUCED)
+
+    private fun rebuild(motion: MotionLevel) {
+        level = motion
+        val film = System.getProperty("iris.only") == "film"
+        val name = if (motion == MotionLevel.REDUCED) "rebuild-reduced" else "rebuild"
+        var frame = 0
+        fun step(still: String) {
+            if (film) repeat(30) {
+                ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS); compose.mainClock.advanceTimeBy(50)
+                capture("film/$name-%04d".format(frame++))
+            } else settle()
+            capture("$name-$still")
+        }
+        val titles = listOf("Apfelkuchen", "Brotteig", "Linsensuppe", "Pfannkuchen")
+        stage.shelf.add(*titles.toTypedArray())
+        CoreShelf(stage.context).create(null, "Rezepte")
+        show()
+        compose.mainClock.autoAdvance = !film
+        stage.model.calls(*titles.map { "note_move" to stage.shelf.named(it).put("folder", "Rezepte") }.toTypedArray())
+        stage.model.says("So würde ich sie sortieren. Passt das?")
+        stage.say("Räum meine Notizen auf"); step("asked")
+        compose.onNodeWithTag("preview-content").assertIsDisplayed()
+        stage.model.says("Fertig.")
+        button("Bestätigen").performClick()
+        stage.until("it is done") { stage.panel == null }; stage.quiet(); step("kept")
+        compose.onNodeWithTag("rebuilt", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Rückgängig").performClick()
+        val kept = stage.chat.lines.firstNotNullOf { it.rebuilt } as RebuildNotice.Kept
+        stage.until("it is back") { kept.state == RebuildNotice.Kept.State.UNDONE }; step("undone")
+        compose.onNodeWithText("Änderungen zurückgenommen").assertIsDisplayed()
+    }
+
+    /** With the keyboard open there is only room for signs: what goes is marked, and a screen reader says it in words. */
+    @Test fun aDeletedNoteInTheStrip() {
+        stage.shelf.add("Apfelkuchen")
+        show()
+        stage.model.calls("note_delete" to stage.shelf.named("Apfelkuchen")); stage.model.says("Soll sie weg?")
+        stage.say("Lösch die Notiz Apfelkuchen"); settle()
+        insets(300); capture("strip-delete")
+        compose.onNodeWithContentDescription("löscht 1 Notiz").assertIsDisplayed()
+    }
+
+    /** The strip offers what the open panel does: not another yes to what does not fit any more. */
+    @Test fun whatIsInTheWayInTheStrip() {
+        val titles = listOf("Apfelkuchen", "Brotteig", "Linsensuppe", "Pfannkuchen")
+        stage.shelf.add(*titles.toTypedArray())
+        val shelf = CoreShelf(stage.context)
+        shelf.create(null, "Rezepte"); shelf.create(null, "Alt")
+        show()
+        stage.model.calls(*titles.map { "note_move" to stage.shelf.named(it).put("folder", "Rezepte") }.toTypedArray()); stage.model.says("Passt das?")
+        stage.say("Räum meine Notizen auf"); settle()
+        shelf.move(setOf(stage.shelf.book.all().notes.single { it.title == "Apfelkuchen" }.id), shelf.folder(null)!!.folders.single { it.name == "Alt" }.id)
+        button("Bestätigen").performClick()
+        stage.until("it is named") { stage.panel?.conflicts != null }; stage.quiet(); settle()
+        insets(300); capture("strip-blocked")
+        compose.onNodeWithContentDescription("Neu vorschlagen lassen").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Verwerfen").assertIsDisplayed()
     }
 
     /** An answer that is a choice between readings and the panel are never there together. */

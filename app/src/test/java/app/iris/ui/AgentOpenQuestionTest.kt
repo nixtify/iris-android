@@ -2,6 +2,7 @@ package app.iris.ui
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
+import app.iris.agent.withoutTime
 import app.iris.capabilities.HiltTestApp
 import app.iris.agent.AgentSettings.Mode
 import app.iris.agent.AiMode
@@ -37,23 +38,24 @@ class AgentOpenQuestionTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)
     private val shelf = app.iris.notes.NoteFixtures(context)
+    private val due = app.iris.agent.Due(context)
     private val model = FakeModel(context)
     private lateinit var assistant: Assistant
 
     @Before fun setUp() {
         Locale.setDefault(Locale.GERMAN)
         EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }; shelf.clear()
-        shelf.add(NOTE)
+        due.add(NOTE)
         model.connect()
         assistant = Assistant(context)
-        model.calls("note_delete" to shelf.named(NOTE))
-        assertEquals(QUESTION, assistant.say("Lösch die Notiz mit dem Fahrradschloss").question)
+        model.calls("reminder_delete" to due.named(NOTE))
+        assertEquals(QUESTION, assistant.say("Lösch die Erinnerung mit dem Fahrradschloss").question?.withoutTime())
     }
     @After fun tearDown() = model.disconnect()
 
-    private fun notes() = shelf.texts().toList()
+    private fun notes() = due.texts().toList()
     private fun open() = JSONArray(CoreBridge.openConfirmations()).length()
-    private fun agrees() { model.decides("yes", "note.delete"); model.says("Ist gelöscht."); assertEquals("Ist gelöscht.", assistant.say("Ja, Notiz löschen").told); assertTrue(notes().isEmpty()) }
+    private fun agrees() { model.decides("yes", "reminder.delete"); model.says("Ist gelöscht."); assertEquals("Ist gelöscht.", assistant.say("Ja, Erinnerung löschen").told); assertTrue(notes().isEmpty()) }
 
     @Test fun anotherRequestLeavesTheQuestionOpen() {
         model.says("Paris.")
@@ -61,7 +63,7 @@ class AgentOpenQuestionTest {
         assertEquals("the question is not what Iris said last", false to 1, assistant.awaitingAnswer to open())
         // so a bare yes is not taken for it
         model.decides("yes")
-        assertTrue(QUESTION in assistant.say("Ja").told)
+        assertTrue(QUESTION in assistant.say("Ja").told.withoutTime())
         assertEquals(listOf(NOTE), notes())
         agrees()
     }
@@ -169,7 +171,7 @@ class AgentOpenQuestionTest {
     /** The words she asked to hear are a yes, although the phone's network takes them for a no. */
     @Test fun theWordsSheAskedForAreAYesWithoutTheModelToo() {
         model.online(false)
-        for (words in listOf("Ja, Notiz löschen", "ja notiz löschen", "Ja, bitte Notiz löschen")) {
+        for (words in listOf("Ja, löschen", "ja löschen", "Ja, bitte löschen")) {
             val reply = assistant.say(words)
             assertTrue("$words: ${reply.told}", reply.told.endsWith("Ich habe es deshalb noch nicht gemacht, meine Frage ist noch offen."))
         }
@@ -184,23 +186,23 @@ class AgentOpenQuestionTest {
             assertEquals(words, "Okay, dann mache ich das nicht.", assistant.say(words).told)
             assertEquals(words, 0, open())
             model.online(true)
-            model.calls("note_delete" to shelf.named(NOTE)); assistant.say("Lösch die Notiz mit dem Fahrradschloss")
+            model.calls("reminder_delete" to due.named(NOTE)); assistant.say("Lösch die Erinnerung mit dem Fahrradschloss")
         }
         assertEquals(listOf(NOTE), notes())
     }
 
     /** The model took the question back, however old it was, and is gone. The no must not become a request of its own that writes or deletes a note. */
     @Test fun aNoToAnOlderQuestionIsNoRequestWhenTheModelGoesAfterIt() {
-        shelf.add("$NOTE Keller")
+        due.add("$NOTE Keller")
         val before = notes()
-        for (no in listOf("Nein, die Notiz $NOTE nicht löschen", "Lösch die Notiz $NOTE doch nicht", "Nein")) {
+        for (no in listOf("Nein, die Erinnerung $NOTE nicht löschen", "Lösch die Erinnerung $NOTE doch nicht", "Nein")) {
             model.says("Paris."); assistant.say("Was ist eigentlich die Hauptstadt von Frankreich?")
             model.decides("no"); model.isUnreachable()
             val reply = assistant.say(no)
             assertTrue("$no: ${reply.told}", reply.told.startsWith("Okay, dann mache ich das nicht."))
             assertFalse("without the question it would mean something else", reply.retry)
             assertEquals(no, before to 0, notes() to open())
-            model.calls("note_delete" to shelf.named(NOTE)); assistant.say("Lösch die Notiz mit dem Fahrradschloss")
+            model.calls("reminder_delete" to due.named(NOTE)); assistant.say("Lösch die Erinnerung mit dem Fahrradschloss")
         }
     }
 
@@ -226,7 +228,7 @@ class AgentOpenQuestionTest {
     @Test fun aWordWithoutALanguageTakesTheOneOfTheQuestion() {
         Locale.setDefault(Locale.ENGLISH)
         model.decides("yes")
-        assertEquals("Ein einfaches Ja reicht hier nicht. $QUESTION Sag dann „Ja, Notiz löschen“.", assistant.say("Ok").told)
+        assertEquals("Ein einfaches Ja reicht hier nicht. $QUESTION Sag dann „Ja, löschen“.", assistant.say("Ok").told.withoutTime())
     }
 
     /** After the core was lost nothing is open any more, and nobody trips over it. */
@@ -235,12 +237,12 @@ class AgentOpenQuestionTest {
         assertNull(CoreBridge.openConfirmations())
         assertFalse(assistant.awaitingAnswer)
         model.says("Womit?")
-        assertEquals("Womit?", assistant.say("Ja, Notiz löschen").told)
+        assertEquals("Womit?", assistant.say("Ja, Erinnerung löschen").told)
         assertEquals(listOf(NOTE), notes())
     }
 
     private companion object {
         const val NOTE = "Zahlencode Fahrradschloss"
-        const val QUESTION = "Soll ich die Notiz „$NOTE“ löschen?"
+        const val QUESTION = "Soll ich die Erinnerung „$NOTE“ löschen?"
     }
 }

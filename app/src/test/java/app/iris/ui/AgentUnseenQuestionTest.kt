@@ -51,6 +51,7 @@ class AgentUnseenQuestionTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)
     private val shelf = app.iris.notes.NoteFixtures(context)
+    private val due = app.iris.agent.Due(context)
     private val model = FakeModel(context)
     private val tomorrow = LocalDate.now().plusDays(1)
     private val written = Collections.synchronizedList(mutableListOf<String>())
@@ -60,7 +61,7 @@ class AgentUnseenQuestionTest {
     @Before fun setUp() {
         Locale.setDefault(Locale.GERMAN)
         EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }; shelf.clear()
-        shelf.add(NOTE)
+        due.add(NOTE)
         CoreBridge.eventWriterForTests = { written += it.toString(); "1" }
         shadowOf(context).grantPermissions(Manifest.permission.WRITE_CALENDAR)
         model.connect()
@@ -146,33 +147,33 @@ class AgentUnseenQuestionTest {
     /** The question on screen gives way to the new one in the core, which nobody saw. The yes to the old one must not carry out the new one. */
     @Test fun theQuestionOnScreenDoesNotTurnIntoAnotherOne() {
         val chat = window("chat")
-        model.calls("note_delete" to shelf.named(NOTE))
-        assertEquals("note.delete", chat.answer("Lösch die Notiz mit dem Fahrradschloss"))
+        model.calls("reminder_delete" to due.named(NOTE))
+        assertEquals("reminder.delete", chat.answer("Lösch die Erinnerung mit dem Fahrradschloss"))
         FakeCalendar({}, FakeCalendar.event("Zahnarzt", tomorrow, 9, 10)).install(context)
         wantsTheEvent()
         chat.send("Schau, ob morgen um drei frei ist, und trag den Friseur ein")
         until("the new question is in the core") { "calendar.event" in CoreBridge.openConfirmations().orEmpty() }
         chat.pauseInteraction()
         chat.aYesMeansNothing()
-        assertEquals(listOf(NOTE), shelf.texts().toList())
+        assertEquals(listOf(NOTE), due.texts().toList())
     }
 
     /** Where the user ends the line, nothing of it begins any more: the question on screen stays the one that is open. */
     @Test fun aLineTheUserEndsDoesNotReplaceTheQuestionOnScreen() {
         val chat = window("chat")
-        model.calls("note_delete" to shelf.named(NOTE))
-        assertEquals("note.delete", chat.answer("Lösch die Notiz mit dem Fahrradschloss"))
+        model.calls("reminder_delete" to due.named(NOTE))
+        assertEquals("reminder.delete", chat.answer("Lösch die Erinnerung mit dem Fahrradschloss"))
         chat.isEndedWhileItLooks { chat.pauseInteraction() }
         chat.aYesMeansNothing(stillOpen = 1)
-        assertEquals("note.delete", chat.preview.value?.question?.action)
-        assertEquals(listOf(NOTE), shelf.texts().toList())
+        assertEquals("reminder.delete", chat.preview.value?.question?.action)
+        assertEquals(listOf(NOTE), due.texts().toList())
     }
 
     /** The answer is there, but the chat still shows the ring for a moment. */
     @Test fun aQuestionThatWasNotDrawnYetIsClosed() {
         val chat = window("chat")
-        model.calls("note_delete" to shelf.named(NOTE))
-        chat.send("Lösch die Notiz mit dem Fahrradschloss")
+        model.calls("reminder_delete" to due.named(NOTE))
+        chat.send("Lösch die Erinnerung mit dem Fahrradschloss")
         // the clock stands still meanwhile, so the ring is still up however long the turn takes
         until("the question is there", step = 0) { assistant.awaitingAnswer }
         assertTrue(chat.lines.last().working)

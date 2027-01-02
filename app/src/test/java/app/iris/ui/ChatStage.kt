@@ -28,11 +28,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.robolectric.shadows.ShadowLooper
 
-/** One chat with the whole app behind it, a played model, and one note that can be deleted. */
+/** One chat with the whole app behind it, a played model, and one reminder that can be deleted. */
 internal class ChatStage(private val history: ChatHistory = NoHistory, private val topics: Topics = NoTopics) {
     val context: Application = ApplicationProvider.getApplicationContext()
     val store = LocalStore(context)
     val shelf = app.iris.notes.NoteFixtures(context)
+    val due = app.iris.agent.Due(context)
     val model = FakeModel(context)
     lateinit var assistant: Assistant
     lateinit var chat: HomeViewModel
@@ -41,7 +42,7 @@ internal class ChatStage(private val history: ChatHistory = NoHistory, private v
     fun open() {
         Locale.setDefault(Locale.GERMAN)
         EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }; shelf.clear()
-        shelf.add(NOTE)
+        due.add(NOTE)
         model.connect()
         assistant = Assistant(context)
         chat = window("chat")
@@ -59,7 +60,7 @@ internal class ChatStage(private val history: ChatHistory = NoHistory, private v
     val phase: PanelPhase? get() = panel?.phase
     /** What stands in the chat after the user's last line. */
     val texts: List<String> get() = chat.lines.map { it.text }
-    fun notes() = shelf.texts().toList()
+    fun reminders() = due.texts().toList()
     /** What the core has open. */
     fun openInCore() = JSONArray(CoreBridge.openConfirmations() ?: "[]").length()
 
@@ -75,11 +76,11 @@ internal class ChatStage(private val history: ChatHistory = NoHistory, private v
     /** Sends [text] and waits for the answer. */
     fun say(text: String) { chat.send(text); quiet() }
 
-    /** The user wants the note gone, and the panel asks. */
+    /** The user wants the reminder gone, and the panel asks. */
     fun asksToDelete() {
-        model.calls("note_delete" to shelf.named(NOTE))
-        say("Lösch die Notiz mit dem Fahrradschloss")
-        assertEquals("note.delete" to PanelPhase.ASKED, question?.action to phase)
+        model.calls("reminder_delete" to due.named(NOTE))
+        say("Lösch die Erinnerung mit dem Fahrradschloss")
+        assertEquals("reminder.delete" to PanelPhase.ASKED, question?.action to phase)
     }
 
     companion object { const val NOTE = "Zahlencode Fahrradschloss" }

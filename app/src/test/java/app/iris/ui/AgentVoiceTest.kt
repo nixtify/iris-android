@@ -9,6 +9,7 @@ import android.content.IntentFilter
 import android.os.Bundle
 import android.speech.RecognitionService
 import android.speech.SpeechRecognizer
+import app.iris.agent.withoutTime
 import app.iris.capabilities.HiltTestApp
 import app.iris.skills.IrisNotificationListener
 import app.iris.skills.OnlineConsent
@@ -70,18 +71,41 @@ class AgentVoiceTest {
     private fun listensAgain() = ShadowSpeechRecognizer.getLatestSpeechRecognizer() !== ear
 
     @Test fun deletingFromTheRequestToTheAction() = with(stage) {
-        model.calls("note_delete" to shelf.named(NOTE))
-        starts("Lösch die Notiz mit dem Fahrradschloss")
-        assertEquals("Soll ich die Notiz $NOTE löschen?", listen())
+        model.calls("reminder_delete" to due.named(NOTE))
+        starts("Lösch die Erinnerung mit dem Fahrradschloss")
+        assertEquals("Soll ich die Erinnerung $NOTE löschen?", listen().withoutTime())
         // a plain yes is not enough, and she says what is
         model.decides("yes")
         hears("Ja")
-        assertEquals("Ein einfaches Ja reicht hier nicht. Soll ich die Notiz $NOTE löschen? Sag dann Ja, Notiz löschen.", listen())
-        model.decides("yes", "note.delete"); model.says("Ist gelöscht.")
-        hears("Ja, Notiz löschen")
+        assertEquals("Ein einfaches Ja reicht hier nicht. Soll ich die Erinnerung $NOTE löschen? Sag dann Ja, löschen.", listen().withoutTime())
+        model.decides("yes", "reminder.delete"); model.says("Ist gelöscht.")
+        hears("Ja, Erinnerung löschen")
         assertEquals("Ist gelöscht.", listen())
-        assertTrue(notes().isEmpty())
+        assertTrue(reminders().isEmpty())
         assertFalse("nothing is asked any more", listensAgain())
+    }
+
+    /** Notes are sorted, agreed to and put back without a look at the phone: all is as before. */
+    @Test fun sortingNotesFromTheRequestToTheUndo() = with(stage) {
+        val titles = listOf("Ahorn", "Birke", "Eiche", "Linde")
+        shelf.add(*titles.toTypedArray())
+        val shelves = app.iris.notes.CoreShelf(context)
+        shelves.create(null, "Bäume")
+        fun sorted() = shelves.folder(shelves.folder(null)!!.folders.single { it.name == "Bäume" }.id)!!.notes.map { it.name }.toSet()
+        model.calls(*titles.map { "note_move" to shelf.named(it).put("folder", "Bäume") }.toTypedArray()); model.says("Ich habe einen Vorschlag.")
+        starts("Räum meine Notizen auf")
+        val asked = listen()
+        assertTrue(asked, asked.startsWith("Ich habe einen Vorschlag.") && "vier Notizen verschoben" in asked)
+        assertEquals("nothing happens before the yes", emptySet<String>(), sorted())
+        model.decides("yes", "entry.draft"); model.says("Ist sortiert.")
+        hears("Ja, mach so")
+        assertEquals("Ist sortiert.", listen())
+        assertEquals(titles.toSet(), sorted())
+        model.calls("entry_undo" to JSONObject()); model.says("Alles wie vorher.")
+        starts("Nimm das zurück")
+        assertEquals("Alles wie vorher.", listen())
+        assertEquals(emptySet<String>(), sorted())
+        assertEquals(titles.toSet(), shelf.texts())
     }
 
     /** What is read out are the checked arguments, also when the model says something else before. */
@@ -132,22 +156,22 @@ class AgentVoiceTest {
 
     /** The tick ends her question at once, her answer to it is read, and she does not listen on. */
     @Test fun aTickWhileSheReadsTheQuestion() = with(stage) {
-        model.calls("note_delete" to shelf.named(NOTE))
-        starts("Lösch die Notiz mit dem Fahrradschloss")
+        model.calls("reminder_delete" to due.named(NOTE))
+        starts("Lösch die Erinnerung mit dem Fahrradschloss")
         until("she asks") { voice.now?.startsWith("Soll ich") == true }
         model.says("Ist gelöscht.")
         chat.confirmQuestion(question!!.id)
         assertNull("she stops", voice.now)
         assertEquals("Ist gelöscht.", listen())
-        assertTrue(notes().isEmpty()); goOn()
+        assertTrue(reminders().isEmpty()); goOn()
         assertFalse(listensAgain())
     }
 
     /** ✓ or ✕ while the microphone waits for the answer: there is nothing left to listen for. */
     @Test fun aTapWhileSheListens() = with(stage) {
         for (tick in listOf(false, true)) {
-            model.calls("note_delete" to shelf.named(NOTE))
-            starts("Lösch die Notiz mit dem Fahrradschloss"); listen()
+            model.calls("reminder_delete" to due.named(NOTE))
+            starts("Lösch die Erinnerung mit dem Fahrradschloss"); listen()
             until("listens") { listensAgain() }
             shadowOf(ShadowSpeechRecognizer.getLatestSpeechRecognizer()).triggerOnReadyForSpeech(Bundle()); goOn()
             assertTrue(chat.voiceSession.value)
@@ -156,7 +180,7 @@ class AgentVoiceTest {
             assertFalse(chat.voiceSession.value || chat.listening.value)
             assertNull(panel)
         }
-        assertTrue(notes().isEmpty())
+        assertTrue(reminders().isEmpty())
     }
 
     /** What she is reading when the older question is ticked is read to its end, and the answer to the tick after it. */

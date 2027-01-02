@@ -87,6 +87,9 @@ internal class Answers(
     private var doings = 0
     fun newDoing() { doings++ }
 
+    /** A line about a draft that no answer comes with, after the ✕ of the panel. */
+    fun note(rebuilt: app.iris.draft.RebuildNotice) { lines += TurnLines.rebuilt(newId(), rebuilt) }
+
     /** Readings of the last sentence Iris was not sure about. */
     var suggestions by mutableStateOf<List<Clarifier.Offer>>(emptyList())
 

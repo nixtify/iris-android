@@ -28,6 +28,8 @@ class Line(
     var text by mutableStateOf(text)
     /** A [notice] of its own kind, whose words are made from this; [text] is then empty. */
     var taken by mutableStateOf<TopicTaken?>(null)
+    /** A [notice] about a draft that was decided; [text] is then empty. */
+    var rebuilt by mutableStateOf<app.iris.draft.RebuildNotice?>(null)
     /** Takes back what the notice says, as long as that is possible. */
     var takeBack by mutableStateOf<(() -> Unit)?>(null)
     var card by mutableStateOf(card)

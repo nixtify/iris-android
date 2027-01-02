@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.HourglassDisabled
 import androidx.compose.material.icons.outlined.RecordVoiceOver
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -57,9 +58,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.anisync.android.R
@@ -83,7 +86,7 @@ internal class PanelWords(val pane: String, val below: String, val strip: String
                     PanelPhase.EXPIRED -> stringResource(R.string.preview_expired_what, preview.title)
                 },
                 below = preview.pending,
-                strip = when (asked.phase) {
+                strip = if (asked.conflicts != null) stringResource(R.string.draft_blocked_short) else when (asked.phase) {
                     PanelPhase.ASKED -> asked.sentence?.let { stringResource(R.string.preview_say_short, it) } ?: preview.brief.ifEmpty { preview.pending }
                     PanelPhase.WAITING -> listOf(waits, preview.brief).filter { it.isNotEmpty() }.joinToString(" · ")
                     PanelPhase.CONFIRMED -> stringResource(R.string.preview_confirmed)
@@ -120,6 +123,7 @@ internal fun PanelHead(asked: PanelQuestion, preview: ActionPreview, words: Pane
 /** The values themselves, in full. They scroll on their own when there is not enough room. */
 @Composable
 internal fun PanelContent(preview: ActionPreview, compact: Boolean) {
+    preview.draft?.let { return DraftContent(it, compact) }
     if (preview.lines.isEmpty()) return
     val colors = MaterialTheme.colorScheme
     Box(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp).clip(RoundedCornerShape(20.dp)).background(colors.surfaceContainerHigh)) {
@@ -149,7 +153,7 @@ private fun Field(field: ActionPreview.Field, compact: Boolean) {
 
 /** What there is to say about the yes, and the buttons. Their height stays the same when they give way to the confirmation. */
 @Composable
-internal fun PanelFoot(asked: PanelQuestion, compact: Boolean, settled: Boolean, onConfirm: () -> Unit, onCancel: () -> Unit, takesFocus: Boolean) {
+internal fun PanelFoot(asked: PanelQuestion, compact: Boolean, settled: Boolean, onConfirm: () -> Unit, onCancel: () -> Unit, takesFocus: Boolean, onPropose: () -> Unit = {}) {
     Column {
         asked.sentence?.let { sentence ->
             Hint(Icons.Outlined.RecordVoiceOver, stringResource(if (compact) R.string.preview_say_short else R.string.preview_say, sentence))
@@ -160,7 +164,8 @@ internal fun PanelFoot(asked: PanelQuestion, compact: Boolean, settled: Boolean,
                 Spacer(Modifier.width(4.dp))
                 Working()
                 Text(stringResource(R.string.preview_confirmed), Modifier.weight(1f).noticed(speaks = false, takesFocus), style = MaterialTheme.typography.bodyMedium)
-            } else Buttons(asked, compact, settled, onConfirm, onCancel)
+            } else if (asked.conflicts != null) BlockedButtons(compact, settled, onPropose, onCancel)
+            else Buttons(asked, compact, settled, onConfirm, onCancel)
         }
     }
 }
@@ -178,6 +183,13 @@ private fun RowScope.Buttons(asked: PanelQuestion, compact: Boolean, settled: Bo
     }
 }
 
+/** After a yes that did not go through: a new proposal, or none. */
+@Composable
+private fun RowScope.BlockedButtons(compact: Boolean, settled: Boolean, onPropose: () -> Unit, onCancel: () -> Unit) {
+    OutlinedButton(onCancel, Modifier.weight(if (compact) .8f else 1f).heightIn(min = ButtonHeight)) { Text(stringResource(R.string.draft_discard)) }
+    Button(onPropose, Modifier.weight(1f).heightIn(min = ButtonHeight).untouchable(!settled)) { Text(stringResource(R.string.draft_propose_again)) }
+}
+
 @Composable
 private fun Hint(icon: ImageVector, text: String) {
     Row(Modifier.fillMaxWidth().heightIn(min = 32.dp).padding(start = 20.dp, end = 20.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -189,7 +201,7 @@ private fun Hint(icon: ImageVector, text: String) {
 
 /** The panel in one row, while the keyboard needs the room or because the user made it small. */
 @Composable
-internal fun PanelStrip(asked: PanelQuestion, preview: ActionPreview, words: PanelWords, compact: Boolean, settled: Boolean, onConfirm: () -> Unit, onCancel: () -> Unit, speaks: Boolean, takesFocus: Boolean) {
+internal fun PanelStrip(asked: PanelQuestion, preview: ActionPreview, words: PanelWords, compact: Boolean, settled: Boolean, onConfirm: () -> Unit, onCancel: () -> Unit, speaks: Boolean, takesFocus: Boolean, onPropose: () -> Unit = {}) {
     val expired = asked.phase == PanelPhase.EXPIRED
     val confirmed = asked.phase == PanelPhase.CONFIRMED
     Column {
@@ -200,16 +212,21 @@ internal fun PanelStrip(asked: PanelQuestion, preview: ActionPreview, words: Pan
                 // who gets a message is at the end of the title, and large text would cut it off
                 Text(preview.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmallEmphasized, maxLines = if (compact) 2 else 1, overflow = TextOverflow.Ellipsis)
                 val wraps = compact && asked.phase != PanelPhase.ASKED || confirmed || asked.sentence != null
+                val below = if (compact && asked.phase == PanelPhase.WAITING) words.waits else words.strip
+                // signs and numbers: a screen reader gets them in words
+                val counted = preview.draft?.takeIf { it.symbols.isNotEmpty() && it.symbols in below }
                 Text(
-                    if (compact && asked.phase == PanelPhase.WAITING) words.waits else words.strip, Modifier.noticed(speaks = speaks && (confirmed || expired || asked.sentence != null), takesFocus = confirmed && takesFocus),
+                    counted?.marked(below) ?: AnnotatedString(below),
+                    (if (counted == null) Modifier else Modifier.semantics { contentDescription = below.replace(counted.symbols, counted.inWords) }).noticed(speaks = speaks && (confirmed || expired || asked.sentence != null), takesFocus = confirmed && takesFocus),
                     // only the values may be cut here: the sentence that counts must be there to its last word
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = if (wraps) 3 else 1, overflow = TextOverflow.Ellipsis,
                 )
             }
             if (confirmed) Working()
             else {
-                IconButton(onCancel) { Icon(Icons.Outlined.Close, stringResource(if (expired) R.string.preview_close else R.string.preview_cancel)) }
-                FilledIconButton(onConfirm, Modifier.untouchable(!settled), enabled = !expired) { Icon(Icons.Outlined.Check, stringResource(R.string.preview_confirm)) }
+                IconButton(onCancel) { Icon(Icons.Outlined.Close, stringResource(if (expired) R.string.preview_close else if (asked.conflicts != null) R.string.draft_discard else R.string.preview_cancel)) }
+                if (asked.conflicts != null) FilledIconButton(onPropose, Modifier.untouchable(!settled)) { Icon(Icons.Outlined.Refresh, stringResource(R.string.draft_propose_again)) }
+                else FilledIconButton(onConfirm, Modifier.untouchable(!settled), enabled = !expired) { Icon(Icons.Outlined.Check, stringResource(R.string.preview_confirm)) }
             }
         }
         // never cut, because whoever ticks here has to know it as well; it scrolls where even the strip has too little room

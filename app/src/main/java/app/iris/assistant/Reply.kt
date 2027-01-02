@@ -11,6 +11,8 @@ data class Reply(
     val spoken: String? = null,
     /** The [card] says it all: no text bubble is shown (the spoken text still plays). */
     val quiet: Boolean = false,
+    /** There is nothing to write because the screen says it: no filler in place of the missing text. */
+    val shown: Boolean = false,
     /** The language to read [spoken] in when it is not the phone's (German subject names under an English phone). */
     val spokenLanguage: String? = null,
     /** Stored interpretations for explicit UI selection; labels are never submitted as new utterances. */
@@ -36,6 +38,8 @@ data class Reply(
     val expectsReply: Boolean = false,
     /** What the user said while Iris worked and nobody answered, oldest first. It is a request of its own now. */
     val unheard: List<String> = emptyList(),
+    /** A line of its own below the answer: what became of a draft, with the way back where there is one. */
+    val rebuilt: app.iris.draft.RebuildNotice? = null,
 ) {
     /** The answer in words, wherever only one text is kept: [text], or the [question] or the notice of a stop when it is all there was. */
     val told: String get() = text.ifBlank { question ?: (card as? ChatCard.Stopped)?.told.orEmpty() }

@@ -2,6 +2,7 @@ package app.iris.ui.preview
 
 import android.content.Context
 import app.iris.agent.AgentResult
+import app.iris.draft.DraftConflicts
 import app.iris.local.LocalFormat
 import app.iris.skills.ClockFormat
 import java.time.Instant
@@ -21,7 +22,7 @@ internal enum class PanelPhase {
 }
 
 /** The [question] in the panel; [expired]: the core said so. */
-internal data class PanelQuestion(val question: AgentResult.Question, val expired: Boolean = false) {
+internal data class PanelQuestion(val question: AgentResult.Question, val expired: Boolean = false, /** What stood in the way of the last yes to this draft. */ val conflicts: DraftConflicts? = null) {
     val phase: PanelPhase get() = when {
         expired -> PanelPhase.EXPIRED
         question.confirmed -> PanelPhase.CONFIRMED

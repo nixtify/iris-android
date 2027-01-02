@@ -55,12 +55,13 @@ class ListTurnTest {
     @Test fun deletingAsksAndCanBeTakenBack() {
         lists.fill("Milch", "Brot", "Eier")
         fun asks() {
-            model.calls("list_delete_items" to JSONObject().put("ids", JSONArray(listOf(lists.named("Milch"), lists.named("Brot")))))
-            assertEquals("Soll ich „Milch“, „Brot“ löschen?", assistant.say("Milch und Brot können weg").told.substringBefore("?") + "?")
+            model.calls("list_delete_items" to JSONObject().put("ids", JSONArray(listOf(lists.named("Milch"), lists.named("Brot"))))); model.says("Sollen sie weg?")
+            val asked = assistant.say("Milch und Brot können weg").question.orEmpty()
+            assertTrue(asked, "2 " in asked && "Milch" in asked && "Brot" in asked)
         }
-        asks(); model.says("Gut, sie bleiben."); assistant.say("Nein")
+        asks(); model.decides("no"); model.says("Gut, sie bleiben."); assistant.say("Nein")
         assertEquals(3, lists.titles().size)
-        asks(); model.decides("yes", "list.delete_items"); model.says("Weg."); assistant.say("Ja, löschen")
+        asks(); model.decides("yes", "entry.draft"); model.says("Weg."); assistant.say("Ja, löschen")
         assertEquals(listOf("Eier"), lists.titles())
         model.calls("entry_undo" to JSONObject()); model.says("Wieder da."); assistant.say("Nimm das zurück")
         assertEquals(setOf("Milch", "Brot", "Eier"), lists.titles().toSet())

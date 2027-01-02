@@ -535,13 +535,13 @@ Wort** zusammen, nie Farbe allein (WCAG 1.4.1, Farbsehschwäche):
 | geändert | `~` | `tertiaryContainer` / `onTertiaryContainer` | Unterzeile "Titel war …" bzw. alter Text durchgestrichen, neuer darunter |
 | verschoben | `↕` | `secondaryContainer` / `onSecondaryContainer` | Unterzeile "aus „Ordner“" |
 | zusammengeführt | `→` | `secondaryContainer` / `onSecondaryContainer` | Unterzeile "in „Zielnotiz“"; zählt nicht als entfernt, solange der Text wörtlich erhalten bleibt (ADR 0009) |
-| schon erledigt | `✓` | `surfaceContainerHigh` / `onSurfaceVariant` | was im selben Auftrag schon lief, etwa ein Timer; eigener Abschnitt "Schon erledigt" unter dem Baum |
+| schon erledigt | `✓` | `surfaceContainerHighest` / `onSurfaceVariant` (eine Stufe über dem Grund des Panels) | was im selben Auftrag schon lief, etwa ein Timer; eigener Abschnitt "Schon erledigt" unter dem Baum |
 
 Material 3 hat keine Erfolgsfarbe, deshalb Grün über `orionTonal`: HSL-Helligkeit der Fläche 0,88 und der Schrift 0,30
-in hell, 0,26 und 0,82 in dunkel (`orionTonal` in `OrionPrimitives.kt`). Die Zeilenfläche ist die Farbe mit 55 %
-Deckkraft, das Zeichen sitzt in einem
-22-dp-Kreis in voller Farbe, der mit der Schriftgröße mitwächst. 2.2 prüft den Kontrast von Text zu Fläche mit
-mindestens 4,5 : 1 in hell, dunkel und AMOLED im Test.
+in hell, 0,26 und 0,82 in dunkel (`orionTonal` in `OrionPrimitives.kt`). Bei "neu" ist die Schrift zu 30 % Richtung
+`onSurface` gezogen, sonst steht sie in hell bei 4,0 : 1. Die Zeilenfläche ist die Farbe mit 55 % Deckkraft, das Zeichen
+sitzt in einem 22-dp-Kreis in voller Farbe, der mit der Schriftgröße mitwächst. 2.2 prüft den Kontrast von Text zu
+Fläche mit mindestens 4,5 : 1 in hell, dunkel und AMOLED im Test.
 
 Aufbau: oben Zähler-Chips ("+ 2 neu", "− 1 entfernt" …), dann der Baum mit 20 dp Einzug je Ebene. Unveränderte
 Einträge fallen zu einer Zeile "12 unverändert" zusammen. Ab 50 Änderungen zeigt die Liste Gruppen pro Ordner, die
@@ -549,7 +549,7 @@ sich aufklappen. Für TalkBack liest jede Zeile Art, Titel und Zusatz: "Verschob
 
 **Bewegung beim Verschieben** [neu: 2.2]: Beim Öffnen der Vorschau gleiten verschobene Einträge einmal von ihrem alten
 an ihren neuen Platz (`Modifier.animateItem` mit `defaultSpatialSpec`, gestaffelt 45 ms wie `orionReveal`, höchstens
-acht Einträge), neue blenden ein und wachsen, entfernte bleiben durchgestrichen stehen. Mit reduzierter Bewegung:
+acht Einträge; von denen, die nach unten ziehen, der unterste zuerst, damit keiner über einen anderen läuft), neue blenden ein und wachsen, entfernte bleiben durchgestrichen stehen. Mit reduzierter Bewegung:
 Überblenden, die Unterzeile "aus …" trägt die Information.
 
 ## 8. Bewegung
