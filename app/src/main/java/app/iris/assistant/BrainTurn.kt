@@ -5,6 +5,8 @@ import app.iris.agent.AiConsent
 import app.iris.brain.BrainRuntime
 import app.iris.brain.Understanding
 import app.iris.log.IrisLog
+import app.iris.skills.localized
+import com.anisync.android.R
 import java.time.LocalDate
 import java.util.Locale
 import org.stypox.dicio.iris.agent.Situation
@@ -107,7 +109,7 @@ internal class BrainTurn(
                 val frame = Carry.apply(FrameBuilder.fill(FrameBuilder.build(act.label, text, today, heads), dialog), dialog)
                 log.netPlan = "Run ${act.label}"
                 // Uncertain choices have already returned above; this path runs the selected function once.
-                frames.runStep(frame, text, lang, locale, say) ?: Reply((if (de) "Das Netz hat „${act.label}“ erkannt, dafür kann ich noch nichts ausführen." else "The network recognised “${act.label}”, but I cannot run that yet."), ok = false)
+                frames.runStep(frame, text, lang, locale, say) ?: Reply(context.localized(locale).getString(R.string.brain_nothing_fits), ok = false)
             }
         }
     }

@@ -48,7 +48,8 @@ class AgentQuestionLogTest {
 
     /** [lines] lines were kept, and none holds one of the [words]. */
     private fun kept(lines: Int, vararg words: String) {
-        val log = ConversationLog.read(context).map { it.json().toString() }
+        // without the time of each line: its digits can hold a word like "4712" by chance
+        val log = ConversationLog.read(context).map { line -> line.json().apply { remove("t") }.toString() }
         assertEquals(lines, log.size)
         assertEquals(emptyList<String>(), log.filter { line -> words.any { it in line } })
     }
