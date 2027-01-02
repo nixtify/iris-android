@@ -96,9 +96,9 @@
     <string name="integrations_guide_step">Step %1$d</string>
     <string name="integrations_guide_paste">Paste the token you copied. It stays on this phone.</string>
     <string name="integrations_guide_port">Port</string>
-    <string name="integrations_guide_port_desc">Metrolist shows the port on the same page. It is %1$d unless you changed it.</string>
+    <string name="integrations_guide_port_desc">%1$s shows the port on the same page. It is %2$d unless you changed it.</string>
     <string name="integrations_guide_bad_port">A port is a number from 1 to 65535.</string>
-    <string name="integrations_guide_closed">Metrolist does not answer. Is the app open, and are both switches on?</string>
+    <string name="integrations_guide_closed">%1$s does not answer. Is the app open, and are both switches on?</string>
     <plurals name="integrations_no_room">
         <item quantity="one">One action that is on no longer fits into a request. Switch off others that you do not need.</item>
         <item quantity="other">%1$d actions that are on no longer fit into a request. Switch off others that you do not need.</item>

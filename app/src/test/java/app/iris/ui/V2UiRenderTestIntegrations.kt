@@ -237,7 +237,7 @@ class V2UiRenderTestIntegrations {
         compose.onNode(hasText(words(R.string.integrations_connect)) and hasClickAction()).assertIsNotEnabled()
         core.answer = FakeMcp.fault("unreachable"); type(R.string.integrations_token, "example-token")
         tap(words(R.string.integrations_connect)); until { book.get("metrolist")?.fault != null && model.state.value.checking.isEmpty() }
-        shown(words(R.string.integrations_guide_closed)); picture("metrolist-closed"); assertEquals(GUIDE, page)
+        shown(words(R.string.integrations_guide_closed, "Metrolist")); picture("metrolist-closed"); assertEquals(GUIDE, page)
         // the other app is open now and uses another port; the token is still there
         core.answer = FakeMcp.found("metrolist", *songs)
         compose.onNode(hasText("8765") and hasSetTextAction()).performTextReplacement("8766")
@@ -246,6 +246,18 @@ class V2UiRenderTestIntegrations {
         assertEquals(listOf(Use.ASK, Use.ASK, Use.OFF, Use.OFF), book.get("metrolist")!!.tools.map { it.use })
         shown(words(R.string.integrations_known_first, "Metrolist"))
         page = null; settle(); compose.onNodeWithText(words(R.string.integrations_metrolist_desc)).assertDoesNotExist()
+    }
+
+    @Test fun theGuideTakesOverWhatWasAddedByHand() {
+        val there = "http://127.0.0.1:8765/mcp"
+        book.add("Musik", there, "wrong-token"); core.answer = FakeMcp.fault("unauthorized"); McpLink(book, core).check("musik")
+        core.answer = FakeMcp.found("musik", *songs); open(); tap("Metrolist")
+        type(R.string.integrations_token, "example-token"); tap(words(R.string.integrations_connect)); until { page == "musik" }
+        assertEquals("example-token", book.at(there)?.second)
+        book.load().single().integration.run {
+            assertEquals(listOf("Musik", "metrolist", listOf("music")), listOf(name, app, with))
+            assertEquals(listOf(Use.ASK, Use.ASK, Use.OFF, Use.OFF), tools.map { it.use })
+        }
     }
 
     @Test fun removingAsksFirst() {

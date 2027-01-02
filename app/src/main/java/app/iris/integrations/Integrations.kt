@@ -60,14 +60,14 @@ class Integrations internal constructor(private val file: AtomicFile, private va
         return sealing { write(entries() + Entry(new, clean?.let { seal(new, it) }), new.id) }.also(::count)
     }
 
-    /** Changes name and address. A blank [token] keeps the old one, but only for the server it was entered for. */
-    @Synchronized fun edit(id: String, name: String, address: String, token: String): Kept {
+    /** Changes name and address. A blank [token] keeps the old one, but only for the server it was entered for. With [app] it becomes that app. */
+    @Synchronized fun edit(id: String, name: String, address: String, token: String, app: KnownApp? = null): Kept {
         val url = when (val read = ServerAddress.read(address)) { is ServerAddress.Fine -> read.url; is ServerAddress.Faulty -> return Kept.BadAddress(read.fault) }
         val old = entry(id) ?: return Kept.NotWritten
         if (entries().any { it !== old && it.integration.url == url }) return Kept.Twice
         val same = ServerAddress.sameServer(old.integration.url, url)
         val clean = if (token.isBlank()) (if (same) open(old) else null) else readToken(token) ?: return Kept.BadToken
-        val new = old.integration.copy(name = name.trim()).movedTo(url)
+        val new = old.integration.copy(name = name.trim()).movedTo(url).let { if (app == null) it else it.copy(app = app.id, with = app.with) }
         // a token that can no longer be opened stays as it is, so that the page goes on asking for it
         return sealing { replace(old, Entry(new, clean?.let { seal(new, it) } ?: old.token.takeIf { same })) }.also(::count)
     }

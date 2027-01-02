@@ -74,12 +74,12 @@ internal fun knownAppIcon(app: KnownApp): ImageVector = when (app) { KnownApp.ME
 fun AppGuideScreen(app: KnownApp, onBackClick: () -> Unit, onDone: (id: String) -> Unit, viewModel: IntegrationsViewModel, modifier: Modifier = Modifier) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val listed = state.known(app)
-    val known = listed?.integration
-    var port by rememberSaveable { mutableStateOf(known?.url?.toHttpUrlOrNull()?.port?.toString() ?: app.port.toString()) }
+    var port by rememberSaveable { mutableStateOf(state.known(app, app.port)?.integration?.url?.toHttpUrlOrNull()?.port?.toString() ?: app.port.toString()) }
     /** The user sent the form off here; what an earlier check said is not about it. */
     var sent by rememberSaveable { mutableStateOf(false) }
     val number = port.toIntOrNull()?.takeIf { it in 1..65535 }
+    val listed = state.known(app, number ?: app.port)
+    val known = listed?.integration
     val checking = known != null && known.id in state.checking
     // another port may be another app: the kept token does not go there
     val stays = listed?.token == TokenState.KEPT && number != null && ServerAddress.sameServer(listed.integration.url, app.address(number))
@@ -94,7 +94,7 @@ fun AppGuideScreen(app: KnownApp, onBackClick: () -> Unit, onDone: (id: String) 
         bottom = {
             ConnectBar(enabled = number != null && !checking && (viewModel.token.isNotBlank() || stays), checking) {
                 sent = true
-                viewModel.onAction(if (known == null) IntegrationsAction.Add(app.label, app.address(number!!), app) else IntegrationsAction.Edit(known.id, known.name, app.address(number!!)))
+                viewModel.onAction(if (known == null) IntegrationsAction.Add(app.label, app.address(number!!), app) else IntegrationsAction.Edit(known.id, known.name, app.address(number!!), app))
             }
         },
     ) {
@@ -112,7 +112,7 @@ fun AppGuideScreen(app: KnownApp, onBackClick: () -> Unit, onDone: (id: String) 
                     else -> known?.fault?.let(::faultHelp)
                 }
                 Text(
-                    if (fault != null) stringResource(fault) else stringResource(if (stays && viewModel.token.isBlank()) R.string.integrations_token_stays else R.string.integrations_guide_paste) + " " + stringResource(R.string.integrations_guide_port_desc, app.port),
+                    if (fault != null) stringResource(fault, app.label) else stringResource(if (stays && viewModel.token.isBlank()) R.string.integrations_token_stays else R.string.integrations_guide_paste) + " " + stringResource(R.string.integrations_guide_port_desc, app.label, app.port),
                     Modifier.padding(horizontal = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
                     style = MaterialTheme.typography.bodySmall, color = if (fault != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
