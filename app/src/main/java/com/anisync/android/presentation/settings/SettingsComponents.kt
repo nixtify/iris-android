@@ -9,6 +9,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
@@ -44,6 +45,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Extension
+import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Mood
@@ -94,6 +96,7 @@ private val SettingsLooks = listOf(
     SettingsLook("voice", R.string.voice_title, R.string.voice_desc, Icons.Outlined.RecordVoiceOver, OrionAccent.Orange, MaterialShapes.Sunny),
     SettingsLook("ai", R.string.ai_title, R.string.ai_desc, Icons.Outlined.AutoAwesome, OrionAccent.Green, MaterialShapes.Gem),
     SettingsLook("services", R.string.services_title, R.string.services_desc, Icons.Outlined.Extension, OrionAccent.Pink, MaterialShapes.Cookie6Sided),
+    SettingsLook("integrations", R.string.integrations_title, R.string.integrations_desc, Icons.Outlined.Hub, OrionAccent.Indigo, MaterialShapes.Clover8Leaf),
     SettingsLook("persona", R.string.persona_title, R.string.persona_desc, Icons.Outlined.Mood, OrionAccent.Fuchsia, MaterialShapes.Puffy),
     SettingsLook("memory", R.string.memory_title, R.string.memory_desc, Icons.Outlined.Psychology, OrionAccent.Teal, MaterialShapes.Pentagon),
     SettingsLook("favorites", R.string.fav_title, R.string.fav_desc, Icons.Outlined.Star, OrionAccent.Yellow, MaterialShapes.SoftBurst),
@@ -394,7 +397,7 @@ fun SplitToggleSettingsItem(
                 modifier = Modifier.padding(16.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Switch(checked = checked, onCheckedChange = onCheckedChange, colors = appSwitchColors())
+                Switch(checked = checked, onCheckedChange = onCheckedChange, modifier = Modifier.semantics { contentDescription = title }, colors = appSwitchColors())
             }
         }
     }
