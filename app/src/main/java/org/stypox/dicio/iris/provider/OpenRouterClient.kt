@@ -35,12 +35,14 @@ class OpenRouterClient(client: OkHttpClient = OkHttpClient.Builder().callTimeout
         return body
     }
 
-    suspend fun complete(apiKey: String?, body: String, endpoint: String = OpenRouterProtocol.ENDPOINT): String {
+    /** [answered] gets the whole answer, also one that is no text for the user. */
+    suspend fun complete(apiKey: String?, body: String, endpoint: String = OpenRouterProtocol.ENDPOINT, answered: (String) -> Unit = {}): String {
         val request = Request.Builder().url(endpoint)
             .apply { if (apiKey != null) header("Authorization", "Bearer $apiKey") }
             .header("X-Title", "Iris") // optional attribution header documented by OpenRouter; contains no user data
             .post(body.toRequestBody("application/json".toMediaType())).build()
         val (code, text, retryAfter) = execute(request)
+        answered(text)
         return OpenRouterProtocol.parseResponse(code, text, retryAfter)
     }
 

@@ -16,6 +16,7 @@ import app.iris.local.LocalStore
 import app.iris.local.Phone.exactAlarms
 import app.iris.local.Phone.onAndroid
 import app.iris.local.ReminderScheduler
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -133,6 +134,25 @@ class AgentAlarmTest {
             assistant.say("Stell den Wecker")
             assertEquals("$tool $args", Clocks.TWO, sent()?.`package`)
         }
+    }
+
+    /** Without a model: a clock app takes one alarm, so two times set none and that is said. As reminders both are kept, and the clock app gets neither. */
+    @Test fun twoTimesInOneSentence() {
+        val store = LocalStore(context)
+        fun kept() = store.all(EntryKind.REMINDER)
+        kept().forEach { store.delete(it.id) }
+        model.online(false)
+        for (sentence in listOf("Weck mich um 7 und um 8", "Weck mich jeden Tag um 7 und um 8 Uhr")) {
+            val told = assistant.say(sentence).told
+            assertTrue(told, "nichts geändert" in told)
+            assertNull(sentence, sent())
+            assertEquals(sentence, 0, kept().size)
+        }
+        assistant.say("Erinnere mich jeden Tag um 7 und um 19 Uhr an Tabletten")
+        assertEquals(setOf(7, 19), kept().map { Instant.ofEpochMilli(it.dueAt!!).atZone(ZoneId.systemDefault()).hour }.toSet())
+        assertEquals(listOf("Tabletten", "Tabletten"), kept().map { it.title })
+        assertNull(sent())
+        kept().forEach { store.delete(it.id) }
     }
 
     // --- the words ---

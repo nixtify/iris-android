@@ -41,4 +41,26 @@ class SubjectMatchTest : StringSpec({
         SubjectMatch.find("Habe ich morgen ev. Sport?", listOf("Ev. Religion", "Sport")) shouldBe "Sport"
         SubjectMatch.matches("Sport", "Kath. Religion") shouldBe false
     }
+
+    "a subject is found by any of the ones it joins" {
+        for ((asked, subject) in listOf(
+            "Wann habe ich Recht?" to "Wirtschaft und Recht", "Wann habe ich Wirtschaft?" to "Wirtschaft und Recht", "Hausaufgaben in Wirtschaft" to "Politik/Wirtschaft",
+            "Habe ich morgen Werken?" to "Kunst & Werken", "Wann ist Ethik?" to "Ev. Religion/Ethik", "Wann habe ich Kunst?" to "Bildende Kunst", "Hausaufgaben in Zeichnen" to "Technisches Zeichnen",
+        )) {
+            SubjectMatch.find(asked, listOf("Deutsch", subject, "Mathematik")) shouldBe subject
+            SubjectMatch.matches(subject, asked) shouldBe true
+        }
+        // two confessions in one lesson, and either names it
+        SubjectMatch.matches("Ev./Kath. Religion", "katholische Religion") shouldBe true
+        SubjectMatch.matches("Ev./Kath. Religion", "orthodoxe Religion") shouldBe false
+    }
+
+    "a word beside the subject is not the subject" {
+        SubjectMatch.matches("Englisch Grundkurs", "Mathe Grundkurs") shouldBe false
+        SubjectMatch.matches("Wirtschaft und Recht", "Mathe und Deutsch") shouldBe false
+        SubjectMatch.find("wie wird das Wetter und der Verkehr", listOf("Wirtschaft und Recht", "Bildende Kunst")) shouldBe null
+        // the subject of that name comes before one that only holds it
+        val both = listOf("Natur und Technik", "Technik")
+        for (subjects in listOf(both, both.reversed())) SubjectMatch.find("Hausaufgaben in Technik", subjects) shouldBe "Technik"
+    }
 })
