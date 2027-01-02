@@ -112,10 +112,11 @@ internal class FakeModel(private val context: Context) {
     fun fails(status: Int) = then { respond(it, status, """{"error":{"message":"no"}}""") }
     fun isUnreachable() = then { throw IOException("no route") }
 
-    /** The model does not answer until the request is cancelled; [arrived] opens when the request is there. */
-    fun hangs(arrived: CountDownLatch) = then { chain ->
+    /** The model does not answer until the request is cancelled; [arrived] opens when the request is there, [cancelled] when it is gone. */
+    fun hangs(arrived: CountDownLatch, cancelled: CountDownLatch? = null) = then { chain ->
         arrived.countDown()
         while (!chain.call().isCanceled()) Thread.sleep(5)
+        cancelled?.countDown()
         throw IOException("Canceled")
     }
 

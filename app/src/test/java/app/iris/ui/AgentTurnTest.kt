@@ -14,6 +14,7 @@ import app.iris.capabilities.HiltTestApp
 import app.iris.assistant.Assistant
 import app.iris.assistant.ChatCard
 import app.iris.assistant.Remedy
+import app.iris.lists.ListFixtures
 import app.iris.local.EntryKind
 import app.iris.local.LocalStore
 import app.iris.local.Phone.allowNotifications
@@ -39,13 +40,15 @@ import org.stypox.dicio.iris.provider.IrisCloudPreferences
 class AgentTurnTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)
+    private val lists = ListFixtures(context)
+    private val shelf = app.iris.notes.NoteFixtures(context)
     private val model = FakeModel(context)
     private lateinit var assistant: Assistant
     private val tomorrow = LocalDate.now().plusDays(1)
 
     @Before fun setUp() {
         Locale.setDefault(Locale.GERMAN)
-        EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }
+        EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }; shelf.clear()
         allowNotifications(context)
         model.connect()
         assistant = Assistant(context)
@@ -72,10 +75,10 @@ class AgentTurnTest {
 
     @Test fun twoThingsAtOnceAreBothDoneAndBothShown() {
         FakeCalendar({}, FakeCalendar.event("Zahnarzt", tomorrow, 15, 16)).install(context)
-        model.calls("calendar_show" to args("date" to "$tomorrow"), "list_add" to args("list" to "Einkaufsliste", "items" to JSONArray(listOf("Milch", "Eier"))))
+        model.calls("calendar_show" to args("date" to "$tomorrow"), "list_add" to ListFixtures.added("Einkaufsliste", "Milch", "Eier"))
         model.says("Morgen ist der Zahnarzt, Milch und Eier stehen auf der Liste.")
         val reply = assistant.say("Was steht morgen an, und setz Milch und Eier auf die Einkaufsliste")
-        assertEquals(setOf("Milch", "Eier"), titles(EntryKind.LIST_ITEM).toSet())
+        assertEquals(setOf("Milch", "Eier"), lists.titles().toSet())
         assertEquals(listOf(true, true), model.results().map { it.getBoolean("ok") })
         assertEquals(setOf(ChatCard.Agenda::class, ChatCard.LocalItems::class), (listOf(reply.card!!) + reply.moreCards).map { it::class }.toSet())
     }
@@ -88,7 +91,7 @@ class AgentTurnTest {
     }
 
     @Test fun whatThePhoneAnsweredGoesAlongOnlyWhenItIsNotPrivate() {
-        store.put(app.iris.local.LocalEntry(kind = EntryKind.NOTE, title = "Zahlencode Fahrradschloss"))
+        shelf.add("Zahlencode Fahrradschloss")
         AiMode.choose(context, Mode.BALANCED)
         assistant.say("Zeig meine Notizen")
         assertTrue("the phone answers this one itself: ${assistant.lastLogNote()}", model.asked.isEmpty())
@@ -124,7 +127,7 @@ class AgentTurnTest {
         context.getSharedPreferences("iris-cloud", Context.MODE_PRIVATE).edit().putBoolean("or-consent", true).commit()
         for (sentence in listOf("Setz Brot auf die Einkaufsliste", "Wer hat die Glühbirne erfunden?", "Erzähl mir etwas über Vulkane und stell einen Timer auf 5 Minuten")) assistant.say(sentence)
         assertTrue(model.asked.isEmpty())
-        assertTrue("Brot" in titles(EntryKind.LIST_ITEM))
+        assertTrue("Brot" in lists.titles())
     }
 
     @Test fun theYesIsForTheProviderThatIsChosen() {
@@ -137,29 +140,29 @@ class AgentTurnTest {
     @Test fun thePhoneStepsInWhenTheModelCannotBeReached() {
         model.isUnreachable()
         val quiet = assistant.say("Setz Brot auf die Einkaufsliste")
-        assertEquals(listOf("Brot"), titles(EntryKind.LIST_ITEM))
+        assertEquals(listOf("Brot"), lists.titles())
         assertEquals("this mode promises the phone's answer, so no word about it", null, quiet.notice)
         AiMode.choose(context, Mode.MOSTLY_AI)
         model.isUnreachable()
         val told = assistant.say("Setz Milch auf die Einkaufsliste und danach Eier")
         assertEquals("Dein KI-Server ist gerade nicht erreichbar. Diese Antwort kommt vom Handy.", told.notice)
-        assertTrue("Milch" in titles(EntryKind.LIST_ITEM))
+        assertTrue("Milch" in lists.titles())
     }
 
     @Test fun aFailureTheUserCanFixIsSaidWithTheLocalAnswer() {
         model.fails(401)
         val reply = assistant.say("Setz Brot auf die Einkaufsliste")
-        assertEquals(listOf("Brot"), titles(EntryKind.LIST_ITEM))
+        assertEquals(listOf("Brot"), lists.titles())
         assertTrue(reply.notice, reply.notice!!.contains("hat den Schlüssel abgelehnt"))
         assertEquals(Remedy.AI_SETTINGS, reply.remedy)
     }
 
     /** What was done before the failure is not done a second time by the phone. */
     @Test fun afterAnActionTheFailureItselfIsTheAnswer() {
-        model.calls("list_add" to args("list" to "Einkaufsliste", "items" to JSONArray(listOf("Brot"))))
+        model.calls("list_add" to ListFixtures.added("Einkaufsliste", "Brot"))
         model.isUnreachable()
         val reply = assistant.say("Setz Brot auf die Einkaufsliste")
-        assertEquals(listOf("Brot"), titles(EntryKind.LIST_ITEM))
+        assertEquals(listOf("Brot"), lists.titles())
         assertFalse(reply.ok)
         assertTrue(reply.text, reply.text.startsWith("Dein KI-Server ist gerade nicht erreichbar. Davor erledigt:"))
         assertTrue(reply.card is ChatCard.LocalItems)
@@ -181,7 +184,7 @@ class AgentTurnTest {
     @Test fun anEntryMadeAfterAFailureIsNotTidiedUpOnline() {
         model.isUnreachable()
         assistant.say("Setz Brot auf die Einkaufsliste")
-        assertEquals(listOf("Brot"), titles(EntryKind.LIST_ITEM))
+        assertEquals(listOf("Brot"), lists.titles())
         assertEquals(1, model.asked.size)
     }
 
@@ -190,14 +193,14 @@ class AgentTurnTest {
         AiMode.choose(context, Mode.BALANCED)
         model.online(false)
         assistant.say("Setz Brot auf die Einkaufsliste")
-        assertEquals(listOf("Brot"), titles(EntryKind.LIST_ITEM))
+        assertEquals(listOf("Brot"), lists.titles())
         assertTrue(model.asked.isEmpty())
     }
 
     @Test fun offlineThePhoneAnswersWithoutTryingTheNetwork() {
         model.online(false)
         assistant.say("Setz Brot auf die Einkaufsliste")
-        assertEquals(listOf("Brot"), titles(EntryKind.LIST_ITEM))
+        assertEquals(listOf("Brot"), lists.titles())
         val knowledge = assistant.say("Wer hat die Glühbirne erfunden?")
         assertFalse(knowledge.ok)
         assertTrue(knowledge.text, knowledge.text.contains("kein Internet"))

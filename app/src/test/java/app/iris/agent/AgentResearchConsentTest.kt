@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import app.iris.agent.host.HostActions
 import app.iris.agent.host.HostTurn
+import app.iris.capabilities.HiltTestApp
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.After
@@ -24,7 +25,7 @@ import org.stypox.dicio.iris.provider.IrisCloudPreferences
 
 /** The research AI is another receiver than the assistant AI: a question goes there only when the user agreed to that one too. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class)
+@Config(sdk = [35], application = HiltTestApp::class)
 class AgentResearchConsentTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val model = FakeModel(context)

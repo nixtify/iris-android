@@ -49,7 +49,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -71,6 +70,14 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import app.iris.core.CoreWorkspace
+import app.iris.core.CoreWorkspace.Access
+import app.iris.lists.ItemEditor
+import app.iris.lists.ListBook
+import app.iris.lists.ListsModel
+import app.iris.lists.ListsPage
+import app.iris.lists.OpenedItem
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
 import app.iris.local.LocalStore
@@ -79,22 +86,31 @@ import app.iris.local.RingAccess
 import app.iris.local.RingFinding
 import app.iris.local.RingObstacle
 import app.iris.local.RingOutcome
+import app.iris.notes.Note
+import app.iris.notes.CoreShelf
+import app.iris.notes.NoteEditor
+import app.iris.notes.NoteSaves
+import app.iris.notes.NotesActions
+import app.iris.notes.NotesModel
+import app.iris.notes.NotesView
 import app.iris.ui.library.EditingSaver
 import com.anisync.android.R
 import com.anisync.android.presentation.components.orion.OrionAccent
 import com.anisync.android.presentation.home.cards.ringReason
 import app.iris.ui.header.FrontList
-import app.iris.ui.header.PageHeaderHeight
-import app.iris.ui.header.rememberCollapsibleHeaderState
 import app.iris.ui.library.LibraryFrame
 import app.iris.ui.library.atStart
+import app.iris.ui.library.rememberLibraryHeader
+import app.iris.ui.list.rememberDayWords
 import app.iris.ui.motion.IrisMotion
+import java.time.ZoneId
+import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** The two libraries, each with its two tabs. Grouping is presentation only; the entries share one store. */
+/** The two libraries, each with its two tabs. */
 enum class LibrarySection(val kinds: List<EntryKind>, val title: Int) {
     PLANS(listOf(EntryKind.REMINDER, EntryKind.TIMER), R.string.library_plans),
     NOTES(listOf(EntryKind.LIST_ITEM, EntryKind.NOTE), R.string.library_notes);
@@ -116,8 +132,11 @@ private fun newLabel(kind: EntryKind): Int = when (kind) {
     EntryKind.LIST_ITEM -> R.string.list_add_items
 }
 
-/** The editor that is open: for a new entry of [kind] ([entry] null) or an existing one. [list] presets the list name. */
-internal data class Editing(val kind: EntryKind, val entry: LocalEntry? = null, val list: String = "")
+/**
+ * The editor that is open: for a new entry of [kind], or for the existing [entry], [note] or [item]. [list] is where a new item goes,
+ * [folder] where a new note does. [key] tells this page from the next one for the same thing.
+ */
+internal data class Editing(val kind: EntryKind, val entry: LocalEntry? = null, val list: String = "", val note: Note? = null, val folder: String? = null, val item: OpenedItem? = null, val key: String = UUID.randomUUID().toString())
 
 /** A sequence that would not be heard, to ask what is in its way. */
 private val steppedRing = setOf(RingFinding(EntryKind.TIMER, RingOutcome.SILENT, steps = true))
@@ -126,7 +145,7 @@ private val steppedRing = setOf(RingFinding(EntryKind.TIMER, RingOutcome.SILENT,
 private val NoStart = 0 to 0L
 
 /**
- * What the pages show and what can be done to it. Everything is read once and again whenever the store changes, so a
+ * What the pages of the reminders and the timers show and what can be done to it. Everything is read once and again whenever the store changes, so a
  * tab switch never empties the page, and voice, notification and conversation cards stay in step with this screen.
  */
 @Stable
@@ -151,11 +170,6 @@ internal class LibraryModel(
     /** Raised when a delete failed or was taken back, so a row that already slid away is composed afresh and comes back. */
     var generation by mutableIntStateOf(0)
         private set
-
-    /** List names, the fullest first. */
-    val lists: List<String> by derivedStateOf {
-        of(EntryKind.LIST_ITEM).groupingBy { it.collection }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
-    }
 
     fun of(kind: EntryKind): List<LocalEntry> = entries.filter { it.kind == kind }
 
@@ -188,11 +202,6 @@ internal class LibraryModel(
         if (!scheduled) snackbar.showSnackbar(messages.scheduleFailed)
     }
 
-    fun saveAll(batch: List<LocalEntry>, done: () -> Unit) = change {
-        withContext(Dispatchers.IO) { store.putAll(batch) }
-        done()
-    }
-
     fun delete(entry: LocalEntry) = change(onFailure = { generation++ }) {
         withContext(Dispatchers.IO) { scheduler.cancel(entry); store.delete(entry.id) }
         // A stopped timer is not brought back: its time has moved on.
@@ -203,12 +212,6 @@ internal class LibraryModel(
             // when the page had not read the delete yet, nothing in its list changed, and only the row knows that it slid away
             generation++
         }
-    }
-
-    fun toggle(entry: LocalEntry) = change { withContext(Dispatchers.IO) { store.put(entry.copy(pending = !entry.pending)) } }
-
-    fun clearDone(list: String) = change {
-        withContext(Dispatchers.IO) { of(EntryKind.LIST_ITEM).filter { it.collection == list && !it.pending }.forEach { store.delete(it.id) } }
     }
 
     /** The last chip that was tapped, and when; [NoStart] once its timer was taken back or never came to be, so that the next tap counts. */
@@ -260,6 +263,17 @@ fun LocalLibraryScreen(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: (
     val model = remember { LibraryModel(LocalStore(context), scheduler, scope, snackbar, messages) }
     val changes by LocalStore.changes.collectAsStateWithLifecycle()
     LaunchedEffect(changes) { model.reload() }
+    // Both outlive a turn of the phone, and end with the menu.
+    val browser = viewModel { NotesModel(CoreShelf(context.applicationContext)) }.browser
+    val saves = viewModel { NoteSaves() }
+    val lists = remember {
+        ListsModel(ListBook(context), scope, snackbar, ListsModel.Words(
+            messages.deleted, resources.getString(R.string.list_deleted), messages.undo, resources.getString(R.string.notes_undo_late), resources.getString(R.string.notes_gone), messages.storageError,
+        ))
+    }
+    val coreChanges by CoreWorkspace.changes.collectAsStateWithLifecycle()
+    // Also on every return: what kept the old notes and lists from moving may be over.
+    var returns by remember { mutableIntStateOf(0) }
 
     val section = remember(initialKind) { LibrarySection.forKind(initialKind) }
     var kind by rememberSaveable(initialKind) { mutableStateOf(initialKind) }
@@ -281,14 +295,27 @@ fun LocalLibraryScreen(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: (
         notifications = scheduler.notificationsAllowed(); model.replan()
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        notifications = scheduler.notificationsAllowed(); exact = scheduler.exactAllowed(); ring = scheduler.ringProblem(); battery = access.batteryRestricted(); steps = access.obstacle(steppedRing); model.replan()
+        notifications = scheduler.notificationsAllowed(); exact = scheduler.exactAllowed(); ring = scheduler.ringProblem(); battery = access.batteryRestricted(); steps = access.obstacle(steppedRing); model.replan(); returns++
     }
 
+    var folder by rememberSaveable { mutableStateOf<String?>(null) }
+    val days = rememberDayWords(returns)
+    val notes = if (EntryKind.NOTE !in section.kinds) null else remember(browser, days) {
+        NotesView(browser, NotesActions(onDismiss, onNote = { browser.changes.read(it) }, onNewNote = { editing = Editing(EntryKind.NOTE, folder = it) }), days, ZoneId.systemDefault())
+    }
+    if (notes != null) {
+        LaunchedEffect(coreChanges, returns) { if (browser.folder == null) browser.open(folder) else browser.reload() }
+        browser.folder?.let { LaunchedEffect(it.at.id) { folder = it.at.id } }
+        // it may have taken a while, and something else may be in front by now
+        LaunchedEffect(browser.changes.opened) { browser.changes.takeOpened()?.let { if (editing == null && kind == EntryKind.NOTE) editing = Editing(EntryKind.NOTE, note = it) } }
+    }
+    if (EntryKind.LIST_ITEM in section.kinds) LaunchedEffect(coreChanges, returns) { lists.reload() }
     BackHandler(enabled = editing != null) { editing = null }
 
     val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val front = remember(initialKind) { FrontList { scroll.getValue(kind) } }
-    val header = rememberCollapsibleHeaderState(front, statusBar + PageHeaderHeight.Bar, statusBar + PageHeaderHeight.Open)
+    fun list(of: EntryKind) = if (of == EntryKind.NOTE) browser.list(browser.folder?.at?.id) else scroll.getValue(of)
+    val front = remember(initialKind) { FrontList { list(kind) } }
+    val header = rememberLibraryHeader(front, statusBar, selecting = kind == EntryKind.NOTE && browser.selected != null)
     val slide = AppMotion.rememberOffsetSpatialSpec()
     val fade = AppMotion.rememberEffectsSpec()
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("library-window")) {
@@ -304,33 +331,36 @@ fun LocalLibraryScreen(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: (
             },
             label = "library-page",
         ) { page ->
-            if (page != null) EntryEditor(
+            if (page?.kind == EntryKind.NOTE) NoteEditor(page, isOpen = page == editing, browser, saves, statusBar, onClose = { if (editing == page) editing = null }, onFooter = { saveArea = it })
+            else if (page?.kind == EntryKind.LIST_ITEM) ItemEditor(page.item, page.list, lists, statusBar, onClose = { editing = null }, onSaved = { activeList = it; editing = null }, onFooter = { saveArea = it })
+            else if (page != null) EntryEditor(
                 page = page,
                 title = stringResource(if (page.entry != null) R.string.local_edit else newLabel(page.kind)),
-                lists = model.lists, topInset = statusBar,
+                topInset = statusBar,
                 onBack = { editing = null },
                 onDelete = page.entry?.let { entry -> { editing = null; model.delete(entry) } },
-                onSave = { entry -> model.save(entry, page.entry) { if (entry.kind == EntryKind.LIST_ITEM) activeList = entry.collection; editing = null } },
-                onSaveAll = { batch -> model.saveAll(batch) { activeList = batch.first().collection; editing = null } },
+                onSave = { entry -> model.save(entry, page.entry) { editing = null } },
                 onFooter = { saveArea = it },
             )
             else Box(Modifier.fillMaxSize()) {
                 LibraryFrame(
-                    kinds = section.kinds, kind = kind, open = { of -> model.of(of).count { it.pending } }, header = header, statusBar = statusBar, onBack = onDismiss,
+                    kinds = section.kinds, kind = kind, open = { of -> if (of == EntryKind.LIST_ITEM) lists.open else model.of(of).count { it.pending } }, notes = notes, header = header, statusBar = statusBar, onBack = onDismiss,
                     onKind = { next ->
                         // Never an open header above a list that has been scrolled; above the start of one it stays as it is.
-                        if (!scroll.getValue(next).atStart) header.collapse()
+                        if (!list(next).atStart) header.collapse()
+                        browser.endSelection()
                         kind = next
                     },
                 ) { shown, top ->
-                    LibraryPage(
+                    if (shown == EntryKind.LIST_ITEM) ListsPage(lists, scroll.getValue(shown), top) { editing = Editing(shown, item = it) }
+                    else LibraryPage(
                         kind = shown, model = model, state = scroll.getValue(shown), topPadding = top,
                         notice = planNotice(context, shown, notifications, exact, battery, ring, scheduler, steps.takeIf { model.of(EntryKind.TIMER).any { it.sequence != null } }) { askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) },
-                        onEdit = { entry -> editing = Editing(entry.kind, entry, entry.collection) },
+                        onEdit = { entry -> editing = Editing(entry.kind, entry) },
                     )
                 }
-                ExtendedFloatingActionButton(
-                    onClick = { editing = Editing(kind, list = activeList.ifBlank { model.lists.firstOrNull().orEmpty() }) },
+                if (kind != EntryKind.NOTE && (kind != EntryKind.LIST_ITEM || lists.access == Access.Full)) ExtendedFloatingActionButton(
+                    onClick = { editing = Editing(kind, list = activeList) },
                     // The button takes its name for TalkBack from the icon: Material hides the text from it.
                     icon = { Icon(Icons.Outlined.Add, stringResource(newLabel(kind))) },
                     // "Einträge hinzufügen" in large type is wider than a small phone.

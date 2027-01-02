@@ -14,6 +14,7 @@ import app.iris.agent.host.FakeCalendar
 import app.iris.assistant.Assistant
 import app.iris.assistant.VoiceOutput
 import app.iris.capabilities.HiltTestApp
+import app.iris.lists.ListFixtures
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
 import app.iris.local.LocalStore
@@ -49,6 +50,8 @@ import org.robolectric.shadows.ShadowSpeechRecognizer
 class AgentSpeechTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)
+    private val lists = ListFixtures(context)
+    private val shelf = app.iris.notes.NoteFixtures(context)
     private val model = FakeModel(context)
     private val output = VoiceOutput(context)
     private lateinit var chat: HomeViewModel
@@ -57,7 +60,7 @@ class AgentSpeechTest {
 
     @Before fun setUp() {
         Locale.setDefault(Locale.GERMAN)
-        EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }
+        EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }; shelf.clear()
         model.connect()
         chat = HomeViewModel(SpeechInput(context), Assistant(context), output, context, AppSettings(context))
         until("the engine is asked for") { FakeVoice.last != null }
@@ -122,18 +125,20 @@ class AgentSpeechTest {
     }
     private fun listenToTheEndOf(text: String) { answered(text); listenToTheEnd(); assertEquals(text, voice.heard.joinToString(" ")) }
 
-    @Test fun whatWasHeardStaysWhenANewTextFollowsAnAction() {
+    /** A sentence right before an action stands although nothing follows it, so there is no silence while the action runs. */
+    @Test fun aSentenceBeforeASlowActionIsSaid() {
         val reading = CountDownLatch(1); val goOnReading = CountDownLatch(1)
         FakeCalendar({ reading.countDown(); goOnReading.await(20, TimeUnit.SECONDS) }, FakeCalendar.event("Zahnarzt", LocalDate.now().plusDays(1), 15, 16)).install(context)
         val first = model.writes(); val second = model.writes()
         chat.send("Was habe ich morgen vor?")
-        first.write("Ich sehe **nach**. Einen Moment"); says("Ich sehe nach.")
+        first.write("Ich sehe **nach**."); shows("Ich sehe nach."); goOn()
+        assertNull("it could still go on", voice.now)
         first.calls("calendar_show", JSONObject().put("date", "${LocalDate.now().plusDays(1)}"))
         until("reads the calendar") { reading.count == 0L }
-        assertEquals("Ich sehe nach. Einen Moment", line.text)
+        says("Ich sehe nach.")
+        assertEquals(listOf("Ich sehe nach."), line.said)
         goOnReading.countDown()
         second.write("Um 15 Uhr"); shows("Um 15 Uhr")
-        assertEquals("only what was heard stays", listOf("Ich sehe nach."), line.said)
         second.write(" der Zahnarzt. Mehr nicht."); second.done()
         answered("Um 15 Uhr der Zahnarzt. Mehr nicht.")
         assertEquals("it goes on being said", "Ich sehe nach.", voice.now)
@@ -146,7 +151,8 @@ class AgentSpeechTest {
         assertTrue(model.messages().contains("der Zahnarzt. Mehr nicht."))
     }
 
-    @Test fun whatNobodyHeardIsReplaced() {
+    /** All of it stands in the chat, but the voice does not hold the answer up: of what waits, only the next sentence is still said. */
+    @Test fun theAnswerTakesThePlaceOfWhatStillWaits() {
         FakeCalendar({}, FakeCalendar.event("Zahnarzt", LocalDate.now().plusDays(1), 15, 16)).install(context)
         val first = model.writes(); val second = model.writes()
         chat.send("Was habe ich morgen vor?")
@@ -154,25 +160,22 @@ class AgentSpeechTest {
         first.calls("calendar_show", JSONObject().put("date", "${LocalDate.now().plusDays(1)}"))
         second.write("Der Zahnarzt."); second.done()
         answered("Der Zahnarzt.")
-        assertEquals("the third had not been given to the voice", listOf("Eins ist wahr. Zwei ist wahr."), line.said)
+        assertEquals(listOf("Eins ist wahr. Zwei ist wahr. Drei ist wahr. Vier"), line.said)
         listenToTheEnd()
         assertEquals(listOf("Eins ist wahr.", "Zwei ist wahr.", "Der Zahnarzt."), voice.heard)
     }
 
-    /** After an action the model may begin again with what it said: the sentence stands in the chat once, also while it is written anew. */
-    @Test fun aRepeatedBeginningStandsThereOnce() {
+    /** After an action the model may begin again with what it said: nobody has to hear that twice. */
+    @Test fun aRepeatedBeginningIsSaidOnce() {
         FakeCalendar({}, FakeCalendar.event("Zahnarzt", LocalDate.now().plusDays(1), 15, 16)).install(context)
         val first = model.writes(); val second = model.writes()
         chat.send("Was habe ich morgen vor?")
-        first.write("Ich sehe nach. Einen Moment"); says("Ich sehe nach.")
+        first.write("Ich sehe nach."); shows("Ich sehe nach.")
         first.calls("calendar_show", JSONObject().put("date", "${LocalDate.now().plusDays(1)}"))
-        for (piece in listOf("Ich", " sehe", " nach", ".")) {
-            second.write(piece); goOn()
-            assertTrue("after \"$piece\": ${line.said} ${line.text}", line.said.isEmpty() && line.text.startsWith("Ich sehe nach."))
-        }
-        second.write(" Um 15 Uhr der Zahnarzt."); second.done()
+        says("Ich sehe nach.")
+        for (piece in listOf("Ich", " sehe", " nach", ".", " Um 15 Uhr der Zahnarzt.")) { second.write(piece); goOn() }
+        second.done()
         answered("Ich sehe nach. Um 15 Uhr der Zahnarzt.")
-        assertTrue(line.said.isEmpty())
         listenToTheEnd()
         assertEquals(listOf("Ich sehe nach.", "Um fünfzehn Uhr der Zahnarzt."), voice.heard)
     }
@@ -209,7 +212,7 @@ class AgentSpeechTest {
         val old = model.writes(); val new = model.writes()
         chat.send("Erzähl mir eine lange Geschichte über Vulkane")
         old.write("Es war einmal. Ein"); says("Es war einmal.")
-        chat.send("Was ist die Hauptstadt von Frankreich?")
+        chat.pauseInteraction(); chat.send("Was ist die Hauptstadt von Frankreich?")
         assertNull(voice.now)
         old.write(" Vulkan. Er spuckte. Und")
         new.write("Paris. Das"); says("Paris.")
@@ -242,7 +245,7 @@ class AgentSpeechTest {
         pen.write("Ich setze es drauf. Dann"); says("Ich setze es drauf.")
         pen.breaks()
         until("the phone answers") { !line.working }
-        assertEquals(listOf("Brot"), store.all(EntryKind.LIST_ITEM).map { it.title })
+        assertEquals(listOf("Brot"), lists.titles())
         assertEquals("heard, why the phone answers, its answer", listOf(listOf("Ich setze es drauf."), emptyList(), emptyList()), chat.lines.drop(1).map { it.said })
         assertTrue(chat.lines[2].notice)
         listenToTheEnd()
@@ -252,40 +255,40 @@ class AgentSpeechTest {
 
     /** Who types looks at the screen, where the panel asks. */
     @Test fun whoTypesHearsNoQuestion() {
-        store.put(LocalEntry(kind = EntryKind.NOTE, title = "Zahlencode Fahrradschloss"))
+        shelf.add("Zahlencode Fahrradschloss")
         val pen = model.writes()
         chat.send("Lösch die Notiz mit dem Fahrradschloss")
         pen.write("Die alte Notiz also. Ich frage"); says("Die alte Notiz also.")
-        pen.calls("note_remove", JSONObject().put("text", "Zahlencode Fahrradschloss"))
-        answered("Die alte Notiz also. Ich frage")
-        assertTrue("it stands there already", line.said.isEmpty())
+        pen.calls("note_delete", shelf.named("Zahlencode Fahrradschloss"))
+        until("asks") { !line.working }
+        assertEquals(listOf("Die alte Notiz also. Ich frage") to "", line.said to line.text)
         assertEquals("Die alte Notiz also.", voice.now)
         listenToTheEnd()
         assertEquals(listOf("Die alte Notiz also.", "Ich frage"), voice.heard)
-        assertEquals("note.remove", chat.preview.value?.question?.action)
+        assertEquals("note.delete", chat.preview.value?.question?.action)
     }
 
     /** Cut off in the middle, the question still stands in the panel, so it can be answered. */
     @Test fun aQuestionThatWasCutOffStandsInThePanel() {
-        store.put(LocalEntry(kind = EntryKind.NOTE, title = "Zahlencode Fahrradschloss"))
-        model.calls("note_remove" to JSONObject().put("text", "Zahlencode Fahrradschloss"))
+        shelf.add("Zahlencode Fahrradschloss")
+        model.calls("note_delete" to shelf.named("Zahlencode Fahrradschloss"))
         hears("Lösch die Notiz mit dem Fahrradschloss")
         until("asks") { voice.now?.startsWith("Soll ich") == true }
         chat.pauseInteraction(); goOn()
         assertNull(voice.now)
-        assertEquals("note.remove", chat.preview.value?.question?.action)
-        model.decides("yes", "note.remove"); model.says("Ist gelöscht.")
-        chat.send("Ja, löschen"); answered("Ist gelöscht.")
-        assertTrue(store.all(EntryKind.NOTE).isEmpty())
+        assertEquals("note.delete", chat.preview.value?.question?.action)
+        model.decides("yes", "note.delete"); model.says("Ist gelöscht.")
+        chat.send("Ja, Notiz löschen"); answered("Ist gelöscht.")
+        assertTrue(shelf.texts().isEmpty())
     }
 
     /** Iris asks something back: the microphone opens by itself, but not while she still speaks. */
     @Test fun theMicrophoneWaitsForTheLastSentence() {
-        store.put(LocalEntry(kind = EntryKind.NOTE, title = "Zahlencode Fahrradschloss"))
+        shelf.add("Zahlencode Fahrradschloss")
         val pen = model.writes()
         val first = hears("Lösch die Notiz mit dem Fahrradschloss")
         pen.write("Die alte Notiz also. Ich frage"); says("Die alte Notiz also.")
-        pen.calls("note_remove", JSONObject().put("text", "Zahlencode Fahrradschloss"))
+        pen.calls("note_delete", shelf.named("Zahlencode Fahrradschloss"))
         until("asks") { chat.lines.none { it.working } }
         goOn(); assertTrue("she still speaks", first === ShadowSpeechRecognizer.getLatestSpeechRecognizer())
         voice.finishes(); goOn(); assertEquals("Ich frage", voice.now)
@@ -301,7 +304,7 @@ class AgentSpeechTest {
         chat.toggleListening { }
         assertNull(voice.now)
         until("listens at once") { second !== ShadowSpeechRecognizer.getLatestSpeechRecognizer() }
-        assertEquals(listOf("Es war einmal."), line.said)
+        assertEquals("she goes on writing, only the voice is quiet", "Es war einmal. Ein" to true, line.text to line.working)
     }
 
     @Test fun withoutAnEngineTheTextGoesOnAlone() {
@@ -331,23 +334,55 @@ class AgentSpeechTest {
         val written = AgentText(); val scope = MainScope()
         val reading = output.follow(written)
         scope.launch { reading.run() }
-        written.write("Morgen ist Mathe. Da")
+        written.write(1, "Morgen ist Mathe. Da")
         ShadowLooper.idleMainLooper()
         assertEquals("no time has passed", "Morgen ist Mathe.", voice.now)
-        // the core replaces the text: only what is new in it is said
-        written.write("Morgen ist Mathe. Danach Bio. Und"); written.write("Morgen ist Mathe. Danach Kunst. Und")
-        ShadowLooper.idleMainLooper()
-        assertTrue("it stands in the new text", reading.shown.value.said.isEmpty())
+        written.write(1, "Morgen ist Mathe. Danach Bio. Und"); written.write(1, "Morgen ist Mathe. Danach Bio. Und Kunst.")
         listenToTheEnd()
-        assertEquals(listOf("Morgen ist Mathe.", "Danach Kunst."), voice.heard)
+        assertEquals(listOf("Morgen ist Mathe.", "Danach Bio."), voice.heard)
+        // that breaks off: what was heard of it stays, and the next text says it again without being heard twice
+        written.drop(); ShadowLooper.idleMainLooper()
+        assertEquals(listOf("Morgen ist Mathe. Danach Bio."), reading.shown.value.said.map { it.text })
+        written.write(2, "Morgen ist Mathe. Danach Bio. Dann Sport. Und"); listenToTheEnd()
+        assertEquals(listOf("Morgen ist Mathe.", "Danach Bio.", "Dann Sport."), voice.heard)
         // the same words at another place are another sentence
         voice.heard.clear()
-        written.write("Achtung: Morgen ist Mathe. Danach Sport. Und")
+        written.write(3, "Achtung: Morgen ist Mathe. Danach Sport. Und")
         ShadowLooper.idleMainLooper()
-        assertEquals(listOf("Morgen ist Mathe. Danach Kunst."), reading.shown.value.said)
         listenToTheEnd()
         assertEquals(listOf("Achtung:", "Morgen ist Mathe.", "Danach Sport."), voice.heard)
         scope.cancel()
+    }
+
+    /** Where the answer is there before the sentence got to the voice, the answer is what counts. Two that got there are both said. */
+    @Test fun aSentenceBeforeAnActionThatIsDoneAtOnceIsNotSaid() {
+        for (instantly in listOf(true, false)) {
+            voice.heard.clear()
+            val written = AgentText(); val scope = MainScope(); val reading = output.follow(written)
+            scope.launch { reading.run() }
+            ShadowLooper.idleMainLooper()
+            written.stands(1, "Ich sehe nach."); written.stands(3, "Der Kalender ist da.")
+            if (!instantly) ShadowLooper.idleMainLooper()
+            assertEquals("in quick succession they share a bubble", listOf("Ich sehe nach. Der Kalender ist da."), reading.end("Um drei. Mehr nicht.", "Um drei. Mehr nicht.", null).map { it.text })
+            listenToTheEnd()
+            assertEquals((if (instantly) emptyList() else listOf("Ich sehe nach.", "Der Kalender ist da.")) + listOf("Um drei.", "Mehr nicht."), voice.heard)
+            scope.cancel()
+        }
+    }
+
+    /** Iris asks something in passing: whoever talks with her can answer at once. Whoever types is not listened to. */
+    @Test fun aQuestionAtTheEndOpensTheMicrophone() {
+        model.says("Paris. Willst du mehr wissen?")
+        val ear = hears("Was ist die Hauptstadt von Frankreich?")
+        until("answers") { chat.lines.size == 2 && !line.working }
+        assertTrue("not while she speaks", ear === ShadowSpeechRecognizer.getLatestSpeechRecognizer())
+        listenToTheEnd()
+        until("listens") { ear !== ShadowSpeechRecognizer.getLatestSpeechRecognizer() }
+        val second = ShadowSpeechRecognizer.getLatestSpeechRecognizer()
+        model.says("Gern."); second.understands("Nein, danke"); until("answers") { chat.lines.size == 4 && !line.working }; listenToTheEnd()
+        assertTrue("she asked nothing", second === ShadowSpeechRecognizer.getLatestSpeechRecognizer())
+        model.says("Paris. Noch etwas?"); chat.send("Und noch einmal?"); answered("Paris. Noch etwas?"); listenToTheEnd()
+        assertTrue(second === ShadowSpeechRecognizer.getLatestSpeechRecognizer())
     }
 
     /** The microphone and the next line wait for the end of the turn. */
@@ -357,8 +392,8 @@ class AgentSpeechTest {
             val written = AgentText(); val reading = output.follow(written)
             val turn = scope.launch { reading.run() }
             ShadowLooper.idleMainLooper()
-            if (begun) { written.write("Gut."); ShadowLooper.idleMainLooper() }
-            assertEquals(emptyList<String>(), reading.end("", "", null))
+            if (begun) { written.write(1, "Gut."); written.drop(); ShadowLooper.idleMainLooper() }
+            assertEquals(emptyList<String>(), reading.end("", "", null).map { it.text })
             ShadowLooper.idleMainLooper()
             assertTrue("begun=$begun", turn.isCompleted)
             assertNull(voice.now)

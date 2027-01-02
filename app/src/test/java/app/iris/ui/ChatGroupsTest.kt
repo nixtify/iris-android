@@ -40,7 +40,7 @@ class ChatGroupsTest : StringSpec({
         val line = working()
         val lines = listOf(you(), line)
         val before = groupLines(lines)
-        line.grow(AgentText.State("Morgen", working = false), emptyList()); groupLines(lines) shouldBe before
+        line.grow(AgentText.State(id = 1, text = "Morgen"), emptyList()); groupLines(lines) shouldBe before
         line.finish(Reply("Morgen um 15 Uhr."), emptyList(), null); groupLines(lines) shouldBe before
         before shouldBe listOf(first, opens)
     }

@@ -101,7 +101,7 @@ class AgentLookupFailsTest {
         try {
             for (mode in listOf(Mode.AI_FIRST, Mode.ONLY_AI)) {
                 AiMode.choose(context, mode); ConversationLog.clear(context)
-                model.calls("note_show" to JSONObject()); model.fails(429)
+                model.calls("note_tree" to JSONObject()); model.fails(429)
                 assistant.say("Was hatte ich mir nochmal zu Samira Muster und ihrer Diagnose aufgeschrieben, weißt du das")
                 val kept = ConversationLog.read(context).single().json().toString()
                 assertFalse("$mode: $kept", "Samira" in kept || "Diagnose" in kept)

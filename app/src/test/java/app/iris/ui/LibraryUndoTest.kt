@@ -34,9 +34,9 @@ class LibraryUndoTest {
     private val scope = MainScope()
     private val bar = SnackbarHostState()
     private val model = LibraryModel(store, ReminderScheduler(context), scope, bar, LibraryModel.Messages("Gelöscht", "Rückgängig", "", "", { "" }, { "" }))
-    private val note = LocalEntry(kind = EntryKind.NOTE, title = "Geschenkidee")
+    private val item = LocalEntry(kind = EntryKind.REMINDER, title = "Pflanzen gießen", dueAt = System.currentTimeMillis() + 86_400_000)
 
-    @After fun tearDown() { scope.cancel(); store.delete(note.id) }
+    @After fun tearDown() { scope.cancel(); store.delete(item.id) }
 
     private fun until(what: String, done: () -> Boolean) {
         val end = System.currentTimeMillis() + 20_000
@@ -45,17 +45,17 @@ class LibraryUndoTest {
     }
 
     private fun deletes() {
-        store.put(note)
-        model.delete(note)
+        store.put(item)
+        model.delete(item)
         until("the delete is offered back") { bar.currentSnackbarData != null }
-        assertNull(store.get(note.id))
+        assertNull(store.get(item.id))
     }
 
     @Test fun anUndoneDeleteGivesTheRowANewKey() {
         val before = model.generation
         deletes()
         bar.currentSnackbarData!!.performAction()
-        until("it is back") { store.get(note.id) != null && model.generation != before }
+        until("it is back") { store.get(item.id) != null && model.generation != before }
         assertNotEquals(before, model.generation)
     }
 
@@ -65,7 +65,7 @@ class LibraryUndoTest {
         deletes()
         bar.currentSnackbarData!!.dismiss()
         until("the bar is gone") { bar.currentSnackbarData == null }
-        assertNull(store.get(note.id))
+        assertNull(store.get(item.id))
         assertEquals(before, model.generation)
     }
 }

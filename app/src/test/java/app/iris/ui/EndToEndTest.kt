@@ -21,14 +21,16 @@ import org.robolectric.annotation.Config
 class EndToEndTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)
+    private val notes = app.iris.notes.NoteFixtures(context)
+    private val listed = app.iris.lists.ListFixtures(context)
     @Before fun allow() = allowNotifications(context)
 
     private var assistant = Assistant(context)
-    private fun fresh() { app.iris.core.CoreBridge.reset(); java.util.Locale.setDefault(java.util.Locale.GERMAN); EntryKind.entries.forEach { k -> store.all(k).forEach { store.delete(it.id) } }; assistant = Assistant(context) }
+    private fun fresh() { notes.clear(); java.util.Locale.setDefault(java.util.Locale.GERMAN); EntryKind.entries.forEach { k -> store.all(k).forEach { store.delete(it.id) } }; assistant = Assistant(context) }
     private fun say(text: String): app.iris.assistant.Reply = assistant.say(text)
     private val failures = mutableListOf<String>()
     private var checks = 0
-    private fun entries() = EntryKind.entries.flatMap { k -> store.all(k).map { "${k.name.take(1)}:${it.collection.ifBlank { "-" }}:${it.title}" } }
+    private fun entries() = EntryKind.entries.flatMap { k -> store.all(k).map { "${k.name.take(1)}:${it.collection.ifBlank { "-" }}:${it.title}" } } + listed.items().map { (list, item) -> "L:$list:${item.title}" } + notes.texts().map { "N:-:$it" }
 
     /** Says the sentence and answers whatever Iris asks next the way a user would, until she stops asking (at most six questions). */
     private fun converse(sentence: String, answers: Map<String, String> = emptyMap()): List<String> {
@@ -57,7 +59,7 @@ class EndToEndTest {
         fresh(); setup(); val log = converse(sentence, answers)
         check("“$sentence”", expect(log)) { "-> ${entries()} | ${log.joinToString(" / ")}" }
     }
-    private fun fill(vararg items: String, list: String = "Einkauf") { store.putAll(items.map { app.iris.local.LocalEntry(kind = EntryKind.LIST_ITEM, title = it, collection = list) }) }
+    private fun fill(vararg items: String, list: String = "Einkauf") = listed.fill(*items, list = list)
 
     @Test fun theWholeSetup() {
         // every sentence goes through the Rust core first: prove it is really there
@@ -87,7 +89,7 @@ class EndToEndTest {
         listOf("Notiere Milch kaufen", "Füge zu meinen Notizen hinzu Milch kaufen", "Leg eine Notiz an Milch kaufen", "Schreib das auf Milch kaufen", "Notiz", "Neue Notiz", "Ich will etwas notieren", "Ich möchte eine Notiz machen",
             "Mach eine Notiz Milch kaufen", "Notiere dir Milch kaufen", "Schreib in meine Notizen Milch kaufen", "Erstelle eine Notiz").forEach { u -> case(u) { has("N:", "Milch kaufen") } }
         listOf("Ich möchte meine Notizen sehen", "Zeig mir was ich notiert habe", "Lies mir meine Notizen vor", "Zeig meine Notizen").forEach { u ->
-            fresh(); store.put(app.iris.local.LocalEntry(kind = EntryKind.NOTE, title = "Wlan Passwort")); val r = say(u)
+            fresh(); notes.add("Wlan Passwort"); val r = say(u)
             check("read notes: “$u”", (r.text + " " + ((r.card as? ChatCard.LocalItems)?.items?.joinToString { it.title }.orEmpty())).contains("Wlan", true)) { "-> ${r.text} | ${assistant.lastLogNote().substringAfter("top3: ").substringBefore(" |")}" } }
         // sentences the grammar does not list: the Brain decides, the own features carry it out
         listOf("Pack mal bitte Äpfel auf meinen Einkaufszettel rauf", "Schreib Äpfel auf die Einkaufsliste drauf", "Auf die Einkaufsliste noch Äpfel bitte", "Ey Iris, setz mir mal Äpfel auf den Einkaufszettel", "Ich brauch noch Äpfel, schreib die auf meine Einkaufsliste")
@@ -101,11 +103,11 @@ class EndToEndTest {
         fun withList(u: String, ok: (List<String>) -> Boolean) { fresh(); fill("Milch", "Brot"); val log = converse(u, mapOf("Wirklich" to "Ja", "löschen?" to "Ja")); check("“$u”", ok(entries()) ) { "-> ${entries()} | ${log.joinToString(" / ")}" } }
         listOf("Lösche Milch von der Einkaufsliste", "Streich Milch von meinem Einkaufszettel", "Entferne Milch aus der Einkaufsliste", "Nimm Milch von der Einkaufsliste", "Lösche Milch").forEach { u -> withList(u) { e -> e.none { it.contains("Milch") } && e.any { it.contains("Brot") } } }
         listOf("Hake Milch ab", "Hacke Milch ab", "Milch abhaken", "Milch ist erledigt", "Ich habe die Milch gekauft, hake sie ab").forEach { u ->
-            fresh(); fill("Milch", "Brot"); converse(u); val m = store.all(EntryKind.LIST_ITEM).first { it.title == "Milch" }; val b = store.all(EntryKind.LIST_ITEM).first { it.title == "Brot" }
-            check("tick: “$u”", !m.pending && b.pending) { "milk pending=${m.pending} bread pending=${b.pending}" } }
+            fresh(); fill("Milch", "Brot"); converse(u); val m = listed.items().firstOrNull { it.second.title == "Milch" }?.second; val b = listed.item("Brot")
+            check("tick: “$u”", m?.done == true && !b.done) { "milk $m bread $b" } }
         listOf("Lösche alles auf der Einkaufsliste", "Lösche alle Einträge in der Liste Einkauf", "Leere die Einkaufsliste", "Bitte lösche alle Einträge in der Liste Einkauf").forEach { u -> withList(u) { e -> e.isEmpty() } }
         listOf("Hake alles auf der Liste Einkauf ab", "Hake, bitte, lösche alles auf der Liste Einkauf ab", "Hake alle Einträge ab").forEach { u ->
-            fresh(); fill("Milch", "Brot"); converse(u); check("tick all: “$u”", store.all(EntryKind.LIST_ITEM).none { it.pending } && store.all(EntryKind.LIST_ITEM).size == 2) { "${entries()}" } }
+            fresh(); fill("Milch", "Brot"); converse(u); check("tick all: “$u”", listed.items().all { it.second.done } && listed.titles().size == 2) { "${entries()}" } }
         // cancelling in the middle of every flow
         listOf("Erstelle einen neuen Eintrag", "Erstelle eine Erinnerung", "Erstelle einen Timer", "Neue Notiz", "Setze Hund auf die Liste").forEach { start ->
             listOf("Abbrechen", "Stopp", "Vergiss es", "Lass gut sein", "Nein danke", "Doch nicht", "Brich ab").forEach { stop ->
@@ -122,18 +124,18 @@ class EndToEndTest {
     @Test fun conversationsWithTheRealBrain() {
         fun script(name: String, vararg lines: String, ok: () -> Boolean) { fresh(); val log = lines.map { u -> val r = say(u); "$u -> ${r.text.take(50)}" }; check("script $name", ok()) { "${entries()} | ${log.joinToString(" / ")}" } }
         script("list", "Füge Milch zur Einkaufsliste hinzu", "und noch Brot", "dazu Eier", "Was steht auf der Liste", "Hake Brot ab", "Lösche Eier", "Was steht auf meiner Einkaufsliste", "Nein") {
-            val l = store.all(EntryKind.LIST_ITEM).associate { it.title to it.pending }; l == mapOf("Milch" to true, "Brot" to false) }
+            val l = listed.items().associate { (_, item) -> item.title to !item.done }; l == mapOf("Milch" to true, "Brot" to false) }
         script("task", "Erstelle eine Aufgabe", "um 16:30 Uhr", "Hund rausbringen") { has("R:", "Hund rausbringen") }
-        script("note", "Neue Notiz", "Milch kaufen", "Zeig meine Notizen") { has("N:", "Milch kaufen") && store.all(EntryKind.NOTE).size == 1 }
+        script("note", "Neue Notiz", "Milch kaufen", "Zeig meine Notizen") { has("N:", "Milch kaufen") && notes.texts().size == 1 }
         script("timer", "Timer für 5 Minuten", "Wie lange läuft der Timer noch", "Beende den Timer") { store.all(EntryKind.TIMER).isEmpty() }
         script("games", "Erstelle einen neuen Eintrag", "Spiele", "Zelda", "Und noch Mario auf die Liste", "ja", "Tetris und Pong", "Das war's", "Setze Katze auf die Liste") {
-            store.all(EntryKind.LIST_ITEM).map { it.title }.sorted() == listOf("Katze", "Mario", "Pong", "Tetris", "Zelda") && store.collections().size == 1 }
+            listed.titles().sorted() == listOf("Katze", "Mario", "Pong", "Tetris", "Zelda") && listed.names().size == 1 }
         script("homework", "Ich habe meine Hausaufgaben für heute schon erledigt, hake sie ab") { entries().isEmpty() }
         script("today", "Erinnere mich in 30 Minuten an die Wäsche", "Füge Milch zur Einkaufsliste hinzu", "Was muss ich heute tun") { has("R:", "Wäsche") }
         script("today empties", "Füge Milch zur Einkaufsliste hinzu", "Füge Brot zur Einkaufsliste hinzu", "Lösche alle Einträge von heute", "Ja") { entries().isEmpty() }
-        script("today ticks", "Füge Milch zur Einkaufsliste hinzu", "Füge Brot zur Einkaufsliste hinzu", "Hake alle Einträge von heute ab") { store.all(EntryKind.LIST_ITEM).size == 2 && store.all(EntryKind.LIST_ITEM).none { it.pending } }
+        script("today ticks", "Füge Milch zur Einkaufsliste hinzu", "Füge Brot zur Einkaufsliste hinzu", "Hake alle Einträge von heute ab") { listed.titles().size == 2 && listed.items().all { it.second.done } }
         script("mixed day", "Timer für 10 Minuten", "Notiere Zahnarzt anrufen", "Erinnere mich morgen um 8 Uhr an die Blumen", "Setze Zelda auf die Spieleliste", "Was steht auf der Spieleliste", "Lösche Zelda", "Zeig meine Notizen") {
-            store.all(EntryKind.TIMER).size == 1 && has("N:", "Zahnarzt anrufen") && has("R:", "Blumen") && store.all(EntryKind.LIST_ITEM).isEmpty() }
+            store.all(EntryKind.TIMER).size == 1 && has("N:", "Zahnarzt anrufen") && has("R:", "Blumen") && listed.titles().isEmpty() }
         script("cancel in the middle", "Erstelle eine Erinnerung", "um 16:30 Uhr", "Abbrechen", "Erstelle einen Timer", "Stopp", "Neue Notiz", "Vergiss es") { entries().isEmpty() }
         script("undo", "Füge Milch zur Einkaufsliste hinzu", "Rückgängig") { entries().isEmpty() }
         println("EndToEnd conversations: $checks checks, ${failures.size} failures")
@@ -159,7 +161,7 @@ class EndToEndTest {
                 }
                 log += u; val r = say(u); if (r.text.contains("<<")) failures += "random #$run “$u” -> ${r.text}"
             }
-            made += EntryKind.entries.sumOf { store.all(it).size }
+            made += EntryKind.entries.sumOf { store.all(it).size } + listed.items().size
             val bad = EntryKind.entries.flatMap { store.all(it) }.filter { it.kind != EntryKind.TIMER && junk.containsMatchIn(it.title) }
             check("random #$run keeps junk out", bad.isEmpty()) { "junk=${bad.map { it.title }} after ${log.takeLast(6)}" }
         }

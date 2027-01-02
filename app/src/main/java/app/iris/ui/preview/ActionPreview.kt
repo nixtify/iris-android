@@ -6,10 +6,12 @@ import androidx.compose.material.icons.automirrored.outlined.Reply
 import androidx.compose.material.icons.outlined.AlarmOff
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.FolderDelete
+import androidx.compose.material.icons.outlined.LabelOff
 import androidx.compose.material.icons.outlined.Lyrics
 import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.PlaylistRemove
 import androidx.compose.material.icons.outlined.Psychology
-import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material.icons.outlined.RemoveDone
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.StickyNote2
@@ -20,6 +22,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import app.iris.agent.AgentResult
 import app.iris.agent.AgentTexts
 import app.iris.agent.AgentTimes
+import app.iris.capabilities.objects
 import app.iris.local.LocalFormat
 import app.iris.skills.TrackerContract
 import app.iris.skills.localized
@@ -121,6 +124,53 @@ internal class ActionPreviews(private val context: Context) {
             take("days")?.let { field(R.string.preview_field_repeat, days ?: it) }
         }
 
+        fun noteDelete() {
+            head(Icons.Outlined.StickyNote2, R.string.preview_title_note_delete)
+            id(named = !args.isNull("title"))
+            val title = take("title"); val begins = take("text")
+            title?.let { lines += ActionPreview.Subject(it) }
+            field(R.string.preview_field_folder, take("folder"))
+            field(R.string.preview_field_text, begins?.takeIf { it != title })
+        }
+
+        fun sectionDelete() {
+            head(Icons.Outlined.PlaylistRemove, R.string.preview_title_section_delete); subject("section")
+            field(R.string.preview_field_list, take("list"))
+            take("items_stay")
+            if (args.optInt("items_stay") > 0) note(say(R.string.agent_items_stay))
+        }
+
+        fun itemsDelete() {
+            head(Icons.Outlined.RemoveDone, R.string.preview_title_items_delete)
+            val titles = args.optJSONArray("items")?.let { items -> List(items.length()) { words(items.get(it)) } }
+            val named = take("items"); val ids = take("ids")
+            (titles ?: listOfNotNull(named)).forEach { lines += ActionPreview.Subject(it) }
+            if (named == null) field(R.string.preview_field_id, ids)
+            field(R.string.preview_field_more, take("more"))
+            field(R.string.preview_field_list, take("list")); field(R.string.preview_field_section, take("section"))
+            field(R.string.preview_field_only_done, take("only_done"))
+            // with everything below them there may be more than those named
+            field(R.string.preview_field_count, take("count")?.takeIf { it != titles?.size?.toString() })
+        }
+
+        fun folderDelete() {
+            // the folder for notes without a place is only emptied
+            take("stays"); val stays = args.optBoolean("stays")
+            head(Icons.Outlined.FolderDelete, if (stays) R.string.preview_title_folder_empty else R.string.preview_title_folder_delete); subject("folder")
+            field(R.string.preview_field_notes, take("notes")); field(R.string.preview_field_folders, take("folders"))
+            if (stays) note(say(R.string.preview_folder_stays))
+        }
+
+        /** The names as they are kept, each with what carries it: `used` says more than what the model called them. */
+        fun tagDelete() {
+            head(Icons.Outlined.LabelOff, R.string.preview_title_tag_delete)
+            val used = args.optJSONArray("used")?.objects().orEmpty()
+            take("used"); val named = take("tags")
+            if (used.isEmpty()) named?.let { lines += ActionPreview.Subject(it) }
+            used.forEach { lines += ActionPreview.Subject(texts.tagUse(it)) }
+            note(say(R.string.preview_notes_stay))
+        }
+
         fun reply() {
             val from = take("from"); val app = take("app")
             if (from != null) head(Icons.AutoMirrored.Outlined.Reply, R.string.preview_title_message_to, from) else head(Icons.AutoMirrored.Outlined.Reply, R.string.preview_title_message)
@@ -162,18 +212,21 @@ internal class ActionPreviews(private val context: Context) {
                 field(R.string.preview_field_contact, contact)
             },
             "favorite.run" to { head(Icons.Outlined.StarOutline, R.string.preview_title_favorite); subject("name") },
-            "list.remove" to {
-                head(Icons.Outlined.RemoveCircleOutline, R.string.preview_title_list_remove); subject("item"); field(R.string.preview_field_list, take("list"))
+            "list.delete" to {
+                head(Icons.Outlined.PlaylistRemove, R.string.preview_title_list_delete); subject("list")
+                field(R.string.preview_field_entries, take("count")); field(R.string.preview_field_sections, take("sections"))
             },
-            "list.clear" to { head(Icons.Outlined.RemoveDone, R.string.preview_title_list_clear); field(R.string.preview_field_list, take("list")); field(R.string.preview_field_count, take("count")) },
+            "list.delete_section" to { sectionDelete() },
+            "list.delete_items" to { itemsDelete() },
             "lyrics.show" to { head(Icons.Outlined.Lyrics, R.string.preview_title_lyrics); subject("song") },
             "memory.remember" to { head(Icons.Outlined.Psychology, R.string.preview_title_remember); subject("fact") },
             "memory.forget" to { head(Icons.Outlined.Psychology, R.string.preview_title_forget); subject("fact") },
-            "note.remove" to { head(Icons.Outlined.StickyNote2, R.string.preview_title_note_remove); subject("text") },
-            "note.clear" to { head(Icons.Outlined.StickyNote2, R.string.preview_title_note_clear); field(R.string.preview_field_count, take("count")) },
+            "note.delete" to { noteDelete() },
+            "note.delete_folder" to { folderDelete() },
             "notification.reply" to { reply() },
             "reminder.delete" to { reminder() },
             "reminder.clear" to { head(Icons.Outlined.NotificationsOff, R.string.preview_title_reminder_clear); field(R.string.preview_field_count, take("count")) },
+            "tag.delete" to { tagDelete() },
         )
     }
 }

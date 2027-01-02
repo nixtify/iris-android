@@ -172,14 +172,16 @@ Vorschau (Abschnitt 6), nicht als Vollbild.
 1. Person-Blase erscheint sofort (Eintritt `OrionMessageEntrance`, Ursprung rechts unten) [Bestand].
 2. Solange nichts vom Modell da ist: die Arbeitszeile (Punkt 4) allein, ohne Blase und ohne Satz [Bestand, `WorkLine`].
 3. **Zwischensatz** (`say`): eine bleibende Iris-Blase derselben Gruppe, kein eigener Stil. Folgt der nächste
-   schneller als 2 s, kommt er in dieselbe Blase [neu: 1.9].
+   schneller als 2 s, kommt er in dieselbe Blase. Er bleibt auch stehen, wenn die Person den Zug beendet, bevor die
+   Antwort da ist, denn gesagt ist gesagt [Bestand].
 4. **Arbeitszeile** (`step`): genau eine Zeile unter der letzten Blase, 14-dp-Kreis und Bezeichnung in
-   `labelLarge`/`onSurfaceVariant`, 12 dp eingerückt, keine Fläche. Sie nennt den zuletzt gestarteten Schritt aus den
-   String-Ressourcen je Modul ("Stundenplan"): ein kurzes Hauptwort, nie ein Satz, nie der Name der Aktion oder des
-   Dienstes. Kennt die App den Schritt nicht, steht der Kreis allein. Das Wort bleibt, bis der nächste Schritt oder Text
+   `labelLarge`/`onSurfaceVariant`, 12 dp eingerückt, keine Fläche. Sie nennt den zuletzt gestarteten Schritt mit dem Wort,
+   das der Core dafür mitschickt (`[steps]` je Modul, "Stundenplan"): ein kurzes Hauptwort, nie ein Satz, nie der Name
+   der Aktion oder des Dienstes. Gibt es kein Wort, steht der Kreis allein. Arbeitet das Handy ohne Online-KI, kommt
+   dasselbe Wort aus den String-Ressourcen. Das Wort bleibt, bis der nächste Schritt oder Text
    beginnt. TalkBack liest "Iris arbeitet: Stundenplan". Ohne Animationen (Abschnitt 8) steht der Kreis offen still. Ist
    die Antwort da, verschwindet sie. Während der Arbeit entsteht keine Liste erledigter Schritte; die einzige
-   Ausnahme ist ein Stopp ohne Antwort (unten) [Bestand für Schritte der App, aus dem Core neu: 1.9].
+   Ausnahme ist ein Stopp ohne Antwort (unten) [Bestand].
 5. **Antwort** als letzte Iris-Blase, ihre Karten darunter in der Reihenfolge, in der sie entstanden sind.
 6. **Rückfrage**: eine normale Iris-Blase, geantwortet wird per Satz. Die Vorschläge des Brain, wenn er unsicher ist,
    bleiben die `ClarifyCloud` über der Eingabeleiste [Bestand]. **Bestätigung**: Vorschau (Abschnitt 6).
@@ -187,19 +189,21 @@ Vorschau (Abschnitt 6), nicht als Vollbild.
    `surfaceContainer`, Ecken 16 dp, am Ende der Gruppe [neu: Pakete zu Roadmap E2 und 2.2]. Heute fragt Iris vor jedem
    Merken; solange das so ist, ist die Frage eine Vorschau (0.5b) und der Hinweis folgt nach dem Ja.
 
-**Dazwischenreden und Stopp** [neu: 1.10]. Die Eingabe bleibt benutzbar, während Iris arbeitet:
+**Dazwischenreden und Stopp** [Bestand]. Die Eingabe bleibt benutzbar, während Iris arbeitet:
 
 - **Einwurf.** Er steht sofort als Person-Blase im Chat, die Arbeitszeile rückt darunter.
-- **Stopp.** Ist das Feld leer, wird aus Senden der Stopp-Knopf: gleicher Platz, gleiche Größe, Quadrat statt Pfeil,
-  eigene Beschreibung für TalkBack.
+- **Stopp.** Ist das Feld leer, wird aus Senden der Stopp-Knopf: gleicher Platz, gleiche Größe, Quadrat statt Pfeil.
+  Er kommt erst nach 700 ms Arbeit, damit er bei kurzen Anfragen nicht aufblitzt. TalkBack liest "Iris stoppen", denn
+  "Stopp" heißt schon der Knopf auf der Timer-Karte.
 - **Mikrofon.** Ein Tipp hält das Vorlesen an und hört zu; das Mikrofon und die Eingabeleiste sehen dabei aus wie beim
   normalen Zuhören [Bestand]. Die Arbeit läuft weiter, deshalb bleibt die Arbeitszeile stehen. Das Gesagte wird ein
   Einwurf. Das Mikrofon stoppt nie die Arbeit, das tut nur der Stopp-Knopf oder ein gesagtes "Stopp".
 - **Gestoppt ohne Antwort.** Normalerweise sagt Iris nach einem Stopp selbst, was erledigt ist. Fehlt ihr Text
   (`stopped` ohne `text`), steht statt der Arbeitszeile ein Hinweis (Fläche wie Punkt 7): Titel "Gestoppt. Schon
   erledigt:", darunter je Eintrag aus `done` eine Zeile mit ✓ und der Bezeichnung aus den String-Ressourcen, höchstens
-  fünf, danach "und 3 weitere". Reine Abfragen zählen nicht. Hat Iris noch nichts verändert, steht dort nur
-  "Gestoppt, nichts geändert". Das ist eine Anzeige
+  fünf, danach "und 3 weitere". Ist unklar, ob eine Aktion gewirkt hat, steht sie ohne ✓ als "vielleicht: …" da; gibt
+  es nur solche, heißt der Titel "Gestoppt. Vielleicht noch erledigt:". Reine Abfragen zählen nicht. Hat Iris noch
+  nichts verändert, steht dort nur "Gestoppt, nichts geändert". Das ist eine Anzeige
   der App und keine Iris-Blase, denn feste Sätze von Iris gibt es nicht.
 
 **Streaming ohne Springen** [neu: 0.6, noch auf dem heutigen Layout]. Aus dem Kreis wird in derselben Zeile die
@@ -209,10 +213,11 @@ hochgescrollt, bleibt ihr Ausschnitt stehen und der Knopf "Zur neuesten Nachrich
 Regeln:
 
 - Der Core liefert jeweils den ganzen Text bis hier; die App zeigt höchstens einen Stand je Bild. Am Ende steht genau
-  der Endtext in derselben Blase, außer ein Teil wurde schon vorgelesen (nächster Punkt).
-- **Was vorgelesen wurde, bleibt stehen** [neu: 0.6b]. Beginnt nach einem Werkzeug ein neuer Text, wird der gesprochene
-  Teil des alten eine eigene Iris-Blase und der neue Text beginnt darunter in einer neuen. Sie sieht aus wie ein
-  Zwischensatz: gleiche Gruppe, 4 dp Abstand, keine Marke. Nicht gesprochener Text wird ersetzt.
+  der Endtext in derselben Blase.
+- **Text vor einem Werkzeug ist ein Zwischensatz** und bleibt an seiner Stelle; der nächste Text beginnt darunter in
+  einer neuen Blase [Bestand].
+- **Was vorgelesen wurde, bleibt stehen** [Bestand]. Bricht ein Text ab, bleibt sein gesprochener Teil als eigene
+  Iris-Blase, der Rest geht. Sie sieht aus wie ein Zwischensatz: gleiche Gruppe, 4 dp Abstand, keine Marke.
 - Bricht die Person ab, bleiben die gesprochenen Sätze ebenso stehen, der Rest verschwindet [neu: 0.6b]. Ob Iris
   gerade spricht, zeigt die Blase nicht an; kein Mitlesen Wort für Wort.
 - Kein `animateContentSize` an der wachsenden Blase: Es hinkt hinterher und lässt die Liste nachfedern.
@@ -252,6 +257,8 @@ Was als Nächstes kommt (`UpNext`, ohne Android und nur aus Daten, Uhrzeit und Z
   hält die anderen nicht auf. Gelesen wird nur, solange Heute zu sehen ist: die Schule höchstens alle 30, ein
   Aufgabenserver höchstens alle 10 Minuten (`Pace`), ohne Antwort wieder nach 2 und dann jedes Mal nach doppelt so vielen. Eine abgelehnte Anmeldung versucht Heute nicht noch einmal,
   bevor eine andere gespeichert ist, denn sonst könnte der Server das Konto sperren.
+
+Links neben den Menüs steht das Symbol für die Themen (`Forum`) [steht, sichtbar ab J6a3].
 
 **Eingeklappt** (Kopfleiste, 64 dp): Wettersymbol, Temperatur, das nächste Ereignis in einer Zeile (abgeschnitten mit
 "…"), rechts die zwei Menüs und Einstellungen. Ein Tipp auf die Zeile klappt auf. Der Name "Iris" steht nur im
@@ -643,14 +650,27 @@ erst nach.
 - Ein langes Gespräch kommt seitenweise nach (`history.page`), beim Weiterscrollen von selbst. Die Geste braucht es nur
   für das jeweils nächstältere Gespräch.
 
-**Themen fortsetzen** [neu: J6b, Daten J6a]. Drei Wege, ein Ergebnis:
+**Themen fortsetzen** [steht, sichtbar ab J6a3]. Drei Wege, ein Ergebnis:
 
-- Ein Tipp auf einen Trenner bietet "Hier weitermachen".
-- Die Themenliste, erreichbar über die Kopfleiste, zeigt Titel und letztes Datum; Themen lassen sich dort umbenennen.
+- Ein Tipp auf den Trenner eines älteren Gesprächs mit Thema bietet "Hier weitermachen".
+- Ein geöffnetes Thema hat unten den Knopf "Hier weitermachen".
 - Das Modell greift ein Thema selbst auf.
 
 In jedem Fall steht danach ein Hinweis im Chat: "Weiter bei: Matheklausur" mit "Rückgängig". So ist immer sichtbar,
-welchen Kontext Iris gerade hat.
+welchen Kontext Iris gerade hat. "Rückgängig" hat nur der letzte Hinweis, und nur solange das Gespräch läuft. Ist neben
+dem Text zu wenig Platz (weniger als 360 dp, mal Schriftgröße), steht der Knopf darunter. Nach dem eigenen Tipp rollt
+der Chat zum Hinweis; greift das Modell ein Thema auf, bleibt stehen, wer weiter oben liest.
+
+**Themenliste** [steht, sichtbar ab J6a3], erreichbar über das Symbol im Kopf:
+
+- Jede Zeile zeigt Titel und letztes Datum, angepinnte zuerst, dann die zuletzt benutzten. Die Suche geht nur über Titel.
+- Das Menü einer Zeile hat Umbenennen, Anpinnen und Löschen. Die Rückfrage vor dem Löschen sagt, was verschwindet: wie
+  viele Gespräche, von wann bis wann, und was Iris davon zusammengefasst hat. Und sie sagt, was bleibt. Ältere
+  Nachrichten daraus, die schon wieder im Chat stehen, verschwinden dort mit; ein neuer Titel steht auch im Trenner.
+- Darunter stehen unter "Ohne Thema" Gespräche, die zu keinem gehören, mit ihren ersten Worten. Sie lassen sich in ein
+  Thema oder ein neues verschieben, oder löschen.
+- Ein Tipp öffnet zum Lesen, am neuesten Ende; Älteres kommt beim Scrollen von selbst. Lesen schickt nichts ans Modell,
+  erst "Hier weitermachen" tut das.
 
 ## 11. Heute, ganzer Tag
 
@@ -692,21 +712,22 @@ oder einem Symbol festzumachen.
 | `PreviewPanel` (nicht modal, drei Höhen, gefragt, wartet oder bestätigt, Zeile mit dem gültigen Ja, Streifen auch beim leeren Start) | Bestand | 0.5b |
 | Wartezeile und zwei Vorschauen zugleich | neu | 2.2 |
 | Streaming in der Iris-Blase, gesprochener Teil bleibt stehen | Umbau `ChatBubble` | 0.6, 0.6b |
-| Zwischensätze, Schritte des Core in der Arbeitszeile | neu | 1.9 |
-| Stopp-Knopf in der Eingabeleiste, Hinweis "Gestoppt" | neu | 1.10 |
-| Hinweis-Zeile mit Rückgängig | neu | das erste Paket, das sie braucht (2.2, J6b oder Roadmap E2) |
+| Zwischensätze, Schritte des Core in der Arbeitszeile | Bestand | 1.9 |
+| `SendOrStop` (Stopp-Knopf in der Eingabeleiste), `StoppedCard` (Hinweis "Gestoppt") | Bestand | 1.10 |
+| Hinweis-Zeile mit Rückgängig (`NoticeLine` in `app.iris.ui`) | steht, sichtbar ab J6a3 | J6b2, danach 2.2 und Roadmap E2 |
 | `DiffList` (Zeichen, Farbe, Wort, Bewegung) | neu | 2.2 |
 | Markdown-Renderer (Blasen und Editor) | `NoteTextView` in `app.iris.ui.markdown`, Leser `app.iris.markdown`; noch auf keiner Seite | 2.3b |
 | `TalkDivider`, `EarlierRow`, `PullToEarlier` (`app.iris.ui.earlier`) | stehen, sichtbar ab J6a2 | J6b1 |
-| Themenliste | neu | J6b2 |
+| Themenliste und Leseseite (`app.iris.ui.topics`) | stehen, sichtbar ab J6a3 | J6b2 |
 | Ansichten in der Vorschau | neu | 2.10 |
 | `DialItem` (Regler mit benannten Stufen) | Bestand | 1.13c |
 | Unterseiten der Einstellungen mit Farbe und Symbol | Bestand: `SettingsScreenScaffold` mit `partOf`; ohne findet es das Aussehen über den Titel der Seite | 1.13c |
-| Snackbar auf Einstellungsseiten ("Rückgängig", "Jetzt verwenden") | im Gerüst `SettingsScreenScaffold` (`bar`); Löschen mit "Rückgängig" über `UndoBar`; "Jetzt verwenden" kommt mit 1.21 | 1.24, 1.13c |
+| Snackbar auf Einstellungsseiten ("Rückgängig", "Jetzt verwenden") | im Gerüst `SettingsScreenScaffold` (`bar`); Löschen mit "Rückgängig" über `UndoBar`; "Jetzt verwenden" über die Snackbar der Seite Persönlichkeit | 1.24, 1.13c, 1.21 |
 | `FormatBar` (Leiste über der Tastatur) | steht, Teil von `NoteTextView` | 2.3b |
 | `TaskRow`, `taskLines`, `taskOverview`, `TaskColorChoice`, `TaskSort` (`app.iris.tasks`) | stehen, noch auf keiner Seite | 2.5a |
-| `SortSheet`, `SearchPage`, `SelectionBar`, `DayWords` (`app.iris.ui.list`, für Notizen und Aufgaben) | stehen, noch auf keiner Seite | 2.3a |
-| `PageHeader` mit Knöpfen in der Leiste (`actions`), `headerStrip` unter Reitern und Pfad | steht | 2.3a |
+| `SortSheet`, `SearchPage`, `SelectionBar`, `DayWords` (`app.iris.ui.list`, für Notizen und Aufgaben) | Bestand, auf der Notizseite | 2.3a |
+| `NotesView`, `NotesBrowser`, `PathBar`, `FolderList` (`app.iris.notes`) in `LibraryFrame` | Bestand; Kopf und Reiter teilt sich die Seite mit den Listen | 2.3a |
+| `PageHeader` mit Knöpfen in der Leiste (`actions`), `headerStrip` unter Reitern und Pfad | Bestand | 2.3a |
 
 ## 13. Vorläufig entschieden
 
@@ -732,3 +753,4 @@ derselben Nummer im Text.
 | 13 | Zeigt die Liste Unteraufgaben sofort? | Nein, eingeklappt mit "1 von 3". Ein Tipp darauf zeigt sie zum Abhaken. | Immer offen; lange Listen werden dann schnell unübersichtlich. | 2.5a |
 | 14 | Wohin geht ein erledigter Eintrag? | Nach zwei Sekunden nach unten zu "Erledigt", eingeklappt. | Er bleibt durchgestrichen an seinem Platz, bis man aufräumt. | 2.5a |
 | 15 | Kann man Aufgaben durchsuchen? | Ja, in allen Listen auf einmal, wie bei den Notizen, auch Erledigtes. | Keine Suche; man fragt Iris. | 2.5a |
+| 16 | Wo pinnt man eine Notiz an? | In der offenen Notiz, mit der Nadel oben neben dem Löschen. Sie wirkt sofort. | Auch in der Auswahl der Liste, für mehrere auf einmal. | 2.3a |

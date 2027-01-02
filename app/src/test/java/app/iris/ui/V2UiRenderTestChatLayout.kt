@@ -201,17 +201,17 @@ class V2UiRenderTestChatLayout {
         capture("wide")
     }
 
-    /** What was heard becomes a bubble above the text, which then no longer opens the group. */
+    /** What was said before becomes a bubble above the text, which then no longer opens the group. */
     @Test fun aCornerSpringsToItsNewSize() = corner(MotionLevel.FULL) { frames -> assertTrue("on its way: $frames", frames.toSet().size > 3) }
     @Test fun withoutMotionACornerIsThereAtOnce() = corner(MotionLevel.REDUCED) { frames -> assertEquals(1, frames.toSet().size) }
 
     private fun corner(level: MotionLevel, check: (List<Int>) -> Unit) {
         you("Was ist morgen?")
-        val line = iris("").also { it.working = true; it.grow(AgentText.State("Ich sehe nach.", working = false), emptyList()) }
+        val line = iris("").also { it.working = true; it.grow(AgentText.State(id = 1, text = "Ich sehe nach."), emptyList()) }
         show(level = level)
         assertFalse(screen().small("Ich sehe nach.", left = true, top = true))
         compose.mainClock.autoAdvance = false
-        compose.runOnUiThread { line.grow(AgentText.State("Um 15 Uhr der Zahnarzt.", working = false), listOf("Ich sehe nach.")) }
+        compose.runOnUiThread { line.grow(AgentText.State(id = 2, text = "Um 15 Uhr der Zahnarzt."), listOf("Ich sehe nach.")) }
         compose.waitForIdle()
         repeat(3) { compose.mainClock.advanceTimeByFrame(); compose.waitForIdle() }
         val frames = List(12) {
@@ -249,7 +249,7 @@ class V2UiRenderTestChatLayout {
         val line = iris("").also { it.working = true }
         show()
         assertEquals("Du, 14:05, Was ist morgen?", read("Was ist morgen?"))
-        change { line.grow(AgentText.State("Um 15 Uhr der Zahnarzt.", working = false), listOf("Ich sehe nach.")); line.finish(Reply("Um 15 Uhr der Zahnarzt."), line.said, null) }
+        change { line.grow(AgentText.State(id = 2, text = "Um 15 Uhr der Zahnarzt."), listOf("Ich sehe nach.")); line.finish(Reply("Um 15 Uhr der Zahnarzt."), line.said, null) }
         assertEquals("Iris, 14:05, Ich sehe nach., Um 15 Uhr der Zahnarzt.", read("Zahnarzt"))
     }
 

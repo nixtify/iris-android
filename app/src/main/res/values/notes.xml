@@ -15,4 +15,82 @@
     <string name="notes_link_no_app">No app can open this link</string>
     <string name="notes_link_open">Open</string>
     <string name="notes_link_close">Close</string>
+    <!-- Folders and notes. Counts include the folders below. -->
+    <plurals name="notes_count"><item quantity="one">%1$d note</item><item quantity="other">%1$d notes</item></plurals>
+    <string name="notes_none">No notes</string>
+    <string name="notes_empty">Nothing here yet</string>
+    <string name="notes_tag">Tag</string>
+    <string name="notes_tags">Tags</string>
+    <string name="notes_pinned">Pinned</string>
+    <string name="notes_pin">Pin</string>
+    <string name="notes_in_folder">Folder</string>
+    <string name="notes_path_more">More folders above</string>
+    <string name="notes_more">More</string>
+    <string name="notes_new_folder">New folder</string>
+    <string name="notes_rename">Rename</string>
+    <string name="notes_move">Move</string>
+    <string name="notes_delete">Delete</string>
+    <string name="notes_delete_one">Delete “%1$s”?</string>
+    <plurals name="notes_delete_many"><item quantity="one">Delete %1$d entry?</item><item quantity="other">Delete %1$d entries?</item></plurals>
+    <!-- One folder holds that many notes; then: several folders do. -->
+    <plurals name="notes_delete_holds"><item quantity="one">The folder and those in it hold %1$d note. It is deleted too.</item><item quantity="other">The folder and those in it hold %1$d notes. They are deleted too.</item></plurals>
+    <plurals name="notes_delete_hold"><item quantity="one">The folders and those in them hold %1$d note. It is deleted too.</item><item quantity="other">The folders and those in them hold %1$d notes. They are deleted too.</item></plurals>
+    <string name="notes_delete_stays">“%1$s” itself stays, Iris puts new notes there.</string>
+    <string name="notes_empty_one">Empty “%1$s”?</string>
+    <plurals name="notes_empty_holds"><item quantity="one">The folder and those in it hold %1$d note. It is deleted.</item><item quantity="other">The folder and those in it hold %1$d notes. They are deleted.</item></plurals>
+    <string name="notes_sort_name">Name</string>
+    <string name="notes_sort_modified">Modified</string>
+    <string name="notes_search_hint">Search notes</string>
+    <plurals name="notes_search_count"><item quantity="one">%1$d hit in all folders</item><item quantity="other">%1$d hits in all folders</item></plurals>
+    <string name="notes_search_first">The first %1$d of %2$d hits</string>
+    <plurals name="notes_folders"><item quantity="one">%1$d folder</item><item quantity="other">%1$d folders</item></plurals>
+    <!-- Folders and notes together. -->
+    <plurals name="notes_entries"><item quantity="one">%1$d entry</item><item quantity="other">%1$d entries</item></plurals>
+    <!-- Windows for a folder's name, for the place to move to, and for tags. -->
+    <string name="notes_folder_name">Name of the folder</string>
+    <string name="notes_create">Create</string>
+    <string name="notes_move_to">Move to</string>
+    <string name="notes_target_here">Already here</string>
+    <string name="notes_target_inside">Is being moved</string>
+    <string name="notes_tag_new">New tag</string>
+    <string name="notes_tag_add">Add tag</string>
+    <string name="notes_tag_some">on some notes</string>
+    <string name="notes_tags_done">Apply</string>
+    <!-- Why it did not work. -->
+    <string name="notes_taken_here">There is already a folder “%1$s” here.</string>
+    <string name="notes_taken_there">There is already a folder “%1$s” there.</string>
+    <string name="notes_too_long">The name can have at most %1$d characters.</string>
+    <string name="notes_unusable">This name has characters in it that do not work.</string>
+    <string name="notes_in_itself">A folder cannot lie in itself.</string>
+    <string name="notes_gone">That is not there any more.</string>
+    <string name="notes_undo_late">This was changed in the meantime and stays as it is.</string>
+    <!-- At the bottom, with “Undo”. First how many notes or folders, then where to. -->
+    <string name="notes_did_create">Folder “%1$s” created</string>
+    <string name="notes_did_rename">Renamed to “%1$s”</string>
+    <string name="notes_did_move">%1$s moved to “%2$s”</string>
+    <string name="notes_did_tag">Tags changed: %1$s</string>
+    <string name="notes_did_delete">%1$s deleted</string>
+    <!-- The page for one note. Without a title it is named by its first line. -->
+    <string name="note_title">Title (optional)</string>
+    <string name="note_title_too_long">The title can have at most 200 characters.</string>
+    <string name="note_title_unusable">This title has characters in it that do not work.</string>
+    <!-- Asked on the way out of a page for a note with something on it that is not saved. -->
+    <string name="note_leave">Save your changes?</string>
+    <string name="note_leave_why">What you wrote here is not saved yet.</string>
+    <string name="note_drop">Discard</string>
+    <!-- Asked when a note is saved that was changed elsewhere while its page was open. Below stands how it is now. “Keep both” makes a new note of what was written. -->
+    <string name="note_changed">This note was changed in the meantime</string>
+    <string name="note_changed_why">It was changed somewhere else since you opened it, for example by Iris. Saved right now is:</string>
+    <string name="note_keep_both">Keep both</string>
+    <string name="note_replace">Overwrite</string>
+    <!-- At the bottom, after “Undo”. Then with the tags that are gone since. -->
+    <string name="note_undone">Undone</string>
+    <string name="note_undone_without">Undone, without: %1$s</string>
+    <string name="note_redo">Redo</string>
+    <!-- Above the notes, when they cannot be changed or opened. -->
+    <string name="notes_read_only">Notes can only be read right now</string>
+    <string name="notes_read_only_why">Iris is moving them to a new place and could not finish. None is lost. It tries again the next time you open this page. Is the storage full?</string>
+    <string name="notes_closed">Notes cannot be opened</string>
+    <string name="notes_closed_why">Iris cannot open the place they are kept in. It has not deleted anything and tries again the next time you open this page.</string>
+    <string name="notes_newer_why">They were written by a newer version of Iris. Update Iris to see them again.</string>
 </resources>

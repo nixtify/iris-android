@@ -58,7 +58,7 @@ internal class AnimeAnswers(private val tracker: TrackerService, private val con
      */
     suspend fun write(frame: Frame, text: String, de: Boolean): Reply {
         log.skill = "tracker"
-        tracker.writeBlocker()?.let { return Reply(TrackerContract.refusal(it, de), ok = false) }
+        (if (frame.label == "anime_refresh") tracker.refreshBlocker() else tracker.writeBlocker())?.let { return Reply(TrackerContract.refusal(it, de), ok = false) }
         if (frame.label == "anime_refresh") {
             conv.pending = Pending.ConfirmAction(TrackerContract.Action.Refresh, "")
             return Reply(TrackerContract.describe(TrackerContract.Action.Refresh, "", de))

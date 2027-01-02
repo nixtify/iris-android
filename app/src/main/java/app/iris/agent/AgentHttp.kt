@@ -48,7 +48,10 @@ class AgentHttp(context: Context, client: OkHttpClient = OkHttpClient()) : Http 
         internal fun remove(call: Call) { running -= call }
 
         /** The user ended the turn: running requests stop, and the turn sends no further one. The core sees status [CANCELLED]. */
-        fun stop() { stopped = true; running.forEach { it.cancel() } }
+        fun stop() { stopped = true; breakOff() }
+
+        /** Ends the request that runs now, and only that: the user stopped the work, and the core knows it, but asks once more how far it got. */
+        fun breakOff() = running.forEach { it.cancel() }
     }
 
     private val ofThisThread = ThreadLocal<Sending?>()
@@ -68,7 +71,7 @@ class AgentHttp(context: Context, client: OkHttpClient = OkHttpClient()) : Http 
     override fun stream(request: HttpRequest, sink: HttpSink): HttpResponse = stream(request, sink::chunk)
 
     /** Hands the body to [chunk] as it arrives, until it answers false; the returned response has an empty body. */
-    internal fun stream(request: HttpRequest, chunk: (ByteArray) -> Boolean): HttpResponse = send(request) { source ->
+    internal fun stream(request: HttpRequest, chunk: (ByteArray) -> Boolean): HttpResponse = send(request, wanted = { chunk(ByteArray(0)) }) { source ->
         val buffer = ByteArray(8192)
         var total = 0L
         while (true) {
@@ -82,13 +85,13 @@ class AgentHttp(context: Context, client: OkHttpClient = OkHttpClient()) : Http 
     }
 
     /**
-     * Sends [request] and hands its body to [read], which returns what the response carries, or null when it was too long.
+     * Sends [request], if it is still [wanted], and hands its body to [read], which returns what the response carries, or null when it was too long.
      *
      * Whatever goes wrong is a failed response, never an exception: one that reaches the core ends the turn in the middle and leaves
      * the core's lock on it unusable until the app starts again. Not only the connection throws, a key with a character that no
      * header can carry does too.
      */
-    private inline fun send(request: HttpRequest, read: (BufferedSource) -> ByteArray?): HttpResponse {
+    private inline fun send(request: HttpRequest, wanted: () -> Boolean = { true }, read: (BufferedSource) -> ByteArray?): HttpResponse {
         var call: Call? = null
         val turn = ofThisThread.get() ?: Sending()
         return try {
@@ -98,7 +101,7 @@ class AgentHttp(context: Context, client: OkHttpClient = OkHttpClient()) : Http 
             call = client.newCall(build(request, url, access.key))
             turn.add(call)
             // checked after the call is listed: a stop in between either sees the call or is seen here
-            if (turn.stopped) return cancelled()
+            if (turn.stopped || !wanted()) return cancelled()
             turn.begins()
             call.execute().use { r ->
                 val content = read(r.body.source()) ?: return failed()

@@ -69,41 +69,50 @@ class AgentTickTest {
         assertEquals("asked for the note, for Paris, and once after the tick", 3, model.asked.size)
     }
 
-    /** What the user says next ends the running answer, but not what they agreed to; its outcome stands above the new line. */
-    @Test fun aNewSentenceDoesNotEndTheTick() = with(stage) {
+    /** The user ends the running answer, but not what they agreed to. */
+    @Test fun endingTheAnswerDoesNotEndTheTick() = with(stage) {
         asksToDelete()
         val arrived = CountDownLatch(1)
         model.hangs(arrived)
         chat.send("Was ist die Hauptstadt von Frankreich?")
         until("the model has it") { arrived.count == 0L }
-        // which of the two the model gets first is the core's business
-        model.says("Gut."); model.says("Gut.")
+        model.says("Ist gelöscht.")
         chat.confirmQuestion(question!!.id)
-        chat.send("Und von Spanien?")
-        until("both answers") { texts.count { it == "Gut." } == 2 }
-        assertEquals("Gut.", texts[texts.indexOf("Und von Spanien?") - 1])
-        assertEquals("Gut.", texts.last())
+        chat.pauseInteraction()
+        until("what came of the tick") { "Ist gelöscht." in texts && chat.lines.none { it.working } }
+        assertTrue(notes().isEmpty()); assertNull(panel)
+    }
+
+    /** What the user says next goes into the running answer, and what they agreed to is carried out after it. */
+    @Test fun aNewSentenceDoesNotEndTheTick() = with(stage) {
+        asksToDelete()
+        val hold = busy()
+        chat.confirmQuestion(question!!.id)
+        chat.send("Und von Spanien?"); goOn()
+        model.says("Madrid."); model.says("Ist gelöscht.")
+        hold.countDown()
+        until("both answers") { "Ist gelöscht." in texts && chat.lines.none { it.working } }
+        assertEquals(listOf("Und von Spanien?", "Madrid.", "Ist gelöscht."), texts.takeLast(3))
+        assertTrue("what she had written by then stays", chat.lines.any { "Paris." in it.said })
         assertTrue(notes().isEmpty()); assertNull(panel)
     }
 
     /**
-     * "Ja" is sent while Iris is still busy, and then the tick for the note. After it the model wants to enter an appointment, which nobody
-     * has seen: the "ja" that waits is older than that question and must not mean it.
+     * "Ja" is said into the work, and then comes the tick for the note. The model wants to enter an appointment, which nobody had seen when
+     * the "ja" was said: it is asked about, and the "ja" does not mean it.
      */
-    @Test fun aSentenceThatWaitsBehindTheTickCannotAgreeToWhatComesAfterIt() = with(stage) {
+    @Test fun aSentenceSaidBeforeAQuestionCannotAgreeToIt() = with(stage) {
         val entered = calendar()
         asksToDelete()
         val hold = busy()
         chat.send("Ja, mach das"); goOn()
         chat.confirmQuestion(question!!.id); goOn()
-        model.calls(APPOINTMENT); model.says("Was meinst du?")
+        model.calls(APPOINTMENT); model.says("Ist gelöscht.")
         hold.countDown()
-        until("both answers") { "Was meinst du?" in texts && chat.lines.none { it.working } }
+        until("what came of the tick") { "Ist gelöscht." == texts.last() && chat.lines.none { it.working } }
         assertTrue("the note was agreed to", notes().isEmpty())
-        assertEquals("the appointment was not", emptyList<String>() to 0, entered to openInCore())
-        assertFalse("the model is not told of it", "calendar.event" in model.messages())
-        assertNull(panel)
-        assertEquals("what the tick did is told all the same", listOf("Ja, mach das", "Was meinst du?", "Die Notiz „$NOTE“ ist gelöscht."), texts.takeLast(3))
+        assertEquals("the appointment was not", emptyList<String>(), entered)
+        assertEquals("it is asked about where the user sees it", "calendar.event" to 1, question?.action to openInCore())
     }
 
     /** The window closes while the tick still waits for its turn. Nobody hears what comes of it, so the model asks nothing that another window could agree to. */
@@ -166,16 +175,16 @@ class AgentTickTest {
     /** The sentence has done it already, and the panel stands there only until Iris has said so. The tick on it is no error and does nothing more. */
     @Test fun aTickForWhatIsDoneAlreadyGoesWithoutAWord() = with(stage) {
         asksToDelete()
-        model.decides("yes", "note.remove")
+        model.decides("yes", "note.delete")
         val answer = model.writes()
-        chat.send("Ja, löschen")
+        chat.send("Ja, Notiz löschen")
         until("it is done") { notes().isEmpty() }
         chat.confirmQuestion(question!!.id)
         assertEquals(PanelPhase.CONFIRMED, phase)
         answer.write("Ist gelöscht."); answer.done()
         until("the panel goes") { panel == null }
         quiet(); goOn()
-        assertEquals(listOf("Ja, löschen", "Ist gelöscht."), texts.takeLast(2))
+        assertEquals(listOf("Ja, Notiz löschen", "Ist gelöscht."), texts.takeLast(2))
     }
 
     /** The tick comes while the model still reads the sentence that says the same: it happens once. */
@@ -183,14 +192,14 @@ class AgentTickTest {
         asksToDelete()
         val goOn = CountDownLatch(1); val arrived = CountDownLatch(1)
         model.onRequest = { model.onRequest = {}; arrived.countDown(); goOn.await() }
-        model.decides("yes", "note.remove"); model.says("Mache ich."); model.says("Ist gelöscht.")
-        chat.send("Ja, löschen")
+        model.decides("yes", "note.delete"); model.says("Mache ich."); model.says("Ist gelöscht.")
+        chat.send("Ja, Notiz löschen")
         until("the model has it") { arrived.count == 0L }
         chat.confirmQuestion(question!!.id)
         goOn.countDown()
         until("the panel goes") { panel == null }
         quiet(); goOn()
-        assertEquals(listOf("Ja, löschen", "Mache ich.", "Ist gelöscht."), texts.takeLast(3))
+        assertEquals(listOf("Ja, Notiz löschen", "Mache ich.", "Ist gelöscht."), texts.takeLast(3))
         assertTrue(notes().isEmpty())
         val done = model.asked.last().getJSONArray("messages").toString()
         assertEquals("one deletion was reported", 1, Regex("\\\\\"ok\\\\\":true").findAll(done).count())

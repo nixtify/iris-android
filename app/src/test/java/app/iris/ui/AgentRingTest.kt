@@ -9,6 +9,7 @@ import app.iris.agent.FakeModel
 import app.iris.assistant.Assistant
 import app.iris.assistant.ChatCard
 import app.iris.assistant.Reply
+import app.iris.lists.ListFixtures
 import app.iris.local.EntryKind
 import app.iris.local.LocalStore
 import app.iris.local.Phone.alarms
@@ -38,13 +39,14 @@ import org.robolectric.annotation.Config
 class AgentRingTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)
+    private val shelf = app.iris.notes.NoteFixtures(context)
     private val model = FakeModel(context)
     private lateinit var assistant: Assistant
     private val tomorrow = LocalDate.now().plusDays(1)
 
     @Before fun setUp() {
         Locale.setDefault(Locale.GERMAN)
-        EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }
+        EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }; shelf.clear()
         allowNotifications(context, false); exactAlarms(true)
         model.connect()
         assistant = Assistant(context)
@@ -109,7 +111,7 @@ class AgentRingTest {
 
     @Test fun whatWasAllowedMeanwhileNeedsNoCard() {
         model.calls(timer)
-        model.calls("list_add" to JSONObject().put("list", "Einkauf").put("items", org.json.JSONArray(listOf("Tee"))))
+        model.calls("list_add" to ListFixtures.added("Einkauf", "Tee"))
         model.says("Probier es noch einmal.")
         // the timer is refused in the first round; by the time the list is written the user has allowed it
         model.onRequest = { if (model.asked.size == 2) allowNotifications(context) }
@@ -151,14 +153,14 @@ class AgentRingTest {
 
     /** What was done before a question is shown with the question, and not again with the answer to it. */
     @Test fun aQuestionInBetweenShowsTheCardOnce() {
-        store.put(app.iris.local.LocalEntry(kind = EntryKind.NOTE, title = "Beispielnotiz"))
+        shelf.add("Beispielnotiz")
         model.calls(timer)
-        model.calls("note_remove" to JSONObject().put("text", "Beispielnotiz"))
+        model.calls("note_delete" to shelf.named("Beispielnotiz"))
         val question = assistant.say("Timer auf fünf Minuten, und lösch die Beispielnotiz")
         assertTrue(question.told, question.told.contains("Beispielnotiz") && assistant.awaitingAnswer)
         assertEquals(setOf(RingFinding(EntryKind.TIMER, RingOutcome.NOT_SET)), ring(question))
-        model.decides("yes", "note.remove"); model.says("Die Notiz ist weg.")
-        assertEquals(null, ring(assistant.say("Ja, löschen")))
+        model.decides("yes", "note.delete"); model.says("Die Notiz ist weg.")
+        assertEquals(null, ring(assistant.say("Ja, Notiz löschen")))
     }
 
     /** Without the model the core writes the sentence itself; the card is the same. */
@@ -185,9 +187,6 @@ class AgentRingTest {
         val dated = texts.question("reminder.delete", args("title" to "Müll", "at" to "${tomorrow}T16:05"))
         assertTrue(dated, dated.contains("16:05") && dated.contains("„Müll“") && !dated.contains("T16"))
         assertEquals("Soll ich alle 3 offenen Erinnerungen löschen?", texts.question("reminder.clear", args("count" to 3)))
-        assertEquals("Soll ich alle 12 Notizen löschen?", texts.question("note.clear", args("count" to 12)))
-        assertEquals("Soll ich deine Notiz löschen?", texts.question("note.clear", args("count" to 1)))
-        assertEquals("Soll ich alle Notizen löschen?", texts.question("note.clear", args()))
         assertEquals("Soll ich deine offene Erinnerung löschen?", texts.question("reminder.clear", args("count" to 1)))
         assertEquals("Soll ich Mia in Signal antworten: „Bis gleich“?", texts.question("notification.reply", args("from" to "Mia", "app" to "Signal", "message" to "Bis gleich")))
         assertEquals("Soll ich Mia antworten: „Bis gleich“?", texts.question("notification.reply", args("from" to "Mia", "message" to "Bis gleich")))

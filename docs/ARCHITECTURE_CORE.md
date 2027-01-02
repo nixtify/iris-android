@@ -9,6 +9,12 @@ What this app contributes:
 - `app/src/main/java/app/iris/core/CoreBridge.kt` implements the core's `Phone` on the app's own
   database (`LocalStore`) and scheduler (`ReminderScheduler`). The trained network is the core's own (`iris-brain`); `BrainRuntime` only
   says when to load and release it.
+- `CoreWorkspace` is the only place that opens the core's own file (`filesDir/core/workspace.db`), once per process. It moves
+  the notes and the lists of the old table there (`OldEntries`) before anything reads or writes them. Each of the two parts
+  moves by itself, so its page works as soon as it is through; the assistant gets the workspace only once both are. The pages
+  (`app.iris.notes`, `app.iris.lists`) and the model's tools work on the same rows; `NoteBook` and `ListBook` are the pages'
+  way to them. The old table (`LocalStore`) keeps reminders and timers only.
+  A test keeps every other Kotlin file from naming the core's files.
 - Settings › Services › **New engine (experimental)** switches the core on. Off by default.
   With it on, `Assistant.respondInternal` asks the core first; whatever the core does not claim
   goes the Kotlin way.

@@ -13,15 +13,24 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 /**
- * Reads one answer aloud while the model writes it, sentence by sentence. Two rules hold: only a sentence that stands is spoken, and what
- * was spoken stays in the chat. So the texts that later ones replaced live on in [Shown.said] as far as they were given to the voice.
+ * Reads what the model says to one line of the user's while the model writes it, sentence by sentence: what it says on the way, then the
+ * answer. Only a sentence that stands is spoken, and what was spoken stays in the chat, also of a text that broke off.
  *
  * Only the sentence being said and the next one are with the speech engine, which has no way to take back a single one. The rest waits
- * here, and goes when a new text or a failure makes it pointless. Everything but the engine's callbacks happens on the main thread.
+ * here, and goes when the answer is there or a failure makes it pointless. When the user speaks into the work, she falls silent ([hush])
+ * and goes on with what she says after that ([goOn]). Everything but the engine's callbacks happens on the main thread.
  */
-class LiveReading(/** The voice, once it is this answer's turn; null: nobody reads it. */ private val takeTheVoice: suspend () -> VoiceOutput.Reading?, private val written: AgentText, abbreviations: Set<String>) {
-    /** What the chat shows: [said] are the spoken parts of earlier texts, [now] is what the model writes at the moment. */
-    data class Shown(val said: List<String>, val now: AgentText.State)
+class LiveReading(
+    /** The voice, once it is this answer's turn; null: nobody reads it. */
+    private val takeTheVoice: suspend () -> VoiceOutput.Reading?,
+    /** The voice once more, after it was given up. */
+    private val takeItAgain: () -> VoiceOutput.Reading,
+    private val written: AgentText, abbreviations: Set<String>,
+) {
+    /** What the model said in one bubble. [id]: its text, or the first of those that share it. */
+    data class Bubble(val id: Int, val text: String)
+    /** What the chat shows: [said] stands above, a bubble each, [now] is what the model writes at the moment. */
+    data class Shown(val said: List<Bubble>, val now: AgentText.State)
 
     private var reading: VoiceOutput.Reading? = null
     private val sentences = Sentences(abbreviations)
@@ -29,8 +38,8 @@ class LiveReading(/** The voice, once it is this answer's turn; null: nobody rea
     val shown: StateFlow<Shown> = shownNow
 
     /** One of the model's texts, with what the voice got of it. */
-    private class Part { val spoken = mutableListOf<Pair<Sentence, VoiceOutput.Utterance>>() }
-    private val parts = mutableListOf(Part())
+    private class Part(val id: Int, /** The user did not want to hear it to its end. */ var silent: Boolean) { val spoken = mutableListOf<Pair<Sentence, VoiceOutput.Utterance>>(); var complete = false }
+    private val parts = mutableListOf<Part>()
 
     private class Waiting(val sentence: Sentence, val language: String?, /** Null for a line that is not in the chat. */ val part: Part?)
     private val waiting = ArrayDeque<Waiting>()
@@ -41,17 +50,21 @@ class LiveReading(/** The voice, once it is this answer's turn; null: nobody rea
 
     private var firstTextAt = 0L
     @Volatile private var firstSound = false
+    private var hushed = false
+    /** The voice was taken once more and is not known to be ready. */
+    private var takenAgain = false
 
     /** Follows the text and reads it, until the answer is there ([end]) and read to its end. Without a voice only the text goes on. */
     suspend fun run() = coroutineScope {
         val watching = launch { written.state.collect { if (!complete) take(it) } }
         try {
             takeTheVoice()?.let { voice ->
-                reading = voice
+                if (reading == null) reading = voice
                 if (voice.ready()) for (signal in wake) {
+                    if (takenAgain) { takenAgain = false; if (reading?.ready() != true) break }
                     withTheVoice.removeAll { it.ended }
-                    while (withTheVoice.size < AHEAD) if (!sayNext()) break
-                    if (!voice.current || complete && waiting.isEmpty() && withTheVoice.isEmpty()) break
+                    while (!hushed && withTheVoice.size < AHEAD) if (!sayNext()) break
+                    if (!hushed && reading?.current != true || complete && waiting.isEmpty() && withTheVoice.isEmpty()) break
                 } else IrisLog.w("Voice", "no speech engine")
             }
         } catch (e: CancellationException) { reading?.stop(); throw e }
@@ -59,41 +72,55 @@ class LiveReading(/** The voice, once it is this answer's turn; null: nobody rea
         watching.cancel()
     }
 
-    private fun take(state: AgentText.State, last: Boolean = false) {
-        val before = shownNow.value.now
-        if (state.part > 0) textIsThere()
-        if (!state.continues(before)) {
-            if (!last && mayRepeat(state.text)) { shownNow.value = shownNow.value.copy(now = before.copy(working = state.working)); return }
-            replaced(state.text)
+    /** The user says something: nothing of what Iris said up to now is read any further, and nothing new until [goOn]. */
+    fun hush() {
+        if (!complete) take(written.state.value)
+        hushed = true
+        parts.forEach { it.silent = true }
+        waiting.clear()
+        reading?.stop()
+        wake.trySend(Unit)
+    }
+
+    /** What Iris says from now on is read again. */
+    fun goOn() {
+        if (!hushed) return
+        hushed = false
+        if (complete) return
+        reading = takeItAgain(); takenAgain = true
+        wake.trySend(Unit)
+    }
+
+    private fun take(state: AgentText.State) {
+        if (state.begun) textIsThere()
+        val open = parts.lastOrNull()?.takeIf { !it.complete }
+        // what broke off is not read any further
+        if (open != null && (open.id != state.id || state.text.isEmpty()) && state.interims.none { it.id == open.id }) {
+            open.complete = true
+            sentences.startOver(unsaid = takeBack { it.part === open })
         }
-        shownNow.value = Shown(said(), state)
-        say(sentences.next(state.text), null)
+        state.interims.forEach { follow(it.id, it.text, complete = true) }
+        if (state.text.isNotEmpty()) follow(state.id, state.text, complete = false)
+        shownNow.value = Shown(said(state), state)
     }
 
     private fun textIsThere() { if (firstTextAt == 0L) firstTextAt = SystemClock.elapsedRealtime() }
 
-    /**
-     * Whether [text], a new one, is so far only the beginning of what was spoken. Then it is open whether it says that again and goes on
-     * from there, or is another text: until that shows, the chat keeps what it has, so that no sentence stands there twice.
-     */
-    private fun mayRepeat(text: String): Boolean {
-        val spoken = spoken(parts.last()) { true }; val soFar = PlainText.soFar(text)
-        return soFar.length < spoken.length && spoken.startsWith(soFar)
+    /** Queues what is new of the text [id]. The core only ever adds to a text; the next one has another id. */
+    private fun follow(id: Int, text: String, complete: Boolean) {
+        val part = parts.lastOrNull { it.id == id } ?: Part(id, hushed).also { parts += it; sentences.startOver() }
+        if (part.complete) return
+        part.complete = complete
+        say(sentences.next(text, complete), null, part)
     }
 
-    /** Another text takes the place of the current one: what was not spoken of that is dropped, the rest becomes a line of its own. */
-    private fun replaced(by: String) {
-        val unsaid = waiting.count { it.part != null }
-        waiting.removeAll { it.part != null }
-        val spoken = spoken(parts.last()) { true }
-        if (spoken.isNotEmpty() && !PlainText.soFar(by).startsWith(spoken)) parts += Part()
-        sentences.startOver(unsaid)
-    }
-
-    private fun say(new: List<Sentence>, language: String?) {
-        new.filter { it.text.isNotBlank() }.mapTo(waiting) { Waiting(it, language, parts.last()) }
+    private fun say(new: List<Sentence>, language: String?, part: Part) {
+        if (!part.silent) new.filter { it.text.isNotBlank() }.mapTo(waiting) { Waiting(it, language, part) }
         wake.trySend(Unit)
     }
+
+    /** Drops what waits and is no longer to be said; returns how much that was. */
+    private fun takeBack(which: (Waiting) -> Boolean): Int = waiting.count(which).also { waiting.removeAll(which) }
 
     /** False when nothing waits. */
     private fun sayNext(): Boolean {
@@ -111,32 +138,30 @@ class LiveReading(/** The voice, once it is this answer's turn; null: nobody rea
     }
 
     /** A short line said while something begins, behind what is already being said. */
-    fun announce(line: String) { waiting += Waiting(Sentence(line, ""), null, null); wake.trySend(Unit) }
+    fun announce(line: String) { if (hushed) return; waiting += Waiting(Sentence(line, ""), null, null); wake.trySend(Unit) }
 
     /**
-     * The answer is there: [text] is what is read of it. As far as that goes on from what the model wrote, only the rest is said; anything
-     * else (a question before an action, a failure, the phone's answer) follows what is being said, and what still waited is dropped.
-     * Returns the spoken lines that stay above [display].
+     * The answer is there: [text] is what is read of it. As far as that goes on from what the model was writing, only the rest is said;
+     * anything else (a question before an action, a failure, the phone's answer) follows what is being said. What was said on the way and
+     * still waits is dropped, unless nothing follows. Returns what stays above [display].
      */
-    fun end(text: String, display: String, language: String?): List<String> {
+    fun end(text: String, display: String, language: String?): List<Bubble> {
         val last = written.state.value
-        if (last != shownNow.value.now) take(last, last = true)
+        if (last != shownNow.value.now) take(last)
         textIsThere()
-        waiting.removeAll { it.part == null }
+        val current = parts.lastOrNull()?.takeIf { last.text.isNotEmpty() }
+        val unsaid = if (current != null || text.isBlank()) 0 else takeBack { it.part != null && it.part === parts.lastOrNull() }
+        takeBack { it.part == null || it.part !== current && text.isNotBlank() }
         // before anything is added: the voice may take it at once
-        val spoken = spoken(parts.last()) { true }
-        val stays = said(if (display.startsWith(spoken)) parts.dropLast(1) else parts)
+        val stays = said(last, alsoNow = current != null && !display.startsWith(spoken(current)))
         val plain = PlainText.of(last.text)
-        // A text that broke off within a sentence is not the beginning of [text], even when the letters happen to fit.
-        val brokeOff = plain.lastOrNull()?.isLetterOrDigit() == true && text.startsWith(plain) && text.drop(plain.length).let { it.isNotEmpty() && it[0] != '\n' }
         when {
             // An answer that came in one piece is said in one piece.
-            !written.begun -> say(listOf(Sentence(text, "")), language)
-            text.startsWith(plain) && !brokeOff -> say(sentences.next(last.text, complete = true) + Sentence(text.substring(plain.length).trim(), text), language)
+            parts.isEmpty() -> say(listOf(Sentence(text, "")), language, Part(0, hushed))
+            current != null && text.startsWith(plain) -> say(sentences.next(last.text, complete = true) + Sentence(text.substring(plain.length).trim(), text), language, current)
             else -> {
-                sentences.startOver(unsaid = waiting.size)
-                waiting.clear()
-                say(sentences.next(text, complete = true), language)
+                sentences.startOver(unsaid + takeBack { current != null && it.part === current })
+                say(sentences.next(text, complete = true), language, Part(0, hushed))
             }
         }
         finished.complete(Unit)
@@ -144,13 +169,26 @@ class LiveReading(/** The voice, once it is this answer's turn; null: nobody rea
         return stays
     }
 
-    /** What was heard, at least in part, of an answer that will not be finished. */
-    fun heardSoFar(): List<String> = said(parts) { it.started }
+    /** What stays of an answer that will not be finished: what was said on the way, and what was heard, at least in part, of the rest. */
+    fun heardSoFar(): List<Bubble> { take(written.state.value); return said(shownNow.value.now, alsoNow = true) { it.started } }
 
-    private fun said(of: List<Part> = parts.dropLast(1), which: (VoiceOutput.Utterance) -> Boolean = { true }): List<String> =
-        of.map { spoken(it, which) }.filter { it.isNotEmpty() }
+    /** What stands above the text that is being written, a bubble each; [alsoNow]: with what the voice got of that text. */
+    private fun said(state: AgentText.State, alsoNow: Boolean = false, which: (VoiceOutput.Utterance) -> Boolean = { true }): List<Bubble> {
+        val interims = state.interims.associateBy { it.id }
+        val bubbles = mutableListOf<Bubble>()
+        for (part in parts) {
+            val interim = interims[part.id]
+            val text = when {
+                interim != null -> PlainText.of(interim.text)
+                part.id == state.id && state.text.isNotEmpty() && !alsoNow -> ""
+                else -> spoken(part, which)
+            }
+            if (interim?.joins == true && bubbles.isNotEmpty()) bubbles += bubbles.removeAt(bubbles.lastIndex).let { it.copy(text = "${it.text} $text") } else if (text.isNotEmpty()) bubbles += Bubble(part.id, text)
+        }
+        return bubbles
+    }
 
-    private fun spoken(part: Part, which: (VoiceOutput.Utterance) -> Boolean): String = part.spoken.lastOrNull { which(it.second) }?.first?.until.orEmpty()
+    private fun spoken(part: Part, which: (VoiceOutput.Utterance) -> Boolean = { true }): String = part.spoken.lastOrNull { which(it.second) }?.first?.until.orEmpty()
 
     private companion object {
         /** The sentence being said and the one after it, so that there is no gap between them. */

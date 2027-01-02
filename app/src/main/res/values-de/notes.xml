@@ -15,4 +15,77 @@
     <string name="notes_link_no_app">Keine App kann diesen Link öffnen</string>
     <string name="notes_link_open">Öffnen</string>
     <string name="notes_link_close">Schließen</string>
+    <!-- Folders and notes. Counts include the folders below. -->
+    <plurals name="notes_count"><item quantity="one">%1$d Notiz</item><item quantity="other">%1$d Notizen</item></plurals>
+    <string name="notes_none">Keine Notizen</string>
+    <string name="notes_empty">Hier ist noch nichts</string>
+    <string name="notes_tag">Schlagwort</string>
+    <string name="notes_tags">Schlagworte</string>
+    <string name="notes_pinned">Angepinnt</string>
+    <string name="notes_pin">Anpinnen</string>
+    <string name="notes_in_folder">Ordner</string>
+    <string name="notes_path_more">Weitere Ordner darüber</string>
+    <string name="notes_more">Mehr</string>
+    <string name="notes_new_folder">Neuer Ordner</string>
+    <string name="notes_rename">Umbenennen</string>
+    <string name="notes_move">Verschieben</string>
+    <string name="notes_delete">Löschen</string>
+    <string name="notes_delete_one">„%1$s“ löschen?</string>
+    <plurals name="notes_delete_many"><item quantity="one">%1$d Eintrag löschen?</item><item quantity="other">%1$d Einträge löschen?</item></plurals>
+    <!-- One folder holds that many notes; then: several folders do. -->
+    <plurals name="notes_delete_holds"><item quantity="one">Im Ordner und seinen Unterordnern ist %1$d Notiz. Sie wird mitgelöscht.</item><item quantity="other">Im Ordner und seinen Unterordnern sind %1$d Notizen. Sie werden mitgelöscht.</item></plurals>
+    <plurals name="notes_delete_hold"><item quantity="one">In den Ordnern und ihren Unterordnern ist %1$d Notiz. Sie wird mitgelöscht.</item><item quantity="other">In den Ordnern und ihren Unterordnern sind %1$d Notizen. Sie werden mitgelöscht.</item></plurals>
+    <string name="notes_delete_stays">„%1$s“ selbst bleibt, dort legt Iris neue Notizen ab.</string>
+    <string name="notes_empty_one">„%1$s“ leeren?</string>
+    <plurals name="notes_empty_holds"><item quantity="one">Im Ordner und seinen Unterordnern ist %1$d Notiz. Sie wird gelöscht.</item><item quantity="other">Im Ordner und seinen Unterordnern sind %1$d Notizen. Sie werden gelöscht.</item></plurals>
+    <string name="notes_sort_name">Name</string>
+    <string name="notes_sort_modified">Geändert</string>
+    <string name="notes_search_hint">Notizen durchsuchen</string>
+    <plurals name="notes_search_count"><item quantity="one">%1$d Treffer in allen Ordnern</item><item quantity="other">%1$d Treffer in allen Ordnern</item></plurals>
+    <string name="notes_search_first">Die ersten %1$d von %2$d Treffern</string>
+    <plurals name="notes_folders"><item quantity="one">%1$d Ordner</item><item quantity="other">%1$d Ordner</item></plurals>
+    <!-- Folders and notes together. -->
+    <plurals name="notes_entries"><item quantity="one">%1$d Eintrag</item><item quantity="other">%1$d Einträge</item></plurals>
+    <!-- Windows for a folder's name, for the place to move to, and for tags. -->
+    <string name="notes_folder_name">Name des Ordners</string>
+    <string name="notes_create">Anlegen</string>
+    <string name="notes_move_to">Verschieben nach</string>
+    <string name="notes_target_here">Liegt schon hier</string>
+    <string name="notes_target_inside">Wird selbst verschoben</string>
+    <string name="notes_tag_new">Neues Schlagwort</string>
+    <string name="notes_tag_add">Schlagwort hinzufügen</string>
+    <string name="notes_tag_some">bei einigen Notizen</string>
+    <string name="notes_tags_done">Übernehmen</string>
+    <!-- Why it did not work. -->
+    <string name="notes_taken_here">Hier gibt es schon einen Ordner „%1$s“.</string>
+    <string name="notes_taken_there">Dort gibt es schon einen Ordner „%1$s“.</string>
+    <string name="notes_too_long">Der Name darf höchstens %1$d Zeichen haben.</string>
+    <string name="notes_unusable">Dieser Name enthält Zeichen, die nicht gehen.</string>
+    <string name="notes_in_itself">Ein Ordner kann nicht in sich selbst liegen.</string>
+    <string name="notes_gone">Das gibt es nicht mehr.</string>
+    <string name="notes_undo_late">Das wurde inzwischen geändert und bleibt, wie es ist.</string>
+    <!-- At the bottom, with “Undo”. First how many notes or folders, then where to. -->
+    <string name="notes_did_create">Ordner „%1$s“ angelegt</string>
+    <string name="notes_did_rename">Umbenannt in „%1$s“</string>
+    <string name="notes_did_move">%1$s nach „%2$s“ verschoben</string>
+    <string name="notes_did_tag">Schlagworte geändert: %1$s</string>
+    <string name="notes_did_delete">%1$s gelöscht</string>
+    <string name="note_title">Titel (freiwillig)</string>
+    <string name="note_title_too_long">Der Titel darf höchstens 200 Zeichen haben.</string>
+    <string name="note_title_unusable">In diesem Titel sind Zeichen, die nicht gehen.</string>
+    <string name="note_leave">Änderungen speichern?</string>
+    <string name="note_leave_why">Was du hier geschrieben hast, ist noch nicht gespeichert.</string>
+    <string name="note_drop">Verwerfen</string>
+    <string name="note_changed">Diese Notiz wurde inzwischen geändert</string>
+    <string name="note_changed_why">Seit du sie geöffnet hast, wurde sie an anderer Stelle geändert, zum Beispiel von Iris. Gespeichert ist jetzt:</string>
+    <string name="note_keep_both">Beide behalten</string>
+    <string name="note_replace">Überschreiben</string>
+    <string name="note_undone">Zurückgenommen</string>
+    <string name="note_undone_without">Zurückgenommen, ohne: %1$s</string>
+    <string name="note_redo">Wiederherstellen</string>
+    <string name="notes_read_only">Notizen sind gerade nur lesbar</string>
+    <string name="notes_read_only_why">Iris zieht sie an einen neuen Ort um und wurde nicht fertig. Keine ist verloren. Beim nächsten Öffnen dieser Seite versucht Iris es wieder. Ist der Speicher voll?</string>
+    <string name="notes_closed">Notizen lassen sich nicht öffnen</string>
+    <string name="notes_closed_why">Iris kann den Ort nicht öffnen, an dem sie liegen. Gelöscht hat Iris nichts und versucht es beim nächsten Öffnen dieser Seite wieder.</string>
+    <string name="notes_newer_why">Eine neuere Version von Iris hat sie geschrieben. Aktualisiere Iris, um sie wieder zu sehen.</string>
 </resources>

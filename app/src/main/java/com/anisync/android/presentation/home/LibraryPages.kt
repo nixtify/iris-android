@@ -21,12 +21,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.AlarmOff
 import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.NotificationsOff
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialShapes
@@ -42,9 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -93,16 +88,8 @@ internal fun LibraryPage(kind: EntryKind, model: LibraryModel, state: LazyListSt
                 if (done.isNotEmpty()) item(key = "done") { OrionSectionTitle(stringResource(R.string.local_done), Modifier.animateItem()) }
                 group(done.sortedByDescending { it.dueAt }, model, onEdit, entrance)
             }
-            EntryKind.LIST_ITEM -> entries.groupBy { it.collection }.forEach { (name, items) ->
-                item(key = "list:$name") {
-                    val open = items.count { it.pending }
-                    OrionSectionTitle(name, Modifier.animateItem().testTag("list-$name"), subtitle = pluralStringResource(R.plurals.library_entry_count, open, open)) {
-                        if (open < items.size) IconButton(onClick = { model.clearDone(name) }) { Icon(Icons.Outlined.DeleteSweep, stringResource(R.string.local_clear_done)) }
-                    }
-                }
-                group(items.sortedBy { !it.pending }, model, onEdit, entrance)
-            }
-            EntryKind.NOTE -> group(entries, model, onEdit, entrance)
+            // pages of their own, NotesList and ListsPage
+            EntryKind.NOTE, EntryKind.LIST_ITEM -> Unit
             EntryKind.TIMER -> {
                 item(key = "quick") { QuickTimers(Modifier.animateItem(), onStart = model::startTimer) }
                 items(entries.sortedBy { !it.pending }, key = { it.id }) { entry ->
@@ -116,9 +103,9 @@ internal fun LibraryPage(kind: EntryKind, model: LibraryModel, state: LazyListSt
         if (model.loaded && entries.isEmpty()) item(key = "empty") {
             OrionEmptyState(
                 entryIcon(kind),
-                stringResource(when (kind) { EntryKind.REMINDER -> R.string.local_empty_reminders; EntryKind.TIMER -> R.string.local_empty_timers; EntryKind.NOTE -> R.string.local_empty_notes; EntryKind.LIST_ITEM -> R.string.local_empty_lists }),
+                stringResource(if (kind == EntryKind.TIMER) R.string.local_empty_timers else R.string.local_empty_reminders),
                 Modifier.animateItem(),
-                body = stringResource(when (kind) { EntryKind.REMINDER -> R.string.local_hint_reminders; EntryKind.TIMER -> R.string.local_hint_timers; EntryKind.NOTE -> R.string.local_hint_notes; EntryKind.LIST_ITEM -> R.string.local_hint_lists }),
+                body = stringResource(if (kind == EntryKind.TIMER) R.string.local_hint_timers else R.string.local_hint_reminders),
             )
         }
     }
@@ -131,19 +118,13 @@ private fun LazyListScope.group(entries: List<LocalEntry>, model: LibraryModel, 
     }
 }
 
-/** One reminder, note or list entry. A tap opens the editor, the tick box of a list entry ticks it, a swipe to the left deletes. */
+/** One reminder. A tap opens the editor, a swipe to the left deletes. */
 @Composable
 private fun EntryRow(entry: LocalEntry, shapes: ListItemShapes, model: LibraryModel, onEdit: (LocalEntry) -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val done = !entry.pending
     val delete = OrionSwipeAction(Icons.Outlined.DeleteOutline, stringResource(R.string.local_delete), colors.errorContainer, colors.onErrorContainer, removes = true) { model.delete(entry) }
-    // A note's first line is its title; the rest follows below it.
-    val title = if (entry.kind == EntryKind.NOTE) entry.title.substringBefore('\n') else entry.title
-    val detail = when (entry.kind) {
-        EntryKind.NOTE -> entry.title.substringAfter('\n', "").trim()
-        EntryKind.REMINDER -> reminderDetail(entry)
-        else -> ""
-    }
+    val detail = reminderDetail(entry)
     OrionSwipeRow(shapes.shape, modifier, left = delete) {
         SegmentedListItem(
             onClick = { onEdit(entry) },
@@ -151,25 +132,20 @@ private fun EntryRow(entry: LocalEntry, shapes: ListItemShapes, model: LibraryMo
             modifier = Modifier.testTag("entry-${entry.id}"),
             colors = ListItemDefaults.segmentedColors(containerColor = colors.surfaceContainer),
             verticalAlignment = Alignment.CenterVertically,
-            leadingContent = when (entry.kind) {
-                EntryKind.LIST_ITEM -> { { Checkbox(checked = done, onCheckedChange = { model.toggle(entry) }) } }
-                EntryKind.REMINDER -> { {
-                    val cookie = MaterialShapes.Cookie9Sided.toShape()
-                    if (done) OrionTonalIcon(entryIcon(entry.kind), container = colors.surfaceContainerHighest, content = colors.onSurfaceVariant, shape = cookie)
-                    else OrionTonalIcon(entryIcon(entry.kind), shape = cookie)
-                } }
-                else -> null
+            leadingContent = {
+                val cookie = MaterialShapes.Cookie9Sided.toShape()
+                if (done) OrionTonalIcon(entryIcon(entry.kind), container = colors.surfaceContainerHighest, content = colors.onSurfaceVariant, shape = cookie)
+                else OrionTonalIcon(entryIcon(entry.kind), shape = cookie)
             },
             supportingContent = if (detail.isEmpty()) null else { {
-                Text(detail, maxLines = if (entry.kind == EntryKind.NOTE) 4 else 2, overflow = TextOverflow.Ellipsis)
+                Text(detail, maxLines = 2, overflow = TextOverflow.Ellipsis)
             } },
         ) {
             Text(
-                title,
-                style = if (entry.kind == EntryKind.NOTE) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
+                entry.title,
+                style = MaterialTheme.typography.bodyLarge,
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
                 color = if (done) colors.onSurfaceVariant else colors.onSurface,
-                textDecoration = if (done && entry.kind == EntryKind.LIST_ITEM) TextDecoration.LineThrough else null,
             )
         }
     }

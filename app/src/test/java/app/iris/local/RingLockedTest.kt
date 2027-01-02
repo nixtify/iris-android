@@ -8,6 +8,7 @@ import android.content.pm.ComponentInfo
 import android.content.pm.PackageManager
 import androidx.test.core.app.ApplicationProvider
 import app.iris.core.CoreBridge
+import app.iris.lists.ListFixtures
 import app.iris.local.Phone.alarms
 import app.iris.local.Phone.allowNotifications
 import app.iris.local.Phone.idOf
@@ -72,7 +73,7 @@ class RingLockedTest {
     // --- the plan ---
 
     @Test fun whatEverybodyCouldReadHoldsNoTitle() {
-        store.put(timer); store.put(reminder.copy(collection = "Privat")); store.put(LocalEntry(id = "n", kind = EntryKind.NOTE, title = "Eine Notiz"))
+        store.put(timer); ListFixtures(context).old("n", "Eine Notiz"); store.put(reminder.copy(collection = "Privat"))
         val file = plan(context).readText()
         assertTrue(file.contains("\"r\"") && file.contains("\"t\""))
         for (secret in listOf("Nudeln", "Beispiel", "Privat", "Notiz", "\"n\"")) assertFalse(secret, file.contains(secret))
@@ -84,7 +85,7 @@ class RingLockedTest {
 
     @Test fun thePlanFollowsEveryChange() {
         fun times() = RingPlan(context).read().associate { it.id to it.times.first() }
-        store.putAll(listOf(timer, reminder))
+        listOf(timer, reminder).forEach(store::put)
         assertEquals(mapOf("t" to timer.dueAt, "r" to reminder.dueAt), times())
         store.put(reminder.copy(dueAt = timer.dueAt))
         assertEquals(timer.dueAt, times()["r"])

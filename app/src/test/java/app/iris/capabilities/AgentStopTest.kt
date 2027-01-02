@@ -54,7 +54,7 @@ import org.robolectric.shadows.ShadowLooper
 import uniffi.iris_ffi.IrisCore
 
 /**
- * The user sends the next line while the phone still works on the last one, in the chat as the app runs it: with the model and without.
+ * The user ends a line while the phone still works on it and sends the next one, in the chat as the app runs it: with the model and without.
  * The capabilities are invented and hang in a call that cannot be cancelled, for longer than any test here waits.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -109,6 +109,8 @@ class AgentStopTest {
         val began = until { begun.containsAll(starts.toList()) }
         assertTrue("$begun", began)
     }
+    /** The user ends the work, and with a model that takes more than the next line: that would belong to it ([AgentInterjectTest]). */
+    private fun endAndSend(text: String) { chat.pauseInteraction(); chat.send(text) }
     /** What the last line says, or shows where the card says it all. */
     private fun answer(): String {
         until { chat.lines.last().let { it.speaker == Speaker.IRIS && !it.working } }
@@ -121,7 +123,7 @@ class AgentStopTest {
         open(ai = true, lookup("battery.show"))
         model.calls("battery_show" to JSONObject()); model.says("Paris.")
         ask("Wie voll ist der Akku?", "battery.show")
-        chat.send("Was ist die Hauptstadt von Frankreich?")
+        endAndSend("Was ist die Hauptstadt von Frankreich?")
         assertEquals("Paris.", answer())
         assertEquals("the ended turn asks the model nothing more", 2, model.asked.size)
         assertTrue("no card of the ended turn", chat.lines.last().card == null)
@@ -132,7 +134,7 @@ class AgentStopTest {
         model.calls("battery_show" to JSONObject(), "calculator_compute" to JSONObject().put("expression", "5*7"))
         ask("Wie voll ist der Akku und was ist 5 mal 7?", "battery.show", "calculator.compute")
         model.calls("battery_show" to JSONObject()); model.says("80 Prozent.")
-        chat.send("Nur der Akku bitte")
+        endAndSend("Nur der Akku bitte")
         assertEquals("80 Prozent.", answer())
         assertEquals(80, model.results().single().getInt("percent"))
     }
@@ -141,7 +143,7 @@ class AgentStopTest {
         open(ai = true, effect("app.open"))
         model.calls("app_open" to JSONObject().put("app", "Galerie")); model.says("Paris.")
         ask("Öffne die Galerie", "app.open Galerie")
-        chat.send("Was ist die Hauptstadt von Frankreich?")
+        endAndSend("Was ist die Hauptstadt von Frankreich?")
         work(seconds = 1)
         assertTrue("the next turn waits", model.asked.size == 1 && chat.lines.last().working)
         hang.countDown()
@@ -153,7 +155,7 @@ class AgentStopTest {
         open(ai = true, effect("app.open", 500.milliseconds))
         model.calls("app_open" to JSONObject().put("app", "Galerie")); model.says("Paris.")
         ask("Öffne die Galerie", "app.open Galerie")
-        chat.send("Was ist die Hauptstadt von Frankreich?")
+        endAndSend("Was ist die Hauptstadt von Frankreich?")
         assertEquals("Paris.", answer())
     }
 
@@ -161,7 +163,7 @@ class AgentStopTest {
         open(ai = true, effect("app.open"))
         model.calls("app_open" to JSONObject().put("app", "Galerie"), "app_open" to JSONObject().put("app", "Kamera")); model.says("Paris.")
         ask("Öffne die Galerie und die Kamera", "app.open Galerie")
-        chat.send("Was ist die Hauptstadt von Frankreich?")
+        endAndSend("Was ist die Hauptstadt von Frankreich?")
         ShadowLooper.idleMainLooper(300, TimeUnit.MILLISECONDS)
         hang.countDown()
         assertEquals("Paris.", answer())
@@ -185,7 +187,7 @@ class AgentStopTest {
         for (covered in listOf(false, true)) {
             openTheGalleryAndMore()
             if (covered) chat.pauseInteraction(covered = true)
-            chat.send("Was ist die Hauptstadt von Frankreich?")
+            endAndSend("Was ist die Hauptstadt von Frankreich?")
             ShadowLooper.idleMainLooper(300, TimeUnit.MILLISECONDS)
             hang.countDown()
             assertEquals("Paris.", answer())
@@ -206,27 +208,27 @@ class AgentStopTest {
         model.calls("lyrics_show" to JSONObject().put("song", "Beispiellied")); model.says("Paris.")
         chat.send("Zeig mir den Text von Beispiellied")
         assertTrue(until { asked.count == 0L })
-        chat.send("Was ist die Hauptstadt von Frankreich?")
+        endAndSend("Was ist die Hauptstadt von Frankreich?")
         assertEquals("Paris.", answer())
     }
 
-    /** The ones without a capability too, and what takes the screen no longer shows its card in the line that follows. */
+    /** What takes the screen no longer shows its card in the line that follows. */
     @Test fun aTurnThatIsOverBeginsAndShowsNothing() {
         val seen = mutableListOf<ChatCard>()
-        val actions = HostActions(context, capabilities = lazyOf(Capabilities(setOf(ExampleCapability("app.open") { begun += "app.open"; HostResult.Ok() }))))
+        val actions = HostActions(context, capabilities = lazyOf(Capabilities(setOf(effect("app.open"), lookup("battery.show") { false }))))
         val turn = HostTurn(context, "de", object : TurnView {
             override fun status(text: String?) = Unit
             override fun leaving(card: ChatCard) { seen += card }
         })
         actions.turn = turn
-        assertTrue(JSONObject(actions.call("memory.recall", "{}")).getBoolean("ok"))
+        assertTrue(JSONObject(actions.call("battery.show", "{}")).getBoolean("ok"))
         turn.stop()
-        for (action in listOf("memory.recall", "app.open")) assertEquals(action, """{"ok":false,"error":"failed"}""", actions.call(action, "{}"))
+        for (action in listOf("battery.show", "app.open")) assertEquals(action, """{"ok":false,"error":"failed"}""", actions.call(action, "{}"))
         turn.leave(listOf(ChatCard.OpenedApp("Galerie", "example.gallery", null)))
-        assertEquals(emptyList<String>() to emptyList<ChatCard>(), begun.toList() to seen)
+        assertEquals(listOf("battery.show") to emptyList<ChatCard>(), begun.toList() to seen)
     }
 
-    /** What was done stands in the core's account of the turn, although the turn is over; an ended lookup is a failure there. */
+    /** What was done stands in the core's account of the turn, although the turn is over; an ended lookup says that it was stopped. */
     @Test fun theCoreHearsWhatWasStillDone() = runBlocking {
         model.connect()
         val actions = HostActions(context, capabilities = lazyOf(Capabilities(setOf(effect("app.open"), lookup("battery.show")))))
@@ -247,7 +249,7 @@ class AgentStopTest {
             turn.cancelAndJoin()
             return told.last().getJSONArray("done").getJSONObject(0).getJSONObject("result").toString()
         }
-        assertEquals("""{"ok":false,"error":"failed"}""", stopped("battery_show", JSONObject(), "battery.show"))
+        assertEquals("""{"ok":false,"error":"stopped"}""", stopped("battery_show", JSONObject(), "battery.show"))
         assertEquals("""{"ok":true}""", stopped("app_open", JSONObject().put("app", "Galerie"), "app.open"))
     }
 

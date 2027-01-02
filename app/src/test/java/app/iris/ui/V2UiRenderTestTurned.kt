@@ -85,16 +85,39 @@ class V2UiRenderTestTurned {
         write("entry-list-name", "Baumarkt"); write("entry-title", "Dübel\nSchrauben")
         turn()
         assertEquals("Baumarkt", written("entry-list-name"))
-        assertEquals(setOf("Dübel" to "Baumarkt", "Schrauben" to "Baumarkt"), saved(EntryKind.LIST_ITEM) { it.size == 2 }.map { it.title to it.collection }.toSet())
+        compose.onNodeWithTag("entry-save").performClick()
+        compose.waitUntil(10_000) { compose.mainClock.advanceTimeBy(50); stage.lists.titles().size == 2 }
+        assertEquals(listOf("Baumarkt" to "Dübel", "Baumarkt" to "Schrauben"), stage.lists.items().map { (list, item) -> list to item.title })
     }
 
     @Test fun aNote() {
         open(EntryKind.NOTE)
-        write("entry-title", "Maße vom Regal\n80 breit, 30 tief")
+        write("note-title", "Regal"); write("entry-title", "80 breit, 30 tief")
         turn()
-        assertEquals("Maße vom Regal\n80 breit, 30 tief", written("entry-title"))
+        assertEquals("Regal" to "80 breit, 30 tief", written("note-title") to written("entry-title"))
         compose.onNodeWithContentDescription("Zurück").performClick(); stage.settle()
+        compose.onNodeWithTag("leave-drop").performClick(); stage.settle()
         turn()
-        assertTrue("closed stays closed", stage.has("library-add") && stage.store.all().isEmpty())
+        assertTrue("closed stays closed", stage.has("library-add") && stage.notes.texts().isEmpty())
+    }
+
+    /** Also one that is far too long for the saved state of a page. */
+    @Test fun aNoteThatIsChanged() {
+        for (long in listOf("", "\n" + "Zeile um Zeile. ".repeat(60_000))) {
+            val id = stage.notes.add("Regal\n80 breit$long").single()
+            if (long.isEmpty()) open(EntryKind.NOTE) { edit(id) } else edit(id)
+            write("entry-title", "Regal\n90 breit$long")
+            turn()
+            assertEquals("Regal\n90 breit$long", written("entry-title"))
+            compose.onNodeWithTag("entry-save").performClick()
+            compose.waitUntil(20_000) { compose.mainClock.advanceTimeBy(50); !stage.has("entry-save") }
+            assertEquals("the same one, not a second", listOf(id to "Regal\n90 breit$long"), stage.notes.book.all().notes.map { it.id to it.text })
+            stage.notes.clear()
+        }
+    }
+    private fun edit(id: String) {
+        compose.waitUntil(20_000) { compose.mainClock.advanceTimeBy(50); stage.has("entry-$id") }
+        compose.onNodeWithTag("entry-$id").performClick()
+        compose.waitUntil(20_000) { compose.mainClock.advanceTimeBy(50); stage.has("entry-save") }
     }
 }

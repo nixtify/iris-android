@@ -48,15 +48,36 @@
         <item quantity="other">Shall I delete all %1$d open reminders?</item>
     </plurals>
     <string name="agent_ask_reminder_clear">Shall I delete all open reminders?</string>
-    <string name="agent_ask_list_remove">Shall I take “%1$s” off the list?</string>
-    <string name="agent_ask_list_remove_from">Shall I take “%1$s” off the list %2$s?</string>
-    <string name="agent_ask_list_clear">Shall I empty the list %1$s?</string>
-    <string name="agent_ask_note_remove">Shall I delete the note “%1$s”?</string>
-    <plurals name="agent_ask_note_clear_count">
-        <item quantity="one">Shall I delete your note?</item>
-        <item quantity="other">Shall I delete all %1$d notes?</item>
-    </plurals>
-    <string name="agent_ask_note_clear">Shall I delete all notes?</string>
+    <string name="agent_ask_list_delete_empty">Shall I delete the empty list “%1$s”?</string>
+    <plurals name="agent_ask_list_delete"><item quantity="one">Shall I delete the list “%1$s” with %2$d entry?</item><item quantity="other">Shall I delete the list “%1$s” with %2$d entries?</item></plurals>
+    <string name="agent_ask_section_delete">Shall I delete the section “%1$s” of the list “%2$s”?</string>
+    <string name="agent_items_stay">The entries stay on the list.</string>
+    <!-- The entries by name: “milk”, “bread” -->
+    <string name="agent_ask_items_delete">Shall I delete %1$s?</string>
+    <plurals name="agent_ask_items_delete_more"><item quantity="one">Shall I delete %1$s and one more entry?</item><item quantity="other">Shall I delete %1$s and %2$d more entries?</item></plurals>
+    <plurals name="agent_ask_items_below"><item quantity="one">The entry below goes with it.</item><item quantity="other">The %1$d entries below go too.</item></plurals>
+    <!-- How many, and from where: one of the two lines below. -->
+    <string name="agent_ask_items_all">Shall I delete all %1$d entries %2$s?</string>
+    <string name="agent_ask_items_done">Shall I delete all %1$d ticked entries %2$s?</string>
+    <string name="agent_quoted">“%1$s”</string>
+    <string name="agent_items_of_list">on the list “%1$s”</string>
+    <string name="agent_items_of_section">in the section “%2$s” of the list “%1$s”</string>
+    <string name="agent_ask_note_delete">Shall I delete the note “%1$s”?</string>
+    <string name="agent_ask_note_delete_in">Shall I delete the note “%1$s” in the folder “%2$s”?</string>
+    <string name="agent_ask_note_says">It says “%1$s”.</string>
+    <string name="agent_ask_folder_delete_empty">Shall I delete the empty folder “%1$s”?</string>
+    <!-- a folder and what it holds: "3 notes", or "3 notes" and "1 folder" -->
+    <string name="agent_ask_folder_delete">Shall I delete the folder “%1$s” with %2$s?</string>
+    <string name="agent_ask_folder_delete_both">Shall I delete the folder “%1$s” with %2$s and %3$s?</string>
+    <string name="agent_ask_folder_empty">Shall I empty the folder “%1$s” with %2$s? The folder itself stays.</string>
+    <string name="agent_ask_folder_empty_both">Shall I empty the folder “%1$s” with %2$s and %3$s? The folder itself stays.</string>
+    <plurals name="agent_notes"><item quantity="one">%1$d note</item><item quantity="other">%1$d notes</item></plurals>
+    <plurals name="agent_folders_inside"><item quantity="one">%1$d folder in it</item><item quantity="other">%1$d folders in it</item></plurals>
+    <!-- one or more tags, each with how many notes have it -->
+    <!-- A tag, and what carries it: “bio” (2 notes, 1 list entry) -->
+    <string name="agent_tag_used">“%1$s” (%2$s)</string>
+    <plurals name="agent_items"><item quantity="one">%1$d list entry</item><item quantity="other">%1$d list entries</item></plurals>
+    <plurals name="agent_ask_tag_delete"><item quantity="one">Shall I remove the tag %1$s everywhere? Notes and list entries stay.</item><item quantity="other">Shall I remove these tags everywhere: %1$s? Notes and list entries stay.</item></plurals>
     <string name="agent_ask_calendar_event">Shall I put “%1$s” in your calendar for %2$s?</string>
     <string name="agent_ask_calendar_event_at">Shall I put “%1$s” in your calendar for %2$s at %3$s?</string>
     <string name="agent_ask_reply">Shall I send this reply: “%1$s”?</string>
@@ -114,4 +135,6 @@
     <string name="memory_too_long">That is too long to remember. Please say it in at most %1$d characters.</string>
     <string name="memory_full">My memory is full, so I did not note it. Delete an entry in Settings, Memory, and tell me again.</string>
     <string name="memory_refused">I could not note that.</string>
+    <!-- Goes to the model with a request, not on the screen. -->
+    <string name="agent_list_rules">The user\'s own rules for lists: %1$s</string>
 </resources>

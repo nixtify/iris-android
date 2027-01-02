@@ -1,20 +1,22 @@
 package app.iris.agent.host
 
 import android.content.Context
+import app.iris.agent.AgentEvent
 import app.iris.agent.AgentResult
 import app.iris.agent.AgentText
 import app.iris.assistant.ChatCard
+import app.iris.core.CoreWorkspace
 import app.iris.local.LocalEntry
 import app.iris.skills.localized
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asContextElement
-import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
@@ -38,6 +40,8 @@ interface TurnView {
  * The model's lookups can run at the same time, so everything here may be used from several threads.
  */
 class HostTurn(context: Context, val lang: String, private val view: TurnView = TurnView.NONE, val text: AgentText = AgentText()) {
+    /** The core names the turn so in everything it reports of it. */
+    val id = "t${ids.incrementAndGet()}"
     val german: Boolean = lang == "de"
     val locale: Locale = if (german) Locale.GERMAN else Locale.ENGLISH
     private val strings = context.localized(locale)
@@ -53,6 +57,10 @@ class HostTurn(context: Context, val lang: String, private val view: TurnView = 
     @Volatile var acted = false
     /** At least one of these things worked. While only [acted] is set, nobody knows whether anything came of it. */
     @Volatile var succeeded = false
+
+    private val storedAt = CoreWorkspace.changes.value
+    /** Something was written to the core's own store since the turn began. Notes and lists go there without a call to the phone. */
+    val stored: Boolean get() = CoreWorkspace.changes.value != storedAt
 
     /** The core read the user's entries or notifications in this turn: the answer may name what is in them. */
     @Volatile var sawOwnData = false
@@ -73,12 +81,18 @@ class HostTurn(context: Context, val lang: String, private val view: TurnView = 
     fun show(card: ChatCard?) { card?.let { shown += it; current.get()?.cards?.add(it) } }
 
     /** Another app is about to cover the conversation, so [cards] are shown at once. After [stop] the next line is already there. */
-    fun leave(cards: List<ChatCard>) { left = true; for (card in cards) { show(card); if (!stopped) view.leaving(card) } }
+    fun leave(cards: List<ChatCard>) { left = true; for (card in cards) { show(card); if (!over) view.leaving(card) } }
 
     /** Another app took the screen for this turn. */
     @Volatile private var left = false
     /** Why the line of this turn ended, once it did. */
     @Volatile internal var end: LineEnd? = null
+    /** Ends the turn in the core as well, whose own actions (a timer) the phone cannot hold back. Set while the core has it. */
+    @Volatile internal var endInCore: () -> Unit = {}
+    private val acting = AtomicInteger()
+
+    /** What the user said into the turn and the core took in. */
+    internal val interjections: MutableList<String> = CopyOnWriteArrayList()
 
     /** The turn is over only because an app it opened covers the chat. The user did not end it. */
     internal val coveredByItsApp: Boolean get() = left && end?.onlyCovered == true
@@ -94,19 +108,53 @@ class HostTurn(context: Context, val lang: String, private val view: TurnView = 
     internal fun preparing(id: String, args: JSONObject) { lookedAt += AgentResult.Action(id, args) }
     internal fun prepared(): List<AgentResult.Action> = lookedAt.toList()
 
-    /** The user ended the turn: nothing begins any more. */
+    /** The user ended the turn, or only the work of it ([halt]): nothing begins any more. */
     val stopped: Boolean get() = !job.isActive
+    /** Nobody waits for the turn any more. */
+    @Volatile private var over = false
 
-    /** The model's text so far. After [stop] nobody waits for it any more. With a new text the last step is over, and its word goes. */
-    fun write(text: String) {
-        if (stopped) return
-        val part = this.text.state.value.part
-        this.text.write(text)
-        if (this.text.state.value.part != part) view.status(null)
+    /** The last event that was heard. */
+    private var seq = 0
+    /** The words of the steps that run, in the order they began. */
+    private val steps = LinkedHashMap<Int, String?>()
+
+    /**
+     * What the core reports of this turn. After [stop] nobody waits for it any more. The word of a step stays while the model reads what
+     * came of it, until the next step or text begins. Of several at once the last one counts.
+     */
+    @Synchronized internal fun hear(event: AgentEvent) {
+        if (over || event.turn != id || event.seq <= seq) return
+        seq = event.seq
+        when (event) {
+            is AgentEvent.Say -> {
+                val open = text.state.value.id
+                when (event.state) {
+                    AgentEvent.State.OPEN -> text.write(event.id, event.text)
+                    AgentEvent.State.INTERIM -> text.stands(event.id, event.text)
+                    // one that nobody saw being written comes with the result of the turn, in one piece
+                    AgentEvent.State.ANSWER -> if (event.id == open) text.write(event.id, event.text)
+                    AgentEvent.State.DROPPED -> text.drop()
+                }
+                if (event.id != open) view.status(null)
+            }
+            is AgentEvent.Step -> if (event.running) { steps[event.id] = event.word; view.status(event.word) }
+                else { steps.remove(event.id); if (steps.isNotEmpty()) view.status(steps.values.last()) }
+        }
     }
 
-    /** The user ended the turn: what runs in [stoppable] is cancelled, everything else is finished. */
-    fun stop() = job.cancel()
+    /** The user stopped the work: what runs in [stoppable] is cancelled, everything else is finished. What Iris says of it is still heard. */
+    internal fun halt() = job.cancel()
+
+    /** The user ended the turn: the same, and nobody hears what comes of it. */
+    fun stop() { over = true; halt(); end?.whenByUser(::endUnlessCovered); endUnlessCovered() }
+
+    /**
+     * The core goes on only for an app that Iris opened ([coveredByItsApp]). Whether the action that runs now opens one is known when it is
+     * done, so this is asked again then.
+     */
+    private fun endUnlessCovered() {
+        if (over && !coveredByItsApp && (end?.onlyCovered != true || acting.get() == 0)) endInCore()
+    }
 
     /**
      * Cancels [work] when the user ends the turn, and begins nothing after that. What [work] still finishes counts: its result is
@@ -118,14 +166,12 @@ class HostTurn(context: Context, val lang: String, private val view: TurnView = 
         return result!!
     }
 
-    /** For a long lookup of an action without a capability: it fails with a CancellationException as soon as the user ends the turn. */
-    internal suspend fun <T> untilStopped(lookup: suspend () -> T): T = CoroutineScope(job + Dispatchers.IO).async { lookup() }.await()
-
-    /** Runs the action [id]. Its [word] (a text resource) stays while the model reads the result, until the next step or the next text. */
-    internal suspend fun <T> during(id: String, args: String, word: Int?, action: suspend () -> T): T {
+    /** Runs the action [id]; the cards it shows are its own. */
+    internal suspend fun <T> during(id: String, args: String, action: suspend () -> T): T {
         val call = Call(id, args).also { calls += it }
-        view.status(word?.let { string(it) })
-        text.working()
-        return withContext(current.asContextElement(call)) { action() }
+        acting.incrementAndGet()
+        try { return withContext(current.asContextElement(call)) { action() } } finally { acting.decrementAndGet(); endUnlessCovered() }
     }
+
+    private companion object { val ids = AtomicLong() }
 }

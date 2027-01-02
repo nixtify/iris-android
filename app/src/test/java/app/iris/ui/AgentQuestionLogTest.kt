@@ -32,12 +32,13 @@ import org.stypox.dicio.iris.memory.MemoryStore
 class AgentQuestionLogTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val store = LocalStore(context)
+    private val shelf = app.iris.notes.NoteFixtures(context)
     private val model = FakeModel(context)
     private lateinit var assistant: Assistant
 
     @Before fun setUp() {
         Locale.setDefault(Locale.GERMAN)
-        EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }
+        EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }; shelf.clear()
         ConversationLog.setEnabled(context, true); ConversationLog.clear(context)
         MemoryStore.clear(context)
         model.connect()
@@ -55,6 +56,19 @@ class AgentQuestionLogTest {
     private fun contacts(vararg people: Pair<String, String>) {
         shadowOf(context).grantPermissions(Manifest.permission.READ_CONTACTS)
         ShadowContentResolver.registerProviderInternal(ContactsContract.AUTHORITY, FakeContacts(*people.map { (name, number) -> Triple(name, number, ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE) }.toTypedArray()))
+    }
+
+    /** What Iris says on the way is in the chat, so it is in the log, and it is held back exactly when the answer is. */
+    @Test fun aSentenceBeforeTheAnswerIsKeptLikeTheAnswer() {
+        fun say(text: String) = "say" to JSONObject().put("text", text)
+        model.calls(say("Ich rechne kurz."), "calculator_compute" to JSONObject().put("expression", "17*23")); model.says("Das sind 391.")
+        assistant.say("Was ist 17 mal 23, ausführlich erklärt?")
+        assertEquals("Ich rechne kurz. Das sind 391.", ConversationLog.read(context).single().reply)
+        ConversationLog.clear(context)
+        contacts("Oma Erika" to "0151 1111111")
+        model.calls(say("Ich suche Bert."), "call_start" to JSONObject().put("contact", "Beispiel Bert")); model.says("Er steht nicht in deinen Kontakten.")
+        assistant.say("Ruf Beispiel Bert an")
+        kept(1, "Bert", "Kontakten")
     }
 
     @Test fun whoIsToBeCalled() {
@@ -108,7 +122,7 @@ class AgentQuestionLogTest {
 
     /** Nothing was looked up: the log is there to be read. */
     @Test fun whatIsNotPrivateIsKept() {
-        store.put(LocalEntry(kind = EntryKind.NOTE, title = "Geschenkidee"))
+        shelf.add("Geschenkidee")
         model.says("Paris."); assistant.say("Was ist die Hauptstadt von Frankreich?")
         assertEquals("Was ist die Hauptstadt von Frankreich?" to "Paris.", ConversationLog.read(context).single().let { it.user to it.reply })
     }

@@ -17,7 +17,8 @@ verweist auf die Tabelle in Abschnitt 13. Die Bilder sind Compose-Renderings aus
   Ordner selbst ist der Titel, der Pfad nennt nur, was darüber liegt. Jeder Teil ist ein Knopf (mindestens 48 dp hoch).
   Passt er nicht, bleibt der direkte Elternordner ganz, der Rest wird "…"; ein Tipp darauf zeigt die ausgelassenen Ordner.
 - **Drei Gruppen** mit 12 dp Abstand, ohne Überschriften: Ordner, Angepinntes, Notizen. Leere Gruppen fehlen. Dass eine
-  Notiz angepinnt ist, zeigt die Nadel rechts, für TalkBack als Wort.
+  Notiz angepinnt ist, zeigt die Nadel rechts, für TalkBack als Wort. Angepinnt wird in der offenen Notiz, oben neben dem
+  Löschen, und das gilt sofort [vorläufig 16].
 - **Ordnerzeile:** Ordner-Symbol im Ton der Seite (Violett), Name, Anzahl der Notizen samt allen Unterordnern ("Keine
   Notizen" bei null), Pfeil. Der Kopf zählt genauso.
 - **Notizzeile:** Titel (`titleMedium`, höchstens zwei Zeilen), erste Textzeile ohne Markdown-Zeichen (eine Zeile), dann
@@ -29,6 +30,8 @@ verweist auf die Tabelle in Abschnitt 13. Die Bilder sind Compose-Renderings aus
   Bei einem Ordner auch, nur fragt ein voller vorher, mit der Anzahl; bis zur Antwort steht seine Zeile wieder da.
 - **Anlegen:** Der Knopf "Neue Notiz" legt im offenen Ordner an und öffnet gleich das Bearbeiten.
 - **Leerer Ordner:** `OrionEmptyState` mit "Hier ist noch nichts" und dem Knopf.
+- **Nicht änderbar:** Sind alte Notizen noch nicht umgezogen oder lässt sich der Speicher nicht öffnen, steht oben eine Karte mit
+  dem Grund, darunter alles, was lesbar ist, ohne Ordner. Suche, Menü, Wischen und der Knopf fehlen dann.
 
 **Sortieren** öffnet unten ein Fenster: wonach, darunter die Richtung in Worten, die zur Wahl passen ("Neueste zuerst" /
 "Älteste zuerst", "A bis Z" / "Z bis A"). Bei "Manuell" fehlt die Richtung. Eine Wahl wirkt sofort und gilt für diesen

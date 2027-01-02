@@ -143,7 +143,7 @@ class AgentPanelScreenTest {
     @Test fun suggestionsComeFirst() {
         show(); stage.asksToDelete(); settle()
         fun suggest(offers: List<app.iris.assistant.Clarifier.Offer>) = compose.runOnUiThread {
-            stage.chat.javaClass.getDeclaredMethod("setSuggestions", List::class.java).apply { isAccessible = true }.invoke(stage.chat, offers)
+            (stage.chat.javaClass.getDeclaredField("answers").apply { isAccessible = true }.get(stage.chat) as app.iris.ui.chat.Answers).suggestions = offers
         }
         suggest(listOf(app.iris.assistant.Clarifier.Offer("a", "Timer", "Timer auf zehn Minuten"), app.iris.assistant.Clarifier.Offer("b", "Wecker", "Wecker um zehn")))
         settle(); assertEquals(0, panels()); capture("suggestions")

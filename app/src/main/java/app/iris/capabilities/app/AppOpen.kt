@@ -19,7 +19,7 @@ internal class AppOpen @Inject constructor(@ApplicationContext private val conte
         if (found.isEmpty()) return HostResult.Failed(HostResult.Code.NOT_FOUND)
         val app = found.singleOrNull() ?: return HostResult.Failed(HostResult.Code.AMBIGUOUS, found.map { it.choice }, cards = listOf(found.chooser()))
         val intent = context.packageManager.getLaunchIntentForPackage(app.packageName)
-        if (intent == null || !context.launch(intent)) return HostResult.Failed(HostResult.Code.FAILED)
+        if (intent == null || !context.launch(intent)) return HostResult.Failed(HostResult.Code.UNAVAILABLE)
         return HostResult.Ok(JSONObject().put("app", app.label), listOf(ChatCard.OpenedApp(app.label, app.packageName, null)), leaves = true)
     }
 }
