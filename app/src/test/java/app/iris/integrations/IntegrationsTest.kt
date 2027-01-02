@@ -35,7 +35,7 @@ class IntegrationsTest {
 
     @Test fun aServerAndItsTokenAreThereAfterARestartAndTheFileDoesNotShowTheToken() {
         assertEquals(Kept.Done("player"), open().add("Player", "localhost:8765/mcp", "Bearer $token", listOf("music")))
-        open().run { checked("player", player, listOf(tool("play"))); use("player", Use.FREE, setOf("play")); used("player") }
+        open().run { checked("player", listOf(tool("play"))); use("player", Use.FREE, setOf("play")); used("player") }
         val kept = open()
         assertEquals(listOf(Listed(Integration("player", "Player", player, with = listOf("music"), tools = listOf(tool("play").use(Use.FREE)), checkedAt = 100, usedAt = 100), TokenState.KEPT)), kept.load())
         assertEquals(token, kept.token(player))
@@ -90,15 +90,17 @@ class IntegrationsTest {
         assertFalse(file.exists())
     }
 
-    @Test fun anAnswerFromAnOldAddressIsDropped() {
+    @Test fun anAnswerToAnOlderAddressOrTokenIsDropped() {
         val book = open().apply { add("Player", player, "") }
-        book.edit("player", "Player", "http://127.0.0.1:9000/mcp", "")
-        book.checked("player", player, listOf(tool("play"))); book.failed("player", player, CheckFault.UNREACHABLE)
-        book.get("player")!!.run { assertTrue(tools.isEmpty()); assertNull(fault); assertNull(checkedAt) }
+        for (change in listOf<() -> Unit>({ book.edit("player", "Player", "http://127.0.0.1:9000/mcp", "") }, { book.edit("player", "Player", "http://127.0.0.1:9000/mcp", token) }, { book.remove("player"); book.add("Player", player, "") })) {
+            val since = book.entered("player"); change()
+            book.checked("player", listOf(tool("play")), since); book.failed("player", CheckFault.UNREACHABLE, since)
+            book.get("player")!!.run { assertTrue(tools.isEmpty()); assertNull(fault); assertNull(checkedAt) }
+        }
     }
 
     @Test fun aFailedCheckKeepsTheActionsAndRemovingTakesEverything() {
-        val book = open().apply { add("Player", player, token); checked("player", player, listOf(tool("play"))); now = 200; failed("player", player, CheckFault.UNREACHABLE) }
+        val book = open().apply { add("Player", player, token); checked("player", listOf(tool("play"))); now = 200; failed("player", CheckFault.UNREACHABLE) }
         book.get("player")!!.run { assertEquals(1, tools.size); assertEquals(CheckFault.UNREACHABLE, fault); assertEquals(200L, checkedAt) }
         assertTrue(book.remove("player"))
         assertNull(book.at(player))

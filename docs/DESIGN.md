@@ -10,7 +10,7 @@ die Orion-Bausteine (`docs/ORION_UI.md`), Farben nur aus dem Theme. Was neu ist,
 Menüs werden flacher, Vorschauen öffnen sich im Chat statt darüber.
 
 **Einzelne Seiten** haben eine eigene Datei, damit diese hier lesbar bleibt: [Persönlichkeit](design/persona.md) (1.13c,
-1.21), [Notizen](design/notes-ui.md) (2.3) und [Aufgaben](design/tasks-ui.md) (2.5).
+1.21), [Notizen](design/notes-ui.md) (2.3), [Aufgaben](design/tasks-ui.md) (2.5) und [Integrationen](design/integrations.md) (F2, F3).
 Offene Fragen aller Dateien stehen gesammelt in Abschnitt 13.
 
 **Zuständigkeit:** Diese Datei sagt, wie etwas aussieht und sich anfühlt. Was der Core speichert, entscheidet und

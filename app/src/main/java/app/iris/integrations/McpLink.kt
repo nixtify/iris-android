@@ -31,10 +31,11 @@ class McpLink(val book: Integrations, private val client: McpClient) {
 
     /** Asks the server for its actions, and keeps them. Returns why that failed, null when it went well. */
     fun check(id: String): CheckFault? {
+        val since = book.entered(id)
         val asked = book.get(id) ?: return null
         val answer = read<Answer>("check", client.check(JSON.encodeToString(Asked(asked.id, asked.url))))
         val fault = if (answer?.ok == true) null else CheckFault.of(answer?.error)
-        if (fault == null) { book.checked(id, asked.url, answer!!.tools); offer() } else book.failed(id, asked.url, fault)
+        if (fault == null) { book.checked(id, answer!!.tools, since); offer() } else book.failed(id, fault, since)
         return fault
     }
 
