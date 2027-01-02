@@ -60,6 +60,13 @@ fun MainScreen(toastManager: ToastManager = hiltViewModel<ToastViewModel>().toas
                 popUpTo<com.anisync.android.presentation.navigation.Home>()
             }
         }
+        // And for the chat, from the notification about what Iris did meanwhile.
+        val pendingChat by com.anisync.android.MainActivity.pendingChat.collectAsStateWithLifecycle()
+        androidx.compose.runtime.LaunchedEffect(pendingChat) {
+            if (!pendingChat) return@LaunchedEffect
+            com.anisync.android.MainActivity.pendingChat.value = false
+            if (settings.onboardingDone.value) navController.popBackStack<com.anisync.android.presentation.navigation.Home>(inclusive = false)
+        }
         // The same for the settings of the online AI, after an answer that failed for something to fix there.
         val pendingAiSettings by com.anisync.android.MainActivity.pendingAiSettings.collectAsStateWithLifecycle()
         androidx.compose.runtime.LaunchedEffect(pendingAiSettings) {

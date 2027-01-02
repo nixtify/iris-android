@@ -13,6 +13,7 @@ import org.json.JSONObject
 /** Opens an app. A name that fits several is given back with the choices, and the next call with one of them opens it. */
 internal class AppOpen @Inject constructor(@ApplicationContext private val context: Context, private val apps: InstalledApps) : Capability {
     override val action = "app.open"
+    override val opensApp = true
 
     override suspend fun run(args: HostArgs): HostResult {
         val found = apps.find(args.required("app"))

@@ -231,6 +231,15 @@ Titel hat, steht dort der vorläufige aus der ersten Nachricht. Über dem Gespr�
 etwas anderes steht. Für TalkBack ist er eine Überschrift. Karten über dem Trenner haben nichts mehr zum Tippen
 (`LocalCardsLive`); was unter einer Antwort hilft, die nicht kam ("KI-Einstellungen öffnen"), bleibt.
 
+**Arbeit ohne Zuschauer** (B4a) [steht]. Wer die App verlässt, während das Modell arbeitet, beendet nichts. Eine lautlose
+Benachrichtigung zeigt "Iris arbeitet", darunter das Wort des Schritts wie in der Arbeitszeile, und "Stopp". Vorgelesen wird
+nichts, auch nach der Rückkehr nicht: Die Antwort steht dann zum Lesen da. Ist Iris fertig, bevor jemand zurück ist, meldet
+eine zweite Benachrichtigung "Iris ist fertig", "Iris braucht deine Antwort" oder "Das hat nicht geklappt", darunter Iris'
+eigener Satz. Auf dem Sperrbildschirm steht nur der Titel. Ein Tipp öffnet den Chat, und wer den Chat sieht, räumt sie damit
+weg. Sie fehlt, wenn Iris nur von der App verdeckt ist, die sie gerade selbst geöffnet hat, und gleich danach fertig war.
+Andere Apps öffnet Iris nur, solange sie zu sehen ist oder direkt nach einer selbst geöffneten; sonst sagt sie, dass es nicht
+ging. Schließt man das Assistentenfenster oder wischt die App weg, endet die Arbeit.
+
 ## 5. Kopfbereich: Heute und Kopfleiste
 
 | Aufgeklappt | Eingeklappt |
@@ -622,6 +631,7 @@ Heute eine leise Zeile mit Symbol: "Frühere Nachrichten: nach unten ziehen" (`l
 zugleich der Knopf für TalkBack. Wann "nach dem Öffnen" ist, siehe [vorläufig 3]. Die Pause zählt nur, solange kein
 Fenster von Iris zu sehen ist (`ChatPause`): Wer lange liest und kurz in eine andere App wechselt, findet alles wieder. Ein
 nicht abgeschickter Text bleibt stehen. Ohne Verlauf wird nie geleert, denn dann gäbe es keinen Weg zurück.
+Ebenso bleibt stehen, woran Iris noch arbeitet und was sie geantwortet hat, ohne dass es schon jemand sehen konnte.
 
 **Offenes bleibt sichtbar** (Roadmap J, entschieden am 21.12.2026). Ein leerer Start versteckt keine Arbeit, die noch
 auf die Person wartet: Eine offene Bestätigung oder ein laufender Auftrag steht als Streifen (Abschnitt 6) über der

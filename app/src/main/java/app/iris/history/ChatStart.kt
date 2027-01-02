@@ -12,9 +12,9 @@ import androidx.lifecycle.ProcessLifecycleOwner
 
 /**
  * The chat starts empty when the app starts, and again after a pause ([ChatPause]); what was said is a pull away then. Without a
- * history nothing is put away. [empty] takes the lines of now off the screen and names the question that is still open, if there is one.
+ * history nothing is put away, and neither is what Iris is still at or the user has not seen yet ([stays]). [empty] takes the lines of now off the screen and names the question that is still open, if there is one.
  */
-class ChatStart(private val earlier: EarlierChat, private val pause: ChatPause = ChatPause(), private val empty: () -> String?) : DefaultLifecycleObserver {
+class ChatStart(private val earlier: EarlierChat, private val pause: ChatPause = ChatPause(), private val stays: () -> Boolean = { false }, private val empty: () -> String?) : DefaultLifecycleObserver {
     /** Another one for every start, also for that of the app. */
     var mark by mutableLongStateOf(SystemClock.elapsedRealtimeNanos())
         private set
@@ -37,7 +37,7 @@ class ChatStart(private val earlier: EarlierChat, private val pause: ChatPause =
     override fun onStop(owner: LifecycleOwner) = pause.hide()
 
     override fun onStart(owner: LifecycleOwner) {
-        if (!pause.show() || !earlier.keeps) return
+        if (!pause.show() || !earlier.keeps || stays()) return
         asStrip = empty()
         earlier.clear()
         mark = maxOf(mark + 1, SystemClock.elapsedRealtimeNanos())

@@ -231,9 +231,20 @@ class EarlierChatTest {
     private var now = 0L
     private val app = object : LifecycleOwner { override val lifecycle = LifecycleRegistry.createUnsafe(this) }
     private var emptied = 0
-    private fun start(chat: EarlierChat) = ChatStart(chat, ChatPause { now }) { emptied++; "q1" }.also { it.watch(app.lifecycle) }
+    private var stays = false
+    private fun start(chat: EarlierChat) = ChatStart(chat, ChatPause { now }, stays = { stays }) { emptied++; "q1" }.also { it.watch(app.lifecycle) }
     private fun away(ms: Long) { app.lifecycle.currentState = Lifecycle.State.CREATED; now += ms; app.lifecycle.currentState = Lifecycle.State.RESUMED }
     private val pause = 30 * 60_000L
+
+    @Test fun whatIrisIsStillAtOrNobodyHasSeenYetIsNotPutAway() {
+        val chat = chat(InventedHistory.ofThree())
+        app.lifecycle.currentState = Lifecycle.State.RESUMED
+        start(chat)
+        stays = true; away(2 * pause)
+        assertEquals(0, emptied)
+        stays = false; away(2 * pause)
+        assertEquals("the next time it is", 1, emptied)
+    }
 
     @Test fun theChatIsEmptyAgainOnlyAfterThePauseOutOfSight() {
         val chat = chat(InventedHistory.ofThree())

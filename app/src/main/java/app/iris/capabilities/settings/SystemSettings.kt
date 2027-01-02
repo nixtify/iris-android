@@ -20,6 +20,7 @@ private fun HostArgs.panel(): SystemPanel? = required("panel").let { id -> Syste
 /** Opens a page of Android's settings. An app may not switch these itself, so nothing is said about what is on now. */
 internal class SettingsOpen @Inject constructor(@ApplicationContext private val context: Context) : Capability {
     override val action = "settings.open"
+    override val opensApp = true
 
     override suspend fun run(args: HostArgs): HostResult {
         val opened = args.panel()?.let { context.launch(SystemService(context).panelIntent(it)) } ?: false

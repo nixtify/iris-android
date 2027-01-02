@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import app.iris.undo.Deleted
 import java.util.Locale
+import app.iris.capabilities.launch
 import org.stypox.dicio.iris.actions.WebAddress
 import org.stypox.dicio.iris.shortcuts.UserAction
 import org.stypox.dicio.iris.shortcuts.UserActionMatch
@@ -32,7 +33,7 @@ class FavoritesService(private val context: Context) {
             UserActionType.OPEN_URL -> WebAddress.parse(action.target)?.let { Intent(Intent.ACTION_VIEW, Uri.parse(it)) }
             UserActionType.APP_SHORTCUT -> null
         }
-        if (intent == null) false else { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true }
+        if (intent == null) false else context.launch(intent)
     } catch (_: ActivityNotFoundException) { false } catch (_: SecurityException) { false }
 
     /** Apps with a launcher icon, for the picker: label and package, sorted. */

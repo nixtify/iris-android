@@ -77,6 +77,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Takes the place to go to out of [intent], once: turning the phone must not navigate there again. */
     private fun acceptLink(intent: Intent) {
+        if (intent.getBooleanExtra(EXTRA_CHAT, false)) { intent.removeExtra(EXTRA_CHAT); pendingChat.value = true }
         if (intent.getBooleanExtra(EXTRA_AI_SETTINGS, false)) { intent.removeExtra(EXTRA_AI_SETTINGS); pendingAiSettings.value = true }
         val name = intent.getStringExtra(EXTRA_LIBRARY) ?: return
         intent.removeExtra(EXTRA_LIBRARY)
@@ -86,12 +87,19 @@ class MainActivity : AppCompatActivity() {
     companion object {
         private const val EXTRA_LIBRARY = "iris.library"
         private const val EXTRA_AI_SETTINGS = "iris.ai-settings"
+        private const val EXTRA_CHAT = "iris.chat"
 
         /** The library tab an intent asked for, until the navigation has gone there. */
         val pendingLibrary = MutableStateFlow<EntryKind?>(null)
 
         /** An intent asked for the settings of the online AI, until the navigation has gone there. */
         val pendingAiSettings = MutableStateFlow(false)
+
+        /** An intent asked for the chat, until the navigation has gone there. */
+        val pendingChat = MutableStateFlow(false)
+
+        /** Opens the app on the chat, whatever page it was left on. */
+        fun openChat(context: Context): Intent = open(context, null).putExtra(EXTRA_CHAT, true)
 
         /** Opens the app from outside it (the assistant window): on the library tab for [kind], on the settings of the online AI, or as it is. */
         fun open(context: Context, kind: EntryKind?, aiSettings: Boolean = false): Intent =

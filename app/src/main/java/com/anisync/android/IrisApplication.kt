@@ -38,6 +38,7 @@ class IrisApplication : Application(), SingletonImageLoader.Factory {
         if (currentProcessName().endsWith(":crash")) return
 
         installCrashHandler()
+        app.iris.work.AppSight.follow(this) { it is MainActivity || it is com.anisync.android.overlay.OverlayActivity }
         app.iris.start.FirstUnlock.then(this, ::startUnlocked)
     }
 

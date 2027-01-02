@@ -8,6 +8,7 @@ internal class ExampleCapability(
     override val action: String,
     override val limit: Duration = 20.seconds,
     override val endsWithTurn: Boolean = false,
+    override val opensApp: Boolean = false,
     private val looks: suspend () -> Prepared = { Prepared.Ready() },
     private val work: suspend (HostArgs) -> HostResult = { HostResult.Ok() },
 ) : Capability {

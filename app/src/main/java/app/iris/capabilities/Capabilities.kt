@@ -3,6 +3,7 @@ package app.iris.capabilities
 import android.content.Context
 import androidx.annotation.VisibleForTesting
 import app.iris.log.IrisLog
+import app.iris.work.AppSight
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -41,7 +42,8 @@ internal class Capabilities @Inject constructor(all: Set<@JvmSuppressWildcards C
     suspend fun run(action: String, args: HostArgs): HostResult {
         val capability = byAction[action] ?: return HostResult.Failed(HostResult.Code.UNAVAILABLE)
         currentCoroutineContext().ensureActive()   // whoever is cancelled already begins nothing
-        suspend fun result() = guarded(capability, HostResult.Failed(HostResult.Code.FAILED)) { capability.run(args) }
+        if (capability.opensApp && !AppSight.mayOpen()) return HostResult.Failed(HostResult.Code.NOT_VISIBLE)
+        suspend fun result() = guarded(capability, HostResult.Failed(HostResult.Code.FAILED)) { capability.run(args) }.also { if (it is HostResult.Ok && it.leaves) AppSight.opened() }
         return if (capability.endsWithTurn) result() else withContext(NonCancellable) { result() }
     }
 
