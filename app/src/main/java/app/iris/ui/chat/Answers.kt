@@ -12,6 +12,7 @@ import app.iris.assistant.Clarifier
 import app.iris.assistant.LiveReading
 import app.iris.assistant.Reply
 import app.iris.assistant.VoiceOutput
+import app.iris.history.KeptHistory
 import app.iris.log.IrisLog
 import com.anisync.android.presentation.home.Line
 import com.anisync.android.presentation.home.Speaker
@@ -38,6 +39,8 @@ internal class Answers(
     private val scope: CoroutineScope, private val assistant: Assistant, private val voice: VoiceOutput,
     /** Tells the assistant which of its windows this is. */
     private val window: Any,
+    /** A line was written into the kept conversation; with the line of the chat it stands in, where it has one. */
+    private val onKept: (KeptHistory.Kept, Line?) -> Unit,
     private val offersClouds: () -> Boolean,
 ) {
     /** An answer that is being made. */
@@ -222,6 +225,8 @@ internal class Answers(
     private suspend fun respond(answer: Answer, words: String, token: String?) = coroutineScope {
         val lines = answer.lines; val aloud = answer.aloud; val written = answer.written
         val askedAt = SystemClock.elapsedRealtime()
+        // the line these words stand in; a tapped offer, and several sentences sent again as one, have none of their own
+        val spoken = if (token == null) this@Answers.lines.lastOrNull { it.speaker == Speaker.USER && it.text == words } else null
         // Something that is about to cover the conversation (an opened app) shows its card before the answer exists.
         val watcher = launch { assistant.progress.collect { card -> lines.current.card = card; lines.current.working = card == null } }
         val steps = launch { assistant.status.collect { lines.current.status = it } }
@@ -236,7 +241,8 @@ internal class Answers(
         val button = launch { delay(MIN_THINKING_MS); answer.stoppable = true }
         try {
             val reply = try {
-                if (token == null) assistant.respond(words, window, written) else assistant.chooseSuggestion(token, window, written)
+                if (token == null) assistant.respond(words, window, written) { onKept(it, spoken) }
+                else assistant.chooseSuggestion(token, window, written) { onKept(it, null) }
             } catch (e: CancellationException) { throw e } catch (e: Exception) { failed(e) }
             answer.replied = true
             watcher.cancel(); announcer.cancel(); steps.cancel(); writer.cancel(); button.cancel()
@@ -303,7 +309,7 @@ internal class Answers(
             val ring = launch { tick.done.await(); appear(); answer.stoppable = true; assistant.status.collect { shown.current.status = it.takeIf { doings == answer.doing } } }
             val writer = launch { aloud.shown.collect { if (it.now.begun) { appear(); grow(answer, it) } } }
             try {
-                val reply = try { assistant.respond(tick, window) } catch (e: CancellationException) { throw e } catch (e: Exception) { failed(e) }
+                val reply = try { assistant.respond(tick, window) { onKept(it, null) } } catch (e: CancellationException) { throw e } catch (e: Exception) { failed(e) }
                 answer.replied = true
                 ring.cancel(); writer.cancel()
                 answer.offers.toList().joinAll()

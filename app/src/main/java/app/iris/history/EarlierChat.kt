@@ -103,9 +103,12 @@ class EarlierChat(private val history: ChatHistory, private val scope: Coroutine
      * cards in [above] show is how things were then.
      */
     fun said(line: Line, now: PastTalk, place: Long, above: List<Line>) {
-        if (from == null) from = place
+        kept(place)
         if (looked) judge(line, now, above) else above.toList().let { then -> unjudged += { judge(line, now, then) } }
     }
+
+    /** Something was kept at [place] that has no line of its own here: it is of now, and must not come back as earlier. */
+    fun kept(place: Long) { if (from == null) from = place }
 
     /** Something is different in the history: what was deleted leaves the chat too, and a talk has the topic and title it has now. */
     fun refresh() {

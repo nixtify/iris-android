@@ -37,6 +37,9 @@ internal class Conversation(private val appSettings: AppSettings) {
     /** The skills whose data the last answer held; an answer that repeats it holds the same. */
     var lastSkills: Set<String> = emptySet()
 
+    /** The core's name of the action the last answer showed ([PhoneLookup]), empty when none; an answer that repeats it keeps it. */
+    var lastAction = ""
+
     /** The contacts of the last "which number?" question, for a later "the second one". */
     var offeredContacts: List<ChatCard.Contacts.Entry> = emptyList()
 
