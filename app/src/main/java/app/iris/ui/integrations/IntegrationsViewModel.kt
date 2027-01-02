@@ -75,15 +75,21 @@ class IntegrationsViewModel(private val link: McpLink) : ViewModel() {
         viewModelScope.launch {
             val answer = withContext(Dispatchers.IO) { how(typed).also { if (it is Kept.Done) link.offer() } }
             kept.value = answer
-            if (answer is Kept.Done) { token = ""; check(answer.id) }
+            if (answer is Kept.Done) { token = ""; check(answer.id, anew = true) }
         }
     }
 
-    private fun check(id: String) {
-        if (id in checking.value) return
+    /** The latest check of each server. Only the main thread touches it. */
+    private val rounds = mutableMapOf<String, Int>()
+
+    /** One check at a time is enough, unless the server was entered [anew]: then the running one asks with what no longer counts. */
+    private fun check(id: String, anew: Boolean = false) {
+        if (id in checking.value && !anew) return
+        val round = (rounds[id] ?: 0) + 1
+        rounds[id] = round
         checking.update { it + id }
         viewModelScope.launch {
-            try { withContext(Dispatchers.IO) { link.check(id) } } finally { checking.update { it - id } }
+            try { withContext(Dispatchers.IO) { link.check(id) } } finally { if (rounds[id] == round) checking.update { it - id } }
         }
     }
 

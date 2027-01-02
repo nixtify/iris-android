@@ -15,7 +15,7 @@ internal class FakeMcp : McpClient {
     /** A check waits for it, while there is one. */
     @Volatile var hold: CountDownLatch? = null
 
-    override fun check(server: String): String { checked += JSONObject(server); hold?.await(); return answer }
+    override fun check(server: String): String { val wait = hold; checked += JSONObject(server); wait?.await(); return answer }
     override fun servers(servers: String): String {
         offered += JSONArray(servers)
         return JSONObject().put("ok", true).put("left_out", JSONArray(noRoom.map { (id, name) -> JSONObject().put("id", id).put("name", name).put("problem", "no_room") })).toString()

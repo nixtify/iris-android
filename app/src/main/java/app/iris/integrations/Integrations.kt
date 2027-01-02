@@ -42,6 +42,7 @@ class Integrations internal constructor(private val file: AtomicFile, private va
     @Serializable private data class Stored(val version: Int, val entries: List<Entry>)
 
     private var entries: List<Entry>? = null
+    private val entered = mutableMapOf<String, Int>()
     private val _all = MutableStateFlow<List<Listed>?>(null)
     /** Null until [load] read the file. */
     val all: StateFlow<List<Listed>?> = _all
@@ -56,7 +57,7 @@ class Integrations internal constructor(private val file: AtomicFile, private va
         if (entries().any { it.integration.url == url }) return Kept.Twice
         val clean = if (token.isBlank()) null else readToken(token) ?: return Kept.BadToken
         val new = Integration(newId(name), name.trim(), url, with = with)
-        return sealing { write(entries() + Entry(new, clean?.let { seal(new, it) }), new.id) }
+        return sealing { write(entries() + Entry(new, clean?.let { seal(new, it) }), new.id) }.also(::count)
     }
 
     /** Changes name and address. A blank [token] keeps the old one, but only for the server it was entered for. */
@@ -68,18 +69,22 @@ class Integrations internal constructor(private val file: AtomicFile, private va
         val clean = if (token.isBlank()) (if (same) open(old) else null) else readToken(token) ?: return Kept.BadToken
         val new = old.integration.copy(name = name.trim()).movedTo(url)
         // a token that can no longer be opened stays as it is, so that the page goes on asking for it
-        return sealing { replace(old, Entry(new, clean?.let { seal(new, it) } ?: old.token.takeIf { same })) }
+        return sealing { replace(old, Entry(new, clean?.let { seal(new, it) } ?: old.token.takeIf { same })) }.also(::count)
     }
+    private fun count(kept: Kept) { if (kept is Kept.Done) entered[kept.id] = entered(kept.id) + 1 }
 
     /** What the user decided about the actions [names]. */
     fun use(id: String, use: Use, names: Set<String>): Boolean = update(id) { it.use(use, names) }
     fun switch(id: String, on: Boolean): Boolean = update(id) { it.copy(on = on) }
 
-    /** What a check of the server at [url] found. An answer from an address that is no longer the server's is dropped. */
-    fun checked(id: String, url: String, found: List<IntegrationTool>): Boolean = update(id) { if (it.url == url) it.checked(found, clock()) else it }
+    /** Counts how often the address or the token of the server was entered. A check notes it before it asks. */
+    @Synchronized fun entered(id: String): Int = entered[id] ?: 0
+
+    /** What a check found that was begun at [since]. The answer to an older address or token is dropped: it says nothing about the new one. */
+    @Synchronized fun checked(id: String, found: List<IntegrationTool>, since: Int = entered(id)): Boolean = since == entered(id) && update(id) { it.checked(found, clock()) }
 
     /** A check failed. The actions stay: an app that is closed has not lost them. */
-    fun failed(id: String, url: String, fault: CheckFault): Boolean = update(id) { if (it.url == url) it.copy(checkedAt = clock(), fault = fault) else it }
+    @Synchronized fun failed(id: String, fault: CheckFault, since: Int = entered(id)): Boolean = since == entered(id) && update(id) { it.copy(checkedAt = clock(), fault = fault) }
 
     /** An action of the server was carried out. */
     fun used(id: String): Boolean = update(id) { it.copy(usedAt = clock()) }

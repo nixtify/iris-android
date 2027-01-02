@@ -50,7 +50,7 @@ internal fun ServerDialog(listed: Listed?, kept: Kept?, viewModel: IntegrationsV
                 fault != null -> stringResource(fault)
                 // an old token is not sent to a new server, so the field says what leaving it empty means
                 listed?.token == TokenState.KEPT && read != null && ServerAddress.sameServer(old!!.url, read.url) -> stringResource(R.string.integrations_token_stays)
-                listed?.token == TokenState.KEPT && read != null -> stringResource(R.string.integrations_token_goes)
+                listed?.token == TokenState.KEPT && read != null -> stringResource(R.string.integrations_token_goes) + read.url.toHttpUrl().let { if (ServerAddress.isLocal(it)) "" else " " + stringResource(R.string.integrations_goes_to, it.host) }
                 read != null && !ServerAddress.isLocal(read.url.toHttpUrl()) -> stringResource(R.string.integrations_goes_to, read.url.toHttpUrl().host)
                 else -> stringResource(R.string.integrations_token_desc)
             },

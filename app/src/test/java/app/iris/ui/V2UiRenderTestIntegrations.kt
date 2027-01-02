@@ -45,6 +45,7 @@ import com.anisync.android.data.AppSettings
 import com.anisync.android.presentation.util.LocalAppSettings
 import java.io.File
 import java.util.Locale
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import javax.crypto.SecretKey
 import javax.crypto.spec.SecretKeySpec
@@ -184,9 +185,19 @@ class V2UiRenderTestIntegrations {
         compose.onNodeWithText(words(R.string.integrations_edit)).performScrollTo(); tap(words(R.string.integrations_edit))
         shown(words(R.string.integrations_token_stays))
         compose.onNode(hasText(url) and hasSetTextAction()).performTextReplacement("https://other.example.org/mcp")
-        shown(words(R.string.integrations_token_goes)); picture("integration-edit")
+        shown(words(R.string.integrations_token_goes)); shown(words(R.string.integrations_goes_to, "other.example.org")); picture("integration-edit")
         tap(words(R.string.integrations_save)); until { book.get("rezepte")!!.url == "https://other.example.org/mcp" }
         assertEquals(TokenState.NONE, model.state.value.server("rezepte")!!.token)
+    }
+
+    @Test fun aNewTokenIsCheckedAtOnceAndTheAnswerToTheOldOneDoesNotCount() {
+        open(); val slow = CountDownLatch(1); core.hold = slow
+        model.token = "wrong-token"; model.onAction(IntegrationsAction.Add("Rezepte", url)); until { core.checked.size == 1 }
+        core.hold = null; core.answer = FakeMcp.found("rezepte", *actions)
+        model.token = "example-token"; model.onAction(IntegrationsAction.Edit("rezepte", "Rezepte", url)); until { model.state.value.checking.isEmpty() && core.checked.size == 2 }
+        core.answer = FakeMcp.fault("unauthorized"); slow.countDown(); Thread.sleep(200); settle()
+        book.get("rezepte")!!.run { assertNull(fault); assertEquals(actions.size, tools.size) }
+        assertTrue(model.state.value.checking.isEmpty())
     }
 
     @Test fun aTokenThatCannotBeOpenedIsAskedForAgain() {
