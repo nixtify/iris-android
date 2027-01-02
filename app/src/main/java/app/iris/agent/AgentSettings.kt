@@ -69,9 +69,6 @@ object AgentSettings {
         return JSONObject().put("mode", if (model == null) Mode.LOCAL.id else mode.id).put("model", model ?: JSONObject.NULL).put("thinking", Thinking.chosen(context))
     }
 
-    /** Who answers, as one word: another model than before starts a new conversation. */
-    fun modelId(settings: JSONObject): String = settings.optJSONObject("model")?.let { "${it.getJSONObject("provider")} ${it.getString("model")}" }.orEmpty()
-
     private fun model(context: Context): JSONObject {
         fun model(kind: String, id: String, address: String? = null) =
             JSONObject().put("provider", JSONObject().put("kind", kind).apply { address?.let { put("base_url", it) } }).put("model", id)

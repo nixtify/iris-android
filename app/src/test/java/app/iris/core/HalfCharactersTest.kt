@@ -2,11 +2,13 @@ package app.iris.core
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import app.iris.history.KeptHistory
 import app.iris.lists.ListFixtures
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
 import app.iris.local.LocalStore
 import java.io.File
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -31,6 +33,7 @@ class HalfCharactersTest {
     @Before @After fun clear() {
         EntryKind.entries.forEach { kind -> store.all(kind).forEach { store.delete(it.id) } }
         lists.clear()
+        File(context.filesDir, "history").deleteRecursively()
         CoreBridge.reset()
     }
 
@@ -47,6 +50,14 @@ class HalfCharactersTest {
         val answer = CoreBridge.ask(context, "Setz Brot$cut auf die Einkaufsliste", "de")
         assertNotNull("the core answers", answer)
         assertTrue("${lists.titles()}", lists.titles().single().startsWith("Brot"))
+    }
+
+    @Test fun aSentenceThatHoldsHalfOfOneIsKeptInTheHistory() = runBlocking {
+        val history = KeptHistory.of(context)
+        val place = history.asked("Setz Brot$cut auf die Einkaufsliste", null)!!.place
+        history.answered(place, KeptHistory.Answer("Brot$cut steht drauf.", byModel = false))
+        val talk = history.talkBefore(null)!!
+        assertEquals(listOf("Setz Brot\uFFFD auf die Einkaufsliste", "Brot\uFFFD steht drauf."), history.page(talk.id, null, 10).messages.map { it.text })
     }
 
     /** A method of the phone that returns text and is only handed on would bring the fault back. */
