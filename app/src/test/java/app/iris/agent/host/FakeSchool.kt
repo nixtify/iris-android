@@ -25,6 +25,8 @@ internal class FakeSchool(private val context: Context) {
         "logout" to """{"result":null}""",
         "api/exams" to """{"data":{"exams":[]}}""",
     )
+    /** The status of what the server does not answer with 200. */
+    val codes = mutableMapOf<String, Int>()
     /** Runs before the server answers a method; it may take its time or throw. */
     @Volatile var before: (String) -> Unit = {}
     val untis = UntisService(context, UntisClient(OkHttpClient.Builder().addInterceptor { chain ->
@@ -33,7 +35,7 @@ internal class FakeSchool(private val context: Context) {
         asked += method
         before(method)
         val body = answers[method] ?: """{"error":{"code":-8500}}"""
-        Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("").body(body.toResponseBody()).build()
+        Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(codes[method] ?: 200).message("").body(body.toResponseBody()).build()
     }.build()))
 
     fun signIn() {

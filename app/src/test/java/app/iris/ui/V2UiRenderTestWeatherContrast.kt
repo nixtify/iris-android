@@ -72,6 +72,7 @@ class V2UiRenderTestWeatherContrast {
     /** Everything that puts text on a sky, with as much of it as there can be. */
     private val cards = mapOf<String, Pair<SunPlace, @Composable () -> Unit>>(
         "Today" to (SunPlace.CORNER to { TodayDay(TodayStage.day(weather, emptyList()), true, {}) }),
+        "Whole day" to (SunPlace.CORNER to { TodayDay(V2UiRenderTestWholeDay.of(V2UiRenderTestWholeDay.Full, app.iris.today.DayWeather(weather, null, V2UiRenderTestWholeDay.Hours)), true, null, whole = true) }),
         "Today, a range" to (SunPlace.CORNER to { TodayDay(TodayStage.day(weather.copy(temperature = "-12° / -4°", range = null, temperatureIsRange = true), emptyList()), true, {}) }),
         "Weather" to (SunPlace.BESIDE_TITLE to { WeatherCard(weather) }),
         "Week" to (SunPlace.BESIDE_TITLE to { WeatherWeekCard(ChatCard.WeatherWeek("Musterstadt an der Langen Aue", "Die nächsten sieben Tage in deiner Nähe", days)) }),
@@ -98,7 +99,7 @@ class V2UiRenderTestWeatherContrast {
             // What the sky itself knows of them: it has to keep quiet behind each one.
             val known = compose.onNode(SemanticsMatcher.keyIsDefined(SkyTexts.Key)).fetchSemanticsNode().config[SkyTexts.Key]
             assertEquals(name, texts.size, known.all.size)
-            assertEquals(name, if (name == "Hours") 2 else 0, known.dotted.size)
+            assertEquals(name, if (name == "Hours" || name == "Whole day") 2 else 0, known.dotted.size)
             WeatherKind.entries.forEach { kind ->
                 // No flake among the dots of a chart, or between its hours, is as bright as they are.
                 val dotted = if (kind == WeatherKind.SNOW) known.dotted.map { "the chart" to it } else emptyList()

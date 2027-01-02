@@ -29,6 +29,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -58,6 +59,7 @@ import app.iris.ui.motion.MotionLevel
 import app.iris.ui.preview.PanelQuestion
 import app.iris.ui.preview.PreviewPanelSlot
 import app.iris.ui.today.ChatWithToday
+import app.iris.ui.today.DayPanel
 import com.anisync.android.data.AppSettings
 import com.anisync.android.data.NavBarStyle
 import com.anisync.android.presentation.home.ChatFollow
@@ -97,6 +99,11 @@ class TodayStage(private val compose: ComposeContentTestRule, private val settin
     /** What the preview panel asks; [asStrip]: in one row, because the chat starts empty. */
     internal var question by mutableStateOf<PanelQuestion?>(null)
     var asStrip by mutableStateOf(false)
+    /** The whole day in the panel, what was asked for again there, and what was opened. [clock]: what its timers count down from. */
+    var wholeDay by mutableStateOf(false)
+    val retried = mutableListOf<Part>()
+    val opened = mutableListOf<DayEntry>()
+    var clock: () -> Long = System::currentTimeMillis
     var pull: PullToEarlier? = null
     var card: @Composable (ChatCard) -> Unit = {}
     lateinit var list: LazyListState
@@ -112,7 +119,7 @@ class TodayStage(private val compose: ComposeContentTestRule, private val settin
                 // The keyboard's place, as the insets would tell it.
                 val below = if (keyboard) 260.dp else keyboardRest.dp
                 ChatWithToday(
-                    today, list, follow, keyboard, bottom.dp, panel || question != null && !asStrip, reopen, pull, start, onWeek = { weeks++ },
+                    today, list, follow, keyboard, bottom.dp, panel || question != null && !asStrip || wholeDay, reopen, pull, start, onWeek = { weeks++ }, onWholeDay = { wholeDay = true }, locked = question != null,
                     modifier = Modifier.background(page).testTag("screen"),
                     actions = {
                         IconButton({}) { Icon(Icons.Outlined.NotificationsActive, "Erinnerungen") }
@@ -127,7 +134,9 @@ class TodayStage(private val compose: ComposeContentTestRule, private val settin
                             composer = { FloatingComposer("", {}, {}, NavBarStyle.FLOATING, 28f, it) }, mic = { FloatingMicButton(false, {}, it) },
                             style = NavBarStyle.FLOATING, cornerRadius = 28f, modifier = Modifier.align(Alignment.BottomCenter), bottomInset = below,
                         )
-                        PreviewPanelSlot(question, 500.dp, keyboard, {}, {}, Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = 80.dp + below), asStrip) { asStrip = false }
+                        val room = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } - 144.dp - below
+                        PreviewPanelSlot(question, if (question != null) 500.dp else room, keyboard, {}, {}, Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = 80.dp + below), asStrip, { asStrip = false },
+                            view = today?.takeIf { wholeDay }?.let { day -> { place -> DayPanel(day, room, keyboard, { wholeDay = false }, { retried += it }, { part -> { entry: DayEntry -> opened += entry; Unit }.takeIf { part in Openable } }, place, clock) } })
                         if (keyboard) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(below).background(MaterialTheme.colorScheme.surfaceContainerHighest))
                     }
                 }
@@ -171,6 +180,7 @@ class TodayStage(private val compose: ComposeContentTestRule, private val settin
 
     companion object {
         const val BAR = 64f
+        private val Openable = setOf(Part.EVENTS, Part.TASKS, Part.TIMERS, Part.REMINDERS)
         val Cloudy = ChatCard.Weather("Musterstadt", "Heute", WeatherKind.CLOUD, "Bewölkt, ab 14 Uhr Regen", "4°", "1° bis 6°", 60)
         val Events = listOf(OverviewEvent("Biologie, Raum B12", "10:45", false), OverviewEvent("Zahnarzt", "15:30", false), OverviewEvent("Training", "18:00", false))
         /** A Wednesday. */

@@ -238,18 +238,21 @@ etwas anderes steht. Für TalkBack ist er eine Überschrift. Karten über dem Tr
 | ![](design/sketches/header-expanded-light.png) | ![](design/sketches/header-collapsed-light.png) |
 | ![](design/sketches/header-expanded-dark.png) | ![](design/sketches/header-collapsed-dark.png) |
 
-**Aufgeklappt** (Heute, [Bestand, neu: "Ganzer Tag" mit J4b]): Zeile mit "Iris", Menüs und Einstellungen; darunter die
+**Aufgeklappt** (Heute, [Bestand]): Zeile mit "Iris", Menüs und Einstellungen; darunter die
 Wetterfläche (bewegter Himmel `WeatherSky`, 32 dp); darunter "Als Nächstes" mit höchstens drei Zeilen und "Ganzer
 Tag", das den ganzen Tag in der Vorschau öffnet. Höchstens 50 % der Fensterhöhe, damit der Chat nie verschwindet. Was
-nicht hineinpasst, fällt als Ganzes weg: Zeilen von hinten, dann der Hinweis auf eine Quelle, der vorher noch auf eine
-Zeile gekürzt wird. Passt nicht einmal die Wetterfläche, bleibt es bei der Leiste, und sie ist kein Knopf.
+nicht hineinpasst, fällt als Ganzes weg: Zeilen von hinten, dann "Ganzer Tag", dann der Hinweis auf eine Quelle, der
+vorher noch auf eine Zeile gekürzt wird. "Ganzer Tag" fehlt, wenn es nicht mehr zu sagen gibt als hier steht, und ist
+gesperrt, solange eine Frage offen ist (TalkBack sagt warum). Passt nicht einmal die Wetterfläche, bleibt es bei der Leiste, und sie ist kein Knopf.
 
 Was als Nächstes kommt (`UpNext`, ohne Android und nur aus Daten, Uhrzeit und Zone):
 
 - Zuerst, was läuft und noch nicht zu 80 % vorbei ist (eine Prüfung bis zu ihrem Ende), dann, was als Nächstes beginnt,
-  dann Termine über den ganzen Tag, dann fällige und überfällige Aufgaben. Hausaufgaben kommen mit J4b dazu.
+  dann Termine über den ganzen Tag, dann fällige und überfällige Aufgaben, zuletzt Hausaufgaben.
 - Ist heute nichts mit Uhrzeit und keine Aufgabe mehr übrig, folgen der nächste Wecker und von morgen alles bis zum
   ersten, das stattfindet. Ein Termin über den ganzen Tag hält das nicht auf. "Morgen" steht dann dabei.
+- Hausaufgaben zählen bis zum nächsten Schultag, freitags also bis Montag: dem nächsten Tag mit einer Stunde, die
+  stattfindet, ohne Stundenplan dem nächsten Werktag. Die für heute zählen, bis die letzte Stunde fast vorbei ist.
 - Ausfall, Änderung und Prüfung stehen als Wort im Titel, Ausfall zusätzlich durchgestrichen, nie nur als Farbe.
 - "Heute keine Termine" steht nur, wenn alles für heute gelesen wurde und auch nichts von gestern noch läuft. Eine Quelle, die
   eingerichtet ist und nicht gelesen werden konnte, steht als eigene Zeile da, mit dem Stand von vorher, wenn es einen gibt.
@@ -674,23 +677,34 @@ der Chat zum Hinweis; greift das Modell ein Thema auf, bleibt stehen, wer weiter
 
 ## 11. Heute, ganzer Tag
 
-Der ganze Tag ist Heute in voller Länge, geöffnet in der Vorschau [neu: J4b]. Das Bild oben rechts zeigt den Inhalt
-ohne Panel-Rahmen und nur mit einem Teil der Abschnitte (Als Nächstes, Fällig, Läuft). Abschnitte in fester
-Reihenfolge, jeder fehlt, wenn er leer ist oder die Quelle nicht lesbar ist; ein Abschnitt wird nie mit Platzhaltern
-gefüllt (wie `GlanceCard` heute):
+![Ganzer Tag: Anfang und Ende hell, Ende dunkel](design/now/whole-day.png)
 
-1. Wetter: Fläche wie aufgeklappt, mit Stundenverlauf (`WeatherHourlyChart`) [Bestand].
-2. Als Nächstes: das nächste Ereignis jeder Art.
-3. Stundenplan: Stunden des Tages; Ausfall und Vertretung als Marke mit Symbol und Wort ("Fällt aus") und Titel
-   durchgestrichen, nie nur rot.
-4. Termine.
-5. Fällig: Aufgaben (heute, überfällig) und Hausaufgaben für morgen.
-6. Läuft: Timer mit Restzeit (`TimerViews`), Wecker, nächste Erinnerungen.
+Der ganze Tag ist Heute in voller Länge, geöffnet im Panel der Vorschau [Bestand seit J4b, `DayPanel`]: ohne ✓ und ✕, unten
+"Schließen". Er öffnet in der Höhe Groß, denn in der Teilhöhe wäre kaum mehr zu sehen als das Wetter. Er öffnet nie von selbst, auch nicht auf "Was steht heute an?": Die Antwort bleibt im
+Chat. Eine Frage von Iris nimmt seinen Platz ein, und auch Vorschläge schließen ihn. Die Zurück-Geste schließt ihn. Abschnitte in fester Reihenfolge (`WholeDay`, ohne Android und
+nur aus Daten, Uhrzeit und Zone):
 
-Zeilen: 48 dp, `CardTile`-Form 14 dp, Symbol, Zeit in Ziffern gleicher Breite, Titel einzeilig. Tipp auf eine Zeile
-öffnet das Ding selbst (Termin, Aufgabe, Timer) in der Vorschau. Die Daten kommen aus denselben Capabilities wie die
-Werkzeuge des Modells. Ein leerer Tag zeigt nur das Wetter und die Zeile "Heute keine Termine"
-(`glance_no_events` [Bestand]).
+1. Wetter: Fläche wie aufgeklappt, mit Stundenverlauf (`WeatherHourlyChart`).
+2. Als Nächstes: die nächste Stunde, der nächste Termin, die nächste Erinnerung. Ist heute nichts davon übrig, womit
+   morgen beginnt. Timer und Wecker stehen nur unter "Läuft".
+3. Stundenplan: alle Stunden des Tages, auch vergangene, und Prüfungen ohne Uhrzeit. Ausfall, Änderung und Prüfung stehen
+   wie im Kopf als Wort im Titel, Ausfall zusätzlich durchgestrichen und mit eigenem Symbol, nie nur als Farbe.
+4. Termine, auch vergangene.
+5. Fällig: Überfälliges mit Datum, Aufgaben für heute, Hausaufgaben bis zum nächsten Schultag (Abschnitt 5).
+6. Läuft: Timer mit Restzeit, der nächste Wecker, die nächsten drei Erinnerungen bis morgen.
+
+**Leer, nicht eingerichtet und nicht lesbar sehen verschieden aus.** Ist etwas leer oder nicht eingerichtet, fehlt der
+Abschnitt. Konnte eine Quelle nicht gelesen werden, steht dort eine Zeile mit dem Grund und, wenn es helfen kann,
+"Nochmal", dazu der letzte Stand: "Stundenplan nicht erreichbar, Stand 07:40". Fehlte der Stundenplan still, sähe es nach
+schulfrei aus. Solange gelesen wird, steht das ebenso da, auch wenn es einen Stand von vor gestern gibt: Der zählt nicht als heute.
+Klingelt ein Timer von Iris vor dem Wecker, nennt Android den Wecker nicht, und die Zeile sagt das. Gibt die Schule Hausaufgaben nicht frei, steht auch das nur
+hier und nicht im Kopf, denn ändern kann die Person es nicht. Ein Abschnitt wird nie mit Platzhaltern gefüllt.
+
+Zeilen: mindestens 48 dp, 14 dp Ecken, Symbol, Zeit in Ziffern gleicher Breite, Titel höchstens zwei Zeilen, bei Hausaufgaben
+sechs. Ein Tipp auf einen Termin öffnet den Kalender an diesem Tag, auf eine Aufgabe Tasks.org, auf Timer und Erinnerung
+das Menü. Stunden, Hausaufgaben, der Wecker und Aufgaben eines Servers sind keine Knöpfe. Eine eigene Vorschau je Ding kommt
+mit 2.10. Die Daten kommen aus denselben Capabilities wie die Werkzeuge des Modells. Ein leerer Tag zeigt nur das Wetter
+und die Zeile "Heute keine Termine" (`glance_no_events`).
 
 **Einrichtung** (J5) nutzt die bestehenden Bausteine (`StepScaffold`, `WelcomeStep`, `OrionCtaButton`) und dieselben
 Begriffe; sie bekommt kein eigenes Design. Fünf Seiten: Willkommen, Online-KI, Sprache, Zuverlässig klingeln, Fertig.
@@ -705,7 +719,8 @@ oder einem Symbol festzumachen.
 | `ChatBubble`, `WorkLine`, `OrionMessageEntrance`, `ChatFollow`, `groupLines` | Bestand | J1 |
 | `CollapsingTopBarScaffold` (Nested Scroll, Einrasten) | Bestand, auf `CollapsibleHeaderLayout` umgestellt | J2 |
 | `ChatWithToday`, `TodayHeader` (aufgeklappt, Leiste) | Bestand | J4 |
-| `TodayReader`, `UpNext`, `Lookup` (`app.iris.today`): was der Tag bringt, ohne UI | Bestand | J4 |
+| `TodayReader`, `UpNext`, `WholeDay`, `Lookup` (`app.iris.today`): was der Tag bringt, ohne UI | Bestand | J4 |
+| `DayPanel` (Ganzer Tag) in `PanelFrame` (das Panel ohne seinen Inhalt) | Bestand | J4 |
 | `IrisMotion` (drei Stufen) | neu | J2 |
 | Kompakte Menüseiten (`PageHeader`, Tabs im `belowHeader`, `QuickTimers`) | Bestand | J3 |
 | `SequenceAhead`, `SequenceEditor` (Timer-Abfolgen) | Bestand | 2.11 |

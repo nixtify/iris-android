@@ -21,4 +21,27 @@
     <string name="today_not_reached_since">%1$s out of reach, as of %2$s</string>
     <string name="today_no_access">%1$s: check the access</string>
     <string name="today_not_read">Could not be read: %1$s</string>
+    <string name="today_part_homework">Homework</string>
+    <!-- %1$s: "Alarm". Android names only what rings first, and that is a timer of Iris. -->
+    <string name="today_behind_timer">%1$s: can be seen again once the timer has rung</string>
+    <!-- %1$s: what the school does not give out, "Homework". -->
+    <string name="today_not_shared">%1$s: not shared by the school</string>
+    <string name="today_today">Today</string>
+    <!-- An appointment that began before today. %1$s: when it ends. -->
+    <string name="today_until">Until %1$s</string>
+    <!-- %1$s: the day a task was due, without its year. -->
+    <string name="today_overdue_since">Overdue, %1$s</string>
+    <!-- The whole day in the preview panel, and its sections. -->
+    <string name="today_whole">Whole day</string>
+    <string name="today_whole_locked">Answer the open question first</string>
+    <string name="today_next">Up next</string>
+    <string name="today_events">Appointments</string>
+    <string name="today_running">Running</string>
+    <string name="today_reading">Reading: %1$s</string>
+    <string name="today_again">Again</string>
+    <!-- For a screen reader. %1$s: what is read again, "Timetable". -->
+    <string name="today_again_what">Read again: %1$s</string>
+    <!-- What a tap on a row does; read out by TalkBack. %1$s: "Calendar", "Tasks", "Timers". -->
+    <string name="today_open">Open %1$s</string>
+    <string name="today_open_failed">No app could open this.</string>
 </resources>

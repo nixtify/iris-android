@@ -34,6 +34,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
@@ -45,10 +46,11 @@ import androidx.compose.ui.unit.dp
 import app.iris.assistant.WeatherKind
 import app.iris.skills.WeatherService
 import app.iris.today.DayNow
-import com.anisync.android.R
 import app.iris.ui.weather.SunPlace
 import app.iris.ui.weather.WeatherSky
 import app.iris.ui.weather.onSky
+import com.anisync.android.R
+import com.anisync.android.presentation.home.cards.WeatherHourlyChart
 
 /* The pieces of the header: the weather area and the rows of the open one, and the line of the collapsed one. */
 
@@ -66,9 +68,12 @@ internal fun WeatherKind.icon(): ImageVector = when (this) {
 /** Digits of one width, so that times stand under each other. */
 private val TextStyle.tabular get() = copy(fontFeatureSettings = "tnum")
 
-/** The date with the weather on its sky, or on a plain surface with what is missing. [moving] draws the sky that moves. */
+/**
+ * The date with the weather on its sky, or on a plain surface with what is missing. [moving] draws the sky that moves. [onWeek] is a tap
+ * on the weather. [whole]: nothing competes for the room, so the description is there to its end, and the coming hours below it.
+ */
 @Composable
-internal fun TodayDay(today: DayNow, moving: Boolean, onWeek: () -> Unit, modifier: Modifier = Modifier) {
+internal fun TodayDay(today: DayNow, moving: Boolean, onWeek: (() -> Unit)?, modifier: Modifier = Modifier, whole: Boolean = false) {
     val weather = today.weather?.card
     val type = MaterialTheme.typography
     val content = if (weather != null) Color.White else MaterialTheme.colorScheme.onSurface
@@ -80,7 +85,7 @@ internal fun TodayDay(today: DayNow, moving: Boolean, onWeek: () -> Unit, modifi
                 if (weather != null) {
                     Text(weather.city, Modifier.onSky(), color = content, style = type.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     // With large text it would take the room of what comes next; the whole of it is a tap away.
-                    val lines = if (today.next.rows.isEmpty() && today.next.unreadable.isEmpty()) Int.MAX_VALUE else 1
+                    val lines = if (whole || today.next.rows.isEmpty() && today.next.unreadable.isEmpty()) Int.MAX_VALUE else 1
                     Text(listOfNotNull(weather.condition, weather.range).joinToString(" · "), Modifier.onSky(), color = content, style = type.bodyMedium, maxLines = lines, overflow = TextOverflow.Ellipsis)
                 } else today.weather?.notice?.let { Text(stringResource(it.text()), color = MaterialTheme.colorScheme.onSurfaceVariant, style = type.bodyMedium) }
             }
@@ -90,7 +95,12 @@ internal fun TodayDay(today: DayNow, moving: Boolean, onWeek: () -> Unit, modifi
             }
         }
     }
-    if (weather != null) WeatherSky(weather.kind, page.clickable(onClickLabel = stringResource(R.string.glance_week_action), onClick = onWeek), SunPlace.CORNER, moving, texts)
+    if (weather != null) WeatherSky(weather.kind, if (onWeek == null) page else page.clickable(onClickLabel = stringResource(R.string.glance_week_action), onClick = onWeek), SunPlace.CORNER, moving) {
+        Column {
+            texts()
+            if (whole) today.weather?.hourly?.let { WeatherHourlyChart(it, Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) }
+        }
+    }
     else Box(page.background(MaterialTheme.colorScheme.surfaceContainerHigh).semantics(mergeDescendants = true) {}) { texts() }
 }
 
@@ -106,38 +116,47 @@ private fun WeatherService.Notice.text(): Int = when (this) {
  *
  * @param lines how many lines the title may take: more than one where what stands at its end must not be lost.
  * @param quiet not a thing of the day but a word about it; smaller, and whole, because its end counts too.
+ * @param onOpen what a tap does, and [opens] what that is; without it the row is no button.
+ * @param end what stands behind the title.
  */
 @Composable
-internal fun TodayRow(icon: ImageVector, text: AnnotatedString, modifier: Modifier = Modifier, time: String? = null, quiet: Boolean = false, lines: Int = 1) {
-    Surface(modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+internal fun TodayRow(icon: ImageVector, text: AnnotatedString, modifier: Modifier = Modifier, time: String? = null, quiet: Boolean = false, lines: Int = 1, onOpen: (() -> Unit)? = null, opens: String? = null, end: @Composable () -> Unit = {}) {
+    val shape = RoundedCornerShape(14.dp)
+    val tap = if (onOpen != null) Modifier.clip(shape).clickable(onClickLabel = opens, role = Role.Button, onClick = onOpen) else Modifier
+    Surface(modifier.fillMaxWidth().then(tap).semantics(mergeDescendants = true) {}, shape = shape, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Icon(icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Beside(
-                Modifier.weight(1f), 12.dp,
+                Modifier.weight(1f), 12.dp, lines > 1,
                 { if (time != null) Text(time, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge.tabular, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 {
                     if (quiet) Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     else Text(text, style = MaterialTheme.typography.bodyLarge, maxLines = lines, overflow = TextOverflow.Ellipsis)
                 },
             )
+            end()
         }
     }
 }
 
-/** [first] and [second] next to each other, or one below the other when [second] would be cut to less than [LeastBeside]. */
+/**
+ * [first] and [second] next to each other, or one below the other when [second] would be cut to less than [LeastBeside]. When it [wraps],
+ * also when its longest word would be broken, which costs the lines that what stands at its end needs.
+ */
 @Composable
-private fun Beside(modifier: Modifier, gap: Dp, first: @Composable () -> Unit, second: @Composable () -> Unit) {
+private fun Beside(modifier: Modifier, gap: Dp, wraps: Boolean, first: @Composable () -> Unit, second: @Composable () -> Unit) {
     Layout(listOf(first, second), modifier) { (firsts, seconds), constraints ->
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val a = firsts.firstOrNull()?.measure(loose)
         val indent = if (a == null) 0 else a.width + gap.roundToPx()
         val title = seconds.first()
-        val beside = constraints.maxWidth - indent >= minOf(title.maxIntrinsicWidth(constraints.maxHeight), LeastBeside.roundToPx())
+        val least = maxOf(LeastBeside.roundToPx(), if (wraps) title.minIntrinsicWidth(constraints.maxHeight) else 0)
+        val beside = a == null || constraints.maxWidth - indent >= minOf(title.maxIntrinsicWidth(constraints.maxHeight), least)
         val b = title.measure(if (beside) loose.copy(maxWidth = constraints.maxWidth - indent) else loose)
         if (beside) {
             val height = maxOf(a?.height ?: 0, b.height)
             layout(constraints.maxWidth, height) { a?.placeRelative(0, (height - a.height) / 2); b.placeRelative(indent, (height - b.height) / 2) }
-        } else layout(constraints.maxWidth, a!!.height + b.height) { a.placeRelative(0, 0); b.placeRelative(0, a.height) }
+        } else layout(constraints.maxWidth, a.height + b.height) { a.placeRelative(0, 0); b.placeRelative(0, a.height) }
     }
 }
 

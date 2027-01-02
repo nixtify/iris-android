@@ -21,21 +21,24 @@ data class UpNext(
 
         /**
          * What is going on and not yet mostly over, then what begins next, then what has the whole day, then the tasks that are due. When
-         * nothing with a time and no task is left today, the alarm follows and then tomorrow, up to the first thing that takes place.
-         * Depends on nothing but [today], [now] and [zone].
+         * nothing with a time and no task is left today, the alarm follows and then tomorrow, up to the first thing that takes place. Homework
+         * comes last.
+         * Depends on nothing but what is [read], [now] and [zone].
          */
-        fun of(today: Today, now: Instant, zone: ZoneId): UpNext {
+        fun of(read: Today, now: Instant, zone: ZoneId): UpNext {
             val day = now.atZone(zone).toLocalDate()
+            val today = read.at(day)
             val all = today.parts.values.flatMap { it.entries }
             val timed = all.timedOn(day, now, zone)
             val whole = all.wholeDay(day, zone)
-            val tasks = all.filter { it.part == Part.TASKS && it.time is Time.On && !it.time.day.isAfter(day) }.sortedBy { it.day(zone) }
+            val tasks = all.dueTasks(day, zone)
+            val homework = today.homework(now, zone).map { Row(it, tomorrow = it.day(zone) == day.plusDays(1)) }
             val rows = (timed + whole + tasks).map { Row(it) }
             // What is still being read may belong to today, and a row that comes and goes again is worse than one that comes late.
             val nothingLeft = timed.isEmpty() && tasks.isEmpty()
-            val unreadable = Part.entries.mapNotNull { part -> (today[part] as? Reading.Unreadable)?.let { part to it } }.toMap()
+            val unreadable = Part.entries.mapNotNull { part -> (today[part] as? Reading.Unreadable)?.takeIf { it.why !in OnlyInTheWholeDay }?.let { part to it } }.toMap()
             return UpNext(
-                rows = (if (nothingLeft && today.readFor(day.plusDays(1))) rows + tomorrow(all, day.plusDays(1), now, zone) else rows).take(MOST),
+                rows = ((if (nothingLeft && today.readFor(day.plusDays(1))) rows + tomorrow(all, day.plusDays(1), now, zone) else rows) + homework).take(MOST),
                 free = nothingLeft && today.readFor(day) && unreadable.isEmpty() && today[Part.EVENTS] is Reading.Known && all.none { it.part != Part.ALARM && it.touches(day, zone) },
                 unreadable = unreadable,
             )
@@ -50,6 +53,10 @@ data class UpNext(
             return today.parts.values.flatMap { it.entries }.mapNotNull { it.goneAt() }.filter { it > now && it < midnight }.minOrNull() ?: midnight
         }
 
+        /** Nothing the user could do something about. */
+        private val OnlyInTheWholeDay = setOf(Reading.Why.NOT_SHARED, Reading.Why.BEHIND_TIMER)
+
+        /** What the evening tells about the next [day]: the alarm, and everything up to the first thing that takes place. */
         private fun tomorrow(all: List<DayEntry>, day: LocalDate, now: Instant, zone: ZoneId): List<Row> {
             val (alarm, rest) = all.timedOn(day, now, zone).partition { it.part == Part.ALARM }
             // A first lesson that is cancelled is worth knowing, and so is when the day then begins.
@@ -60,12 +67,15 @@ data class UpNext(
         }
 
         /** What has a time, belongs to [day] or is still going on in it, and still counts, the first to begin first. */
-        private fun List<DayEntry>.timedOn(day: LocalDate, now: Instant, zone: ZoneId) =
+        internal fun List<DayEntry>.timedOn(day: LocalDate, now: Instant, zone: ZoneId) =
             filter { e -> e.goneAt().let { it != null && it > now } && (e.day(zone) == day || (e.day(zone) < day && e.goneAt()!! > day.atStartOfDay(zone).toInstant())) }
                 .sortedWith(byBegin)
 
-        private val byBegin = compareBy<DayEntry>({ (it.time as Time.At).begin }, { it.part })
+        internal val byBegin = compareBy<DayEntry>({ (it.time as Time.At).begin }, { it.part })
 
-        private fun List<DayEntry>.wholeDay(day: LocalDate, zone: ZoneId) = filter { it.part != Part.TASKS && it.time is Time.On && it.touches(day, zone) }
+        /** The tasks that are due on [day] or were before, the longest due first. */
+        internal fun List<DayEntry>.dueTasks(day: LocalDate, zone: ZoneId) = filter { it.part == Part.TASKS && it.time is Time.On && !it.time.day.isAfter(day) }.sortedBy { it.day(zone) }
+
+        internal fun List<DayEntry>.wholeDay(day: LocalDate, zone: ZoneId) = filter { it.part != Part.TASKS && it.part != Part.HOMEWORK && it.time is Time.On && it.touches(day, zone) }
     }
 }

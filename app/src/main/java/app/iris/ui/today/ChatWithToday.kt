@@ -53,6 +53,7 @@ import kotlinx.coroutines.flow.drop
  * @param pull what the finger does when it goes on pulling at the upper end, once the header is open.
  * @param start another one whenever the chat starts empty, and then the header opens; null when the chat never does.
  * @param onWeek a tap on the weather.
+ * @param onWholeDay a tap on "Whole day"; [locked] while a question is open.
  */
 @Composable
 fun ChatWithToday(
@@ -66,6 +67,8 @@ fun ChatWithToday(
     pull: PullToEarlier? = null,
     start: Long? = null,
     onWeek: () -> Unit,
+    onWholeDay: () -> Unit = {},
+    locked: Boolean = false,
     actions: @Composable RowScope.() -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable (topPadding: Dp) -> Unit,
@@ -102,6 +105,8 @@ fun ChatWithToday(
                 most = most,
                 onToggle = if (canOpen) ({ if (header.isOpen) header.collapse() else header.expand() }) else null,
                 onWeek = onWeek,
+                onWholeDay = onWholeDay.takeIf { today?.hasMore == true },
+                locked = locked,
                 onOpenHeight = { state.openPx = it; state.dayMeasured = today != null },
                 modifier = Modifier.testTag("today"),
                 openShare = openShare,

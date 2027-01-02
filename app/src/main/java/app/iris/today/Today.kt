@@ -10,11 +10,13 @@ data class Today(val parts: Map<Part, Reading> = emptyMap()) {
     operator fun get(part: Part): Reading = parts[part] ?: Reading.Loading
     /** Whether every part has been read as far as [day], or cannot be: the app may have been left open since before that. */
     fun readFor(day: LocalDate, parts: Collection<Part> = Part.entries) = parts.none { part -> this[part].let { it == Reading.Loading || it is Reading.Known && it.last < day } }
+    /** This at [day]: what was read for an earlier one is not known any more. An old plan would pass for today's, and an old empty one for a day off. */
+    fun at(day: LocalDate) = Today(parts.mapValues { (_, reading) -> if (reading is Reading.Known && reading.last < day) Reading.Loading else reading })
     fun with(part: Part, reading: Reading) = Today(parts + (part to reading))
 }
 
 /** Where the entries of a day come from. The order decides between entries that begin at the same moment. */
-enum class Part { LESSONS, EVENTS, REMINDERS, TIMERS, ALARM, TASKS }
+enum class Part { LESSONS, EVENTS, REMINDERS, TIMERS, ALARM, TASKS, HOMEWORK }
 
 /** How far one part of the day is known. Only [Known] without entries means that there is nothing. */
 sealed interface Reading {
@@ -36,19 +38,23 @@ sealed interface Reading {
         NO_ACCESS,
         /** It may work the next time. */
         NOT_REACHED,
+        /** The one who has it does not give it out. Nothing the user could do about it. */
+        NOT_SHARED,
+        /** A timer of Iris rings first, and Android names only the first of all. Over when the timer is. */
+        BEHIND_TIMER,
     }
 }
 
 /** One thing of the day, whatever kind it is. Times stay moments; they become text where they are shown. */
 data class DayEntry(val part: Part, val title: String, val time: Time, val mark: Mark? = null, val place: String = "")
 
-/** What is unusual about a lesson. */
+/** What is unusual about a lesson; an exam may also be one of which only the day is known. */
 enum class Mark { CANCELLED, CHANGED, EXAM, IRREGULAR }
 
 sealed interface Time {
     /** From [begin] to [end], or only the one moment. */
     data class At(val begin: Instant, val end: Instant? = null) : Time
-    /** Whole days, or for a task some time until the end of [day]. */
+    /** Whole days, or for a task or homework some time until the end of [day]. */
     data class On(val day: LocalDate, val last: LocalDate = day) : Time
 }
 
