@@ -112,7 +112,8 @@ class UntisClient(private val http: OkHttpClient = OkHttpClient.Builder().connec
     private suspend fun rest(s: Session, path: String, query: Map<String, String>): JSONObject {
         val b = url(s.server, path).newBuilder(); query.forEach { (k, v) -> b.addQueryParameter(k, v) }
         val (code, text) = execute(Request.Builder().url(b.build()).header("Cookie", cookie(s)).header("Accept", "application/json").build())
-        if (code == 401 || code == 403) throw UntisException(UntisFailure.NO_RIGHT)
+        // a school without this module does not know the address
+        if (code == 401 || code == 403 || code == 404) throw UntisException(UntisFailure.NO_RIGHT)
         if (code !in 200..299) throw UntisException(UntisFailure.FAILED)
         return UntisParse.root(text)
     }

@@ -1,6 +1,9 @@
 package app.iris.today
 
+import android.app.AlarmManager
 import android.app.Application
+import android.app.PendingIntent
+import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import app.iris.agent.TestKeystore
 import app.iris.agent.host.FakeCalendar
@@ -12,6 +15,7 @@ import app.iris.capabilities.calendar.CalendarShow
 import app.iris.capabilities.clockAt
 import app.iris.capabilities.day.DayOverview
 import app.iris.capabilities.objects
+import app.iris.capabilities.school.SchoolHomework
 import app.iris.capabilities.school.SchoolTimetable
 import app.iris.capabilities.task.TaskShow
 import app.iris.skills.CalDavTasks
@@ -56,7 +60,7 @@ class TodayAndOverviewTest {
     private lateinit var overview: DayOverview
     private val capabilities by lazy {
         overview = DayOverview(context, { all }, clock)
-        Capabilities(setOf(SchoolTimetable(school.untis, clock), CalendarShow(context, clock), TaskShow(context), overview))
+        Capabilities(setOf(SchoolTimetable(school.untis, clock), SchoolHomework(school.untis, clock), CalendarShow(context, clock), TaskShow(context), overview))
     }
     private val all: Capabilities get() = capabilities
 
@@ -80,6 +84,7 @@ END:VCALENDAR</c:calendar-data></d:response></d:multistatus>"""
     private fun setUp() {
         school.signIn()
         school.lessons(school.lesson(day, 800, 845, "Mathe"), school.lesson(day, 850, 935, "Deutsch", "code" to "cancelled"), school.lesson(day.plusDays(1), 800, 845, "Kunst"))
+        school.answers["api/homeworks/lessons"] = """{"data":{"lessons":[{"id":7,"subject":"Deutsch"}],"homeworks":[{"lessonId":7,"dueDate":${school.number(day.plusDays(1))},"text":"Gedicht lernen","completed":false}]}}"""
         FakeCalendar(events = arrayOf(event("Zahnarzt", day, 15, 16))).install(context)
         CalDavTasks(context).save("https://aufgaben.example.org/liste", "max.muster", "example-password")
     }
@@ -93,6 +98,7 @@ END:VCALENDAR</c:calendar-data></d:response></d:multistatus>"""
 
     private fun overview(): JSONObject = runBlocking { capabilities.run("day.overview", HostArgs(JSONObject(), Locale.GERMAN)) }.json()
     private fun JSONObject.titles(part: String, name: String) = getJSONArray(part).objects().map { it.getString(name) }
+    private fun homework(): JSONObject = runBlocking { capabilities.run("school.homework", HostArgs(JSONObject(), Locale.GERMAN)) }.json()
     private fun Today.titles(part: Part) = this[part].entries.filter { it.day(ZoneId.systemDefault()) == day }.map { it.title }
 
     @Test fun bothSayTheSame() {
@@ -105,13 +111,24 @@ END:VCALENDAR</c:calendar-data></d:response></d:multistatus>"""
         assertEquals(said.titles("events", "title"), today.titles(Part.EVENTS))
         assertEquals(listOf("Buch abgeben"), today.titles(Part.TASKS))
         assertEquals(said.titles("tasks", "title"), today.titles(Part.TASKS))
-        assertEquals("one login for today and tomorrow, one for the overview", 2, school.asked.count { it == "authenticate" })
+        assertEquals("one login for the timetable, one for the homework, one for the overview", 3, school.asked.count { it == "authenticate" })
+    }
+
+    @Test fun theHomeworkIsWhatIrisAnswersWith() {
+        setUp()
+        val today = today(); val said = homework().getJSONArray("homework").objects().single()
+        val entry = today[Part.HOMEWORK].entries.single()
+        assertEquals("${said.getString("subject")}: ${said.getString("text")}", entry.title)
+        assertEquals("Deutsch: Gedicht lernen", entry.title)
+        assertEquals(Time.On(LocalDate.parse(said.getString("due"))), entry.time)
+        assertEquals(day.plusDays(1), today.nextSchoolDay(day, ZoneId.systemDefault()))
     }
 
     @Test fun bothNameWhatCouldNotBeRead() {
         setUp(); taskCode = 401; school.answers["authenticate"] = """{"error":{"code":-8504}}"""
         val today = today()
         assertEquals(Why.NO_ACCESS, (today[Part.LESSONS] as Reading.Unreadable).why)
+        assertEquals(Why.NO_ACCESS, (today[Part.HOMEWORK] as Reading.Unreadable).why)
         assertEquals(Why.NO_ACCESS, (today[Part.TASKS] as Reading.Unreadable).why)
         assertEquals(setOf("lessons", "tasks"), overview().getJSONObject("missing").keys().asSequence().toSet())
         val school = school.asked.size; val tasks = taskServer.size
@@ -119,9 +136,24 @@ END:VCALENDAR</c:calendar-data></d:response></d:multistatus>"""
         assertEquals("a refused login is not tried again by itself", school to tasks, this.school.asked.size to taskServer.size)
     }
 
+    @Test fun bothSayThatATimerHidesTheAlarm() {
+        val own = PendingIntent.getActivity(context, 0, Intent("example"), PendingIntent.FLAG_IMMUTABLE)
+        context.getSystemService(AlarmManager::class.java).setAlarmClock(AlarmManager.AlarmClockInfo(System.currentTimeMillis() + 600_000, own), own)
+        setUp()
+        assertEquals(Reading.Unreadable(Why.BEHIND_TIMER), today()[Part.ALARM])
+        assertTrue(overview().getBoolean("hidden_by_timer"))
+    }
+
+    @Test fun aSchoolWithoutHomeworkIsNotOutOfReach() {
+        setUp(); school.codes["api/homeworks/lessons"] = 404
+        val today = today()
+        assertEquals(Reading.Unreadable(Why.NOT_SHARED), today[Part.HOMEWORK])
+        assertTrue(today[Part.LESSONS] is Reading.Known)
+    }
+
     @Test fun whatIsNotSetUpIsNeverAskedOnTheNetwork() {
         val today = today()
-        assertEquals(listOf(Reading.NotSetUp, Reading.NotSetUp, Reading.NotSetUp), listOf(Part.LESSONS, Part.EVENTS, Part.TASKS).map { today[it] })
+        assertEquals(List(4) { Reading.NotSetUp }, listOf(Part.LESSONS, Part.EVENTS, Part.TASKS, Part.HOMEWORK).map { today[it] })
         assertTrue("${school.asked} $taskServer", school.asked.isEmpty() && taskServer.isEmpty())
     }
 }
