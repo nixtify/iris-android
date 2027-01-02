@@ -26,6 +26,8 @@ import uniffi.iris_ffi.HttpSink
  *
  * A request can have taken effect although its answer never came, and "next song" sent twice skips two. So nothing is sent a second time.
  *
+ * A server that is switched off is reached as well, because the user may still check it. That the model does not get to use it is up to [McpLink.offer].
+ *
  * Status 0 means the request did not get through.
  */
 class IntegrationHttp(private val integrations: Integrations, client: OkHttpClient = OkHttpClient()) : Http {
@@ -33,6 +35,8 @@ class IntegrationHttp(private val integrations: Integrations, client: OkHttpClie
         .followRedirects(false).followSslRedirects(false)
         // OkHttp sends again when a connection it kept turns out to be dead: it may neither keep one nor send again
         .retryOnConnectionFailure(false).connectionPool(ConnectionPool(0, 1, TimeUnit.SECONDS))
+        // and it obeys a server that says "try again at once" without asking anybody
+        .addNetworkInterceptor { chain -> chain.proceed(chain.request()).newBuilder().removeHeader("Retry-After").build() }
         .proxySelector(NotForThisPhone)
         .connectTimeout(5, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).callTimeout(90, TimeUnit.SECONDS)
         .build()

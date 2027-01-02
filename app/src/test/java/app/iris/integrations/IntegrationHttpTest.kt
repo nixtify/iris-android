@@ -35,12 +35,13 @@ class IntegrationHttpTest {
     private val servers = mutableListOf<HttpServer>()
 
     /** A server that keeps path and headers of what it was asked. */
-    private inner class Server(status: Int = 200, body: ByteArray = "{}".toByteArray(), to: String? = null) {
+    private inner class Server(status: Int = 200, body: ByteArray = "{}".toByteArray(), to: String? = null, retryAfter: String? = null) {
         val asked: MutableList<Pair<String, Map<String, List<String>>>> = Collections.synchronizedList(mutableListOf())
         private val http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
             createContext("/") { exchange ->
                 asked += exchange.requestURI.path to exchange.requestHeaders.toMap()
                 to?.let { exchange.responseHeaders.add("Location", it) }
+                retryAfter?.let { exchange.responseHeaders.add("Retry-After", it) }
                 exchange.sendResponseHeaders(status, body.size.toLong()); exchange.responseBody.use { it.write(body) }
             }
             start(); servers += this
@@ -89,6 +90,15 @@ class IntegrationHttpTest {
             book.add("One", "http://127.0.0.1:${socket.localPort}/mcp", "")
             assertEquals(0, post("http://127.0.0.1:${socket.localPort}/mcp").status.toInt())
             assertEquals(1, taken.get())
+        }
+    }
+
+    @Test fun aServerThatAsksToTryAgainAtOnceIsNotObeyed() {
+        for (status in listOf(503, 408, 421)) {
+            val server = Server(status, retryAfter = "0")
+            book.add("Busy", "${server.address}/mcp", "")
+            assertEquals(status, post("${server.address}/mcp").status.toInt())
+            assertEquals("$status", 1, server.asked.size)
         }
     }
 

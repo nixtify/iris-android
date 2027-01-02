@@ -112,6 +112,28 @@ class IntegrationsTest {
             assertEquals(Kept.Done(id), book.add(name, "https://$id.example.org/mcp", ""))
     }
 
+    /** How Android 9 and 10 leave it when the app dies while writing: the old list under another name, and no new one. */
+    @Test fun aWriteThatWasCutOffLosesNoServer() {
+        open().add("Player", player, token)
+        assertTrue(file.renameTo(File(file.path + ".bak")))
+        val book = open()
+        assertEquals(token, book.token(player))
+        book.add("Other", "https://mcp.example.org/mcp", "")
+        assertEquals(2, open().load().size)
+    }
+
+    @Test fun withoutTheKeyStoreNothingIsKeptAndNothingCrashes() {
+        for (e in listOf(java.security.ProviderException("example"), java.security.KeyStoreException("example"))) {
+            val book = Integrations(AtomicFile(file), SecretStore { throw e }) { now }
+            assertEquals(Kept.NotWritten, book.add("Player", player, token))
+            assertTrue(book.load().isEmpty())
+            assertEquals(Kept.Done("player"), book.add("Player", player, ""))
+            assertEquals(Kept.NotWritten, book.edit("player", "Player", player, token))
+            assertEquals(TokenState.NONE, book.load().single().token)
+            book.remove("player")
+        }
+    }
+
     @Test fun aFileThatCannotBeReadIsPutAside() {
         file.writeText("{\"version\":1,")
         assertTrue(open().load().isEmpty())
