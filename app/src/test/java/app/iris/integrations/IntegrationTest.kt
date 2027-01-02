@@ -28,6 +28,13 @@ class IntegrationTest : StringSpec({
         again.of("play") shouldBe (Use.ASK to true)
         again.use(Use.FREE, setOf("play")).of("play") shouldBe (Use.FREE to false)
     }
+    "what was off is still off when it comes back" {
+        val off = player(tool("play").use(Use.OFF), tool("find").use(Use.FREE))
+        val back = off.checked(emptyList(), 1).checked(emptyList(), 2).checked(listOf(tool("play"), tool("find")), 3)
+        back.of("play") shouldBe (Use.OFF to false)
+        back.of("find") shouldBe (Use.ASK to false)
+        back.goneOff shouldBe emptySet()
+    }
     "the order of the keys is no change" {
         val a = tool("play").copy(definition = Json.parseToJsonElement("""{"a":1,"b":{"c":2,"d":3}}""")).use(Use.FREE)
         player(a).checked(listOf(a.copy(definition = Json.parseToJsonElement("""{"b":{"d":3,"c":2},"a":1}"""))), 1).of("play") shouldBe (Use.FREE to false)

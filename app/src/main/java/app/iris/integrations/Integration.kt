@@ -70,6 +70,8 @@ data class Integration(
     /** Modules of the core that its actions are offered along with. */
     val with: List<String> = emptyList(),
     val tools: List<IntegrationTool> = emptyList(),
+    /** Actions the user switched off that the server does not have right now. If one comes back, it is still off. */
+    val goneOff: Set<String> = emptySet(),
     val checkedAt: Long? = null,
     /** Why the last check failed; null when it went well or there was none. */
     val fault: CheckFault? = null,
@@ -85,10 +87,11 @@ data class Integration(
         val known = tools.associateBy { it.name }
         return copy(
             tools = found.map { new ->
-                val old = known[new.name] ?: return@map new.copy(use = Use.ASK, changed = false)
+                val old = known[new.name] ?: return@map new.copy(use = if (new.name in goneOff) Use.OFF else Use.ASK, changed = false)
                 val same = old.definition == new.definition && old.destructive == new.destructive && old.readOnly == new.readOnly
                 new.copy(use = if (same || old.use == Use.OFF) old.use else Use.ASK, changed = if (same) old.changed else old.use == Use.FREE || old.changed)
             },
+            goneOff = goneOff + tools.filter { it.use == Use.OFF }.map { it.name } - found.map { it.name }.toSet(),
             checkedAt = at, fault = null,
         )
     }
@@ -97,6 +100,6 @@ data class Integration(
     fun movedTo(url: String): Integration = when {
         url == this.url -> this
         ServerAddress.sameServer(this.url, url) -> copy(url = url, checkedAt = null, fault = null)
-        else -> copy(url = url, tools = emptyList(), checkedAt = null, fault = null, usedAt = null)
+        else -> copy(url = url, tools = emptyList(), goneOff = emptySet(), checkedAt = null, fault = null, usedAt = null)
     }
 }

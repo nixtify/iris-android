@@ -5,7 +5,10 @@ import android.util.AtomicFile
 import androidx.annotation.VisibleForTesting
 import app.iris.log.IrisLog
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.IOException
+import java.security.GeneralSecurityException
+import java.security.ProviderException
 import java.text.Normalizer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,6 +24,7 @@ sealed interface Kept {
     data object BadToken : Kept
     /** Another integration has this address already. A request could not tell whose token it takes. */
     data object Twice : Kept
+    /** The storage or the phone's key store failed. */
     data object NotWritten : Kept
 }
 
@@ -52,7 +56,7 @@ class Integrations internal constructor(private val file: AtomicFile, private va
         if (entries().any { it.integration.url == url }) return Kept.Twice
         val clean = if (token.isBlank()) null else readToken(token) ?: return Kept.BadToken
         val new = Integration(newId(name), name.trim(), url, with = with)
-        return write(entries() + Entry(new, clean?.let { seal(new, it) }), new.id)
+        return sealing { write(entries() + Entry(new, clean?.let { seal(new, it) }), new.id) }
     }
 
     /** Changes name and address. A blank [token] keeps the old one, but only for the server it was entered for. */
@@ -64,7 +68,7 @@ class Integrations internal constructor(private val file: AtomicFile, private va
         val clean = if (token.isBlank()) (if (same) open(old) else null) else readToken(token) ?: return Kept.BadToken
         val new = old.integration.copy(name = name.trim()).movedTo(url)
         // a token that can no longer be opened stays as it is, so that the page goes on asking for it
-        return replace(old, Entry(new, clean?.let { seal(new, it) } ?: old.token.takeIf { same }))
+        return sealing { replace(old, Entry(new, clean?.let { seal(new, it) } ?: old.token.takeIf { same })) }
     }
 
     /** What the user decided about the actions [names]. */
@@ -97,6 +101,13 @@ class Integrations internal constructor(private val file: AtomicFile, private va
         _all.value = now.map { Listed(it.integration, if (it.token == null) TokenState.NONE else if (open(it) == null) TokenState.LOST else TokenState.KEPT) }
     }
 
+    /** The phone's key store can fail. Then nothing is kept: a server without the token that was typed would only look set up. */
+    private inline fun sealing(write: () -> Kept): Kept = try { write() } catch (e: GeneralSecurityException) { unsealed(e) } catch (e: ProviderException) { unsealed(e) }
+    private fun unsealed(e: Exception): Kept {
+        IrisLog.w(TAG, "a token was not encrypted: ${e.javaClass.simpleName}")
+        return Kept.NotWritten
+    }
+
     private fun seal(integration: Integration, token: String) = secrets.encrypt(token, place(integration))
     private fun open(entry: Entry): String? = entry.token?.let { secrets.decrypt(it, place(entry.integration)) }
     /** A token that was moved to another entry of the file does not open there. */
@@ -118,8 +129,9 @@ class Integrations internal constructor(private val file: AtomicFile, private va
     }
 
     private fun read(): List<Entry> = try {
-        if (file.baseFile.exists()) JSON.decodeFromString<Stored>(file.readFully().decodeToString()).entries else emptyList()
-    } catch (e: SerializationException) { unread(e) } catch (e: IOException) { unread(e) }
+        // not asked whether it exists: after a write that was cut off, Android 9 and 10 have only the copy, and reading brings it back
+        JSON.decodeFromString<Stored>(file.readFully().decodeToString()).entries
+    } catch (_: FileNotFoundException) { emptyList() } catch (e: SerializationException) { unread(e) } catch (e: IOException) { unread(e) }
 
     /** Put aside, so that the next write does not take away what could still be repaired. */
     private fun unread(e: Exception): List<Entry> {
