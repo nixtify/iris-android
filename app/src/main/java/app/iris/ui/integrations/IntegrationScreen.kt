@@ -25,9 +25,11 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.iris.integrations.KnownApp
 import app.iris.integrations.Listed
 import app.iris.integrations.TokenState
 import app.iris.ui.persona.PersonaNotice
+import app.iris.ui.persona.SmallPrint
 import com.anisync.android.R
 import com.anisync.android.presentation.settings.SettingsGroup
 import com.anisync.android.presentation.settings.SettingsItem
@@ -58,6 +60,7 @@ fun IntegrationScreen(id: String, onBackClick: () -> Unit, viewModel: Integratio
             SettingsItem(stringResource(R.string.integrations_last_used), {}, subtitle = integration.usedAt?.let { ago(it) } ?: stringResource(R.string.integrations_never_used), icon = Icons.Outlined.Schedule, enabled = false)
         }
         ActionGroups(integration, state.noRoom[id].orEmpty()) { use, names -> act(IntegrationsAction.Decide(id, use, names)) }
+        KnownApp.of(integration.app)?.takeIf { integration.tools.isNotEmpty() }?.let { SmallPrint(stringResource(R.string.integrations_known_first, it.label)) }
         SettingsSectionLabel(stringResource(R.string.integrations_manage))
         SettingsGroup {
             SettingsItem(stringResource(R.string.integrations_edit), { editing = true }, subtitle = integration.url, icon = Icons.Outlined.Edit)

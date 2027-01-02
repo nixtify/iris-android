@@ -76,6 +76,29 @@
     <string name="integrations_free_never">Geht nicht, weil dabei etwas verloren gehen kann</string>
     <string name="integrations_off_desc">Iris weiß nichts davon</string>
     <string name="integrations_word_of_server">Die Einteilung stammt von %1$s. Ändert sich dort eine Aktion, die du ohne Rückfrage erlaubt hast, fragt Iris wieder.</string>
+
+    <!-- Guided setup. The words in quotation marks are the labels of the other app. -->
+    <string name="integrations_known_first">%1$s hat viele Aktionen. Am Anfang sind nur die wichtigsten an, damit eine Anfrage nicht zu groß wird.</string>
+    <string name="integrations_metrolist_desc">Musik suchen und abspielen, Playlists pflegen</string>
+    <string name="integrations_guide_desc">Einmal einrichten, dann bedient Iris %1$s für dich</string>
+    <string name="integrations_guide_missing">%1$s ist auf diesem Handy nicht installiert.</string>
+    <string name="integrations_guide_get">Ansehen</string>
+    <string name="integrations_guide_there">In %1$s</string>
+    <string name="integrations_guide_here">In Iris</string>
+    <string name="integrations_guide_open">%1$s öffnen</string>
+    <string name="integrations_guide_open_desc">Lass die App danach offen und komm hierher zurück</string>
+    <string name="integrations_guide_switch">Remote-API einschalten</string>
+    <string name="integrations_guide_switch_desc">Im Konto-Menü auf „Integrationen“, dann „Remote-API“ und dort „Remote-API aktivieren“</string>
+    <string name="integrations_guide_mcp">MCP-Adapter einschalten</string>
+    <string name="integrations_guide_mcp_desc">Auf derselben Seite. „Andere Geräte erlauben“ bleibt aus, Iris läuft auf demselben Handy</string>
+    <string name="integrations_guide_client">Zugang für Iris anlegen</string>
+    <string name="integrations_guide_client_desc">„Client hinzufügen“, als Namen Iris eingeben und das Token kopieren. Es wird nur einmal gezeigt</string>
+    <string name="integrations_guide_step">Schritt %1$d</string>
+    <string name="integrations_guide_paste">Füge das kopierte Token ein. Es bleibt auf diesem Handy.</string>
+    <string name="integrations_guide_port">Port</string>
+    <string name="integrations_guide_port_desc">Den Port zeigt Metrolist auf derselben Seite, ab Werk ist es %1$d.</string>
+    <string name="integrations_guide_bad_port">Ein Port ist eine Zahl von 1 bis 65535.</string>
+    <string name="integrations_guide_closed">Metrolist antwortet nicht. Ist die App offen, und sind beide Schalter an?</string>
     <plurals name="integrations_no_room">
         <item quantity="one">Eine eingeschaltete Aktion passt nicht mehr in eine Anfrage. Schalte andere aus, die du nicht brauchst.</item>
         <item quantity="other">%1$d eingeschaltete Aktionen passen nicht mehr in eine Anfrage. Schalte andere aus, die du nicht brauchst.</item>

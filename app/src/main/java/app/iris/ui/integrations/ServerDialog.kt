@@ -32,7 +32,7 @@ internal fun ServerDialog(listed: Listed?, kept: Kept?, viewModel: IntegrationsV
     var address by rememberSaveable { mutableStateOf(old?.url.orEmpty()) }
     fun touched() = viewModel.onAction(IntegrationsAction.FormTouched)
     fun close() { viewModel.token = ""; touched(); onDismiss() }
-    LaunchedEffect(kept) { if (kept is Kept.Done) { touched(); onDone(kept.id) } }
+    LaunchedEffect(kept) { if (kept is Kept.Done) { viewModel.token = ""; touched(); onDone(kept.id) } }
     val read = ServerAddress.read(address) as? ServerAddress.Fine
     IrisDialog(
         stringResource(if (old == null) R.string.integrations_add else R.string.integrations_edit),

@@ -76,6 +76,29 @@
     <string name="integrations_free_never">Not possible, because something can be lost</string>
     <string name="integrations_off_desc">Iris does not know about it</string>
     <string name="integrations_word_of_server">The groups come from %1$s. If an action changes there that you allowed without asking, Iris asks again.</string>
+
+    <!-- Guided setup. The words in quotation marks are the labels of the other app. -->
+    <string name="integrations_known_first">%1$s has many actions. At first only the most important ones are on, so that a request does not get too large.</string>
+    <string name="integrations_metrolist_desc">Find and play music, look after playlists</string>
+    <string name="integrations_guide_desc">Set it up once, then Iris uses %1$s for you</string>
+    <string name="integrations_guide_missing">%1$s is not installed on this phone.</string>
+    <string name="integrations_guide_get">Have a look</string>
+    <string name="integrations_guide_there">In %1$s</string>
+    <string name="integrations_guide_here">In Iris</string>
+    <string name="integrations_guide_open">Open %1$s</string>
+    <string name="integrations_guide_open_desc">Leave the app open afterwards and come back here</string>
+    <string name="integrations_guide_switch">Turn on the remote API</string>
+    <string name="integrations_guide_switch_desc">In the account menu tap “Integrations”, then “Remote API”, and there “Enable remote API”</string>
+    <string name="integrations_guide_mcp">Turn on the MCP adapter</string>
+    <string name="integrations_guide_mcp_desc">On the same page. “Allow other devices” stays off, Iris runs on the same phone</string>
+    <string name="integrations_guide_client">Create an access for Iris</string>
+    <string name="integrations_guide_client_desc">“Add client”, enter Iris as the name and copy the token. It is shown only once</string>
+    <string name="integrations_guide_step">Step %1$d</string>
+    <string name="integrations_guide_paste">Paste the token you copied. It stays on this phone.</string>
+    <string name="integrations_guide_port">Port</string>
+    <string name="integrations_guide_port_desc">Metrolist shows the port on the same page. It is %1$d unless you changed it.</string>
+    <string name="integrations_guide_bad_port">A port is a number from 1 to 65535.</string>
+    <string name="integrations_guide_closed">Metrolist does not answer. Is the app open, and are both switches on?</string>
     <plurals name="integrations_no_room">
         <item quantity="one">One action that is on no longer fits into a request. Switch off others that you do not need.</item>
         <item quantity="other">%1$d actions that are on no longer fit into a request. Switch off others that you do not need.</item>

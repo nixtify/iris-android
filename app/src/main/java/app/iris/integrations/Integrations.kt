@@ -52,11 +52,11 @@ class Integrations internal constructor(private val file: AtomicFile, private va
     fun get(id: String): Integration? = load().firstOrNull { it.integration.id == id }?.integration
 
     /** Adds a server; it has no actions before its first check. */
-    @Synchronized fun add(name: String, address: String, token: String, with: List<String> = emptyList()): Kept {
+    @Synchronized fun add(name: String, address: String, token: String, app: KnownApp? = null): Kept {
         val url = when (val read = ServerAddress.read(address)) { is ServerAddress.Fine -> read.url; is ServerAddress.Faulty -> return Kept.BadAddress(read.fault) }
         if (entries().any { it.integration.url == url }) return Kept.Twice
         val clean = if (token.isBlank()) null else readToken(token) ?: return Kept.BadToken
-        val new = Integration(newId(name), name.trim(), url, with = with)
+        val new = Integration(newId(name), name.trim(), url, app = app?.id, with = app?.with.orEmpty())
         return sealing { write(entries() + Entry(new, clean?.let { seal(new, it) }), new.id) }.also(::count)
     }
 

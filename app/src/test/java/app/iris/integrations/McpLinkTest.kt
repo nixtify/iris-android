@@ -30,7 +30,7 @@ class McpLinkTest {
     private val url = "http://127.0.0.1:8765/mcp"
 
     @Before fun setUp() { file.delete() }
-    private fun add() { book.add("Player", url, "example-token", listOf("music")) }
+    private fun add() { book.add("Player", url, "example-token") }
     private fun uses() = book.get("player")!!.tools.associate { it.name to it.use }
 
     @Test fun aCheckBringsTheActionsAndOffersThem() {
@@ -44,9 +44,15 @@ class McpLinkTest {
         assertEquals(listOf(false, null, true), found.tools.map { it.readOnly })
         assertEquals(mapOf("play" to "ask", "drop" to "ask", "find" to "ask"), core.offer("player"))
         val offer = core.offered.last().getJSONObject(0)
-        assertEquals("""["music"]""", offer.getJSONArray("with").toString())
+        assertEquals("[]", offer.getJSONArray("with").toString())
         assertEquals("object", offer.getJSONArray("tools").getJSONObject(0).getJSONObject("definition").getJSONObject("inputSchema").getString("type"))
         assertFalse("a token never reaches the core", (core.checked.toString() + core.offered).contains("example-token"))
+    }
+
+    @Test fun anAppIrisKnowsStartsWithWhatMattersAndGoesAlongWithItsModule() {
+        book.add("Metrolist", url, "example-token", KnownApp.METROLIST); core.answer = FakeMcp.found("metrolist", Action("play"), Action("clear_queue")); link.check("metrolist")
+        assertEquals(mapOf("play" to "ask"), core.offer("metrolist"))
+        assertEquals("""["music"]""", core.offered.last().getJSONObject(0).getJSONArray("with").toString())
     }
 
     @Test fun onlyWhatIsOnIsOffered() {

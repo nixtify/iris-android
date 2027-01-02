@@ -1,6 +1,9 @@
 package app.iris.ui
 
 import android.app.Application
+import android.content.ComponentName
+import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.util.AtomicFile
@@ -33,9 +36,11 @@ import androidx.test.core.app.ApplicationProvider
 import app.iris.integrations.FakeMcp
 import app.iris.integrations.FakeMcp.Action
 import app.iris.integrations.Integrations
+import app.iris.integrations.KnownApp
 import app.iris.integrations.McpLink
 import app.iris.integrations.TokenState
 import app.iris.integrations.Use
+import app.iris.ui.integrations.AppGuideScreen
 import app.iris.ui.integrations.IntegrationScreen
 import app.iris.ui.integrations.IntegrationsAction
 import app.iris.ui.integrations.IntegrationsScreen
@@ -76,7 +81,7 @@ class V2UiRenderTestIntegrations {
     private val core = FakeMcp()
     private val model by lazy { IntegrationsViewModel(McpLink(book, core)) }
     private var page by mutableStateOf<String?>(null)
-    private val url = "http://127.0.0.1:8765/mcp"
+    private val url = "http://127.0.0.1:8700/mcp"
 
     private val actions = arrayOf(
         Action("find_recipe", "Rezept suchen", "Sucht in den gespeicherten Rezepten nach Zutaten, Dauer oder Namen und gibt höchstens zwanzig Treffer zurück.", readOnly = true),
@@ -97,7 +102,7 @@ class V2UiRenderTestIntegrations {
                 app.iris.ui.motion.ProvideMotionLevel {
                     com.anisync.android.ui.theme.AppTheme(darkTheme = dark, dynamicColor = false) {
                         Surface(color = MaterialTheme.colorScheme.background) {
-                            when (val id = page) { null -> IntegrationsScreen({}, { page = it }, model); else -> IntegrationScreen(id, { page = null }, model) }
+                            when (val id = page) { null -> IntegrationsScreen({}, { page = it }, { page = GUIDE }, model); GUIDE -> AppGuideScreen(KnownApp.METROLIST, { page = null }, { page = it }, model); else -> IntegrationScreen(id, { page = null }, model) }
                         }
                     }
                 }
@@ -209,6 +214,40 @@ class V2UiRenderTestIntegrations {
         compose.onNode(hasText(words(R.string.integrations_token)) and hasSetTextAction()).assertExists()
     }
 
+    private val songs = arrayOf(
+        Action("search_songs", "Songs suchen", "Sucht Songs.", readOnly = true), Action("play", "Abspielen", "Ersetzt die Warteschlange.", readOnly = false),
+        Action("delete_playlist", "Playlist löschen", "Löscht eine Playlist endgültig.", readOnly = false, destructive = true), Action("change_settings", "Einstellungen ändern", "Ändert Einstellungen.", readOnly = false),
+    )
+    private fun installed() {
+        val packages = org.robolectric.Shadows.shadowOf(context.packageManager); val start = ComponentName("com.metrolist.music", "Main")
+        packages.addActivityIfNotPresent(start); packages.addIntentFilterForActivity(start, IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) })
+    }
+
+    @Test @Config(qualifiers = "de-rDE-w393dp-h1200dp-xhdpi") fun theGuide() { installed(); open(at = GUIDE); picture("metrolist-light") }
+    @Test @Config(qualifiers = "de-rDE-w393dp-h1200dp-xhdpi") fun theGuideInTheDark() { installed(); open(dark = true, at = GUIDE); picture("metrolist-dark") }
+    @Test @Config(qualifiers = "de-rDE-w320dp-h2300dp-xhdpi", fontScale = 1.6f) fun theGuideOnASmallScreenWithoutTheApp() {
+        open(at = GUIDE); shown(words(R.string.integrations_guide_missing, "Metrolist"))
+        compose.onNode(hasText(words(R.string.integrations_guide_open, "Metrolist")) and hasClickAction()).assertIsNotEnabled(); picture("metrolist-small")
+    }
+
+    @Test @Config(qualifiers = "de-rDE-w393dp-h1200dp-xhdpi") fun fromTheListThroughTheGuideToTheActions() {
+        installed(); open(); tap("Metrolist")
+        tap(words(R.string.integrations_guide_open, "Metrolist"))
+        assertEquals("com.metrolist.music", org.robolectric.Shadows.shadowOf(context).nextStartedActivity.component!!.packageName)
+        compose.onNode(hasText(words(R.string.integrations_connect)) and hasClickAction()).assertIsNotEnabled()
+        core.answer = FakeMcp.fault("unreachable"); type(R.string.integrations_token, "example-token")
+        tap(words(R.string.integrations_connect)); until { book.get("metrolist")?.fault != null && model.state.value.checking.isEmpty() }
+        shown(words(R.string.integrations_guide_closed)); picture("metrolist-closed"); assertEquals(GUIDE, page)
+        // the other app is open now and uses another port; the token is still there
+        core.answer = FakeMcp.found("metrolist", *songs)
+        compose.onNode(hasText("8765") and hasSetTextAction()).performTextReplacement("8766")
+        tap(words(R.string.integrations_connect)); until { page == "metrolist" }
+        assertEquals("example-token", book.at("http://127.0.0.1:8766/mcp")?.second)
+        assertEquals(listOf(Use.ASK, Use.ASK, Use.OFF, Use.OFF), book.get("metrolist")!!.tools.map { it.use })
+        shown(words(R.string.integrations_known_first, "Metrolist"))
+        page = null; settle(); compose.onNodeWithText(words(R.string.integrations_metrolist_desc)).assertDoesNotExist()
+    }
+
     @Test fun removingAsksFirst() {
         three(); open(at = "rezepte")
         compose.onNode(hasText(words(R.string.integrations_remove_desc))).performScrollTo().performClick(); settle()
@@ -220,3 +259,5 @@ class V2UiRenderTestIntegrations {
         assertNull(book.at(url))
     }
 }
+
+private const val GUIDE = "the guide"
