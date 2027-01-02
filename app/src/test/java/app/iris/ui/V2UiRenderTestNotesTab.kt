@@ -50,7 +50,12 @@ class V2UiRenderTestNotesTab {
     private fun new() { compose.onNodeWithTag("library-add").performClick(); until { stage.has("note-field") } }
     private fun write(tag: String, text: String) { compose.onNodeWithTag(tag).performTextInput(text); compose.waitForIdle() }
     /** From writing to reading, and from there to the list. */
-    private fun leave() { while (!stage.has("library-content-ready") || stage.has("note-page")) { compose.onNodeWithContentDescription("Zurück").performClick(); stage.settle() } }
+    private fun leave() {
+        fun back() = compose.onNodeWithContentDescription("Zurück").performClick()
+        // the text is read on another thread before it is shown
+        if (stage.has("note-done")) { back(); until { !stage.has("note-done") } }
+        back(); until { stage.has("library-content-ready") && !stage.has("note-page") }
+    }
     private fun tap(text: String) { compose.onNodeWithText(text).performClick(); compose.waitForIdle() }
     private fun capture(name: String) {
         val dir = File(System.getProperty("iris.screenshotDir")!!); dir.mkdirs()

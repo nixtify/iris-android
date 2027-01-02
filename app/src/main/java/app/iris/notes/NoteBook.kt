@@ -27,7 +27,7 @@ internal class NoteBook(private val context: Context, private val core: NotesCor
     /** Null when it is not there (any more). That a file which cannot be opened does not have it, nobody knows. */
     fun note(id: String): Note? {
         val now = CoreWorkspace.now(context, CoreWorkspace.Part.Notes)
-        return now.file?.let { file -> core.find(query("note", "id" to id), file) }?.let { note(it.getJSONObject("note"), it.getJSONArray("path").map { place -> place.getString("name") }) } 
+        return now.file?.let { file -> core.find(query("note", "id" to id), file) }?.let { note(it.getJSONObject("note"), it.getJSONArray("path").map { place -> place.getString("name") }) }
             ?: now.old.firstOrNull { it.id == id }?.let(::old) ?: if (now.file == null) throw NotesFailed("closed") else null
     }
 
