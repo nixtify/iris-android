@@ -549,7 +549,7 @@ sich aufklappen. Für TalkBack liest jede Zeile Art, Titel und Zusatz: "Verschob
 
 **Bewegung beim Verschieben** [neu: 2.2]: Beim Öffnen der Vorschau gleiten verschobene Einträge einmal von ihrem alten
 an ihren neuen Platz (`Modifier.animateItem` mit `defaultSpatialSpec`, gestaffelt 45 ms wie `orionReveal`, höchstens
-acht Einträge), neue blenden ein und wachsen, entfernte bleiben durchgestrichen stehen. Mit reduzierter Bewegung:
+acht Einträge; von denen, die nach unten ziehen, der unterste zuerst, damit keiner über einen anderen läuft), neue blenden ein und wachsen, entfernte bleiben durchgestrichen stehen. Mit reduzierter Bewegung:
 Überblenden, die Unterzeile "aus …" trägt die Information.
 
 ## 8. Bewegung

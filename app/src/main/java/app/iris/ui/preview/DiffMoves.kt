@@ -30,7 +30,7 @@ internal object DiffMoves {
     /** The panel opens first, or nobody sees where they started. */
     const val START_MS = 250L
 
-    /** The rows that travel, in the order in which they set off. */
+    /** The rows that travel, in the order of the list. */
     fun movers(rows: List<DraftRow>): List<DraftRow> = rows.filter { ChangeKind.MOVED in it.kinds && it.from != null }.take(MOST)
 
     /** [rows] with those [waiting] still where they come from: behind the last row of that folder or list, else at the top. */
@@ -40,10 +40,20 @@ internal object DiffMoves {
         val shown = rows.filterNot { it.obj to it.id in held }.toMutableList()
         waiting.asReversed().forEach { row ->
             val from = row.from.orEmpty()
-            val behind = if (from.isEmpty()) -1 else shown.indexOfLast { it.path == from || it.path + it.title == from }
+            // not behind one that waits there too: they would stand in the wrong order
+            val behind = if (from.isEmpty()) -1 else shown.indexOfLast { it.path == from && it.obj to it.id !in held || it.path + it.title == from }
             shown.add(behind + 1, row.copy(path = from))
         }
         return shown
+    }
+
+    /** The [movers] in the order in which they set off: of those that go down the lowest first, so that none has to pass another. */
+    fun departures(rows: List<DraftRow>, movers: List<DraftRow>): List<DraftRow> {
+        fun places(list: List<DraftRow>) = list.withIndex().associate { (at, row) -> (row.obj to row.id) to at }
+        val start = places(arrange(rows, movers))
+        val end = places(rows)
+        val (up, down) = movers.partition { row -> (row.obj to row.id).let { end.getValue(it) < start.getValue(it) } }
+        return down.asReversed() + up
     }
 
     /** Whether [row] needs its folder or list named above it: that one did not change, or does not stand right there. */
@@ -60,13 +70,14 @@ internal object DiffMoves {
 internal fun MovingRows(draft: String, revision: Long, rows: List<DraftRow>, compact: Boolean, row: @Composable (DraftRow, Modifier) -> Unit) {
     val moves = IrisMotion.level.moves
     val movers = remember(rows) { DiffMoves.movers(rows) }
+    val departures = remember(rows) { DiffMoves.departures(rows, movers) }
     var gone by rememberSaveable(draft, revision) { mutableIntStateOf(0) }
     LaunchedEffect(movers, moves) {
         if (!moves || gone >= movers.size) return@LaunchedEffect
         delay(DiffMoves.START_MS)
         while (gone < movers.size) { gone++; delay(DiffMoves.STAGGER_MS) }
     }
-    val waiting = if (moves) movers.drop(gone) else emptyList()
+    val waiting = if (moves) movers - departures.take(gone).toSet() else emptyList()
     val spec = MaterialTheme.motionScheme.defaultSpatialSpec<Rect>()
     LookaheadScope {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

@@ -132,6 +132,15 @@ class DraftRenderTest {
         assertEquals(rows, DiffMoves.arrange(rows, emptyList()))
     }
 
+    /** Notes that all go into one folder below them would else run through each other. */
+    @Test fun noRowHasToPassAnother() {
+        val down = listOf("A", "B", "C").map { mixed.rows[2].copy(id = it, title = it) }
+        assertEquals(listOf("C", "B", "A"), DiffMoves.departures(down, down).map { it.title })
+        val up = down.map { it.copy(path = emptyList(), from = listOf("Alt")) } + mixed.rows[0].copy(id = "alt", title = "Alt")
+        assertEquals(listOf("Alt", "A", "B", "C"), DiffMoves.arrange(up, up.take(3)).map { it.title })
+        assertEquals(listOf("A", "B", "C"), DiffMoves.departures(up, up.take(3)).map { it.title })
+    }
+
     @Test fun aFolderThatDidNotChangeIsNamed() {
         val row = mixed.rows[2].copy(path = listOf("Küche", "Backen"))
         show(DraftDiff(1, mapOf("note" to DraftCounts(moved = 2)), listOf(row, row.copy(id = "n9", title = "Hefezopf")), emptyList()))
