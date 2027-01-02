@@ -22,7 +22,7 @@
     <string name="integrations_bad_extras">Die Adresse darf kein Passwort, kein „?“ und kein „#“ enthalten. Ein Token gehört in das Feld darunter.</string>
     <string name="integrations_bad_token">Dieses Token enthält Leerzeichen oder Zeichen, die in keinem Token vorkommen. Kopiere es noch einmal.</string>
     <string name="integrations_twice">Diese Adresse ist schon eingerichtet.</string>
-    <string name="integrations_not_written">Das ließ sich nicht speichern. Vielleicht ist der Speicher voll.</string>
+    <string name="integrations_not_written">Das ließ sich nicht speichern. Versuch es noch einmal. Klappt es wieder nicht, ist vielleicht der Speicher voll.</string>
     <string name="integrations_small_print">Was eine Integration antwortet, liest deine Online-KI mit, damit Iris dir antworten kann. Ein Token sieht sie nie.</string>
     <string name="integrations_on_this_phone">Auf diesem Handy</string>
     <string name="integrations_checking">Verbindung wird geprüft</string>

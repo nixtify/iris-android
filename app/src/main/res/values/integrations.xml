@@ -22,7 +22,7 @@
     <string name="integrations_bad_extras">The address must not contain a password, a “?” or a “#”. A token belongs in the field below.</string>
     <string name="integrations_bad_token">This token contains spaces or characters that no token has. Copy it again.</string>
     <string name="integrations_twice">This address is already set up.</string>
-    <string name="integrations_not_written">This could not be saved. The storage may be full.</string>
+    <string name="integrations_not_written">This could not be saved. Try again. If it fails once more, the storage may be full.</string>
     <string name="integrations_small_print">Your online AI reads what an integration answers, so that Iris can answer you. It never sees a token.</string>
     <string name="integrations_on_this_phone">On this phone</string>
     <string name="integrations_checking">Checking the connection</string>
