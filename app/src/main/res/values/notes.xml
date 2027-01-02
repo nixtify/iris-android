@@ -77,13 +77,25 @@
     <!-- Asked on the way out of a page for a note with something on it that is not saved. -->
     <string name="note_leave">Save your changes?</string>
     <string name="note_leave_why">What you wrote here is not saved yet.</string>
+    <string name="note_leave_replaces">This note has changed in the meantime. “Save” puts your text in place of the new version.</string>
     <string name="note_drop">Discard</string>
-    <!-- Asked when a note is saved that was changed elsewhere while its page was open. Below stands how it is now. “Keep both” makes a new note of what was written. -->
-    <string name="note_changed">This note was changed in the meantime</string>
-    <string name="note_changed_why">It was changed somewhere else since you opened it, for example by Iris. Saved right now is:</string>
-    <string name="note_keep_both">Keep both</string>
-    <string name="note_replace">Overwrite</string>
     <!-- At the bottom, after “Undo”. Then with the tags that are gone since. -->
+    <!-- On the page of a note: whether what is typed is stored, and what somebody else did to it meanwhile. -->
+    <string name="note_edit">Edit</string>
+    <string name="note_done">Done</string>
+    <string name="note_saved">Saved</string>
+    <string name="note_saving">Saving…</string>
+    <string name="note_not_saved">Not saved</string>
+    <string name="note_again">Try again</string>
+    <string name="note_elsewhere">Iris has just changed this note.</string>
+    <string name="note_keep_mine">Keep mine</string>
+    <string name="note_load_new">Load new</string>
+    <string name="note_deleted">This note was deleted.</string>
+    <string name="note_restore">Restore</string>
+    <string name="note_close">Close</string>
+    <string name="note_kept">Your version was kept</string>
+    <string name="note_loaded">New version loaded</string>
+    <!-- After something was taken back. -->
     <string name="note_undone">Undone</string>
     <string name="note_undone_without">Undone, without: %1$s</string>
     <string name="note_redo">Redo</string>

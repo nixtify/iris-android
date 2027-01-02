@@ -109,11 +109,11 @@ class V2UiRenderTestNotesKept {
         open("Alt")
         slowly {
             line("Alt").performClick(); compose.mainClock.advanceTimeBy(100)
-            compose.onNodeWithTag("library-add").performClick(); compose.mainClock.advanceTimeBy(500)
-            compose.onNodeWithTag("entry-title").performTextInput("Neu")
+            compose.onNodeWithTag("library-add").performClick(); compose.mainClock.advanceTimeBy(500); until { stage.has("note-field") }
+            compose.onNodeWithTag("note-field").performTextInput("Neu")
         }
         repeat(20) { compose.mainClock.advanceTimeBy(50); Thread.sleep(10); compose.waitForIdle() }
-        compose.onNode(hasTestTag("entry-title") and hasText("Neu")).assertIsDisplayed()
+        compose.onNode(hasTestTag("note-field") and hasText("Neu")).assertIsDisplayed()
     }
 
     @Test fun backFromAHitTheSearchIsWhereItWas() {
@@ -123,7 +123,7 @@ class V2UiRenderTestNotesKept {
         val hit = hasText("Serie", substring = true) and hasClickAction() and !hasTestTag("search-field")
         fun hits() = compose.onAllNodes(hit).fetchSemanticsNodes().filter { it.layoutInfo.isPlaced }.map { it.config.getOrNull(SemanticsProperties.Text).toString() }
         val before = hits()
-        compose.onAllNodes(hit)[2].performClick(); until { stage.has("entry-save") }; rest()
+        compose.onAllNodes(hit)[2].performClick(); until { stage.has("note-page") }; rest()
         compose.onNodeWithContentDescription("Zurück").performClick(); rest()
         assertEquals(before, hits())
         assertFalse("no keyboard over them", compose.onNodeWithTag("search-field").fetchSemanticsNode().config[SemanticsProperties.Focused])

@@ -105,9 +105,6 @@ internal class NotesBrowser(private val shelf: NoteShelf, private val scope: Cor
 
     internal fun failed() { failures++; hasNews = true }
 
-    /** Stores what is written on the page of a note, see [NoteShelf.save]. Not on the main thread. */
-    fun store(before: Note?, folder: String?, title: String, text: String, clash: Clash): Answer = shelf.save(before, folder, title, text, clash)
-
     private fun show(answer: () -> Folder?) {
         opening?.cancel()
         opening = scope.launch {

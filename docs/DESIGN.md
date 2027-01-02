@@ -731,7 +731,7 @@ oder einem Symbol festzumachen.
 | `SendOrStop` (Stopp-Knopf in der Eingabeleiste), `StoppedCard` (Hinweis "Gestoppt") | Bestand | 1.10 |
 | Hinweis-Zeile mit Rückgängig (`NoticeLine` in `app.iris.ui`) | steht, sichtbar ab J6a3 | J6b2, danach 2.2 und Roadmap E2 |
 | `DiffList` (Zeichen, Farbe, Wort, Bewegung) | neu | 2.2 |
-| Markdown-Renderer (Blasen und Editor) | `NoteTextView` in `app.iris.ui.markdown`, Leser `app.iris.markdown`; noch auf keiner Seite | 2.3b |
+| Markdown-Renderer (Blasen und Editor) | `NoteTextView` in `app.iris.ui.markdown`, Leser `app.iris.markdown`; in Benutzung auf der Notizseite (`NotePage`), in Blasen nicht | 2.3b |
 | `TalkDivider`, `EarlierRow`, `PullToEarlier` (`app.iris.ui.earlier`) | stehen, sichtbar ab J6a2 | J6b1 |
 | Themenliste und Leseseite (`app.iris.ui.topics`) | stehen, sichtbar ab J6a3 | J6b2 |
 | Ansichten in der Vorschau | neu | 2.10 |
@@ -768,4 +768,4 @@ derselben Nummer im Text.
 | 13 | Zeigt die Liste Unteraufgaben sofort? | Nein, eingeklappt mit "1 von 3". Ein Tipp darauf zeigt sie zum Abhaken. | Immer offen; lange Listen werden dann schnell unübersichtlich. | 2.5a |
 | 14 | Wohin geht ein erledigter Eintrag? | Nach zwei Sekunden nach unten zu "Erledigt", eingeklappt. | Er bleibt durchgestrichen an seinem Platz, bis man aufräumt. | 2.5a |
 | 15 | Kann man Aufgaben durchsuchen? | Ja, in allen Listen auf einmal, wie bei den Notizen, auch Erledigtes. | Keine Suche; man fragt Iris. | 2.5a |
-| 16 | Wo pinnt man eine Notiz an? | In der offenen Notiz, mit der Nadel oben neben dem Löschen. Sie wirkt sofort. | Auch in der Auswahl der Liste, für mehrere auf einmal. | 2.3a |
+| 16 | Wo pinnt man eine Notiz an? | In der offenen Notiz beim Lesen, mit der Nadel oben neben dem Menü. Sie wirkt sofort. | Auch in der Auswahl der Liste, für mehrere auf einmal. | 2.3a |

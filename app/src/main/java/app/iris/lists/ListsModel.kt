@@ -67,8 +67,6 @@ internal class ListsModel(
             when (answer) {
                 is Answer.Done -> { done(); reload() }
                 is Answer.Refused -> refused(answer.why)
-                // only a note is compared before it is written
-                is Answer.Changed -> snackbar.showSnackbar(words.storageError)
                 null -> Unit
             }
         }

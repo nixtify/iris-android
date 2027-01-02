@@ -33,8 +33,15 @@ internal class NoteFixtures(private val context: Context) {
 
     /** Notes in the workspace, each made of its text. Their ids. */
     fun add(vararg texts: String): List<String> = texts.map { text ->
-        check(book.save(null, null, "", text) is Answer.Done)
-        book.all().notes.first { it.text == text }.id
+        (save(null, null, "", text) as Written.Done).note.id
+    }
+
+    /** Writes into [before], or a new note in [folder] when that is null, as a step of its own. A blank [title] is made of the text. */
+    fun save(before: Note?, folder: String?, title: String, text: String): Written {
+        val name = Draft(title, text).name
+        val answer = if (before == null) book.begin(folder, name.orEmpty(), text) else book.write(before.id, name.takeIf { it != before.title }, text.takeIf { it != before.text }, null)
+        if (answer is Written.Done) shelf.end(answer.step)
+        return answer
     }
 
     /** How the model names the note that says [text]: by the beginning of its id. */
@@ -48,4 +55,7 @@ internal class NoteFixtures(private val context: Context) {
         store.rows.execSQL("CREATE TRIGGER stuck BEFORE DELETE ON entries BEGIN SELECT RAISE(ABORT, 'stuck'); END")
         try { what() } finally { store.rows.execSQL("DROP TRIGGER stuck") }
     }
+
+    /** While [what] runs, no note can be written, also none that is open: an old one cannot leave the old table. */
+    fun locked(what: () -> Unit) = stuck { old("late", "Alte Notiz"); CoreBridge.reset(); what() }
 }

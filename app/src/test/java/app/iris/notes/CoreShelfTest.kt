@@ -27,7 +27,7 @@ class CoreShelfTest {
     @After fun leave() = notes.clear()
 
     private fun folder(name: String, parent: String? = null): String { shelf.create(parent, name).step(); return shelf.folder(parent)!!.folders.single { it.name == name }.id }
-    private fun note(title: String, folder: String? = null, text: String = ""): String { shelf.save(null, folder, title, text).step(); return shelf.folder(folder)!!.notes.single { it.name == title }.id }
+    private fun note(title: String, folder: String? = null, text: String = ""): String { shelf.end((shelf.begin(folder, title, text) as Written.Done).step); return shelf.folder(folder)!!.notes.single { it.name == title }.id }
     private fun Answer.step() = (this as Answer.Done).step!!
     private fun why(answer: Answer) = (answer as Answer.Refused).why
     private fun names(folder: String?) = shelf.folder(folder)!!.let { it.folders + it.notes }.map { it.name }

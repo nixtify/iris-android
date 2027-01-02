@@ -75,6 +75,9 @@ internal class NotesChanges(private val shelf: NoteShelf, private val browser: N
     /** Opens the window for the name of the open folder. */
     fun askName() { browser.folder?.at?.let { if (it.id != null) show(NotesWindow.Name(it.id, null, it.name)) } }
 
+    /** Asks where [note] shall go, which may lie in another folder than the open one. */
+    fun askTarget(note: Note) = ask({ shelf.folders() }) { all -> NotesWindow.Move(setOf(note.id), targets(all, emptySet(), note.folder)) }
+
     /** Asks where [ids] shall go, which are lines of the open folder or that folder itself. */
     fun askTarget(ids: Set<String>) {
         val folder = browser.folder ?: return
@@ -111,14 +114,7 @@ internal class NotesChanges(private val shelf: NoteShelf, private val browser: N
     /** Deletes the open note, which may lie in another folder than the open one. */
     fun delete(note: Note) = run({ delete(setOf(note.id)) }) { Said.Done(it, Deed.Delete, notes = 1) }
 
-    /** A note that was pinned or let go, and how it is now, until its page shows it. */
-    var pinned by mutableStateOf<Pair<String, Boolean>?>(null)
-        private set
-    fun pinIsShown() { pinned = null }
-
-    fun pin(note: String, pinned: Boolean) = scope.launch {
-        stored(null) { if (withContext(background) { shelf.pin(note, pinned) } is Answer.Done) this@NotesChanges.pinned = note to pinned else said = Said.Gone; browser.reload() }
-    }
+    fun pin(note: String, pinned: Boolean) = scope.launch { stored(null) { if (withContext(background) { shelf.pin(note, pinned) } !is Answer.Done) said = Said.Gone; browser.reload() } }
 
     /** A note that was tapped, with its text, until its page opens. */
     var opened by mutableStateOf<Note?>(null)
@@ -128,7 +124,6 @@ internal class NotesChanges(private val shelf: NoteShelf, private val browser: N
     /** Reads the note [id] for [opened], unless the person has gone somewhere else by then. */
     fun read(id: String) {
         val from = browser.folder?.at to browser.isSearching
-        pinned = null
         scope.launch {
             stored(null) {
                 val note = withContext(background) { shelf.note(id) }
@@ -155,7 +150,7 @@ internal class NotesChanges(private val shelf: NoteShelf, private val browser: N
         }
     }
 
-    private fun counted(ids: Set<String>): Pair<Int, Int> = ids.count { browser.folder?.line(it) is NoteLine }.let { ids.size - it to it }
+    private fun counted(ids: Set<String>): Pair<Int, Int> = ids.count { id -> browser.folder?.let { it.line(id) is FolderLine || it.at.id == id } == true }.let { it to ids.size - it }
 
     /** A folder that is only emptied does not count, what was in it does. */
     private fun doomed(ids: Set<String>): Pair<Int, Int> {
@@ -182,7 +177,6 @@ internal class NotesChanges(private val shelf: NoteShelf, private val browser: N
             stored(from) {
                 when (val answer = withContext(background) { shelf.what() }) {
                     is Answer.Done -> { if (window === from) close(); browser.endSelection(); answer.step?.let { said = done(it) }; browser.reload() }
-                    is Answer.Changed -> error("only for what is written")
                     is Answer.Refused -> when {
                         answer.why == Refusal.Gone -> { if (window === from) close(); said = Said.Gone; browser.reload() }
                         window === from && from != null -> { (from as? NotesWindow.Tags)?.choice?.putBack(answer.why); refusal = answer.why }

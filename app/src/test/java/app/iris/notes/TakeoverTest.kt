@@ -108,7 +108,7 @@ class TakeoverTest {
         fill()
         notes.book.all()
         notes.shelf.delete(setOf("b"))
-        notes.book.save(notes.book.all().notes.first { it.id == "a" }, null, "", "Geschenkideen\nGutschein")
+        notes.save(notes.book.all().notes.first { it.id == "a" }, null, "", "Geschenkideen\nGutschein")
         restart()
         assertEquals(texts - "Nur eine Zeile" - "Geschenkideen\nPuzzle, Kochbuch" + "Geschenkideen\nGutschein", notes.texts())
         assertEquals(3, notes.book.all().notes.size)
