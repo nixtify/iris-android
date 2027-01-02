@@ -24,10 +24,11 @@ internal class NoteBook(private val context: Context, private val core: NotesCor
         return Shown((kept + now.old.filter { it.id !in ids }.map(::old)).sortedByDescending { it.modified }, now.access)
     }
 
-    /** Null when it is not there (any more). */
+    /** Null when it is not there (any more). That a file which cannot be opened does not have it, nobody knows. */
     fun note(id: String): Note? {
         val now = CoreWorkspace.now(context, CoreWorkspace.Part.Notes)
-        return now.file?.let { file -> core.find(query("note", "id" to id), file) }?.let { note(it.getJSONObject("note"), it.getJSONArray("path").map { place -> place.getString("name") }) } ?: now.old.firstOrNull { it.id == id }?.let(::old)
+        return now.file?.let { file -> core.find(query("note", "id" to id), file) }?.let { note(it.getJSONObject("note"), it.getJSONArray("path").map { place -> place.getString("name") }) } 
+            ?: now.old.firstOrNull { it.id == id }?.let(::old) ?: if (now.file == null) throw NotesFailed("closed") else null
     }
 
     /** A new note in [folder], at the top level when that is gone. Like [write] it leaves its step open. */
@@ -51,8 +52,8 @@ internal class NoteBook(private val context: Context, private val core: NotesCor
             change("note.tag", "id" to id, "add" to JSONArray(note.tags)).takeIf { note.tags.isNotEmpty() },
         )
         if (rest.isEmpty()) return made
-        // a tag that can no longer be must not cost the note
-        return core.write(rest, made.step, Written::Refused) { step, _ -> stored(id, step) } as? Written.Done ?: made
+        // it is there: neither a tag that can no longer be nor a store that fails now may have it made a second time
+        return try { core.write(rest, made.step, Written::Refused) { step, _ -> stored(id, step) } as? Written.Done } catch (_: NotesFailed) { null } ?: made
     }
 
     /** As the store has it now: it may keep a text in another form than it was given. */

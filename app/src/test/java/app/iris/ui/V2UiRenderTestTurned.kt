@@ -27,6 +27,8 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import org.junit.After
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.SemanticsMatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -101,10 +103,20 @@ class V2UiRenderTestTurned {
         turn()
         assertEquals("Regal" to "80 breit, 30 tief", written("note-title") to written("note-field"))
         // the first time for reading, the second for the list
-        repeat(2) { compose.onNodeWithContentDescription("Zurück").performClick(); stage.settle() }
-        until { stage.has("library-add") }; turn()
+        compose.onNodeWithContentDescription("Zurück").performClick(); until { stage.has("note-edit") }
+        compose.onNodeWithContentDescription("Zurück").performClick(); until { stage.has("library-add") }; turn()
         assertTrue("closed stays closed", stage.has("library-add"))
         assertEquals("one note, not two", listOf("Regal" to "80 breit, 30 tief"), stage.notes.book.all().notes.map { it.title to it.text })
+    }
+
+    @Test fun theTitleGoesOnWhereItWas() {
+        val id = stage.notes.add("80 breit").single(); stage.notes.shelf.write(id, "Regal", null, null)
+        open(EntryKind.NOTE) { edit(id) }; until { stage.has("note-heading") }
+        compose.onNodeWithTag("note-heading").performClick(); until { stage.has("note-title") }; compose.waitForIdle()
+        val isFocused = SemanticsMatcher.expectValue(SemanticsProperties.Focused, true)
+        compose.onNodeWithTag("note-title").assert(isFocused); turn()
+        until { stage.has("note-title") }; compose.onNodeWithTag("note-title").assert(isFocused)
+        assertTrue("no bar for the text", !stage.has("format-bar"))
     }
 
     /** Also one that is far too long for the saved state of a page. */

@@ -138,8 +138,7 @@ class V2UiRenderTestNotesTab {
         notes.add("Packliste\nZelt, Lampe", "Geschenkideen\nPuzzle")
         show(); open("Packliste")
         compose.onNodeWithContentDescription("Mehr").performClick(); tap("Löschen")
-        until { shown("Rückgängig") }
-        assertFalse(shown("Packliste"))
+        until { shown("Rückgängig") && !shown("Packliste") }
         tap("Rückgängig"); until { shown("Zurückgenommen") && shown("Packliste") }
         capture("undone")
         tap("Wiederherstellen"); until { shown("Rückgängig") }

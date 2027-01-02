@@ -77,8 +77,8 @@
     <!-- Asked on the way out of a page for a note with something on it that is not saved. -->
     <string name="note_leave">Save your changes?</string>
     <string name="note_leave_why">What you wrote here is not saved yet.</string>
+    <string name="note_leave_replaces">This note has changed in the meantime. “Save” puts your text in place of the new version.</string>
     <string name="note_drop">Discard</string>
-    <!-- Asked when a note is saved that was changed elsewhere while its page was open. Below stands how it is now. “Keep both” makes a new note of what was written. -->
     <!-- At the bottom, after “Undo”. Then with the tags that are gone since. -->
     <!-- On the page of a note: whether what is typed is stored, and what somebody else did to it meanwhile. -->
     <string name="note_edit">Edit</string>

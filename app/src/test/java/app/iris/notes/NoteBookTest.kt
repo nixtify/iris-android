@@ -60,7 +60,7 @@ class NoteBookTest {
     }
 
     @Test fun signsOfMarkdownAreNoPartOfATitle() {
-        for ((text, title) in listOf("# Packliste\nZelt" to "Packliste", "- [ ] **Milch** und [Brot](https://example.org)" to "Milch und Brot", "\n\n> Ein Zitat" to "Ein Zitat", "```\nval a = 1\n```" to "val a = 1", "---" to "---", "1. Eins\n2. Zwei" to "Eins")) {
+        for ((text, title) in listOf("# Packliste\nZelt" to "Packliste", "- [ ] **Milch** und [Brot](https://example.org)" to "Milch und Brot", "\n\n> Ein Zitat" to "Ein Zitat", "```\nval a = 1\n```" to "val a = 1", "---" to "---", "1. Eins\n2. Zwei" to "Eins", "24. Dezember Oma anrufen" to "24. Dezember Oma anrufen", "1. Mai Demo" to "1. Mai Demo", "24. Dezember\n25. Dezember" to "24. Dezember")) {
             assertEquals(title, Note.titleOf(text))
             val note = (notes.save(null, null, "", text) as Written.Done).note
             assertTrue(text, note.untitled); assertEquals("", note.ownTitle)

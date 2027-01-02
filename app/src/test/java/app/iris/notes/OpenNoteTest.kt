@@ -5,11 +5,18 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.test.core.app.ApplicationProvider
 import com.anisync.android.presentation.home.Editing
 import app.iris.local.EntryKind
+import app.iris.core.CoreBridge
+import app.iris.core.CoreWorkspace
+import java.io.File
+import java.util.concurrent.Executors
+import java.util.concurrent.Semaphore
 import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -162,6 +169,85 @@ class OpenNoteTest {
         val page = open(noteOf("Zelt"))
         page.write("Zelt, Lampe"); page.close().done()
         assertEquals("Zelt, Lampe", one().text)
+    }
+
+    @Test fun theMenuClosesWhileTwoVersionsWaitAndBothAreKept() {
+        val page = open(noteOf("Zelt"))
+        page.write("Zelt, Lampe"); byIris("Zelt, Kocher"); page.look().done(); page.close().done(); page.close().done()
+        assertEquals(listOf("Zelt, Kocher", "Zelt, Lampe"), notes.book.all().notes.map { it.text }.sorted())
+        notes.clear()
+        val gone = open(noteOf("Zelt"))
+        gone.write("Zelt, Lampe"); notes.shelf.delete(setOf(gone.stored!!.id)); gone.close().done()
+        assertEquals("Zelt, Lampe", one().text)
+    }
+
+    /** A store that answers only when the test lets it. */
+    private val gate = Semaphore(0)
+    private val slow = object : NoteShelf by shelf {
+        override fun note(id: String): Note? { gate.acquire(); return shelf.note(id) }
+        override fun again(note: Note): Written { gate.acquire(); return shelf.again(note) }
+    }
+    private fun slowly(note: Note, what: (OpenNote) -> List<Job>) = Executors.newSingleThreadExecutor().asCoroutineDispatcher().use { lane ->
+        val page = OpenNote("page", null, note, slow, CoroutineScope(Dispatchers.Unconfined), lane)
+        val jobs = what(page)
+        gate.release(50); runBlocking { withTimeout(10_000) { jobs.forEach { it.join() } } }
+        page
+    }
+
+    @Test fun whatIsTypedWhileThePageClosesIsStoredToo() {
+        val page = slowly(noteOf("Zelt")) { page ->
+            page.write("Zelt, Lampe")
+            listOf(page.leave(), page.leave()).also { assertEquals(Exit.Leaving, page.exit); page.write("Zelt, Lampe, Seil") }
+        }
+        assertEquals(Exit.Left to "Zelt, Lampe, Seil", page.exit to one().text)
+        // and in the moment in which it goes
+        val last = open(one()); last.leave().done(); last.write("Seil"); last.close().done()
+        assertEquals("Seil", one().text)
+    }
+
+    @Test fun twoTapsOnRestoreMakeOneNote() {
+        val note = noteOf("Zelt"); notes.shelf.delete(setOf(note.id))
+        slowly(note) { page -> listOf(page.look(), page.restore(), page.restore()) }
+        assertEquals("Zelt", one().text)
+    }
+
+    @Test fun whatIsDeletedWhileTwoVersionsWaitComesBackAsThePersonHadIt() {
+        val page = open(noteOf("Zelt"))
+        page.write("Zelt, Lampe"); byIris("Zelt, Kocher"); page.look().done(); page.read(); page.delete().done()
+        assertEquals(Exit.Deleted, page.exit)
+        notes.shelf.undo((notes.shelf.delete(setOf(page.stored!!.id)) as Answer.Done).step!!)
+        assertEquals("Zelt, Lampe", one().text)
+    }
+
+    @Test fun whatCannotBeStoredIsNotDeletedEither() {
+        val page = open(noteOf("Zelt"))
+        page.write("Zelt, Lampe"); page.read(); shelf.fails = true; page.delete().done()
+        assertEquals(null to Saving.Failed(), page.exit to page.saving)
+        shelf.fails = false; page.delete().done(); assertEquals(Exit.Deleted, page.exit)
+    }
+
+    @Test fun aStoreThatDoesNotOpenIsNoDeletion() {
+        val page = open(noteOf("Zelt")); page.write("Zelt, Lampe")
+        val home = File(ApplicationProvider.getApplicationContext<Context>().filesDir, "core"); val away = File(home.parentFile, "core-away")
+        CoreBridge.reset(); CoreWorkspace.forget(); check(home.renameTo(away)); home.writeText("x")
+        try {
+            page.save().done(); page.look().done()
+            assertEquals(null to Saving.Failed(), page.elsewhere to page.saving)
+        } finally { home.delete(); away.renameTo(home); CoreWorkspace.forget() }
+        page.save().done(); assertEquals("Zelt, Lampe", one().text)
+    }
+
+    @Test fun aTitleGivenElsewhereStaysWhenOnlyTheTextWasWritten() {
+        val page = open(noteOf("Zelt"))
+        page.write("Zelt, Lampe"); page.save().done()
+        notes.shelf.write(one().id, "Packliste", null, null); page.write("Zelt, Lampe, Seil"); page.save().done()
+        assertNull(page.elsewhere); assertEquals("Packliste", page.title.text.toString())
+        assertEquals("Packliste" to "Zelt, Lampe, Seil", one().let { it.title to it.text })
+        // also when the text is another one and the person keeps theirs
+        notes.shelf.write(one().id, "Urlaub", "Zelt, Kocher", null); page.write("Zelt"); page.save().done(); page.keepMine().done()
+        assertEquals("Urlaub" to "Zelt", one().let { it.title to it.text })
+        page.title.setTextAndPlaceCursorAtEnd("Meine"); notes.shelf.write(one().id, "Ihre", null, null); page.save().done()
+        assertTrue("both named it", page.elsewhere is Elsewhere.Changed)
     }
 
     private fun again(page: OpenNote, pages: OpenNotes) = with(pages.saver) { object : androidx.compose.runtime.saveable.SaverScope { override fun canBeSaved(value: Any) = true }.save(page)!! }

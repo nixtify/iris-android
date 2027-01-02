@@ -109,7 +109,7 @@ class V2UiRenderTestNotesKept {
         open("Alt")
         slowly {
             line("Alt").performClick(); compose.mainClock.advanceTimeBy(100)
-            compose.onNodeWithTag("library-add").performClick(); compose.mainClock.advanceTimeBy(500)
+            compose.onNodeWithTag("library-add").performClick(); compose.mainClock.advanceTimeBy(500); until { stage.has("note-field") }
             compose.onNodeWithTag("note-field").performTextInput("Neu")
         }
         repeat(20) { compose.mainClock.advanceTimeBy(50); Thread.sleep(10); compose.waitForIdle() }

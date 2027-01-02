@@ -1,6 +1,7 @@
 package app.iris.notes
 
 import app.iris.markdown.Body
+import app.iris.markdown.Marker
 import app.iris.markdown.readMarkdown
 import java.time.Instant
 
@@ -36,8 +37,10 @@ data class Note(
         /** The first line without the signs of Markdown. Where there are only signs, such as a rule, they are all there is to say. */
         private fun firstWords(text: String): String {
             val rows = readMarkdown(text.trimStart().take(START)).rows
-            val words = rows.firstNotNullOfOrNull { row ->
-                when (val body = row.body) { is Body.Words -> body.shown; is Body.Code -> body.shown; is Body.Typed -> body.shown; Body.Line -> null }?.text?.lineSequence()?.map { it.trim() }?.firstOrNull { it.isNotEmpty() }
+            val words = rows.withIndex().firstNotNullOfOrNull { (at, row) ->
+                // "24. Dezember" is no list: like the core, only what begins at 1 and goes on is one
+                val number = (row.marker as? Marker.Number)?.text?.takeIf { it.dropLast(1).toIntOrNull().let { n -> n == null || n > 1 } || rows.getOrNull(at + 1)?.marker !is Marker.Number }
+                when (val body = row.body) { is Body.Words -> body.shown; is Body.Code -> body.shown; is Body.Typed -> body.shown; Body.Line -> null }?.text?.lineSequence()?.map { it.trim() }?.firstOrNull { it.isNotEmpty() }?.let { if (number == null) it else "$number $it" }
             }
             return words ?: firstLine(text)
         }

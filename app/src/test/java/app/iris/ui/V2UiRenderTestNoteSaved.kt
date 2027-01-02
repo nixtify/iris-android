@@ -53,6 +53,8 @@ class V2UiRenderTestNoteSaved {
     private fun write(text: String) { compose.onNodeWithTag("note-field").performTextInput(text); compose.waitForIdle() }
     private fun written() = compose.onNodeWithTag("note-field").fetchSemanticsNode().config[SemanticsProperties.EditableText].text
     private fun back() { compose.onNodeWithContentDescription("Zurück").performClick(); stage.settle() }
+    /** Ends the writing. The text is read on another thread before it is shown. */
+    private fun read() { back(); until { stage.has("note-page") && !stage.has("note-done") } }
     private fun edit(id: String) { until { stage.has("entry-$id") }; compose.onNodeWithTag("entry-$id").performClick(); until { stage.has("note-edit") }; compose.onNodeWithTag("note-edit").performClick(); until { stage.has("note-field") } }
     /** Back, while something is asked. */
     private fun notNow() { compose.runOnUiThread { (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed() }; stage.settle() }
@@ -91,8 +93,7 @@ class V2UiRenderTestNoteSaved {
 
     @Test fun twoTapsOnBackMakeOneNote() {
         open(); new("Packliste")
-        back()
-        assertTrue("first it is read", stage.has("note-edit"))
+        read()
         compose.onNodeWithContentDescription("Zurück").performTouchInput { down(center); up(); advanceEventTime(90); down(center); up() }
         closed()
         assertEquals(listOf("Packliste"), notes.book.all().notes.map { it.text })
@@ -104,12 +105,12 @@ class V2UiRenderTestNoteSaved {
     }
 
     @Test fun turningWhileItIsStoredMakesOneNote() {
-        open(); new("Packliste"); back()
+        open(); new("Packliste"); read()
         slowly { compose.onNodeWithContentDescription("Zurück").performClick(); phone.emulateSavedInstanceStateRestore(); compose.mainClock.advanceTimeBy(500) }
         closed()
         assertEquals(1, notes.book.all().notes.size)
         // and the next page is one of its own
-        new("Zelt"); back(); back(); closed()
+        new("Zelt"); read(); back(); closed()
         assertEquals(setOf("Packliste", "Zelt"), notes.texts())
     }
 
@@ -118,7 +119,7 @@ class V2UiRenderTestNoteSaved {
         notes.locked {
             write(", Lampe"); until { stage.has("note-failed") }
             capture("note-failed")
-            back(); back(); until { isAsked() }; stage.settle()
+            read(); back(); until { isAsked() }; stage.settle()
             capture("note-leave", isDialog())
             // a turn does not answer it
             phone.emulateSavedInstanceStateRestore(); stage.settle(); assertTrue(isAsked())
@@ -163,5 +164,27 @@ class V2UiRenderTestNoteSaved {
         notes.shelf.delete(notes.book.all().notes.map { it.id }.toSet()); until { stage.has("note-notice") }
         tap("Schließen"); closed()
         assertEquals(emptySet<String>(), notes.texts())
+    }
+
+    @Test fun closingADeletedNoteAsksForWhatIsNotStored() {
+        open(); edit(notes.add("Zelt").single())
+        notes.shelf.delete(notes.book.all().notes.map { it.id }.toSet()); until { stage.has("note-notice") }
+        write(", Lampe"); tap("Schließen"); until { isAsked() }
+        compose.onNodeWithTag("leave-save").performClick(); closed()
+        assertEquals(setOf("Zelt, Lampe"), notes.texts())
+    }
+
+    @Test fun savingOnTheWayOutSaysThatItReplacesTheNewVersion() {
+        open(); val id = notes.add("Zelt").single(); edit(id)
+        write(", Lampe"); notes.save(notes.book.note(id), null, "", "Zelt, Kocher"); until { stage.has("note-notice") }
+        read(); back(); until { isAsked() }; stage.settle()
+        capture("note-leave-changed", isDialog())
+        compose.onNodeWithText("neuen Fassung", substring = true).assertIsDisplayed()
+        notNow(); assertTrue(stage.has("note-page"))
+    }
+
+    @Test fun aTitleIsCutBetweenWholeCharacters() {
+        open(); new("Zelt"); compose.onNodeWithTag("note-title").performTextInput("🏕".repeat(201)); read(); back(); closed()
+        assertEquals("🏕".repeat(200), notes.book.all().notes.single().title)
     }
 }

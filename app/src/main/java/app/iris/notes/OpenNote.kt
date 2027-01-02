@@ -45,6 +45,8 @@ internal class Swap(val before: Draft, val kind: Kind, val isBack: Boolean = fal
 
 /** Where the way out of the page stands. */
 internal enum class Exit {
+    /** The rest is being stored. Nothing can be written meanwhile. */
+    Leaving,
     /** Something is not stored: the person has to say what becomes of it. */
     Asked,
     Left,
@@ -89,7 +91,7 @@ internal class OpenNote(
 
     private fun Note?.draft() = Draft(this?.ownTitle.orEmpty(), this?.text.orEmpty())
     fun draft() = Draft(title.text.toString(), text.latest())
-    private val isUnsaved get() = draft() != agreed
+    private val isUnsaved get() = draft().let { !isDropped && it != agreed && !(stored == null && it.isBlank) }
     /** Something waits to be stored. For the page: the last letter may be missing for the length of a frame. */
     val isWaiting get() = Draft(title.text.toString(), text.text) != agreed
     /** Nothing was ever written here. */
@@ -118,10 +120,10 @@ internal class OpenNote(
     private suspend fun store(): Boolean = queue.withLock { put() }
 
     private suspend fun put(): Boolean {
-        val now = draft()
-        if (isDropped || now == agreed || stored == null && now.isBlank) { if (elsewhere == null) saving = Saving.Done; return true }
+        if (!isUnsaved) { if (elsewhere == null) saving = Saving.Done; return true }
         if (elsewhere != null) return false
         saving = Saving.Running
+        val now = draft()
         val before = stored
         val open = step
         val answer = try {
@@ -129,7 +131,7 @@ internal class OpenNote(
                 val there = if (before != null) shelf.note(before.id) else if (mayBeStored) twin(now) else null
                 when {
                     before != null && there == null -> null to Elsewhere.Deleted
-                    before != null && there != null && !there.sameAs(before) && !there.says(now) -> null to Elsewhere.Changed(there)
+                    before != null && there != null && !there.sameAs(before) -> null to Elsewhere.Changed(there)
                     there == null -> shelf.begin(place, now.name ?: return@withContext Written.Refused(Refusal.TitleUnusable) to null, now.text) to null
                     else -> change(there, now, open) to null
                 }
@@ -144,9 +146,38 @@ internal class OpenNote(
         when (val said = answer.first) {
             is Written.Done -> { stored = said.note; step = said.step.ifEmpty { null }; agreed = now; saving = Saving.Done }
             is Written.Refused -> saving = Saving.Failed(said.why)
-            null -> { elsewhere = answer.second; saving = Saving.Done }
+            null -> {
+                saving = Saving.Done
+                val other = answer.second
+                if (other is Elsewhere.Changed && meet(other.now)) return put()
+                if (other == Elsewhere.Deleted) elsewhere = other
+            }
         }
         return answer.first is Written.Done
+    }
+
+    /**
+     * Takes over what others have changed where the person has not, as in a title that Iris gives while the text is written. False when
+     * the person has to choose: both have changed the same, or the text is another one while they write in it.
+     */
+    private suspend fun meet(there: Note): Boolean {
+        val before = stored ?: return true
+        val now = draft()
+        if (!there.says(now)) {
+            val isTitleMine = now.title != agreed.title
+            val isRetitled = there.title != before.title && there.ownTitle != now.title
+            val isRewritten = there.text != before.text && there.text != now.text
+            if (isRetitled && isTitleMine || isRewritten && (now.text != agreed.text || text.isWriting)) { elsewhere = Elsewhere.Changed(there); return false }
+            if (!isTitleMine && there.ownTitle != now.title) title.setTextAndPlaceCursorAtEnd(there.ownTitle)
+            // something was ticked or written while it was read
+            if (isRewritten && !text.load(there.text, instead = now.text)) return meet(there)
+        }
+        // a step that others have written in between could not be taken back
+        endStep()
+        stored = there
+        agreed = if (there.says(now)) now else there.draft()
+        elsewhere = null
+        return true
     }
 
     private fun change(there: Note, now: Draft, open: String?): Written {
@@ -178,9 +209,7 @@ internal class OpenNote(
                 there == null -> elsewhere = Elsewhere.Deleted
                 // taken back: what was held up meanwhile can go on
                 there.sameAs(before) -> { stored = there; if (elsewhere != null) { elsewhere = null; put() } }
-                !text.isWriting && !isUnsaved -> show(there)
-                there.says(draft()) -> { stored = there; agreed = draft(); elsewhere = null; endStep() }
-                else -> elsewhere = Elsewhere.Changed(there)
+                else -> { val wasHeldUp = elsewhere != null; if (meet(there) && wasHeldUp) put() }
             }
         }
     }
@@ -203,6 +232,8 @@ internal class OpenNote(
     fun keepMine(): Job = scope.launch { queue.withLock { replaceTheirs() } }
     private suspend fun replaceTheirs(): Boolean {
         val theirs = (elsewhere as? Elsewhere.Changed)?.now ?: return put()
+        // a title that only the others have changed is theirs
+        if (title.text.toString() == agreed.title && theirs.title != stored?.title) title.setTextAndPlaceCursorAtEnd(theirs.ownTitle)
         // a step that others have written in between could not be taken back
         endStep()
         stored = theirs
@@ -225,6 +256,8 @@ internal class OpenNote(
     fun restore(): Job = scope.launch { queue.withLock { makeAgain() } }
     private suspend fun makeAgain(): Boolean {
         val gone = stored ?: return false
+        // the second of two taps
+        if (elsewhere != Elsewhere.Deleted) return put()
         val now = draft()
         endStep()
         val answer = try { withContext(background) { shelf.again(gone.copy(title = now.name ?: gone.title, text = now.text)) } } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { null }
@@ -240,30 +273,54 @@ internal class OpenNote(
     fun heard(what: Swap) { if (swap === what) swap = null }
 
     /** On the way out: stores the rest and ends the step, and asks when that cannot be. */
-    fun leave(): Job = scope.launch { queue.withLock { exit = if (isSettled()) Exit.Left else Exit.Asked } }
+    fun leave(): Job = going { exit = if (isSettled()) Exit.Left else Exit.Asked }
     /** The same with what is not stored, whatever stands in its way. */
-    fun leaveWithMine(): Job = scope.launch {
-        queue.withLock {
-            exit = null
-            val isDone = when (elsewhere) { is Elsewhere.Changed -> replaceTheirs(); Elsewhere.Deleted -> makeAgain(); null -> true }
-            exit = if (isDone && isSettled()) Exit.Left else Exit.Asked
-        }
+    fun leaveWithMine(): Job = going {
+        val isDone = when (elsewhere) { is Elsewhere.Changed -> replaceTheirs(); Elsewhere.Deleted -> makeAgain(); null -> true }
+        exit = if (isDone && isSettled()) Exit.Left else Exit.Asked
     }
     /** The same without what is not stored. */
-    fun leaveWithout(): Job = scope.launch { queue.withLock { isDropped = true; endStep(); exit = Exit.Left } }
-    /** For good, also with what was typed last, so that it comes back with the note when that is undone. */
-    fun delete(): Job = scope.launch { queue.withLock { put(); isDropped = true; endStep(); exit = Exit.Deleted } }
+    fun leaveWithout(): Job = going { isDropped = true; endStep(); exit = Exit.Left }
+    /** For good, also with what was typed last, so that it comes back with the note when that is undone. Stays when that cannot be stored. */
+    fun delete(): Job = going {
+        val isIn = put() || elsewhere is Elsewhere.Changed && replaceTheirs()
+        if (!isIn && elsewhere != Elsewhere.Deleted) { exit = null; return@going }
+        isDropped = true
+        endStep()
+        exit = if (elsewhere == Elsewhere.Deleted) Exit.Left else Exit.Deleted
+    }
     fun stay() { exit = null }
-    /** The menu is closed, and with it this page. */
-    fun close(): Job = scope.launch { queue.withLock { if (exit == null || exit == Exit.Asked) isSettled() } }
+
+    private fun going(way: suspend () -> Unit): Job = scope.launch {
+        if (exit != null && exit != Exit.Asked) return@launch
+        exit = Exit.Leaving
+        queue.withLock { way() }
+    }
+
+    /** The menu is closed, and with it this page: nobody can be asked any more. */
+    fun close(): Job = scope.launch { queue.withLock { if (!isSettled() && elsewhere != null) keepBoth() } }
+
+    /** What is on the page becomes a note beside the other version. */
+    private suspend fun keepBoth() {
+        val theirs = stored ?: return
+        if (elsewhere == Elsewhere.Deleted) { if (makeAgain()) endStep(); return }
+        val now = draft()
+        endStep()
+        try {
+            val made = withContext(background) { shelf.begin(theirs.folder, now.name ?: theirs.title, now.text) }
+            if (made is Written.Done) { isDropped = true; step = made.step; endStep() }
+        } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { }
+    }
 
     private suspend fun isSettled(): Boolean {
         // nothing of the person's is lost when the other version stays
         if (elsewhere != null && !isUnsaved) isDropped = true
-        if (!put()) return false
+        // again for what was typed while the store was busy
+        do { if (!put()) return false } while (isUnsaved)
         endStep()
         // typed and all taken away again
         val empty = stored?.takeIf { isNew && !isDropped && draft().isBlank } ?: return true
+        isDropped = true
         try { withContext(background) { shelf.delete(setOf(empty.id)) } } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { }
         return true
     }

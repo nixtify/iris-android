@@ -14,6 +14,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -57,6 +58,8 @@ internal fun NotePage(page: Editing, isOpen: Boolean, browser: NotesBrowser, not
     LaunchedEffect(note, changed) { note.look() }
     LaunchedEffect(note) { note.follow() }
     LaunchedEffect(note) { if (note.isBlank && !note.text.isWriting) text.write() }
+    // what was typed while the page already went
+    DisposableEffect(note) { onDispose { if (note.exit == Exit.Left) note.close() } }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { note.save() }
     LaunchedEffect(note.exit) {
         if (note.exit != Exit.Left && note.exit != Exit.Deleted) return@LaunchedEffect
@@ -70,7 +73,7 @@ internal fun NotePage(page: Editing, isOpen: Boolean, browser: NotesBrowser, not
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).navigationBarsPadding().imePadding().testTag("note-page")) {
         Column(Modifier.padding(top = topInset)) {
             NoteBar(note, changes, changeable, ::back)
-            NoteNotice(note, onClose = note::leaveWithout)
+            NoteNotice(note)
             NoteTextView(text, Modifier.weight(1f), changeable) { NoteHeader(note, text, changeable, days) }
         }
         if (changeable && !isWriting) FloatingActionButton({ scope.launch { text.write() } }, Modifier.align(Alignment.BottomEnd).padding(16.dp).testTag("note-edit")) {
@@ -84,5 +87,5 @@ internal fun NotePage(page: Editing, isOpen: Boolean, browser: NotesBrowser, not
     }
     // after the one of the text: a new page with nothing on it closes at once
     BackHandler(isOpen, ::back)
-    if (isOpen && note.exit == Exit.Asked) LeaveQuestion(note::stay, note::leaveWithout, note::leaveWithMine)
+    if (isOpen && note.exit == Exit.Asked) LeaveQuestion(note.elsewhere is Elsewhere.Changed, note::stay, note::leaveWithout, note::leaveWithMine)
 }

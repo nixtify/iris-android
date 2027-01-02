@@ -17,7 +17,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -38,24 +40,28 @@ import kotlinx.coroutines.launch
 
 /** [note] on the screen. It keeps the words in their place when the page changes between its two states. */
 @Stable
-class NoteTextState internal constructor(val note: NoteText, internal val list: LazyListState) {
+class NoteTextState internal constructor(val note: NoteText, internal val list: LazyListState, inHeader: MutableState<Boolean>) {
     internal var layout by mutableStateOf<TextLayoutResult?>(null)
     /** Where the last finger came down, from the top of the page. */
     internal var touched = 0f
     /** The cursor shall go into the text. Not when something in the header is written first. */
-    internal var takesCursor = true
+    internal var takesCursor = !inHeader.value
         private set
     internal val cursor = FocusRequester()
     /** From the header on into the text. */
     fun goToText() { cursor.requestFocus() }
     /** The person types in the header: what the bar does would not be seen. */
-    var isInHeader by mutableStateOf(false)
+    var isInHeader by inHeader
+    private var startsInHeader = inHeader.value
+    /** Whether the cursor shall go into the header now: once after the writing began there, or went on after a turn of the phone. */
+    fun takeHeader() = startsInHeader.also { startsInHeader = false }
 
     /** Begins to write at [place] of the text, or at its end; or in the header, with the page where it is. */
     suspend fun write(place: Int = Int.MAX_VALUE, inHeader: Boolean = false) {
         layout = null
         takesCursor = !inHeader
         isInHeader = inHeader
+        startsInHeader = inHeader
         if (inHeader) return note.write(0)
         note.write(place)
         // the field is only laid out when it is on the screen
@@ -82,7 +88,10 @@ class NoteTextState internal constructor(val note: NoteText, internal val list: 
 }
 
 @Composable
-fun rememberNoteTextState(note: NoteText, list: LazyListState = rememberLazyListState()) = remember(note, list) { NoteTextState(note, list) }
+fun rememberNoteTextState(note: NoteText, list: LazyListState = rememberLazyListState()): NoteTextState {
+    val inHeader = rememberSaveable(note) { mutableStateOf(false) }
+    return remember(note, list) { NoteTextState(note, list, inHeader) }
+}
 
 private const val PartKey = "part"
 

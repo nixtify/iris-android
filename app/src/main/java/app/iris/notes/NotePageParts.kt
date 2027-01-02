@@ -98,11 +98,11 @@ private fun NoteMenu(choices: List<Pair<Int, () -> Unit>>) = Box {
 
 /** What the person has to know or to decide before what is on the page can be stored. The text below stays as it is. */
 @Composable
-internal fun NoteNotice(note: OpenNote, onClose: () -> Unit) {
+internal fun NoteNotice(note: OpenNote) {
     val colors = MaterialTheme.colorScheme
     when (note.elsewhere) {
         is Elsewhere.Changed -> Notice(stringResource(R.string.note_elsewhere), R.string.note_keep_mine to { note.keepMine() }, R.string.note_load_new to { note.loadTheirs() })
-        Elsewhere.Deleted -> Notice(stringResource(R.string.note_deleted), R.string.note_restore to { note.restore() }, R.string.note_close to onClose)
+        Elsewhere.Deleted -> Notice(stringResource(R.string.note_deleted), R.string.note_restore to { note.restore() }, R.string.note_close to { note.leave() })
         null -> Unit
     }
     (note.saving as? Saving.Failed)?.let { failed ->
@@ -138,17 +138,16 @@ internal fun NoteHeader(note: OpenNote, text: NoteTextState, changeable: Boolean
     val scope = rememberCoroutineScope()
     val style = MaterialTheme.typography.headlineMedium.copy(color = MaterialTheme.colorScheme.onBackground)
     val focus = remember { FocusRequester() }
-    var wasTapped by remember { mutableStateOf(false) }
     if (note.text.isWriting) {
         TitleField(note, text, Modifier.focusRequester(focus))
-        LaunchedEffect(Unit) { if (wasTapped) { wasTapped = false; focus.requestFocus() } }
+        LaunchedEffect(Unit) { if (text.takeHeader()) focus.requestFocus() }
         return@Column
     }
     val title = note.title.text.toString()
     val edit = stringResource(R.string.note_edit)
     if (title.isNotBlank()) Text(
         title, Modifier.fillMaxWidth().semantics { heading() }.testTag("note-heading")
-            .then(if (changeable) Modifier.clickable(interactionSource = null, indication = null, onClickLabel = edit) { wasTapped = true; scope.launch { text.write(inHeader = true) } } else Modifier),
+            .then(if (changeable) Modifier.clickable(interactionSource = null, indication = null, onClickLabel = edit) { scope.launch { text.write(inHeader = true) } } else Modifier),
         style = style,
     )
     val stored = note.stored ?: return@Column
@@ -164,7 +163,7 @@ internal fun NoteHeader(note: OpenNote, text: NoteTextState, changeable: Boolean
 /** What is typed or pasted stays a title: one paragraph, and no longer than the store takes. */
 private val OnlyATitle = InputTransformation {
     val typed = asCharSequence().toString()
-    val title = typed.map { if (it.isISOControl() || it == '\u2028' || it == '\u2029') ' ' else it }.joinToString("").take(Note.TITLE_MAX)
+    val title = typed.map { if (it.isISOControl() || it == '\u2028' || it == '\u2029') ' ' else it }.joinToString("").let { if (it.codePointCount(0, it.length) > Note.TITLE_MAX) it.substring(0, it.offsetByCodePoints(0, Note.TITLE_MAX)) else it }
     if (title != typed) replace(0, length, title)
 }
 
@@ -197,10 +196,10 @@ internal fun SwapBar(note: OpenNote, modifier: Modifier) {
 
 /** Asked on the way out of a page with something on it that could not be stored. */
 @Composable
-internal fun LeaveQuestion(onStay: () -> Unit, onDrop: () -> Unit, onSave: () -> Unit) = AppAlertDialog(
+internal fun LeaveQuestion(isChangedElsewhere: Boolean, onStay: () -> Unit, onDrop: () -> Unit, onSave: () -> Unit) = AppAlertDialog(
     onDismissRequest = onStay,
     title = { Text(stringResource(R.string.note_leave)) },
-    text = { Text(stringResource(R.string.note_leave_why)) },
+    text = { Text(stringResource(if (isChangedElsewhere) R.string.note_leave_replaces else R.string.note_leave_why)) },
     confirmButton = { TextButton(onSave, Modifier.testTag("leave-save")) { Text(stringResource(R.string.local_save)) } },
     dismissButton = { TextButton(onDrop, Modifier.testTag("leave-drop")) { Text(stringResource(R.string.note_drop)) } },
 )

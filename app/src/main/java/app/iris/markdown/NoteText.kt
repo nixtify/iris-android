@@ -34,12 +34,18 @@ class NoteText(text: String = "", private val reader: CoroutineDispatcher = Disp
     /** [text] with the very last character typed, which it otherwise gets with the next frame: to save when the page is left. */
     fun latest(): String { part?.takeOver(); return text }
 
-    /** Shows [text] in place of what is there, for example after the note was changed elsewhere. Writing ends. */
-    suspend fun load(text: String) {
+    /**
+     * Shows [text] in place of what is there, for example after the note was changed elsewhere. Writing ends. With [instead], only when
+     * the note still is that by then and nobody has begun to write; otherwise nothing changes and it is false.
+     */
+    suspend fun load(text: String, instead: String? = null): Boolean {
+        val writing = part
         val new = readAside(text)
+        if (instead != null && (part !== writing || latest() != instead)) return false
         settled = text
         read = new
         part = null
+        return true
     }
 
     /** Reads [settled] once more. Writing that began meanwhile goes on: it has read the note itself. */

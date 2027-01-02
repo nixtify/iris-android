@@ -116,6 +116,11 @@ schreiben; so lange fehlt die Leiste, denn sie gilt nur für den Text.
 geändert." mit "Meine behalten" und "Neue laden". Der Text darunter bleibt, wie er ist, und das Schreiben geht weiter.
 Beides lässt sich rückgängig machen. TalkBack sagt die Zeile an, der Fokus bleibt im Text. Wurde
 die Notiz inzwischen gelöscht, heißt es "Diese Notiz wurde gelöscht." mit "Wiederherstellen" und "Schließen".
+"Schließen" fragt nach, wenn hier etwas steht, das nicht gespeichert ist.
+
+Gefragt wird nur, wenn beide dasselbe geändert haben. Gibt Iris nur einen Titel, während am Text geschrieben wird, steht er
+einfach da. Schließt das Menü von außen, solange die Frage offen ist, kann niemand mehr antworten: Dann bleibt die neue
+Fassung, und der eigene Text wird eine zweite Notiz im selben Ordner.
 
 **Links:** Zeigt der Text eine andere Adresse als das Ziel, fragt ein Fenster "Diese Adresse öffnen?" und nennt das Ziel
 ganz. Gesucht wird die Adresse überall im Text, auch direkt neben anderen Zeichen; nennt er einen Pfad, muss das Ziel darin
