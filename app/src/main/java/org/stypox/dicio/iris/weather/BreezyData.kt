@@ -68,8 +68,12 @@ object BreezyData {
         in 801..804 -> if (en) "Cloudy." else "Bewölkt."
         else -> if (en) "No weather condition provided." else "Kein Wetterzustand übermittelt."
     }
-    fun match(places: List<BreezyPlace>, city: String): BreezyPlace? {
-        val wanted = city.trim().lowercase(Locale.ROOT)
+    /** The one of [places] that [city] names, also with the end of its sentence ("Linz."). */
+    fun match(places: List<BreezyPlace>, city: String): BreezyPlace? = city.trim().let { said ->
+        named(places, said) ?: said.trimEnd('.', '!', '?', ',', ' ').takeIf { it != said && it.isNotEmpty() }?.let { named(places, it) }
+    }
+    private fun named(places: List<BreezyPlace>, city: String): BreezyPlace? {
+        val wanted = city.lowercase(Locale.ROOT)
         val exact = places.filter { it.name.lowercase(Locale.ROOT) == wanted }
         if (exact.size == 1) return exact.single()
         val qualified = places.filter { it.name.lowercase(Locale.ROOT).startsWith("$wanted,") || it.name.lowercase(Locale.ROOT).startsWith("$wanted (") }

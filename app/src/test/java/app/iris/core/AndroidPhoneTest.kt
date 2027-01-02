@@ -154,7 +154,6 @@ class AndroidPhoneTest {
         }
     }
 
-    /** An alarm that rings once must not repeat. */
     /** The clock app takes no date and would ring tomorrow: none is asked for, and nothing is said to be set. */
     @Test fun aSingleAlarmForALaterDayIsNotHandedOver() {
         Clocks.install(context, Clocks.ONE)
@@ -170,6 +169,7 @@ class AndroidPhoneTest {
         assertEquals(AlarmClock.ACTION_SET_ALARM, shadowOf(context).nextStartedActivity.action)
     }
 
+    /** An alarm that rings once must not repeat. */
     @Test fun aSingleAlarmReachesTheClockAppWithoutDays() {
         val at = ZonedDateTime.now().plusHours(2)
         phone.setAlarm("""{"at_ms":${at.toInstant().toEpochMilli()},"hour":${at.hour},"minute":${at.minute}}""")
