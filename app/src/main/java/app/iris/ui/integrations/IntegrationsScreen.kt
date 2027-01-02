@@ -3,7 +3,6 @@ package app.iris.ui.integrations
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material3.Icon
@@ -16,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.iris.integrations.KnownApp
 import app.iris.integrations.ServerAddress
 import app.iris.ui.persona.SmallPrint
 import com.anisync.android.R
@@ -27,7 +27,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** Settings › Integrations: the apps and services that Iris may use through their MCP server (docs/design/integrations.md). */
 @Composable
-fun IntegrationsScreen(onBackClick: () -> Unit, onOpen: (id: String) -> Unit, viewModel: IntegrationsViewModel, modifier: Modifier = Modifier) {
+fun IntegrationsScreen(onBackClick: () -> Unit, onOpen: (id: String) -> Unit, onGuide: (KnownApp) -> Unit, viewModel: IntegrationsViewModel, modifier: Modifier = Modifier) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var adding by rememberSaveable { mutableStateOf(false) }
     SettingsScreenScaffold(stringResource(R.string.integrations_title), onBackClick, modifier) {
@@ -46,7 +46,10 @@ fun IntegrationsScreen(onBackClick: () -> Unit, onOpen: (id: String) -> Unit, vi
         }
         SettingsSectionLabel(stringResource(R.string.integrations_new))
         SettingsGroup {
-            SettingsItem(stringResource(R.string.integrations_add), { adding = true }, subtitle = stringResource(R.string.integrations_add_desc), icon = if (servers.isEmpty()) Icons.Outlined.Hub else Icons.Outlined.Add)
+            KnownApp.entries.filterNot(state::connected).forEach { app ->
+                SettingsItem(app.label, { onGuide(app) }, subtitle = stringResource(knownAppAbout(app)), icon = knownAppIcon(app), trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) })
+            }
+            SettingsItem(stringResource(R.string.integrations_add), { adding = true }, subtitle = stringResource(R.string.integrations_add_desc), icon = Icons.Outlined.Add)
         }
         SmallPrint(stringResource(R.string.integrations_small_print))
     }

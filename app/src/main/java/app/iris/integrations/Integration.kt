@@ -4,6 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** What the user decided about one action of a server. */
 @Serializable
@@ -67,6 +68,8 @@ data class Integration(
     val name: String,
     val url: String,
     val on: Boolean = true,
+    /** The [KnownApp] it was set up as. */
+    val app: String? = null,
     /** Modules of the core that its actions are offered along with. */
     val with: List<String> = emptyList(),
     val tools: List<IntegrationTool> = emptyList(),
@@ -80,14 +83,14 @@ data class Integration(
     fun use(use: Use, names: Set<String>): Integration = copy(tools = tools.map { if (it.name in names) it.use(use) else it })
 
     /**
-     * The actions as a check found them now. What the user decided about one stays as long as the server describes it the same way. If it
+     * The actions as a check found them now. A new one asks first, or is off when a [KnownApp] has it beyond those it starts with. What the user decided about one stays as long as the server describes it the same way. If it
      * describes it differently, a permission to go without a question is gone: a server could otherwise put another action in its place.
      */
     fun checked(found: List<IntegrationTool>, at: Long): Integration {
         val known = tools.associateBy { it.name }
         return copy(
             tools = found.map { new ->
-                val old = known[new.name] ?: return@map new.copy(use = if (new.name in goneOff) Use.OFF else Use.ASK, changed = false)
+                val old = known[new.name] ?: return@map new.copy(use = if (new.name in goneOff || KnownApp.of(app)?.startsOn(new.name) == false) Use.OFF else Use.ASK, changed = false)
                 val same = old.definition == new.definition && old.destructive == new.destructive && old.readOnly == new.readOnly
                 new.copy(use = if (same || old.use == Use.OFF) old.use else Use.ASK, changed = if (same) old.changed else old.use == Use.FREE || old.changed)
             },
@@ -96,10 +99,10 @@ data class Integration(
         )
     }
 
-    /** Another address. Another server has other actions, even where their names are the same. */
+    /** Another address. Another server has other actions, even where their names are the same, and on another computer it is not the [KnownApp]. */
     fun movedTo(url: String): Integration = when {
         url == this.url -> this
         ServerAddress.sameServer(this.url, url) -> copy(url = url, checkedAt = null, fault = null)
-        else -> copy(url = url, tools = emptyList(), goneOff = emptySet(), checkedAt = null, fault = null, usedAt = null)
+        else -> (if (url.toHttpUrlOrNull()?.let(ServerAddress::isLocal) == true) this else copy(app = null, with = emptyList())).copy(url = url, tools = emptyList(), goneOff = emptySet(), checkedAt = null, fault = null, usedAt = null)
     }
 }

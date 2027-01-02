@@ -32,3 +32,17 @@ denn wer das tut, sucht genau diese Wörter.
 
 - Name, Adresse, Token. Das Fenster bleibt aus Bildschirmfotos heraus, das Token wird nie vorausgefüllt.
 - Die Zeile unter den Feldern sagt, was gleich passiert: wohin die Daten gehen, ob das Token bleibt, oder was falsch ist.
+
+## Geführte Einrichtung (Metrolist)
+
+| Hell | Dunkel | Metrolist antwortet nicht |
+|---|---|---|
+| ![](now/metrolist-light.png) | ![](now/metrolist-dark.png) | ![](now/metrolist-closed.png) |
+
+- Steht unter "Neu verbinden", bis Metrolist einmal geantwortet hat. Danach gibt es nur noch die Seite der Integration.
+- Erst "In Metrolist", dann "In Iris". Was in Anführungszeichen steht, sind die Beschriftungen von Metrolist selbst
+  (aus dessen Sprachdateien, Stand 2. Januar 2027). Ändert Metrolist sie, ändern wir sie hier.
+- Die Schritte sind keine Knöpfe und haben keinen Haken: Iris kann nicht sehen, was dort eingestellt ist.
+- Das getippte Token bleibt nach einem Fehler stehen, denn Metrolist zeigt es nur einmal. Beim Verlassen ist es weg.
+- **Am Anfang sind nur zwölf Aktionen an** (`KnownApp`): suchen, abspielen, Warteschlange, Playlists, Schlaftimer. Alle
+  anderen sind aus, auch solche, die Metrolist später dazubekommt. Die Seite der Integration sagt das.

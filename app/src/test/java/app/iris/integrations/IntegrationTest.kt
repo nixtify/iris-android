@@ -48,4 +48,17 @@ class IntegrationTest : StringSpec({
         used.movedTo("http://127.0.0.1:8765/other").run { tools.size shouldBe 1; fault shouldBe null }
         used.movedTo("http://127.0.0.1:9000/mcp").run { tools shouldBe emptyList(); usedAt shouldBe null }
     }
+    "an app Iris knows starts with what it needs, also when it learns something new, and keeps what the user switched on" {
+        val first = player().copy(app = "metrolist").checked(listOf(tool("play"), tool("clear_queue")), 1)
+        first.of("play") shouldBe (Use.ASK to false)
+        first.of("clear_queue") shouldBe (Use.OFF to false)
+        val later = first.use(Use.ASK, setOf("clear_queue")).checked(listOf(tool("play"), tool("clear_queue"), tool("brand_new")), 2)
+        later.of("clear_queue") shouldBe (Use.ASK to false)
+        later.of("brand_new") shouldBe (Use.OFF to false)
+    }
+    "on another computer it is no longer the app Iris knows, on another port it is" {
+        val known = player().copy(app = "metrolist", with = listOf("music"))
+        known.movedTo("http://127.0.0.1:9000/mcp").run { app shouldBe "metrolist"; with shouldBe listOf("music") }
+        known.movedTo("https://mcp.example.org/mcp").run { app shouldBe null; with shouldBe emptyList() }
+    }
 })

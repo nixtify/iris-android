@@ -34,10 +34,10 @@ class IntegrationsTest {
     private fun tool(name: String) = IntegrationTool(name, "mcp_player.$name")
 
     @Test fun aServerAndItsTokenAreThereAfterARestartAndTheFileDoesNotShowTheToken() {
-        assertEquals(Kept.Done("player"), open().add("Player", "localhost:8765/mcp", "Bearer $token", listOf("music")))
+        assertEquals(Kept.Done("player"), open().add("Player", "localhost:8765/mcp", "Bearer $token", KnownApp.METROLIST))
         open().run { checked("player", listOf(tool("play"))); use("player", Use.FREE, setOf("play")); used("player") }
         val kept = open()
-        assertEquals(listOf(Listed(Integration("player", "Player", player, with = listOf("music"), tools = listOf(tool("play").use(Use.FREE)), checkedAt = 100, usedAt = 100), TokenState.KEPT)), kept.load())
+        assertEquals(listOf(Listed(Integration("player", "Player", player, app = "metrolist", with = listOf("music"), tools = listOf(tool("play").use(Use.FREE)), checkedAt = 100, usedAt = 100), TokenState.KEPT)), kept.load())
         assertEquals(token, kept.token(player))
         assertFalse(file.readText().contains(token))
     }

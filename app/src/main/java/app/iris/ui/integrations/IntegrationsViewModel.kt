@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.iris.integrations.Kept
+import app.iris.integrations.KnownApp
 import app.iris.integrations.Listed
 import app.iris.integrations.McpLink
 import app.iris.integrations.Use
@@ -29,13 +30,17 @@ data class IntegrationsUiState(
     /** What came of the last [IntegrationsAction.Add] or [IntegrationsAction.Edit]; null while nothing was sent off. */
     val kept: Kept? = null,
 ) {
+    /** The one that was set up as [app], or else what the user added by hand where the app is on [port]. */
+    fun known(app: KnownApp, port: Int): Listed? = servers?.run { firstOrNull { it.integration.app == app.id } ?: firstOrNull { it.integration.url == app.address(port) } }
+    /** It was set up, or added by hand where it usually is, and has answered. */
+    fun connected(app: KnownApp): Boolean = servers.orEmpty().any { (it.integration.app == app.id || it.integration.url == app.address(app.port)) && it.integration.tools.isNotEmpty() }
     fun server(id: String): Listed? = servers?.firstOrNull { it.integration.id == id }
 }
 
 sealed interface IntegrationsAction {
     /** Adds a server with the typed token, and asks it for its actions. */
-    data class Add(val name: String, val address: String, val with: List<String> = emptyList()) : IntegrationsAction
-    data class Edit(val id: String, val name: String, val address: String) : IntegrationsAction
+    data class Add(val name: String, val address: String, val app: KnownApp? = null) : IntegrationsAction
+    data class Edit(val id: String, val name: String, val address: String, val app: KnownApp? = null) : IntegrationsAction
     /** The form was closed, or something in it was changed: what was said about it no longer counts. */
     data object FormTouched : IntegrationsAction
     data class Check(val id: String) : IntegrationsAction
@@ -53,15 +58,15 @@ class IntegrationsViewModel(private val link: McpLink) : ViewModel() {
     val state: StateFlow<IntegrationsUiState> =
         combine(book.all, checking, link.noRoom, kept, ::IntegrationsUiState).stateIn(viewModelScope, SharingStarted.Eagerly, IntegrationsUiState())
 
-    /** The token being typed. It lives here and not in the page, so that Android does not write it into what it saves about the page. */
+    /** The token being typed. It lives here and not in the page, so that Android does not write it into what it saves about the page. The page empties it when it is done. */
     var token by mutableStateOf("")
 
     init { work { book.load() } }
 
     fun onAction(action: IntegrationsAction) {
         when (action) {
-            is IntegrationsAction.Add -> keep { book.add(action.name, action.address, it, action.with) }
-            is IntegrationsAction.Edit -> keep { book.edit(action.id, action.name, action.address, it) }
+            is IntegrationsAction.Add -> keep { book.add(action.name, action.address, it, action.app) }
+            is IntegrationsAction.Edit -> keep { book.edit(action.id, action.name, action.address, it, action.app) }
             IntegrationsAction.FormTouched -> kept.value = null
             is IntegrationsAction.Check -> check(action.id)
             is IntegrationsAction.Switch -> work { book.switch(action.id, action.on); link.offer() }
@@ -74,8 +79,9 @@ class IntegrationsViewModel(private val link: McpLink) : ViewModel() {
         val typed = token
         viewModelScope.launch {
             val answer = withContext(Dispatchers.IO) { how(typed).also { if (it is Kept.Done) link.offer() } }
+            // the check first: whoever waits for it must not take an older result for the new one
+            if (answer is Kept.Done) check(answer.id, anew = true)
             kept.value = answer
-            if (answer is Kept.Done) { token = ""; check(answer.id, anew = true) }
         }
     }
 
