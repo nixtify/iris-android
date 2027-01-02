@@ -75,8 +75,11 @@ Er und seine Unterordner sind in der Auswahl gesperrt.
   [vorläufig 12]. Den Stift braucht es für TalkBack und für kurze Notizen. Ein Tipp auf einen Haken hakt nur ab, ein Tipp
   auf einen Link öffnet ihn.
 - **"Fertig"** und Zurück beenden das Bearbeiten, ein zweites Zurück verlässt die Notiz. Einen Knopf zum Speichern gibt es
-  nicht. Neben dem Pfeil steht "Gespeichert", beim Schreiben "Speichert …", bei einem Fehler "Nicht gespeichert" mit
-  "Erneut" in `error`.
+  nicht. Neben dem Pfeil steht "Gespeichert", beim Schreiben "Speichert …". Bei einem Fehler steht "Nicht gespeichert" mit
+  "Erneut" in `error` in einer eigenen Zeile darunter: Neben Pfeil und "Fertig" ist bei 320 dp und 160 % Schrift kein Platz.
+- **Gespeichert wird** eine Sekunde nach dem letzten Tippen, ohne Pause spätestens nach fünf, am Ende des Schreibens, beim
+  Verlassen und wenn die App in den Hintergrund geht. Ein Schreiben bis "Fertig" ist ein Schritt, ein Haken beim Lesen auch.
+  Lässt sich etwas beim Verlassen nicht speichern, fragt ein Fenster: "Speichern" oder "Verwerfen".
 - **Text:** `bodyLarge`, Titel `headlineMedium`, Überschriften in drei Größen (`headlineSmall`, `titleLarge`,
   `titleMedium`), tiefere Ebenen wie die dritte; `titleSmall` wäre kleiner als der Text darunter. Zitat mit 3-dp-Strich in `primary`, Code in `surfaceContainerHigh`.
 - **Markdown-Zeichen** stehen beim Bearbeiten blass da (`outline`). Eine Ausnahme sind Haken: `- [ ]` bleibt im Text und
@@ -106,7 +109,10 @@ Markdown-Zeichen zum Titel, höchstens 200 Zeichen lang. Im Text bleibt sie steh
 einmal: Ist die Textzeile einer Notiz gleich dem Titel, bei langen Zeilen gleich seinem Anfang, fehlt sie, und unter dem
 Titel folgt gleich das Datum. Eine Notiz ohne Titel und ohne Text wird nicht angelegt.
 
-**Gleichzeitig geändert:** Unter der Leiste steht eine Fläche in `tertiaryContainer`: "Iris hat diese Notiz gerade
+Beim Lesen steht ohne eigenen Titel keiner da, die erste Textzeile sagt dasselbe. Ein Tipp auf den Titel beginnt dort zu
+schreiben; so lange fehlt die Leiste, denn sie gilt nur für den Text.
+
+**Gleichzeitig geändert:** Wer nur liest, sieht die neue Fassung sofort. Wer schreibt, wird gefragt. Unter der Leiste steht eine Fläche in `tertiaryContainer`: "Iris hat diese Notiz gerade
 geändert." mit "Meine behalten" und "Neue laden". Der Text darunter bleibt, wie er ist, und das Schreiben geht weiter.
 Beides lässt sich rückgängig machen. TalkBack sagt die Zeile an, der Fokus bleibt im Text. Wurde
 die Notiz inzwischen gelöscht, heißt es "Diese Notiz wurde gelöscht." mit "Wiederherstellen" und "Schließen".

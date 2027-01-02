@@ -6,18 +6,18 @@ import androidx.activity.ComponentDialog
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import app.iris.core.CoreWorkspace
@@ -37,7 +37,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
 
-/** What is written on the page of a note is stored once and as it was written, or somebody says that it shall not be. */
+/** What is written on the page of a note is stored by itself, once, and never over what somebody else wrote. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class, qualifiers = "de-rDE-w320dp-h700dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -49,19 +49,20 @@ class V2UiRenderTestNoteSaved {
     @After fun clear() = stage.clear()
 
     private fun open() { stage.clear(); stage.kind = EntryKind.NOTE; phone.setContent { stage.Content() }; stage.settle() }
-    private fun new(text: String) { compose.onNodeWithTag("library-add").performClick(); until { stage.has("entry-save") }; stage.settle(); write(text) }
-    private fun write(text: String) = compose.onNodeWithTag("entry-title").performTextInput(text)
-    private fun written() = compose.onNodeWithTag("entry-title").fetchSemanticsNode().config[SemanticsProperties.EditableText].text
-    private fun save() { compose.onNodeWithTag("entry-save").performClick() }
+    private fun new(text: String) { compose.onNodeWithTag("library-add").performClick(); until { stage.has("note-field") }; write(text) }
+    private fun write(text: String) { compose.onNodeWithTag("note-field").performTextInput(text); compose.waitForIdle() }
+    private fun written() = compose.onNodeWithTag("note-field").fetchSemanticsNode().config[SemanticsProperties.EditableText].text
     private fun back() { compose.onNodeWithContentDescription("Zurück").performClick(); stage.settle() }
-    private fun edit(id: String) { until { stage.has("entry-$id") }; compose.onNodeWithTag("entry-$id").performClick(); until { stage.has("entry-save") }; stage.settle() }
+    private fun edit(id: String) { until { stage.has("entry-$id") }; compose.onNodeWithTag("entry-$id").performClick(); until { stage.has("note-edit") }; compose.onNodeWithTag("note-edit").performClick(); until { stage.has("note-field") } }
     /** Back, while something is asked. */
     private fun notNow() { compose.runOnUiThread { (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed() }; stage.settle() }
-    private fun until(what: () -> Boolean) { compose.waitUntil(10_000) { compose.mainClock.advanceTimeBy(50); what() }; compose.waitForIdle() }
-    private fun closed() = until { stage.has("library-add") && !stage.has("entry-save") }
+    private fun until(what: () -> Boolean) { compose.waitUntil(30_000) { compose.mainClock.advanceTimeBy(50); compose.waitForIdle(); what() }; compose.waitForIdle() }
+    private fun closed() = until { stage.has("library-add") && !stage.has("note-page") }
     private fun isAsked() = compose.onAllNodes(isDialog()).fetchSemanticsNodes().isNotEmpty()
+    private fun says() = compose.onNodeWithTag("note-state").fetchSemanticsNode().config[SemanticsProperties.Text].single().text
+    private fun tap(text: String) { compose.onNodeWithText(text).performClick(); compose.waitForIdle() }
 
-    private fun capture(name: String, what: SemanticsMatcher) {
+    private fun capture(name: String, what: SemanticsMatcher = hasTestTag("library-window")) {
         val folder = File(System.getProperty("iris.screenshotDir")!!).apply { mkdirs() }
         File(folder, "$name.png").outputStream().use { compose.onNode(what).captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
@@ -74,79 +75,93 @@ class V2UiRenderTestNoteSaved {
         try { what() } finally { free.countDown(); busy.join() }
     }
 
-    @Test fun twoTapsMakeOneNote() {
-        open(); new("Packliste")
-        compose.onNodeWithTag("entry-save").performTouchInput { down(center); up(); advanceEventTime(90); down(center); up() }
-        closed()
-        assertEquals(1, notes.book.all().notes.size)
+    @Test fun aSecondAfterTheLastLetterItIsStored() {
+        open()
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("library-add").performClick(); compose.waitUntil(10_000) { compose.mainClock.advanceTimeBy(50); stage.has("note-field") }
+        compose.onNodeWithTag("note-field").performTextInput("Packliste")
+        compose.mainClock.advanceTimeBy(300)
+        assertEquals("Speichert …", says()); assertEquals(emptySet<String>(), notes.texts())
+        compose.waitUntil(10_000) { compose.mainClock.advanceTimeBy(50); says() == "Gespeichert" }
+        assertEquals(setOf("Packliste"), notes.texts())
+        compose.mainClock.autoAdvance = true
+        write(", Zelt"); until { notes.texts() == setOf("Packliste, Zelt") }
+        capture("note-saved")
     }
 
-    /** What is typed after the tap could not be stored any more, so the page does not take it, and stays until the answer is there. */
-    @Test fun whileTheStoreIsSlowThePageWaits() {
+    @Test fun twoTapsOnBackMakeOneNote() {
         open(); new("Packliste")
-        slowly {
-            save(); compose.mainClock.advanceTimeBy(1000)
-            write(" Zelt"); save(); compose.onNodeWithContentDescription("Zurück").performClick(); compose.mainClock.advanceTimeBy(1000)
-            assertEquals("Packliste", written())
-            capture("note-saving", hasTestTag("library-window"))
-            assertFalse(isAsked())
-        }
+        back()
+        assertTrue("first it is read", stage.has("note-edit"))
+        compose.onNodeWithContentDescription("Zurück").performTouchInput { down(center); up(); advanceEventTime(90); down(center); up() }
         closed()
         assertEquals(listOf("Packliste"), notes.book.all().notes.map { it.text })
     }
 
+    @Test fun aNewPageWithNothingOnItClosesAtOnce() {
+        open(); new(""); back(); closed()
+        assertEquals(emptySet<String>(), notes.texts())
+    }
+
     @Test fun turningWhileItIsStoredMakesOneNote() {
-        open(); new("Packliste")
-        slowly { save(); phone.emulateSavedInstanceStateRestore(); compose.mainClock.advanceTimeBy(500) }
+        open(); new("Packliste"); back()
+        slowly { compose.onNodeWithContentDescription("Zurück").performClick(); phone.emulateSavedInstanceStateRestore(); compose.mainClock.advanceTimeBy(500) }
         closed()
         assertEquals(1, notes.book.all().notes.size)
         // and the next page is one of its own
-        new("Zelt"); save(); closed()
+        new("Zelt"); back(); back(); closed()
         assertEquals(setOf("Packliste", "Zelt"), notes.texts())
     }
 
-    @Test fun leavingAsksForWhatIsNotStored() {
-        open(); new("Packliste")
-        back()
-        capture("note-leave", isDialog())
-        // a turn does not answer it
-        phone.emulateSavedInstanceStateRestore(); stage.settle()
-        assertTrue(isAsked())
-        notNow()
-        assertFalse(isAsked()); assertEquals("Packliste", written())
-        back(); compose.onNodeWithTag("leave-save").performClick(); closed()
-        assertEquals(setOf("Packliste"), notes.texts())
-        new("Zelt"); back(); compose.onNodeWithTag("leave-drop").performClick()
-        // at once again: the page that leaves is not the one that opens
-        until { stage.has("library-add") }; compose.onNodeWithTag("library-add").performClick(); stage.settle()
-        assertEquals("", written())
-        back(); assertFalse("nothing on it, nothing to ask", isAsked()); closed()
-        assertEquals(setOf("Packliste"), notes.texts())
+    @Test fun whatCannotBeStoredIsSaidAndAskedAbout() {
+        open(); val id = notes.add("Zelt").single(); edit(id)
+        notes.locked {
+            write(", Lampe"); until { stage.has("note-failed") }
+            capture("note-failed")
+            back(); back(); until { isAsked() }; stage.settle()
+            capture("note-leave", isDialog())
+            // a turn does not answer it
+            phone.emulateSavedInstanceStateRestore(); stage.settle(); assertTrue(isAsked())
+            notNow(); assertFalse(isAsked()); assertTrue(stage.has("note-page"))
+        }
+        tap("Erneut"); until { !stage.has("note-failed") }
+        assertEquals(setOf("Zelt, Lampe", "Alte Notiz"), notes.texts())
     }
 
-    @Test fun whatWasChangedMeanwhileIsNotOverwrittenUnasked() {
+    @Test fun whatIrisChangesMeanwhileIsNotOverwrittenUnasked() {
         open()
         val id = notes.add("Einkauf\nBrot").single()
-        edit(id)
-        notes.book.save(notes.book.all().notes.single(), null, "", "Einkauf\nBrot\nMilch")
-        compose.onNodeWithTag("entry-title").performTextReplacement("Einkauf\nBrot\nEier")
-        save(); until { isAsked() }; stage.settle()
-        capture("note-changed", isDialog())
-        phone.emulateSavedInstanceStateRestore(); stage.settle()
-        compose.onNode(hasText("Milch", substring = true)).assertIsDisplayed()
-        notNow()
-        assertEquals("Einkauf\nBrot\nEier", written()); assertEquals(setOf("Einkauf\nBrot\nMilch"), notes.texts())
-        save(); until { isAsked() }; stage.settle(); compose.onNodeWithTag("changed-both").performClick(); closed()
-        assertEquals(setOf("Einkauf\nBrot\nMilch", "Einkauf\nBrot\nEier"), notes.texts())
+        edit(id); write("\nEier"); until { notes.texts() == setOf("Einkauf\nBrot\nEier") }
+        notes.save(notes.book.note(id), null, "", "Einkauf\nBrot\nMilch"); until { stage.has("note-notice") }
+        capture("note-changed")
+        compose.onNodeWithTag("note-field").assert(SemanticsMatcher.expectValue(SemanticsProperties.Focused, true))
+        write(", Reis"); phone.emulateSavedInstanceStateRestore(); stage.settle()
+        assertEquals("Einkauf\nBrot\nEier, Reis", written()); assertEquals(setOf("Einkauf\nBrot\nMilch"), notes.texts())
+        tap("Meine behalten"); until { notes.texts() == setOf("Einkauf\nBrot\nEier, Reis") }
+        capture("note-kept")
+        tap("Rückgängig"); until { notes.texts() == setOf("Einkauf\nBrot\nMilch") }
+        compose.onNodeWithText("Brot\nMilch", substring = true).assertIsDisplayed()
+        tap("Wiederherstellen"); until { notes.texts() == setOf("Einkauf\nBrot\nEier, Reis") }
+        back(); closed()
+        assertEquals(listOf(id), notes.book.all().notes.map { it.id })
     }
 
-    @Test fun overwritingIsForWhoeverWantsIt() {
-        open()
-        val id = notes.add("Einkauf\nBrot").single()
-        edit(id)
-        notes.book.save(notes.book.all().notes.single(), null, "", "Einkauf\nBrot\nMilch")
-        compose.onNodeWithTag("entry-title").performTextReplacement("Einkauf\nBrot\nEier")
-        save(); until { isAsked() }; stage.settle(); compose.onNodeWithTag("changed-replace").performClick(); closed()
-        assertEquals(listOf(id to "Einkauf\nBrot\nEier"), notes.book.all().notes.map { it.id to it.text })
+    @Test fun theNewVersionTakesThePlaceOfTheOwnOne() {
+        open(); val id = notes.add("Einkauf").single(); edit(id)
+        notes.save(notes.book.note(id), null, "", "Einkauf\nMilch"); until { stage.has("note-notice") }
+        tap("Neue laden"); until { !stage.has("note-notice") && stage.has("note-edit") }
+        compose.onNodeWithText("Einkauf\nMilch").assertIsDisplayed()
+        back(); closed()
+    }
+
+    @Test fun aDeletedNoteIsMadeAgainOrClosed() {
+        open(); edit(notes.add("Zelt").single())
+        notes.shelf.delete(notes.book.all().notes.map { it.id }.toSet()); until { stage.has("note-notice") }
+        capture("note-deleted")
+        tap("Wiederherstellen"); until { !stage.has("note-notice") }
+        assertEquals(setOf("Zelt"), notes.texts())
+        notes.shelf.delete(notes.book.all().notes.map { it.id }.toSet()); until { stage.has("note-notice") }
+        tap("Schließen"); closed()
+        assertEquals(emptySet<String>(), notes.texts())
     }
 }

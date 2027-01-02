@@ -48,6 +48,18 @@ internal class NotesCore(private val context: Context, private val part: CoreWor
         return Answer.Refused(why(answer, changes))
     }
 
+    /**
+     * Carries out [changes] as part of [step], or of a new one when that is null or has been closed. It stays open until [end], so that
+     * all that is written in one go is taken back together. Returns the step and the id of what the first change made, if it made something.
+     */
+    fun write(changes: List<JSONObject>, step: String?, refused: (Refusal) -> Written, done: (step: String, made: String?) -> Written): Written {
+        var answer = send(changes, step, keepOpen = true)
+        if (step != null && !answer.getBoolean("ok") && answer.getString("error") in NoLongerOpen) answer = send(changes, keepOpen = true)
+        return if (answer.getBoolean("ok")) done(answer.getString("step"), answer.getJSONArray("ids").let { if (it.isNull(0)) null else it.getString(0) }) else refused(why(answer, changes))
+    }
+
+    fun end(step: String) { send(emptyList(), step) }
+
     /** The request goes on with the open [step], and leaves it open when [keepOpen]. */
     private fun send(changes: List<JSONObject>, step: String? = null, keepOpen: Boolean = false): JSONObject {
         val request = JSONObject().put("changes", JSONArray(changes)).putOpt("step", step).put("keep_open", keepOpen)
@@ -87,6 +99,7 @@ internal class NotesCore(private val context: Context, private val part: CoreWor
 
     private companion object {
         val Field = Regex("""changes\[(\d+)]\.(\w+)(?:\[(\d+)])?""")
+        val NoLongerOpen = setOf("step_closed", "gone")
         /** The core's own limits (`iris-store`, notes/folder.rs, lists/list.rs and tags.rs). */
         const val FOLDER_MAX = 80
         const val TAG_MAX = 40

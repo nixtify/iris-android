@@ -13,7 +13,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import app.iris.core.CoreBridge
 import app.iris.local.EntryKind
@@ -42,13 +41,16 @@ class V2UiRenderTestNotesTab {
     private val stage by lazy { MenuStage(compose, context) }
 
     @Before fun empty() = notes.clear()
-    @After fun leave() = notes.clear()
+    @After fun clean() = notes.clear()
 
     private fun show() { stage.show(EntryKind.NOTE); until { stage.has("library-content-ready") } }
-    /** An open note that cannot be changed has nothing to save, so there is nothing for the stage to settle on. */
-    private fun until(settled: Boolean = true, what: () -> Boolean) { compose.waitUntil(10_000) { compose.mainClock.advanceTimeBy(50); what() }; if (settled) stage.settle() }
+    private fun until(what: () -> Boolean) { compose.waitUntil(10_000) { compose.mainClock.advanceTimeBy(50); what() }; stage.settle() }
     private fun shown(text: String) = compose.onAllNodes(hasText(text)).fetchSemanticsNodes().any { it.layoutInfo.isPlaced }
-    private fun open(title: String) { tap(title); until { stage.has("entry-save") } }
+    private fun open(title: String) { tap(title); until { stage.has("note-edit") } }
+    private fun new() { compose.onNodeWithTag("library-add").performClick(); until { stage.has("note-field") } }
+    private fun write(tag: String, text: String) { compose.onNodeWithTag(tag).performTextInput(text); compose.waitForIdle() }
+    /** From writing to reading, and from there to the list. */
+    private fun leave() { while (!stage.has("library-content-ready") || stage.has("note-page")) { compose.onNodeWithContentDescription("Zurück").performClick(); stage.settle() } }
     private fun tap(text: String) { compose.onNodeWithText(text).performClick(); compose.waitForIdle() }
     private fun capture(name: String) {
         val dir = File(System.getProperty("iris.screenshotDir")!!); dir.mkdirs()
@@ -58,17 +60,16 @@ class V2UiRenderTestNotesTab {
     @Test fun aNoteIsWrittenNamedAndChanged() {
         show()
         assertTrue(shown("Noch keine Notizen"))
-        compose.onNodeWithTag("library-add").performClick(); stage.settle()
-        compose.onNodeWithTag("entry-title").performTextInput("Packliste\nZelt, Lampe")
+        new(); write("note-field", "Packliste\nZelt, Lampe")
         capture("editor")
-        compose.onNodeWithTag("entry-save").performClick()
-        until { shown("Packliste") }
+        leave(); until { shown("Packliste") }
         assertTrue(shown("Zelt, Lampe"))
         open("Packliste")
-        assertTrue("no title of its own, so the field is empty", shown("Titel (freiwillig)"))
-        compose.onNodeWithTag("note-title").performTextInput("Urlaub")
-        compose.onNodeWithTag("entry-save").performClick()
-        until { stage.has("library-content-ready") && shown("Urlaub") }
+        assertFalse("no title of its own, and the first line is not said twice", stage.has("note-heading"))
+        compose.onNodeWithTag("note-edit").performClick(); until { stage.has("note-title") }
+        assertTrue(shown("Titel (freiwillig)"))
+        write("note-title", "Urlaub")
+        leave(); until { shown("Urlaub") }
         val note = notes.book.all().notes.single()
         assertEquals("Urlaub" to "Packliste\nZelt, Lampe", note.title to note.text)
         capture("list")
@@ -78,25 +79,32 @@ class V2UiRenderTestNotesTab {
         notes.shelf.create(null, "Schule"); notes.add("Packliste")
         show()
         tap("Schule"); until { shown("Hier ist noch nichts") }
-        compose.onNodeWithTag("library-add").performClick(); until { stage.has("entry-save") }
-        compose.onNodeWithTag("entry-title").performTextInput("Termine")
-        compose.onNodeWithTag("entry-save").performClick(); until { stage.has("library-content-ready") && !stage.has("entry-save") && shown("Termine") }
+        new(); write("note-field", "Termine"); leave(); until { shown("Termine") }
         assertEquals("still in the folder", "Schule", compose.onNodeWithTag("page-title").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].single().text)
         open("Termine")
-        compose.onNodeWithTag("note-title").performTextInput("Klasse 10")
         compose.onNodeWithTag("note-pin").performClick()
         until { notes.book.all().notes.first { it.text == "Termine" }.pinned }
         capture("pinned")
-        // what was being written is still there
-        assertTrue(shown("Klasse 10"))
-        compose.onNodeWithTag("entry-save").performClick(); until { shown("Klasse 10") && stage.has("library-content-ready") }
+        leave()
         compose.onNodeWithContentDescription("Angepinnt", useUnmergedTree = true).assertExists()
         compose.onNodeWithTag("page-back").performClick(); until { shown("Packliste") }
     }
 
+    @Test fun anOpenNoteIsMovedAndTagged() {
+        notes.shelf.create(null, "Schule"); val id = notes.add("Termine").single()
+        show(); open("Termine")
+        compose.onNodeWithContentDescription("Mehr").performClick(); tap("Verschieben"); until { shown("Verschieben nach") }
+        capture("note-move")
+        compose.onNode(hasText("Schule") and androidx.compose.ui.test.hasClickAction()).performClick(); until { notes.book.note(id)!!.path == listOf("Schule") && shown("Schule") }
+        assertTrue(shown("1 Notiz nach „Schule“ verschoben"))
+        compose.onNodeWithContentDescription("Mehr").performClick(); tap("Schlagworte"); until { stage.has("name-field") }
+        write("name-field", "Klausur"); compose.onNodeWithTag("finish").performClick(); until { notes.book.note(id)!!.tags == listOf("Klausur") && shown("Klausur") }
+        capture("note-tagged")
+    }
+
     @Test fun turningThePhoneKeepsTheFolder() {
         notes.shelf.create(null, "Schule"); val school = notes.shelf.folders().single().id
-        notes.book.save(null, school, "", "Termine")
+        notes.save(null, school, "", "Termine")
         val phone = androidx.compose.ui.test.junit4.StateRestorationTester(compose)
         stage.kind = EntryKind.NOTE
         phone.setContent { stage.Content() }
@@ -104,10 +112,9 @@ class V2UiRenderTestNotesTab {
         phone.emulateSavedInstanceStateRestore(); until { shown("Termine") }
         assertFalse(shown("Schule") && shown("1 Notiz") && stage.has("library-tabs"))
         // and a note that is being written goes where it was begun
-        compose.onNodeWithTag("library-add").performClick(); until { stage.has("entry-save") }
-        compose.onNodeWithTag("entry-title").performTextInput("Hausaufgaben")
-        phone.emulateSavedInstanceStateRestore(); until { shown("Hausaufgaben") && stage.has("entry-save") }
-        compose.onNodeWithTag("entry-save").performClick(); until { stage.has("library-content-ready") && !stage.has("entry-save") }
+        new(); write("note-field", "Hausaufgaben")
+        phone.emulateSavedInstanceStateRestore(); until { shown("Hausaufgaben") && stage.has("note-page") }
+        leave()
         assertEquals(listOf("Hausaufgaben", "Termine"), notes.shelf.folder(school)!!.notes.map { it.name }.sorted())
     }
 
@@ -122,26 +129,15 @@ class V2UiRenderTestNotesTab {
         assertEquals("Eingang", notes.shelf.folders().single().name)
     }
 
-    @Test fun aTitleThatCannotBeKeepsWhatWasWritten() {
-        show()
-        compose.onNodeWithTag("library-add").performClick(); stage.settle()
-        compose.onNodeWithTag("entry-save").performClick(); stage.settle()
-        assertTrue(shown("Bitte gib einen Text ein."))
-        compose.onNodeWithTag("entry-title").performTextInput("Zelt")
-        compose.onNodeWithTag("note-title").performTextInput("x".repeat(201))
-        compose.onNodeWithTag("entry-save").performClick()
-        until { shown("Der Titel darf höchstens 200 Zeichen haben.") }
-        assertTrue(shown("Zelt"))
-        compose.onNodeWithTag("note-title").performTextReplacement("Kurz")
-        compose.onNodeWithTag("entry-save").performClick()
-        until { shown("Kurz") }
+    @Test fun aTitleIsCutToWhatTheStoreTakes() {
+        show(); new(); write("note-field", "Zelt"); write("note-title", "a\nb" + "x".repeat(300)); leave()
+        assertEquals(("a b" + "x".repeat(197)) to "Zelt", notes.book.all().notes.single().let { it.title to it.text })
     }
 
     @Test fun deletingIsTakenBackAndThatToo() {
         notes.add("Packliste\nZelt, Lampe", "Geschenkideen\nPuzzle")
         show(); open("Packliste")
-        compose.onNodeWithTag("entry-editor").assertExists()
-        compose.onNode(androidx.compose.ui.test.hasContentDescription("Eintrag löschen")).performClick()
+        compose.onNodeWithContentDescription("Mehr").performClick(); tap("Löschen")
         until { shown("Rückgängig") }
         assertFalse(shown("Packliste"))
         tap("Rückgängig"); until { shown("Zurückgenommen") && shown("Packliste") }
@@ -165,8 +161,10 @@ class V2UiRenderTestNotesTab {
             assertTrue(stage.has("notes-access"))
             assertEquals(0, compose.onAllNodesWithTag("library-add").fetchSemanticsNodes().size)
             capture("read-only")
-            tap("Packliste"); until(settled = false) { shown("Packliste\nZelt, Lampe") }
-            assertEquals(0, compose.onAllNodesWithTag("entry-save").fetchSemanticsNodes().size)
+            tap("Packliste"); until { shown("Packliste\nZelt, Lampe") }
+            assertFalse(stage.has("note-edit") || stage.has("note-pin"))
+            tap("Packliste\nZelt, Lampe"); stage.settle()
+            assertFalse(stage.has("note-field"))
         }
     }
 

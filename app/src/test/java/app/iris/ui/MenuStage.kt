@@ -63,12 +63,12 @@ class MenuStage(private val compose: ComposeContentTestRule, context: Applicatio
     fun show(kind: EntryKind = this.kind) { this.kind = kind; compose.setContent { Content() }; settle() }
     fun settle() {
         compose.waitForIdle()
-        compose.waitUntil(20_000) { compose.onAllNodesWithTag("library-content-ready").fetchSemanticsNodes().isNotEmpty() || compose.onAllNodesWithTag("entry-save").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(20_000) { compose.onAllNodesWithTag("library-content-ready").fetchSemanticsNodes().isNotEmpty() || has("entry-save") || has("note-page") }
         compose.mainClock.advanceTimeBy(1500)
         compose.waitForIdle()
     }
     /** A tap on what opens the editor, which comes once the entry was read. */
-    fun edit(entry: String) { compose.onNodeWithTag(entry).performClick(); compose.waitUntil(10_000) { compose.mainClock.advanceTimeBy(50); has("entry-save") }; settle() }
+    fun edit(entry: String) { compose.onNodeWithTag(entry).performClick(); compose.waitUntil(10_000) { compose.mainClock.advanceTimeBy(50); has("entry-save") || has("note-page") }; settle() }
     fun change(what: MenuStage.() -> Unit) { compose.runOnUiThread { what() }; settle() }
     fun tab(kind: EntryKind) { compose.onNodeWithTag("library-tab-${kind.name}").performClick(); settle() }
 

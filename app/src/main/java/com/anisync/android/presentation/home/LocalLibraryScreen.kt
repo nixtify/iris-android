@@ -88,8 +88,8 @@ import app.iris.local.RingObstacle
 import app.iris.local.RingOutcome
 import app.iris.notes.Note
 import app.iris.notes.CoreShelf
-import app.iris.notes.NoteEditor
-import app.iris.notes.NoteSaves
+import app.iris.notes.NotePage
+import app.iris.notes.OpenNotes
 import app.iris.notes.NotesActions
 import app.iris.notes.NotesModel
 import app.iris.notes.NotesView
@@ -272,7 +272,7 @@ fun LocalLibraryScreen(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: (
     LaunchedEffect(changes) { model.reload() }
     // Both outlive a turn of the phone, and end with the menu.
     val browser = viewModel { NotesModel(CoreShelf(context.applicationContext)) }.browser
-    val saves = viewModel { NoteSaves() }
+    val openNotes = viewModel { OpenNotes(CoreShelf(context.applicationContext)) }
     val lists = remember {
         ListsModel(ListBook(context), scope, snackbar, ListsModel.Words(
             messages.deleted, resources.getString(R.string.list_deleted), messages.undo, resources.getString(R.string.notes_undo_late), resources.getString(R.string.notes_gone), messages.storageError,
@@ -337,8 +337,10 @@ fun LocalLibraryScreen(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: (
                     (slideOutHorizontally(slide) { if (forward) -it / 4 else it / 4 } + fadeOut(fade))
             },
             label = "library-page",
+            // what a page has saved is found by this again, also when the page itself was written down without the text of its note
+            contentKey = { it?.key },
         ) { page ->
-            if (page?.kind == EntryKind.NOTE) NoteEditor(page, isOpen = page == editing, browser, saves, statusBar, onClose = { if (editing == page) editing = null }, onFooter = { saveArea = it })
+            if (page?.kind == EntryKind.NOTE) NotePage(page, isOpen = page == editing, browser, openNotes, days, statusBar) { if (editing == page) editing = null }
             else if (page?.kind == EntryKind.LIST_ITEM) ItemEditor(page.item, page.list, lists, statusBar, onClose = { editing = null }, onSaved = { activeList = it; editing = null }, onFooter = { saveArea = it })
             else if (page != null) EntryEditor(
                 page = page,

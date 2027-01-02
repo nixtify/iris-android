@@ -5,7 +5,6 @@ import androidx.test.core.app.ApplicationProvider
 import app.iris.core.CoreWorkspace
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -27,90 +26,93 @@ class NoteBookTest {
     private fun Answer.step() = (this as Answer.Done).step!!
 
     @Test fun aNoteWithoutATitleIsNamedByItsFirstLine() {
-        book.save(null, null, " ", "Packliste\nZelt")
+        notes.save(null, null, " ", "Packliste\nZelt")
         assertEquals("Packliste", one().title)
         assertTrue(one().untitled)
         assertEquals("Zelt", one().rest)
     }
 
     @Test fun aNewFirstLineIsTheNewNameUnlessTheNoteHasOneOfItsOwn() {
-        book.save(null, null, "", "Packliste\nZelt")
-        book.save(one(), null, "", "Packliste Sommer\nZelt")
+        notes.save(null, null, "", "Packliste\nZelt")
+        notes.save(one(), null, "", "Packliste Sommer\nZelt")
         assertEquals("Packliste Sommer", one().title)
-        book.save(one(), null, "Urlaub", one().text)
+        notes.save(one(), null, "Urlaub", one().text)
         assertEquals("Urlaub", one().title)
         assertEquals("Packliste Sommer\nZelt", one().rest)
-        book.save(one(), null, "Urlaub", "Ganz anders")
+        notes.save(one(), null, "Urlaub", "Ganz anders")
         assertEquals("Urlaub", one().title)
     }
 
     @Test fun aLongFirstLineIsCutAfterAWordAndShownWhole() {
-        val line = "Rezept für den Apfelkuchen von neulich mit Zimt und sehr viel Streuseln darauf"
-        book.save(null, null, "", "$line\nMehl")
-        assertEquals("Rezept für den Apfelkuchen von neulich mit Zimt und sehr", one().title)
+        val line = "Rezept für den Apfelkuchen " + "mit Streuseln ".repeat(20).trim()
+        notes.save(null, null, "", "$line\nMehl")
+        assertEquals("Rezept für den Apfelkuchen " + "mit Streuseln ".repeat(12) + "mit", one().title)
         assertEquals(line, one().heading)
         assertEquals("Mehl", one().rest)
     }
 
-    @Test fun savingWithoutAChangeIsNoStep() {
-        book.save(null, null, "", "Packliste\nZelt")
-        assertNull((book.save(one(), null, "", "Packliste\nZelt") as Answer.Done).step)
+    /** As the core names a note that was only spoken. */
+    @Test fun aTitleThatTheCoreMadeIsNoneOfItsOwn() {
+        val line = "Rezept für den Apfelkuchen von neulich mit Zimt und sehr viel Streuseln darauf"
+        notes.save(null, null, "Rezept für den Apfelkuchen von neulich mit Zimt und sehr", "$line\nMehl")
+        assertTrue(one().untitled)
+        assertEquals(line, one().heading)
     }
 
-    @Test fun anotherChangeOfTheSameNoteIsNotOverwritten() {
-        book.save(null, null, "Urlaub", "Zelt")
-        val open = one()
-        book.save(open, null, "Sommerurlaub", "Zelt")
-        book.save(open, null, "Urlaub", "Zelt, Kocher")
-        assertEquals("Sommerurlaub", one().title)
-        assertEquals("Zelt, Kocher", one().text)
+    @Test fun signsOfMarkdownAreNoPartOfATitle() {
+        for ((text, title) in listOf("# Packliste\nZelt" to "Packliste", "- [ ] **Milch** und [Brot](https://example.org)" to "Milch und Brot", "\n\n> Ein Zitat" to "Ein Zitat", "```\nval a = 1\n```" to "val a = 1", "---" to "---", "1. Eins\n2. Zwei" to "Eins")) {
+            assertEquals(title, Note.titleOf(text))
+            val note = (notes.save(null, null, "", text) as Written.Done).note
+            assertTrue(text, note.untitled); assertEquals("", note.ownTitle)
+        }
     }
 
-    @Test fun theSameChangedElsewhereIsAskedAboutFirst() {
-        book.save(null, null, "", "Einkauf\nBrot")
-        val open = one()
-        book.save(open, null, "", "Einkauf\nBrot\nMilch")
-        val answer = book.save(open, null, "", "Einkauf\nBrot\nEier")
-        assertEquals("Einkauf\nBrot\nMilch", (answer as Answer.Changed).now.text)
-        assertEquals("nothing happened yet", "Einkauf\nBrot\nMilch", one().text)
-        assertTrue("the same on both sides is no question", book.save(open, null, "", "Einkauf\nBrot\nMilch") is Answer.Done)
-        assertTrue("nothing written is no question", book.save(open, null, "", open.text) is Answer.Done)
-        assertEquals("Einkauf\nBrot\nMilch", one().text)
-
-        book.save(open, null, "", "Einkauf\nBrot\nEier", Clash.KeepBoth)
-        assertEquals(setOf("Einkauf\nBrot\nMilch", "Einkauf\nBrot\nEier"), book.all().notes.map { it.text }.toSet())
-        book.save(open, null, "", "Einkauf\nBrot\nEier, Reis", Clash.Replace)
-        assertEquals("Einkauf\nBrot\nEier, Reis", book.all().notes.single { it.id == open.id }.text)
+    @Test fun whatIsWrittenInOneGoIsOneStep() {
+        val made = book.begin(null, "Zelt", "Zelt") as Written.Done
+        book.write(made.note.id, null, "Zelt, Kocher", made.step)
+        val last = book.write(made.note.id, "Packliste", "Zelt, Kocher, Lampe", made.step) as Written.Done
+        assertEquals(made.step, last.step)
+        assertEquals("Packliste" to "Zelt, Kocher, Lampe", last.note.title to last.note.text)
+        notes.shelf.end(last.step)
+        // what comes after the end is another step
+        val later = book.write(made.note.id, null, "Alles", made.step) as Written.Done
+        assertTrue(later.step != made.step)
+        notes.shelf.end(later.step)
+        assertTrue(notes.shelf.undo(later.step) is Undone.Back)
+        assertEquals("Zelt, Kocher, Lampe", one().text)
+        assertTrue(notes.shelf.undo(made.step) is Undone.Back)
+        assertEquals(emptyList<Note>(), book.all().notes)
     }
 
-    @Test fun aTitleGivenElsewhereStaysWhenOnlyTheTextWasWritten() {
-        book.save(null, null, "", "Zelt")
-        val open = one()
-        book.save(open, null, "Packliste", "Zelt")
-        assertTrue(book.save(open, null, "", "Zelt, Kocher") is Answer.Done)
-        assertEquals("Packliste" to "Zelt, Kocher", one().title to one().text)
+    @Test fun aDeletedNoteIsMadeAgainWithAllThatBelongsToIt() {
+        notes.shelf.create(null, "Urlaub"); val folder = notes.shelf.folders().single().id
+        val id = (notes.save(null, folder, "Packliste", "Zelt") as Written.Done).note.id
+        notes.shelf.pin(id, true); notes.shelf.tag(setOf(id), setOf("Sommer"), emptySet())
+        val gone = book.note(id)!!
+        assertEquals(folder to listOf("Urlaub"), gone.folder to gone.path)
+        notes.shelf.delete(setOf(id))
+        val back = (book.again(gone) as Written.Done).note
+        assertEquals(gone.copy(id = back.id, created = back.created, modified = back.modified), back)
     }
 
-    @Test fun whatWasWrittenIntoADeletedNoteIsKept() {
-        book.save(null, null, "", "Zelt")
-        val open = one()
-        notes.shelf.delete(setOf(open.id))
-        book.save(open, null, "", "Zelt\nKocher")
-        assertEquals("Zelt\nKocher", one().text)
+    @Test fun aNoteThatIsGoneCannotBeWritten() {
+        val id = notes.add("Zelt").single()
+        notes.shelf.delete(setOf(id))
+        assertEquals(Written.Refused(Refusal.Gone), book.write(id, null, "Zelt, Kocher", null))
     }
 
     @Test fun aNewNoteGoesIntoItsFolderOrToTheTopWhenThatIsGone() {
         notes.shelf.create(null, "Schule")
         val school = notes.shelf.folders().single().id
-        book.save(null, school, "", "Zelt")
+        notes.save(null, school, "", "Zelt")
         assertEquals("Zelt", notes.shelf.folder(school)!!.notes.single().name)
         notes.shelf.delete(setOf(school))
-        book.save(null, school, "", "Lampe")
+        notes.save(null, school, "", "Lampe")
         assertEquals("Lampe", notes.shelf.folder(null)!!.notes.single().name)
     }
 
     @Test fun deletingAndItsUndoCanBothBeTakenBack() {
-        book.save(null, null, "Urlaub", "Zelt")
+        notes.save(null, null, "Urlaub", "Zelt")
         val gone = notes.shelf.delete(setOf(one().id)).step()
         assertEquals(emptyList<Note>(), book.all().notes)
         val back = notes.shelf.undo(gone) as Undone.Back
@@ -121,36 +123,36 @@ class NoteBookTest {
     }
 
     @Test fun anUndoThatComesTooLateChangesNothing() {
-        book.save(null, null, "", "Zelt")
-        val step = book.save(one(), null, "", "Zelt, Kocher").step()
-        book.save(one(), null, "", "Zelt, Kocher, Lampe")
+        notes.save(null, null, "", "Zelt")
+        val step = (notes.save(one(), null, "", "Zelt, Kocher") as Written.Done).step
+        notes.save(one(), null, "", "Zelt, Kocher, Lampe")
         assertEquals(Undone.Late, notes.shelf.undo(step))
         assertEquals("Zelt, Kocher, Lampe", one().text)
     }
 
     @Test fun titlesThatCannotBeAreRefusedWithTheirReason() {
-        assertEquals(Answer.Refused(Refusal.TitleTooLong), book.save(null, null, "x".repeat(201), "Zelt"))
-        assertEquals(Answer.Refused(Refusal.TitleUnusable), book.save(null, null, "a\u202Eb", "Zelt"))
+        assertEquals(Written.Refused(Refusal.TitleTooLong), book.begin(null, "x".repeat(201), "Zelt"))
+        assertEquals(Written.Refused(Refusal.TitleUnusable), book.begin(null, "a\u202Eb", "Zelt"))
         assertEquals(emptyList<Note>(), book.all().notes)
     }
 
     /** Pasted text that was cut may end with half an emoji. */
     @Test fun halfACharacterIsStoredAsUnreadable() {
-        assertTrue(book.save(null, null, "Titel \uD83D", "Text 👍 \uDC4D") is Answer.Done)
+        assertTrue(notes.save(null, null, "Titel \uD83D", "Text 👍 \uDC4D") is Written.Done)
         assertEquals("Titel \uFFFD" to "Text 👍 \uFFFD", one().title to one().text)
-        assertTrue(book.save(one(), null, one().title, "Mehr \uD83D") is Answer.Done)
+        assertTrue(notes.save(one(), null, one().title, "Mehr \uD83D") is Written.Done)
         assertEquals("Mehr \uFFFD", one().text)
     }
 
     @Test fun aTextOfAnyLengthIsKeptWhole() {
         val text = "Zeile mit „Umlauten“ äöü\n".repeat(4_000)
-        book.save(null, null, "", text)
+        notes.save(null, null, "", text)
         assertEquals(text, one().text)
     }
 
     @Test fun everyChangeIsHeard() {
         val before = CoreWorkspace.changes.value
-        book.save(null, null, "", "Zelt")
+        notes.save(null, null, "", "Zelt")
         assertTrue(CoreWorkspace.changes.value > before)
     }
 }

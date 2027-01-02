@@ -433,12 +433,15 @@ class V2UiRenderTest {
             capture("narrow-large-${target.name.lowercase()}", compose.onNodeWithTag("library-window"))
             compose.waitUntil(5000) { compose.onAllNodesWithTag("library-add").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag("library-add").performClick()
-            val save = compose.onNodeWithTag("entry-save")
+            // a note saves itself: at its upper end stands "Done"
+            val end = if (target == EntryKind.NOTE) "note-done" else "entry-save"
+            compose.waitUntil(5000) { compose.onAllNodesWithTag(end).fetchSemanticsNodes().isNotEmpty() }
+            val save = compose.onNodeWithTag(end)
             val cancel = compose.onNodeWithContentDescription(context.getString(R.string.local_back))
             save.assertIsDisplayed(); cancel.assertIsDisplayed()
             capture("narrow-editor-${target.name.lowercase()}", compose.onNodeWithTag("library-window"))
             assertFalse(save.fetchSemanticsNode().boundsInRoot.overlaps(cancel.fetchSemanticsNode().boundsInRoot))
-            if (target != EntryKind.TIMER) {
+            if (target == EntryKind.REMINDER || target == EntryKind.LIST_ITEM) {
                 save.performClick()
                 compose.onNodeWithText(context.getString(R.string.local_required)).assertIsDisplayed()
             }

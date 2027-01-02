@@ -97,7 +97,7 @@ internal fun NoteHitRow(hit: NoteHit, i: Int, n: Int, onOpen: () -> Unit) = Line
 
 /** A small symbol with a word behind it. [means] is what TalkBack says for the symbol. */
 @Composable
-private fun Small(icon: ImageVector, means: String, text: String, color: Color) = Row(verticalAlignment = Alignment.CenterVertically) {
+internal fun Small(icon: ImageVector, means: String, text: String, color: Color) = Row(verticalAlignment = Alignment.CenterVertically) {
     Icon(icon, means, Modifier.padding(end = 4.dp).size(16.dp), tint = color)
     Text(text, color = color, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }

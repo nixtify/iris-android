@@ -45,7 +45,10 @@ internal class CoreShelf(private val context: Context) : NoteShelf {
     }
 
     override fun note(id: String): Note? = book.note(id)
-    override fun save(before: Note?, folder: String?, title: String, text: String, clash: Clash): Answer = book.save(before, folder, title, text, clash)
+    override fun begin(folder: String?, title: String, text: String): Written = book.begin(folder, title, text)
+    override fun write(id: String, title: String?, text: String?, step: String?): Written = book.write(id, title, text, step)
+    override fun again(note: Note): Written = book.again(note)
+    override fun end(step: String) = core.end(step)
 
     override fun search(query: String): Found<NoteHit> {
         val found = core.ask(query("search", "text" to query))

@@ -76,10 +76,22 @@
     <string name="note_leave">Änderungen speichern?</string>
     <string name="note_leave_why">Was du hier geschrieben hast, ist noch nicht gespeichert.</string>
     <string name="note_drop">Verwerfen</string>
-    <string name="note_changed">Diese Notiz wurde inzwischen geändert</string>
-    <string name="note_changed_why">Seit du sie geöffnet hast, wurde sie an anderer Stelle geändert, zum Beispiel von Iris. Gespeichert ist jetzt:</string>
-    <string name="note_keep_both">Beide behalten</string>
-    <string name="note_replace">Überschreiben</string>
+    <!-- On the page of a note: whether what is typed is stored, and what somebody else did to it meanwhile. -->
+    <string name="note_edit">Bearbeiten</string>
+    <string name="note_done">Fertig</string>
+    <string name="note_saved">Gespeichert</string>
+    <string name="note_saving">Speichert …</string>
+    <string name="note_not_saved">Nicht gespeichert</string>
+    <string name="note_again">Erneut</string>
+    <string name="note_elsewhere">Iris hat diese Notiz gerade geändert.</string>
+    <string name="note_keep_mine">Meine behalten</string>
+    <string name="note_load_new">Neue laden</string>
+    <string name="note_deleted">Diese Notiz wurde gelöscht.</string>
+    <string name="note_restore">Wiederherstellen</string>
+    <string name="note_close">Schließen</string>
+    <string name="note_kept">Deine Fassung behalten</string>
+    <string name="note_loaded">Neue Fassung geladen</string>
+    <!-- After something was taken back. -->
     <string name="note_undone">Zurückgenommen</string>
     <string name="note_undone_without">Zurückgenommen, ohne: %1$s</string>
     <string name="note_redo">Wiederherstellen</string>

@@ -1,19 +1,24 @@
 package app.iris.ui
 
 import android.app.Application
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import app.iris.local.EntryKind
 import app.iris.local.LocalEntry
@@ -91,33 +96,38 @@ class V2UiRenderTestTurned {
     }
 
     @Test fun aNote() {
-        open(EntryKind.NOTE)
-        write("note-title", "Regal"); write("entry-title", "80 breit, 30 tief")
+        open(EntryKind.NOTE); until { stage.has("note-field") }
+        write("note-field", "80 breit, 30 tief"); type("note-title", "Regal")
         turn()
-        assertEquals("Regal" to "80 breit, 30 tief", written("note-title") to written("entry-title"))
-        compose.onNodeWithContentDescription("Zurück").performClick(); stage.settle()
-        compose.onNodeWithTag("leave-drop").performClick(); stage.settle()
-        turn()
-        assertTrue("closed stays closed", stage.has("library-add") && stage.notes.texts().isEmpty())
+        assertEquals("Regal" to "80 breit, 30 tief", written("note-title") to written("note-field"))
+        // the first time for reading, the second for the list
+        repeat(2) { compose.onNodeWithContentDescription("Zurück").performClick(); stage.settle() }
+        until { stage.has("library-add") }; turn()
+        assertTrue("closed stays closed", stage.has("library-add"))
+        assertEquals("one note, not two", listOf("Regal" to "80 breit, 30 tief"), stage.notes.book.all().notes.map { it.title to it.text })
     }
 
     /** Also one that is far too long for the saved state of a page. */
     @Test fun aNoteThatIsChanged() {
-        for (long in listOf("", "\n" + "Zeile um Zeile. ".repeat(60_000))) {
-            val id = stage.notes.add("Regal\n80 breit$long").single()
+        for (long in listOf("", "\n" + "Zeile um Zeile.\n".repeat(30_000))) {
+            val id = stage.notes.add("80 breit$long").single()
             if (long.isEmpty()) open(EntryKind.NOTE) { edit(id) } else edit(id)
-            write("entry-title", "Regal\n90 breit$long")
+            until { compose.onAllNodesWithText("80 breit", substring = true).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("80 breit", substring = true).performTouchInput { click(Offset(1f, 10f)) }; until { stage.has("note-field") }
+            type("note-field", "Regal ")
             turn()
-            assertEquals("Regal\n90 breit$long", written("entry-title"))
-            compose.onNodeWithTag("entry-save").performClick()
-            compose.waitUntil(20_000) { compose.mainClock.advanceTimeBy(50); !stage.has("entry-save") }
-            assertEquals("the same one, not a second", listOf(id to "Regal\n90 breit$long"), stage.notes.book.all().notes.map { it.id to it.text })
+            assertTrue(written("note-field").startsWith("Regal 80 breit"))
+            until { stage.notes.book.note(id)!!.text == "Regal 80 breit$long" }
+            // a long text takes a moment until it can be read again
+            compose.onNodeWithContentDescription("Zurück").performClick(); until { stage.has("note-edit") }
+            compose.onNodeWithContentDescription("Zurück").performClick(); until { stage.has("library-add") }
+            assertEquals("the same one, not a second", listOf(id), stage.notes.book.all().notes.map { it.id })
             stage.notes.clear()
         }
     }
+    private fun type(tag: String, text: String) { compose.onNodeWithTag(tag).performTextInput(text); compose.waitForIdle() }
+    private fun until(what: () -> Boolean) { compose.waitUntil(30_000) { compose.mainClock.advanceTimeBy(50); compose.waitForIdle(); what() }; compose.waitForIdle() }
     private fun edit(id: String) {
-        compose.waitUntil(20_000) { compose.mainClock.advanceTimeBy(50); stage.has("entry-$id") }
-        compose.onNodeWithTag("entry-$id").performClick()
-        compose.waitUntil(20_000) { compose.mainClock.advanceTimeBy(50); stage.has("entry-save") }
+        until { stage.has("entry-$id") }; compose.onNodeWithTag("entry-$id").performClick(); until { stage.has("note-page") && !stage.has("library-add") }
     }
 }

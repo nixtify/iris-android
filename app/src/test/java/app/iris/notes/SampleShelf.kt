@@ -78,7 +78,12 @@ internal class SampleShelf(private val asked: (String) -> Unit = {}) : NoteShelf
         return Undone.Back(last, emptyList())
     }
     override fun pin(note: String, pinned: Boolean) = step("pin $note $pinned") { notes.replaceAll { (dir, n) -> dir to if (n.id == note) n.copy(pinned = pinned) else n }; null }
-    override fun save(before: Note?, folder: String?, title: String, text: String, clash: Clash) = step("save ${before?.id} in $folder") { note("new$states", folder, title, text); null }
+    private fun written(id: String, asked: String, what: () -> Unit): Written { step(asked) { what(); null }; return Written.Done(checkNotNull(note(id)), last) }
+    override fun begin(folder: String?, title: String, text: String) = "new$states".let { id -> written(id, "begin in $folder") { note(id, folder, title, text) } }
+    override fun write(id: String, title: String?, text: String?, step: String?) =
+        written(id, "write $id") { notes.replaceAll { (dir, n) -> dir to if (n.id == id) n.copy(name = title ?: n.name, preview = text ?: n.preview) else n } }
+    override fun again(note: Note) = "new$states".let { id -> written(id, "again ${note.id}") { note(id, note.folder, note.title, note.text, pinned = note.pinned, tags = note.tags.toTypedArray()) } }
+    override fun end(step: String) { asked("end $step") }
     override fun note(id: String): Note? = notes.firstOrNull { it.second.id == id }?.second?.let { Note(id, it.name, it.preview, it.created, it.modified, it.pinned, it.tags) }
 
     fun remove(id: String) { notes.removeAll { it.second.id == id }; dirs.removeAll { it.id == id } }
