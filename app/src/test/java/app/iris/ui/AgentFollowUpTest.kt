@@ -6,9 +6,8 @@ import app.iris.agent.AgentSettings.Mode
 import app.iris.agent.AiMode
 import app.iris.agent.FakeModel
 import app.iris.assistant.Assistant
-import java.time.LocalDate
-import java.time.ZoneId
-import java.util.Locale
+import app.iris.history.KeptHistory
+import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
@@ -21,6 +20,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.stypox.dicio.iris.weather.WeatherStore
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.Locale
 
 /** "Und übermorgen?": in "Balanced" whoever answered last answers this too. The model never saw what the phone said. */
 @RunWith(RobolectricTestRunner::class)
@@ -76,6 +78,8 @@ class AgentFollowUpTest {
     @Test fun inTheOtherModesTheModelLooksForItself() {
         for (mode in listOf(Mode.ONLY_AI, Mode.MOSTLY_AI, Mode.AI_FIRST)) {
             assistant = Assistant(context)
+            // what an earlier round said would be told as well
+            runBlocking { KeptHistory.of(context).deleteAll() }
             AiMode.choose(context, Mode.BALANCED)
             val tomorrow = assistant.say("Wie wird das Wetter morgen?")
             assertEquals("$mode", 0, asked())

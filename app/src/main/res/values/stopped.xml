@@ -45,6 +45,7 @@
     <string name="done_note_change">Note changed</string>
     <string name="done_note_move">Note moved</string>
     <string name="done_note_delete">Note deleted</string>
+    <string name="done_note_merge">Notes merged</string>
     <string name="done_folder_create">Folder created</string>
     <string name="done_folder_change">Folder changed</string>
     <string name="done_folder_delete">Folder deleted</string>

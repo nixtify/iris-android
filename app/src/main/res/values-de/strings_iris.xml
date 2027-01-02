@@ -270,4 +270,11 @@
     <string name="onb_done_notifications">Benachrichtigungen und Timer</string>
     <string name="onb_done_call">Direkt anrufen</string>
     <string name="onb_done_ai">Online-KI</string>
+    <string name="memory_section_history">Gespräche</string>
+    <string name="memory_history_desc">Was du und Iris gesagt habt, bleibt nur auf diesem Handy gespeichert.</string>
+    <string name="memory_history_delete">Alle Gespräche löschen</string>
+    <string name="memory_history_delete_title">Alle Gespräche löschen?</string>
+    <string name="memory_history_delete_message">Alles, was du und Iris gesagt habt, wird von diesem Handy gelöscht. Das lässt sich nicht rückgängig machen. Was Iris sich über dich gemerkt hat, bleibt.</string>
+    <string name="memory_history_deleted">Alle Gespräche wurden gelöscht.</string>
+    <string name="memory_history_delete_failed">Das hat nicht geklappt. Es wurde nichts gelöscht.</string>
 </resources>
