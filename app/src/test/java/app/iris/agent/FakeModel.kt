@@ -80,6 +80,8 @@ internal class FakeModel(private val context: Context) {
     }
 
     /** The model says [text]. */
+    /** [meanwhile] happens while the model works on the answer. */
+    fun says(text: String, meanwhile: () -> Unit) = then { meanwhile(); stream(it, JSONObject().put("content", text), "stop") }
     fun says(text: String) = then { stream(it, JSONObject().put("content", text), "stop") }
 
     /** The model writes its answer piece by piece, as the test tells the returned [Pen]. */

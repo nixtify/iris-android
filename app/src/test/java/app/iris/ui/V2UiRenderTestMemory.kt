@@ -137,6 +137,16 @@ class V2UiRenderTestMemory {
         assertEquals("the log quotes what was said", 0, ConversationLog.read(context).size)
     }
 
+    @Test @Config(qualifiers = "de-rDE-w320dp-h640dp-xhdpi") fun theHistoryIsSwitchedOffAndSaysWhatStays() {
+        open(fontScale = 1.6f, dark = true)
+        compose.onNodeWithText("Verlauf speichern").performScrollTo(); settle()
+        picture("memory-history-on-small")
+        compose.onNodeWithText("Verlauf speichern").performClick(); settle()
+        assertEquals(false, KeptHistory.of(context).saves)
+        compose.onNodeWithText("Was schon gespeichert ist, bleibt", substring = true).performScrollTo().assertIsDisplayed(); settle()
+        picture("memory-history-off-small")
+    }
+
     @Test fun aButtonDeletesWithoutSwiping() {
         fill(); open()
         compose.onNodeWithContentDescription("„fact_3: Fakt 3“ löschen").performScrollTo().performClick(); settle()

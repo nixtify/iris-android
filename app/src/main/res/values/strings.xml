@@ -436,6 +436,8 @@
     <string name="onb_done_ai">Online AI</string>
     <string name="memory_section_history">Conversations</string>
     <string name="memory_history_desc">What you and Iris said is kept on this phone only.</string>
+    <string name="memory_history_save">Keep conversations</string>
+    <string name="memory_history_off">A conversation is gone when the app closes. What was kept before stays until you delete it.</string>
     <string name="memory_history_delete">Delete all conversations</string>
     <string name="memory_history_delete_title">Delete all conversations?</string>
     <string name="memory_history_delete_message">Everything you and Iris said is deleted from this phone. This cannot be undone. What Iris remembers about you stays.</string>
