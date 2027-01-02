@@ -83,6 +83,13 @@ internal class Answers(
     /** Counts what the user does with Iris. An answer that begins later than something newer is not read aloud any more. */
     private var doings = 0
     fun newDoing() { doings++ }
+    /** Stays the same as long as the user has done nothing new. */
+    val doing: Int get() = doings
+
+    /** Waits until all Iris is at is answered and read. */
+    suspend fun finished() {
+        while (true) (main?.takeIf { it.isActive } ?: ticks.values.firstOrNull { it.isActive } ?: return).join()
+    }
 
     /** Readings of the last sentence Iris was not sure about. */
     var suggestions by mutableStateOf<List<Clarifier.Offer>>(emptyList())
@@ -285,9 +292,9 @@ internal class Answers(
      * what came of it. It is read when nothing newer is there and [mayRead]; then comes [afterwards]. [ticked] runs before any of that
      * begins, and not at all where there was nothing to tick.
      */
-    fun confirm(id: String, talks: Boolean, mayRead: () -> Boolean, ticked: () -> Unit, afterwards: () -> Unit) {
+    fun confirm(id: String, talks: Boolean, mayRead: () -> Boolean, ticked: () -> Unit, afterwards: () -> Unit): Job? {
         val written = AgentText()
-        val tick = assistant.confirm(id, written) ?: return
+        val tick = assistant.confirm(id, written) ?: return null
         ticked()
         val before = main
         lateinit var answer: Answer
@@ -296,7 +303,7 @@ internal class Answers(
         val shown = answer.lines
         fun appear() = shown.appear(mine?.lines?.current)
         underway += answer
-        ticks[answer] = scope.launch {
+        val job = scope.launch {
             // seen as soon as it is there, but heard only after what is being read, and not over something newer
             val reading = launch { aloud.run() }
             // until the action is carried out, the panel says that it will be
@@ -316,6 +323,9 @@ internal class Answers(
             reading.join()
             if (doings == answer.doing) afterwards()
         }
+        // a job that was over at once has taken itself out already
+        if (answer in underway) ticks[answer] = job
+        return job
     }
 
     private companion object { const val MIN_THINKING_MS = 700L }

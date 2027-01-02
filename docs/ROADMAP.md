@@ -62,6 +62,7 @@ hier ein.
 | Streaming im Chat (A1) | die Antwort wächst in ihrer Zeile, während das Modell schreibt, im Chat und im Assistentenfenster; vorgelesen wird sie Satz für Satz schon dabei, und was gesprochen wurde, bleibt stehen. Noch offen: wie es auf einem Handy klingt, und ob ein Modell sein Denken als normalen Text schickt (erster echter Lauf) |
 | Ereignisstrom und Vorab-Satz (B1, B2, 1.9) | der Core meldet der App jeden Satz und jeden Schritt einzeln. Ein Satz vor der Arbeit bleibt als eigene Blase stehen und wird gleich gesprochen, darunter dreht sich der Kringel mit dem Wort des Schritts aus dem Core, die Antwort kommt zuletzt. Höchstens vier Zwischensätze je Zug. Endet die Antwort mit einer Frage, geht nach einer gesprochenen Bitte das Mikrofon wieder auf. Nicht gemessen: ob das echte Modell das Maß hält (erster echter Lauf) |
 | Dazwischenreden und Stopp (B3, 1.10) | was du schreibst oder sagst, während Iris arbeitet, gehört noch zu diesem Zug: Aktionen, die noch nicht begonnen haben, laufen dann nicht mehr, und das Modell entscheidet neu. Ist das Feld leer, wird Senden zu Stopp; ein gesagtes "Stopp" wirkt genauso. Eine laufende Aktion wird fertig, eine Abfrage endet sofort, danach beginnt nichts mehr. Iris sagt, was erledigt ist; fehlt ihr Text, zeigt die App es als kurze Liste. Das Mikrofon hält nur das Vorlesen an. Nicht gemessen: wie das echte Modell mit Einwürfen umgeht (erster echter Lauf) |
+| Gespräch ohne Hände (K1) | ein Knopf neben dem leeren Textfeld, danach hört Iris nach jeder Antwort wieder zu, bis man beendet, sich verabschiedet, 10 Minuten schweigt oder die App verlässt. Das Mikrofon schaltet stumm, "Jetzt senden" schickt die erkannten Wörter auch dann, wenn der Erkenner nicht mehr antwortet. Mit einem nachgestellten Erkenner getestet, auf keinem Gerät geprüft. Reinreden per Stimme kommt mit K3 |
 | Modi in den Einstellungen (Paket 0.7) | vier Modi zur Auswahl, Standard "Nur KI"; wer den alten Regler je bewegt hat, behält seine Wahl. Ohne Verbindung steht ein Hinweis über der Antwort des Handys, ein Fehler führt zur Einstellung. Standardmodell bei Venice ist `qwen-4-35b-a3b`, solange der Katalog es führt. Noch offen: ob "Und übermorgen?" nach einer Antwort des Handys mit einem echten Modell zuverlässig klappt; bis dahin bleibt es in "Ausgewogen" beim Handy |
 | Mehrere Tool-Aufrufe pro Runde (A2) | im Core (#20), lesende Aktionen laufen gleichzeitig, und in der App; ob ein echtes Modell seine Aufrufe bündelt, zeigt erst ein Lauf mit Schlüssel |
 | Modelle, die nur reden (Lumo, Ende-zu-Ende-verschlüsselte, solche ohne Tools) | das Handy antwortet, Gespräch und Wissensfragen gehen nach den Schaltern in den Einstellungen an das Modell; handeln können sie nicht |
@@ -190,6 +191,24 @@ Ein Zug ist kein Paar aus Frage und Antwort mehr, sondern ein Strom von Ereignis
 - B5. **Sprach-tauglich von Anfang an.** `say`-Ereignisse sind ganze Sätze, damit eine Sprachausgabe sie einzeln
   sprechen kann, sobald sie da sind.
 - Kein zweites Modell, das plaudert, während das erste arbeitet (Grundsatz 4).
+
+### K. Gespräch ohne Hände (Android, Teile im Core)
+
+Mikrofon einmal an, dann dauerhaft reden, ohne Senden und ohne Tippen; stumm schalten und "Jetzt senden" bleiben.
+Iris bringt keine eigene Spracherkennung mit: Der Erkenner des Handys bekommt ab K2 das Audio von Iris, und Iris
+entscheidet, was er hört und wann ein Satz zu Ende ist.
+
+- K1. **Gesprächsschleife.** Nach jeder Antwort hört Iris wieder zu; Mikrofon stumm, Jetzt senden, Beenden.
+- K2. **Eigenes Mikrofon.** Echo- und Rauschunterdrückung, Satzende nach Pegel, leises Gerede daneben zählt nicht;
+  eine Probe zeigt, was Handy und Erkenner können.
+- K3. **Reinreden** während Iris spricht.
+- K4. **Kurze Reaktionen** ("mhm") starten keinen Auftrag; der Core merkt, bis wohin die Antwort gehört wurde.
+- K5. **Gesprächston** und Umgang mit Gerede anderer im erkannten Text.
+- K6. **Bildschirm aus, Headset**, Vordergrunddienst mit Benachrichtigung, Akkuverbrauch gemessen.
+- K7. **Stimmprofil** auf dem Gerät sortiert fremde Stimmen aus. Kein Ausweis: Bestätigungen bleiben.
+- K8. Satzende nach Klang, nur wenn K2 nicht reicht.
+
+Nicht sicher trennbar: zwei Leute, die gleichzeitig und ähnlich laut sprechen.
 
 ### C. Persönlichkeit (Core-Daten, Android-UI)
 
@@ -412,7 +431,7 @@ sich die Haltung von Anfang an in engen Grenzen entwickelt.
 
 - Avatar: ein 3D-Modell (VRM) in der App und auf dem Desktop, das auf Stimmung und Sprechen reagiert. Die Felder dafür
   (Stimmung, Stimme, Avatar-Datei im Charakter-Paket) sind ab Phase 1 vorgesehen, gebaut wird es nicht.
-- Stimme mit Gefühl, Zuhören ohne Taste, Unterbrechen beim Sprechen.
+- Stimme mit Gefühl, Weckwort.
 - Anime-Charakter-Pakete.
 - Desktop (OpenCode als Modellschicht, Iris-Fähigkeiten als MCP-Server), Iris selbst als MCP-Server.
 - Routinen und Zusammenfassungen ohne Anfrage.

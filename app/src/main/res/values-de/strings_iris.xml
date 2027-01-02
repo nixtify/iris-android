@@ -259,6 +259,14 @@
         <item quantity="other">%d Stunden wurden nicht gesendet und fehlen.</item>
     </plurals>
     <string name="home_send_now">Jetzt senden, was ich gesagt habe</string>
+    <string name="home_conversation_start">Gespräch starten</string>
+    <string name="home_conversation_end">Gespräch beenden</string>
+    <string name="home_conversation_answering">Tippen zum Unterbrechen</string>
+    <string name="home_conversation_muted">Mikrofon aus</string>
+    <string name="home_conversation_held">Wartet, bis es still ist</string>
+    <string name="home_conversation_first">Was du sagst, geht an deine Spracherkennung (%1$s). Das Mikrofon bleibt offen, bis du das Gespräch beendest.</string>
+    <string name="home_conversation_begin">Starten</string>
+    <string name="home_mic_muted">Mikrofon aus, zum Sprechen antippen</string>
     <string name="untis_no_results">Keine Schule gefunden.</string>
     <string name="untis_none_chosen">Noch keine Schule gewählt.</string>
     <string name="untis_chosen">%1$s · %2$s</string>

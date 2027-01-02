@@ -9,11 +9,13 @@ import app.iris.ui.chat.Answers
 import app.iris.ui.preview.PanelQuestion
 import app.iris.voice.SpeechInput
 import app.iris.voice.SttEvent
+import app.iris.voice.conversation.Conversation
 import androidx.lifecycle.viewModelScope
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -35,7 +37,9 @@ class HomeViewModel @Inject constructor(
     history: app.iris.history.ChatHistory = app.iris.history.NoHistory,
     private val topics: app.iris.history.Topics = app.iris.history.NoTopics,
 ) : ViewModel() {
-    private val focus = app.iris.voice.ListenFocus(appContext)
+    private val focus = app.iris.voice.ListenFocus(appContext, lost = ::giveWay, interrupted = ::hold, back = ::release)
+    /** A conversation without hands: started once, Iris listens again after every answer. */
+    val conversation = Conversation({ appContext.resources.getStringArray(com.anisync.android.R.array.conversation_farewells).toList() }, android.os.SystemClock::elapsedRealtime)
     /** Tells the assistant, which the chat and the assistant window share, which of them speaks. */
     private val window = Any()
     private val answers = Answers(viewModelScope, assistant, voice, window) { settings.clarificationClouds.value }
@@ -76,12 +80,18 @@ class HomeViewModel @Inject constructor(
         voiceErrorHandler = onProblem
         answers.newDoing()
         dismissSuggestions()
+        // In a conversation the microphone button mutes and unmutes; only its own button (or a goodbye) ends it.
+        if (conversation.isOn && (_listening.value || _voiceSession.value)) {
+            mute()
+            return
+        }
         if (_listening.value) {
             // Tapping while she listens ends the voice conversation.
             stopVoice()
             return
         }
         if (!speech.isReady()) {
+            endTalk()
             onProblem(ListenProblem.NoRecognizer)
             return
         }
@@ -89,12 +99,73 @@ class HomeViewModel @Inject constructor(
         val previous = listenJob
         if (!answers.working) answers.end()
         answers.silence()
+        conversation.unmute()
+        // a tap while something else speaks: the user wants to speak anyway, with the focus asked for anew
+        if (conversation.isHeld) { conversation.release(); focus.give() }
         // Voice mode has priority over typing: whatever was typed is dropped.
         draft = ""
         listenJob = viewModelScope.launch {
             previous?.cancelAndJoin()
             runVoice(onProblem)
         }
+    }
+
+    /** The button beside the empty text field: from now on Iris listens again after every answer. */
+    fun startConversation(onProblem: (ListenProblem) -> Unit) {
+        conversation.start()
+        toggleListening(onProblem)
+    }
+
+    /** ✕: she is silent from here on, also about what she is still at. What changes something is finished; the stop button ends that. */
+    fun endConversation() { answers.newDoing(); stopVoice(); answers.silence() }
+
+    /** What was half said is dropped; the conversation and a question she asked stay. */
+    private fun mute() {
+        conversation.mute()
+        closeMicrophone()
+        answers.speakAgain()
+        focus.give()
+        _heard.value = ""
+    }
+
+    private fun endTalk() {
+        conversation.end()
+        focus.give()
+    }
+
+    /** Listens for what comes next, unless that is already under way or has to wait. */
+    private fun listenAgain() {
+        val problem = voiceErrorHandler ?: return
+        if (conversation.isTicking || conversation.isMuted || conversation.isHeld || listenJob?.isActive == true) return
+        val previous = listenJob
+        // a listening that was just cancelled clears its state first, or it would clear that of the new one
+        listenJob = viewModelScope.launch { previous?.join(); runVoice(problem) }
+    }
+
+    /** A call, an alarm or navigation speaks: nothing of it may arrive as a request. */
+    private fun hold() {
+        if (!conversation.isOn) return
+        conversation.hold()
+        if (_listening.value || _voiceSession.value) closeMicrophone()
+    }
+
+    private fun release() {
+        if (!conversation.isHeld) return
+        conversation.release()
+        listenAgain()
+    }
+
+    /** Stops listening without ending the conversation or closing a question. */
+    private fun closeMicrophone() {
+        listenJob?.cancel(); speech.stop(); _listening.value = false; _voiceSession.value = false
+    }
+
+    /** Something else took the speaker: the conversation ends after the answer, or at once when Iris only listens. */
+    private fun giveWay() {
+        if (!conversation.isOn) return
+        app.iris.log.IrisLog.d("Speech", "another app took the speaker, the conversation ends")
+        conversation.closeAfterAnswer()
+        if (_listening.value || _voiceSession.value) { closeMicrophone(); endTalk() }
     }
 
     /** The words captured when "send now" was pressed; read once when the recogniser has stopped, so late callbacks cannot send twice. */
@@ -117,6 +188,7 @@ class HomeViewModel @Inject constructor(
         // a question that came while the microphone was already open has neither been read out nor waited for
         val unheard = _listening.value && listensWithoutQuestion
         speech.stop(); listenJob?.cancel()
+        endTalk()
         _listening.value = false; _voiceSession.value = false
         if (answers.working) { answers.speakAgain(); return }
         voice.stop(); answers.end()
@@ -136,6 +208,8 @@ class HomeViewModel @Inject constructor(
                 listensWithoutQuestion = !assistant.awaitingAnswer
                 app.iris.log.IrisLog.d("Speech", "listen start")
                 var finalText: String? = null
+                var failure: ListenProblem? = null
+                val began = android.os.SystemClock.elapsedRealtime()
                 var partials = 0 // for the log only: tells a missing preview (no partials) from a lost one
                 sendNowText = null
                 try {
@@ -149,17 +223,18 @@ class HomeViewModel @Inject constructor(
                                 if (event.text.isNotBlank()) { finalText = event.text; _heard.value = event.text } // shown even when the engine sent no partials
                                 speech.stop()
                             }
-                            SttEvent.NoSpeech -> onProblem(ListenProblem.NoSpeech)
-                            is SttEvent.Error -> onProblem(ListenProblem.Failed(event.message))
+                            // in a conversation a pause is nothing to report: she goes on listening
+                            SttEvent.NoSpeech -> if (!conversation.isOn) onProblem(ListenProblem.NoSpeech)
+                            is SttEvent.Error -> failure = ListenProblem.Failed(event.message)
                             else -> Unit
                         }
                     }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    onProblem(ListenProblem.Failed(e.message ?: e.javaClass.simpleName))
+                    failure = ListenProblem.Failed(e.message ?: e.javaClass.simpleName)
                 } finally {
-                    focus.give()
+                    if (!conversation.isOn) focus.give()
                     // "Send now": the final text if the engine delivered one, else the words that were on screen.
                     if (finalText == null) finalText = sendNowText
                     sendNowText = null
@@ -168,23 +243,46 @@ class HomeViewModel @Inject constructor(
                     _voiceSession.value = false // the bar is free again while she thinks and speaks
                     app.iris.log.IrisLog.d("Speech", "listen end partials=$partials final=${finalText != null}")
                 }
-                finalText?.let { text ->
+                val text = finalText
+                if (!conversation.isOn && text == null) failure?.let(onProblem)
+                if (text != null) {
+                    if (conversation.isOn) conversation.heard(text)
                     // Send by itself and wait for the whole answer (and its spoken form) before deciding what next.
                     lastInputWasVoice = true; draft = ""
                     answers.say(text, talks = true).join()
-                    again = assistant.listensOn && suggestions.isEmpty()
-                } ?: answers.speakAgain()
+                    again = listensAfterAnswer()
+                } else {
+                    val working = answers.working
+                    answers.speakAgain()
+                    if (conversation.isOn) {
+                        again = if (failure != null) conversation.failed() else conversation.silence(android.os.SystemClock.elapsedRealtime() - began)
+                        if (again && working) {
+                            // the microphone stays closed while she reads what she is at
+                            answers.finished()
+                            again = conversation.answered()
+                        } else if (again && failure == null) {
+                            // after silence the bar and the button stay as they are, or they would blink every few seconds
+                            _listening.value = true; _voiceSession.value = true
+                        }
+                        if (again) delay(Conversation.RESTART_MS) else failure?.let(onProblem)
+                    }
+                }
             }
+            if (!conversation.isMuted && !conversation.isHeld) endTalk()
         } finally {
+            _listening.value = false
             _voiceSession.value = false
         }
     }
+
+    private fun listensAfterAnswer(): Boolean = if (conversation.isOn) conversation.answered() else assistant.listensOn && suggestions.isEmpty()
 
     /** [covered]: the chat went out of sight. Otherwise the user did something that ends the answer. */
     fun pauseInteraction(covered: Boolean = false) {
         answers.newDoing()
         dismissSuggestions()
         listenJob?.cancel()
+        endTalk()
         answers.forget()
         answers.end(covered)
         speech.stop()
@@ -208,7 +306,7 @@ class HomeViewModel @Inject constructor(
         val picked = answers.ask(offer.text.trim(), offer.token, resumeVoice)
         if (resumeVoice) listenJob = viewModelScope.launch {
             picked.join()
-            if (assistant.listensOn && suggestions.isEmpty()) voiceErrorHandler?.let { runVoice(it) }
+            if (listensAfterAnswer()) voiceErrorHandler?.let { runVoice(it) }
         }
     }
     init { viewModelScope.launch { settings.clarificationClouds.collect { if (!it) dismissSuggestions() } } }
@@ -267,20 +365,30 @@ class HomeViewModel @Inject constructor(
     fun send(text: String) {
         // Sending by hand takes over from a running voice conversation (she stops talking, no re-listen).
         listenJob?.cancel()
+        endTalk()
         lastInputWasVoice = false; draft = ""
         answers.say(text)
     }
 
     /** The user stops what Iris is at. She says what is done already. */
     fun stop() {
-        listenJob?.cancel()
+        closeMicrophone()
         answers.stop()
+        // a conversation goes on once she has said how far she got
+        if (conversation.isOn) listenJob = viewModelScope.launch {
+            answers.finished()
+            if (conversation.answered()) voiceErrorHandler?.let { runVoice(it) }
+        }
     }
+
+    /** Whether Iris is at something, also before it can be stopped. */
+    val working: Boolean get() = answers.working
 
     /** Sends the words of [line], which got no answer, once more. They already stand in the conversation. */
     fun sendAgain(line: Line) {
         val text = line.unanswered ?: return
         listenJob?.cancel()
+        endTalk()
         // what was heard before it failed stays
         if (line.said.isEmpty()) lines.remove(line) else line.breakOff(line.said)
         lastInputWasVoice = false
@@ -301,14 +409,29 @@ class HomeViewModel @Inject constructor(
         val asked = assistant.awaitingAnswer
         assistant.cancel(id)
         if (asked && !assistant.awaitingAnswer) answeredByHand()
+        if (conversation.isOn) listenAgain()
     }
 
     /** The ✓ of the panel. It counts at once, and what Iris is still answering goes on. */
     fun confirmQuestion(id: String) {
         val asked = assistant.awaitingAnswer
-        val talks = asked && lastInputWasVoice && listenJob?.isActive == true
-        answers.confirm(id, talks, mayRead = { !_voiceSession.value }, ticked = { if (asked) answeredByHand() }) {
-            if (talks && assistant.listensOn) voiceErrorHandler?.let { problem -> listenJob = viewModelScope.launch { runVoice(problem) } }
+        val inTalk = conversation.isOn
+        val talks = inTalk || asked && lastInputWasVoice && listenJob?.isActive == true
+        var answeredTick: () -> Unit = {}
+        var then = 0
+        val tick = answers.confirm(id, talks, mayRead = { !_voiceSession.value }, ticked = {
+            // until her answer to the tick is said the microphone stays closed, or she would hear herself
+            answeredTick = conversation.tick()
+            if (inTalk) { closeMicrophone(); answers.speakAgain() }
+            if (asked) answeredByHand()
+            then = answers.doing
+        }) {
+            if (!inTalk && talks && assistant.listensOn) listenAgain()
+        }
+        tick?.invokeOnCompletion { failed ->
+            answeredTick()
+            // in a conversation its own rules decide, a goodbye or music started meanwhile end it here too
+            if (failed == null && inTalk && answers.doing == then) { if (conversation.answered()) listenAgain() else if (!conversation.isOn) focus.give() }
         }
     }
 

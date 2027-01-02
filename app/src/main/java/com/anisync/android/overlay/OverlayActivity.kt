@@ -160,6 +160,11 @@ internal fun OverlayScreen(listenOnOpen: Boolean, invocationId: Long, onClose: (
     val listening by viewModel.listening.collectAsStateWithLifecycle()
     val voiceSession by viewModel.voiceSession.collectAsStateWithLifecycle()
     val heard by viewModel.heard.collectAsStateWithLifecycle()
+    val inConversation by viewModel.conversation.on.collectAsStateWithLifecycle()
+    val muted by viewModel.conversation.muted.collectAsStateWithLifecycle()
+    val held by viewModel.conversation.held.collectAsStateWithLifecycle()
+    // muted, the screen may go dark as usual: nobody is talking to it, and leaving it ends the conversation
+    app.iris.ui.conversation.KeepScreenOn(inConversation && !muted)
     val settings = LocalAppSettings.current
     val cloudChoicesEnabled by settings.clarificationClouds.collectAsStateWithLifecycle()
     val moves = IrisMotion.level.moves
@@ -187,6 +192,8 @@ internal fun OverlayScreen(listenOnOpen: Boolean, invocationId: Long, onClose: (
         if (androidx.core.content.ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) viewModel.toggleListening(onProblem)
         else micPermission.launch(Manifest.permission.RECORD_AUDIO)
     }
+
+    val startConversation = app.iris.ui.conversation.rememberConversationStart({ viewModel.startConversation(onProblem) })
 
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(invocationId) {
@@ -256,13 +263,18 @@ internal fun OverlayScreen(listenOnOpen: Boolean, invocationId: Long, onClose: (
                     voiceActive = voiceSession,
                     voiceReady = listening,
                     onSendNow = viewModel::sendNow,
+                    inConversation = inConversation,
+                    muted = muted,
+                    held = held,
+                    onStartConversation = startConversation.takeIf { !viewModel.working },
+                    onEndConversation = viewModel::endConversation,
                     onTextChange = { viewModel.draft = it },
                     onSend = { viewModel.send(viewModel.draft) },
                     onStop = viewModel::stop.takeIf { viewModel.stoppable },
                     style = NavBarStyle.FLOATING, cornerRadius = 28f,
                     modifier = Modifier.weight(1f),
                 )
-                com.anisync.android.presentation.home.ShortcutMic(listening = listening, onClick = ::toggleMic, onShortcut = viewModel::openShortcut, onMenuOpen = viewModel::pauseInteraction)
+                com.anisync.android.presentation.home.ShortcutMic(listening = listening, muted = muted, onClick = ::toggleMic, onShortcut = viewModel::openShortcut, onMenuOpen = viewModel::pauseInteraction)
             }
         }
         com.anisync.android.presentation.home.ClarifyCloud(

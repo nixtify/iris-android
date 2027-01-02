@@ -38,8 +38,11 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.MicOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -118,6 +121,15 @@ fun FloatingComposer(
     voiceReady: Boolean = true,
     /** In voice mode: ends the listening turn now and sends what was understood. Null hides the button. */
     onSendNow: (() -> Unit)? = null,
+    /** A conversation without hands runs: the bar stays in voice mode, also while she answers, until it ends. */
+    inConversation: Boolean = false,
+    /** In a conversation: the microphone is off until it is tapped. */
+    muted: Boolean = false,
+    /** In a conversation: something else speaks, and Iris waits. */
+    held: Boolean = false,
+    /** Starts one; the button stands where Send is while the field is empty. Null hides it. */
+    onStartConversation: (() -> Unit)? = null,
+    onEndConversation: () -> Unit = {},
     /** Ends what Iris is at; null when there is nothing to stop. It has the place of the send button while nothing is typed. */
     onStop: (() -> Unit)? = null,
 ) {
@@ -152,12 +164,12 @@ fun FloatingComposer(
         modifier = modifier,
     ) {
         AnimatedContent(
-            targetState = voiceActive,
+            targetState = voiceActive || inConversation,
             transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
             label = "composer-mode",
         ) { voice ->
             if (voice) {
-                VoiceLine(heard = text, ready = voiceReady, onSendNow = onSendNow)
+                VoiceLine(heard = if (voiceActive) text else "", ready = voiceReady, answering = !voiceActive, muted = muted, held = held, onSendNow = onSendNow, onStop = onStop.takeIf { inConversation }, onEnd = onEndConversation.takeIf { inConversation })
             } else Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -184,8 +196,14 @@ fun FloatingComposer(
                         modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
                     )
                 }
+                // The button of a conversation stands where Send was: a second tap on Send must not start one and cut the answer off.
+                var sentAt by remember { androidx.compose.runtime.mutableLongStateOf(Long.MIN_VALUE / 2) }
                 // Fixed slot so the field never jumps while the button comes and goes.
-                app.iris.ui.chat.SendOrStop(onSend.takeIf { text.isNotBlank() }, onStop)
+                app.iris.ui.chat.SendOrStop(
+                    onSend = { sentAt = android.os.SystemClock.uptimeMillis(); onSend() }.takeIf { text.isNotBlank() },
+                    onStop = onStop,
+                    onTalk = onStartConversation?.let { start -> { if (android.os.SystemClock.uptimeMillis() - sentAt > 600) start() } },
+                )
             }
         }
     }
@@ -196,29 +214,41 @@ fun FloatingComposer(
  * it is, then the words as they are understood (the newest stay visible). The microphone button carries the animation.
  */
 @Composable
-private fun VoiceLine(heard: String, ready: Boolean, onSendNow: (() -> Unit)? = null) {
+private fun VoiceLine(heard: String, ready: Boolean, answering: Boolean = false, muted: Boolean = false, held: Boolean = false, onSendNow: (() -> Unit)? = null, onStop: (() -> Unit)? = null, onEnd: (() -> Unit)? = null) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).heightIn(min = 44.dp),
+        // the button of a conversation stands as close to the edge as Send does
+        modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = if (onEnd != null) 8.dp else 20.dp, top = 8.dp, bottom = 8.dp).heightIn(min = 44.dp),
     ) {
         val words = heard.trim()
         Text(
             text = when {
+                muted -> stringResource(R.string.home_conversation_muted)
+                held -> stringResource(R.string.home_conversation_held)
+                answering -> stringResource(R.string.home_conversation_answering)
                 !ready -> stringResource(R.string.home_voice_starting)
                 words.isEmpty() -> stringResource(R.string.home_listening_hint)
                 else -> newestWords(words)
             },
             style = MaterialTheme.typography.bodyLarge,
-            color = if (ready && words.isNotEmpty()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (!answering && ready && words.isNotEmpty()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 3,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).padding(vertical = 8.dp),
         )
-        // Fixed slot: the bar does not change size when the button appears once there is something to send.
-        if (onSendNow != null) Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-            if (ready && words.isNotEmpty()) androidx.compose.material3.FilledIconButton(onClick = onSendNow, modifier = Modifier.size(40.dp)) {
+        // Fixed slot: the bar does not change size when the button appears once there is something to send. In a conversation the same
+        // place ends it while there is nothing to send, so that the words keep their room on a narrow phone.
+        val sends = onSendNow != null && !answering && ready && words.isNotEmpty()
+        // in a conversation the bar stays like this while she works, and her work can be stopped from it
+        if (answering && onStop != null) androidx.compose.material3.FilledIconButton(onClick = onStop, modifier = Modifier.size(40.dp)) {
+            Icon(Icons.Filled.Stop, contentDescription = stringResource(R.string.home_stop), modifier = Modifier.size(24.dp))
+        }
+        if (onSendNow != null || onEnd != null) Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+            if (sends) androidx.compose.material3.FilledIconButton(onClick = onSendNow!!, modifier = Modifier.size(40.dp)) {
                 Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(R.string.home_send_now), modifier = Modifier.size(20.dp))
+            } else if (onEnd != null) androidx.compose.material3.FilledTonalIconButton(onClick = onEnd, modifier = Modifier.size(40.dp)) {
+                Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.home_conversation_end), modifier = Modifier.size(20.dp))
             }
         }
     }
@@ -245,6 +275,8 @@ fun FloatingMicButton(
     modifier: Modifier = Modifier,
     size: Dp = 68.dp,
     menuActive: Boolean = false,
+    /** The conversation goes on with the microphone off. */
+    muted: Boolean = false,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -263,14 +295,20 @@ fun FloatingMicButton(
         label = "mic-scale",
     )
     val container by animateColorAsState(
-        targetValue = if (listening) MaterialTheme.colorScheme.tertiaryContainer
-        else MaterialTheme.colorScheme.primaryContainer,
+        targetValue = when {
+            listening -> MaterialTheme.colorScheme.tertiaryContainer
+            muted -> MaterialTheme.colorScheme.surfaceContainerHighest
+            else -> MaterialTheme.colorScheme.primaryContainer
+        },
         animationSpec = tween(600),
         label = "mic-container",
     )
     val content by animateColorAsState(
-        targetValue = if (listening) MaterialTheme.colorScheme.onTertiaryContainer
-        else MaterialTheme.colorScheme.onPrimaryContainer,
+        targetValue = when {
+            listening -> MaterialTheme.colorScheme.onTertiaryContainer
+            muted -> MaterialTheme.colorScheme.onSurfaceVariant
+            else -> MaterialTheme.colorScheme.onPrimaryContainer
+        },
         animationSpec = tween(600),
         label = "mic-content",
     )
@@ -329,16 +367,20 @@ fun FloatingMicButton(
         ) {}
         // The icon sits above the turning shape so it stays upright.
         AnimatedContent(
-            targetState = listening,
+            targetState = when {
+                listening -> Icons.Outlined.GraphicEq
+                muted -> Icons.Outlined.MicOff
+                else -> Icons.Outlined.Mic
+            },
             transitionSpec = {
                 if (moves) (scaleIn(iconSpring) + fadeIn()) togetherWith (scaleOut() + fadeOut())
                 else fadeIn(fade) togetherWith fadeOut(fade)
             },
             label = "mic-icon",
-        ) { active ->
+        ) { icon ->
             Icon(
-                imageVector = if (active) Icons.Outlined.GraphicEq else Icons.Outlined.Mic,
-                contentDescription = stringResource(R.string.home_mic),
+                imageVector = icon,
+                contentDescription = stringResource(if (muted) R.string.home_mic_muted else R.string.home_mic),
                 tint = content,
                 modifier = Modifier.size(30.dp),
             )
