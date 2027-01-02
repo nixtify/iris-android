@@ -25,6 +25,11 @@ class AgentText(private val clock: () -> Long = { System.nanoTime() / 1_000_000 
     val begun: Boolean get() = now.value.begun
 
     private var lastStood: Long? = null
+    /** The text the user spoke into, or the last before that. */
+    @Volatile private var spokenInto = NONE
+
+    /** The user says something: what comes from now on stands below that, in a bubble of its own. Returns the last text above it, 0 for none. */
+    fun interrupted(): Int = now.value.id.also { spokenInto = it }
 
     /** The whole text [id] so far. */
     fun write(id: Int, text: String) = now.update { it.copy(id = id, text = text) }
@@ -32,7 +37,8 @@ class AgentText(private val clock: () -> Long = { System.nanoTime() / 1_000_000 
     /** The text [id] stands as [text], and the work goes on. */
     fun stands(id: Int, text: String) {
         val at = clock()
-        val joins = lastStood?.let { at - it < SAME_BUBBLE_MS } ?: false
+        val before = now.value.interims.lastOrNull()?.id ?: NONE
+        val joins = lastStood?.let { at - it < SAME_BUBBLE_MS } == true && !(before <= spokenInto && id > spokenInto)
         lastStood = at
         now.update { State(it.interims + Interim(id, text, joins), id) }
     }
@@ -43,5 +49,6 @@ class AgentText(private val clock: () -> Long = { System.nanoTime() / 1_000_000 
     private companion object {
         /** A sentence that comes sooner after the last one goes on in its bubble (docs/DESIGN.md, section 4). */
         const val SAME_BUBBLE_MS = 2_000L
+        const val NONE = -1
     }
 }

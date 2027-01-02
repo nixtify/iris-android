@@ -212,7 +212,7 @@ class AgentSpeechTest {
         val old = model.writes(); val new = model.writes()
         chat.send("Erzähl mir eine lange Geschichte über Vulkane")
         old.write("Es war einmal. Ein"); says("Es war einmal.")
-        chat.send("Was ist die Hauptstadt von Frankreich?")
+        chat.pauseInteraction(); chat.send("Was ist die Hauptstadt von Frankreich?")
         assertNull(voice.now)
         old.write(" Vulkan. Er spuckte. Und")
         new.write("Paris. Das"); says("Paris.")
@@ -304,7 +304,7 @@ class AgentSpeechTest {
         chat.toggleListening { }
         assertNull(voice.now)
         until("listens at once") { second !== ShadowSpeechRecognizer.getLatestSpeechRecognizer() }
-        assertEquals(listOf("Es war einmal."), line.said)
+        assertEquals("she goes on writing, only the voice is quiet", "Es war einmal. Ein" to true, line.text to line.working)
     }
 
     @Test fun withoutAnEngineTheTextGoesOnAlone() {
@@ -342,7 +342,7 @@ class AgentSpeechTest {
         assertEquals(listOf("Morgen ist Mathe.", "Danach Bio."), voice.heard)
         // that breaks off: what was heard of it stays, and the next text says it again without being heard twice
         written.drop(); ShadowLooper.idleMainLooper()
-        assertEquals(listOf("Morgen ist Mathe. Danach Bio."), reading.shown.value.said)
+        assertEquals(listOf("Morgen ist Mathe. Danach Bio."), reading.shown.value.said.map { it.text })
         written.write(2, "Morgen ist Mathe. Danach Bio. Dann Sport. Und"); listenToTheEnd()
         assertEquals(listOf("Morgen ist Mathe.", "Danach Bio.", "Dann Sport."), voice.heard)
         // the same words at another place are another sentence
@@ -363,7 +363,7 @@ class AgentSpeechTest {
             ShadowLooper.idleMainLooper()
             written.stands(1, "Ich sehe nach."); written.stands(3, "Der Kalender ist da.")
             if (!instantly) ShadowLooper.idleMainLooper()
-            assertEquals("in quick succession they share a bubble", listOf("Ich sehe nach. Der Kalender ist da."), reading.end("Um drei. Mehr nicht.", "Um drei. Mehr nicht.", null))
+            assertEquals("in quick succession they share a bubble", listOf("Ich sehe nach. Der Kalender ist da."), reading.end("Um drei. Mehr nicht.", "Um drei. Mehr nicht.", null).map { it.text })
             listenToTheEnd()
             assertEquals((if (instantly) emptyList() else listOf("Ich sehe nach.", "Der Kalender ist da.")) + listOf("Um drei.", "Mehr nicht."), voice.heard)
             scope.cancel()
@@ -393,7 +393,7 @@ class AgentSpeechTest {
             val turn = scope.launch { reading.run() }
             ShadowLooper.idleMainLooper()
             if (begun) { written.write(1, "Gut."); written.drop(); ShadowLooper.idleMainLooper() }
-            assertEquals(emptyList<String>(), reading.end("", "", null))
+            assertEquals(emptyList<String>(), reading.end("", "", null).map { it.text })
             ShadowLooper.idleMainLooper()
             assertTrue("begun=$begun", turn.isCompleted)
             assertNull(voice.now)

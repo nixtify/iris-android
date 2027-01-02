@@ -5,6 +5,8 @@ import app.iris.agent.AiConsent
 import app.iris.brain.BrainRuntime
 import app.iris.brain.Understanding
 import app.iris.log.IrisLog
+import app.iris.skills.localized
+import com.anisync.android.R
 import java.time.LocalDate
 import java.util.Locale
 import org.stypox.dicio.iris.agent.Situation
@@ -95,7 +97,7 @@ internal class BrainTurn(
         return when (act.label) {
             "op_confirm", "op_deny", "op_answer", "op_pick" -> questions.answerOpen(open, act.label, text, lang, locale, say, online, lastLabel)
             "op_repeat" -> dialog.lastFrameFresh()?.let { last -> log.netPath = "repeat action ${last.label}"; log.netPlan = "op_repeat"; frames.runStep(last, text, lang, locale, say) } ?: nothingToRefer()
-            "op_say_again" -> dialog.replyFresh()?.let { log.holds += conv.lastSkills; log.netPath = "repeat text"; log.netPlan = "op_say_again"; Reply(it) } ?: nothingToRefer()
+            "op_say_again" -> dialog.replyFresh()?.let { log.holds += conv.lastSkills; log.action = conv.lastAction; log.netPath = "repeat text"; log.netPlan = "op_say_again"; Reply(it) } ?: nothingToRefer()
             "op_list" -> shown.askShown(heads, text, de)?.also { log.netPath = "list memory"; log.netPlan = "op_list nav=${heads["nav"]} attr=${heads["attr"]}" } ?: nothingToRefer()
             "op_revise" -> {
                 val last = dialog.lastFrameFresh()
@@ -107,7 +109,7 @@ internal class BrainTurn(
                 val frame = Carry.apply(FrameBuilder.fill(FrameBuilder.build(act.label, text, today, heads), dialog), dialog)
                 log.netPlan = "Run ${act.label}"
                 // Uncertain choices have already returned above; this path runs the selected function once.
-                frames.runStep(frame, text, lang, locale, say) ?: Reply((if (de) "Das Netz hat „${act.label}“ erkannt, dafür kann ich noch nichts ausführen." else "The network recognised “${act.label}”, but I cannot run that yet."), ok = false)
+                frames.runStep(frame, text, lang, locale, say) ?: Reply(context.localized(locale).getString(R.string.brain_nothing_fits), ok = false)
             }
         }
     }

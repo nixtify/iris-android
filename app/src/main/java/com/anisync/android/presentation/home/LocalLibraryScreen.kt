@@ -190,7 +190,14 @@ internal class LibraryModel(
         }
     }
 
-    fun save(entry: LocalEntry, previous: LocalEntry?, done: () -> Unit) = change {
+    /** The editor pages whose entry is on its way into the store or in it: a second tap on their save button stores nothing. */
+    private val sent = HashSet<String>()
+
+    fun save(page: Editing, entry: LocalEntry, done: () -> Unit) {
+        if (sent.add(page.key)) change(onFailure = { sent.remove(page.key) }) { keep(entry, page.entry, done) }
+    }
+
+    private suspend fun keep(entry: LocalEntry, previous: LocalEntry?, done: () -> Unit) {
         val scheduled = withContext(Dispatchers.IO) {
             previous?.let(scheduler::cancel)
             store.put(entry)
@@ -337,7 +344,7 @@ fun LocalLibraryScreen(initialKind: EntryKind = EntryKind.REMINDER, onDismiss: (
                 topInset = statusBar,
                 onBack = { editing = null },
                 onDelete = page.entry?.let { entry -> { editing = null; model.delete(entry) } },
-                onSave = { entry -> model.save(entry, page.entry) { editing = null } },
+                onSave = { entry -> model.save(page, entry) { editing = null } },
                 onFooter = { saveArea = it },
             )
             else Box(Modifier.fillMaxSize()) {

@@ -2,11 +2,13 @@ package app.iris.assistant
 
 import android.content.Context
 import android.os.SystemClock
+import app.iris.history.KeptHistory
 import app.iris.agent.AgentText
 import app.iris.agent.AiConsent
 import app.iris.brain.BrainRuntime
 import app.iris.core.CoreBridge
 import app.iris.core.EntryCards
+import app.iris.core.wellFormed
 import app.iris.log.IrisLog
 import app.iris.skills.CalendarService
 import app.iris.skills.ContactsService
@@ -41,6 +43,7 @@ import org.stypox.dicio.iris.memory.SharedTurns
 import org.stypox.dicio.iris.memory.TurnRoute
 import org.stypox.dicio.iris.nlu.Fallback
 import org.stypox.dicio.iris.provider.IrisCloudPreferences
+import uniffi.iris_ffi.Interjection
 
 /**
  * The assistant: turns one line of text into one reply. The core's agent decides who answers, the language model the user set up or
@@ -103,10 +106,12 @@ class Assistant internal constructor(
      * the assistant window share this one assistant; [window] tells them apart (any object of the window's own). While the model writes
      * the answer, it grows in [text], which belongs to this line alone; the reply is what counts in the end.
      */
-    suspend fun respond(input: String, window: Any? = null, text: AgentText = AgentText()): Reply = respondTurn(input, null, window, text)
+    suspend fun respond(input: String, window: Any? = null, text: AgentText = AgentText(), onKept: (KeptHistory.Kept) -> Unit = {}): Reply =
+        respondTurn(input, null, window, text, onKept)
 
     /** A tap selects an exact, still-current offer; it is not transcribed or classified again. */
-    suspend fun chooseSuggestion(token: String, window: Any? = null, text: AgentText = AgentText()): Reply = respondTurn("", token, window, text)
+    suspend fun chooseSuggestion(token: String, window: Any? = null, text: AgentText = AgentText(), onKept: (KeptHistory.Kept) -> Unit = {}): Reply =
+        respondTurn("", token, window, text, onKept)
     fun dismissSuggestions() { conv.offers = emptyList() }
 
     /**
@@ -128,6 +133,18 @@ class Assistant internal constructor(
     /** Iris begins a text: what she carried out or closed before it is no question any more. Returns at once. */
     fun dropClosed() = agent.dropClosed()
 
+    /**
+     * The user says [words] while Iris works on the line whose answer grows in [text]: they still count in it. [Interjection.REFUSED] when
+     * the model has just finished, and null when it does not work on that line: then they are a request of their own.
+     */
+    internal suspend fun interject(text: AgentText, words: String, stops: () -> Unit): Interjection? = agent.interject(text, words, stops)
+
+    /**
+     * The user stops the work on the line whose answer grows in [text]. Its reply comes as soon as the action that runs is done, and says
+     * how far Iris got. False: the model does not have the line, so whoever waits for it is cancelled.
+     */
+    internal suspend fun stop(text: AgentText): Boolean = agent.stop(text)
+
     /** The user dismissed the question [id]: it is closed at once, also while Iris is still answering something else. */
     fun cancel(id: String) = agent.cancel(id)
 
@@ -138,10 +155,10 @@ class Assistant internal constructor(
     internal fun confirm(id: String, text: AgentText = AgentText()): AgentAnswers.Tick? = agent.confirm(id, text)
 
     /** Iris's answer to the [tick], after what she is still answering. Null: nothing came of it, and the panel has gone or says why. */
-    internal suspend fun respond(tick: AgentAnswers.Tick, window: Any? = null): Reply? = try {
+    internal suspend fun respond(tick: AgentAnswers.Tick, window: Any? = null, onKept: (KeptHistory.Kept) -> Unit = {}): Reply? = try {
         one.withLock {
             conv.window = window
-            log.reset(); agent.begin(tick)
+            log.reset(); agent.begin(tick); agent.writeDown(agent.ticked(tick), hidden = true)?.let(onKept)
             try { agent.respond(tick)?.let { stillWanted(it); finished(agent.ticked(tick), it) } } finally { progress.value = null }
         }
     } catch (e: CancellationException) { agent.leave(tick); throw e }
@@ -157,16 +174,19 @@ class Assistant internal constructor(
     /** One line after the other: a cancelled one may still finish an action, and only then the next begins. */
     private val one = Mutex()
 
-    private suspend fun respondTurn(input: String, pickedToken: String?, window: Any?, text: AgentText): Reply {
+    private suspend fun respondTurn(input: String, pickedToken: String?, window: Any?, text: AgentText, onKept: (KeptHistory.Kept) -> Unit): Reply {
         status.value = null
-        return one.withLock { answer(input, pickedToken, window, text) }
+        if (pickedToken == null) agent.expect(text)
+        return try { one.withLock { answer(input.wellFormed(), pickedToken, window, text, onKept) } } finally { agent.expectNoMore(text) }
     }
 
-    private suspend fun answer(input: String, pickedToken: String?, window: Any?, text: AgentText): Reply {
+    private suspend fun answer(input: String, pickedToken: String?, window: Any?, text: AgentText, onKept: (KeptHistory.Kept) -> Unit): Reply {
         status.value = null
         conv.window = window
         log.reset(); agent.begin(text); expectsReply = false
         if (awaitingAnswer || agent.waiting) log.holds += Privacy.DIALOG
+        // a tapped offer stands for the line it was made to
+        agent.writeDown(if (pickedToken == null) input else conv.offers.firstOrNull { it.token == pickedToken }?.text.orEmpty())?.let(onKept)
         val answered = try {
             (if (pickedToken != null) {
                 val chosen = conv.offers.firstOrNull { it.token == pickedToken }
@@ -203,19 +223,23 @@ class Assistant internal constructor(
         val lang = Locale.getDefault().language
         // Personal answers (school, places, calendar, ...) reach neither the on-device log nor the online AI's recent-turns context.
         val netInfo = log.netNote()
-        val loggedInput = Privacy.question(log.skills, input, log.places)
+        val loggedInput = Privacy.question(log.skills, agent.said(input), log.places)
         val loggedReply = Privacy.answer(log.skills, reply.told)
         conv.lastSkills = log.skills
+        conv.lastAction = PhoneLookup.action(log).orEmpty()
         conv.phoneAnswered = log.route == "local"
         // what she said on the way stands in the chat, so it stands in the log too, held back like the answer; the model is told the answer only
         val loggedTurn = Privacy.answer(log.skills, (agent.interims() + reply.told).joinToString(" "))
-        SharedTurns.add(if (log.route == "ai") TurnRoute.CLOUD else TurnRoute.LOCAL, loggedInput, loggedReply)
-        ConversationLog.append(context, ConversationLogFormat.entry(System.currentTimeMillis(), lang, log.route, log.reason.trim(), log.skill, loggedInput, loggedTurn, netInfo))
+        // what was deleted while the line ran does not come back through the recent turns or the log
+        if (!agent.deletedMeanwhile) {
+            SharedTurns.add(if (log.route == "ai") TurnRoute.CLOUD else TurnRoute.LOCAL, loggedInput, loggedReply)
+            ConversationLog.append(context, ConversationLogFormat.entry(System.currentTimeMillis(), lang, log.route, log.reason.trim(), log.skill, loggedInput, loggedTurn, netInfo))
+        }
         // Which way the turn went and why, for a shared log: no question, no answer.
         IrisLog.d("Assistant", "turn route=${log.route} reason=${log.reason.trim()} skill=${log.skill} path=${log.netPath} plan=${log.netPlan} ai_on=${LumoPreferences.isEnabled(context)}" +
             " sending_allowed=${AiConsent.given(context)} provider=${IrisCloudPreferences.provider(context)}" +
             " research=${IrisCloudPreferences.researchProvider(context)}")
-        agent.remember(input, reply)
+        agent.remember(reply)
         return agent.withNotice(reply, ModelHint.next(context, Locale.getDefault()))
     }
 
@@ -240,13 +264,16 @@ class Assistant internal constructor(
         val asked = agent.asked() != null
 
         // "Ordne meine Erinnerungen / Aufgaben / Listen": the online AI proposes, Iris shows it and changes nothing before a yes.
-        if (conv.pending == null && !asked && organizing.enabled()) organizing.asked(text)?.let { what -> return organizing.organizeAll(what, text, lang) }
+        if (conv.pending == null && !asked && organizing.enabled()) organizing.asked(text)?.let { what -> agent.thePhonesTurn(); return organizing.organizeAll(what, text, lang) }
 
         // Every request goes to the core's agent, which decides by the user's settings whether the model or the phone answers. Exact things
         // stay out of it: the answer to a question of the phone's own, a tapped reading, a phrase the user made up. So does, where the model
         // is only asked for what the phone does not understand, "und übermorgen?" after an answer of the phone.
         if (conv.pending == null && conv.selectedOffer == null && (asked || !favorites.knows(text) && !(agent.balanced && !agent.waiting && brain.refersBack(text, lang))))
             agent.turn(input, lang)?.let { return it }
+
+        // words said from here on are not for the model: it gets them only if the phone hands the line over to it
+        agent.thePhonesTurn()
 
         // The phone answers. The Rust core's skills first: timers, reminders, lists, notes, alarms, the clock, undo and its own questions.
         // What it does not claim goes to the services below (weather, calendar, school, calls, the online AI, ...).
@@ -256,6 +283,9 @@ class Assistant internal constructor(
             CoreBridge.ask(context, input, lang, agent.beganAt)?.let { r ->
                 log.skill = "core"; log.netPath = "rust core ${r.skill}/${r.intent}"
                 log.holds += if (r.intent == "say_again") conv.lastSkills else setOf(Privacy.ofCore(r.skill, r.intent))
+                if (r.intent == "say_again") log.action = conv.lastAction
+                // the words of other people: the history keeps the answer without them, and no log gets to see them
+                if (r.readOut) { log.action = PhoneLookup.READ_OUT; log.holds += Privacy.LOCAL }
                 val reply = Reply(r.text, ok = r.ok, card = r.entries.takeIf { it.isNotEmpty() }?.let { EntryCards.card(context, it, lang == "de", r.cardTitle) }).withCard(PermissionCards(context).ring(r.rings))
                 if (before != null && r.ok && r.skill == "reminder") return organizing.organizeNew(reply, before, askedAt, input, lang)
                 return reply

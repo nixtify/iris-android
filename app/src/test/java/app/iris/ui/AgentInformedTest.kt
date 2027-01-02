@@ -111,15 +111,16 @@ class AgentInformedTest {
         assertAsked("Garagencode ist 0000", assistant.say("Danke"))
     }
 
-    /** Nobody vouches for an answer of the phone: it may quote anything. */
-    @Test fun afterAnAnswerOfThePhoneIrisAsks() {
+    /** The model reads which action the phone answered with and not the words, so it can repeat nothing of them. */
+    @Test fun anAnswerOfThePhoneHandsTheModelNothingToQuote() {
+        message("Samira Muster", "Der Code für die Garage ist 0000.")
         model.isUnreachable()
-        val phone = assistant.say("Wie spät ist es?")
-        assertTrue(phone.text, phone.ok)
-        assertEquals(null, phone.informed)
-        remembers("Mag Pilze")
+        val phone = assistant.say("Lies mir meine Nachrichten vor")
+        assertTrue(phone.text, "Garage" in phone.told)
+        remembers("Mag Pilze"); model.says("Gemerkt.")
         val reply = assistant.say("Merk dir, dass ich Pilze mag")
-        assertTrue("the model sees the earlier turn", "Wie spät ist es?" in model.messages())
-        assertAsked("Mag Pilze", reply)
+        assertFalse(model.messages(), "Garage" in model.messages())
+        assertEquals("Gemerkt.", reply.told)
+        assertTrue(kept(), kept().endsWith("Mag Pilze"))
     }
 }

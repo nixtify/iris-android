@@ -80,6 +80,9 @@ internal class AgentQuestions(private val core: () -> String? = CoreBridge::open
     /** The tick on [id] came too late: nothing was done, and nothing will be. */
     fun expire(id: String) = places.update { all -> all.map { if (it.id == id) it.copy(question = it.question.copy(confirmed = false, asked = false), expired = true) else it } }
 
+    /** The user stopped the work before the ticked question [id] had its turn: it waits again, and needs a new tick. */
+    fun untick(id: String) = places.update { all -> all.map { if (it.id == id) it.copy(question = it.question.copy(confirmed = false)) else it } }
+
     /**
      * The model writes, so what it did before is done: what the core closed goes now, not only with the end of the answer that says so.
      * The rest stays as it is, because whether it is still asked is known only then.

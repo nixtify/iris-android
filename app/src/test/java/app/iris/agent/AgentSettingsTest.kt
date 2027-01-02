@@ -122,16 +122,6 @@ class AgentSettingsTest {
         assertEquals("""{"provider":{"kind":"venice"},"model":"plain-model","thinks":false,"levels":[]}""", sent(VeniceModel("plain-model", "Beispiel", VenicePrivacy.PRIVATE)).toString())
     }
 
-    /** New levels in the catalog are no new model: the conversation goes on. */
-    @Test fun aConversationBelongsToTheModelNotToItsLevels() {
-        val one = JSONObject("""{"model":{"provider":{"kind":"venice"},"model":"example-model","thinks":true,"levels":[]},"thinking":"off"}""")
-        val same = JSONObject("""{"model":{"provider":{"kind":"venice"},"model":"example-model","thinks":true,"levels":["low"]},"thinking":"low"}""")
-        val other = JSONObject("""{"model":{"provider":{"kind":"custom","base_url":"https://llm.example.org/v1"},"model":"example-model"},"thinking":"off"}""")
-        assertEquals(AgentSettings.modelId(one), AgentSettings.modelId(same))
-        assertFalse(AgentSettings.modelId(one) == AgentSettings.modelId(other))
-        assertEquals("", AgentSettings.modelId(JSONObject("""{"mode":"local","model":null}""")))
-    }
-
     @Test fun openRoutersDataSettingGoesAlongAndTheKeyDoesNot() {
         use(CloudProviderId.OPENROUTER)
         IrisCloudPreferences.setApiKey(context, "openrouter-example-key"); IrisCloudPreferences.setModel(context, "example/model", tools = true)

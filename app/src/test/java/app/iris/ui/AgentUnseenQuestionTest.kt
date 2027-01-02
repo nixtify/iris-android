@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Application
 import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ApplicationProvider
+import app.iris.history.KeptHistory
 import app.iris.agent.FakeModel
 import app.iris.agent.host.FakeCalendar
 import app.iris.assistant.Assistant
@@ -28,6 +29,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
@@ -68,9 +70,10 @@ class AgentUnseenQuestionTest {
 
     private fun window(name: String) = HomeViewModel(SpeechInput(context), assistant, VoiceOutput(context), context, AppSettings(context)).also { screens.put(name, it) }
     private fun open() = JSONArray(CoreBridge.openConfirmations() ?: "[]").length()
-    private fun until(what: String, done: () -> Boolean) {
+    /** [step]: how far the screen's clock moves on each look. */
+    private fun until(what: String, step: Long = 20, done: () -> Boolean) {
         val end = System.currentTimeMillis() + 20_000
-        while (!done() && System.currentTimeMillis() < end) { ShadowLooper.idleMainLooper(20, TimeUnit.MILLISECONDS); Thread.sleep(5) }
+        while (!done() && System.currentTimeMillis() < end) { ShadowLooper.idleMainLooper(step, TimeUnit.MILLISECONDS); Thread.sleep(5) }
         assertTrue(what, done())
     }
     private fun HomeViewModel.answer(text: String): String {
@@ -94,12 +97,12 @@ class AgentUnseenQuestionTest {
         until("the model was asked") { model.asked.size > before }
     }
 
-    /** The yes is a sentence like any other: the model is told of no question, and nothing is written. */
-    private fun HomeViewModel.aYesMeansNothing() {
+    /** The yes is a sentence like any other: the model is told of no question about the appointment, and nothing is written. */
+    private fun HomeViewModel.aYesMeansNothing(stillOpen: Int = 0) {
         model.says("Was meinst du?")
         assertEquals("Was meinst du?", answer("Ja, mach das"))
         assertFalse(model.messages(), "Friseur\\\\\\\"" in model.messages())
-        assertEquals(emptyList<String>() to 0, written to open())
+        assertEquals(emptyList<String>() to stillOpen, written to open())
     }
 
     @Test fun shownItIsCarriedOutWithAPlainYes() {
@@ -145,8 +148,23 @@ class AgentUnseenQuestionTest {
         val chat = window("chat")
         model.calls("note_delete" to shelf.named(NOTE))
         assertEquals("note.delete", chat.answer("Lösch die Notiz mit dem Fahrradschloss"))
-        chat.isEndedWhileItLooks { chat.pauseInteraction() }
+        FakeCalendar({}, FakeCalendar.event("Zahnarzt", tomorrow, 9, 10)).install(context)
+        wantsTheEvent()
+        chat.send("Schau, ob morgen um drei frei ist, und trag den Friseur ein")
+        until("the new question is in the core") { "calendar.event" in CoreBridge.openConfirmations().orEmpty() }
+        chat.pauseInteraction()
         chat.aYesMeansNothing()
+        assertEquals(listOf(NOTE), shelf.texts().toList())
+    }
+
+    /** Where the user ends the line, nothing of it begins any more: the question on screen stays the one that is open. */
+    @Test fun aLineTheUserEndsDoesNotReplaceTheQuestionOnScreen() {
+        val chat = window("chat")
+        model.calls("note_delete" to shelf.named(NOTE))
+        assertEquals("note.delete", chat.answer("Lösch die Notiz mit dem Fahrradschloss"))
+        chat.isEndedWhileItLooks { chat.pauseInteraction() }
+        chat.aYesMeansNothing(stillOpen = 1)
+        assertEquals("note.delete", chat.preview.value?.question?.action)
         assertEquals(listOf(NOTE), shelf.texts().toList())
     }
 
@@ -155,7 +173,8 @@ class AgentUnseenQuestionTest {
         val chat = window("chat")
         model.calls("note_delete" to shelf.named(NOTE))
         chat.send("Lösch die Notiz mit dem Fahrradschloss")
-        until("the question is there") { assistant.awaitingAnswer }
+        // the clock stands still meanwhile, so the ring is still up however long the turn takes
+        until("the question is there", step = 0) { assistant.awaitingAnswer }
         assertTrue(chat.lines.last().working)
         chat.pauseInteraction()
         assertFalse(assistant.awaitingAnswer)
@@ -170,6 +189,19 @@ class AgentUnseenQuestionTest {
         val line = CoroutineScope(Dispatchers.Default).launch { assistant.respond("Schau, ob morgen um drei frei ist, und trag den Friseur ein") }
         until("the calendar is read") { reading.count == 0L }
         line.cancel(); goOn.countDown()
+        until("the line is over") { line.isCompleted }
+        assertEquals(0, open())
+    }
+
+    /** The conversations are deleted while the line still runs: what it then asks is closed, because a yes would send them once more. */
+    @Test fun nothingAsksAfterTheConversationsWereDeleted() {
+        val reading = CountDownLatch(1); val goOn = CountDownLatch(1)
+        FakeCalendar({ reading.countDown(); goOn.await(20, TimeUnit.SECONDS) }, FakeCalendar.event("Zahnarzt", tomorrow, 9, 10)).install(context)
+        wantsTheEvent()
+        val line = CoroutineScope(Dispatchers.Default).launch { assistant.respond("Schau, ob morgen um drei frei ist, und trag den Friseur ein") }
+        until("the calendar is read") { reading.count == 0L }
+        assertTrue(runBlocking { KeptHistory.of(context).deleteAll() })
+        goOn.countDown()
         until("the line is over") { line.isCompleted }
         assertEquals(0, open())
     }

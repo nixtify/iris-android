@@ -434,4 +434,11 @@
     <string name="onb_done_notifications">Notifications and timers</string>
     <string name="onb_done_call">Direct calling</string>
     <string name="onb_done_ai">Online AI</string>
+    <string name="memory_section_history">Conversations</string>
+    <string name="memory_history_desc">What you and Iris said is kept on this phone only.</string>
+    <string name="memory_history_delete">Delete all conversations</string>
+    <string name="memory_history_delete_title">Delete all conversations?</string>
+    <string name="memory_history_delete_message">Everything you and Iris said is deleted from this phone. This cannot be undone. What Iris remembers about you stays.</string>
+    <string name="memory_history_deleted">All conversations were deleted.</string>
+    <string name="memory_history_delete_failed">That did not work. Nothing was deleted.</string>
 </resources>

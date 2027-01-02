@@ -2,6 +2,10 @@ package com.anisync.android.presentation.settings.memory
 
 import android.content.Context
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import app.iris.agent.AgentResult
+import app.iris.core.CoreBridge
+import app.iris.history.KeptHistory
 import app.iris.undo.Deleted
 import app.iris.undo.Undo
 import app.iris.undo.offer
@@ -12,11 +16,15 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import org.json.JSONArray
 import org.stypox.dicio.iris.memory.ConversationLog
 import org.stypox.dicio.iris.memory.ConversationLogFormat
 import org.stypox.dicio.iris.memory.MemoryDoc
 import org.stypox.dicio.iris.memory.MemoryStore
 import org.stypox.dicio.iris.memory.Remembered
+import org.stypox.dicio.iris.memory.SharedTurns
+import org.stypox.dicio.iris.provider.CloudBrain
 
 data class MemoryUiState(
     val facts: List<String> = emptyList(),
@@ -25,6 +33,8 @@ data class MemoryUiState(
     val logCount: Int = 0,
     /** What was deleted last, while it can still be taken back. */
     val undo: Undo<String>? = null,
+    /** What came of deleting the conversations: null as long as nothing was tried. */
+    val historyDeleted: Boolean? = null,
 )
 
 /** Backs the Memory screen: what Iris remembers about you, and the optional on-device conversation log. */
@@ -42,7 +52,7 @@ class MemoryViewModel @Inject constructor(
         logCount = ConversationLog.read(context).size,
     )
 
-    fun refresh() { _state.value = read().copy(undo = _state.value.undo) }
+    fun refresh() { _state.value = read().copy(undo = _state.value.undo, historyDeleted = _state.value.historyDeleted) }
     fun add(typed: String): Remembered = MemoryStore.add(context, typed).also { refresh() }
     fun remove(fact: String) = offer(MemoryStore.remove(context, fact))
     fun clearMemory() = offer(MemoryStore.clear(context))
@@ -50,8 +60,18 @@ class MemoryViewModel @Inject constructor(
     /** Brings back what was deleted last. */
     fun undo() { val after = _state.value.undo.taken { MemoryStore.putBack(context, it) }; _state.value = read().copy(undo = after) }
     fun undoIsOver() { _state.value = _state.value.copy(undo = null) }
-    fun setUseMemory(on: Boolean) { MemoryStore.setUseMemory(context, on); org.stypox.dicio.iris.provider.CloudBrain.memoryChanged(); refresh() }
+    fun setUseMemory(on: Boolean) { MemoryStore.setUseMemory(context, on); CloudBrain.memoryChanged(); refresh() }
     fun setLogEnabled(on: Boolean) { ConversationLog.setEnabled(context, on); refresh() }
+    fun deleteHistory() {
+        // a yes to a question that is still open would send what was said before once more
+        CoreBridge.openConfirmations()?.let { open -> AgentResult.questions(JSONArray(open)).forEach { CoreBridge.cancelConfirmation(it.id) } }
+        // what the other ways to the online AI still remember of the talk goes too
+        CloudBrain.forgetConversation()
+        SharedTurns.clear()
+        // the log quotes what was said too
+        clearLog()
+        viewModelScope.launch { val done = KeptHistory.of(context).deleteAll(); _state.value = _state.value.copy(historyDeleted = done) }
+    }
     fun clearLog() { ConversationLog.clear(context); refresh() }
     fun exportMarkdown(): String {
         val stt = app.iris.voice.SpeechChoice.recognizerName(context)

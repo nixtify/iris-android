@@ -48,14 +48,9 @@ class Line(
     var said by mutableStateOf<List<String>>(emptyList())
         private set
 
-    /** Which of the model's texts came last; 0 before the first. */
-    var textId = 0
-        private set
-
     /** Shows what the model has written up to now, below what it [said] before. */
     fun grow(written: app.iris.agent.AgentText.State, said: List<String>) {
         if (written.text.isNotEmpty()) streamed = true
-        textId = written.id
         this.said = said
         text = app.iris.agent.PlainText.soFar(written.text)
     }
@@ -71,6 +66,9 @@ class Line(
 
     /** There will be no answer; only what was [said] before it is left, and a card already on screen. */
     fun breakOff(said: List<String>) { status = null; working = false; text = ""; remedy = null; unanswered = null; this.said = said }
+
+    /** Iris went on below: only what she [said] here is left, with a [card] when there is one. */
+    fun leaveOff(said: List<String>, card: app.iris.assistant.ChatCard?) { breakOff(said); this.card = card }
 
     companion object {
         /** What the bubble shows of [reply]. */

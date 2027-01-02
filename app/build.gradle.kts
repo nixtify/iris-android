@@ -299,7 +299,12 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    testOptions { unitTests.isIncludeAndroidResources = true }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        // The UI tests leave memory behind outside the heap, about 350 MB per class and up to 2 GB, which no collection frees. In a
+        // single process that passed 4.7 GB within six minutes. A new one begins after this many classes.
+        unitTests.all { it.forkEvery = 8 }
+    }
 
     buildFeatures {
         compose = true

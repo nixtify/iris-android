@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- understood what is asked for, but there is nothing to do it with: "delete the butter" when no list has any -->
+    <string name="brain_nothing_fits">Dazu habe ich nichts gefunden. Sag mir bitte genauer, was du meinst.</string>
+
     <string name="device_flashlight_none">Dieses Handy hat keine Taschenlampe, die ich erreichen kann.</string>
     <string name="device_flashlight_refused">Android hat das Schalten der Taschenlampe nicht erlaubt.</string>
 

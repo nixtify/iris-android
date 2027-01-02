@@ -118,9 +118,9 @@ fun FloatingComposer(
     voiceReady: Boolean = true,
     /** In voice mode: ends the listening turn now and sends what was understood. Null hides the button. */
     onSendNow: (() -> Unit)? = null,
+    /** Ends what Iris is at; null when there is nothing to stop. It has the place of the send button while nothing is typed. */
+    onStop: (() -> Unit)? = null,
 ) {
-    val moves = IrisMotion.level.moves
-    val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val radius = cornerRadius.dp
     val shape = when (style) {
         NavBarStyle.FLOATING -> RoundedCornerShape(radius)
@@ -184,22 +184,8 @@ fun FloatingComposer(
                         modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
                     )
                 }
-                // Fixed slot so the field never jumps while the send button comes and goes.
-                Box(modifier = Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                    androidx.compose.animation.AnimatedVisibility(
-                        visible = text.isNotBlank(),
-                        enter = if (moves) scaleIn(IrisMotion.bouncySpring(0.6f)) + fadeIn() else fadeIn(fade),
-                        exit = if (moves) scaleOut() + fadeOut() else fadeOut(fade),
-                    ) {
-                        androidx.compose.material3.FilledIconButton(onClick = onSend, modifier = Modifier.size(40.dp)) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.Send,
-                                contentDescription = stringResource(R.string.home_send),
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
-                }
+                // Fixed slot so the field never jumps while the button comes and goes.
+                app.iris.ui.chat.SendOrStop(onSend.takeIf { text.isNotBlank() }, onStop)
             }
         }
     }
