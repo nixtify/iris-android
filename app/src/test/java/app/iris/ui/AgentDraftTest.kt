@@ -72,7 +72,7 @@ class AgentDraftTest {
         runBlocking { kept.undo(context) }
         assertEquals(RebuildNotice.Kept.State.UNDONE, kept.state)
         assertEquals(emptySet<String>(), sorted())
-        assertEquals(TITLES.size + 1, stage.shelf.texts().size)
+        assertEquals(TITLES.toSet(), stage.shelf.texts())
     }
 
     @Test fun theTickKeepsItToo() = with(stage) {

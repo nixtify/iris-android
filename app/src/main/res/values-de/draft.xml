@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="draft_kept">Vorschlag übernommen</string>
-    <string name="draft_undone">Umbau zurückgenommen</string>
+    <string name="draft_undone">Änderungen zurückgenommen</string>
     <string name="draft_also_taken_back">Verworfen, auch zurückgenommen: %1$s</string>
     <string name="draft_undo_changed">Nicht mehr rückgängig zu machen: Du hast seitdem etwas geändert.</string>
     <string name="draft_undo_gone">Ist schon zurückgenommen.</string>
     <string name="draft_undo_open">Entscheide erst über den offenen Vorschlag.</string>
     <string name="draft_undo_failed">Das hat gerade nicht geklappt.</string>
 
-    <string name="draft_title_notes">Notizen umbauen</string>
-    <string name="draft_title_lists">Listen umbauen</string>
-    <string name="draft_title_both">Notizen und Listen umbauen</string>
+    <string name="draft_title_notes">Änderungen an Notizen</string>
+    <string name="draft_title_lists">Änderungen an Listen</string>
+    <string name="draft_title_both">Änderungen an Notizen und Listen</string>
     <string name="draft_not_yet">Noch nicht übernommen</string>
     <plurals name="draft_deletes_notes">
         <item quantity="one">löscht %d Notiz</item>
@@ -69,7 +69,7 @@
         <item quantity="other">und %d weitere</item>
     </plurals>
     <string name="draft_propose_again">Neu vorschlagen lassen</string>
-    <string name="draft_propose_again_words">Schlag den Umbau neu vor.</string>
+    <string name="draft_propose_again_words">Schlag das neu vor.</string>
     <string name="draft_discard">Verwerfen</string>
     <string name="draft_look">Ansehen</string>
 

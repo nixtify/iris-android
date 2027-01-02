@@ -6,6 +6,9 @@ import app.iris.local.LocalEntry
 import app.iris.local.LocalStore
 import org.json.JSONObject
 
+/** A question about a reminder without the time in it, which depends on when the test runs. */
+internal fun String.withoutTime(): String = replace(Regex(" \\([^()]*\\)"), "")
+
 /**
  * Reminders as the thing a test asks to have deleted: deleting one is a single action that asks first. Notes and list items are not, since
  * a yes about them is a yes to a proposal ([app.iris.ui.AgentDraftTest]).

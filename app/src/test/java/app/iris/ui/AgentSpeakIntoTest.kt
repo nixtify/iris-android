@@ -138,7 +138,7 @@ class AgentSpeakIntoTest {
 
     /** A question that came while the microphone was already open was neither read out nor waited for: ending that leaves it open. */
     @Test fun aQuestionThatCameWhileSheListenedStays() = with(stage) {
-        shelf.clear(); due.add(NOTE); begin("battery.show")
+        begin("battery.show"); due.add(NOTE)
         model.calls(BATTERY)
         starts("Wie voll ist der Akku?", "battery.show")
         model.calls("reminder_delete" to due.named(NOTE))
@@ -152,7 +152,7 @@ class AgentSpeakIntoTest {
 
     /** Said while a stopped work is still coming to its end: it was spoken, so what it leads to is read out. */
     @Test fun whatIsSaidWhileAStopRunsOutIsAnsweredAloud() = with(stage) {
-        shelf.clear(); due.add(NOTE); begin("app.open")
+        begin("app.open"); due.add(NOTE)
         model.calls(OPEN)
         starts("Öffne die Galerie", "app.open")
         chat.stop(); goOn()
@@ -168,7 +168,7 @@ class AgentSpeakIntoTest {
 
     /** The cross on an older question ends the listening, and what Iris is at is read again. */
     @Test fun theCrossWhileSheListensGivesHerVoiceBack() = with(stage) {
-        shelf.clear(); due.add(NOTE); begin()
+        begin(); due.add(NOTE)
         model.calls("reminder_delete" to due.named(NOTE))
         chat.send("Lösch die Erinnerung mit dem Fahrradschloss")
         until("the question") { chat.preview.value != null }; quiet(); listenToTheEnd()

@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.iris.agent.FakeModel
 import app.iris.agent.PlainText
 import app.iris.agent.host.FakeCalendar
+import app.iris.agent.withoutTime
 import app.iris.capabilities.HiltTestApp
 import app.iris.assistant.Assistant
 import app.iris.assistant.ChatCard
@@ -239,7 +240,7 @@ class AgentStreamingTest {
         // the next request tells the model what it asked, and not what it said before
         model.says("Paris.")
         chat.send("Was ist die Hauptstadt von Frankreich?"); answered("Paris.")
-        assertTrue(model.messages(), model.messages().contains("Soll ich die Erinnerung „Zahlencode Fahrradschloss“ löschen?") && !model.messages().contains("Die alte Notiz also."))
+        assertTrue(model.messages(), model.messages().withoutTime().contains("Soll ich die Erinnerung „Zahlencode Fahrradschloss“ löschen?") && !model.messages().contains("Die alte Notiz also."))
     }
 
     /** The core's own action is named second and shown second, although the phone's cards and the core's reach the app separately. */

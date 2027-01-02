@@ -48,7 +48,7 @@ class AgentNoWithoutModelTest {
         lists.clear(); lists.fill("Milch", "Brot")
         model.connect()
         assistant = Assistant(context)
-        model.calls("list_delete_items" to JSONObject().put("ids", JSONArray(listOf(lists.named("Milch")))))
+        model.calls("list_delete_items" to JSONObject().put("ids", JSONArray(listOf(lists.named("Milch"))))); model.says("Soll sie weg?")
         // taking an item off a list is a proposal, which Iris asks about in words that name what goes
         val asked = assistant.say("Lösch die Milch von der Einkaufsliste")
         assertTrue(asked.question.orEmpty(), "Milch" in asked.question.orEmpty())

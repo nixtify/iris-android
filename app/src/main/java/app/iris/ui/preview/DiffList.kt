@@ -39,6 +39,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -129,7 +131,7 @@ private fun Group(source: DraftSource, draft: String, folder: String, rows: List
 @Composable
 private fun CountChips(summary: DraftSummary, compact: Boolean) {
     if (compact) {
-        Text(summary.symbols, Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.titleSmall)
+        Text(summary.marked(summary.symbols), Modifier.padding(horizontal = 8.dp).clearAndSetSemantics { contentDescription = summary.inWords }, style = MaterialTheme.typography.titleSmall)
         return
     }
     val counts = summary.counts

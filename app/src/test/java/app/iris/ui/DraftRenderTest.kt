@@ -33,6 +33,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import app.iris.agent.AgentResult
 import app.iris.agent.AgentResult.DraftRef
 import app.iris.draft.ChangeKind
 import app.iris.draft.DraftConflicts
@@ -54,6 +55,7 @@ import app.iris.ui.preview.LocalDraftSource
 import app.iris.ui.preview.ROW_GROUND
 import com.anisync.android.ui.theme.AppTheme
 import java.io.File
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -81,7 +83,11 @@ class DraftRenderTest {
     }
 
     private fun show(diff: DraftDiff, text: DraftText? = null, done: List<String> = emptyList(), conflicts: DraftConflicts? = null, compact: Boolean = false, fontScale: Float = 1f) {
-        val summary = DraftSummary(DraftRef("d1", 1, "s1"), diff.total, done, conflicts)
+        val counts = JSONObject(diff.counts.mapValues { (_, c) ->
+            JSONObject().put("added", c.added).put("removed", c.removed).put("merged", c.merged).put("changed", c.changed).put("moved", c.moved).put("unchanged", c.unchanged)
+        })
+        val question = AgentResult.Question("q1", "entry.draft", JSONObject().put("counts", counts), draft = DraftRef("d1", 1, "s1"))
+        val summary = DraftSummary.of(compose.activity, question, conflicts)!!.copy(done = done)
         compose.setContent {
             CompositionLocalProvider(LocalMotionLevel provides level, LocalDraftSource provides Fake(diff, text), LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
                 AppTheme(darkTheme = dark, amoled = amoled, dynamicColor = false) {
@@ -246,7 +252,7 @@ class DraftRenderTest {
     @Config(qualifiers = "de-rDE-w320dp-h640dp-xhdpi")
     @Test fun onASmallScreenWithLargeType() {
         show(mixed, compare, compact = true, fontScale = 1.6f)
-        compose.onNodeWithText("+2 −1 ~2 ↕2 →1").assertIsDisplayed()
+        compose.onNodeWithContentDescription("2 neu, 2 geändert, 2 verschoben, 1 zusammengeführt, löscht 1 Notiz").assertIsDisplayed()
         capture("small")
         compose.onNodeWithContentDescription("Entfernt: Leere Notiz").performScrollTo().assertIsDisplayed()
         capture("small-end")

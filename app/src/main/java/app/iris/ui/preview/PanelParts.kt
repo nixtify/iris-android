@@ -57,9 +57,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.anisync.android.R
@@ -209,8 +211,12 @@ internal fun PanelStrip(asked: PanelQuestion, preview: ActionPreview, words: Pan
                 // who gets a message is at the end of the title, and large text would cut it off
                 Text(preview.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmallEmphasized, maxLines = if (compact) 2 else 1, overflow = TextOverflow.Ellipsis)
                 val wraps = compact && asked.phase != PanelPhase.ASKED || confirmed || asked.sentence != null
+                val below = if (compact && asked.phase == PanelPhase.WAITING) words.waits else words.strip
+                // signs and numbers: a screen reader gets them in words
+                val counted = preview.draft?.takeIf { it.symbols.isNotEmpty() && it.symbols in below }
                 Text(
-                    if (compact && asked.phase == PanelPhase.WAITING) words.waits else words.strip, Modifier.noticed(speaks = speaks && (confirmed || expired || asked.sentence != null), takesFocus = confirmed && takesFocus),
+                    counted?.marked(below) ?: AnnotatedString(below),
+                    (if (counted == null) Modifier else Modifier.semantics { contentDescription = below.replace(counted.symbols, counted.inWords) }).noticed(speaks = speaks && (confirmed || expired || asked.sentence != null), takesFocus = confirmed && takesFocus),
                     // only the values may be cut here: the sentence that counts must be there to its last word
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = if (wraps) 3 else 1, overflow = TextOverflow.Ellipsis,
                 )

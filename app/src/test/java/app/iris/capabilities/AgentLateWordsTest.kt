@@ -43,7 +43,7 @@ class AgentLateWordsTest {
     }
 
     @Test fun afterATickThatFailedTheyAreSentInTheirOrder() = with(stage) {
-        shelf.clear(); due.add(NOTE); open()
+        open(); due.add(NOTE)
         model.calls("reminder_delete" to due.named(NOTE))
         chat.send("Lösch die Erinnerung mit dem Fahrradschloss")
         until("the question") { chat.preview.value != null }; quiet()

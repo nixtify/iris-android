@@ -2,6 +2,7 @@ package app.iris.ui
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
+import app.iris.agent.withoutTime
 import app.iris.capabilities.HiltTestApp
 import app.iris.agent.AgentSettings.Mode
 import app.iris.agent.AiMode
@@ -48,7 +49,7 @@ class AgentOpenQuestionTest {
         model.connect()
         assistant = Assistant(context)
         model.calls("reminder_delete" to due.named(NOTE))
-        assertEquals(QUESTION, assistant.say("Lösch die Erinnerung mit dem Fahrradschloss").question)
+        assertEquals(QUESTION, assistant.say("Lösch die Erinnerung mit dem Fahrradschloss").question?.withoutTime())
     }
     @After fun tearDown() = model.disconnect()
 
@@ -62,7 +63,7 @@ class AgentOpenQuestionTest {
         assertEquals("the question is not what Iris said last", false to 1, assistant.awaitingAnswer to open())
         // so a bare yes is not taken for it
         model.decides("yes")
-        assertTrue(QUESTION in assistant.say("Ja").told)
+        assertTrue(QUESTION in assistant.say("Ja").told.withoutTime())
         assertEquals(listOf(NOTE), notes())
         agrees()
     }
@@ -170,7 +171,7 @@ class AgentOpenQuestionTest {
     /** The words she asked to hear are a yes, although the phone's network takes them for a no. */
     @Test fun theWordsSheAskedForAreAYesWithoutTheModelToo() {
         model.online(false)
-        for (words in listOf("Ja, Erinnerung löschen", "ja erinnerung löschen", "Ja, bitte Erinnerung löschen")) {
+        for (words in listOf("Ja, löschen", "ja löschen", "Ja, bitte löschen")) {
             val reply = assistant.say(words)
             assertTrue("$words: ${reply.told}", reply.told.endsWith("Ich habe es deshalb noch nicht gemacht, meine Frage ist noch offen."))
         }
@@ -227,7 +228,7 @@ class AgentOpenQuestionTest {
     @Test fun aWordWithoutALanguageTakesTheOneOfTheQuestion() {
         Locale.setDefault(Locale.ENGLISH)
         model.decides("yes")
-        assertEquals("Ein einfaches Ja reicht hier nicht. $QUESTION Sag dann „Ja, Erinnerung löschen“.", assistant.say("Ok").told)
+        assertEquals("Ein einfaches Ja reicht hier nicht. $QUESTION Sag dann „Ja, löschen“.", assistant.say("Ok").told.withoutTime())
     }
 
     /** After the core was lost nothing is open any more, and nobody trips over it. */

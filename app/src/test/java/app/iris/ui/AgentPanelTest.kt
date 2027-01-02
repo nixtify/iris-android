@@ -110,7 +110,7 @@ class AgentPanelTest {
         asksToDelete()
         assertFalse("not from the beginning", question!!.needsNamed)
         model.decides("yes"); say("Ja")
-        assertEquals(true to "Ja, Erinnerung löschen", question!!.needsNamed to question!!.yesText)
+        assertEquals(true to "Ja, löschen", question!!.needsNamed to question!!.yesText)
         assertEquals(PanelPhase.ASKED, phase)
         model.says("Paris."); say("Was ist die Hauptstadt von Frankreich?")
         assertFalse("it goes with the next result", question!!.needsNamed)

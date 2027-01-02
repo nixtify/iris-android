@@ -97,16 +97,13 @@ class AgentHiddenNamesTest {
     /** The turn after a tick has no request of the app's own, so what the model reads there is what the core still knows to hide. */
     @Test fun aTickSendsNoNamesEither() {
         IrisCloudPreferences.setHideNames(context, true)
-        model.calls("note_create" to JSONObject().put("title", "Geschenk für [Kontakt 1] in [Ort 1]").put("text", "Geschenk für [Kontakt 1] in [Ort 1]")); model.says("Notiert.")
-        assistant.say("Notiere ein Geschenk für Erika Beispiel in Musterstadt")
-        val due = app.iris.agent.Due(context).apply { add("Geschenk für Erika Beispiel in Musterstadt") }
-        model.calls("reminder_delete" to JSONObject().put("title", "Geschenk für [Kontakt 1] in [Ort 1]"))
-        val question = assistant.say("Lösch die Erinnerung zu Erika Beispiel")
-        assertTrue(question.told, "Geschenk für Erika Beispiel in Musterstadt" in question.told)
-        model.says("Die Erinnerung für [Kontakt 1] ist weg.")
+        model.calls("call_start" to JSONObject().put("contact", "[Kontakt 1]"))
+        val question = assistant.say("Ruf Erika Beispiel in Musterstadt an")
+        assertTrue(question.told, "Erika Beispiel" in question.told)
+        model.says("Ich rufe [Kontakt 1] an.")
         val tick = assistant.confirm(assistant.openQuestions.value.single().question.id)!!
-        assertEquals("Die Erinnerung für Erika Beispiel ist weg.", assistant.answering { respond(tick)!! }.text)
-        assertEquals(emptyList<String>(), due.texts().toList())
+        assertEquals("Ich rufe Erika Beispiel an.", assistant.answering { respond(tick)!! }.text)
+        assertEquals("the model was told what the tick did", 2, model.asked.size)
         assertTrue(model.messages(), "[Kontakt 1]" in model.messages())
         for (word in listOf("Erika", "Musterstadt")) assertFalse("$word: ${sent()}", word in sent())
     }

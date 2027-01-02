@@ -25,7 +25,7 @@ class AgentStopQueueTest {
     @After fun tearDown() = stage.close()
 
     @Test fun aStopInWordsAlsoStopsATickThatWaits() = with(stage) {
-        shelf.clear(); due.add(NOTE); open("app.open")
+        open("app.open"); due.add(NOTE)
         model.calls("reminder_delete" to due.named(NOTE))
         chat.send("Lösch die Erinnerung mit dem Fahrradschloss")
         until("the question") { chat.preview.value != null }; quiet()

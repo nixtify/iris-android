@@ -22,6 +22,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -182,7 +183,17 @@ class AgentPanelScreenTest {
         compose.onNodeWithText("Rückgängig").performClick()
         val kept = stage.chat.lines.firstNotNullOf { it.rebuilt } as RebuildNotice.Kept
         stage.until("it is back") { kept.state == RebuildNotice.Kept.State.UNDONE }; step("undone")
-        compose.onNodeWithText("Umbau zurückgenommen").assertIsDisplayed()
+        compose.onNodeWithText("Änderungen zurückgenommen").assertIsDisplayed()
+    }
+
+    /** With the keyboard open there is only room for signs: what goes is marked, and a screen reader says it in words. */
+    @Test fun aDeletedNoteInTheStrip() {
+        stage.shelf.add("Apfelkuchen")
+        show()
+        stage.model.calls("note_delete" to stage.shelf.named("Apfelkuchen")); stage.model.says("Soll sie weg?")
+        stage.say("Lösch die Notiz Apfelkuchen"); settle()
+        insets(300); capture("strip-delete")
+        compose.onNodeWithContentDescription("löscht 1 Notiz").assertIsDisplayed()
     }
 
     /** An answer that is a choice between readings and the panel are never there together. */

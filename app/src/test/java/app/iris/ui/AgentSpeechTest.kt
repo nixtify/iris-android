@@ -11,6 +11,7 @@ import app.iris.agent.AgentSettings
 import app.iris.agent.AgentText
 import app.iris.agent.FakeModel
 import app.iris.agent.host.FakeCalendar
+import app.iris.agent.withoutTime
 import app.iris.assistant.Assistant
 import app.iris.assistant.VoiceOutput
 import app.iris.capabilities.HiltTestApp
@@ -293,7 +294,7 @@ class AgentSpeechTest {
         until("asks") { chat.lines.none { it.working } }
         goOn(); assertTrue("she still speaks", first === ShadowSpeechRecognizer.getLatestSpeechRecognizer())
         voice.finishes(); goOn(); assertEquals("Ich frage", voice.now)
-        voice.finishes(); goOn(); assertEquals("Soll ich die Erinnerung Zahlencode Fahrradschloss löschen?", voice.now)
+        voice.finishes(); goOn(); assertEquals("Soll ich die Erinnerung Zahlencode Fahrradschloss löschen?", voice.now?.withoutTime())
         assertTrue(first === ShadowSpeechRecognizer.getLatestSpeechRecognizer())
         voice.finishes()
         until("listens again") { first !== ShadowSpeechRecognizer.getLatestSpeechRecognizer() }

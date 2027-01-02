@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="draft_kept">Proposal applied</string>
-    <string name="draft_undone">Rebuild taken back</string>
+    <string name="draft_undone">Changes taken back</string>
     <string name="draft_also_taken_back">Discarded, also taken back: %1$s</string>
     <string name="draft_undo_changed">Can no longer be undone: you have changed something since.</string>
     <string name="draft_undo_gone">Has been undone already.</string>
     <string name="draft_undo_open">Decide on the open proposal first.</string>
     <string name="draft_undo_failed">That did not work just now.</string>
 
-    <string name="draft_title_notes">Rebuild notes</string>
-    <string name="draft_title_lists">Rebuild lists</string>
-    <string name="draft_title_both">Rebuild notes and lists</string>
+    <string name="draft_title_notes">Changes to notes</string>
+    <string name="draft_title_lists">Changes to lists</string>
+    <string name="draft_title_both">Changes to notes and lists</string>
     <string name="draft_not_yet">Not applied yet</string>
     <plurals name="draft_deletes_notes">
         <item quantity="one">deletes %d note</item>
@@ -69,7 +69,7 @@
         <item quantity="other">and %d more</item>
     </plurals>
     <string name="draft_propose_again">Propose again</string>
-    <string name="draft_propose_again_words">Propose the rebuild again.</string>
+    <string name="draft_propose_again_words">Propose that again.</string>
     <string name="draft_discard">Discard</string>
     <string name="draft_look">Look</string>
 

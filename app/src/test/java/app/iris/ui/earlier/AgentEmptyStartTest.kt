@@ -110,7 +110,7 @@ class AgentEmptyStartTest {
         assertEquals(open.value, compose.onNodeWithTag("preview-panel").getUnclippedBoundsInRoot().run { bottom - top }.value, 1f)
         assertEquals(4, stage.chat.earlier.lines.size)
         assertEquals("the tap confirmed nothing", PanelPhase.ASKED, stage.phase)
-        assertTrue(ChatStage.NOTE in stage.notes())
+        assertTrue(ChatStage.NOTE in stage.reminders())
         capture("question-open")
     }
 
